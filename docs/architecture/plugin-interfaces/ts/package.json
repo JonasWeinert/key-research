@@ -1,0 +1,12 @@
+{
+  "name": "@key/plugin-api-sketch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Review sketch: TypeScript shapes of crates/key-plugin-api, checked against its JSON Schema",
+  "license": "MIT",
+  "type": "module",
+  "types": "src/index.ts",
+  "scripts": {
+    "check": "node check.mjs && ../../../../apps/key-office/node_modules/.bin/tsc -p ."
+  }
+}

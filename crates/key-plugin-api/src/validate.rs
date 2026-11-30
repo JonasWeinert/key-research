@@ -1,0 +1,439 @@
+//! Static manifest checks the kernel runs at install and the packer runs at build. They are
+//! the cheap half of the trust boundary: what a manifest does not declare, the kernel never
+//! routes to the plugin. The other half is the per-call grant check in each runtime.
+use crate::{
+    Layer, MANIFEST_VERSION, Manifest, Permission, Runtime, UiSource, When,
+    data::valid_json_path,
+    hook::EVENTS,
+    hook_definition, is_sealed, seam_definition,
+    ui::{THEME_SLOTS, valid_theme_value, valid_token_name},
+};
+use semver::{Version, VersionReq};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Issue {
+    pub path: String,
+    pub message: String,
+}
+
+struct Check<'a> {
+    m: &'a Manifest,
+    issues: Vec<Issue>,
+}
+
+impl Check<'_> {
+    fn fail(&mut self, path: impl Into<String>, message: impl Into<String>) {
+        self.issues.push(Issue {
+            path: path.into(),
+            message: message.into(),
+        });
+    }
+    fn first_party(&self) -> bool {
+        self.m.publisher.id == "org.key"
+    }
+    fn permitted(&self, test: impl Fn(&Permission) -> bool) -> bool {
+        self.m.permissions.iter().any(|p| test(&p.permission))
+    }
+    fn when(&mut self, path: String, when: &Option<When>) {
+        if let Some(Err(e)) = when.as_ref().map(When::parse) {
+            self.fail(path, e);
+        }
+    }
+    fn req(&mut self, path: String, req: &str) {
+        if VersionReq::parse(req).is_err() {
+            self.fail(path, format!("not a semver requirement: {req}"));
+        }
+    }
+    fn package_path(&mut self, path: String, value: &str) {
+        if value.is_empty()
+            || value.starts_with('/')
+            || value.contains('\\')
+            || value.split('/').any(|p| p == "..")
+        {
+            self.fail(path, format!("not a package-relative path: {value}"));
+        }
+    }
+    fn own_action(&self, name: &str) -> bool {
+        self.m.contributes.actions.iter().any(|a| a.name == name)
+    }
+    /// An action the plugin may run: its own, or one an `actions` grant pattern covers.
+    fn callable(&mut self, path: String, name: &str) {
+        let granted = self.permitted(|p| match p {
+            Permission::Actions { patterns } => {
+                patterns.iter().any(|pat| match pat.strip_suffix(".*") {
+                    Some(prefix) => {
+                        name.starts_with(prefix) && name[prefix.len()..].starts_with('.')
+                    }
+                    None => pat == name,
+                })
+            }
+            _ => false,
+        });
+        if !self.own_action(name) && !granted {
+            self.fail(
+                path,
+                format!("{name} is neither declared nor granted by an actions permission"),
+            );
+        }
+    }
+    fn ui(&mut self, path: String, ui: &UiSource) {
+        match ui {
+            UiSource::Native { .. } if !self.first_party() => {
+                self.fail(path, "native UI is first-party only")
+            }
+            UiSource::Webview { entry } => self.package_path(path, entry),
+            _ => {}
+        }
+    }
+}
+
+impl Manifest {
+    pub fn validate(&self) -> Result<(), Vec<Issue>> {
+        let mut c = Check {
+            m: self,
+            issues: Vec::new(),
+        };
+        let m = self;
+        if m.manifest_version != MANIFEST_VERSION {
+            c.fail(
+                "manifestVersion",
+                format!("unsupported manifest version {}", m.manifest_version),
+            );
+        }
+        let id_ok = m.id.split('.').count() >= 3
+            && m.id.split('.').all(|p| {
+                p.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+                    && p.bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            });
+        if !id_ok {
+            c.fail(
+                "id",
+                "use a lower-case reverse-DNS id with at least three parts",
+            );
+        }
+        if !m.id.starts_with(&format!("{}.", m.publisher.id)) {
+            c.fail("id", "the id must start with the publisher id");
+        }
+        if Version::parse(&m.version).is_err() {
+            c.fail("version", "not semver");
+        }
+        c.req("keyApi".into(), &m.key_api);
+        if matches!(m.layer, Layer::Core | Layer::App) != c.first_party() {
+            c.fail(
+                "layer",
+                "core and app plugins are exactly the first-party (org.key) ones",
+            );
+        }
+        match &m.runtime {
+            Runtime::Rust { .. } if !c.first_party() => {
+                c.fail("runtime", "compiled-in Rust is first-party only")
+            }
+            Runtime::Wasm { component, .. } => {
+                c.package_path("runtime.component".into(), component)
+            }
+            Runtime::JsWorker { entry } => c.package_path("runtime.entry".into(), entry),
+            _ => {}
+        }
+        for (dep, req) in &m.dependencies {
+            c.req(format!("dependencies.{dep}"), req);
+        }
+
+        for (i, p) in m.provides.iter().enumerate() {
+            let path = format!("provides[{i}]");
+            if is_sealed(&p.seam) {
+                c.fail(
+                    &path,
+                    format!("{} is sealed; only the kernel provides it", p.seam),
+                );
+            } else if seam_definition(&p.seam).is_none()
+                && !p.seam.starts_with(&format!("{}.", m.id))
+            {
+                c.fail(&path, format!("unknown seam {}", p.seam));
+            }
+            if Version::parse(&p.version).is_err() {
+                c.fail(&path, "seam version is not semver");
+            }
+            if !c.permitted(
+                |g| matches!(g, Permission::Provide { seams } if seams.contains(&p.seam)),
+            ) {
+                c.fail(&path, format!("needs a provide permission for {}", p.seam));
+            }
+            c.when(format!("{path}.when"), &p.when);
+        }
+        for (i, u) in m.consumes.iter().enumerate() {
+            c.req(format!("consumes[{i}].version"), &u.version);
+        }
+        for (i, h) in m.hooks.iter().enumerate() {
+            let path = format!("hooks[{i}]");
+            match hook_definition(&h.hook) {
+                None => c.fail(&path, format!("unknown hook {}", h.hook)),
+                Some(def) if def.mode != h.mode => {
+                    c.fail(&path, format!("{} is a {:?} hook", h.hook, def.mode))
+                }
+                _ => {}
+            }
+            if !(-100..=100).contains(&h.priority) {
+                c.fail(&path, "priority must be within -100..=100");
+            }
+            if !c.permitted(
+                |g| matches!(g, Permission::Intercept { hooks } if hooks.contains(&h.hook)),
+            ) {
+                c.fail(
+                    &path,
+                    format!("needs an intercept permission for {}", h.hook),
+                );
+            }
+            c.when(format!("{path}.when"), &h.when);
+        }
+        for (i, e) in m.events.iter().enumerate() {
+            let path = format!("events[{i}]");
+            let family = e.event.strip_suffix(".*");
+            let known = EVENTS.contains(&e.event.as_str())
+                || family.is_some_and(|f| EVENTS.iter().any(|ev| ev.starts_with(&format!("{f}."))))
+                || e.event.split('.').count() > 3;
+            if !known {
+                c.fail(&path, format!("unknown event {}", e.event));
+            }
+            if e.class == crate::scheduler::Class::Interactive {
+                c.fail(&path, "event handlers never run at the interactive class");
+            }
+            c.when(format!("{path}.when"), &e.when);
+        }
+
+        let cx = &m.contributes;
+        let mut names = BTreeSet::new();
+        for (i, a) in cx.actions.iter().enumerate() {
+            let path = format!("contributes.actions[{i}]");
+            if !c.first_party() && !a.name.starts_with(&format!("{}.", m.id)) {
+                c.fail(&path, "a third-party action name starts with the plugin id");
+            }
+            if !names.insert(&a.name) {
+                c.fail(&path, format!("duplicate action {}", a.name));
+            }
+            if a.params.get("type").and_then(|t| t.as_str()) != Some("object") {
+                c.fail(&path, "params must be an object schema");
+            }
+            if a.destructive && !a.mutates {
+                c.fail(&path, "a destructive action mutates");
+            }
+            c.when(format!("{path}.when"), &a.when);
+        }
+        for (i, item) in cx.menus.iter().enumerate() {
+            c.callable(format!("contributes.menus[{i}].action"), &item.action);
+            c.when(format!("contributes.menus[{i}].when"), &item.when);
+        }
+        for (i, k) in cx.keybindings.iter().enumerate() {
+            c.callable(format!("contributes.keybindings[{i}].action"), &k.action);
+            c.when(format!("contributes.keybindings[{i}].when"), &k.when);
+        }
+        for (i, s) in cx.share_targets.iter().enumerate() {
+            c.callable(format!("contributes.shareTargets[{i}].action"), &s.action);
+            c.when(format!("contributes.shareTargets[{i}].when"), &s.when);
+        }
+        for (i, p) in cx.panels.iter().enumerate() {
+            c.ui(format!("contributes.panels[{i}].ui"), &p.ui);
+            c.when(format!("contributes.panels[{i}].when"), &p.when);
+        }
+        for (i, s) in cx.inspector_sections.iter().enumerate() {
+            c.ui(format!("contributes.inspectorSections[{i}].ui"), &s.ui);
+            c.when(format!("contributes.inspectorSections[{i}].when"), &s.when);
+        }
+        for (i, v) in cx.views.iter().enumerate() {
+            c.ui(format!("contributes.views[{i}].ui"), &v.ui);
+        }
+        for (i, t) in cx.column_types.iter().enumerate() {
+            for ui in [&t.cell, &t.editor].into_iter().flatten() {
+                c.ui(format!("contributes.columnTypes[{i}]"), ui);
+            }
+            if t.sort_key.as_deref().is_some_and(|p| !valid_json_path(p)) {
+                c.fail(
+                    format!("contributes.columnTypes[{i}].sortKey"),
+                    "use a $.member.path",
+                );
+            }
+        }
+        for (i, s) in cx.search_providers.iter().enumerate() {
+            c.callable(
+                format!("contributes.searchProviders[{i}].action"),
+                &s.action,
+            );
+        }
+        for (i, s) in cx.citation_styles.iter().enumerate() {
+            c.package_path(format!("contributes.citationStyles[{i}].path"), &s.path);
+        }
+        for (i, s) in cx.status_items.iter().enumerate() {
+            c.when(format!("contributes.statusItems[{i}].when"), &s.when);
+        }
+        for (i, k) in cx.context_keys.iter().enumerate() {
+            if !k.key.starts_with(&format!("{}.", m.id)) {
+                c.fail(
+                    format!("contributes.contextKeys[{i}]"),
+                    "context keys start with the plugin id",
+                );
+            }
+        }
+        for (i, theme) in cx.themes.iter().enumerate() {
+            let path = format!("contributes.themes[{i}]");
+            for (token, value) in &theme.tokens {
+                if token.starts_with("kx-font") {
+                    c.fail(
+                        format!("{path}.tokens.{token}"),
+                        "fonts are set with `fonts`, not tokens",
+                    );
+                } else if !valid_token_name(token) || !valid_theme_value(value) {
+                    c.fail(
+                        format!("{path}.tokens.{token}"),
+                        "tokens are kx-* names with plain values, never CSS",
+                    );
+                }
+            }
+            for (slot, props) in &theme.slots {
+                if !THEME_SLOTS.contains(&slot.as_str()) {
+                    c.fail(format!("{path}.slots.{slot}"), "unknown component slot");
+                }
+                if props.values().any(|v| !valid_theme_value(v)) {
+                    c.fail(
+                        format!("{path}.slots.{slot}"),
+                        "slot values are tokens or plain values, never CSS",
+                    );
+                }
+            }
+            let mut roles = BTreeSet::new();
+            for (f, font) in theme.fonts.iter().enumerate() {
+                let fpath = format!("{path}.fonts[{f}]");
+                if !roles.insert(font.role) {
+                    c.fail(&fpath, "one font per role");
+                }
+                let family_ok = !font.family.trim().is_empty()
+                    && font.family.len() <= 64
+                    && font
+                        .family
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || ch == ' ' || ch == '-');
+                if !family_ok {
+                    c.fail(
+                        &fpath,
+                        "a family name is letters, digits, spaces and hyphens",
+                    );
+                }
+                for (j, file) in font.files.iter().enumerate() {
+                    let file_path = format!("{fpath}.files[{j}]");
+                    let lower = file.path.to_ascii_lowercase();
+                    if lower.contains(':') {
+                        c.fail(
+                            &file_path,
+                            "fonts come from the package or the system, never a URL",
+                        );
+                    } else {
+                        c.package_path(file_path.clone(), &file.path);
+                    }
+                    if ![".woff2", ".otf", ".ttf"]
+                        .iter()
+                        .any(|ext| lower.ends_with(ext))
+                    {
+                        c.fail(&file_path, "use a .woff2, .otf or .ttf file");
+                    }
+                    if !(100..=900).contains(&file.weight) || file.weight % 100 != 0 {
+                        c.fail(&file_path, "weight is 100..=900 in steps of 100");
+                    }
+                }
+            }
+        }
+        if let Some(browser) = &cx.browser {
+            let extractors: BTreeSet<&str> = cx.extractors.iter().map(|e| e.id.as_str()).collect();
+            for (i, rule) in browser.sites.iter().enumerate() {
+                let path = format!("contributes.browser.sites[{i}]");
+                let covered = rule.capabilities.iter().all(|cap| {
+                    c.permitted(|g| matches!(g, Permission::BrowserPage { capabilities, sites }
+                        if capabilities.contains(cap) && rule.matches.iter().all(|s| sites.contains(s))))
+                });
+                if !covered {
+                    c.fail(
+                        &path,
+                        "each capability on each site needs a browserPage permission",
+                    );
+                }
+                if rule
+                    .extractor
+                    .as_deref()
+                    .is_some_and(|e| !extractors.contains(e))
+                {
+                    c.fail(&path, "names an extractor the plugin does not declare");
+                }
+            }
+            for (i, a) in browser.page_actions.iter().enumerate() {
+                c.callable(
+                    format!("contributes.browser.pageActions[{i}].action"),
+                    &a.action,
+                );
+            }
+        }
+
+        if let Some(data) = &m.data {
+            if data.version == 0 {
+                c.fail("data.version", "record versions start at 1");
+            }
+            if data.version > 1 && data.upgrade.is_none() {
+                c.fail(
+                    "data.upgrade",
+                    "an upgrade export is required once version > 1",
+                );
+            }
+            let mut indexes: Vec<(String, &crate::JsonIndex)> = Vec::new();
+            if let Some(fields) = &data.item_fields {
+                indexes.extend(
+                    fields
+                        .indexes
+                        .iter()
+                        .map(|x| ("data.itemFields".to_string(), x)),
+                );
+            }
+            let mut collections = BTreeSet::new();
+            for (i, col) in data.collections.iter().enumerate() {
+                if !collections.insert(&col.name) {
+                    c.fail(format!("data.collections[{i}]"), "duplicate collection");
+                }
+                indexes.extend(
+                    col.indexes
+                        .iter()
+                        .map(|x| (format!("data.collections[{i}]"), x)),
+                );
+            }
+            for (path, index) in indexes {
+                if index.paths.is_empty() || index.paths.iter().any(|p| !valid_json_path(p)) {
+                    c.fail(
+                        format!("{path}.indexes.{}", index.name),
+                        "index paths are $.member.paths",
+                    );
+                }
+            }
+        }
+        if let Some(s) = &m.scheduling {
+            if !(1..=100).contains(&s.share) {
+                c.fail("scheduling.share", "share is 1..=100");
+            }
+            if s.resident.is_some() && !c.permitted(|g| matches!(g, Permission::Resident)) {
+                c.fail("scheduling.resident", "needs the resident permission");
+            }
+            if !s.jobs.is_empty() && !c.permitted(|g| matches!(g, Permission::Background)) {
+                c.fail("scheduling.jobs", "needs the background permission");
+            }
+            for (i, job) in s.jobs.iter().enumerate() {
+                if !c.own_action(&job.action) {
+                    c.fail(
+                        format!("scheduling.jobs[{i}].action"),
+                        "jobs run the plugin's own actions",
+                    );
+                }
+                c.when(format!("scheduling.jobs[{i}].when"), &job.when);
+            }
+        }
+        if c.issues.is_empty() {
+            Ok(())
+        } else {
+            Err(c.issues)
+        }
+    }
+}

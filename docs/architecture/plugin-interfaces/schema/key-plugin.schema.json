@@ -1,0 +1,2358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://key.app/schemas/plugin/0.1/key-plugin.schema.json",
+  "title": "Key plugin manifest",
+  "$ref": "#/$defs/Manifest",
+  "$defs": {
+    "Manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manifestVersion": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Always 1 for this sketch."
+        },
+        "id": {
+          "type": "string",
+          "description": "Reverse-DNS, lower case: `org.key.pdf`, `com.example.attach-email`. It is also the\nnamespace of the plugin's actions, settings, context keys and data.",
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*){2,}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "Semver of the plugin itself."
+        },
+        "publisher": {
+          "$ref": "#/$defs/Publisher"
+        },
+        "description": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string",
+          "description": "SPDX expression."
+        },
+        "layer": {
+          "$ref": "#/$defs/Layer"
+        },
+        "keyApi": {
+          "type": "string",
+          "description": "Semver requirement on the plugin API, e.g. `^0.1`."
+        },
+        "runtime": {
+          "$ref": "#/$defs/Runtime"
+        },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Other plugins this one needs, by id, with semver requirements. Prefer `consumes`:\ndepend on a seam, not on whoever provides it today."
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SeamProvision"
+          }
+        },
+        "consumes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SeamUse"
+          }
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PermissionRequest"
+          }
+        },
+        "contributes": {
+          "$ref": "#/$defs/Contributions",
+          "default": {}
+        },
+        "hooks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HookRegistration"
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventSubscription"
+          },
+          "description": "Durable events the plugin wants, with filters the kernel applies before waking it."
+        },
+        "data": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DataDeclaration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scheduling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SchedulerRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distribution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "manifestVersion",
+        "id",
+        "name",
+        "version",
+        "publisher",
+        "description",
+        "license",
+        "layer",
+        "keyApi",
+        "runtime"
+      ]
+    },
+    "Publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Reverse-DNS publisher id; `org.key` is first-party."
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "Layer": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "core",
+          "description": "First-party, replaceable through its seams (PDF, citations, databases, …)."
+        },
+        {
+          "type": "string",
+          "const": "app",
+          "description": "First-party features built on core seams (library, RSS, review, key-agent, …)."
+        },
+        {
+          "type": "string",
+          "const": "user",
+          "description": "Anything a user installs."
+        }
+      ],
+      "description": "Kernel and shell are not plugins: they are always on. Everything here can be switched off."
+    },
+    "Runtime": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "declarative"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "Data only."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "crate": {
+              "type": "string",
+              "description": "The crate that registers it, e.g. `key-pdf-core`."
+            },
+            "kind": {
+              "type": "string",
+              "const": "rust"
+            }
+          },
+          "required": [
+            "kind",
+            "crate"
+          ],
+          "description": "First-party code compiled into Key; registers through the kernel at start. Never\nloaded from a package."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "world": {
+              "type": "string",
+              "description": "`key:plugin/extractor@0.1.0`, `key:plugin/plugin@0.1.0`, …"
+            },
+            "kind": {
+              "type": "string",
+              "const": "wasm"
+            }
+          },
+          "required": [
+            "kind",
+            "component",
+            "world"
+          ],
+          "description": "A WebAssembly component targeting one of Key's WIT worlds."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entry": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "jsWorker"
+            }
+          },
+          "required": [
+            "kind",
+            "entry"
+          ],
+          "description": "An ES module run in a sandboxed worker; may render UI through the React kit."
+        }
+      ],
+      "description": "How the plugin's code runs. Declarative plugins (themes, CSL styles, keymaps) run nothing."
+    },
+    "SeamProvision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seam": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "The seam version implemented (semver)."
+        },
+        "priority": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Ordering within `chain` seams and default choice within `single` ones; higher first.",
+          "default": 0
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "For `chain` and `multi` seams: when this provider applies, e.g. `url.host == 'link.springer.com'`."
+        }
+      },
+      "required": [
+        "seam",
+        "version"
+      ]
+    },
+    "SeamUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seam": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "Semver requirement, e.g. `^1`."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "The plugin still loads when nobody provides it; consumers check at call time.",
+          "default": false
+        }
+      },
+      "required": [
+        "seam",
+        "version"
+      ]
+    },
+    "PermissionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "permission": {
+          "$ref": "#/$defs/Permission"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Shown in the grant sheet: why the plugin needs it, in one sentence."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "Asked for when first used rather than at install; the plugin must cope with a refusal.",
+          "default": false
+        }
+      },
+      "required": [
+        "permission",
+        "reason"
+      ]
+    },
+    "Permission": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "patterns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "actions"
+            }
+          },
+          "required": [
+            "kind",
+            "patterns"
+          ],
+          "description": "Run catalogue actions matching these patterns (`library.source.get`, `ui.tab.*`).\nMutating actions additionally need `itemsWrite` for the kinds they touch."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "itemsRead"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "itemsWrite"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mediaTypes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "filesRead"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "description": "Read the bytes of files attached to items the plugin can read."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "filesWrite"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "annotationsRead"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "annotationsWrite"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plugin": {
+              "type": "string"
+            },
+            "write": {
+              "type": "boolean"
+            },
+            "kind": {
+              "type": "string",
+              "const": "pluginData"
+            }
+          },
+          "required": [
+            "kind",
+            "plugin",
+            "write"
+          ],
+          "description": "Read (or read and write) another plugin's data."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hosts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "network"
+            }
+          },
+          "required": [
+            "kind",
+            "hosts"
+          ],
+          "description": "Outbound HTTPS through the kernel to these host patterns (`*.crossref.org`)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "clipboardRead"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "clipboardWrite"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "openExternalUrl"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "services": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OsService"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "os"
+            }
+          },
+          "required": [
+            "kind",
+            "services"
+          ],
+          "description": "Use these native OS services through the kernel's `os.*` seams."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "secrets"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "Store and use the plugin's own secrets (API keys) through `kernel.secrets`; never others'."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "ai"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "Send prompts to the user's configured AI provider (it may cost them money)."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hooks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "intercept"
+            }
+          },
+          "required": [
+            "kind",
+            "hooks"
+          ],
+          "description": "Register these hooks."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "seams": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "provide"
+            }
+          },
+          "required": [
+            "kind",
+            "seams"
+          ],
+          "description": "Provide these open seams."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "resident"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "Stay loaded while idle (a resident slot)."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "background"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "description": "Run scheduled jobs."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PageCapability"
+              }
+            },
+            "sites": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "browserPage"
+            }
+          },
+          "required": [
+            "kind",
+            "capabilities",
+            "sites"
+          ],
+          "description": "Use these page capabilities on these sites through the browser add-on."
+        }
+      ]
+    },
+    "OsService": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "share",
+          "description": "The share sheet (`os.share`)."
+        },
+        {
+          "type": "string",
+          "const": "mail",
+          "description": "A new message in the user's mail app, with attachments (`os.mail`)."
+        },
+        {
+          "type": "string",
+          "const": "notifications",
+          "description": "User notifications (`os.notifications`)."
+        },
+        {
+          "type": "string",
+          "const": "dialogs",
+          "description": "Open and save panels for files and folders (`os.dialogs`)."
+        },
+        {
+          "type": "string",
+          "const": "openWith",
+          "description": "Open with an app, reveal in Finder (`os.files`)."
+        },
+        {
+          "type": "string",
+          "const": "dragOut",
+          "description": "Drag items out of Key as files (`os.dragOut`)."
+        },
+        {
+          "type": "string",
+          "const": "systemServices",
+          "description": "The Services menu, in and out (`os.services`)."
+        }
+      ],
+      "description": "Native OS interfaces. Each is a kernel service in Rust behind an `os.*` seam; features\nthat use them are plugins. The Keychain is `kernel.secrets` (permission `secrets`)."
+    },
+    "PageCapability": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "readMetadata",
+          "description": "URL, title, `<meta>`, JSON-LD, COinS, `citation_*` tags, `<link rel>`."
+        },
+        {
+          "type": "string",
+          "const": "readSelection",
+          "description": "The selected text with a text-quote anchor."
+        },
+        {
+          "type": "string",
+          "const": "readDocument",
+          "description": "A sanitized, size-bounded HTML snapshot of the page (no scripts, no form values)."
+        },
+        {
+          "type": "string",
+          "const": "detectIdentifiers",
+          "description": "DOIs, ISBNs, arXiv and PubMed ids found on the page."
+        },
+        {
+          "type": "string",
+          "const": "clip",
+          "description": "Save the page, selection, PDF, image or link to Key."
+        },
+        {
+          "type": "string",
+          "const": "fetchPdf",
+          "description": "Fetch a PDF through the browser's own session (existing browser-bridge job)."
+        },
+        {
+          "type": "string",
+          "const": "annotate",
+          "description": "Draw Key highlights and notes over the page."
+        },
+        {
+          "type": "string",
+          "const": "editorCitations",
+          "description": "Read and change citations in a web editor (panel-protocol.js: capture, insert, scan,\nreveal, refresh, bibliography)."
+        },
+        {
+          "type": "string",
+          "const": "badge",
+          "description": "Show a badge or notice on the toolbar button."
+        }
+      ],
+      "description": "The fixed set of page capabilities the Key browser add-on implements. Plugins never ship\ncode to the add-on (Chrome Web Store MV3 remote-code policy); they ask for these, and their\nsite logic runs in Key as WASM over what the capability returns."
+    },
+    "Contributions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActionContribution"
+          }
+        },
+        "menus": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MenuItem"
+          }
+        },
+        "keybindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Keybinding"
+          }
+        },
+        "shareTargets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShareTarget"
+          }
+        },
+        "panels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Panel"
+          }
+        },
+        "inspectorSections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InspectorSection"
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/View"
+          }
+        },
+        "columnTypes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ColumnType"
+          }
+        },
+        "itemKinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ItemKind"
+          }
+        },
+        "extractors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Extractor"
+          }
+        },
+        "importers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Converter"
+          }
+        },
+        "exporters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Converter"
+          }
+        },
+        "searchProviders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchProvider"
+          }
+        },
+        "citationStyles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CitationStyle"
+          }
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SettingsPage"
+          }
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Theme"
+          }
+        },
+        "statusItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StatusItem"
+          }
+        },
+        "contextKeys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextKey"
+          }
+        },
+        "browser": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BrowserContributions"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ActionContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "mutates": {
+          "type": "boolean"
+        },
+        "destructive": {
+          "type": "boolean",
+          "description": "Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.",
+          "default": false
+        },
+        "params": {
+          "description": "JSON Schema, `type: object`, closed."
+        },
+        "result": true,
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "description",
+        "mutates",
+        "params",
+        "result"
+      ],
+      "description": "A catalogue entry (B1's `Spec`), owned by this plugin. Its name starts with the plugin id;\nfirst-party plugins also own the short namespaces the kernel reserves for them."
+    },
+    "MenuItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "menu": {
+          "$ref": "#/$defs/MenuId"
+        },
+        "action": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Defaults to the action's title."
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A host icon name (the shell's SF-Symbol-style set) or a package path."
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Separator group, e.g. `share`, `navigation`. Sorted by the shell's group order."
+        },
+        "order": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "args": {
+          "description": "Fixed extra params merged under the menu's own context params."
+        }
+      },
+      "required": [
+        "menu",
+        "action"
+      ]
+    },
+    "MenuId": {
+      "type": "string",
+      "enum": [
+        "item/context",
+        "selection/context",
+        "pdf/selection",
+        "note/context",
+        "tab/context",
+        "database/row",
+        "toolbar/view",
+        "app/file",
+        "app/edit",
+        "app/view",
+        "app/tools",
+        "palette"
+      ],
+      "description": "Where a menu entry appears. Ids are stable API; the shell owns their placement."
+    },
+    "Keybinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "mac": {
+          "type": "string",
+          "description": "macOS chord, e.g. `cmd+shift+e`. The user's remap always wins."
+        },
+        "other": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "mac"
+      ]
+    },
+    "ShareTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "description": "Run with `{workspaceId, items: [...], payload}`."
+        },
+        "accepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShareInput"
+          }
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "action",
+        "accepts"
+      ]
+    },
+    "ShareInput": {
+      "type": "string",
+      "enum": [
+        "item",
+        "file",
+        "citation",
+        "bibliography",
+        "text",
+        "link"
+      ]
+    },
+    "Panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/PanelLocation"
+        },
+        "ui": {
+          "$ref": "#/$defs/UiSource"
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "icon",
+        "location",
+        "ui"
+      ]
+    },
+    "PanelLocation": {
+      "type": "string",
+      "enum": [
+        "sidebar",
+        "inspector",
+        "drawer",
+        "agentSidebar"
+      ]
+    },
+    "UiSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "render": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "tree"
+            }
+          },
+          "required": [
+            "kind",
+            "render"
+          ],
+          "description": "A tree of kit components, rendered by the plugin (React in a worker, or WASM) and drawn\nby the shell with Key's own components."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entry": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "webview"
+            }
+          },
+          "required": [
+            "kind",
+            "entry"
+          ],
+          "description": "A sandboxed webview from the package; the escape hatch."
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "native"
+            }
+          },
+          "required": [
+            "kind",
+            "component"
+          ],
+          "description": "A React component compiled into Key. First-party (`core`, `app`) only."
+        }
+      ],
+      "description": "What draws a contributed surface."
+    },
+    "InspectorSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ui": {
+          "$ref": "#/$defs/UiSource"
+        },
+        "order": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "ui"
+      ]
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "opens": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ui": {
+          "$ref": "#/$defs/UiSource"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "icon",
+        "ui"
+      ],
+      "description": "A tab content type: opens items of the listed kinds, or stands alone (`opens` empty)."
+    },
+    "ColumnType": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "value": {
+          "description": "JSON Schema of one cell value. Stored as JSON in the row; never a new SQL column."
+        },
+        "cell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UiSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cell display; defaults to the kit's text cell."
+        },
+        "editor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UiSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sortKey": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "JSON path into the value used for sorting and filtering, e.g. `$.score`."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "icon",
+        "value"
+      ]
+    },
+    "ItemKind": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`<pluginId>.<kind>` for third parties; short names (`source`, `note`) are first-party."
+        },
+        "title": {
+          "type": "string"
+        },
+        "plural": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "extends": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Behaves as this kind elsewhere (citations, search), e.g. `source`."
+        },
+        "fields": {
+          "description": "JSON Schema of the kind's own fields, stored as the plugin's per-item JSON."
+        },
+        "view": {
+          "type": "string",
+          "description": "The view that opens it."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "plural",
+        "icon",
+        "fields",
+        "view"
+      ]
+    },
+    "Extractor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ExtractorKind"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "URL match patterns (`https://link.springer.com/*`) or media types (`application/pdf`)."
+        },
+        "export": {
+          "type": "string",
+          "description": "The exported function that runs it."
+        },
+        "priority": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "matches",
+        "export"
+      ]
+    },
+    "ExtractorKind": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "metadata",
+          "description": "Bibliographic metadata from a page snapshot or file (`metadata.extractors`)."
+        },
+        {
+          "type": "string",
+          "const": "fulltext",
+          "description": "Where the full text is (`metadata.fulltext`)."
+        },
+        {
+          "type": "string",
+          "const": "identifiers",
+          "description": "Identifiers in text or files."
+        }
+      ]
+    },
+    "Converter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "mediaTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "export": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "mediaTypes",
+        "extensions",
+        "export"
+      ]
+    },
+    "SearchProvider": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/SearchScope"
+        },
+        "action": {
+          "type": "string",
+          "description": "Run with `{query, limit, cursor}`; returns `{results, cursor}`."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "scope",
+        "action"
+      ]
+    },
+    "SearchScope": {
+      "type": "string",
+      "enum": [
+        "library",
+        "scholarly",
+        "web"
+      ]
+    },
+    "CitationStyle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "Package path to a CSL 1.0.2 file."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "path"
+      ]
+    },
+    "SettingsPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "schema": true
+      },
+      "required": [
+        "id",
+        "title",
+        "icon",
+        "schema"
+      ],
+      "description": "A page in Settings; its form is generated from the JSON Schema with kit controls."
+    },
+    "Theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "appearance": {
+          "$ref": "#/$defs/Appearance"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "`kx-*` token name (without `--`) to value. Unset tokens inherit Key's own theme.",
+          "default": {}
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "background": {
+                "type": "string"
+              },
+              "border": {
+                "type": "string"
+              },
+              "foreground": {
+                "type": "string"
+              },
+              "material": {
+                "type": "string"
+              },
+              "radius": {
+                "type": "string"
+              },
+              "secondary": {
+                "type": "string"
+              },
+              "shadow": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Named component slot to its overrides; values are token references (`kx-accent`) or\nvalues of the property's type."
+        },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThemeFont"
+          },
+          "description": "Fonts for the theme's type roles. Font tokens (`kx-font*`) are set only here."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "appearance"
+      ],
+      "description": "A whole-app theme: token values plus named component slots, never CSS (user decision)."
+    },
+    "Appearance": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark"
+      ]
+    },
+    "ThemeFont": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/FontRole"
+        },
+        "family": {
+          "type": "string",
+          "description": "The family name: letters, digits, spaces and hyphens."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontFile"
+          }
+        }
+      },
+      "required": [
+        "role",
+        "family"
+      ],
+      "description": "A font from the plugin package (`files`) or, when `files` is empty, a font installed on\nthis computer. Never a remote URL. A missing system font falls back to Key's own."
+    },
+    "FontRole": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "ui",
+          "description": "`--kx-font`: all UI text."
+        },
+        {
+          "type": "string",
+          "const": "display",
+          "description": "`--kx-font-display`: view and page titles."
+        },
+        {
+          "type": "string",
+          "const": "serif",
+          "description": "`--kx-font-serif`: reading mode and serif contexts."
+        },
+        {
+          "type": "string",
+          "const": "mono",
+          "description": "`--kx-font-mono`: code, keycaps, tabular identifiers."
+        }
+      ],
+      "description": "The type roles a theme may set; each maps to one `--kx-font*` token."
+    },
+    "FontFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Package-relative `.woff2`, `.otf` or `.ttf`."
+        },
+        "weight": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "100..=900 in steps of 100.",
+          "default": 400
+        },
+        "italic": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "StatusItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string",
+          "description": "Returns `{text, icon?, tooltip?}`; re-run when the plugin emits `<id>.changed`."
+        },
+        "action": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "render"
+      ]
+    },
+    "ContextKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "`<pluginId>.<key>`."
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "description"
+      ]
+    },
+    "BrowserContributions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SiteRule"
+          }
+        },
+        "pageActions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageAction"
+          }
+        },
+        "panelSections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PanelSection"
+          }
+        }
+      },
+      "description": "Declarative contributions the browser add-on interprets. No code reaches the add-on."
+    },
+    "SiteRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageCapability"
+          }
+        },
+        "extractor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "matches",
+        "capabilities"
+      ],
+      "description": "On matching pages, run these capabilities and send the results to `extractor` in Key."
+    },
+    "PageAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/PagePlacement"
+        },
+        "action": {
+          "type": "string",
+          "description": "The Key action run with the capability results the rule allows on this site."
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "placement",
+        "action",
+        "matches"
+      ]
+    },
+    "PagePlacement": {
+      "type": "string",
+      "enum": [
+        "panel",
+        "contextMenu",
+        "toolbar"
+      ]
+    },
+    "PanelSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "render": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "matches",
+        "render"
+      ],
+      "description": "A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer."
+    },
+    "HookRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hook": {
+          "type": "string",
+          "description": "A hook id from the kernel's hook table, e.g. `share.prepare`."
+        },
+        "mode": {
+          "$ref": "#/$defs/HookMode",
+          "description": "Must equal the hook's own mode; stated so a manifest reader knows the contract."
+        },
+        "priority": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Higher runs first; ties run in install order. -100..=100.",
+          "default": 0
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Evaluated against the hook payload's context keys; the plugin is not woken otherwise."
+        }
+      },
+      "required": [
+        "hook",
+        "mode"
+      ]
+    },
+    "HookMode": {
+      "type": "string",
+      "enum": [
+        "waterfall",
+        "serial"
+      ]
+    },
+    "EventSubscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string",
+          "description": "A durable event id, e.g. `item.created`. A trailing `.*` subscribes to a family."
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Evaluated by the kernel against the event's context keys before waking the plugin."
+        },
+        "class": {
+          "$ref": "#/$defs/Class",
+          "description": "The class the handler runs at. Event handlers are never interactive.",
+          "default": "background"
+        },
+        "batchMs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Coalesce bursts: deliver at most one batch per this many milliseconds."
+        }
+      },
+      "required": [
+        "event"
+      ]
+    },
+    "Class": {
+      "type": "string",
+      "enum": [
+        "interactive",
+        "foreground",
+        "visible",
+        "background",
+        "idle"
+      ],
+      "description": "key-store's priority classes (crates/key-store/src/priority.rs), best first."
+    },
+    "DataDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "The current record version. Older records are upgraded when read."
+        },
+        "itemFields": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemFields"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "JSON stored on items under this plugin's id. Limited to these item kinds when given."
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Collection"
+          }
+        },
+        "upgrade": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The exported function (WASM) or module export (worker) that upgrades one record by one\nversion: `upgrade(fromVersion, record) -> record`. Required once `version > 1`."
+        },
+        "quotaBytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Soft quota across all of the plugin's data in one workspace, in bytes."
+        }
+      },
+      "required": [
+        "version"
+      ]
+    },
+    "ItemFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schema": {
+          "description": "JSON Schema of the per-item object."
+        },
+        "indexes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonIndex"
+          }
+        }
+      },
+      "required": [
+        "schema"
+      ]
+    },
+    "JsonIndex": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unique": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "name",
+        "paths"
+      ],
+      "description": "The kernel creates an expression index over `json_extract(data, path)` for each path.\nPaths are restricted to `$.a.b` member chains so they are portable and cheap."
+    },
+    "Collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]*$"
+        },
+        "scope": {
+          "$ref": "#/$defs/DataScope"
+        },
+        "schema": {
+          "description": "JSON Schema of one record."
+        },
+        "indexes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JsonIndex"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "schema"
+      ]
+    },
+    "DataScope": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "item",
+          "description": "Belongs to one item: exported, synced, trashed and restored with it."
+        },
+        {
+          "type": "string",
+          "const": "workspace",
+          "description": "Belongs to the workspace: exported and synced with it."
+        },
+        {
+          "type": "string",
+          "const": "cache",
+          "description": "Rebuildable cache only: stays on this device, never synced or exported, and may be\ndropped at any time. Anything that cannot be rebuilt uses `item` or `workspace`."
+        }
+      ],
+      "description": "Where a record lives, and so how it syncs, exports and is deleted."
+    },
+    "SchedulerRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "share": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "Relative weight among plugins with work in the same class, 1..=100 (default 10).\nA share is a floor under contention, not a cap: idle capacity is lent out.",
+          "default": 10
+        },
+        "idleUnloadSecs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Unload after this many seconds without work (default 60). Ignored while resident.",
+          "default": 60
+        },
+        "resident": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Resident"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Ask for a resident slot; granted only by the user (`resident` permission)."
+        },
+        "memoryMb": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Soft memory expectation per instance; the monitor flags plugins far above it."
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScheduledJob"
+          }
+        }
+      }
+    },
+    "Resident": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "Shown in the grant sheet."
+        }
+      },
+      "required": [
+        "reason"
+      ]
+    },
+    "ScheduledJob": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "description": "One of the plugin's own actions."
+        },
+        "everySecs": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "Minimum seconds between runs; the kernel may delay (battery, load), never run early."
+        },
+        "class": {
+          "$ref": "#/$defs/Class",
+          "default": "idle"
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Extra conditions, e.g. `power.onBattery == false && network.online`."
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "everySecs"
+      ],
+      "description": "The kernel wakes the plugin to run `action` on this cadence, at `class` or lower."
+    },
+    "Distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minKeyVersion": {
+          "type": "string",
+          "description": "Lowest Key version the package runs on (semver)."
+        },
+        "homepage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Package-relative path to a 128px PNG."
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "channel": {
+          "$ref": "#/$defs/Channel"
+        },
+        "contentDigest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Filled by the packer: SHA-256 over the canonical package contents (key-extension-package)."
+        },
+        "signature": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Signature"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Filled by the signer; verified by the sealed `kernel.updates` seam. Parked."
+        }
+      },
+      "required": [
+        "minKeyVersion",
+        "channel"
+      ],
+      "description": "Directory and update metadata. Public submission, review and signing are parked; the\nfields exist so packages built now carry what a future directory needs."
+    },
+    "Channel": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "development",
+          "description": "Loaded from a folder by a user who turned on developer mode."
+        },
+        {
+          "type": "string",
+          "const": "sideloaded",
+          "description": "Installed from a file the user chose."
+        },
+        {
+          "type": "string",
+          "const": "directory",
+          "description": "From the Key directory (parked)."
+        }
+      ]
+    },
+    "Signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string"
+        },
+        "keyId": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "algorithm",
+        "keyId",
+        "value"
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string"
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "props": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Node"
+          }
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "description": "Named slots, e.g. a `ListRow`'s `trailing`."
+        }
+      },
+      "required": [
+        "component"
+      ]
+    },
+    "PluginRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "plugin": {
+          "type": "string"
+        },
+        "collection": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "`None` for per-item fields."
+        },
+        "id": {
+          "type": "string"
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The owning item for `item` scope and per-item fields."
+        },
+        "v": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "description": "The record version as stored; the kernel upgrades before handing it over and writes the\nupgraded record back on the next write, never on read."
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Monotonic store revision for optimistic writes."
+        },
+        "data": true
+      },
+      "required": [
+        "plugin",
+        "id",
+        "v",
+        "revision",
+        "data"
+      ],
+      "description": "One stored record as the kernel hands it to the plugin (already upgraded)."
+    },
+    "UninstallChoice": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "keep",
+          "description": "Default. Data stays, dormant and still exported and synced; reinstalling reattaches it."
+        },
+        {
+          "type": "string",
+          "const": "exportThenDelete",
+          "description": "Write a JSON export next to the library, then delete."
+        },
+        {
+          "type": "string",
+          "const": "delete",
+          "description": "Delete now (undoable until the journal is compacted, like other deletions)."
+        }
+      ],
+      "description": "What happens to a plugin's data when the user removes it. The sheet offers all three."
+    }
+  }
+}

@@ -1,0 +1,208 @@
+/// Key's plugin worlds, sketch 0.1. Host interfaces are linked only when the manifest's grants
+/// allow them: a component that imports `net` without a network grant fails to instantiate.
+/// No WASI filesystem or sockets are linked; wasi:random and wasi:clocks/monotonic-clock are.
+/// Typed per-namespace action interfaces are generated from the catalogue (key:catalogue,
+/// key-plugin-api `wit::catalogue_wit`); `actions.run` is the untyped fallback.
+package key:plugin@0.1.0;
+
+interface types {
+    /// A JSON document. The kernel validates it against the schema the call names.
+    type json = string;
+
+    enum error-code {
+        unknown-action,
+        invalid-params,
+        target-unavailable,
+        execution-failed,
+        permission-denied,
+        timed-out,
+    }
+
+    record action-error {
+        action: string,
+        code: error-code,
+        message: string,
+    }
+
+    record meta-tag {
+        name: string,
+        content: string,
+    }
+
+    record identifier {
+        /// doi, isbn, arxiv, pmid
+        kind: string,
+        value: string,
+    }
+
+    /// What the browser add-on's granted page capabilities returned for one page.
+    record page-snapshot {
+        url: string,
+        title: string,
+        /// readMetadata
+        meta: list<meta-tag>,
+        json-ld: list<string>,
+        /// detectIdentifiers
+        identifiers: list<identifier>,
+        /// readSelection
+        selection: option<string>,
+        /// readDocument: sanitized HTML, scripts and form values removed
+        document: option<string>,
+    }
+
+    record proposal {
+        source: string,
+        confidence: f32,
+        /// Key's source fields as JSON (CSL-JSON names).
+        fields: json,
+    }
+
+    variant extract-error {
+        not-applicable,
+        malformed(string),
+        failed(string),
+    }
+}
+
+/// Any catalogue action the plugin's `actions` grants cover.
+interface actions {
+    use types.{json, action-error};
+    run: func(name: string, params: json) -> result<json, action-error>;
+}
+
+/// The plugin's own JSON data (manifest `data`), already upgraded to the current version.
+interface data {
+    use types.{json, action-error};
+
+    record record-ref {
+        /// none: the per-item fields
+        collection: option<string>,
+        id: string,
+        item: option<string>,
+    }
+
+    record stored {
+        id: string,
+        item: option<string>,
+        v: u32,
+        revision: u64,
+        data: json,
+    }
+
+    get: func(target: record-ref) -> result<option<stored>, action-error>;
+    /// Optimistic: fails with execution-failed when `expected-revision` is stale.
+    put: func(target: record-ref, data: json, expected-revision: option<u64>) -> result<u64, action-error>;
+    remove: func(target: record-ref) -> result<_, action-error>;
+    /// Equality lookup on a declared index; paged.
+    query: func(collection: option<string>, index: string, equals: json, limit: u32, cursor: option<string>) -> result<tuple<list<stored>, option<string>>, action-error>;
+    /// The plugin's settings, validated against its settings page schema.
+    settings: func() -> json;
+}
+
+/// Secrets live in the Keychain behind the sealed kernel.secrets seam. A plugin can ask
+/// whether one is set and name it in a request; it never reads the value.
+interface secrets {
+    has: func(name: string) -> bool;
+}
+
+interface net {
+    use types.{action-error};
+
+    enum method {
+        get,
+        post,
+        put,
+        patch,
+        delete,
+    }
+
+    record header {
+        name: string,
+        value: string,
+    }
+
+    /// The kernel inserts the named secret as a query parameter or a header.
+    record secret-placement {
+        name: string,
+        query: option<string>,
+        header: option<string>,
+    }
+
+    record request {
+        method: method,
+        url: string,
+        headers: list<header>,
+        body: option<list<u8>>,
+        secret: option<secret-placement>,
+    }
+
+    record response {
+        status: u16,
+        headers: list<header>,
+        body: list<u8>,
+    }
+
+    /// HTTPS only, to hosts the `network` grant lists; redirects are re-checked.
+    fetch: func(request: request) -> result<response, action-error>;
+}
+
+interface log {
+    enum level {
+        debug,
+        info,
+        warn,
+        error,
+    }
+    write: func(level: level, message: string);
+}
+
+interface lifecycle {
+    /// reason: action, event, hook, view, job, resident
+    activate: func(reason: string);
+    deactivate: func();
+}
+
+interface handlers {
+    use types.{json, action-error};
+
+    /// Sandboxed waterfall listeners are "before" listeners: continue with a (possibly
+    /// rewritten) payload, answer instead of the operation, or veto a serial hook.
+    variant hook-result {
+        next(json),
+        answered(json),
+        veto(string),
+    }
+
+    run-action: func(name: string, params: json) -> result<json, action-error>;
+    on-hook: func(hook: string, payload: json) -> result<hook-result, action-error>;
+    /// A batch of durable events that passed the manifest's filters, in journal order.
+    on-events: func(events: list<json>) -> result<_, action-error>;
+    /// Returns a kit Node tree (key-plugin.schema.json#/$defs/Node) for a declared surface.
+    render: func(surface: string, props: json) -> result<json, action-error>;
+    /// A `$handler` fired; may return a new tree for the surface.
+    on-ui-event: func(surface: string, handler: string, value: json) -> result<option<json>, action-error>;
+    upgrade-record: func(from-version: u32, data: json) -> result<json, action-error>;
+}
+
+interface extract {
+    use types.{page-snapshot, proposal, extract-error};
+    extract: func(page: page-snapshot) -> result<list<proposal>, extract-error>;
+}
+
+world plugin {
+    import actions;
+    import data;
+    import secrets;
+    import net;
+    import log;
+    export lifecycle;
+    export handlers;
+}
+
+world extractor {
+    import data;
+    import secrets;
+    import net;
+    import log;
+    export extract;
+}
