@@ -61,9 +61,13 @@ Rules for this half:
       has Layout and the layout's options; switching layout keeps the view's filter, sorts
       and name. Each layout handles its empty state and a missing required column (a
       calendar with no date column offers to choose or create one).
+  BLOCKED: Board, calendar and timeline are not implemented, so their choices, options and
+  required-column empty states cannot yet be offered as working layouts.
 - [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
       shoot each in light and dark, look at them, fix what is wrong, and list what the
       screenshots cannot show. vitest for every new `*-model.ts`.
+  BLOCKED: The board, calendar and timeline views are not implemented; the complete
+  six-layout specimen and its visual inspection depend on those views.
 - [ ] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
       and "Progress" below updated with what was built and what is visually unverified.
 
@@ -79,6 +83,8 @@ Rules for this half:
 - To offer FormulaBuilder's block mode and row previews for database formulas, provide a database-scoped parsed block tree and preview command; meanwhile its database mode uses text and does not show source previews.
 
 ## Progress
+
+- 6.18 started: New views can choose table, list or gallery. A view menu opens a sheet to switch among those layouts, select list/gallery properties and set gallery card size; the saved name, filter, sorts and other layout options are retained. The other three layouts remain unavailable until implemented. Three focused vitest files passed (5 tests), and Electron typecheck and the theme-colour check passed. These controls have not been visually inspected.
 
 - 6.17 started: Added a timeline model for host-side overlap filters with one date column
   or separate start and end columns, and for clipping inclusive bars to a visible range.

@@ -20,6 +20,7 @@ import { groupLabel, setGroupCollapsed, setRowCollapsed, viewSpec } from "./data
 import { rangeGroupKey } from "./database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
+import { DatabaseLayoutSheet } from "./DatabaseLayoutSheet";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
 import { useStatusItems } from "./status-bar";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
@@ -93,6 +94,7 @@ export default function UserDatabasePage(
   const [renameColumnId, setRenameColumnId] = useState<string>();
   const [filterRequest, setFilterRequest] = useState<{ columnId: string; token: number }>();
   const [viewDialog, setViewDialog] = useState(false);
+  const [layoutView, setLayoutView] = useState<Record<string, unknown>>();
   const [boundOpen, setBoundOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
   const [highlighted, setHighlighted] = useState<string>();
@@ -188,13 +190,13 @@ export default function UserDatabasePage(
     }
   });
   const manualOrder = !spec.filter && !(spec.sorts?.length) && !spec.group && !spec.search?.trim();
-  const saveViewName = async (name: string) => {
+  const saveViewName = async (name: string, layout: "table" | "list" | "gallery" = "table") => {
     if (!client?.schema) return;
     const id = `v_${crypto.randomUUID()}`;
     const next = {
       id,
       name,
-      layout: "table",
+      layout,
       filter: null,
       sorts: [],
       group: null,
@@ -508,12 +510,15 @@ export default function UserDatabasePage(
             await client.apply([{ type: "updateView", view: { ...target, name } }]);
             await client.open();
           })}
+        onLayout={setLayoutView}
         onDuplicate={(target) => void rowAction(() => duplicateView(target))}
         onDelete={(target) =>
           client && void rowAction(async () => {
             await client.apply([{ type: "deleteView", viewId: String(target.id) }]);
           })}
       />
+      {layoutView && client?.schema && <DatabaseLayoutSheet key={String(layoutView.id)} view={layoutView} columns={client.schema.columns} titleColumn={client.schema.titleColumn}
+        onClose={() => setLayoutView(undefined)} onSave={async (next) => { await client.apply([{ type: "updateView", view: next }]); await client.open(); }} />}
       {viewDialog && (
         <DatabaseViewNameSheet
           title="Add view"

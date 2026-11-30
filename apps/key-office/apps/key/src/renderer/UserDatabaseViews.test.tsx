@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 vi.mock("./DatabaseViewNameSheet", () => ({ DatabaseViewNameSheet: ({ title, onSave, onClose }: { title: string; onSave: (name: string) => Promise<void>; onClose: () => void }) => <button onClick={() => void onSave(title === "Add view" ? "New view" : title === "Rename view" ? "Renamed" : "Copy").then(onClose)}>Confirm {title}</button> }));
 vi.mock("./DatabaseFilterSheet", () => ({ DatabaseFilterSheet: ({ onSave }: { onSave: (value: unknown) => void }) => <button onClick={() => onSave({ kind: "condition", column: "title", op: "contains", value: "Row" })}>Save test filter</button> }));
@@ -22,7 +23,7 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
     calls.push({ command, args });
     if (command === "store_database_operators") return { title: ["is", "contains"], text: ["is", "contains"] } as T;
     if (command === "store_database_open") return { revision, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "text", name: "Text", type: "text", config: {} }], titleColumn: "title", views } } as T;
-    if (command === "store_database_window") return { revision, rows: [{ id: "r", rank: "A", subject: null, cells: { title: "Row", text: "Text" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
+    if (command === "store_database_window") return { revision, rows: [{ id: "r", rank: "A", subject: null, parentId: null, depth: 0, childCount: 0, context: false, cells: { title: "Row", text: "Text" }, revision: 1, createdAt: 0, updatedAt: 0 }], groups: [], total: 1, resolvedRefs: [] } as T;
     if (command === "store_database_apply") {
       for (const operation of args!.ops as { type: string; view?: Record<string, unknown>; viewId?: string }[]) {
         if (operation.type === "addView") views = [...views, operation.view!];
@@ -84,4 +85,12 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   expect(calls.some(call => call.command === "store_database_window" && (call.args?.view as { search?: string })?.search === "needle")).toBe(true);
+  const filter = views[0].filter, sorts = views[0].sorts;
+  await act(async () => { button("All").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+  await click("Layout…");
+  await act(async () => { const select = host.querySelector<HTMLSelectElement>('select[aria-label="Layout"]')!; select.value = "list"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+  await click("Save");
+  expect(views[0]).toMatchObject({ name: "All", layout: "list", filter, sorts, options: { list: { properties: ["text"] } } });
+  expect(host.querySelector('[aria-label="Database rows"]')?.getAttribute("data-layout")).toBe("list");
 });

@@ -11,7 +11,7 @@ it("trims and saves a view name", async () => {
   const save = vi.fn(async () => {}), close = vi.fn();
   await act(async () => root.render(<DatabaseViewNameSheet title="Add view" initial="  Research  " onSave={save} onClose={close} />));
   await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-  expect(save).toHaveBeenCalledWith("Research");
+  expect(save).toHaveBeenCalledWith("Research", "table");
   expect(close).toHaveBeenCalled();
 });
 it("closes before the save finishes", async () => {
@@ -22,4 +22,12 @@ it("closes before the save finishes", async () => {
   await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   expect(close).toHaveBeenCalledOnce();
   await act(async () => finish());
+});
+
+it("creates the chosen layout", async () => {
+  const save = vi.fn(async () => {});
+  await act(async () => root.render(<DatabaseViewNameSheet title="Add view" initial="Gallery" onSave={save} onClose={() => {}} />));
+  await act(async () => { const select = host.querySelector<HTMLSelectElement>('select[aria-label="Layout"]')!; select.value = "gallery"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(save).toHaveBeenCalledWith("Gallery", "gallery");
 });
