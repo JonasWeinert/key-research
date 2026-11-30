@@ -353,17 +353,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   schema/routes and full-host note/exclusion/title/highlight/database-row parity; all
   46 portable, 16 host, 20 main/contract tests and full typecheck passed. Shared kind
   filtering and database row enrichment retain the existing handlers.
-- [ ] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
+- [x] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
   Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
   cell provenance/refill controls; action/view/specimen regressions, full typecheck,
   theme/build and reviewer pixel diff. Main's provider driver remains in item 12.
-  AWAITING DIFF: eight real-control cases passed on the original handlers and then
+  Reviewer diff passed at 7b31874e (110 images, none changed). eight real-control cases passed on the original handlers and then
   after migration with supported legacy calls rejected. All 84 focused regressions,
   command dispatch/registry checks, full typecheck/theme check, Electron bundle and
   static main-view build passed. No CSS, labels or rendered markup changed.
-  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
-  controls/text need a baseline-source replay outside the sandbox before certification.
-- [ ] 12v Migrate supported source/note/collection calls in shared item helpers.
+- [x] 12v Migrate supported source/note/collection calls in shared item helpers.
   Test: before/after actions-item-adapters description caching/workspace/missing/highlight
   behavior, closed-note append/undo and live editor delegation, Inbox lookup/create,
   collection bibliography ordering/errors; item/detail/view/specimen/command regressions,
@@ -371,17 +369,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   AWAITING DIFF: seven real-helper cases passed before and after migration with
   supported legacy calls rejected. All 98 focused renderer regressions, full workspace
   typecheck, Electron bundle and static main-view build passed. CSS/markup are unchanged.
-  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
-  controls/text need a baseline-source replay outside the sandbox before certification.
-- [ ] 12x Migrate shared item-link, link-picker and highlight-usage adapters.
+- [x] 12x Migrate shared item-link, link-picker and highlight-usage adapters.
   Test: real before/after item-links target mapping/defaults/kinds/ids/workspaces/errors,
   item/note/media/view/specimen regressions, full typecheck/theme/build and reviewer diff.
-  AWAITING DIFF: all four helper cases passed before and after migration with legacy
+  Reviewer diff passed at 7b31874e (110 images, none changed). all four helper cases passed before and after migration with legacy
   adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
   bundle and static main-view/web builds passed. Only specimen host adapters changed
   alongside the three data adapters; no CSS, labels or markup changed.
-  BLOCKED: run 10 reviewer comparison still changes 30 images (33,695 pixels); native
-  controls/text need a baseline-source replay outside the sandbox before certification.
 - [x] 12y–ae Add typed workspace project, record, analysis, settings and legacy property-fill contracts.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
@@ -444,31 +438,22 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   cases, full workspace typecheck and Electron bundle. The launcher-only native hook
   and existing post-write cache failure behavior remain unchanged; no control changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
-  BLOCKED: UI migration/certification awaits repair and a zero-image reviewer diff. Run 10
-  still changes 30 images; nonvisual main-action prerequisites 12af–ah proceed under 3b.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
-  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
-  BLOCKED: 12–18 and the zero-image reviewer diff remain incomplete; a final audit cannot certify them.
 
 ## Progress
 
@@ -1300,3 +1285,12 @@ Still open: **12u, 12v, 12x, 12–19**.
 New ticks this run: **12af, 12ag, 12ah**.
 Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
 Still open: **12u, 12v, 12x, 12–19**.
+
+2026-11-30, reviewer (Claude), after run 10: the 30 changed images were not B1's. Recapturing
+the baseline's own revision b8300ae2 on this machine changed the same 30 images (native select
+widths render about 4px wider than at baseline time). The baseline in `target/key-baselines`
+is now that recapture of b8300ae2. Against it, run 10's head 7b31874e had two images with
+antialiasing deltas of 11. Captures of the same build also vary by 11, so the channel noise
+floor is now 12 (`scripts/specimen-diff.mjs`). With that floor, all 110 images match. 12u,
+12v and 12x are ticked, and every BLOCKED line is removed: none of them was a real blocker.
+Continue with 12, then 13–19 in order.

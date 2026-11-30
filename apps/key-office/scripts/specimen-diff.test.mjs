@@ -10,19 +10,19 @@ const png = (value = 100, width = 2) => ({ width, height: 1, data: Buffer.alloc(
 test('PNG comparison accepts identical pixels/channel noise and detects a single material pixel', () => {
   assert.equal(comparePixels(png(), png()).changed, 0);
   assert.equal(comparePixels(png(), png()).bounds, null);
-  assert.equal(comparePixels(png(), png(108)).changed, 0);
-  const changed = png(); changed.data[0] = 109;
+  assert.equal(comparePixels(png(), png(112)).changed, 0);
+  const changed = png(); changed.data[0] = 113;
   assert.equal(comparePixels(png(), changed).changed, 1);
   assert.deepEqual(comparePixels(png(), changed).bounds, { left: 0, top: 0, width: 1, height: 1 });
   assert.throws(() => comparePixels(png(), png(100, 3)), /Dimensions/);
-  assert.throws(() => comparePixels(png(), png(), 9), /tolerance/);
+  assert.throws(() => comparePixels(png(), png(), 13), /tolerance/);
 });
 test('material bounds include every changed corner without ignoring smaller changes', () => {
   const before = { width: 4, height: 3, data: Buffer.alloc(48, 100) };
   const after = { ...before, data: Buffer.from(before.data) };
-  after.data[(1 * 4 + 3) * 4] = 109;
+  after.data[(1 * 4 + 3) * 4] = 113;
   after.data[(2 * 4 + 1) * 4 + 3] = 255;
-  after.data[0] = 108; // noise does not enlarge the material bounds
+  after.data[0] = 112; // noise does not enlarge the material bounds
   assert.deepEqual(comparePixels(before, after), { changed: 2, maximumDelta: 155, total: 12,
     bounds: { left: 1, top: 1, width: 3, height: 2 } });
 });

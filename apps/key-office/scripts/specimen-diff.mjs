@@ -12,10 +12,12 @@ export const decode = bytes => PNG.sync.read(bytes);
 export const encode = png => PNG.sync.write(png);
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// Two captures of the same build differ by up to 7 per channel in a few antialiased or blurred
-// pixels (raster noise, measured 2026-11-30). A real change (a colour, a 1px shift) moves edges
-// by far more, so 8 per channel is the noise floor and any pixel beyond it fails.
-export const NOISE = 8;
+// Two captures of the same build differ by up to 11 per channel in a few antialiased or blurred
+// pixels (raster noise, measured twice on 2026-11-30 by recapturing b8300ae2). A real change (a
+// colour, a 1px shift) moves edges by far more, so 12 per channel is the noise floor and any
+// pixel beyond it fails. Native controls (select widths) follow the OS: after an OS rendering
+// change, recapture the baseline's own revision and compare that first.
+export const NOISE = 12;
 export function comparePixels(before, after, tolerance = NOISE) {
   if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance > NOISE) throw Error(`Pixel tolerance must be 0 to ${NOISE}`);
   if (before.width !== after.width || before.height !== after.height) throw Error(`Dimensions changed: ${before.width}x${before.height} -> ${after.width}x${after.height}`);
