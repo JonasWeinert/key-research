@@ -82,7 +82,9 @@ pub(crate) fn spec(
     }
 }
 fn definitions() -> Vec<Definition> {
-    crate::library::definitions()
+    let mut definitions = crate::library::definitions();
+    definitions.extend(crate::mutations::definitions());
+    definitions
 }
 pub fn desktop_catalogue() -> Catalogue {
     Catalogue {

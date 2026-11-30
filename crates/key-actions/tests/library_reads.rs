@@ -59,8 +59,20 @@ fn library_reads_reject_missing_wrong_extra_and_aggregate_inputs_before_dispatch
 fn library_reads_catalogue_is_valid_and_describes_closed_explicit_inputs() {
     let catalogue = desktop_catalogue();
     catalogue.validate().unwrap();
-    assert_eq!(catalogue.actions.len(), 3);
-    for spec in catalogue.actions {
+    let reads: Vec<_> = catalogue
+        .actions
+        .into_iter()
+        .filter(|s| {
+            [
+                "library.source.get",
+                "library.summary",
+                "library.source.selection",
+            ]
+            .contains(&s.name.as_str())
+        })
+        .collect();
+    assert_eq!(reads.len(), 3);
+    for spec in reads {
         assert!(!spec.mutates);
         assert_eq!(spec.params["additionalProperties"], false);
         assert!(

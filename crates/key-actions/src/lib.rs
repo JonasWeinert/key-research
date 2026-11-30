@@ -4,4 +4,5 @@ mod contract;
 pub use contract::*;
 mod desktop;
 pub mod library;
+pub mod mutations;
 pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, prepare};

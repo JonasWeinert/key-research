@@ -164,7 +164,7 @@ tests and explicit reviewer integration checks for those.
   Test: portable `contract` Cargo tests and TS contract fixture test, full typecheck.
 - [x] 5 Add typed source get/summary/selection read functions wrapping existing commands.
   Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
-- [ ] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
+- [x] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
   Test: portable mutation tests for false/null/omitted values and closed input envelopes.
 - [ ] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
   Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
