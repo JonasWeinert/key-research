@@ -1,3 +1,4 @@
+import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
 // (library rows, canvas cards) or else on the focused pane's item.
@@ -116,7 +117,7 @@ export default function CommandCenter({
       window.removeEventListener("key:command", local); off(); disposers.forEach(dispose => dispose());
     };
   }, [invoke, workspaceId, commands]);
-  if (!open || !workspaceId) return null;
+  if (!open || !workspaceId) return <ShortcutHints keymap={keyboard?.keymap ?? {}} context={context} />;
   const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform());
   if (open.mode === "send") {
     const items = open.items;

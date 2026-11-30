@@ -800,6 +800,7 @@ export default function App() {
   const sidebarToggle = (
     <button
       className="key-sidebar-toggle"
+      data-command-id="sidebar"
       aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
       aria-expanded={!sidebarCollapsed}
       title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
@@ -986,7 +987,7 @@ export default function App() {
           </div>
           <div className="kx-sidebar-scroll" ref={sidebarScroll}>
             <nav className="kx-nav" aria-label="Main">
-              <button className="kx-nav-item kx-search-row" disabled={!workspaceId} onClick={() => window.dispatchEvent(new Event("key:search"))}>
+              <button className="kx-nav-item kx-search-row" data-command-id="search" disabled={!workspaceId} onClick={() => window.dispatchEvent(new Event("key:search"))}>
                 <Icon name="search" />
                 <span>Search</span>
                 <kbd>⌘⇧F</kbd>

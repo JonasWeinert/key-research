@@ -80,7 +80,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/catalog.test.ts` proves existing shortcut identities, guards and execution; palette render test proves current remaps.
 - [x] 7 Add a searchable keyboard Settings sheet with remap, conflict display, JSON and reset.
   Test: `commands/KeyboardSettings.test.tsx` checks rendered states and model validation; specimen later exercises interactions.
-- [ ] 8 Add Cmd-hold hints anchored to visible registered actions without layout shifts.
+- [x] 8 Add Cmd-hold hints anchored to visible registered actions without layout shifts.
   Test: `commands/hints.test.ts` covers delay, release, blur and eligible targets; specimen checks geometry.
 - [ ] 9 Build registry-backed native menu descriptors with effective accelerators.
   Test: `main/command-menu.test.ts` checks platform/remap metadata and existing routing preservation.
