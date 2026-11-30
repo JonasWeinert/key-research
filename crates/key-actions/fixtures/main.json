@@ -129,6 +129,75 @@
         "workspace"
       ],
       "target": "main"
+    },
+    {
+      "name": "workspace.appearance.set",
+      "title": "Set workspace appearance",
+      "description": "Set the named workspace's icon and colour through the existing serialized registry operation and notify the launcher. Existing host validation remains authoritative.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "icon",
+          "color"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "root"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
     }
   ]
 }

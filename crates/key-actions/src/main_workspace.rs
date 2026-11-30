@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 input!(WorkspaceInfo, info, "workspace_info", {});
 input!(WorkspaceRename, rename, "workspace_rename", { pub name: String, });
+input!(WorkspaceAppearance, appearance, "workspace_set_appearance", { pub icon: String, pub color: String, });
 
 fn info_schema() -> Value {
     json!({"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"root":{"type":"string"},"icon":{"type":["string","null"]},"color":{"type":["string","null"]}},"required":["id","name","root"]})
@@ -35,6 +36,16 @@ fn definitions() -> Vec<Definition> {
         info_schema(),
     );
     rename_spec.target = Target::Main;
+    let mut appearance_spec = spec(
+        "workspace.appearance.set",
+        "Set workspace appearance",
+        "Set the named workspace's icon and colour through the existing serialized registry operation and notify the launcher. Existing host validation remains authoritative.",
+        true,
+        json!({"icon":{"type":"string"},"color":{"type":"string"}}),
+        &["icon", "color"],
+        info_schema(),
+    );
+    appearance_spec.target = Target::Main;
     vec![
         Definition {
             spec: info_spec,
@@ -45,6 +56,11 @@ fn definitions() -> Vec<Definition> {
             spec: rename_spec,
             command: "workspace_rename",
             prepare: rename,
+        },
+        Definition {
+            spec: appearance_spec,
+            command: "workspace_set_appearance",
+            prepare: appearance,
         },
     ]
 }

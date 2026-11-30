@@ -9,8 +9,10 @@ export interface ActionWorkspaceInfo {
 export interface WorkspaceActionParams {
   "workspace.info": { workspaceId: string };
   "workspace.rename": { workspaceId: string; name: string };
+  "workspace.appearance.set": { workspaceId: string; icon: string; color: string };
 }
 export interface WorkspaceActionResults {
   "workspace.info": ActionWorkspaceInfo | null;
   "workspace.rename": ActionWorkspaceInfo;
+  "workspace.appearance.set": ActionWorkspaceInfo;
 }

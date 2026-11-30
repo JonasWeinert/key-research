@@ -428,10 +428,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: all 67 portable tests, three real-host main-action tests, 22 focused Vitest
   cases, full workspace typecheck and Electron bundle. The existing post-write cache/
   refresh failure behavior is retained and tested; no renderer control changed.
-- [ ] 12ah Add a typed main workspace appearance action retaining registry/launcher hooks.
+- [x] 12ah Add a typed main workspace appearance action retaining registry/launcher hooks.
   Test: main_workspace appearance exact JSON/closed inputs; real-host trim/Unicode/color/
   failed-write/persistence parity; real Registry ordering/cache/launcher/failure parity;
   shell-only IPC authorization; full typecheck and Electron bundle.
+  Passed: all 68 portable tests, four real-host main-action tests, 25 focused Vitest
+  cases, full workspace typecheck and Electron bundle. The launcher-only native hook
+  and existing post-write cache failure behavior remain unchanged; no control changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   BLOCKED: UI migration/certification awaits repair and a zero-image reviewer diff. Run 10
   still changes 30 images; nonvisual main-action prerequisites 12af–ah proceed under 3b.

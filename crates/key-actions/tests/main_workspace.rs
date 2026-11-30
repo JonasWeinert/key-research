@@ -89,3 +89,56 @@ fn main_workspace_rename_preserves_names_and_leaves_registry_validation_to_its_o
         ErrorCode::UnknownAction
     );
 }
+
+#[test]
+fn main_workspace_appearance_keeps_exact_strings_and_closed_required_inputs() {
+    for (icon, color) in [
+        ("  🔬  ", "#aBc123"),
+        ("", "invalid"),
+        ("a\nb", "#112233"),
+        (&"🦀".repeat(33), "#112233"),
+    ] {
+        let call = prepare_main(
+            "workspace.appearance.set",
+            json!({"workspaceId":"two","icon":icon,"color":color}),
+        )
+        .unwrap();
+        assert_eq!(call.workspace_id, "two");
+        assert_eq!(call.command, "workspace_set_appearance");
+        assert_eq!(call.args, json!({"icon":icon,"color":color}));
+    }
+    for params in [
+        json!({"workspaceId":"two","icon":"🔬"}),
+        json!({"workspaceId":"two","color":"#112233"}),
+        json!({"workspaceId":"two","icon":null,"color":"#112233"}),
+        json!({"workspaceId":"two","icon":"🔬","color":false}),
+        json!({"workspaceId":"two","icon":"🔬","color":"#112233","name":"No rename"}),
+    ] {
+        assert_eq!(
+            prepare_main("workspace.appearance.set", params)
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidParams
+        );
+    }
+    let spec = main_catalogue()
+        .actions
+        .into_iter()
+        .find(|spec| spec.name == "workspace.appearance.set")
+        .unwrap();
+    assert!(spec.mutates);
+    assert_eq!(
+        spec.params["required"],
+        json!(["workspaceId", "icon", "color"])
+    );
+    assert_eq!(spec.result["type"], "object");
+    assert_eq!(
+        prepare(
+            "workspace.appearance.set",
+            json!({"workspaceId":"two","icon":"🔬","color":"#112233"})
+        )
+        .unwrap_err()
+        .code,
+        ErrorCode::UnknownAction
+    );
+}

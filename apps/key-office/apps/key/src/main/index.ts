@@ -3957,9 +3957,7 @@ else
           if (!record && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
           if (command === "workspace_set_appearance") {
             shell(event.sender.id);
-            const updated = await registry.setAppearance(workspaceId, args.icon, args.color);
-            launcher?.changed();
-            return updated;
+            return workspaceActions.setAppearance(workspaceId, args.icon, args.color);
           }
           // The display name; the registry keeps it for titles, menus and the workspaces window.
           if (command === "workspace_rename") {

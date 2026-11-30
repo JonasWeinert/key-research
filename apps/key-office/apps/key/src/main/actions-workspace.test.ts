@@ -28,7 +28,15 @@ vi.mock("./rust-bridge", () => ({ RustHost: class {
       state.name = args.name.trim();
       return structuredClone(state);
     }
-    if (command === "actions_main_prepare") return { ok: true, result: { workspaceId: args.params.workspaceId, command: args.action === "workspace.rename" ? "workspace_rename" : "workspace_info", args: args.action === "workspace.rename" ? { name: args.params.name } : {} } };
+    if (command === "workspace_set_appearance") {
+      const state = mock.states.get(root)!;
+      Object.assign(state, { icon: args.icon.trim(), color: args.color });
+      return structuredClone(state);
+    }
+    if (command === "actions_main_prepare") {
+      const { workspaceId, ...fields } = args.params;
+      return { ok: true, result: { workspaceId, command: ({ "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance" } as Record<string, string>)[args.action], args: fields } };
+    }
     if (command === "actions_main_list") return mainCatalogue();
     throw Error(`Unexpected mock host command: ${command}`);
   }
@@ -93,7 +101,7 @@ describe("typed main workspace actions", () => {
   it("preserves Rust validation failures and refuses unexpected prepared targets", async () => {
     const failure = { action: "workspace.info", code: "invalid_params", message: "unknown field current" };
     const invoke = vi.fn(async () => ({ ok: false, error: failure }));
-    const registry = { invoke: invoke as unknown as Registry["invoke"], rename: vi.fn() };
+    const registry = { invoke: invoke as unknown as Registry["invoke"], rename: vi.fn(), setAppearance: vi.fn() };
     const actions = new WorkspaceActions({ registry, refreshWorkspaces: vi.fn(), launcherChanged: vi.fn() });
     const service = new ActionCatalogueService({ desktop: vi.fn(), office: { list: vi.fn(), run: vi.fn() }, main: actions });
     expect(await service.reply("workspace.info", { workspaceId: "two", current: true })).toEqual({ ok: false, error: failure });
@@ -183,5 +191,62 @@ describe("typed main workspace actions", () => {
     expect(mock.calls).toEqual([]);
     expect(await run({ sender: { id: 8 } }, "workspace.info", { workspaceId: one.id })).toMatchObject({ ok: true, result: { id: one.id } });
     expect(await run({ sender: { id: 7 } }, "workspace.rename", { workspaceId: one.id, name: "Allowed" })).toMatchObject({ ok: true, result: { name: "Allowed" } });
+    mock.calls.length = 0;
+    expect(() => run({ sender: { id: 8 } }, "workspace.appearance.set", { workspaceId: one.id, icon: "🔬", color: "#112233" })).toThrow(/Only the workspace shell/);
+    expect(mock.calls).toEqual([]);
+    expect(await run({ sender: { id: 7 } }, "workspace.appearance.set", { workspaceId: one.id, icon: "🔬", color: "#112233" })).toMatchObject({ ok: true, result: { icon: "🔬", color: "#112233" } });
+  });
+  it("persists appearance through the real registry and notifies only the launcher after saving", async () => {
+    const { root, registry, service, one, two, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    mock.states.get(join(two.root, ".key"))!.root = "/old/location";
+    launcherChanged.mockImplementation(() => {
+      const entry = JSON.parse(readFileSync(join(root, "registry", "workspaces.json"), "utf8")).workspaces.find((w: any) => w.id === two.id);
+      expect(entry).toEqual({ ...two, icon: "🔬", color: "#aBc123" });
+    });
+    const params: WorkspaceActionParams["workspace.appearance.set"] = { workspaceId: two.id, icon: "  🔬  ", color: "#aBc123" };
+    const value = await service.run<WorkspaceActionResults["workspace.appearance.set"]>("workspace.appearance.set", params, { priority: "background", background: true });
+    expect(value).toEqual({ ...two, icon: "🔬", color: "#aBc123" });
+    expect(launcherChanged).toHaveBeenCalledTimes(1); expect(refreshWorkspaces).not.toHaveBeenCalled();
+    expect((await registry.known()).find(w => w.id === one.id)).toEqual(one);
+    expect(mock.calls).toEqual([
+      { command: "actions_main_prepare", args: { action: "workspace.appearance.set", params }, root: join(two.root, ".key") },
+      { command: "workspace_set_appearance", args: { icon: "  🔬  ", color: "#aBc123" }, root: join(two.root, ".key") },
+    ]);
+    expect(JSON.parse(await saved()).workspaces.find((w: any) => w.id === two.id)).toEqual(value);
+  });
+  it("serializes appearance with rename and recovers from host failures without changing cache or notifying", async () => {
+    const { registry, service, one, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    const before = await saved();
+    mock.before = async command => { if (command === "workspace_set_appearance") throw Error("Choose a valid colour"); };
+    expect(await service.reply("workspace.appearance.set", { workspaceId: one.id, icon: "🔬", color: "invalid" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Choose a valid colour" } });
+    expect(await saved()).toBe(before); expect((await registry.known())[0]).toEqual(one);
+    expect(refreshWorkspaces).not.toHaveBeenCalled(); expect(launcherChanged).not.toHaveBeenCalled();
+    const writes: string[] = [];
+    let active = 0, maximum = 0;
+    mock.before = async command => {
+      if (!["workspace_set_appearance", "workspace_rename"].includes(command)) return;
+      active++; maximum = Math.max(maximum, active); await Promise.resolve(); writes.push(command); active--;
+    };
+    await Promise.all([
+      service.run("workspace.appearance.set", { workspaceId: one.id, icon: "🌱", color: "#112233" }),
+      service.run("workspace.rename", { workspaceId: one.id, name: "Research" }),
+    ]);
+    expect(writes).toEqual(["workspace_set_appearance", "workspace_rename"]); expect(maximum).toBe(1);
+    expect(JSON.parse(await saved()).workspaces[0]).toMatchObject({ name: "Research", icon: "🌱", color: "#112233" });
+    expect(launcherChanged).toHaveBeenCalledTimes(2); expect(refreshWorkspaces).toHaveBeenCalledTimes(1);
+  });
+  it("retains the existing post-write appearance cache failure and supports clearing the icon afterwards", async () => {
+    const { root, registry, service, one, saved, refreshWorkspaces, launcherChanged } = await fixture();
+    const file = join(root, "registry", "workspaces.json"), backup = join(root, "registry", "saved.json");
+    const before = await saved();
+    await rename(file, backup); await mkdir(file);
+    expect(await service.reply("workspace.appearance.set", { workspaceId: one.id, icon: "🔬", color: "#112233" })).toMatchObject({ ok: false, error: { code: "execution_failed" } });
+    expect(await readFile(backup, "utf8")).toBe(before);
+    expect((await registry.known())[0]).toMatchObject({ icon: "🔬", color: "#112233" });
+    expect(launcherChanged).not.toHaveBeenCalled(); expect(refreshWorkspaces).not.toHaveBeenCalled();
+    await rm(file, { recursive: true }); await rename(backup, file);
+    expect(await service.run("workspace.appearance.set", { workspaceId: one.id, icon: "  ", color: "#112233" })).toMatchObject({ icon: "", color: "#112233" });
+    expect(JSON.parse(await saved()).workspaces[0].icon).toBe("");
+    expect(launcherChanged).toHaveBeenCalledTimes(1); expect(refreshWorkspaces).not.toHaveBeenCalled();
   });
 });

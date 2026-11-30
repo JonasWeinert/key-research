@@ -148,3 +148,68 @@ fn actions_main_workspace_rename_keeps_real_validation_identity_and_persistence(
         assert_eq!(legacy("store_journal", json!({})), history);
     });
 }
+
+#[test]
+fn actions_main_workspace_appearance_keeps_real_unicode_validation_and_persistence() {
+    super::tests::with_workspace_action_host(true, |root, legacy, _| {
+        let history = legacy("store_journal", json!({}));
+        let original = legacy("workspace_info", json!({}));
+        let call = prepare(
+            "workspace.appearance.set",
+            json!({"workspaceId":"one","icon":"  🔬  ","color":"#aBc123"}),
+        );
+        assert_eq!(call["ok"], true);
+        assert_eq!(legacy("workspace_info", json!({})), original);
+        let appearance = legacy(
+            call["result"]["command"].as_str().unwrap(),
+            call["result"]["args"].clone(),
+        );
+        assert_eq!(appearance["icon"], "🔬");
+        assert_eq!(appearance["color"], "#aBc123");
+        for key in ["id", "root", "name"] {
+            assert_eq!(appearance[key], original[key]);
+        }
+        let reopened = key_library::Library::open(root.join(".key")).unwrap();
+        assert_eq!(
+            serde_json::to_value(reopened.workspace_info().unwrap().unwrap()).unwrap(),
+            appearance
+        );
+        let host = crate::backend::Host::new(root.join(".key")).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .build()
+            .unwrap();
+        for (icon, color) in [
+            ("a\nb", "#112233"),
+            (&"🦀".repeat(33), "#112233"),
+            ("x", "#123"),
+            ("x", "1234567"),
+            ("x", "#12345g"),
+            ("x", " #123456"),
+        ] {
+            assert!(
+                runtime
+                    .block_on(host.dispatch(
+                        "workspace_set_appearance",
+                        &json!({"icon":icon,"color":color}),
+                        &[],
+                        &http::HeaderMap::new()
+                    ))
+                    .is_err()
+            );
+            assert_eq!(legacy("workspace_info", json!({})), appearance);
+        }
+        // The existing icon bound counts Unicode scalar values, not bytes; an empty icon clears it.
+        let wide = legacy(
+            "workspace_set_appearance",
+            json!({"icon":"🦀".repeat(32),"color":"#112233"}),
+        );
+        assert_eq!(wide["icon"], "🦀".repeat(32));
+        let cleared = legacy(
+            "workspace_set_appearance",
+            json!({"icon":"  ","color":"#112233"}),
+        );
+        assert_eq!(cleared["icon"], "");
+        assert_eq!(legacy("store_journal", json!({})), history);
+    });
+}

@@ -4,17 +4,17 @@ import { actionWorkspace } from "./actions";
 import type { Registry } from "./workspaces";
 
 interface Dependencies {
-  registry: Pick<Registry, "invoke" | "rename">;
+  registry: Pick<Registry, "invoke" | "rename" | "setAppearance">;
   refreshWorkspaces(): Promise<unknown>;
   launcherChanged(): void;
 }
-const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename" };
+const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance" };
 export function isWorkspaceAction(name: string): boolean {
   return Object.hasOwn(commands, name);
 }
 /** The old identity mutations are shell-only, even for a reader in the same workspace. */
 export function requireWorkspaceActionOwner(name: string | undefined, isShell: boolean): void {
-  if (name === "workspace.rename" && !isShell) throw Error("Only the workspace shell can perform this operation");
+  if ((name === "workspace.rename" || name === "workspace.appearance.set") && !isShell) throw Error("Only the workspace shell can perform this operation");
 }
 export class WorkspaceActions {
   private catalogue?: Promise<ActionCatalogue>;
@@ -24,6 +24,11 @@ export class WorkspaceActions {
   async rename(workspaceId: string, name: string) {
     const result = await this.deps.registry.rename(workspaceId, name);
     await this.deps.refreshWorkspaces();
+    this.deps.launcherChanged();
+    return result;
+  }
+  async setAppearance(workspaceId: string, icon: string, color: string) {
+    const result = await this.deps.registry.setAppearance(workspaceId, icon, color);
     this.deps.launcherChanged();
     return result;
   }
@@ -46,6 +51,7 @@ export class WorkspaceActions {
     // The preparer is a closed Rust catalogue, never an arbitrary command transport.
     if (call.workspaceId !== workspaceId || call.command !== commands[name]) throw Error("Main action preparation returned an unexpected target");
     if (name === "workspace.rename") return this.rename(workspaceId, call.args.name as string);
+    if (name === "workspace.appearance.set") return this.setAppearance(workspaceId, call.args.icon as string, call.args.color as string);
     return this.deps.registry.invoke(call.command, {
       ...call.args,
       ...(options?.background === undefined ? {} : { $background: options.background }),
