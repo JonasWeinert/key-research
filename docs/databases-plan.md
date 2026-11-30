@@ -390,6 +390,10 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.2: workspace tests passed 920 tests outside the socket-dependent AI client
+  file; its nine tests failed with `listen EPERM` and need an outside rerun. Workspace
+  typecheck, theme-colour validation and the Electron production build passed headlessly.
+
 - Phase 7.1: the full store suite passed 291 tests in release with one test thread,
   and the library suite passed 45 in release. The host debug suite passed 181 tests,
   ignored one, and could not bind loopback for `web_search/http.rs`'s

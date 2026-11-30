@@ -403,8 +403,11 @@ them outside the sandbox.
       Store: 291 passed in release with one test thread; library: 45 passed in release.
       Host: 181 passed, one ignored; `web_search/http.rs::a_mock_is_reached_only_through_an_override`
       could not bind loopback in the sandbox and requires an outside rerun.
-- [ ] 7.2 Full `npm test` and `npm run typecheck` in `apps/key-office`, the theme-colour
+- [x] 7.2 Full `npm test` and `npm run typecheck` in `apps/key-office`, the theme-colour
       check, and `npm run build -w @key/electron` (a build, not a launch).
+      All non-socket tests passed (920 across the workspace); the nine tests in
+      `src/main/ai/client.test.ts` could not bind loopback and need an outside rerun.
+      Typecheck, theme validation and the Electron build passed.
 - [ ] 7.3 Compiler warnings introduced by this work are gone; dead code, leftover debug
       output and unused exports from earlier phases are removed.
 - [ ] 7.4 Read the whole diff against `main` once as a reviewer would. Look for: anything
