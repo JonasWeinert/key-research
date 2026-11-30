@@ -66548,12 +66548,8 @@
             ]
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -66617,12 +66613,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -66686,12 +66678,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -66755,12 +66743,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -66821,12 +66805,8 @@
         "additionalProperties": false,
         "properties": {
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "type": "object"
@@ -66839,6 +66819,65 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_driver_auto",
+      "title": "Fill automatic recipes",
+      "description": "For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
           },
           "error": {
             "type": "object",

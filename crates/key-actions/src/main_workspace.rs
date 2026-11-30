@@ -46,7 +46,7 @@ fn definitions() -> Vec<Definition> {
         info_schema(),
     );
     appearance_spec.target = Target::Main;
-    let mut definitions = vec![
+    let definitions = vec![
         Definition {
             spec: info_spec,
             command: "workspace_info",
@@ -63,7 +63,6 @@ fn definitions() -> Vec<Definition> {
             prepare: appearance,
         },
     ];
-    definitions.extend(crate::main_fill::definitions());
     definitions
 }
 

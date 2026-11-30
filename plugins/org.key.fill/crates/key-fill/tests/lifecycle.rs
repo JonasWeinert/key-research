@@ -29,23 +29,35 @@ fn decide(k: &mut Kernel, action: &str, params: Value) -> (Option<Route>, Option
     (d.route, d.owner, verdict)
 }
 
+/// Whether the ledger holds fill's `auto` job (the activity monitor's rows list each job).
+fn auto_job(k: &Kernel) -> bool {
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let rows = activity["rows"].as_array().cloned().unwrap_or_default();
+    rows.iter().any(|r| r["plugin"] == "org.key.fill" && r["jobs"].as_array().is_some_and(|jobs| jobs.iter().any(|j| j["id"] == "auto")))
+}
+
 #[test]
-fn the_kernel_refuses_fill_while_it_is_off() {
+fn the_kernel_refuses_fill_and_drops_its_job_while_it_is_off() {
     let mut k = kernel();
     let w = json!({"workspaceId": "w1"});
     assert_eq!(decide(&mut k, "fill.recipe.list", w.clone()), (Some(Route::Desktop), Some("org.key.fill".into()), "allow".into()));
+    // The driver's actions run in the package's main part.
+    assert_eq!(decide(&mut k, "fill.driver.active", w.clone()).0, Some(Route::Main));
+    assert!(auto_job(&k), "the manifest's auto job is on the ledger");
 
     k.disable("org.key.fill").unwrap();
     assert_eq!(k.registry.state("org.key.fill"), Some(PluginState::Disabled));
-    for action in ["fill.recipe.list", "fill.run.create", "fill.run.review", "fill.marks", "fill.cell.useAnswer", "fill.driver.start", "fill.driver.active"] {
+    for action in ["fill.recipe.list", "fill.run.create", "fill.run.review", "fill.marks", "fill.cell.useAnswer", "fill.driver.start", "fill.driver.active", "fill.driver.auto"] {
         assert_eq!(decide(&mut k, action, w.clone()).2, "plugin_disabled", "{action}");
     }
+    assert!(k.scheduler.account("org.key.fill").is_none(), "no job is woken for it");
     // The rest of the app: the library and its properties still run.
     assert_eq!(decide(&mut k, "library.summary.get", w.clone()).2, "allow");
     assert_eq!(decide(&mut k, "library.property.list", w.clone()).2, "allow");
 
     k.enable("org.key.fill").unwrap();
     assert_eq!(decide(&mut k, "fill.recipe.list", w).2, "allow");
+    assert!(auto_job(&k));
 }
 
 #[test]

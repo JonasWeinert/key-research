@@ -45878,15 +45878,10 @@
       "title": "Set workspace appearance"
     },
     {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
       "name": "fill.driver.start",
+      "title": "Start fill run",
+      "description": "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
+      "mutates": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -46016,11 +46011,6 @@
             ]
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -46033,19 +46023,20 @@
       "result": {
         "type": "object"
       },
-      "target": "main",
-      "title": "Start fill run"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
+      "destructive": false,
       "kinds": [
         "library"
       ],
-      "mutates": true,
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "fill.driver.pause",
+      "title": "Pause fill run",
+      "description": "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
+      "mutates": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -46053,11 +46044,6 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -46070,19 +46056,20 @@
       "result": {
         "type": "object"
       },
-      "target": "main",
-      "title": "Pause fill run"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
+      "destructive": false,
       "kinds": [
         "library"
       ],
-      "mutates": true,
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "fill.driver.resume",
+      "title": "Resume fill run",
+      "description": "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
+      "mutates": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -46090,11 +46077,6 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -46107,19 +46089,20 @@
       "result": {
         "type": "object"
       },
-      "target": "main",
-      "title": "Resume fill run"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
+      "destructive": false,
       "kinds": [
         "library"
       ],
-      "mutates": true,
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "fill.driver.cancel",
+      "title": "Cancel fill run",
+      "description": "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
+      "mutates": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -46127,11 +46110,6 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -46144,28 +46122,24 @@
       "result": {
         "type": "object"
       },
-      "target": "main",
-      "title": "Cancel fill run"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
+      "destructive": false,
       "kinds": [
         "library"
       ],
-      "mutates": true,
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "fill.driver.active",
+      "title": "Get active fill runs",
+      "description": "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
+      "mutates": true,
       "params": {
         "additionalProperties": false,
         "properties": {
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
             "type": "string"
           }
         },
@@ -46180,8 +46154,43 @@
         },
         "type": "array"
       },
-      "target": "main",
-      "title": "Get active fill runs"
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "fill.driver.auto",
+      "title": "Fill automatic recipes",
+      "description": "For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "null"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
     },
     {
       "name": "library.review.aiSuggest",
