@@ -4722,6 +4722,7 @@ dependencies = [
  "sqlite-vec",
  "tempfile",
  "unicode-normalization",
+ "url",
 ]
 
 [[package]]

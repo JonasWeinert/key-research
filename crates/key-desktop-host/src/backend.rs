@@ -3,6 +3,10 @@
 mod native_process;
 #[path = "scholarly_resolver.rs"]
 mod scholarly_resolver;
+#[path = "media_fetch.rs"]
+mod media_fetch;
+#[path = "media_commands.rs"]
+mod media_commands;
 #[path = "library_store.rs"]
 mod library_store;
 #[path = "linked_folders.rs"]

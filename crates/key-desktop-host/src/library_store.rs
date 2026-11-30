@@ -233,6 +233,12 @@ impl Library {
         if let Some(result) = super::source_move::dispatch(self, command, args, root) {
             return Some(result);
         }
+        if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch) {
+            return Some(result.and_then(|value| {
+                if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply"|"store_media_import_file") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
+                json_output(value)
+            }));
+        }
         let result = match command {
             "store_sources" => self.parse::<ListQuery>(args).and_then(|q| json_output(self.store.list_sources(&q)?)),
             "store_summary" => self.store.summary().and_then(|(sources, notes)| json_output(serde_json::json!({ "sources": sources, "notes": notes }))),
@@ -736,6 +742,11 @@ impl Library {
     pub fn import_file(&self, path: &Path, expected_hash: Option<&str>, root: &Path, collection: Option<&str>) -> Result<Json, String> {
         if !path.is_file() {
             return Err(format!("{} is not a file", path.display()));
+        }
+        if expected_hash.is_none() && key_store::media::import::is_media_file(path)? {
+            let source=self.store.import_media_file(path,None,json!({"kind":"file-import"}))?;
+            if let Some(collection)=collection {self.store.set_membership(collection,std::slice::from_ref(&source.id),true)?;}
+            return Ok(json!({"id":source.id,"hash":source.file_hash(),"title":source.title()}));
         }
         let hash = key_index::file_hash(path)?;
         if let Some(expected) = expected_hash {

@@ -300,7 +300,7 @@ pub(crate) fn run(db: &Connection, query: &SearchQuery, vector: Option<&[f32]>) 
     let per_source = query.passages_per_source.unwrap_or(3).min(20);
     let mut text_of = db
         // A document's passage (a linked folder's or the library's) is under a heading, a deck's on a slide: its anchor and text.
-        .prepare("SELECT c.page, c.start_seconds, c.text, c.note_id, CASE WHEN (c.section LIKE 'heading:%' OR c.section LIKE 'slide:%') AND (c.file_id IS NOT NULL OR c.kind IN ('heading', 'paragraph')) THEN c.section END,
+        .prepare("SELECT c.page, c.start_seconds, c.text, c.note_id, CASE WHEN c.kind = 'media-annotation' THEN c.section WHEN c.kind = 'caption' THEN 't=' || c.start_seconds WHEN (c.section LIKE 'heading:%' OR c.section LIKE 'slide:%') AND (c.file_id IS NOT NULL OR c.kind IN ('heading', 'paragraph')) THEN c.section END,
                   CASE WHEN (c.section LIKE 'heading:%' OR c.section LIKE 'slide:%') AND (c.file_id IS NOT NULL OR c.kind IN ('heading', 'paragraph')) THEN (SELECT h.text FROM chunks h WHERE h.kind = 'heading' AND h.section = c.section
                     AND ((c.file_id IS NOT NULL AND h.file_id = c.file_id) OR (c.file_id IS NULL AND h.source_id = c.source_id)) LIMIT 1) END, c.kind
                   FROM chunks c WHERE c.id = ?")

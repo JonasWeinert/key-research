@@ -97,7 +97,7 @@ export class WebSources {
       const path = join(directory, name);
       await writeFile(path, snapshot.html, "utf8");
       let id: string;
-      if (existing && !existing.filePath) {
+      if (existing && (!existing.filePath || existing.kind === "web")) {
         id = (await this.invoke<Source>("store_attach_file", { id: existing.id, path }, workspaceId)).id;
       } else {
         const [created] = await this.invoke<{ id: string; existing?: boolean }[]>("store_import_files", { paths: [path] }, workspaceId);
@@ -108,6 +108,12 @@ export class WebSources {
         { id, meta: snapshot.meta, capturedAt: snapshot.capturedAt, existingId: existing?.id ?? null, existingKind: existing?.kind ?? null, existingHadFile: !!existing?.filePath },
         workspaceId,
       );
+      // DOM collection stays in the shell; shared ranked extraction and provenance are Rust.
+      if (live) {
+        const htmlPath = join(directory, "metadata.html");
+        await writeFile(htmlPath, live.html, "utf8");
+        await this.invoke("store_web_meta_apply", { id, url: live.url, htmlPath, fresh: !existing }, workspaceId);
+      }
       // The host reads the reference list from the live page and keeps it as an analysis.
       if (live) await this.invoke("store_web_references_detect", { id, html: live.html, url: live.url }, workspaceId).catch(() => undefined);
       this.changed();
@@ -121,7 +127,7 @@ export class WebSources {
   private async livePage(contents: WebContents): Promise<{ html: string; url: string } | undefined> {
     try {
       const page = (await contents.executeJavaScriptInIsolatedWorld(1999, [{ code: LIVE_PAGE_SCRIPT }], false)) as { html?: unknown; url?: unknown };
-      return typeof page?.html === "string" && page.html.length < 64 * 1024 * 1024 ? { html: page.html, url: String(page.url ?? "") } : undefined;
+      return typeof page?.html === "string" && Buffer.byteLength(page.html, "utf8") <= 8 * 1024 * 1024 ? { html: page.html, url: String(page.url ?? "") } : undefined;
     } catch {
       return undefined;
     }
