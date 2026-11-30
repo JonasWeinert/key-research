@@ -206,6 +206,40 @@ eagerly in the specimen gives zero changed pixels).
 | Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | open |
 | `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
 
+## Phase 2b: org.key.review (wave/p-review)
+
+Done: `plugins/org.key.review` (docs/architecture/plugin-packages.md §11). `crates/key-review`
+holds the engine and its host commands (`src/host/`, registered through `key-plugin`); the 145
+`library.review.*` actions are the manifest's (removed from key-actions; fixtures and API
+reference regenerated); AI screening and extraction suggestions and a full text's bytes are typed
+main actions (`library.review.aiSuggest`, `.aiExtract`, `.fulltextBytes`, manifest
+`target: "main"`, `main/plugin.ts`) over the new `org.key.ai.completion` seam; the UI is in `ui/`
+behind seams (`org.key.review.source`, `org.key.review.send`; consumes
+`org.key.literature.search`, `org.key.web.browserBar`, `org.key.pdf.reading`). New host seams:
+`library.files`, `metadata.openalex`, `web.identifiers`, `literature.runs`, `bibtex.records`;
+the library's undo reaches the review through the `library_journal_step` hook. Kernel: manifest
+actions may carry `target: "main"` (key-plugin-api `ActionTarget`, routed to main); main gained
+`MainPluginContext.actions` / `.invoke` and `MainPlugins.provideHost`.
+Tests: key-review 123 unit (incl. the moved library-sync and std-B host tests), 4 action
+(moved from key-actions: names, closed envelopes, pass-through, examples), 2 lifecycle (kernel
+routes host and main actions and refuses all while off, library still allowed; host stops,
+refuses, keeps `reviews.sqlite3`, the journal hook leaves, restored); host 3
+(`plugins/org.key.review/tests/host.rs`: the moved item-15 review test, a records file through
+`bibtex.records`, plugins_state off/on with the library's undo still working); vitest: the
+review tests (`review-actions.test.ts` covers every bound method, now with no legacy calls),
+`tests/disable.test.tsx` (every surface, seam and the main part hidden and restored). Pixels:
+new `shell-review` and `shell-review-screening` specimens; all 42 action and shell captures
+identical (0 changed pixels) before and after the move (baseline at 517ce120). Layer baseline:
+the 32 review entries removed, none added.
+
+| Item | Status |
+|---|---|
+| Layer lint ignores `[dev-dependencies]` (tests read records files with key-biblio; run time goes through `bibtex.records`). Accept, or move the parsing tests into `tests/host.rs` | decide |
+| Review help texts moved to the shell's help registry (`help-review.ts`, `help-review-synthesis.ts`) because the registry is typed and shell-owned, as feeds' were; a help contribution point would let packages own them | decide |
+| `review-search.tsx` still imports literature's `db-search.css` and `db-boolean.css` (CSS is not counted by the lint; kept for identical pixels); the source page's review-link styles stay in `source-full-texts.css` | open |
+| The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
+| `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
