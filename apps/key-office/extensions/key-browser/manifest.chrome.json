@@ -12,7 +12,8 @@
     "alarms",
     "contextMenus",
     "clipboardWrite",
-    "sidePanel"
+    "sidePanel",
+    "identity"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -44,6 +45,8 @@
         "editor.js",
         "google-docs.js",
         "trigger.js",
+        "google-docs-read.js",
+        "document-api.js",
         "content.js"
       ],
       "run_at": "document_idle",
@@ -60,9 +63,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "picker.html",
-        "picker.js",
-        "picker.css",
         "model.js",
         "tokens.css",
         "shadow-tokens.css",
