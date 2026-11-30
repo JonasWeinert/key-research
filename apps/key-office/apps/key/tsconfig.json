@@ -3,6 +3,10 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    // The renderer's command registry is also loaded by Node in the browser extension's tests,
+    // whose ESM loader needs explicit .ts extensions on that file's imports.
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,

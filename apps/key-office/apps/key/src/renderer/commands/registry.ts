@@ -1,6 +1,6 @@
 /** D2's renderer-only command catalogue. Domain operations stay behind run callbacks. */
 import type { Keybinding } from "@key/plugin-api";
-import { accepts, fromEqualities } from "../contributions/when";
+import { accepts, fromEqualities } from "../contributions/when.ts";
 export type CommandContext = Readonly<Record<string, string | boolean | undefined>>;
 export type When = Readonly<Record<string, string | boolean>>;
 export type Platform = "mac" | "windows" | "linux";
