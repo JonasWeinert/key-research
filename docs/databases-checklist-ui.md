@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.16 prerequisite: built an isolated month/week calendar surface that places host-supplied spans, exposes day add and row open actions, and reports drag destinations including the grabbed day and undated rows. Its focused headless vitest passed (1 test), Electron typecheck and the theme-colour check passed. It is not connected to host windows, writes, saved view options or the database page; paging and visual inspection remain open.
+
 - This run, 6.17 prerequisite: resizing the start of a point with separate date columns now keeps its old position as the end, and same-day gestures avoid writes. The focused timeline model vitest file passed (12 tests). The timeline UI remains open.
 
 - This run, 6.17 prerequisite: added calendar-aligned day, week, month and quarter timeline axis segments with clipped widths. The focused timeline model vitest file passed (12 tests). These segments are not connected to a timeline UI.
