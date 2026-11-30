@@ -10,6 +10,16 @@
       canClip: !!web, kind: pdf ? "pdf" : "page",
       detail: web ? (pdf ? "Save this PDF to your library" : "Save this page or a text selection") : "Open a web page to save it to Key" };
   };
+  K.settings = function (value = {}) {
+    return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
+      plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",
+      citeCommand: ["cite", "citep", "citet", "parencite", "textcite", "autocite"].includes(value?.citeCommand) ? value.citeCommand : "cite",
+      floatingButton: value?.floatingButton !== false };
+  };
+  K.recentClips = function (clips) {
+    return (Array.isArray(clips) ? clips : []).filter(c => c && typeof c.id === "string" && typeof c.title === "string")
+      .slice(0, 20).map(c => ({ id: c.id.slice(0, 200), title: c.title.slice(0, 300), savedAt: Number.isFinite(c.savedAt) ? c.savedAt : 0 }));
+  };
   K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key is not running";
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

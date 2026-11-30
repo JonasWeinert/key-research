@@ -9,12 +9,13 @@ export function worker({ token, fetch = async () => ({ status: 204 }) } = {}) {
   const storage = data => ({ get: async key => ({ [key]: data[key] }), set: async change => Object.assign(data, change), remove: async key => { delete data[key]; } });
   const chrome = {
     storage: { local: storage(local), session: storage(session) },
-    runtime: { getManifest: () => ({ version: "0.4.0" }), reload: () => reloads++, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
+    runtime: { id: "key-test", getURL: path => `chrome-extension://key-test/${path}`, getManifest: () => ({ version: "0.4.0" }), reload: () => reloads++, onMessage: event("message"), onStartup: event("startup"), onInstalled: event("installed") },
     alarms: { create() {}, onAlarm: event("alarm") },
     tabs: { onUpdated: event("updated"), onCreated: event("created"), onRemoved: event("removed") },
     webRequest: { onHeadersReceived: event("headers") },
   };
   const context = vm.createContext({ chrome, fetch, URL, TextDecoder, Blob, setTimeout, clearTimeout, console });
+  vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);
   return { context, events, local, session, chrome, get reloads() { return reloads; } };
 }

@@ -35,16 +35,8 @@ const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST
 api.runtime.onMessage.addListener((message, sender, respond) => {
   if (typeof message?.keyUi === "string") {
     if (sender.id !== api.runtime.id || !sender.url?.startsWith(api.runtime.getURL(""))) return undefined;
-    if (message.keyUi === "state") {
-      void (async () => {
-        const paired = !!(await token());
-        const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
-        const stored = await api.storage.local.get("settings");
-        respond({ paired, connected: !!info, canClip: !!info?.canClip, settings: stored.settings ?? {}, recent: [] });
-      })();
-      return true;
-    }
-    return undefined;
+    void uiRequest(message).then(respond, error => respond({ ok: false, error: String(error.message ?? error) }));
+    return true;
   }
   // Only Key's own pairing page (pair.js runs nowhere else).
   if (typeof message?.keyPair !== "string" || !/^http:\/\/127\.0\.0\.1:47615\/pair\//.test(sender.url ?? "")) return undefined;
@@ -54,6 +46,24 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   });
   return true;
 });
+
+async function uiRequest(message) {
+  if (message.keyUi === "state") {
+    const paired = !!(await token());
+    const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    const { settings } = await api.storage.local.get("settings");
+    const { recent } = await api.storage.local.get("recent");
+    return { paired, connected: !!info, canClip: !!info?.canClip, settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
+  }
+  if (message.keyUi === "settings") {
+    const settings = KeyBrowser.settings(message.settings);
+    await api.storage.local.set({ settings });
+    return { ok: true, settings };
+  }
+  if (message.keyUi === "clearRecent") { await api.storage.local.remove("recent"); return { ok: true }; }
+  if (message.keyUi === "disconnect") { await api.storage.local.remove("token"); return { ok: true }; }
+  throw Error("Unknown extension action");
+}
 
 // ── Jobs ──
 const jobs = async () => (await api.storage.session.get("jobs")).jobs ?? {};
