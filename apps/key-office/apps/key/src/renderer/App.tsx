@@ -450,10 +450,7 @@ export default function App() {
       return;
     }
     if (r.properties?.path && r.properties?.editor) {
-      action("open-record-file", {
-        recordId: r.id,
-        workspaceId: r.workspaceId || workspaceId,
-      });
+      layoutTask(() => shellUi.openRecordFile(r.workspaceId || workspaceId, r.id));
       return;
     }
     openContent({
@@ -644,7 +641,7 @@ export default function App() {
   );
   useEffect(() => api().on("toggle-inspector", () => setInspectorOpen((open) => !open)), []);
   const switchWorkspace = (id: string, newWindow = false) =>
-    task(() => api().tabAction("switch-workspace", { workspaceId: id, newWindow }));
+    task(async () => { await shellUi.switchWorkspace(id, newWindow); });
   const [switcherRequest, setSwitcherRequest] = useState(0);
   // The Zotero sheet, from the status bar or the library's Add menu, over any tab.
   const [zoteroSheet, setZoteroSheet] = useState<boolean | "import" | "sync">(false);
@@ -878,11 +875,11 @@ export default function App() {
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
           { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : action("split-right") },
-          { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => action("quick-capture") },
+          { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => layoutTask(() => shellUi.quickCapture()) },
           { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
           { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", shortcut: "⌘/", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
-          { id: "all-tabs", label: "Show all tabs", icon: "tabs", shortcut: "⌃⇥", keywords: "switch tab overview open tabs", run: () => setTimeout(() => void action("tab-switcher", { op: "open" })) },
+          { id: "all-tabs", label: "Show all tabs", icon: "tabs", shortcut: "⌃⇥", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
         ]}
       />
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
@@ -965,11 +962,11 @@ export default function App() {
               selectedId={workspaceId}
               openElsewhere={(tabs.windows ?? []).filter((w) => w.windowId !== tabs.windowId).map((w) => w.workspaceId)}
               openRequest={switcherRequest}
-              onHome={() => action("open-home")}
+              onHome={() => layoutTask(() => shellUi.openHome())}
               onSettings={() => openSettingsTarget({ window: "workspace", section: "workspace" })}
               onSelect={(id, newWindow) =>
                 // Choosing the workspace this window already shows goes Home.
-                id === tabs.workspaceId && !newWindow ? action("open-home") : void switchWorkspace(id, newWindow)
+                id === tabs.workspaceId && !newWindow ? layoutTask(() => shellUi.openHome()) : void switchWorkspace(id, newWindow)
               }
               onAdd={async () => {
                 const added = await api().addWorkspace();
@@ -1206,10 +1203,10 @@ export default function App() {
                   tabIndex={-1}
                   hidden={!rect}
                   onPointerDownCapture={() => {
-                    if (tabs.activeViewId !== v.id) action("focus", { viewId: v.id });
+                    if (tabs.activeViewId !== v.id) layoutTask(() => shellUi.show(v.id));
                   }}
                   onFocusCapture={() => {
-                    if (tabs.activeViewId !== v.id) action("focus", { viewId: v.id });
+                    if (tabs.activeViewId !== v.id) layoutTask(() => shellUi.show(v.id));
                   }}
                   style={rect && { left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width, height: rect.height }}
                 >

@@ -2,6 +2,7 @@
 // kind chips and the library's filter tokens. While the tab is focused, a click in the
 // sidebar narrows the search (a collection, the library, a note …) instead of leaving;
 // clicking the same thing again opens it.
+import { shellUi } from "./actions-shell";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_FIND, FIND_KINDS, KIND_LABEL, kindOf, onPendingFind, sidebarFilter, takePendingFind, useFind, type FindKind, type FindResult, type FindState } from "./global-search";
 import { Icon } from "./icons";
@@ -179,8 +180,8 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
     if (!entry) return;
     if (!newTab && entry.passageId && entry.documentHash && entry.sourceKind === "pdf") {
       const page = entry.anchor?.startsWith("page:") ? Number(entry.anchor.slice(5)) : 0;
-      void bridge().tabAction("preview-result", {
-        sourceViewId: viewId,
+      void shellUi.searchPreview({
+        sourceViewId: viewId ?? "",
         source: { documentHash: entry.documentHash, documentId: entry.documentHash, title: entry.title, workspaceId },
         hit: { id: entry.passageId, documentHash: entry.documentHash, documentTitle: entry.title, page, workspaceId },
         results: passages.map((p) => ({

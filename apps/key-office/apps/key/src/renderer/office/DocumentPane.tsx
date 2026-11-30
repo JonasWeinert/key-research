@@ -1,3 +1,4 @@
+import { shellUi } from "../actions-shell";
 import { registerEditorCommands } from "../commands/editor-commands";
 import { attachOfficeVim } from "../vim/office";
 // A document tab: Word, OpenDocument and RTF files in the DOCX editor (@key/docx-ui,
@@ -100,9 +101,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
   latestPath.current = path;
 
   const report = () =>
-    void bridge()
-      .tabAction("content-state", { viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title })
-      .catch(() => {});
+    void shellUi.paneState({ viewId, docId: doc.current, dirty: status.current.dirty, title: status.current.title }).catch(() => {});
   // The readers' card over cited works, one per tab.
   const cards = useMemo(() => new WorkCards(), []);
   useEffect(() => () => cards.close(), [cards]);

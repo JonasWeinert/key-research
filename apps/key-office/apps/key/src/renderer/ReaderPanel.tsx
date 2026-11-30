@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
@@ -90,7 +91,7 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
     return () => clearTimeout(timer);
   }, [report, refresh]);
   const open = useCallback(
-    (id: string) => void shellApi().tabAction("open-source-page", { workspaceId, sourceId: id }),
+    (id: string) => void shellUi.openSource({ workspaceId, sourceId: id }),
     [workspaceId],
   );
   // Add to library beside this PDF, in its collections (read when adding).
@@ -137,7 +138,7 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
       references={references?.length || done ? references : undefined}
       empty={<EmptyState help="empty.references" icon="book" compact />}
       onSelect={(reference) =>
-        void shellApi().tabAction("reader-focus", { workspaceId, documentHash, page: reference.page, top: reference.yFraction })
+        void shellUi.readerFocus({ workspaceId, documentHash, page: reference.page, top: reference.yFraction })
       }
       aside={(reference) => <ReferenceAside known={reference} works={sourceId ? works : undefined} onOpen={open} />}
     />

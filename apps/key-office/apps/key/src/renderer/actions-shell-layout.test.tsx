@@ -6,6 +6,7 @@ import { groupTabsApi, shellLayoutApi, type ShellLayoutBridge } from "./actions-
 import { GroupTabStrip } from "./tab-strip";
 import { UiActions, type UiWindowHost } from "../main/actions-ui";
 import type { UiWindow } from "../shared/actions-ui";
+import { uiVerbStubs } from "../main/actions-ui-stubs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let container: HTMLDivElement, root: Root;
@@ -22,7 +23,7 @@ function fixture() {
   const events: unknown[][] = [];
   const state: UiWindow = { windowId: 7, workspaceId: "w", focused: true, groups: [{ groupId: "g", tabIds: ["a", "b"], activeTabId: "a" }], tabs: ["a", "b"].map(id => ({ tabId: id, groupId: "g", title: id, views: [{ viewId: `v${id}`, kind: "note", title: id, workspaceId: "w" }] })), activeTabId: "a", activeViewId: "va" };
   const host: UiWindowHost = {
-    snapshot: () => state, open: vi.fn(), activate: vi.fn(), close: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(), pin: vi.fn(), groupFocus: group => { events.push(["focus", group]); }, groupResize: (sizes, done) => { events.push(["resize", sizes, done]); }, groupEqualize: () => { events.push(["equalize"]); },
+    ...uiVerbStubs(), snapshot: () => state, open: vi.fn(), activate: vi.fn(), close: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(), pin: vi.fn(), groupFocus: group => { events.push(["focus", group]); }, groupResize: (sizes, done) => { events.push(["resize", sizes, done]); }, groupEqualize: () => { events.push(["equalize"]); },
     splitRight: tab => { events.push(["splitRight", tab]); }, reorder: (tab, index) => { events.push(["reorder", tab, index]); },
     move: (tab, group, index) => { events.push(["move", tab, group, index]); }, split: (tab, group, side) => { events.push(["split", tab, group, side]); }, history: (view, step) => { events.push(["history", view, step]); },
   };

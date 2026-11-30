@@ -12,6 +12,7 @@ import { undoLink, useLinkChanges } from "./review-link-sync";
 import { openFullText } from "./review-screen";
 import { ReviewLinks } from "../source-full-texts";
 import type { Invoke } from "../library-api";
+import { TEST_WINDOW_ID, viaTabAction } from "../test-action-host";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;
@@ -40,7 +41,8 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
     return answer<T>(command(name), args, workspaceId as string);
   });
   const listeners = new Map<string, () => void>();
-  (window as unknown as { key: unknown }).key = { invoke, action, tabAction: vi.fn().mockResolvedValue(undefined), on: (event: string, callback: () => void) => { listeners.set(event, callback); return () => listeners.delete(event); } };
+  const tabAction = vi.fn().mockResolvedValue(undefined);
+  (window as unknown as { key: unknown }).key = { invoke, action: <T,>(name: string, params: Record<string, unknown>) => name.startsWith("ui.") ? viaTabAction<T>(tabAction, name, params) : (action(name, params) as Promise<T>), actionWindowId: () => TEST_WINDOW_ID, tabAction, on: (event: string, callback: () => void) => { listeners.set(event, callback); return () => listeners.delete(event); } };
   return { invoke, calls, listeners, of: (name: string) => calls.filter(call => call.command === name).map(({ args, workspace }) => ({ args, workspace })) };
 }
 const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); }); };

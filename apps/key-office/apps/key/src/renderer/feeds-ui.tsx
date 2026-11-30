@@ -2,6 +2,7 @@
 // Inbox's quiet counts (sidebar and status bar), and "Follow" / "Alert me" buttons for the
 // places where following is natural (a person's, journal's or topic's page, a web search, a
 // source page, a collection). The host (feeds/) does the fetching, matching and storing.
+import { shellUi } from "./actions-shell";
 import { useEffect, useState } from "react";
 import type { StatusItem } from "../shared/status-items";
 import { Icon, type IconName } from "./icons";
@@ -182,7 +183,7 @@ export function inboxStatusItem(counts?: FeedCounts): StatusItem | undefined {
   return { id: "inbox", label: `${counts.fresh} new in Inbox`, icon: "inbox", priority: 35, title: `${counts.fresh} new ${counts.fresh === 1 ? "item" : "items"} from your feeds and alerts. Click to open the Inbox.` };
 }
 
-export const openInbox = (workspaceId?: string) => void (window as unknown as { key: { tabAction(a: string, p?: unknown): Promise<unknown> } }).key.tabAction("open-content", { section: "inbox", workspaceId });
+export const openInbox = (workspaceId?: string) => void shellUi.openContent({ section: "inbox", workspaceId });
 
 /** Follows something; answers the subscription (an existing one when already followed). */
 export async function follow(invoke: Invoke, workspaceId: string, kind: FeedKind, title: string, config: Record<string, unknown>) {

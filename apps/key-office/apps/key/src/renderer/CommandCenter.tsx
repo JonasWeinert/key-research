@@ -79,7 +79,7 @@ export default function CommandCenter({
   }, [viewId]);
   useEffect(() => {
     if (!viewId) return;
-    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => bridge().runViewCommand?.(view, id));
+    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => shellUi.runCommand(view, id));
   }, [viewId, remoteCommands]);
   useEffect(() => onSendTo((items) => setOpen({ mode: "send", items })), []);
   // A highlight sent from a PDF reader.

@@ -17,6 +17,7 @@ import { commandRegistry } from "./commands/registry";
 import { activeSurface } from "./commands/surface-commands";
 import { specimenInfo, specimenSettings } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
+import { TEST_WINDOW_ID, viaTabAction } from "./test-action-host";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;
@@ -47,6 +48,7 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
     return answer(command, args, workspace);
   };
   const action = vi.fn(<T,>(name: string, params: Record<string, unknown>) => {
+    if (name.startsWith("ui.")) return viaTabAction<T>(tabAction, name, params);
     const { workspaceId, ...args } = params;
     if (name === "library.canvas.create") return answer<T>("store_canvas_save", { id: null, title: args.title ?? "", doc: blank }, workspaceId as string);
     // The note save action leaves absent ids out, exactly as the Rust preparation does.
@@ -55,7 +57,7 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
     return answer<T>(routes[name], args, workspaceId as string);
   });
   const tabAction = vi.fn().mockResolvedValue(undefined);
-  (window as unknown as { key: unknown }).key = { invoke, action, tabAction, on: () => () => {}, viewCommands: async () => [], appSettings: async () => ({ settings: specimenSettings, info: specimenInfo }) };
+  (window as unknown as { key: unknown }).key = { invoke, action, tabAction, actionWindowId: () => TEST_WINDOW_ID, on: () => () => {}, viewCommands: async () => [], appSettings: async () => ({ settings: specimenSettings, info: specimenInfo }) };
   return { invoke, calls, action, tabAction, of: (command: string) => calls.filter(call => call.command === command).map(({ args, workspace }) => ({ args, workspace })) };
 }
 const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { await Promise.resolve(); }); };

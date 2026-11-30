@@ -6,6 +6,7 @@
 // citation, Edit citation opens the editor's bubble (as Enter or ⌃⌘C on the selected citation
 // does); over another manager's, Convert. Details grows it in place: abstract, identifiers,
 // where the document cites it.
+import { shellUi } from "../actions-shell";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CitationsApi, WorkCardHandle, WorkCardRequest, WorkInfo } from "@key/docx-ui";
 import { WorkCardView, type WorkCardState } from "@key-reader/pdfjs/CitationCard";
@@ -127,7 +128,7 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         // Cancelled in the collection chooser, or nothing was added.
         return api.work(info.key)?.status === "certain" ? { sourceId: api.work(info.key)!.libraryId! } : null;
       },
-      open: (sourceId) => void bridge().tabAction("open-source-page", { workspaceId, sourceId }),
+      open: (sourceId) => void shellUi.openSource({ workspaceId, sourceId }),
       saveToInbox: async (cited) => {
         const info = infoOf(cited);
         if (!info) throw Error("This work isn’t in the document any more");

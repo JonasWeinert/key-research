@@ -314,8 +314,6 @@ export default function WorkspaceContent({
       setError(String(e));
     }
   };
-  const action = (name: string, payload?: Record<string, unknown>) =>
-    void task(() => api().tabAction(name, payload));
   const openContent = (payload: Record<string, unknown>) =>
     void task(async () => { await shellUi.openContent(payload); });
   useEffect(() => {
@@ -332,7 +330,7 @@ export default function WorkspaceContent({
   useEffect(() => {
     // A record's page reports its state; a document's editor reports its own (docx/DocumentPane).
     if (record?.properties.sourceType || section === "document") return;
-    void api().tabAction("content-state", {
+    void shellUi.paneState({
       viewId,
       dirty,
       title: title || "Untitled",
@@ -370,10 +368,7 @@ export default function WorkspaceContent({
       return;
     }
     if (r.properties?.path && r.properties?.editor) {
-      action("open-record-file", {
-        recordId: r.id,
-        workspaceId: r.workspaceId || workspaceId,
-      });
+      void task(async () => { await shellUi.openRecordFile(r.workspaceId || workspaceId, r.id); });
       return;
     }
     openContent({
@@ -413,14 +408,14 @@ export default function WorkspaceContent({
           "library.projects.membership",
           { workspaceId, projectId, recordId: saved.id, present: true },
         );
-      await api().tabAction("content-saved", { viewId, recordId: saved.id });
+      await shellUi.paneSaved(viewId, saved.id);
       setRecord(saved);
       const unchanged = latestDraft.current.title === title && latestDraft.current.propertiesText === propertiesText && latestDraft.current.body === body;
       if (unchanged) {
         setPropertiesText(JSON.stringify(saved.properties, null, 2));
         setDirty(false);
       } else {
-        void api().tabAction("content-state", { viewId, dirty: true, title: latestDraft.current.title || "Untitled", recordId: saved.id });
+        void shellUi.paneState({ viewId, dirty: true, title: latestDraft.current.title || "Untitled", recordId: saved.id });
       }
       setMessage("Saved");
       setRefreshKey((k) => k + 1);
@@ -522,13 +517,10 @@ export default function WorkspaceContent({
           onClose={() => {}}
           onSaved={() => {
             setRefreshKey((k) => k + 1);
-            void api().tabAction("content-saved", {
-              viewId,
-              recordId: record.id,
-            });
+            void shellUi.paneSaved(viewId, record.id);
           }}
           onState={(dirty, title) => {
-            void api().tabAction("content-state", {
+            void shellUi.paneState({
               viewId,
               dirty,
               title,
@@ -858,15 +850,15 @@ export default function WorkspaceContent({
             }
             onOpenHit={({ source, passage, results, query }) => {
               const hash = "documentHash" in source ? source.documentHash : (source.fileHash ?? source.id);
-              void task(() =>
-                api().tabAction("preview-result", {
+              void task(async () => {
+                await shellUi.searchPreview({
                   sourceViewId: viewId,
                   source: { documentHash: hash, documentId: hash, title: source.title, workspaceId: library.id },
                   hit: { id: passage.id, documentHash: hash, documentTitle: source.title, page: passage.page ?? 0, workspaceId: library.id },
                   results: results.map((r) => ({ ...r, workspaceId: library.id })),
                   query,
-                }),
-              );
+                });
+              });
             }}
           />
         );

@@ -5,6 +5,7 @@
 // connector between two cards is a link, so the items show it under "Linked from".
 // Anything dragged in (library rows, sidebar items, files, web links) lands as cards where
 // it is dropped, and notes and pages show their whole text, rendered.
+import { shellUi } from "../actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { coverBackground, readAppearance } from "../page-appearance";
@@ -250,7 +251,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     titleTimer.current = setTimeout(() => {
       void libraryAction("library.canvas.save", { workspaceId, id: canvasId, title: value }).then(() => {
         canvasesChanged();
-        void bridge().tabAction("content-title", { viewId, title: value });
+        void shellUi.title(viewId, value);
       });
     }, 300);
   };

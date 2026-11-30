@@ -10,6 +10,8 @@ export function shellWindowId(): number | undefined {
 // Async so an invalid call rejects like any other failed action instead of throwing at the caller.
 const run = async <K extends UiActionName, R = UiWindow>(name: K, params: Omit<UiActionParams[K], "windowId">) =>
   bridge().action<R>(name, validateUiAction(name, { windowId: shellWindowId(), ...params }) as unknown as Record<string, unknown>);
+/** Omitted optional fields stay omitted rather than travelling as undefined. */
+const defined = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 /** Placement beside or in place of a pane. Without a pane, main opens a plain tab, so none is sent. */
 function placementOf(mode: unknown, fromViewId: unknown): { placement?: UiPlacement } {
   return (mode === "split" || mode === "here") && typeof fromViewId === "string" && fromViewId ? { placement: { mode, fromViewId } } : {};
@@ -35,4 +37,17 @@ export const shellUi = {
   openOverlay: (overlayId: string) => run<"ui.overlay.open", { frames: unknown[] }>("ui.overlay.open", { overlayId }),
   closeOverlay: (overlayId: string) => run("ui.overlay.close", { overlayId }),
   focus: (target: "shell" | "content") => run("ui.window.focus", { target }),
+  /** Shows a pane without moving keyboard focus into it (the legacy "focus" verb). */
+  show: (viewId: string) => run("ui.pane.show", { viewId }),
+  switchWorkspace: (workspaceId: string, newWindow: boolean) => run("ui.workspace.switch", { workspaceId, newWindow }),
+  quickCapture: () => run("ui.capture.open", {}),
+  tabSwitcher: (op: UiActionParams["ui.tabSwitcher"]["op"], args: { tabId?: string; index?: number } = {}) => run("ui.tabSwitcher", { op, ...defined(args) }),
+  openHome: () => run("ui.home.open", {}),
+  openRecordFile: (workspaceId: string | undefined, recordId: string) => run("ui.record.openFile", { ...(workspaceId ? { workspaceId } : {}), recordId }),
+  takeNoteAppends: async (sourceId: string) => (await run<"ui.note.takeAppends", { appends: { text: string; page: number; color?: string }[] }>("ui.note.takeAppends", { sourceId })).appends,
+  paneState: (state: Omit<UiActionParams["ui.pane.state"], "windowId">) => run("ui.pane.state", defined(state)),
+  paneSaved: (viewId: string, recordId: string) => run("ui.pane.saved", { viewId, recordId }),
+  searchPreview: (preview: Omit<UiActionParams["ui.search.preview"], "windowId">) => run("ui.search.preview", defined(preview)),
+  readerFocus: (target: Omit<UiActionParams["ui.reader.focus"], "windowId">) => run("ui.reader.focus", defined(target)),
+  runCommand: (viewId: string, commandId: string) => run("ui.command.run", { viewId, commandId }),
 };

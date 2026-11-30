@@ -2,6 +2,7 @@
 // Sources · Title & abstract · Full text · Extraction · Analysis) with live counts, and the
 // stage. Everything it shows comes from the review host (review-api.ts); every change goes
 // back as an event and the summary reloads.
+import { shellUi } from "../actions-shell";
 import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -117,7 +118,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
   );
   // The tab shows the review's name.
   useEffect(() => {
-    if (summary?.review.name) void (window as any).key?.tabAction?.("content-title", { viewId, title: summary.review.name });
+    if (summary?.review.name) void shellUi.title(viewId, summary.review.name);
   }, [summary?.review.name, viewId]);
 
   if (error && !summary) return <div className="kx-rv-page kx-rv-missing"><p className="kx-inline-error">{error}</p></div>;

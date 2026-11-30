@@ -2,6 +2,7 @@
 // (a folder icon with a link), each with its files as a tree that loads one level at a time. A folder's menu turns tracking (listed and watched)
 // and indexing (searchable) on and off, reveals it in Finder or unlinks it. Files act like
 // any other item: hover previews, right-click actions, dragging onto canvases and notes.
+import { shellUi } from "./actions-shell";
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { openFolderTerminal } from "./files/folder-terminal";
 import { Icon, type IconName } from "./icons";
@@ -169,7 +170,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       if (p.type !== "lfile") return toggle(openKeyOf(key), true);
       void openFileAt(p.folderId, p.path, how.beside ? "split" : "tab").then(() => {
         if (how.keepFocus) tree?.keepFocus(key);
-        else void bridge().tabAction("focus-content", {});
+        else void shellUi.focus("content");
       });
     },
     toggle: (key, value) => toggle(openKeyOf(key), value),
@@ -429,7 +430,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
               if (e.detail > 1) return;
               void openFile(e.altKey ? "split" : "tab").then(() => tree?.keepFocus(key));
             }}
-            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onDoubleClick={() => void shellUi.focus("content")}
             onContextMenu={async (e) => {
               e.preventDefault();
               e.stopPropagation();

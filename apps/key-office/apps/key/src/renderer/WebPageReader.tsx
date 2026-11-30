@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { useNavigation } from "./commands/useNavigation";
 import { readerNavigation } from "./commands/reader-navigation";
 import { installVim, registerNavigation } from "./commands/navigation";
@@ -234,7 +235,7 @@ export function WebPageReader({
     return bridge().on("annotations-changed", () => void loadAnnotations());
   }, [loadAnnotations]);
   useEffect(() => {
-    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Web page" });
+    if (source && viewId) void shellUi.title(viewId, source.title || "Web page");
   }, [source?.title, viewId]);
 
   const save = useCallback(

@@ -2,6 +2,7 @@
 // "New systematic review…" and "Open review file…", the library's "Send to review…" for a
 // selection of sources and database search's for a run's results. A review opens as an ordinary
 // tab (section "review").
+import { shellUi } from "../actions-shell";
 import { reviewAction } from "./review-actions";
 import { useEffect, useState } from "react";
 import { Popover } from "../db-ui";
@@ -18,7 +19,7 @@ const OPEN = "key:review-sheet";
 const CHANGED = "key:reviews-changed";
 
 export function openReview(workspaceId: string, reviewId: string, title = "Systematic review") {
-  return bridge().tabAction("open-content", { section: "review", workspaceId, entityId: reviewId, title });
+  return shellUi.openContent({ section: "review", workspaceId, entityId: reviewId, title });
 }
 
 type Sheet = { kind: "new"; workspaceId: string } | { kind: "send"; workspaceId: string; sourceIds: string[]; itemIds?: string[] } | { kind: "run"; workspaceId: string; send: (reviewId: string, actor: string) => Promise<unknown> };

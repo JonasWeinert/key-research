@@ -36,7 +36,8 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
   const calls: Call[] = [];
   const answer = async <T,>(command: string, args: Record<string, unknown> = {}, workspace?: string): Promise<T> => {
     calls.push({ command, args: structuredClone(args), workspace });
-    const reply = command in replies ? replies[command] : null;
+    // A batched Inbox state read can outlive its test; it answers "none" for each work like an empty Inbox.
+    const reply = command in replies ? replies[command] : command === "inbox_state" ? (args.works as unknown[]).map(() => ({ state: "none" })) : null;
     return structuredClone(typeof reply === "function" ? await (reply as (args: Record<string, unknown>) => unknown)(args) : reply) as T;
   };
   const invoke: Invoke = (command, args, workspace) => {

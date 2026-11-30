@@ -28,6 +28,8 @@ export function createActionControlsHost() {
   base.key.invoke = dispatch;
   const original = base.key.action;
   base.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
+    // Records report their edit state to the shell, which the specimen has no tab for.
+    if (name === "ui.pane.state" || name === "ui.pane.saved") return Promise.resolve(null as T);
     const command = routes[name];
     if (!command) return original<T>(name, params);
     base.actionCalls.push({ name, params: structuredClone(params) });
@@ -36,7 +38,6 @@ export function createActionControlsHost() {
     return dispatch<T>(command, args, workspaceId as string);
   };
   return { ...base, invoke: dispatch, key: { ...base.key, workspaces: async () => [controlWorkspace], tabAction: async (name: string, payload?: Record<string, unknown>) => {
-    if (name === "content-state" || name === "content-saved") return null;
     return base.key.tabAction(name);
   } } };
 }

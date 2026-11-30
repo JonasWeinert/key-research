@@ -1,6 +1,7 @@
 // Files in linked folders as items (`key://file/<id>`): what they are called and where they
 // live, and how they open — PDFs in the reader, detected text in the source editor,
 // and binary files in a preview. The folders themselves are listed by LinkedFolders.
+import { shellUi } from "./actions-shell";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import type { ItemInfo } from "./item-actions";
 import { bridge, type Invoke } from "./library-api";
@@ -114,5 +115,5 @@ export async function openLinkedFile(invoke: Invoke, workspaceId: string, id: st
   }
   // Word, OpenDocument and RTF files open in the document editor, where they are.
   if (isDocumentFile(file.name) && !file.missing) return openDocumentFile(file.absPath, workspaceId, place);
-  return bridge().tabAction("open-content", { section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
+  return shellUi.openContent({ section: "file", workspaceId, fileId: id, title: title || file.name, ...where });
 }

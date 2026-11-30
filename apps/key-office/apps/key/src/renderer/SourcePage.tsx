@@ -294,7 +294,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const notesLoaded = useRef(false);
   const takeAppends = useCallback(async () => {
     if (!notesLoaded.current) return;
-    const queued = (await bridge().tabAction("take-note-appends", { sourceId })) as { text: string; page: number; color?: string }[];
+    const queued = await shellUi.takeNoteAppends(sourceId);
     for (const p of queued ?? []) append(quoteBlock(p.text, sourceId, p.page, p.color));
   }, [sourceId, append]);
   useEffect(() => {

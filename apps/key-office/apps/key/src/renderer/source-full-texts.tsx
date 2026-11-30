@@ -1,6 +1,7 @@
 // A source's full texts on its page: a PDF, a saved web page or both, one of them primary (what
 // Read opens and what is indexed; key-store full_text.rs), and the copy of the publisher's page a
 // Find PDF attempt kept (main/find-pdf-pages.ts), offered as the full text when no PDF came.
+import { shellUi } from "./actions-shell";
 import { reviewAction } from "./review/review-actions";
 import { ActionRunError } from "../shared/actions";
 import { useCallback, useEffect, useState } from "react";
@@ -126,7 +127,7 @@ export function ReviewLinks({ invoke, workspaceId, sourceId }: { invoke: Invoke;
   };
   if (!links.length && !maybe.length) return null;
   const open = (reviewId: string, reviewName: string, recordId?: string) =>
-    void (window as unknown as { key: { tabAction(a: string, p: unknown): Promise<unknown> } }).key.tabAction("open-content", { section: "review", workspaceId, entityId: reviewId, title: reviewName, recordId, stage: "ta" });
+    void shellUi.openContent({ section: "review", workspaceId, entityId: reviewId, title: reviewName, recordId, stage: "ta" });
   return (
     <div className="kx-review-links-block">
       {links.length > 0 && (

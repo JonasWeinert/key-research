@@ -1,6 +1,7 @@
 // Opening a saved web page in its reader (WebPageReader), optionally at a highlight or a
 // quoted passage. The reader is a view of this window's renderer, so where to go is handed
 // over here: kept until the reader takes it, and announced to one already open.
+import { shellUi } from "./actions-shell";
 import { bridge } from "./library-api";
 
 export interface WebFocus {
@@ -52,7 +53,7 @@ export function openWebPage(workspaceId: string, sourceId: string, focus?: Omit<
     pending.set(sourceId, { sourceId, ...focus });
     window.dispatchEvent(new CustomEvent(WEB_FOCUS_EVENT, { detail: sourceId }));
   }
-  return bridge().tabAction("open-content", { section: "webpage", workspaceId, sourceId, title: title || "Web page", ...where });
+  return shellUi.openContent({ section: "webpage", workspaceId, sourceId, title: title || "Web page", ...where });
 }
 
 /** A search hit in a saved page: its reader opens at the matching passage, lit up. */

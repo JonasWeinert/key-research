@@ -2,6 +2,7 @@
 // step by the host (key-desktop-host review_commands/library_links.rs). Here: the "In your
 // library" chip on the record, following library changes live, and the choice when the review and
 // the library hold different files for the same work.
+import { shellUi } from "../actions-shell";
 import { reviewAction } from "./review-actions";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "../icons";
@@ -106,7 +107,7 @@ export function LibraryLink({ view, reload, invoke, workspaceId, reviewId, viewe
           type="button"
           className="kx-rv-library-chip"
           title="This work is in your library: its full text is shared. Open its page."
-          onClick={() => void bridge().tabAction("open-source-page", { workspaceId, sourceId, title: view.meta.title })}
+          onClick={() => void shellUi.openSource({ workspaceId, sourceId, title: view.meta.title })}
         >
           <Icon name="books" size={11} /> In your library
         </button>

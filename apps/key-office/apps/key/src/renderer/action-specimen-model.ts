@@ -115,7 +115,9 @@ export function createActionSpecimenHost() {
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
-      if (name === "ui.overlay.close" || name === "ui.pane.title") return null as T;
+      if (name === "ui.overlay.close" || name === "ui.pane.title" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
+      // No passages wait for a source's note in the specimen.
+      if (name === "ui.note.takeAppends") return { appends: [] } as T;
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }
@@ -136,7 +138,6 @@ export function createActionSpecimenHost() {
     actionWindowId: () => 1,
     tabAction: async (action: string) => {
       if (action === "global-overlay-open") return { frames: [] };
-      if (action === "take-note-appends") return [];
       if (["global-overlay-close", "content-title"].includes(action)) return null;
       unexpected.push(`tabAction:${action}`); throw Error(`Unmocked specimen tab action: ${action}`);
     },

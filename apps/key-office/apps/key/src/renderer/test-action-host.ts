@@ -7,6 +7,41 @@ import type { Invoke } from "./library-api";
 
 export const strictActions = !process.env.B1_LEGACY;
 
+/** The window id preload reports to a shell's views in these tests. */
+export const TEST_WINDOW_ID = 7;
+const placementOf = (placement?: { mode: string; fromViewId: string }) => placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {};
+/** A typed ui.* request in its legacy tab verb's terms: what main's shared implementation receives. */
+export function legacyShellVerb(name: string, params: Record<string, unknown>): [string, Record<string, unknown>] {
+  const { windowId, ...p } = params;
+  if (windowId !== TEST_WINDOW_ID) throw Error(`${name} must name this window`);
+  switch (name) {
+    case "ui.content.open": { const { content, placement, workspaceId } = p as { content: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string }; return ["open-content", { ...content, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }]; }
+    case "ui.source.open": { const { placement, ...source } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-source-page", { ...source, ...placementOf(placement) }]; }
+    case "ui.pane.title": return ["content-title", p];
+    case "ui.overlay.open": return ["global-overlay-open", { id: p.overlayId }];
+    case "ui.overlay.close": return ["global-overlay-close", { id: p.overlayId }];
+    case "ui.window.focus": return [p.target === "shell" ? "focus-shell" : "focus-content", {}];
+    case "ui.pane.show": return ["focus", p];
+    case "ui.workspace.switch": return ["switch-workspace", { workspaceId: p.workspaceId, newWindow: p.newWindow === true }];
+    case "ui.capture.open": return ["quick-capture", {}];
+    case "ui.tabSwitcher": return ["tab-switcher", p];
+    case "ui.home.open": return ["open-home", {}];
+    case "ui.record.openFile": return ["open-record-file", { recordId: p.recordId, workspaceId: p.workspaceId }];
+    case "ui.note.takeAppends": return ["take-note-appends", p];
+    case "ui.pane.state": return ["content-state", p];
+    case "ui.pane.saved": return ["content-saved", p];
+    case "ui.search.preview": return ["preview-result", p];
+    case "ui.reader.focus": return ["reader-focus", p];
+    default: throw Error(`Unexpected UI action ${name}`);
+  }
+}
+/** Answers a typed ui.* call through a fixture's legacy tabAction mock, as main's shared verb does. */
+export async function viaTabAction<T>(tabAction: (verb: string, payload: Record<string, unknown>) => unknown, name: string, params: Record<string, unknown>): Promise<T> {
+  const [verb, payload] = legacyShellVerb(name, params);
+  const reply = await tabAction(verb, payload);
+  return (name === "ui.note.takeAppends" ? { appends: reply ?? [] } : reply) as T;
+}
+
 export interface ActionHost {
   invoke: Invoke;
   action: <T>(name: string, params: Record<string, unknown>) => Promise<T>;
@@ -21,6 +56,9 @@ export function actionHost(answer: Invoke, routes: Record<string, string>): Acti
     return (answer as (...a: unknown[]) => Promise<unknown>)(command, args, workspaceId, ...rest);
   }) as Invoke;
   const action = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
+    // Shell verbs reach the fixture's tabAction in their legacy terms (main's shared implementation).
+    const tabAction = (window as unknown as { key?: { tabAction?: (verb: string, payload: Record<string, unknown>) => unknown } }).key?.tabAction;
+    if (name.startsWith("ui.") && tabAction) return viaTabAction<T>(tabAction, name, params);
     const command = routes[name];
     if (!command) throw Error(`Unexpected action ${name}`);
     const { workspaceId, ...args } = params;
@@ -39,7 +77,7 @@ export function actionHost(answer: Invoke, routes: Record<string, string>): Acti
       const global = globalThis as unknown as { window?: unknown };
       global.window ??= globalThis;
       const current = (window as unknown as { key?: Record<string, unknown> }).key ?? {};
-      (window as unknown as { key: unknown }).key = { on: () => () => {}, ...current, ...extra, invoke, action };
+      (window as unknown as { key: unknown }).key = { on: () => () => {}, actionWindowId: () => TEST_WINDOW_ID, ...current, ...extra, invoke, action };
     },
   };
 }

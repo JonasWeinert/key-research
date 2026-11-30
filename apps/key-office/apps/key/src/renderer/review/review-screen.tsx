@@ -9,6 +9,7 @@
 // meeting a criterion (evidence with its place) and the record excluded. "List" pages through
 // every record with filters, labels and batch decisions; "Full texts" gathers the PDFs;
 // "Conflicts" is the queue of disagreements.
+import { shellUi } from "../actions-shell";
 import { libraryAction } from "../actions-library";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, Hint } from "../explain";
@@ -1256,11 +1257,11 @@ export async function openFullText(invoke: StageProps["invoke"], workspaceId: st
   if (!source) throw Error("The library source is gone");
   const hash = source.fileHash;
   if (source.kind === "web") {
-    await bridge().tabAction("open-content", { section: "webpage", workspaceId, sourceId, title: source.title });
+    await shellUi.openContent({ section: "webpage", workspaceId, sourceId, title: source.title });
     return true;
   }
   if (!hash) return false;
-  await bridge().tabAction("open-source-page", { workspaceId, sourceId, title: source.title || "Untitled", read: true, pdf: { documentId: hash, documentHash: hash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId } });
+  await shellUi.openSource({ workspaceId, sourceId, title: source.title || "Untitled", read: true, pdf: { documentId: hash, documentHash: hash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId } });
   await bridge().tabAction("split", { viewId: `pdf:${workspaceId}:${hash}`, edge: "right" });
   return true;
 }
