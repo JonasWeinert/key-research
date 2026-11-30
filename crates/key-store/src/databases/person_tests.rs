@@ -123,3 +123,19 @@ fn twelve_thousand_rows_import_in_one_apply_and_page() {
     assert!(imported.as_secs() < 30, "import took {imported:?}");
     assert!(paged.as_secs() < 10, "paging took {paged:?}");
 }
+
+#[test]
+fn a_row_can_be_bound_to_an_item_once() {
+    let (_root, store) = open();
+    store.create_database("db", &schema()).unwrap();
+    store.apply_database_ops("db", 1, &ops(json!([
+        {"type":"addRow","rowId":"r1","rank":"a","cells":{"title":"One"}},
+        {"type":"addRow","rowId":"r2","rank":"b","cells":{"title":"Two"}}
+    ]))).unwrap();
+    let rev = store.database("db").unwrap().unwrap().revision;
+    let rev = store.apply_database_ops("db", rev, &ops(json!([{"type":"setSubject","rowId":"r1","subject":{"kind":"source","id":"s1"}}]))).unwrap().revision;
+    assert_eq!(store.database_row("db", "r1").unwrap().unwrap().subject.unwrap().id, "s1");
+    assert!(store.apply_database_ops("db", rev, &ops(json!([{"type":"setSubject","rowId":"r2","subject":{"kind":"source","id":"s1"}}]))).is_err());
+    store.apply_database_ops("db", rev, &ops(json!([{"type":"setSubject","rowId":"r1","subject":null}]))).unwrap();
+    assert!(store.database_row("db", "r1").unwrap().unwrap().subject.is_none());
+}

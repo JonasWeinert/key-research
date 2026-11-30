@@ -119,6 +119,12 @@ pub enum DatabaseOp {
     DeleteRow {
         row_id: String,
     },
+    /// Binds a row to an item (or unbinds it): a candidate record becomes its library source.
+    SetSubject {
+        row_id: String,
+        #[serde(default)]
+        subject: Option<ItemRef>,
+    },
     MoveRow {
         row_id: String,
         rank: String,
@@ -783,6 +789,18 @@ impl Store {
                         db.execute("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2", params![database_id,format!("row:{id}")]).map_err(e)?;
                         removed.remove(&id);
                         changed.insert(id);
+                    }
+                    DatabaseOp::SetSubject { row_id, subject } => {
+                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
+                        let current = read_row_in(db, database_id, row_id)?;
+                        let taken: Option<String> = match subject {
+                            Some(s) => db.query_row("SELECT id FROM db_rows WHERE database_id=?1 AND subject_kind=?2 AND subject_id=?3 AND id<>?4", params![database_id, s.kind, s.id, row_id], |r| r.get(0)).optional().map_err(e)?,
+                            None => None,
+                        };
+                        if taken.is_some() { return Err("Another row is already bound to that item".into()); }
+                        db.execute("UPDATE db_rows SET subject_kind=?3,subject_id=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id,row_id,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),now]).map_err(e)?;
+                        super::relations::sync_row(db, database_id, row_id, &schema, subject.as_ref(), &current.cells)?;
+                        changed.insert(row_id.clone());
                     }
                     DatabaseOp::DeleteRow { row_id } => {
                         if removed.contains(row_id) { continue; }
