@@ -6,12 +6,14 @@
   $("connection").textContent = KeyBrowser.connectionLabel(state);
   let settings = KeyBrowser.settings(state.settings);
   document.documentElement.dataset.theme = settings.theme;
+  const redirect = $("redirect"); if (redirect) redirect.textContent = api.identity?.getRedirectURL?.() ?? "";
   for (const id of Object.keys(settings)) {
+    if (!$(id)) continue;
     if (id === "floatingButton") $(id).checked = settings[id]; else $(id).value = settings[id];
     $(id).onchange = async () => {
       settings = KeyBrowser.settings({ ...settings, [id]: id === "floatingButton" ? $(id).checked : $(id).value });
       const result = await send({ keyUi: "settings", settings }).catch(() => null);
-      $("notice").textContent = result?.ok ? "Settings saved" : "Settings could not be saved";
+      $("notice").textContent = id === "docsClientId" && $(id).value.trim() && !settings.docsClientId ? "That is not a Google OAuth client ID (it ends in .apps.googleusercontent.com)" : result?.ok ? "Settings saved" : "Settings could not be saved";
       document.documentElement.dataset.theme = settings.theme;
     };
   }
