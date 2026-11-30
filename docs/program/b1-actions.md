@@ -915,13 +915,14 @@ Awaiting reviewer diff: **12u, 12v, 12x**. Still open: **12u, 12v, 12x, 12–19*
 
 - Started clean at `3826215e`; ran Git status/log and disk checks first, then read the
   program, stream list, this brief, app guidance, Office actions and keyboard coverage.
-  The stream list still has A0–A5 only. Free space remained 121 GB. Retained the supplied
+  The stream list still has A0–A5 only. Free space went from 121 to 120 GB. Retained the supplied
   Cargo target and dev/test profile settings; all Rust builds were debug. No dependency,
   licence, migration, vendor, API, MCP, CLI or deployment change.
 - The supplied reviewer capture at `3826215e` **fails for 28 images**, not just the
   truncated timeline entry in the prompt. Re-ran the immutable comparison and checked all
   110 baseline hashes. Personally inspected baseline/current native-control comparisons
-  for timeline, files, video, app settings and extension options. Changes are concentrated
+  for timeline, files, video, app settings and extension options in both themes (ten pairs).
+  Changes are concentrated
   in native select arrows and, on intrinsically sized selects, widths and adjacent controls.
   The timeline dark delta is confined to x=203–218, y=220–251 (136 pixels). The extension
   options source has no change since the certified baseline; DatabaseTimeline.tsx is
@@ -998,8 +999,8 @@ Awaiting reviewer diff: **12u, 12v, 12x**. Still open: **12u, 12v, 12x, 12–19*
   `/tmp/key-b1-settings-typecheck.log`, `/tmp/key-b1-run8-host.log`,
   `/tmp/key-b1-run8-vitest.log`, `/tmp/key-b1-run8-scripts.log`,
   `/tmp/key-b1-run8-test-typecheck.log` and `/tmp/key-b1-run8-specimen.log`.
-  Inspected comparisons: `/tmp/b1-{database-timeline-dark,file-typescript-light,
-  app-settings-light,video-player-light,extension-options-light}-comparison.png`.
+  Inspected comparisons: `/tmp/b1-{database-timeline,file-typescript,app-settings,
+  video-player,extension-options}-{light,dark}-comparison.png`.
 - Regenerated the inventory: 481 distinct host commands, 1,113 invocation sites (80
   dynamic), 146 registrations (18 dynamic), 152 typed library call sites. Counts remain
   an audit aid. Grouped completed 12a–d, 12e–i, 12j–q and 12y/z without losing their
