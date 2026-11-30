@@ -65,9 +65,13 @@ async function syncFromKernel(bridge: KernelBridge) {
   store(new Set(plugins.filter((p) => p.state === "disabled").map((p) => p.id)), false);
 }
 // At start, the kernel's choices replace this window's (a choice made in another window too).
+// A plugin started, stopped or was switched in another window: the kernel says so.
 {
   const bridge = kernel();
-  if (bridge) void syncFromKernel(bridge).catch(() => {});
+  if (bridge) {
+    void syncFromKernel(bridge).catch(() => {});
+    (globalThis as { key?: { on?(event: string, callback: () => void): () => void } }).key?.on?.("plugin-state-changed", () => void syncFromKernel(bridge).catch(() => {}));
+  }
 }
 
 const manifest = (id: string) => pluginManifests.find((m) => m.id === id);

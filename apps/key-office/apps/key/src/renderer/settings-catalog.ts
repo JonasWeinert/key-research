@@ -29,8 +29,9 @@ export interface SectionInfo<Id extends string = string> {
 /** Both windows' pages are settings-page contributions (key-plugin-api `SettingsPage`), owned
  *  by the plugin each belongs to; the window, sidebar group and search words are the shell's. */
 export interface SettingsPageBinding {
-  /** Its window; `plugins` puts it beside the list in Key Settings › Plugins (the activity monitor). */
-  window: "app" | "workspace" | "plugins";
+  /** Its window; `plugins` puts it beside the list in Key Settings › Plugins (the activity
+   *  monitor), `plugin` at the end of each plugin's page there (K2's uninstall sheet). */
+  window: "app" | "workspace" | "plugins" | "plugin";
   section: string;
   /** The sidebar group it sits in. */
   group: number;
@@ -39,7 +40,11 @@ export interface SettingsPageBinding {
   render?: (cx: SettingsPageContext) => ReactNode;
 }
 /** What a contributed settings page is given. */
-export interface SettingsPageContext { workspaces: WorkspaceSummary[] }
+export interface SettingsPageContext {
+  workspaces: WorkspaceSummary[];
+  /** On a plugin's page in Settings › Plugins: the plugin it shows. */
+  pluginId?: string;
+}
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
 /** Adds a page to a settings window; the returned function takes it away. */

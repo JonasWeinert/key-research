@@ -5,7 +5,7 @@
 // the kernel's lifecycle (contributions/lifecycle.ts); a switched-off plugin's views, rows and
 // items leave at once. Another plugin can contribute a page beside the list (the activity
 // monitor, K3) as a settings page in the `plugins` window.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Icon, isIconName, type IconName } from "./icons";
 import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
@@ -29,7 +29,7 @@ const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${n
 function contributions(id: string): { label: string; items: string[] }[] {
   const of = <D extends object>(point: { registered(): readonly { owner: string; data: D }[] }, name: (d: D) => string) =>
     point.registered().filter((c) => c.owner === id).map((c) => name(c.data));
-  const pages = settingsPages.registered().filter((c) => c.owner === id && c.native.window !== "plugins");
+  const pages = settingsPages.registered().filter((c) => c.owner === id && (c.native.window === "app" || c.native.window === "workspace"));
   const groups = [
     { label: "Tabs", items: of(views, (d) => d.title) },
     { label: "Sidebar", items: of(sidebar, (d) => d.title) },
@@ -84,6 +84,12 @@ export default function PluginsSettings() {
     } catch { /* private mode */ }
   };
   const [note, setNote] = useState<{ id: string; text: string }>();
+  // The kernel decides every switch; while it is down nothing can change.
+  const [kernelDown, setKernelDown] = useState(false);
+  useEffect(() => {
+    const status = (window as unknown as { key?: { kernelStatus?(): Promise<{ running: boolean }> } }).key?.kernelStatus;
+    if (status) void status().then((s) => setKernelDown(!s.running)).catch(() => setKernelDown(true));
+  }, []);
   const [failure, setFailure] = useState("");
   const toggle = (m: PluginManifest, enabled: boolean) => {
     setFailure("");
@@ -131,6 +137,7 @@ export default function PluginsSettings() {
       ) : (
         <>
           <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. App plugins can be switched off: what they add leaves Key until you switch them on again.</p>
+          {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
             const group = pluginManifests.filter((m) => m.layer === layer);
@@ -241,6 +248,14 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
           {neededBy.map((id) => <Row key={id} label={nameOf(id)} detail={`Needs ${plugin.name}.`} />)}
         </Group>
       )}
+      {/* Sections other plugins add to every plugin's page (K2's uninstall: keep its data
+          dormant, export then delete, or delete). */}
+      {settingsPages
+        .all()
+        .filter((c) => c.native.window === "plugin" && c.native.render)
+        .map((c) => (
+          <Fragment key={c.data.id}>{c.native.render!({ workspaces: [], pluginId: plugin.id })}</Fragment>
+        ))}
       <Group title="Owns" footer="Each action, command, file and crate in Key belongs to exactly one plugin.">
         {counts.filter(([n]) => n).map(([n, one, many]) => (
           <Row key={many} label={`${n.toLocaleString()} ${n === 1 ? one : many}`} />
