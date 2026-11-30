@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js"];
+const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js", "editor.js", "adapters.js", "trigger.js", "content.js", "picker.html", "picker.js", "picker.css"];
 const fingerprint = createHash("sha256");
 for (const file of files) fingerprint.update(readFileSync(`${root}src/${file}`));
 const nativeCss = readFileSync(`${root}../../apps/key/src/renderer/native.css`, "utf8");
@@ -19,6 +19,7 @@ for (const browser of ["chrome", "firefox"]) {
   for (const file of files) cpSync(`${root}src/${file}`, `${out}/${file}`);
   cpSync(`${root}manifest.${browser}.json`, `${out}/manifest.json`);
   writeFileSync(`${out}/tokens.css`, tokenCss);
+  writeFileSync(`${out}/shadow-tokens.css`, tokenCss.replaceAll(':root[data-theme="dark"]', ':host([data-theme="dark"])').replaceAll(':root:not([data-theme="light"])', ':host(:not([data-theme="light"]))').replaceAll(":root", ":host"));
   writeFileSync(`${out}/build.json`, JSON.stringify({ build }));
 }
 console.log("Key browser extension: dist/chrome and dist/firefox");

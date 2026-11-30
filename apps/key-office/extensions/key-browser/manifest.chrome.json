@@ -9,7 +9,8 @@
     "webRequest",
     "scripting",
     "storage",
-    "alarms"
+    "alarms",
+    "contextMenus"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -26,6 +27,23 @@
         "pair.js"
       ],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "model.js",
+        "editor.js",
+        "trigger.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ],
   "action": {
@@ -35,5 +53,22 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "picker.html",
+        "picker.js",
+        "picker.css",
+        "model.js",
+        "tokens.css",
+        "shadow-tokens.css",
+        "ui.css"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
 }

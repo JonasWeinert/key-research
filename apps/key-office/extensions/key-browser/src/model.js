@@ -8,7 +8,7 @@
     const pdf = !!web && /\.pdf$/i.test(url.pathname);
     return { url: web ? url.href : "", title: String(tab.title ?? "Untitled page").slice(0, 300),
       canClip: !!web, kind: pdf ? "pdf" : "page",
-      detail: web ? (pdf ? "Save this PDF to your library" : "Save this page or a text selection") : "Open a web page to save it to Key" };
+      detail: web ? (pdf ? "Save this PDF to your library" : "Save this page to your library") : "Open a web page to save it to Key" };
   };
   K.settings = function (value = {}) {
     return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",

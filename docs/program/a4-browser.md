@@ -64,6 +64,12 @@ paths must be honest and leave the document untouched.
   CM/Monaco tests are API-contract fixtures; ProseMirror uses the installed real EditorView.
   Compatibility with service-specific wrappers remains a manual/reconciliation check.
 
+- The isolated picker is packaged with the extension rather than served as unauthenticated
+  loopback HTML. It calls Key’s authenticated `store_find`/`store_sources` and citation
+  operations through the worker; tokens never reach a frame or content script. Enter
+  selects, Cmd/Ctrl+Enter inserts, arrows navigate and Escape cancels, as in the DOCX picker.
+  Online search, locator parsing and the full DOCX detail pane remain outside this small UI.
+
 ## Checklist
 
 - [x] 0 Plan written — test: inspect starting code, clean git status and disk space; verify this checklist has 10–25 named tests.
@@ -76,7 +82,7 @@ paths must be honest and leave the document untouched.
 - [x] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
 - [x] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.
 - [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
-- [ ] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
+- [x] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
 - [ ] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
 - [ ] 11 Insert linked Google Docs citations and refresh a reference list — tests: Google Docs fixture covering cursor and bibliography preservation.
 - [ ] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.

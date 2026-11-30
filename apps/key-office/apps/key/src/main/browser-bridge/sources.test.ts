@@ -29,7 +29,7 @@ describe("browser source plumbing", () => {
     expect(invoke).toHaveBeenCalledWith("store_web_meta_extract", { html: "", url: "https://target.test/" }, "w");
   });
   it("uses Rust citation formatting and A3 links with an explicit workspace", async () => {
-    const invoke = vi.fn(async c => c === "store_cite_render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : c === "store_cite_links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : { items: [{ id: "s" }] });
+    const invoke = vi.fn(async c => c === "store_cite_render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : c === "store_cite_links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : c === "store_find" ? { titles: [{ id: "s" }], text: [], meaning: [] } : { items: [{ id: "s" }] });
     const api = browserExtensionApi({ invoke: invoke as any, workspace: () => ({ id: "w", name: "L" }), snapshot: async () => ({ html: "" }), changed() {} });
     expect(await api.search("Doe", "w")).toMatchObject({ items: [{ id: "s" }] });
     expect(await api.cite(["s"], "w")).toMatchObject({ text: "(Doe, 2024)", href: expect.stringContaining("/r/") });

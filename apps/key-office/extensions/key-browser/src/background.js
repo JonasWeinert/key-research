@@ -33,6 +33,11 @@ async function key(path, init = {}) {
 const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
 
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.keyContent === true) {
+    if (sender.id !== api.runtime.id || !Number.isInteger(sender.tab?.id) || !/^https?:\/\//.test(sender.url ?? "")) return undefined;
+    void contentRequest(message, sender).then(respond, error => respond({ ok: false, error: String(error.message ?? error) }));
+    return true;
+  }
   if (typeof message?.keyUi === "string") {
     if (sender.id !== api.runtime.id || !sender.url?.startsWith(api.runtime.getURL(""))) return undefined;
     void uiRequest(message).then(respond, error => respond({ ok: false, error: String(error.message ?? error) }));
@@ -67,7 +72,27 @@ async function clipTab(tabId, intent = {}) {
   await api.storage.local.set({ recent: KeyBrowser.recentClips([saved, ...KeyBrowser.recentClips(recent).filter(c => c.id !== saved.id)]) });
   return { ok: true, ...saved };
 }
+async function contentRequest(message, sender) {
+  if (message.action === "state") {
+    const { settings } = await api.storage.local.get("settings");
+    return { settings: KeyBrowser.settings(settings) };
+  }
+  if (message.action !== "editor" || !["save", "insert", "cancel"].includes(message.operation)) throw Error("Unknown content action");
+  if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
+  const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
+  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["model.js", "editor.js", "adapters.js"] });
+  const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [message.operation, message.args ?? {}] });
+  if (!answer?.result) throw Error("The page editor did not answer");
+  return answer.result;
+}
 async function uiRequest(message) {
+  if (["search", "cite"].includes(message.keyUi)) {
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };
+    const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const answer = await response.json();
+    if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
+    return answer;
+  }
   if (message.keyUi === "clip") return clipTab(message.tabId, { ...message.intent, workspaceId: message.workspaceId });
   if (message.keyUi === "state") {
     const paired = !!(await token());
@@ -391,3 +416,21 @@ api.tabs.onRemoved.addListener((tabId) => {
     await finish(tabId, "closed", "", { close: false });
   })();
 });
+
+// Browser-native entry points use stable command IDs, shared with manifest shortcuts.
+if (api.contextMenus) {
+  api.runtime.onInstalled.addListener(() => {
+    api.contextMenus.removeAll().then(() => {
+      api.contextMenus.create({ id: "key.browser.insertCitation", title: "Insert citation from Key", contexts: ["editable"] });
+      api.contextMenus.create({ id: "key.browser.clip", title: "Save to Key", contexts: ["page", "selection", "link", "image", "video"] });
+    }).catch(() => undefined);
+  });
+  api.contextMenus.onClicked.addListener((info, tab) => {
+    if (!Number.isInteger(tab?.id)) return;
+    if (info.menuItemId === "key.browser.insertCitation") void api.tabs.sendMessage(tab.id, { keyCommand: "insert" }).catch(() => undefined);
+    if (info.menuItemId === "key.browser.clip") {
+      const kind = info.mediaType === "image" ? "image" : info.mediaType === "video" ? "video" : info.linkUrl ? "link" : info.selectionText ? "selection" : undefined;
+      void clipTab(tab.id, { kind, url: info.srcUrl ?? info.linkUrl }).catch(error => api.tabs.sendMessage(tab.id, { keyCommand: "notice", text: error.message }).catch(() => undefined));
+    }
+  });
+}

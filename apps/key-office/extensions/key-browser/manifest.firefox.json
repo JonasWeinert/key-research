@@ -10,7 +10,8 @@
     "webRequestBlocking",
     "storage",
     "alarms",
-    "<all_urls>"
+    "<all_urls>",
+    "contextMenus"
   ],
   "background": {
     "scripts": [
@@ -28,6 +29,23 @@
         "pair.js"
       ],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "model.js",
+        "editor.js",
+        "trigger.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
     }
   ],
   "browser_specific_settings": {
@@ -43,5 +61,14 @@
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
-  }
+  },
+  "web_accessible_resources": [
+    "picker.html",
+    "picker.js",
+    "picker.css",
+    "model.js",
+    "tokens.css",
+    "shadow-tokens.css",
+    "ui.css"
+  ]
 }

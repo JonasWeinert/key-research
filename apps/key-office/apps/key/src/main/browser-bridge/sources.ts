@@ -36,8 +36,16 @@ export function browserExtensionApi(o: {
     },
     async search(query, workspaceId) {
       const w = o.workspace(workspaceId);
-      const page = await o.invoke<{ items: unknown[] }>("store_sources", { text: query || null, limit: 30, offset: 0, sort: "added", descending: true }, w.id);
-      return { workspace: w, items: page.items };
+      if (!query.trim()) {
+        const page = await o.invoke<{ items: Source[] }>("store_sources", { limit: 30, offset: 0, sort: "added", descending: true }, w.id);
+        return { workspace: w, items: page.items };
+      }
+      const found = await o.invoke<{ titles: { id: string }[]; text: { id: string }[]; meaning: { id: string }[] }>("store_find", { text: query.trim(), kinds: ["source"], limit: 30, filters: [] }, w.id);
+      const ids = [...new Set([...found.titles, ...found.text, ...found.meaning].map(s => s.id))].slice(0, 30);
+      if (!ids.length) return { workspace: w, items: [] };
+      const page = await o.invoke<{ items: Source[] }>("store_sources", { ids, limit: ids.length, offset: 0 }, w.id);
+      const byId = new Map(page.items.map(s => [s.id, s]));
+      return { workspace: w, items: ids.map(id => byId.get(id)).filter(Boolean) };
     },
     async cite(ids, workspaceId) {
       const w = o.workspace(workspaceId);
@@ -46,7 +54,9 @@ export function browserExtensionApi(o: {
       if (rendered.missing?.length) throw Error("One of these sources is no longer in the library");
       const links = await o.invoke<string[]>("store_cite_links", { citations, workspaceId: w.id }, w.id);
       if (!links[0]) throw Error("Key did not return a citation link");
-      return { workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, bibliography: rendered.bibliography };
+      const keys = await Promise.all(ids.map(id => o.invoke<{ key: string | null }>("store_citation_key", { id }, w.id).then(value => value.key)));
+      const bibtex = await o.invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, w.id);
+      return { keys, bibtex, workspace: w, text: rendered.citations[0]?.text ?? "", href: links[0], ids, bibliography: rendered.bibliography };
     },
   };
 }
