@@ -27,13 +27,13 @@ const colors = HighlightStyle.define([
   { tag: [tags.typeName, tags.tagName, tags.attributeName], color: "var(--kx-accent-text)" },
 ]);
 const theme = EditorView.theme({
-  "&": { height: "100%", color: "var(--kx-text)", backgroundColor: "var(--kx-surface)" },
+  "&": { height: "100%", color: "var(--kx-text)", backgroundColor: "var(--kx-bg)" },
   ".cm-scroller": { overflow: "auto", fontFamily: 'ui-monospace, "SFMono-Regular", Menlo, monospace', fontSize: "13px", lineHeight: "1.65" },
   ".cm-content": { padding: "16px 0", caretColor: "var(--kx-accent)" },
-  ".cm-gutters": { backgroundColor: "var(--kx-surface)", color: "var(--kx-text-3)", border: "none" },
+  ".cm-gutters": { backgroundColor: "var(--kx-bg)", color: "var(--kx-text-3)", border: "none" },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "var(--kx-accent-soft)" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--kx-accent-soft)" },
-  ".cm-panels, .cm-tooltip": { backgroundColor: "var(--kx-surface)", color: "var(--kx-text)", borderColor: "var(--kx-border)" },
+  ".cm-panels, .cm-tooltip": { backgroundColor: "var(--kx-bg)", color: "var(--kx-text)", borderColor: "var(--kx-line-strong)" },
   ".cm-searchMatch": { backgroundColor: "var(--kx-accent-soft)", outline: "1px solid var(--kx-accent)" },
   ".cm-matchingBracket": { backgroundColor: "var(--kx-accent-soft)" },
   "&.cm-focused": { outline: "none" },

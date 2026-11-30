@@ -13,6 +13,8 @@ export class FileController {
   private queue: Promise<void> = Promise.resolve();
   private disposed = false;
   constructor(private invoke: Invoke, private workspaceId: string, private id: string, private changed: (state: FileState) => void) {}
+  /** React StrictMode replays effect setup after cleanup on the same instance. */
+  activate() { this.disposed = false; ++this.generation; }
   private publish(patch: Partial<FileState>) { this.state = { ...this.state, ...patch }; if (!this.disposed) this.changed(this.state); }
   async load(offset = 0, force = false) {
     if (!force && (this.state.dirty || this.state.saving)) return;
@@ -34,7 +36,7 @@ export class FileController {
     const edit = ++this.edits;
     this.publish({ dirty: true, saving: true, error: "" });
     this.queue = this.queue.then(async () => {
-      if (this.state.conflict) return;
+      if (this.state.conflict || edit !== this.edits) return;
       const document = this.state.document!;
       try {
         const revision = await this.invoke<Revision>("file_text_save", { id: this.id, text, encoding: document.encoding, expected: document.revision }, this.workspaceId);

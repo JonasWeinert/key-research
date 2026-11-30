@@ -1,6 +1,5 @@
-// A file from a linked folder in its own pane. Markdown opens in the note editor and saves
-// back to the file (refusing to overwrite a version changed in another app); other text
-// shows as it is; everything else gets a Quick Look preview and "Open in default app".
+// Connected text edits through the Rust revision-checked file operations. Large text uses
+// read-only windows. Binary content gets Quick Look and Open in controls.
 // The file is re-read when the folder watcher reports a change made elsewhere.
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import { useEffect, useMemo, useState } from "react";
@@ -10,6 +9,7 @@ import LinkedFrom from "./LinkedFrom";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
 import { fileCommands, registerFileCommands } from "./files/command-shim";
 import OpenIn from "./files/OpenIn";
+import MarkdownFileEditor from "./files/MarkdownFileEditor";
 import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
 
@@ -21,25 +21,30 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
   const [preview, setPreview] = useState<string | null>(null);
   const [folderName, setFolderName] = useState("");
   const [binary, setBinary] = useState(false);
-  const load = async () => {
-    const found = await linkedFile(invoke, workspaceId, fileId).catch(() => null);
-    setFile(found);
-    if (found) void linkedFolders(invoke, workspaceId).then((all) => setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""), () => {});
-  };
   useEffect(() => {
+    let active = true, generation = 0;
+    const load = async () => {
+      const current = ++generation;
+      const found = await linkedFile(invoke, workspaceId, fileId).catch(() => null);
+      if (!active || current !== generation) return;
+      setFile(found);
+      if (found) void linkedFolders(invoke, workspaceId).then((all) => { if (active && current === generation) setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""); }, () => {});
+    };
+    setFile(undefined);
     setBinary(false);
     void load();
     void invoke("store_linked_priority", { id: fileId }, workspaceId).catch(() => {});
-    return bridge().on("linked-folders-changed", (value) => {
+    const off = bridge().on("linked-folders-changed", (value) => {
       if ((value as { workspaceId?: string })?.workspaceId === workspaceId) void load();
     });
+    return () => { active = false; off(); };
   }, [invoke, workspaceId, fileId]);
+  useEffect(() => { setBinary(false); }, [file?.mtime]);
 
   useEffect(() => {
     setPreview(null);
     if (!file || file.missing) return;
-    const shows = fileShowsAs(file);
-    if (!binary && (shows === "markdown" || shows === "text" || shows === "other")) return;
+    if (!binary) return;
     let current = true;
     void bridge()
       .thumbnail(file.absPath, 800)
@@ -81,8 +86,8 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
-        {!binary && !file.missing && ["markdown", "text", "other"].includes(shows) && <ConnectedTextFile key={`${workspaceId}:${fileId}`} invoke={invoke} workspaceId={workspaceId} id={fileId} name={file.name} onBinary={() => setBinary(true)} />}
-        {(binary || !["markdown", "text", "other"].includes(shows)) && (
+        {!binary && !file.missing && <ConnectedTextFile key={`${workspaceId}:${fileId}`} invoke={invoke} workspaceId={workspaceId} id={fileId} name={file.name} formatted={/\.(md|markdown|mdown)$/i.test(file.name) ? (text, onChange, readOnly) => <MarkdownFileEditor invoke={invoke} workspaceId={workspaceId} text={text} onChange={onChange} readOnly={readOnly} /> : undefined} onBinary={() => setBinary(true)} />}
+        {binary && (
           <div className="kx-linked-file-preview">
             {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}
             <div className="kx-linked-file-actions">

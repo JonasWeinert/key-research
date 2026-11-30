@@ -20,7 +20,7 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
     let raw = text;
     const editor = new EditorView({ parent: mount.current, state: EditorState.create({ doc: text, extensions: [
       config.current.of(editorExtensions(name, text, wrap, readOnly)),
-      EditorView.contentAttributes.of({ "aria-label": `${name} text editor` }),
+      EditorView.contentAttributes.of({ role: "textbox", "aria-multiline": "true", "aria-label": `${name} text editor` }),
       EditorView.updateListener.of((update) => { if (update.docChanged) { raw = applyTextChanges(raw, update.changes); change.current(raw); } }),
     ] }) });
     view.current = editor;

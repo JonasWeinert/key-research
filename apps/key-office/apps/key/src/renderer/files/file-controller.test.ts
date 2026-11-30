@@ -8,7 +8,8 @@ it("serializes saves with each returned revision and preserves unsaved conflict 
   const invoke = vi.fn(async (command, args) => { if (command === "file_text_read") return structuredClone(document); calls.push(args); if (++saves === 3) throw Error("The file was changed in another app."); return { ...document.revision, hash: `saved${saves}` }; }) as Invoke;
   const c = new FileController(invoke, "workspace", "id", () => {});
   await c.load();
-  await Promise.all([c.save("one"), c.save("two")]);
+  const first = c.save("one"); await Promise.resolve();
+  await Promise.all([first, c.save("two")]);
   expect((calls[1] as { expected: { hash: string } }).expected.hash).toBe("saved1");
   expect(c.state.dirty).toBe(false);
   expect(c.state.document?.text).toBe("two");
@@ -44,4 +45,12 @@ it("finishes queued saves when its tab unmounts", async () => {
   await c.load(); const saving = c.save("last keystroke"); c.dispose(); const count = changed.mock.calls.length; await saving;
   expect(invoke).toHaveBeenLastCalledWith("file_text_save", expect.objectContaining({ text: "last keystroke" }), "w");
   expect(changed).toHaveBeenCalledTimes(count);
+});
+
+it("coalesces edits waiting behind the file writer to the latest text", async () => {
+  const invoke = vi.fn().mockResolvedValueOnce(document).mockResolvedValue(document.revision);
+  const c = new FileController(invoke as Invoke,"w","id",()=>{}); await c.load();
+  await Promise.all([c.save("one"),c.save("two"),c.save("latest")]);
+  expect(invoke).toHaveBeenCalledTimes(2); expect(invoke).toHaveBeenLastCalledWith("file_text_save",expect.objectContaining({text:"latest"}),"w");
+  expect(c.state.dirty).toBe(false);
 });

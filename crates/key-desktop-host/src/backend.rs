@@ -3450,7 +3450,8 @@ impl Host {
         }
     }
     pub fn can_suspend(&self) -> bool {
-        !self.library.indexer.is_busy()
+        self.library.file_terminals.is_empty()
+            && !self.library.indexer.is_busy()
             && !self.feeds.busy()
             && self.imports.is_empty()
             && self
@@ -3518,6 +3519,11 @@ impl Host {
         // A note's image arrives as bytes (pasted or dropped) rather than JSON.
         if command == "store_media_save" {
             return self.library.save_media(args, binary, &self.root);
+        }
+        if command == "file_text_save" && !binary.is_empty() {
+            let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
+            return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
+                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
         if command.starts_with("web_") {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };

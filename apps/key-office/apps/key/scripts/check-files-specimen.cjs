@@ -1,0 +1,45 @@
+// Static file:// fixture only. Never starts Electron, a server, or a visible browser.
+const { chromium } = require('playwright-core');
+const { mkdir } = require('node:fs/promises');
+const { join } = require('node:path');
+const assert = require('node:assert/strict');
+(async () => {
+  const shots = process.env.KEY_FILE_SHOTS || '/tmp/key-a2-file-shots'; await mkdir(shots, { recursive: true });
+  const browser = await chromium.launch({ headless: true, args: ['--allow-file-access-from-files'], ...(process.env.KEY_HEADLESS_CHROME ? { executablePath: process.env.KEY_HEADLESS_CHROME } : {}) });
+  try {
+    for (const theme of ['light', 'dark']) {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 960 } });
+      const errors = []; page.on('pageerror', e => errors.push(e.message));
+      await page.goto(`file:///tmp/key-a2-files-specimen/files-specimen.html?theme=${theme}`);
+      const editor = page.getByRole('textbox', { name: 'analysis.ts text editor' }); await editor.waitFor();
+      await page.screenshot({ path: join(shots, `source-${theme}.png`) });
+      await page.getByRole('button', { name: 'Wrap lines', exact: true }).click();
+      assert.equal(await page.getByRole('button', { name: 'Wrap lines', exact: true }).getAttribute('aria-pressed'), 'true');
+      await page.getByRole('button', { name: 'Find and replace', exact: true }).click();
+      await page.locator('.cm-search input[name="search"]').fill('Connected files');
+      await page.locator('.cm-search input[name="replace"]').fill('Replaced title');
+      await page.locator('.cm-search button[name="replaceAll"]').click();
+      await page.waitForFunction(() => window.fileSpecimen.saved.some(text => text.includes('Replaced title')));
+      await page.screenshot({ path: join(shots, `search-${theme}.png`) });
+      await page.getByRole('button', { name: 'Simulate external edit', exact: true }).click();
+      await editor.click(); await page.keyboard.insertText('unsaved');
+      await page.getByRole('alert').waitFor();
+      assert.match(await page.getByRole('alert').innerText(), /changed in another app/);
+      await page.screenshot({ path: join(shots, `conflict-${theme}.png`) });
+      await page.getByRole('button', { name: 'CSV file', exact: true }).click();
+      await page.getByRole('button', { name: 'Table', exact: true }).click();
+      await page.getByRole('table', { name: 'Delimited file preview' }).waitFor();
+      assert.match(await page.getByRole('table').innerText(), /Quoted, name/);
+      await page.screenshot({ path: join(shots, `csv-${theme}.png`) });
+      await page.getByRole('button', { name: '100 MB log', exact: true }).click();
+      await page.getByRole('button', { name: 'Next window', exact: true }).click();
+      await page.waitForFunction(() => document.querySelector('.kx-file-paging')?.textContent.includes('65,536'));
+      assert.equal(await page.getByRole('textbox', { name: 'pipeline.log text editor' }).getAttribute('contenteditable'), 'false');
+      await page.screenshot({ path: join(shots, `large-${theme}.png`) });
+      await page.getByRole('button', { name: 'Previous window', exact: true }).click();
+      assert.equal(errors.length, 0, errors.join('\n'));
+      await page.close();
+    }
+    console.log(`Passed editor search/replace, wrap, guarded conflict, CSV and read-only paging in both themes. Screenshots: ${shots}`);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });

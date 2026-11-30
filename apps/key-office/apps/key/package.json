@@ -52,6 +52,7 @@
     "@tiptap/extension-bubble-menu": "3.31.0"
   },
   "devDependencies": {
+    "jsdom": "28.1.0",
     "electron": "^43.3.0",
     "electron-vite": "^5.0.0",
     "electron-builder": "^26.0.12",

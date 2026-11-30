@@ -1,12 +1,13 @@
 import { applyTextChanges } from "./line-endings";
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { syntaxTree, foldable, indentUnit } from "@codemirror/language";
+import { syntaxTree, ensureSyntaxTree, foldable, indentUnit } from "@codemirror/language";
 import { editorExtensions, indentationFor, lineSeparatorFor } from "./editor-config";
 
 describe("connected file editor", () => {
   it("parses TypeScript and supplies folding, multiple cursors and file indentation", () => {
     const state = EditorState.create({ doc: 'function run() {\n  return "value";\n}\n', extensions: editorExtensions("script.ts", "", true, false) });
+    ensureSyntaxTree(state, state.doc.length, 1000);
     expect(syntaxTree(state).toString()).toContain("FunctionDeclaration");
     expect(foldable(state, 0, state.doc.line(1).to)).not.toBeNull();
     const next = state.update({ selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(17)]) }).state;

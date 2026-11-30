@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { bridge, type Invoke } from "../library-api";
 import { FileController, type FileState } from "./file-controller";
 import { fileCommands, registerFileCommands } from "./command-shim";
 import DelimitedTable from "./DelimitedTable";
 import TextEditor from "./TextEditor";
 
-export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBinary }: { invoke: Invoke; workspaceId: string; id: string; name: string; onBinary(): void }) {
+export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBinary, formatted }: { invoke: Invoke; workspaceId: string; id: string; name: string; onBinary(): void; formatted?(text: string, onChange: (text: string) => void, readOnly: boolean): ReactNode }) {
   const [state, setState] = useState<FileState>();
   const controller = useMemo(() => new FileController(invoke, workspaceId, id, setState), [invoke, workspaceId, id]);
   const commands = useMemo(() => fileCommands({ reload: () => controller.reload() }), [controller]);
   useEffect(() => registerFileCommands(commands), [commands]);
-  const [table, setTable] = useState(false);
+  const [view, setView] = useState<"source" | "table" | "formatted">("source");
   const delimiter = /\.csv$/i.test(name) ? "csv" : /\.tsv$/i.test(name) ? "tsv" : undefined;
   const [previous, setPrevious] = useState<number[]>([]);
   useEffect(() => {
+    controller.activate();
     void controller.load();
     const off = bridge().on("linked-folders-changed", (event) => {
       if ((event as { workspaceId?: string })?.workspaceId === workspaceId) void controller.diskChanged();
@@ -25,10 +26,14 @@ export default function ConnectedTextFile({ invoke, workspaceId, id, name, onBin
   return <div className="kx-connected-text">
     {state?.error && <p role="alert" className="kx-file-error">{state.error} {state.conflict && <button onClick={() => void commands.reload.run()}>Reload from disk</button>}</p>}
     {doc && <>
-      {delimiter && <div className="kx-file-toolbar" aria-label="File view"><button aria-pressed={!table} onClick={() => setTable(false)}>Source</button><button aria-pressed={table} disabled={state.dirty || state.saving} onClick={() => setTable(true)}>Table</button></div>}
-      {table && delimiter ? <DelimitedTable invoke={invoke} workspaceId={workspaceId} id={id} delimiter={delimiter} version={doc.revision.hash ?? doc.revision.modified} /> : <TextEditor key={state.version} name={name} text={doc.text} readOnly={!doc.editable || state.conflict} onChange={(text) => void controller.save(text)} />}
-      <div className="kx-file-status" role="status">{!doc.editable ? "Large file · read-only window" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to disk"} · {doc.encoding.toUpperCase()}</div>
-      {!doc.editable && <nav className="kx-file-paging" aria-label="File windows">
+      {(delimiter || (formatted && doc.editable)) && <div className="kx-file-toolbar" aria-label="File view">
+        <button aria-pressed={view === "source"} disabled={state.dirty || state.saving} onClick={() => setView("source")}>Source</button>
+        {delimiter && <button aria-pressed={view === "table"} disabled={state.dirty || state.saving} onClick={() => setView("table")}>Table</button>}
+        {formatted && doc.editable && <button aria-pressed={view === "formatted"} disabled={state.dirty || state.saving} onClick={() => setView("formatted")}>Formatted</button>}
+      </div>}
+      {view === "table" && delimiter ? <DelimitedTable invoke={invoke} workspaceId={workspaceId} id={id} delimiter={delimiter} version={doc.revision.hash ?? doc.revision.modified} /> : view === "formatted" && formatted ? <div key={state.version}>{formatted(doc.text, (text) => void controller.save(text), state.conflict)}</div> : <TextEditor key={state.version} name={name} text={doc.text} readOnly={!doc.editable || state.conflict} onChange={(text) => void controller.save(text)} />}
+      <div className="kx-file-status" role="status">{!doc.editable ? doc.complete ? "Read-only file" : "Large file · read-only window" : state.saving ? "Saving…" : state.dirty ? "Unsaved changes" : "Saved to disk"} · {doc.encoding.toUpperCase()}</div>
+      {!doc.complete && <nav className="kx-file-paging" aria-label="File windows">
         <button disabled={!previous.length} onClick={() => { const offsets = [...previous]; const offset = offsets.pop()!; setPrevious(offsets); void controller.load(offset); }}>Previous window</button>
         <span>Bytes {doc.offset.toLocaleString()}–{doc.nextOffset.toLocaleString()} of {doc.revision.size.toLocaleString()}</span>
         <button disabled={doc.nextOffset >= doc.revision.size} onClick={() => { setPrevious([...previous, doc.offset]); void controller.load(doc.nextOffset); }}>Next window</button>

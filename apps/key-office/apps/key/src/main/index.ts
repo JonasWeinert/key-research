@@ -1,3 +1,4 @@
+import { fileRequest } from "./file-transport";
 import { FileOpenIn } from "./file-open-in";
 import { recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
@@ -3941,11 +3942,12 @@ else
             if (record) throw Error("Saved pages are read by the shell");
             return webSources.handle(command, args, targetWorkspace);
           }
+          const request = fileRequest(command, args ?? {}, options);
           const operation = registry.invoke(
             command,
-            args,
+            request.args,
             record?.workspaceId ?? workspaceId,
-            options,
+            request.options,
           );
           if (record?.kind === "pdf") {
             const id = event.sender.id;
