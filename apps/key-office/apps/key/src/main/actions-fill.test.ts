@@ -10,7 +10,7 @@ import type { Registry } from "./workspaces";
 import type { ActionCatalogue } from "../shared/actions";
 
 const catalogue = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
-const commands: Record<string, string> = { "workspace.fill.start": "fill_start" };
+const commands: Record<string, string> = { "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel" };
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
 async function fixture(configured = true) {
@@ -45,7 +45,7 @@ async function fixture(configured = true) {
     if (command === "store_fill_run_status") { run.status = args.status; return structuredClone(run); }
     throw Error(`Unexpected fixture command: ${command}`);
   });
-  const fetch = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"value":false}' } }], usage: { prompt_tokens: 7, completion_tokens: 2 } }), { status: 200, headers: { "content-type": "application/json" } }));
+  const fetch = vi.fn(async (_url: string, _options: RequestInit) => new Response(JSON.stringify({ choices: [{ message: { content: '{"value":false}' } }], usage: { prompt_tokens: 7, completion_tokens: 2 } }), { status: 200, headers: { "content-type": "application/json" } }));
   const ai = new AiService({ settingsPath, secrets: () => undefined, invoke, emit: (event, value) => events.push({ event, value }), fetch, noTimers: true });
   const refreshWorkspaces = vi.fn(), launcherChanged = vi.fn();
   const main = new WorkspaceActions({ registry: { invoke, rename: vi.fn(), setAppearance: vi.fn() } as unknown as Registry, refreshWorkspaces, launcherChanged, fill: (command, args, ws) => ai.handle(command, args, ws) });
@@ -55,6 +55,67 @@ async function fixture(configured = true) {
   return { ai, main, service, runs, calls, events, fetch, invoke, finished, office, desktop, refreshWorkspaces, launcherChanged };
 }
 describe("main fill driver catalogue", () => {
+  it("aborts provider work before pause/cancel persistence and preserves the legacy traces", async () => {
+    for (const operation of ["pause", "cancel"]) {
+      const legacy = await fixture(), typed = await fixture();
+      const signals: AbortSignal[] = [];
+      for (const f of [legacy, typed]) {
+        f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => {
+          const signal = options.signal!; signals.push(signal);
+          signal.addEventListener("abort", () => reject(Error("Fixture aborted")), { once: true });
+        }));
+        await f.ai.handle("fill_start", { recipe: { method: "ai" }, ids: ["source"] }, "two");
+        await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
+        const original = f.invoke.getMockImplementation()!;
+        f.invoke.mockImplementation(async (command, args, ws) => {
+          if (command === "store_fill_run_status") expect(f.fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+          return original(command, args, ws);
+        });
+      }
+      const expected = await legacy.ai.handle(`fill_${operation}`, { runId: "run" }, "two");
+      expect(await typed.service.run(`workspace.fill.${operation}`, { workspaceId: "two", runId: "run" })).toEqual(expected);
+      for (const f of [legacy, typed]) await vi.waitFor(() => expect(f.events.filter(e => e.value.run?.status === (operation === "pause" ? "paused" : "cancelled"))).toHaveLength(2));
+      expect(signals.every(signal => signal.aborted)).toBe(true);
+      expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
+      expect(typed.events).toEqual(legacy.events);
+      expect(typed.calls.some(c => c.command === "store_fill_run_answer")).toBe(false);
+    }
+  });
+  it("resumes only the named workspace and retains duplicate-driver suppression", async () => {
+    const f = await fixture();
+    f.runs.set("one:run", { id: "run", status: "paused", recipe: { method: "ai" } });
+    f.runs.set("two:run", { id: "run", status: "paused", recipe: { method: "ai" } });
+    f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => options.signal!.addEventListener("abort", () => reject(Error("Stopped")), { once: true })));
+    expect(await f.service.run("workspace.fill.resume", { workspaceId: "two", runId: "run" })).toMatchObject({ id: "run", status: "running" });
+    await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
+    await f.service.run("workspace.fill.resume", { workspaceId: "two", runId: "run" });
+    expect(f.fetch).toHaveBeenCalledOnce(); expect(f.calls.every(c => c.workspaceId === "two")).toBe(true);
+    expect(f.runs.get("one:run").status).toBe("paused");
+    await f.service.run("workspace.fill.pause", { workspaceId: "one", runId: "run" });
+    expect(f.fetch.mock.calls[0][1].signal?.aborted).toBe(false);
+    await f.service.run("workspace.fill.cancel", { workspaceId: "two", runId: "run" });
+    await vi.waitFor(() => expect(f.events.filter(e => e.value.workspaceId === "two" && e.value.run?.status === "cancelled")).toHaveLength(2));
+    expect(f.calls.filter(c => c.command === "store_fill_run_next")).toHaveLength(1);
+    expect(f.calls.filter(c => c.command === "store_fill_run_status").map(c => [c.workspaceId, c.args.status])).toEqual([["two", "running"], ["two", "running"], ["one", "paused"], ["two", "cancelled"]]);
+  });
+  it("retains abort-before-write failure semantics and rejects missing stored runs", async () => {
+    const f = await fixture();
+    f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => options.signal!.addEventListener("abort", () => reject(Error("Stopped")), { once: true })));
+    await f.ai.handle("fill_start", { recipe: { method: "ai" } }, "two");
+    await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
+    const original = f.invoke.getMockImplementation()!;
+    f.invoke.mockImplementation(async (command, args, ws) => { if (command === "store_fill_run_status") throw Error("Status write rejected"); return original(command, args, ws); });
+    expect(await f.service.reply("workspace.fill.pause", { workspaceId: "two", runId: "run" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Status write rejected" } });
+    expect(f.fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(f.calls.filter(c => c.command === "store_fill_run")).toHaveLength(3));
+    expect(f.runs.get("two:run").status).toBe("running");
+    expect(f.calls.some(c => c.command === "store_fill_run_answer")).toBe(false);
+    f.invoke.mockImplementation(original);
+    for (const operation of ["pause", "resume", "cancel"]) {
+      expect(await f.service.reply(`workspace.fill.${operation}`, { workspaceId: "two", runId: "missing" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Run not found" } });
+    }
+    expect(f.fetch).toHaveBeenCalledOnce();
+  });
   it("keeps rule start scope, summary, local scheduling and progress identical to legacy", async () => {
     const args = { recipe: { method: "rule", rule: { kind: "formula", formula: "false" } }, ids: ["b", "a", "b"], collectionId: "collection", all: false, sample: true, auto: false, again: true };
     const legacy = await fixture(false), typed = await fixture(false);

@@ -420,9 +420,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   unavailable-provider parity; full typecheck and Electron bundle.
   Passed: all 69 portable Rust tests, 28 focused main Vitest cases, full workspace
   typecheck and Electron bundle. No renderer control changed.
-- [ ] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
+- [x] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
   Test: main_fill exact/closed/schema inputs; actions-fill in-flight abort, workspace
   isolation, duplicate resume, failures and progress parity; full typecheck.
+  Passed: six portable main contract tests, 31 focused main Vitest cases and full
+  workspace typecheck. Existing abort-before-write failure behavior is retained.
 - [ ] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
   Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
   resumption, configured-provider failures and automatic candidates; full typecheck.

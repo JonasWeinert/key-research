@@ -2,6 +2,50 @@ use key_actions::{ErrorCode, Target, main_catalogue, prepare, prepare_main};
 use serde_json::json;
 
 #[test]
+fn main_fill_controls_require_explicit_run_and_never_become_desktop_primitives() {
+    for (name, command) in [
+        ("workspace.fill.pause", "fill_pause"),
+        ("workspace.fill.resume", "fill_resume"),
+        ("workspace.fill.cancel", "fill_cancel"),
+    ] {
+        for run in ["run", "  unchanged  ", ""] {
+            let call = prepare_main(name, json!({"workspaceId":"two","runId":run})).unwrap();
+            assert_eq!(call.workspace_id, "two");
+            assert_eq!(call.command, command);
+            assert_eq!(call.args, json!({"runId":run}));
+        }
+        for fields in [
+            json!({}),
+            json!({"runId":null}),
+            json!({"runId":3}),
+            json!({"runId":"run","status":"done"}),
+            json!({"runId":"run","workspace":"other"}),
+        ] {
+            let mut params = fields;
+            params["workspaceId"] = json!("two");
+            assert_eq!(
+                prepare_main(name, params).unwrap_err().code,
+                ErrorCode::InvalidParams
+            );
+        }
+        let spec = main_catalogue()
+            .actions
+            .into_iter()
+            .find(|s| s.name == name)
+            .unwrap();
+        assert_eq!(spec.target, Target::Main);
+        assert!(spec.mutates);
+        assert_eq!(spec.params["required"], json!(["workspaceId", "runId"]));
+        assert_eq!(
+            prepare(name, json!({"workspaceId":"two","runId":"run"}))
+                .unwrap_err()
+                .code,
+            ErrorCode::UnknownAction
+        );
+    }
+}
+
+#[test]
 fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
     for fields in [
         json!({"recipe":{}}),

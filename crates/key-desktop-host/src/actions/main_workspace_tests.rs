@@ -29,6 +29,42 @@ fn prepare(action: &str, params: Value) -> Value {
         .unwrap(),
     )
 }
+
+#[test]
+fn actions_main_fill_intents_are_pure_and_cannot_bypass_the_provider_driver() {
+    for (name, command, fields) in [
+        (
+            "workspace.fill.start",
+            "fill_start",
+            json!({"recipe":{"method":"rule"},"ids":["b","a"],"sample":false}),
+        ),
+        ("workspace.fill.pause", "fill_pause", json!({"runId":"run"})),
+        (
+            "workspace.fill.resume",
+            "fill_resume",
+            json!({"runId":"run"}),
+        ),
+        (
+            "workspace.fill.cancel",
+            "fill_cancel",
+            json!({"runId":"run"}),
+        ),
+    ] {
+        let mut params = fields.clone();
+        params["workspaceId"] = json!("two");
+        assert_eq!(
+            prepare(name, params.clone()),
+            json!({"ok":true,"result":{"workspaceId":"two","command":command,"args":fields}})
+        );
+        let mut desktop = request("actions_run", json!({"action":name,"params":params}));
+        assert_eq!(
+            normalize(&mut desktop, &[]).unwrap_err().code,
+            key_actions::ErrorCode::UnknownAction
+        );
+        assert_eq!(desktop.command, "actions_run");
+        assert!(main_request(&request(command, fields), &[]).is_none());
+    }
+}
 #[test]
 fn actions_main_preparation_is_closed_pure_and_not_a_desktop_execution_alias() {
     let listed = output(main_request(&request("actions_main_list", json!({})), &[]).unwrap());

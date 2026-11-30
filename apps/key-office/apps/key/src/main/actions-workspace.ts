@@ -9,7 +9,10 @@ interface Dependencies {
   launcherChanged(): void;
   fill?(command: string, args: Record<string, unknown>, workspaceId: string): Promise<unknown>;
 }
-const commands: Record<string, string> = { "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance", "workspace.fill.start": "fill_start" };
+const commands: Record<string, string> = {
+  "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance",
+  "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel",
+};
 export function isWorkspaceAction(name: string): boolean {
   return Object.hasOwn(commands, name);
 }

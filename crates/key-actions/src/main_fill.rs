@@ -9,6 +9,9 @@ input!(Start, start, "fill_start", {
     recipe: Recipe, ids: Option<Vec<String>>, all: Option<bool>, collection_id: Option<String>,
     again: Option<bool>, sample: Option<bool>, auto: Option<bool>,
 });
+input!(Pause, pause, "fill_pause", { run_id: String, });
+input!(Resume, resume, "fill_resume", { run_id: String, });
+input!(Cancel, cancel, "fill_cancel", { run_id: String, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let mut params = scope_schema();
@@ -27,5 +30,43 @@ pub(crate) fn definitions() -> Vec<Definition> {
         start,
     );
     start.spec.target = Target::Main;
-    vec![start]
+    let mut definitions = vec![start];
+    for (name, title, description, command, prepare) in [
+        (
+            "workspace.fill.pause",
+            "Pause fill run",
+            "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
+            "fill_pause",
+            pause as fn(_) -> _,
+        ),
+        (
+            "workspace.fill.resume",
+            "Resume fill run",
+            "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
+            "fill_resume",
+            resume as fn(_) -> _,
+        ),
+        (
+            "workspace.fill.cancel",
+            "Cancel fill run",
+            "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
+            "fill_cancel",
+            cancel as fn(_) -> _,
+        ),
+    ] {
+        let mut def = definition(
+            name,
+            title,
+            description,
+            true,
+            json!({"runId":{"type":"string"}}),
+            &["runId"],
+            json!({"type":"object"}),
+            command,
+            prepare,
+        );
+        def.spec.target = Target::Main;
+        definitions.push(def);
+    }
+    definitions
 }
