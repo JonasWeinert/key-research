@@ -1,6 +1,9 @@
 // The Zotero sheet's choices, apart from React: import once or keep in sync, and what —
 // everything, chosen collections or chosen papers — with what comes along.
-import type { ZoteroConnection, ZoteroItem, ZoteroOptions } from "./library-api";
+import type { ZoteroConnection, ZoteroItem, ZoteroOptions } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { ago } from "../../../apps/key-office/apps/key/src/renderer/reference-managers-api";
+
+export { ago };
 
 export type Mode = "import" | "sync";
 export type Scope = "library" | "collections" | "papers";
@@ -51,16 +54,6 @@ export function filterItems(items: ZoteroItem[], query: string): ZoteroItem[] {
 }
 
 /** "just now", "5 minutes ago", "yesterday at 14:02". */
-export function ago(at: number | null | undefined, now = Date.now()): string {
-  if (!at) return "never";
-  const seconds = Math.max(0, Math.round((now - at) / 1000));
-  if (seconds < 45) return "just now";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
 
 /** A quiet line about the sync for Settings. */
 export function syncLine(status: { configured: boolean; paused: boolean; connection?: ZoteroConnection | null; checkedAt?: number | null; syncedAt?: number | null; message?: string | null }, now = Date.now()): string {

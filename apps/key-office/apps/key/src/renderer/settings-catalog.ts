@@ -6,7 +6,7 @@
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import { createElement, type ReactNode } from "react";
 import type { IconName } from "./icons";
-import type { Invoke, WorkspaceSummary } from "./library-api";
+import type { AppInfo, AppSettings, Invoke, WorkspaceSummary } from "./library-api";
 import type { SettingsPage } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "./contributions/registry";
 import { lazyComponent } from "./lazy";
@@ -38,6 +38,8 @@ export interface SettingsPageBinding {
   keywords: string;
   /** Draws the page; the shell's own pages are drawn by Settings itself. */
   render?: (cx: SettingsPageContext) => ReactNode;
+  /** Drawn from the sections plugins add (`contributeSettingsSection`); hidden while none is on. */
+  sections?: boolean;
 }
 /** What a contributed settings page is given. */
 export interface SettingsPageContext {
@@ -47,12 +49,29 @@ export interface SettingsPageContext {
   /** In a workspace's settings: the workspace, and its host's commands. */
   workspaceId?: string;
   invoke?: Invoke;
+  /** In Workspace Settings: the app's facts and settings, and ways to change them. */
+  info?: AppInfo;
+  settings?: AppSettings;
+  onSettings?: (patch: Partial<AppSettings>) => void;
+  /** Edits another workspace's settings. */
+  onWorkspace?: (workspaceId: string) => void;
+  onWorkspacesChanged?: () => void;
 }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
 /** Adds a page to a settings window; the returned function takes it away. */
-export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo, render?: SettingsPageBinding["render"]) {
-  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render });
+export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo, render?: SettingsPageBinding["render"], sections?: boolean) {
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
+}
+/** Sections plugins draw on a page another owns, in `order` (Workspace Settings › Zotero holds
+ *  org.key.zotero's, org.key.endnote's and org.key.bibtex's). */
+export const settingsSectionsPoint = new ContributionPoint<{ id: string; order: number }, { window: SettingsPageBinding["window"]; page: string; render: (cx: SettingsPageContext) => ReactNode }>("settings.sections", (d) => d.id, (d) => d.order);
+export function contributeSettingsSection(owner: PluginId, window: SettingsPageBinding["window"], page: string, id: string, order: number, render: (cx: SettingsPageContext) => ReactNode) {
+  return settingsSectionsPoint.contribute(owner, { id: `${window}.${page}.${id}`, order }, { window, page, render });
+}
+/** The sections drawn on a page, of the plugins that are on. */
+export function contributedSettingsSections(window: SettingsPageBinding["window"], page: string) {
+  return settingsSectionsPoint.all().filter(({ native }) => native.window === window && native.page === page).map(({ data, native }) => ({ id: data.id, render: native.render }));
 }
 const page = contributeSettingsPage;
 page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
@@ -69,7 +88,8 @@ page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle",
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
 page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
-page("org.key.zotero", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" });
+// Reference managers: the page is the library's, its sections the managers' plugins'.
+page("org.key.library", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" }, undefined, true);
 page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & lookups", icon: "search", keywords: "index pause retry analyse again openalex metadata automatic lookups doi older sources retractions find pdfs automatically duplicates people" });
 page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" });
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
@@ -81,6 +101,7 @@ export function settingsGroups<Id extends string>(window: SettingsPageBinding["w
   const groups: SectionInfo<Id>[][] = [];
   for (const { data, native } of settingsPages.all()) {
     if (native.window !== window) continue;
+    if (native.sections && !contributedSettingsSections(window, native.section).length) continue;
     (groups[native.group] ??= []).push({ id: native.section as Id, label: data.title, icon: data.icon as IconName, keywords: native.keywords });
   }
   return groups.filter(Boolean);

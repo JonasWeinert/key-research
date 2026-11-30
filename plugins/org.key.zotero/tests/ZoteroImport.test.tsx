@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID } from "./test-action-host";
+import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ZoteroImport } from "./ZoteroImport";
-import type { ZoteroItem, ZoteroPreview } from "./library-api";
-import { ago, blocker, choiceOf, filterItems, optionsOf, syncLine, DEFAULT_BRING } from "./zotero-sheet-model";
+import { ZoteroImport } from "../ui/ZoteroImport";
+import type { ZoteroItem, ZoteroPreview } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { ago, blocker, choiceOf, filterItems, optionsOf, syncLine, DEFAULT_BRING } from "../ui/zotero-sheet-model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // The design system is compiled with the classic JSX runtime under vitest.

@@ -4,12 +4,12 @@
 // updates what was imported before and keeps edits made in Key. Opened again once Zotero is
 // set up, the sheet starts on an overview of what is set up instead: the mode, how Zotero is
 // reached, what is synced and when, with ways to change it, sync now, pause or stop.
-import { Button } from "@key/design-system";
-import { libraryAction } from "./actions-library";
+import { Button } from "../../../apps/key-office/packages/design-system/src";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon, type IconName } from "./icons";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import {
   bridge,
   type Invoke,
@@ -24,11 +24,11 @@ import {
   type ZoteroStatus,
   type ZoteroSyncOutcome,
   type ZoteroSyncStatus,
-} from "./library-api";
+} from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { ago, blocker, choiceOf, filterItems, optionsOf, syncLine, type Choice, type Mode, type Scope } from "./zotero-sheet-model";
 import "./zotero-import.css";
-import { Explain, Hint } from "./explain";
-import { shellUi } from "./actions-shell";
+import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 
 type Collection = ZoteroPreview["collections"][number];

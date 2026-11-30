@@ -3,11 +3,11 @@
 // Zotero library it syncs with, when it last synced, and a link that selects it in Zotero.
 // Read from the sync's own status (`store_zotero_plugin_status`) and the stored origin keys.
 import { useEffect, useState } from "react";
-import { libraryAction } from "./actions-library";
-import { Icon } from "./icons";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./zotero-badge.css";
-import { bridge, type Collection, type Invoke, type Source, type ZoteroSyncStatus } from "./library-api";
-import { shellUi } from "./actions-shell";
+import { bridge, type Collection, type Invoke, type Source, type ZoteroSyncStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 const cache = new Map<string, Promise<ZoteroSyncStatus | null>>();
 const listeners = new Set<() => void>();
@@ -24,6 +24,27 @@ function wire() {
     // A sync that ends may have changed what is synced and when.
     bridge().on("zotero-syncing", (running) => !running && forget());
   } catch {}
+}
+
+/** Follows the workspace's Zotero sync (null when it has none), sharing one request between every
+ *  badge on screen; the seam's `watch`. Returns the way to stop. */
+export function watchZoteroSync(workspaceId: string, set: (status: ZoteroSyncStatus | null) => void): () => void {
+  wire();
+  let live = true;
+  const load = () => {
+    let request = cache.get(workspaceId);
+    if (!request) {
+      request = (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>).catch(() => null);
+      cache.set(workspaceId, request);
+    }
+    void request.then((s) => live && set(s?.configured ? s : null));
+  };
+  listeners.add(load);
+  load();
+  return () => {
+    live = false;
+    listeners.delete(load);
+  };
 }
 
 /** The workspace's Zotero sync, or null when it has none. Shared by every badge on screen. */

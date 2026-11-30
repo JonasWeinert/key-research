@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { zoteroItem } from "./zotero-status";
-import type { ZoteroSyncStatus } from "./library-api";
+import { zoteroItem } from "../ui/zotero-status";
+import type { ZoteroSyncStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 const now = Date.parse("2026-11-26T12:00:00Z");
 const sync = (patch: Partial<ZoteroSyncStatus>): ZoteroSyncStatus => ({ configured: true, paused: false, items: 12, connection: "ok", syncedAt: now - 5 * 60_000, ...patch });

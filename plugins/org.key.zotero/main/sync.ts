@@ -3,12 +3,12 @@
 // runs and when a window gets focus. The host plans, merges and paces the sync (key-zotero
 // `plugin::sync` and `next_delay`: steady while Zotero answers, backing off while it is not
 // running or the plugin is missing); this only keeps the timer. Also finds and installs the
-// plugin file Key carries.
-import { app, ipcMain } from "electron";
+// plugin file Key carries. Started and stopped with org.key.zotero (main/plugin.ts).
+import { app, type IpcMain } from "electron";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { installPlugin, installStatus, openZotero, restartZotero, settleInstall } from "./zotero-install";
+import { installPlugin, installStatus, openZotero, restartZotero, settleInstall } from "./install";
 
 /** Until the host has said when to ask again. */
 const FIRST = 15_000;
@@ -17,7 +17,8 @@ const IDLE = 5 * 60_000;
 
 type Workspace = { id: string; root: string };
 export interface ZoteroSyncDeps {
-  invoke: (command: string, args: Record<string, unknown>, workspaceId: string) => Promise<unknown>;
+  /** Runs one of the plugin's actions in a workspace, as the plugin (the kernel decides). */
+  run: (action: string, params: Record<string, unknown>, background: boolean) => Promise<unknown>;
   /** The workspaces that may sync with Zotero (never created here). */
   workspaces: () => Promise<Workspace[]>;
   changed: () => void;
@@ -25,6 +26,7 @@ export interface ZoteroSyncDeps {
   syncing?: (running: boolean) => void;
   /** Throws unless the IPC sender is a Key window. */
   check: (sender: number) => void;
+  ipc: Pick<IpcMain, "handle" | "removeHandler">;
 }
 
 /** The bundled Key Sync plugin (.xpi), built on demand in development. */
@@ -54,8 +56,10 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
   let current: Promise<void> | undefined;
   let lastRun = 0;
 
+  let stopped = false;
   const schedule = () => {
     clearTimeout(timer);
+    if (stopped) return;
     timer = setTimeout(() => void tick(), delay);
   };
   const tick = (force = false): Promise<void> => {
@@ -77,7 +81,7 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
       deps.syncing?.(true);
       try {
         for (const workspace of workspaces) {
-          const result = (await deps.invoke("store_zotero_plugin_sync", { force, schedule: true, $background: !force }, workspace.id).catch((e) => {
+          const result = (await deps.run("library.zotero.pluginSync", { workspaceId: workspace.id, force, schedule: true }, !force).catch((e) => {
             console.warn(`Zotero sync (${workspace.root}):`, e);
             return { nextMs: FIRST };
           })) as { ran?: boolean; nextMs?: number } | null;
@@ -103,10 +107,11 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
     await tick(true);
   };
 
-  app.on("browser-window-focus", () => {
+  const focused = () => {
     if (Date.now() - lastRun < 5_000) return;
     void tick();
-  });
+  };
+  app.on("browser-window-focus", focused);
   /** The plugin's controls (Settings, the Zotero sheet), for the legacy IPC and ui.zotero.plugin. */
   const plugin = async (action: unknown) => {
     if (action === "wake") {
@@ -125,10 +130,17 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
     }
     return { file };
   };
-  ipcMain.handle("key:zotero-plugin", async (event, action: unknown) => {
+  deps.ipc.handle("key:zotero-plugin", async (event, action: unknown) => {
     deps.check(event.sender.id);
     return plugin(action);
   });
   timer = setTimeout(() => void tick(), 4_000);
-  return { wake, plugin };
+  /** Ends the timer and the handlers; a run in flight finishes, and schedules nothing more. */
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+    app.off("browser-window-focus", focused);
+    deps.ipc.removeHandler("key:zotero-plugin");
+  };
+  return { wake, plugin, stop };
 }

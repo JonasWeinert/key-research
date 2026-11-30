@@ -1,14 +1,14 @@
 // Settings → Zotero: import, and the sync through the Key Sync plugin with a
 // quiet status (last synced, "Zotero is not running"), pause, change and stop.
 import { useEffect, useState } from "react";
-import { libraryAction } from "./actions-library";
-import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
-import { Group, Row } from "./Settings";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { bridge, type AppInfo, type AppSettings, type Invoke, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import { Conflicts } from "./ZoteroImport";
 import { syncLine, type Mode } from "./zotero-sheet-model";
 
 import { zoteroWorkspaceOf } from "./zotero-workspace";
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 export { zoteroWorkspaceOf };
 
 export function ZoteroSettings({

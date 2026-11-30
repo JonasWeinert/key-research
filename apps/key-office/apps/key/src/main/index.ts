@@ -45,9 +45,6 @@ import { LinkedFolders } from "./linked-folders";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
-import { startZoteroPluginSync } from "./zotero-sync";
-import { startEndnoteSync } from "./endnote-sync";
-import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
@@ -59,6 +56,7 @@ import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
+import { unwrapActionReply } from "../shared/actions";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
@@ -872,7 +870,6 @@ const openWith = (path: string, application?: string) => {
   if (!fileOpenIn) throw Error("Open in is not ready");
   return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
 };
-let zoteroPlugin: ReturnType<typeof startZoteroPluginSync> | undefined;
 /** The shell's tab verbs for a window: the legacy key:tab-action handler and the typed ui.*
  *  actions (shared/actions-ui-verbs.ts) both run them here. Set once the shell is ready. */
 let shellVerb: ((w: ShellWindow, action: string, p: any) => Promise<unknown>) | undefined;
@@ -937,7 +934,12 @@ function uiHost(w: ShellWindow): UiWindowHost {
     openPath: path => openPath(path),
     revealPath: path => revealPath(path),
     openWith: async (path, app) => openWith(path, app),
-    zoteroPlugin: async op => { if (!zoteroPlugin) throw Error("Zotero sync is not ready"); return zoteroPlugin.plugin(op); },
+    zoteroPlugin: async op => {
+      // org.key.zotero's main half provides it while the plugin is on.
+      const zotero = appPlugins.service<{ plugin(op: unknown): Promise<unknown> }>("org.key.zotero.plugin");
+      if (!zotero) throw Error("Zotero is turned off in Settings › Plugins");
+      return zotero.plugin(op);
+    },
     osService: (action, request, decision) => osService(w, action, request, decision),
   };
   uiHosts.set(w, host);
@@ -2349,7 +2351,7 @@ async function zoteroLinkedWorkspaces() {
 async function importZotero(options?: Record<string, unknown>) {
   const { proxies, workspaceId, ...rest } = options ?? {};
   const workspace = await zoteroWorkspace(workspaceId);
-  const report = await registry.invoke("store_import_zotero", rest, workspace.id);
+  const report = await zoteroAction("library.zotero.import", { workspaceId: workspace.id, ...rest });
   emit("library-changed");
   if (proxies) await importLibraryProxies({ dataDir: typeof rest.dataDir === "string" ? rest.dataDir : undefined, follow: true }).catch(() => undefined);
   return { workspace, report };
@@ -2367,12 +2369,15 @@ async function importLibraryProxies({ zotero = true, connector = true, dataDir, 
 /** While Zotero sync is on, asks the Zotero workspace to sync; its host only reads
  *  zotero.sqlite again when the file changed. Nothing runs before a first import. */
 let zoteroSyncing = false;
+/** One of org.key.zotero's actions, run as the plugin: the kernel refuses it while Zotero is off. */
+const zoteroAction = (name: string, params: Record<string, unknown>, background = false) =>
+  actionCatalogue.replyAs({ kind: "plugin", pluginId: "org.key.zotero" }, name, params, { background }).then(unwrapActionReply);
 async function syncZotero(force = false) {
-  if (zoteroSyncing || !appSettings?.get().zoteroSync) return;
+  if (zoteroSyncing || !appSettings?.get().zoteroSync || !appPlugins.isActive("org.key.zotero")) return;
   zoteroSyncing = true;
   try {
     for (const workspace of await zoteroLinkedWorkspaces()) {
-      const result: any = await registry.invoke("store_zotero_sync", { force }, workspace.id).catch((e) => console.warn("Zotero sync:", e));
+      const result: any = await zoteroAction("library.zotero.sync", { workspaceId: workspace.id, force }, !force).catch((e) => console.warn("Zotero sync:", e));
       if (result?.ran) emit("library-changed");
     }
     // Proxies added in Zotero (or its Connector) follow, now and then.
@@ -4353,6 +4358,8 @@ else
         },
         appVersion: app.getVersion(),
         workspaces: async () => (await registry.known()).filter((workspace) => !registry.isHidden(workspace.id)).map(({ id, name }) => ({ id, name })),
+        workspaceFolders: async () => (await registry.known()).map(({ id, root }) => ({ id, root })),
+        workspaceParent: () => workspaceParent,
         ask: async (workspaceId, prompt) => {
           const shells = liveShells().filter((shell) => !shell.window.isDestroyed());
           const owner = workspaceId ? shells.find((shell) => shell.workspaceId === workspaceId) : shells.find((shell) => shell.window.isFocused()) ?? shells[0];
@@ -4750,23 +4757,8 @@ else
         await syncZotero(true);
       });
       setInterval(() => void syncZotero(), 30_000);
-      zoteroPlugin = startZoteroPluginSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: zoteroLinkedWorkspaces,
-        changed: () => emit("library-changed"),
-        syncing: (running) => emit("zotero-syncing", running),
-        check: (sender) => void shell(sender),
-      });
-      startEndnoteSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: () => registry.known(),
-        changed: () => emit("library-changed"),
-      });
-      startBibSync({
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        workspaces: () => registry.known(),
-        changed: () => emit("library-changed"),
-      });
+      // The Key Sync plugin's timer, EndNote's and the .bib links' are their packages' main halves
+      // (plugins/org.key.{zotero,endnote,bibtex}/main/plugin.ts), started with appPlugins.
       registerAddFromSource({
         shellFor: (sender) => {
           const record = bound(sender);

@@ -2,10 +2,10 @@
 // window's workspace, or the dedicated Zotero workspace, with the details in its tooltip. A click
 // opens the Zotero sheet.
 import { useEffect, useState } from "react";
-import { libraryAction } from "./actions-library";
-import type { Invoke, ZoteroSyncStatus } from "./library-api";
-import type { StatusItem } from "../shared/status-items";
-import type { StatusContext, ContributedStatus } from "./contributions/status";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import type { Invoke, ZoteroSyncStatus } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
+import type { StatusContext, ContributedStatus } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { ago } from "./zotero-sheet-model";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 

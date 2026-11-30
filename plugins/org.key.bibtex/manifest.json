@@ -335,7 +335,8 @@
       "apps/key-office/apps/key/src/renderer/citation-keys.tsx"
     ],
     "crates": [
-      "key-bibsync"
+      "key-bibsync",
+      "key-biblio"
     ]
   }
 }

@@ -24,6 +24,10 @@ export interface MainPluginContext {
   appVersion: string;
   /** The registered workspaces that aren't hidden, with their names. */
   workspaces(): Promise<{ id: string; name: string }[]>;
+  /** Every registered workspace with its folder (hidden ones too); never creates one. */
+  workspaceFolders(): Promise<{ id: string; root: string }[]>;
+  /** The folder new workspaces are made in. */
+  workspaceParent(): string;
   /** A native question sheet with several buttons and a checkbox, on the workspace's window (or
    *  the front window when none is named), brought forward; undefined when no window is open. */
   ask(workspaceId: string | undefined, prompt: { message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number; checkbox?: string }): Promise<{ response: number; checked: boolean; workspaceId: string } | undefined>;
@@ -153,6 +157,10 @@ export class MainPlugins {
     } else if (change.state === "enabled") await this.start(plugin);
   }
   get running(): boolean { return this.active.length > 0; }
+  /** Whether the plugin's main half runs now (it is on). */
+  isActive(id: string): boolean { return this.active.some((a) => a.id === id); }
+  /** A seam an active plugin provides, for the shell's own callers (`ui.zotero.plugin`). */
+  service<T extends object>(seam: string): T | undefined { return this.seams.get(seam)?.service as T | undefined; }
   async stop(): Promise<void> {
     const active = this.active.splice(0);
     await Promise.allSettled(active.map(({ handle }) => handle.stop()));
