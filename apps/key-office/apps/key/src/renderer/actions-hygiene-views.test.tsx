@@ -14,6 +14,8 @@ import { specimenSources } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 import type { ActionTransportOptions } from "../shared/actions";
 import { planChange } from "./tag-plan";
+import { ReadingStatusControl, RelatedSources, useReading } from "./reading-ui";
+import { libraryChanged } from "./library-nav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;
@@ -56,7 +58,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
     const reply = replies[command];
     return (typeof reply === "function" ? await reply(args) : structuredClone(reply)) as T;
   };
-  (window as unknown as { key: unknown }).key = { invoke };
+  (window as unknown as { key: unknown }).key = { invoke, on: () => () => {} };
   Object.assign((window as unknown as { key: object }).key, { action: <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions) => {
     actions.push(structuredClone({ name, params, options }));
     const routes: Record<string, string> = {
@@ -68,6 +70,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
       "library.retractions.list": "store_retractions", "library.retractions.dismiss": "store_retraction_dismiss", "library.retractions.check": "store_retraction_check",
       "library.tags.index": "store_tag_index", "library.tags.suggestions": "store_tag_suggestions", "library.tags.apply": "store_tag_apply_many",
       "library.tags.plan": "store_tag_plan",
+      "library.reading.get": "store_reading", "library.reading.set": "store_set_reading_status", "library.related.list": "store_related", "library.related.link": "store_link_related", "library.source.list": "store_sources",
     };
     if (!routes[name]) throw Error(`Unexpected action ${name}`);
     expect(params.workspaceId).toBe(workspaceId);
@@ -84,7 +87,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
 async function render(view: React.ReactNode) { await act(async () => root.render(view)); await advance(200); }
 async function advance(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
 function button(label: string) {
-  const found = [...container.querySelectorAll<HTMLButtonElement>("button")].find(b => b.getAttribute("aria-label") === label || b.title === label || b.textContent?.trim() === label);
+  const found = [...document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.getAttribute("aria-label") === label || b.title === label || b.textContent?.trim() === label);
   expect(found, `button ${label}`).toBeDefined(); return found!;
 }
 async function click(label: string) { await act(async () => button(label).click()); }
@@ -215,4 +218,32 @@ it("requests tag plans through the catalogue with an explicit workspace", async 
   const plan = { type: "color" as const, tags: ["ml"], color: null };
   expect(await planChange(fixture.invoke, workspaceId, plan)).toEqual(change);
   expect(fixture.actions).toEqual([{ name: "library.tags.plan", params: { workspaceId, plan }, options: undefined }]);
+});
+
+it("keeps named-source reading status menus and explicit automatic reset", async () => {
+  const fixture = host({ store_reading: { status: "reading", manual: false, pagesRead: 1 }, store_set_reading_status: { affected: 1, entry } });
+  function Reading() { const state = useReading(fixture.invoke, workspaceId, "a"); return <ReadingStatusControl invoke={fixture.invoke} workspaceId={workspaceId} ids={["a"]} status={state?.status} manual={state?.manual} />; }
+  await render(<Reading />); await click("Reading status: In progress");
+  fixture.replies.store_reading = { status: "read", manual: true, pagesRead: 1 };
+  await click("Read");
+  expect(fixture.calls.find(c => c.command === "store_set_reading_status")).toEqual({ command: "store_set_reading_status", args: { ids: ["a"], status: "read" }, workspace: workspaceId });
+  await click("Reading status: Read"); await click("Follow my reading");
+  expect(fixture.calls.filter(c => c.command === "store_set_reading_status").at(-1)?.args).toEqual({ ids: ["a"], status: null });
+});
+
+it("keeps related-source unlinking and keyboard picker exclusion and identity", async () => {
+  const fixture = host({ store_related: { manual: [sources[1]], cites: [], citedBy: [], versions: [] }, store_link_related: { affected: 1, entry }, store_sources: { items: sources, total: 2, nextOffset: null } });
+  await render(<RelatedSources invoke={fixture.invoke} workspaceId={workspaceId} source={sources[0]} />);
+  await act(async () => container.querySelector<HTMLButtonElement>('.kx-work-head')!.click());
+  await click("Unlink");
+  expect(fixture.calls.find(c => c.command === "store_link_related")?.args).toEqual({ a: "a", b: "b", linked: false });
+  fixture.replies.store_related = { manual: [], cites: [], citedBy: [], versions: [] };
+  await act(async () => libraryChanged()); await click("Add related…"); await advance(120);
+  const options = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+  expect(options.map(b => b.textContent)).toHaveLength(1);
+  expect(options[0].textContent).toContain(sources[1].title);
+  const input = document.querySelector<HTMLInputElement>('[aria-label="Find a source"]')!;
+  await act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+  expect(fixture.calls.filter(c => c.command === "store_link_related").at(-1)?.args).toEqual({ a: "a", b: "b", linked: true });
+  expect(document.querySelector('[aria-label="Add a related source"]')).toBeNull();
 });

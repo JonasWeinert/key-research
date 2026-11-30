@@ -5,6 +5,7 @@ import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation,
 import type { SelectionOverview } from "./SelectionPanel";
 import type { Suggestion, TagIndex } from "./tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "./tag-plan";
+import type { Reading, ReadingStatus } from "./reading-ui";
 export interface LibraryFilter {
   field: string; value: string; op?: string | null; key?: string | null;
   negate?: boolean; any?: LibraryFilter[]; valueType?: string | null;
@@ -54,6 +55,11 @@ export interface LibraryActionContract {
   "library.tags.convertDefaults": [{ tags: string[] }, { name: string; values: Record<string, string> }];
   "library.tags.plan": [{ plan: ManagerPlan }, PlannedChange];
   "library.tags.apply": [{ operations: TagOperation[]; label?: string | null; withIndex?: boolean | null }, ApplyResult];
+  "library.reading.get": [Id, Reading];
+  "library.reading.event": [Id & { kind?: string | null; page?: number | null; pageCount?: number | null }, Reading];
+  "library.reading.set": [Ids & { status?: ReadingStatus | null }, Operation];
+  "library.related.list": [Id, { manual: Source[]; cites: Source[]; citedBy: Source[]; versions: Source[] }];
+  "library.related.link": [{ a: string; b: string; linked?: boolean | null }, Operation];
   "library.collection.list": [Empty, Collection[]];
   "library.collection.create": [{ name: string; parentId?: string | null }, Collection];
   "library.collection.update": [Id & { name?: string | null; parentId?: string | null }, boolean];

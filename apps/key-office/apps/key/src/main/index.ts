@@ -4825,7 +4825,7 @@ else
         if (v?.kind === "pdf") {
           v.viewState = value;
           // Reading status and history (reading-events.ts).
-          reportReading((c, a, id) => registry.invoke(c, a, id), v, value, () => emit("library-changed"));
+          reportReading((name, params) => actionCatalogue.run(name, params), v, value, () => emit("library-changed"));
         }
       });
       ipcMain.handle("key:tab-action", async (event, action, p = {}) => {

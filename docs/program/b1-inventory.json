@@ -3756,13 +3756,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/main/index.ts",
-      "line": 4828,
-      "method": "invoke",
-      "name": null,
-      "dynamic": true
-    },
-    {
-      "path": "apps/key-office/apps/key/src/main/index.ts",
       "line": 4957,
       "method": "invoke",
       "name": null,
@@ -3976,13 +3969,6 @@
       "line": 399,
       "method": "invoke",
       "name": "doc.close",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/main/reading-events.ts",
-      "line": 21,
-      "method": "invoke",
-      "name": "store_reading_event",
       "dynamic": false
     },
     {
@@ -7746,7 +7732,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 79,
+      "line": 85,
       "method": "action",
       "name": null,
       "dynamic": true
@@ -9482,37 +9468,37 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reading-ui.tsx",
-      "line": 40,
-      "method": "invoke",
-      "name": "store_set_reading_status",
+      "line": 42,
+      "method": "libraryAction",
+      "name": "library.reading.set",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reading-ui.tsx",
-      "line": 53,
-      "method": "invoke",
-      "name": "store_reading",
+      "line": 55,
+      "method": "libraryAction",
+      "name": "library.reading.get",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reading-ui.tsx",
-      "line": 162,
-      "method": "invoke",
-      "name": "store_related",
+      "line": 164,
+      "method": "libraryAction",
+      "name": "library.related.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reading-ui.tsx",
-      "line": 170,
-      "method": "invoke",
-      "name": "store_link_related",
+      "line": 172,
+      "method": "libraryAction",
+      "name": "library.related.link",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reading-ui.tsx",
-      "line": 262,
-      "method": "invoke",
-      "name": "store_sources",
+      "line": 264,
+      "method": "libraryAction",
+      "name": "library.source.list",
       "dynamic": false
     },
     {
@@ -11503,8 +11489,8 @@
     "hostDispatchArms": 508,
     "uniqueHostCommands": 481,
     "officeDefinitions": 36,
-    "invocationSites": 1106,
-    "dynamicInvocations": 84,
+    "invocationSites": 1104,
+    "dynamicInvocations": 83,
     "registrationSites": 146,
     "dynamicRegistrations": 18
   }

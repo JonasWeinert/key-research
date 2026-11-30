@@ -169,6 +169,11 @@ tests and explicit reviewer integration checks for those.
   original commits and evidence remain recorded in Progress. Item 12d isolates the
   supported data-call migration; remaining shell UI, selection panels, source inspector
   and hygiene operations stay in 12. No whole-area completion is inferred.
+- Run 5 adds nonvisual hygiene/tag/reading contracts (12e/f/h) and isolates their real
+  control migrations (12g/i). Completed 5–7, 9–10 and 12a–c are grouped to retain 25
+  checklist entries; their original tests, commits and separate completion remain recorded.
+  Remaining shell UI operations, source lookup/property controls and note/editor commands
+  stay in 12; PDF toolbar/media controls stay in 13. Neither area is certified complete.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -262,7 +267,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   zero-based/negative/null semantics and events reuse the existing manual-status rules.
 - [ ] 12i Migrate reading-status and related-source library controls and picker calls.
   Test: real reading/menu/unlink/picker behavior before and after migration, action/view
-  specimens, full typecheck/theme/build and reviewer pixel diff.
+  specimens, `src/main/reading-events.test.ts` before/after reporter behavior, full
+  typecheck/theme/build and reviewer pixel diff.
+  AWAITING DIFF: implemented with explicit source/hash/workspace targets; the main PDF
+  reporter uses the catalogue too. The next reviewer capture must include this commit.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
