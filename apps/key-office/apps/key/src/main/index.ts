@@ -26,7 +26,7 @@ import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { AiService } from "./ai/service";
+import { AI_COMPLETION_SEAM, AiService, type AiCompletionSeam } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
 import { EventBus } from "./kernel/bus";
@@ -49,7 +49,7 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
-import { MainPlugins } from "./app-plugins";
+import { PACKAGE_MAIN_ACTIONS, MainPlugins } from "./app-plugins";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
@@ -4003,7 +4003,13 @@ else
         completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
-        main: workspaceActions,
+        // Main's own workspace actions, and packages' main-side actions (their main/plugin.ts).
+        main: {
+          handles: (name) => workspaceActions.handles(name) || appPlugins.handlesAction(name),
+          list: async (workspaceId) => [...await workspaceActions.list(workspaceId), ...appPlugins.actionSpecs()],
+          run: (name, params, options) => appPlugins.handlesAction(name) ? appPlugins.runAction(name, params, options) : workspaceActions.run(name, params, options),
+          packageActions: () => PACKAGE_MAIN_ACTIONS,
+        },
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
@@ -4385,6 +4391,8 @@ else
       });
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
+      // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
+      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status() } satisfies AiCompletionSeam);
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4425,6 +4433,7 @@ else
           return window;
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
+        invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
@@ -4445,22 +4454,6 @@ else
           if (command === "workspace_rename") {
             shell(event.sender.id);
             return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
-          }
-          // A screening suggestion: the review host writes the request and checks the answer; the AI client sends it.
-          if (command === "review_ai_suggest") {
-            const request = await registry.invoke<any>("review_ai_request", args, targetWorkspace);
-            const answer = await ai.ask(request);
-            // std-B: the call as made, for the AI-use log (provider, model asked for and reported).
-            const status = ai.status();
-            const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };
-            return registry.invoke("review_ai_answer", { ...args, content: answer.content, model: status.model ?? "", call }, targetWorkspace);
-          }
-          if (command === "review_ai_extract") {
-            const { request } = await registry.invoke<any>("review_ai_extract_request", args, targetWorkspace);
-            const answer = await ai.ask(request);
-            const status = ai.status();
-            const call = { provider: status.provider ?? "", providerName: status.providerName ?? "", model: status.model ?? "", modelReported: answer.model ?? "", tokensIn: answer.tokensIn ?? 0, tokensOut: answer.tokensOut ?? 0 };
-            return registry.invoke("review_ai_extract_answer", { ...args, content: answer.content, model: status.model ?? "", call }, targetWorkspace);
           }
           if (ai.handles(command)) return ai.handle(command, args, targetWorkspace);
           if (command === "library_download_pdf") {

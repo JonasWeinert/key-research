@@ -32,6 +32,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 |---|---|
 | `runtime` | `{"kind": "rust", "crate": "<crate>"}` when it has Rust; the crate is at `crates/<crate>` |
 | `contributes.actions` | every typed action, with its full `params` and `result` schema. The kernel takes their facts (`mutates`, `destructive`) and routes them to the workspace's desktop host (`Register::declare_native`); the host lists them in its catalogue and checks parameters against them (`key-plugin`); API, MCP, CLI and agent callers see them like any other action. Names are short and namespaced (`feeds.subscribe`), like `fill.*` and `note.*` |
+| `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
@@ -120,6 +121,14 @@ A timer that runs plugin work becomes a manifest job: the kernel's ledger wakes 
 (`scheduler.jobs.due`), main runs its action as the plugin (`PluginDataLifecycle.runJobs`) in
 each running workspace, and reports it done (`scheduler.jobs.done`). Never early, later under
 battery or load; a job runs the plugin's own action only.
+
+Actions only main can run are manifest actions with `"target": "main"`: the plugin registers
+their handlers with `context.actions({...})`, main's action host (`MainPlugins.runAction`,
+beside the workspace actions in `index.ts`) checks the closed parameters against the manifest
+and runs them, and `context.invoke(workspaceId, command, args)` runs the plugin's own host
+commands for the steps that belong in Rust. Areas main still owns reach plugins as seams the app
+provides (`MainPlugins.provideHost`): the AI service is `org.key.ai.completion`
+(`AiCompletionSeam` in `main/ai/service.ts`: `ask`, `status`); keys stay in main.
 
 ## 6. Disabling
 
@@ -245,7 +254,47 @@ the library and feeds owns only subscriptions and fetching.
   `subscriptions` and `checkNow` through `org.key.feeds.inbox`. Feeds' styles (the manager,
   Follow toggles, its settings glyph) left `inbox.css` for `ui/feeds.css`.
 
-## 11. The reference managers: org.key.zotero, org.key.endnote, org.key.bibtex
+## 11. org.key.review: what moved, what stayed
+
+Moved: `crates/key-review` (the review engine) and its host commands
+(`review_commands.rs`, `review_std_b.rs`, `review_commands/library_{links,sync}.rs` are now
+`src/host/`), registered with `register!` (`commands: ["review_", "library_journal_step"]`);
+its 145 `library.review.*` actions, now the manifest's (removed from key-actions; names,
+schemas and destructive facts unchanged); the review page, screening, extraction, risk of bias,
+certainty, PRISMA, the reader, the sheets on the hosts point, the palette rows and the sidebar
+section (`ui/`); their tests (`tests/`, `crates/key-review/tests/`).
+
+The two paths that stayed legacy are typed main actions now (`target: "main"`, `main/plugin.ts`):
+`library.review.aiSuggest` and `library.review.aiExtract` ask the AI service through the
+`org.key.ai.completion` seam between the host's request and answer steps (`review_ai_request`,
+`review_ai_answer`, `review_ai_extract_request`, `review_ai_extract_answer`), and
+`library.review.fulltextBytes` reads the file `review_fulltext_info` names (the host's binary
+`review_fulltext_bytes` is gone).
+
+Seams. The host lends `library.files` (import a file, attach keeping, wake the indexer or
+hygiene), `metadata.openalex` (the library's OpenAlex requests and Crossref notices),
+`web.identifiers` (DOI and PMID lookups), `literature.runs` (database search runs) and
+`bibtex.records` (records files read by key-biblio); the crate's tests read files with
+key-biblio as a dev-dependency, which the layer lint no longer counts. The library's ⌘Z steps
+the review's side through the host's `library_journal_step` hook (`Plugins::answers`), and is the
+library's own while the review is off. In the renderer the package provides
+`org.key.review.source` (a source page's review links and badges) and `org.key.review.send`
+(a database run's Send to review); it consumes `org.key.literature.search`,
+`org.key.web.browserBar` and `org.key.pdf.reading` (added to those areas' renderer plugins).
+Generic helpers it shared with literature (`downloadText`, `countText`, `Popover`) are the
+shell's `shell-kit.tsx`; its help texts are the shell's help registry (`help-review*.ts`).
+
+Stayed, on purpose or for a decision:
+
+- **The reviews file** (`reviews.sqlite3` beside the library) was always the review's own; it
+  stays where it is and dormant while the plugin is off.
+- **Scheduling tables** in the host (`priority.rs`) and the kernel's facts (`facts.rs`: which
+  `review_*` commands change a review) still name review commands by name.
+- **Main's review browser** (a browser in the review's full-text pane, `index.ts`) and
+  `review_reader_follow` stay in main: they are window and browser glue.
+- **The add-to-review selection action** was already a contribution owned by the review.
+
+## 12. The reference managers: org.key.zotero, org.key.endnote, org.key.bibtex
 
 Moved: `crates/key-zotero` and `crates/key-endnote` (their instances hold the run lock and
 progress the host held), and a new `crates/key-bibsync` with `bibsync.rs` and `autoexport.rs`

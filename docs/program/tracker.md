@@ -206,6 +206,40 @@ eagerly in the specimen gives zero changed pixels).
 | Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | open |
 | `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
 
+## Phase 2b: org.key.review (wave/p-review)
+
+Done: `plugins/org.key.review` (docs/architecture/plugin-packages.md §11). `crates/key-review`
+holds the engine and its host commands (`src/host/`, registered through `key-plugin`); the 145
+`library.review.*` actions are the manifest's (removed from key-actions; fixtures and API
+reference regenerated); AI screening and extraction suggestions and a full text's bytes are typed
+main actions (`library.review.aiSuggest`, `.aiExtract`, `.fulltextBytes`, manifest
+`target: "main"`, `main/plugin.ts`) over the new `org.key.ai.completion` seam; the UI is in `ui/`
+behind seams (`org.key.review.source`, `org.key.review.send`; consumes
+`org.key.literature.search`, `org.key.web.browserBar`, `org.key.pdf.reading`). New host seams:
+`library.files`, `metadata.openalex`, `web.identifiers`, `literature.runs`, `bibtex.records`;
+the library's undo reaches the review through the `library_journal_step` hook. Kernel: manifest
+actions may carry `target: "main"` (key-plugin-api `ActionTarget`, routed to main); main gained
+`MainPluginContext.actions` / `.invoke` and `MainPlugins.provideHost`.
+Tests: key-review 123 unit (incl. the moved library-sync and std-B host tests), 4 action
+(moved from key-actions: names, closed envelopes, pass-through, examples), 2 lifecycle (kernel
+routes host and main actions and refuses all while off, library still allowed; host stops,
+refuses, keeps `reviews.sqlite3`, the journal hook leaves, restored); host 3
+(`plugins/org.key.review/tests/host.rs`: the moved item-15 review test, a records file through
+`bibtex.records`, plugins_state off/on with the library's undo still working); vitest: the
+review tests (`review-actions.test.ts` covers every bound method, now with no legacy calls),
+`tests/disable.test.tsx` (every surface, seam and the main part hidden and restored). Pixels:
+new `shell-review` and `shell-review-screening` specimens; all 42 action and shell captures
+identical (0 changed pixels) before and after the move (baseline at 517ce120). Layer baseline:
+the 32 review entries removed, none added.
+
+| Item | Status |
+|---|---|
+| Layer lint ignores `[dev-dependencies]` (tests read records files with key-biblio; run time goes through `bibtex.records`). Accept, or move the parsing tests into `tests/host.rs` | decide |
+| Review help texts moved to the shell's help registry (`help-review.ts`, `help-review-synthesis.ts`) because the registry is typed and shell-owned, as feeds' were; a help contribution point would let packages own them | decide |
+| `review-search.tsx` still imports literature's `db-search.css` and `db-boolean.css` (CSS is not counted by the lint; kept for identical pixels); the source page's review-link styles stay in `source-full-texts.css` | open |
+| The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
+| `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
+
 ## Phase 2b: reference managers (wave/p-refsync)
 
 Done: Zotero, EndNote and .bib sync are three app packages. `org.key.zotero` holds `crates/key-zotero` (its instance holds the run lock and progress the host's library held), the Key Sync timer and the plugin installer (`main/`), the Zotero sheet, its status item, its section of Workspace Settings › Zotero, the Add sheet's Zotero tile, and Zotero's marks, which the library draws through the `org.key.zotero.marks` seam (`renderer/zotero-marks.tsx`). `org.key.endnote` holds `crates/key-endnote`, its 30 s sync timer, the EndNote tile and panel (a dropped .enl opens it) and its settings section. `org.key.bibtex` holds the new `crates/key-bibsync`: `bibsync.rs` and `autoexport.rs`, moved out of `key-biblio`. It also holds the 15 s .bib timer, the auto-export watcher (now in its host instance, started by a host prelude), the .bib tile and panel, and its settings section. The 27 `library.zotero.*`, `library.endnote.*`, `library.bibFile.*` and `library.autoExport.*` actions moved from key-actions into the manifests with the same schemas. The host reaches the library through the new `library.import` seam (`attachFile`, `imported`). The Add sheet's tiles are a shell contribution point (`contributions/add-managers.tsx`); Mendeley and the other file-only managers are the library's. Workspace Settings › Zotero is now the library's page, drawn from sections the three plugins add (`contributeSettingsSection`); it hides only when all three are off.
@@ -214,10 +248,10 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 
 | Item | Status |
 |---|---|
-| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, not ledger jobs: the ledger wakes at most once a minute, only in running workspaces, and cannot carry Key Sync's `nextMs` pace. Each runs the plugin's typed action as the plugin and stops with it. Decide whether the ledger should get a finer cadence or a per-job "next due" | decide |
-| The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts`: they need the workspace registry, app settings (`zoteroSync`) and the browser's proxies. They now run Zotero's actions as the plugin, and the timer skips while Zotero is off | open |
+| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs | open (K3) |
+| The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts` (workspace registry, app settings `zoteroSync`, the browser's proxies); they run Zotero's actions as the plugin and the timer skips while Zotero is off. Lead's decision: fine for now | decided (for now) |
 | `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | decide |
-| `library.citationKey.*` and `citation-keys.tsx` stay where they were, owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions too | decide |
+| `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | open (citations move) |
 | The auto-export watcher now starts with the bibtex instance, which a host prelude creates (`store_autoexport_targets`); before, it was a host thread started with every host | verify |
 | The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | open |
 | `priority.rs` and `scheduler_host.rs` still name these packages' commands, as with feeds | open |

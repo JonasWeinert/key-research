@@ -9,7 +9,7 @@ import { referenceFiles, writeReference } from "./api-reference.mjs";
 const [input, directory, mode] = process.argv.slice(2);
 const rust = JSON.parse(await readFile(input, "utf8"));
 const office = new OfficeActions({ office: async () => ({ result: { actions: rust.office } }), library: async () => { throw Error("Discovery must not execute an action"); } });
-const catalogue = mergeCatalogues(rust.desktop, (await office.list()).map(spec => ({ ...spec, name: officeRegisterName(spec.name), target: "office" as const, contexts: ["document"] })), uiActionSpecs(), rust.main.actions);
+const catalogue = mergeCatalogues(rust.desktop, (await office.list()).map(spec => ({ ...spec, name: officeRegisterName(spec.name), target: "office" as const, contexts: ["document"] })), uiActionSpecs(), rust.main.actions, new Set<string>(rust.packageMain ?? []));
 catalogue.actions = catalogue.actions.map(externalSpec);
 await writeReference(resolve(directory), referenceFiles(catalogue, catalogueTools(catalogue), ACTION_ALIASES), mode === "--check");
 console.log(`API reference: ${catalogue.actions.length} actions and MCP tools ${mode === "--check" ? "verified" : "generated"}.`);

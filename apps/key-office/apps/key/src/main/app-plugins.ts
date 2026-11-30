@@ -8,6 +8,7 @@ import type { HostRequest } from "./rust-bridge";
 import { hasKernel, kernel } from "./kernel/client";
 import type { EventBus } from "./kernel/bus";
 import type { BusEvent } from "../shared/kernel";
+import { ActionRunError, type ActionSpec, type ActionTransportOptions } from "../shared/actions";
 
 /** What the kernel lends an app plugin in main. Nothing here names a plugin. */
 export interface MainPluginContext {
@@ -55,9 +56,17 @@ export interface MainPluginContext {
   hostPrelude(request: () => HostRequest): () => void;
   /** Sends one of the plugin's own host commands to every running workspace host. */
   broadcast(command: string, args: Record<string, unknown>): Promise<void>;
+  /** Runs one of the plugin's own host commands in one workspace's host (its main-side actions'
+   *  steps there). */
+  invoke<T = unknown>(workspaceId: string, command: string, args: Record<string, unknown>): Promise<T>;
+  /** Runs the plugin's own `target: "main"` manifest actions (plugin-packages.md §5): the kernel
+   *  decides each call, its closed parameters are checked here, then the handler runs. */
+  actions(handlers: Record<string, MainActionHandler>): () => void;
 }
+/** A package's main-side action: parameters checked against its manifest, workspaceId included. */
+export type MainActionHandler = (params: Record<string, unknown>, options?: ActionTransportOptions) => Promise<unknown>;
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude";
+type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -69,12 +78,44 @@ const modules = {
   ...import.meta.glob<{ default: MainPlugin }>("../../../../../../plugins/org.key.*/main/plugin.ts", { eager: true }),
 };
 
+const packageManifests = import.meta.glob<{ default: { id: string; contributes?: { actions?: (Omit<ActionSpec, "kinds" | "contexts" | "target"> & { target?: string })[] } } }>(
+  "../../../../../../plugins/org.key.*/manifest.json", { eager: true },
+);
+/** Packages' actions their main part runs (`"target": "main"`), in the catalogue's shape. */
+export const PACKAGE_MAIN_SPECS: readonly (ActionSpec & { plugin: string })[] = Object.values(packageManifests).flatMap(({ default: manifest }) =>
+  (manifest.contributes?.actions ?? []).filter((a) => a.target === "main").map(({ target: _target, ...a }) => ({
+    ...a, destructive: a.destructive ?? false, kinds: ["library"], contexts: ["workspace"], target: "main" as const, plugin: manifest.id,
+  })),
+);
+export const PACKAGE_MAIN_ACTIONS: ReadonlySet<string> = new Set(PACKAGE_MAIN_SPECS.map((s) => s.name));
+
+/** The JSON Schema subset manifests use (as key-plugin's `check`): type, enum, properties,
+ *  required, additionalProperties: false, items. */
+export function checkSchema(schema: Record<string, any>, value: unknown, path = "params"): string | undefined {
+  const types: string[] = schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+  const is = (t: string) => t === "object" ? !!value && typeof value === "object" && !Array.isArray(value) : t === "array" ? Array.isArray(value) : t === "null" ? value === null
+    : t === "integer" ? Number.isInteger(value) : typeof value === t;
+  if (types.length && !types.some(is)) return `${path} must be ${types.join(" or ")}`;
+  if (Array.isArray(schema.enum) && !schema.enum.some((o: unknown) => JSON.stringify(o) === JSON.stringify(value))) return `${path} must be one of ${schema.enum.map((o: unknown) => JSON.stringify(o)).join(", ")}`;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const object = value as Record<string, unknown>, properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
+    for (const name of (schema.required ?? []) as string[]) if (!(name in object)) return `${path}.${name} is required`;
+    for (const [key, item] of Object.entries(object)) {
+      if (properties[key]) { const failed = checkSchema(properties[key], item, `${path}.${key}`); if (failed) return failed; }
+      else if (schema.additionalProperties === false) return `${path}.${key} is not a parameter`;
+    }
+  }
+  if (Array.isArray(value) && schema.items) for (const [i, item] of value.entries()) { const failed = checkSchema(schema.items, item, `${path}[${i}]`); if (failed) return failed; }
+  return undefined;
+}
+
 /** The kernel side: change and host-start notices fan out to the active plugins. */
 export class MainPlugins {
   private changes = new Set<(workspaceId: string, name: string) => void>();
   private starts = new Set<() => void>();
   private seams = new Map<string, { owner: string; service: object }>();
   private preludes = new Set<() => HostRequest>();
+  private handlers = new Map<string, { owner: string; run: MainActionHandler }>();
   private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
   private bus?: EventBus;
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
@@ -137,6 +178,18 @@ export class MainPlugins {
         },
         service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
         hostPrelude: (request) => { this.preludes.add(request); const off = () => { this.preludes.delete(request); }; owned.push(off); return off; },
+        actions: (handlers) => {
+          const offs = Object.entries(handlers).map(([name, run]) => {
+            const spec = PACKAGE_MAIN_SPECS.find((s) => s.name === name);
+            if (!spec || spec.plugin !== plugin.id) throw new Error(`${plugin.id} has no main action ${name}`);
+            const entry = { owner: plugin.id, run };
+            this.handlers.set(name, entry);
+            return () => { if (this.handlers.get(name) === entry) this.handlers.delete(name); };
+          });
+          const off = () => { for (const o of offs) o(); };
+          owned.push(off);
+          return off;
+        },
       });
       this.active.push({ id: plugin.id, handle, owned });
     } catch (error) {
@@ -155,6 +208,27 @@ export class MainPlugins {
       await entry.handle.stop().catch(() => undefined);
       for (const off of entry.owned.reverse()) off();
     } else if (change.state === "enabled") await this.start(plugin);
+  }
+  /** Seams the app itself provides for areas not packaged yet (the AI service), under their
+   *  area's id; plugins ask for them by name as for any seam. */
+  provideHost(seam: string, service: object): () => void {
+    const entry = { owner: "kernel", service };
+    this.seams.set(seam, entry);
+    return () => { if (this.seams.get(seam) === entry) this.seams.delete(seam); };
+  }
+  /** Main's action host for packages' main-side actions (ActionHosts.main, beside the
+   *  workspace actions): known while the package's main part is running. */
+  handlesAction(name: string): boolean { return PACKAGE_MAIN_ACTIONS.has(name); }
+  actionSpecs(): ActionSpec[] { return PACKAGE_MAIN_SPECS.map(({ plugin: _plugin, ...spec }) => structuredClone(spec)); }
+  async runAction(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> {
+    const spec = PACKAGE_MAIN_SPECS.find((s) => s.name === name);
+    if (!spec) throw new ActionRunError({ action: name, code: "unknown_action", message: "No such action" });
+    const invalid = checkSchema(spec.params, params);
+    if (invalid) throw new ActionRunError({ action: name, code: "invalid_params", message: invalid });
+    if (typeof params.workspaceId !== "string" || !params.workspaceId.trim() || params.workspaceId === "all") throw new ActionRunError({ action: name, code: "invalid_params", message: "workspaceId must name one workspace" });
+    const handler = this.handlers.get(name);
+    if (!handler) throw new ActionRunError({ action: name, code: "target_unavailable", message: "Its plugin is not running" });
+    return handler.run(params, options);
   }
   get running(): boolean { return this.active.length > 0; }
   /** Whether the plugin's main half runs now (it is on). */

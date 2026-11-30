@@ -28,13 +28,14 @@ describe("app plugins on the kernel's lifecycle", () => {
     const directory = await folder(), port = 47680 + Math.floor(Math.random() * 40);
     await writeFile(join(directory, "settings.json"), JSON.stringify({ enabled: true, port }));
     const f = fixture();
-    const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude"> => ({
+    const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions"> => ({
       directory, catalogue: f.service as unknown as MainPluginContext["catalogue"], workspaceExists: async () => true,
       officeDocumentOwner: () => undefined, officeDocumentInfo: async () => ({}), confirm: async () => false, appVersion: "1.0.0",
       workspaces: async () => [{ id: "w1", name: "Thesis" }], workspaceFolders: async () => [{ id: "w1", root: "/Thesis" }], workspaceParent: () => "/", ask: async () => undefined,
       ipc: { handle: vi.fn(), removeHandler: vi.fn() } as unknown as MainPluginContext["ipc"], requireShell: () => undefined,
       openPage: () => { throw Error("No windows in tests"); },
       broadcast: async () => undefined,
+      invoke: async () => undefined as never,
     });
     const plugins = new MainPlugins([apiPlugin]);
     const off = kernel().onEvent((name, result) => { if (name === "plugin.stateChanged") void plugins.stateChanged(result as { id: string; state: string }); });

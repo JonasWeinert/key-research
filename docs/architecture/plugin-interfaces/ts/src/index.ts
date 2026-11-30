@@ -210,7 +210,11 @@ export interface ActionContribution {
   params: JsonSchema;
   result: JsonSchema;
   when?: When | null;
+  /** Where a compiled-in package's action runs: its desktop host (default) or its main part. */
+  target?: ActionTarget | null;
 }
+
+export type ActionTarget = "desktop" | "main";
 
 export type MenuId =
   | "item/context"

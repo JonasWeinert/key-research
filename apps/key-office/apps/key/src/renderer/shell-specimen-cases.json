@@ -66,10 +66,27 @@
     "text": "Sleep spindles and overnight memory consolidation",
     "steps": [
       {
-        "click": "Feeds & alerts…"
+        "click": "Feeds & alerts\u2026"
       },
       {
         "wait": ".kx-feeds-row"
+      },
+      {
+        "settle": 500
+      }
+    ]
+  },
+  "shell-review": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Example database"
+  },
+  "shell-review-screening": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Example database",
+    "steps": [
+      {
+        "click": "Screen titles and abstracts",
+        "within": "[data-content-view=\"v1\"]"
       },
       {
         "settle": 500
