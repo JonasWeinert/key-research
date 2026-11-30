@@ -6,7 +6,7 @@
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
 import type { IconName } from "./icons";
 
-export type SettingsSection = "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about";
+export type SettingsSection = "keyboard" | "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about";
 export type WorkspaceSettingsSection = "workspace" | "zotero" | "indexing" | "citations" | "markdown" | "files" | "feeds";
 
 export interface SectionInfo<Id extends string = string> {
@@ -21,6 +21,7 @@ export interface SectionInfo<Id extends string = string> {
 export const APP_GROUPS: SectionInfo<SettingsSection>[][] = [
   [{ id: "general", label: "General", icon: "gear", keywords: "appearance theme light dark automatic welcome tour keyboard shortcuts startup when key opens launch reopen windows" }],
   [
+    { id: "keyboard", label: "Keyboard shortcuts", icon: "key", keywords: "keyboard shortcuts keybindings remap reset vim commands keymap" },
     { id: "workspaces", label: "Workspaces", icon: "books", keywords: "library libraries folder add workspace list open" },
     { id: "citations", label: "Citations", icon: "quote", keywords: "default citation style csl apa chicago mla harvard ieee vancouver bibliography reference locale language install styles quick copy" },
     { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" },

@@ -7,7 +7,7 @@ import { commandSpec, paletteCommands } from "./commands/catalog";
 import { currentPlatform } from "./commands/keys";
 import { installShortcuts } from "./commands/dispatcher";
 import type { KeyboardSettings } from "../shared/keyboard-settings";
-import { GlobalDialog } from "./GlobalDrawer";
+import { openKeySettings } from "./settings-catalog";
 import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToCanvas, sendToNote, toast, type InsertMode } from "./item-actions";
 import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
@@ -17,84 +17,7 @@ import { openSearchTab } from "./global-search";
 import type { DraggedItem } from "./note-editor";
 import { notesChanged } from "./note-events";
 
-type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] } | { mode: "shortcuts" };
-
-export const SHORTCUTS: [string, [string, string][]][] = [
-  [
-    "Find and open",
-    [
-      ["⌘P", "Open quickly: any note, source, highlight, canvas or page"],
-      ["⌘⇧F", "Search everything; ⌘↩ opens the search as a tab"],
-      ["⌘K", "Commands for the selection"],
-      ["Space or ⌘Y", "Quick Look at the selected or hovered item (↑↓ move through the list, Space or Esc closes)"],
-      ["↩ / ⌥↩", "Open · open beside the current pane"],
-      ["Click a link", "Follow it in the same pane (⌥ beside, ⌘ new tab)"],
-      ["⌘[ ⌘]", "Back and forward in a pane"],
-      ["⌘⇧T", "Reopen the last closed tab"],
-      ["⌘1 … ⌘9", "Go to a tab"],
-      ["⌃⇥ / ⌃⇧⇥", "Switch tabs, most recent first: hold ⌃, press ⇥ or a number, let go"],
-      ["⇧⌘R", "In a PDF: reading mode, the text reflowed (again for the page view)"],
-    ],
-  ],
-  [
-    "Link and cite",
-    [
-      ["[[", "In a note: link to anything"],
-      ["![[", "In a note: embed a note, highlight, source or canvas"],
-      ["@", "In a note: cite a source, e.g. @smith p. 12"],
-      ["⌘L", "Copy a link to the selection"],
-      ["⌘⇧C", "Copy the reference (bibliography entry)"],
-      ["⌘⇧A", "Copy an in-text citation"],
-      ["⌘⇧S", "Send the selection to a canvas or note"],
-      ["⌥⌘S", "Share: send a copy, export or copy what the tab shows"],
-    ],
-  ],
-  [
-    "Drag and drop",
-    [
-      ["Drop", "Link (in a note) or card (on a canvas)"],
-      ["⌥ Drop", "Embed the item in a note"],
-      ["⌘ Drop", "Cite the item in a note"],
-      ["Hover a tab", "Switches to it while dragging"],
-    ],
-  ],
-  [
-    "Panels",
-    [
-      ["⌘⇧I", "Show or hide the inspector"],
-      ["⌘⇧H", "All highlights"],
-      ["⌘\\", "Split right"],
-      ["⌃⌥Space", "Quick capture from anywhere"],
-    ],
-  ],
-];
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  return (
-    <GlobalDialog label="Keyboard shortcuts" onClose={onClose}>
-      <div className="kx-shortcuts">
-        <h2>Keyboard shortcuts</h2>
-        <div className="kx-shortcuts-grid">
-          {SHORTCUTS.map(([group, rows]) => (
-            <section key={group}>
-              <h3>{group}</h3>
-              <dl>
-                {rows.map(([keys, what]) => (
-                  <div key={keys}>
-                    <dt>
-                      <kbd>{keys}</kbd>
-                    </dt>
-                    <dd>{what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-      </div>
-    </GlobalDialog>
-  );
-}
+type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
 
 export default function CommandCenter({
   invoke,
@@ -125,7 +48,7 @@ export default function CommandCenter({
   // A highlight sent from a PDF reader.
   useEffect(() => bridge().on("send-items", (items) => setOpen({ mode: "send", items: items as DraggedItem[] })), []);
   useEffect(() => {
-    const show = () => setTimeout(() => setOpen({ mode: "shortcuts" }));
+    const show = () => setTimeout(() => openKeySettings("keyboard"));
     window.addEventListener("key:shortcuts", show);
     return () => window.removeEventListener("key:shortcuts", show);
   }, []);
@@ -145,7 +68,7 @@ export default function CommandCenter({
         case "search":
           return setOpen({ mode: "search" });
         case "shortcuts":
-          return setOpen({ mode: "shortcuts" });
+          return openKeySettings("keyboard");
         // From the workspaces window: a workspace opened to import Zotero into.
         case "import-zotero":
           return void window.dispatchEvent(new CustomEvent("key:open-zotero"));
@@ -194,7 +117,6 @@ export default function CommandCenter({
     };
   }, [invoke, workspaceId, commands]);
   if (!open || !workspaceId) return null;
-  if (open.mode === "shortcuts") return <Shortcuts onClose={close} />;
   const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform());
   if (open.mode === "send") {
     const items = open.items;

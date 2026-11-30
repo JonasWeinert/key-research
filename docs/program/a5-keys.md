@@ -78,7 +78,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `shared/keyboard-settings.test.ts` and `main/keyboard-settings.test.ts` prove sanitization and disk round trips.
 - [x] 6 Register shell and selection commands and feed the command palette from the registry.
   Test: `commands/catalog.test.ts` proves existing shortcut identities, guards and execution; palette render test proves current remaps.
-- [ ] 7 Add a searchable keyboard Settings sheet with remap, conflict display, JSON and reset.
+- [x] 7 Add a searchable keyboard Settings sheet with remap, conflict display, JSON and reset.
   Test: `commands/KeyboardSettings.test.tsx` checks rendered states and model validation; specimen later exercises interactions.
 - [ ] 8 Add Cmd-hold hints anchored to visible registered actions without layout shifts.
   Test: `commands/hints.test.ts` covers delay, release, blur and eligible targets; specimen checks geometry.

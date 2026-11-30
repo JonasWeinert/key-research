@@ -1,0 +1,21 @@
+.kx-keyboard-settings { color: var(--kx-text); font-size: 13px; }
+.kx-keyboard-settings p { line-height: 1.5; }
+.kx-keyboard-vim { display: flex; gap: 8px; align-items: center; }
+.kx-keyboard-help, .kx-keyboard-row small { color: var(--kx-text-secondary); }
+.kx-keyboard-tools { display: flex; gap: 12px; align-items: center; margin: 20px 0 12px; }
+.kx-keyboard-tools input { flex: 1; min-width: 0; }
+.kx-keyboard-settings input[type="search"], .kx-keyboard-settings textarea { color: var(--kx-text); background: var(--kx-surface); border: 1px solid var(--kx-line); border-radius: 6px; padding: 8px; }
+.kx-keyboard-list { border-top: 1px solid var(--kx-line); }
+.kx-keyboard-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(120px, auto) 48px 48px; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--kx-line); }
+.kx-keyboard-row strong { display: block; font-weight: 500; }
+.kx-keyboard-row small { display: block; margin-top: 2px; }
+.kx-keyboard-settings button { color: var(--kx-text); background: var(--kx-surface); border: 1px solid var(--kx-line); border-radius: 5px; padding: 5px 8px; cursor: pointer; font: inherit; }
+.kx-keyboard-settings button:disabled { opacity: .45; cursor: default; }
+.kx-keyboard-binding { min-height: 30px; font-variant-numeric: tabular-nums; }
+.kx-keyboard-binding[aria-pressed="true"] { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
+.kx-keyboard-settings :focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
+.kx-keyboard-conflicts { border-left: 3px solid var(--kx-accent); padding: 8px 12px; margin-bottom: 12px; background: var(--kx-surface); }
+.kx-keyboard-conflicts p { margin: 4px 0; }
+.kx-keyboard-settings details { margin-top: 22px; }
+.kx-keyboard-settings summary { cursor: pointer; }
+.kx-keyboard-settings textarea { display: block; width: 100%; min-height: 150px; resize: vertical; box-sizing: border-box; font-family: monospace; margin: 8px 0; }
