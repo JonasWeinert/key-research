@@ -38,6 +38,9 @@
   --key-ui-space-4: 16px;
   --key-ui-space-6: 24px;
   --key-ui-space-8: 32px;
+  --key-ui-row: 32px;
+  --key-ui-row-double: 48px;
+  --key-ui-gutter: 24px;
   --key-ui-ease: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
 }
@@ -379,4 +382,165 @@
   .key-motion-checkbox[data-state="checked"] {
   background: var(--key-ui-text);
   border-color: var(--key-ui-text);
+}
+
+/* Layout primitives (docs/design/ui-standards.md). Inside Key's shell native.css maps the
+   --key-ui-* sizes onto the --kx-* scale (28px rows, 44px two-line rows, 24px gutter). */
+:is(.key-ui-root) .kui-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A row is a full-bleed band: hover and selection fill the whole width, never a rounded box. */
+:is(.key-ui-root) .kui-row {
+  display: flex;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--key-ui-row);
+  margin: 0;
+  padding: 0 var(--key-ui-gutter);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--key-ui-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: default;
+  user-select: none;
+}
+:is(.key-ui-root) .kui-list[data-density="compact"] .kui-row {
+  min-height: calc(var(--key-ui-row) - 4px);
+}
+:is(.key-ui-root) .kui-row[data-double] {
+  min-height: var(--key-ui-row-double);
+}
+:is(.key-ui-root) .kui-list[data-separators] > .kui-row + .kui-row {
+  box-shadow: inset 0 0.5px 0 var(--key-ui-border-subtle);
+}
+:is(.key-ui-root) .kui-row:hover {
+  background: var(--key-ui-hover);
+}
+:is(.key-ui-root) .kui-row[data-selected] {
+  background: var(--key-ui-selected);
+}
+:is(.key-ui-root) .kui-list:focus-within .kui-row[data-selected] {
+  background: var(--key-ui-primary);
+  color: var(--key-ui-primary-ink);
+}
+:is(.key-ui-root) .kui-row:focus-visible {
+  outline: 2px solid var(--key-ui-focus);
+  outline-offset: -2px;
+}
+:is(.key-ui-root) .kui-row-leading,
+:is(.key-ui-root) .kui-row-trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+}
+:is(.key-ui-root) .kui-row-leading svg {
+  width: 16px;
+  height: 16px;
+}
+:is(.key-ui-root) .kui-row-trailing {
+  margin-left: auto;
+  color: var(--key-ui-muted);
+  font-size: var(--key-ui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+:is(.key-ui-root) .kui-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+:is(.key-ui-root) :is(.kui-row-title, .kui-row-detail) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.key-ui-root) .kui-row-detail {
+  color: var(--key-ui-muted);
+  font-size: var(--key-ui-text-xs);
+}
+:is(.key-ui-root) .kui-list:focus-within .kui-row[data-selected] :is(.kui-row-detail, .kui-row-trailing) {
+  color: inherit;
+  opacity: 0.8;
+}
+:is(.key-ui-root) .kui-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--key-ui-space-2);
+  min-height: var(--key-ui-row);
+  padding: var(--key-ui-space-3) var(--key-ui-gutter) var(--key-ui-space-1);
+}
+:is(.key-ui-root) .kui-section-header h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+  margin: 0;
+  color: var(--key-ui-muted);
+  font-size: var(--key-ui-text-xs);
+  font-weight: 600;
+}
+:is(.key-ui-root) .kui-section-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+:is(.key-ui-root) .kui-section-actions {
+  display: inline-flex;
+  gap: var(--key-ui-space-1);
+}
+:is(.key-ui-root) .kui-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+  min-width: 0;
+  min-height: var(--key-ui-control-compact);
+  padding: var(--key-ui-space-2) var(--key-ui-gutter);
+}
+:is(.key-ui-root) .kui-toolbar-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+  min-width: 0;
+}
+:is(.key-ui-root) .kui-toolbar-main {
+  flex: 1 1 auto;
+}
+:is(.key-ui-root) .kui-toolbar-trailing {
+  margin-left: auto;
+}
+:is(.key-ui-root) .kui-toolbar .kui-button {
+  min-height: var(--key-ui-control-compact);
+}
+:is(.key-ui-root) .kui-field-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--key-ui-space-3);
+  min-height: var(--key-ui-control);
+  padding: var(--key-ui-space-1) 0;
+}
+:is(.key-ui-root) .kui-field-row-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--key-ui-muted);
+}
+:is(.key-ui-root) .kui-field-row-label small {
+  font-size: var(--key-ui-text-xs);
+}
+:is(.key-ui-root) .kui-field-row-control {
+  display: flex;
+  align-items: center;
+  gap: var(--key-ui-space-2);
+  min-width: 0;
 }
