@@ -499,6 +499,13 @@ export default function UserDatabasePage(
       ),
     });
   });
+  const createLayoutDateColumn = (layout: "calendar" | "timeline") => {
+    if (!client || !savedView) return;
+    const column = columnOfType(`c_${crypto.randomUUID()}`, "date");
+    const options = savedView.options as Record<string, unknown> | undefined;
+    const settings = layout === "calendar" ? { ...layoutOptions?.calendar, dateColumn: column.id, mode: layoutOptions?.calendar?.mode ?? "month" } : { ...layoutOptions?.timeline, startColumn: column.id, endColumn: undefined, zoom: layoutOptions?.timeline?.zoom ?? "week", properties: layoutOptions?.timeline?.properties ?? [] };
+    void rowAction(async () => { await client.apply([{ type: "addColumn", column }, { type: "updateView", view: { ...savedView, options: { ...options, [layout]: settings } } }]); await client.open(); });
+  };
   return (
     <section ref={page} className="key-user-database" aria-label="Database">
       <DatabaseViewTabs
@@ -847,12 +854,15 @@ export default function UserDatabasePage(
       {total !== undefined && client && savedView?.layout === "board" && <DatabaseBoard client={client} invoke={invoke} workspaceId={workspaceId} spec={spec} nested={!!spec.nested} focused={focused} on={on}
         options={{ groupColumn: layoutOptions?.board?.groupColumn ?? "", hiddenGroups: layoutOptions?.board?.hiddenGroups ?? [], collapsedGroups: layoutOptions?.board?.collapsedGroups ?? [], properties: layoutOptions?.board?.properties ?? [] }}
         onOptions={board => saveView({ ...savedView, options: { ...(savedView.options as object ?? {}), board } })}
+        onConfigure={() => setLayoutView(savedView)}
         onOpen={row => { void commands.rowPosition(client.databaseId, row.id, spec).then(index => setPeek({ id: row.id, index: index ?? 0 })).catch(() => reportError()); }} onError={() => reportError()} />}
       {total !== undefined && client && savedView?.layout === "calendar" && <DatabaseCalendarView key={String(savedView.id)} client={client} invoke={invoke} workspaceId={workspaceId} spec={spec} dateColumn={layoutOptions?.calendar?.dateColumn ?? ""} mode={layoutOptions?.calendar?.mode === "week" ? "week" : "month"} focused={focused} on={on}
         onMode={mode => saveView({ ...savedView, options: { ...(savedView.options as object ?? {}), calendar: { dateColumn: layoutOptions?.calendar?.dateColumn ?? "", mode } } })}
+        onConfigure={() => setLayoutView(savedView)} onCreateDate={() => createLayoutDateColumn("calendar")}
         onOpen={row => { void commands.rowPosition(client.databaseId, row.id, spec).then(index => setPeek({ id: row.id, index: index ?? 0 })).catch(() => reportError()); }} onError={() => reportError()} />}
       {total !== undefined && client && savedView?.layout === "timeline" && <DatabaseTimeline key={String(savedView.id)} client={client} invoke={invoke} workspaceId={workspaceId} spec={spec} startColumn={layoutOptions?.timeline?.startColumn ?? ""} endColumn={layoutOptions?.timeline?.endColumn} zoom={layoutOptions?.timeline?.zoom ?? "week"} properties={layoutOptions?.timeline?.properties ?? []} focused={focused} on={on}
         onZoom={zoom => saveView({ ...savedView, options: { ...(savedView.options as object ?? {}), timeline: { ...layoutOptions?.timeline, startColumn: layoutOptions?.timeline?.startColumn ?? "", properties: layoutOptions?.timeline?.properties ?? [], zoom } } })}
+        onConfigure={() => setLayoutView(savedView)} onCreateDate={() => createLayoutDateColumn("timeline")}
         onCollapse={row => saveView(setRowCollapsed(savedView, row.id, !(spec.collapsedRows ?? []).includes(row.id)))}
         onOpen={row => { void commands.rowPosition(client.databaseId, row.id, spec).then(index => setPeek({ id: row.id, index: index ?? 0 })).catch(() => reportError()); }} onError={() => reportError()} />}
       {total !== undefined && !["board", "calendar", "timeline"].includes(String(savedView?.layout)) && (

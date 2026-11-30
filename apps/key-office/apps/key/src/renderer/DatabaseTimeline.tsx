@@ -11,9 +11,9 @@ const localToday = () => { const date = new Date(); return `${date.getFullYear()
 const widths: Record<TimelineZoom, number> = { day: 36, week: 16, month: 6, quarter: 3 };
 
 /** Rows and their ordering are supplied by the host for the visible time interval. */
-export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColumn, endColumn, zoom, properties, focused, on, onZoom, onCollapse, onOpen, onError }: {
+export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColumn, endColumn, zoom, properties, focused, on, onZoom, onConfigure, onCreateDate, onCollapse, onOpen, onError }: {
   client: DatabaseClient; invoke: Invoke; workspaceId: string; spec: DatabaseViewSpec; startColumn: string; endColumn?: string; zoom: TimelineZoom; properties: string[]; focused: boolean;
-  on: (event: string, callback: (value: unknown) => void) => () => void; onZoom: (zoom: TimelineZoom) => void; onCollapse: (row: DatabaseWindowRow) => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
+  on: (event: string, callback: (value: unknown) => void) => () => void; onZoom: (zoom: TimelineZoom) => void; onConfigure: () => void; onCreateDate: () => void; onCollapse: (row: DatabaseWindowRow) => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
   const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
   const [axisStart, setAxisStart] = useState(() => dayNumber(localToday())! - Math.floor(DAYS / 2));
@@ -52,7 +52,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
     })().catch(() => { if (active) onError(); });
     return () => { active = false; };
   }, [commands, client, valid, specKey, startColumn, endColumn, range.start, range.end, focused, generation, client.revision, limit]);
-  if (!valid) return <div className="key-db-layout-empty">Choose a start date column in Layout to use this timeline.</div>;
+  if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this timeline.</p><button type="button" onClick={onConfigure}>Choose date column</button> <button type="button" onClick={onCreateDate}>Create date column</button></div>;
   const axisRange = { start: dateString(axisStart), end: dateString(axisStart + DAYS - 1) };
   const title = columns.find(column => column.id === client.schema?.titleColumn)!;
   const propertyColumns = properties.flatMap(id => { const column = columns.find(item => item.id === id); return column ? [column] : []; });

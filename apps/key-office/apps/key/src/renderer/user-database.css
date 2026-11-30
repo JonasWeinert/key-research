@@ -504,3 +504,6 @@
 .key-db-timeline-bar button { padding: 0; background: transparent; }
 .key-db-timeline-bar button:hover { background: var(--kx-bg-sunken); }
 .key-db-timeline-scroll { overflow-y: hidden; }
+.key-db-layout-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.key-db-layout-picker button { display: flex; align-items: center; gap: 8px; }
+.key-db-layout-picker button[aria-pressed="true"] { outline: 2px solid var(--kx-accent); }

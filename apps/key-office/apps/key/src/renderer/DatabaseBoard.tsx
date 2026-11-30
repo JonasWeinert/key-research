@@ -11,10 +11,10 @@ type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: s
 type Drag = { row: DatabaseWindowRow; group: string };
 
 /** Each column pages independently; the host supplies its membership and order. */
-export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nested, focused, on, onOptions, onOpen, onError }: {
+export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nested, focused, on, onOptions, onConfigure, onOpen, onError }: {
   client: DatabaseClient; invoke: Invoke; workspaceId: string; spec: DatabaseViewSpec; options: Options; nested: boolean; focused: boolean;
   on: (event: string, callback: (value: unknown) => void) => () => void;
-  onOptions: (options: Options) => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
+  onOptions: (options: Options) => void; onConfigure: () => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
   const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
   const column = client.schema?.columns.find(item => item.id === options.groupColumn && ["select", "checkbox", "relation"].includes(item.type));
@@ -35,7 +35,7 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
     void commands.window(client.databaseId, JSON.parse(specKey), 0, 1, focused ? "foreground" : "visible").then(value => { if (active) setMetadata(value); }).catch(() => { if (active) onError(); });
     return () => { active = false; };
   }, [commands, client, column?.id, specKey, focused, generation, client.revision]);
-  if (!column) return <div className="key-db-layout-empty">Choose a select, checkbox or relation column in Layout to use this board.</div>;
+  if (!column) return <div className="key-db-layout-empty"><p>Choose a select, checkbox or relation column to use this board.</p><button type="button" onClick={onConfigure}>Choose group column</button></div>;
   const groups = boardGroups(column, metadata?.groups ?? [], metadata?.resolvedRefs);
   if (!groups.some(group => group.key === "")) groups.push({ key: "", label: "No value", value: null, count: 0 });
   const updateKeys = (field: "hiddenGroups" | "collapsedGroups", key: string, add: boolean) => onOptions({ ...options, [field]: add ? [...new Set([...options[field], key])] : options[field].filter(item => item !== key) });
