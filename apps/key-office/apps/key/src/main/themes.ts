@@ -18,7 +18,7 @@ interface KernelActive extends Omit<ActiveTheme, "fonts"> {
   fonts: { family: string; file: string; weight: number; italic: boolean }[];
 }
 
-export const KEY_THEME: ActiveTheme = { id: null, title: "Key", css: "", colors: {}, slots: [], fonts: [], systemFonts: [], density: "regular", problem: null };
+export const KEY_THEME: ActiveTheme = { id: null, title: "Key", css: "", colors: {}, slots: [], fonts: [], systemFonts: [], density: "regular", mode: "default", accent: "green", problem: null };
 
 export class ThemeService {
   /** Font id → absolute path the kernel resolved inside the package. */
@@ -91,10 +91,20 @@ export class ThemeService {
     return path ? { path, type: FONT_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream" } : undefined;
   }
 
-  /** The add-on's panel takes colours only (no fonts, no slots). */
+  /** The accent of the theme Key last applied, for things main draws on pages (the Find PDF
+   *  pointer). Key green when the theme keeps Key's own accent (native.css). */
+  accent(dark: boolean): string {
+    const own = this.last.colors?.[dark ? "dark" : "light"]?.["kx-accent"];
+    return own && /^#[0-9a-f]{6}$/i.test(own) ? own : dark ? "#7fb85a" : "#3e7d2c";
+  }
+
+  /** The add-on's panel takes colours only (no fonts, no slots): a plugin theme's, or Key's
+   *  own mode and accent when they change any colour. */
   async extensionTheme(): Promise<{ id: string; colors: ActiveTheme["colors"] } | undefined> {
     const theme = await this.active().catch(() => KEY_THEME);
-    return theme.id ? { id: theme.id, colors: theme.colors } : undefined;
+    const any = Object.values(theme.colors ?? {}).some((c) => c && Object.keys(c).length > 0);
+    if (!theme.id && !any) return undefined;
+    return { id: theme.id ?? `key/${theme.mode ?? "default"}/${theme.accent ?? "green"}`, colors: theme.colors };
   }
 }
 
@@ -111,7 +121,7 @@ const DENSITIES: Density[] = ["compact", "regular", "comfortable"];
 
 /** Checks a renderer's request before it reaches the kernel (which checks it again). */
 export function themeChoice(input: unknown): ThemeChoice {
-  if (!input || typeof input !== "object") throw Error("Choose a theme or a density");
+  if (!input || typeof input !== "object") throw Error("Choose a theme, a mode, an accent or a density");
   const value = input as Record<string, unknown>;
   const out: ThemeChoice = {};
   if ("theme" in value) {
@@ -121,6 +131,17 @@ export function themeChoice(input: unknown): ThemeChoice {
   if ("density" in value) {
     if (!DENSITIES.includes(value.density as Density)) throw Error("Density is compact, regular or comfortable");
     out.density = value.density as Density;
+  }
+  // Modes and accents are short ids; the kernel checks they exist.
+  for (const key of ["mode", "accent"] as const) {
+    if (!(key in value)) continue;
+    const v = value[key];
+    if (v !== null && (typeof v !== "string" || !/^[a-z0-9-]{1,32}$/.test(v))) throw Error(`Not a ${key} id`);
+    out[key] = v as string | null;
+  }
+  if ("badges" in value) {
+    if (value.badges !== null && value.badges !== "tinted" && value.badges !== "filled") throw Error("Badges are tinted, filled or the mode's own");
+    out.badges = value.badges as ThemeChoice["badges"];
   }
   return out;
 }

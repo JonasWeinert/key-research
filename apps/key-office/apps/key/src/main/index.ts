@@ -1226,8 +1226,8 @@ function siteOf(url: string) {
     return "";
   }
 }
-/** The pointer's colour: Key's accent in the app's theme (white halo around it on the page). */
-const pointerAccent = () => (nativeTheme.shouldUseDarkColors ? "#3d8bff" : "#0a6cff");
+/** The pointer's colour: the accent of the theme Key shows (white halo around it on the page). */
+const pointerAccent = () => themes.accent(nativeTheme.shouldUseDarkColors);
 /** A PDF download started in a Find PDF tab: the banner says it is being saved. */
 function findPdfSaving(contents: Electron.WebContents | undefined) {
   const record = contents && [...views.values()].find((v) => v.kind === "web" && v.view?.webContents === contents);

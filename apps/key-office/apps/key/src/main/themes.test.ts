@@ -74,6 +74,35 @@ describe("themes through the kernel", () => {
     }
   });
 
+  it("switches Key's modes and accent live in every window and the add-on", async () => {
+    const { client, service, sent } = setup();
+    try {
+      const list = await service.list();
+      expect(list.key?.modes.map((m) => m.name)).toEqual(["Default", "Dense"]);
+      expect(list.key?.accents[0]).toMatchObject({ id: "green", light: "#3e7d2c" });
+      // Key's default mode is native.css itself: nothing to apply, nothing for the add-on.
+      expect(await service.extensionTheme()).toBeUndefined();
+      expect(service.accent(false)).toBe("#3e7d2c");
+
+      const dense = await service.choose({ mode: "dense" });
+      expect(dense).toMatchObject({ id: null, mode: "dense", flags: { filledBadges: true, filledSelection: true } });
+      expect(dense.css).toContain("--kx-row-h-library: 40px;");
+      expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ mode: "dense" })]);
+      expect(await service.extensionTheme()).toMatchObject({ id: "key/dense/green", colors: { light: { "kx-sidebar-solid": "#e9e7da" }, dark: { "kx-sidebar-solid": "#212019" } } });
+
+      const blue = await service.choose({ accent: "blue", badges: "tinted" });
+      expect(blue.flags?.filledBadges).toBe(false);
+      expect(blue.colors.light?.["kx-accent"]).toBe("#0a6cff");
+      expect(service.accent(true)).toBe("#3d8bff");
+      await expect(service.choose({ mode: "huge" })).rejects.toThrow(/No mode huge/);
+
+      const back = await service.choose({ mode: null, accent: null, badges: null });
+      expect(back).toMatchObject({ mode: "default", accent: "green", css: "" });
+    } finally {
+      await client.shutdown();
+    }
+  });
+
   it("keeps Key's theme while the kernel is not running", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "key-themes-"));
     dirs.push(dataDir);
@@ -88,6 +117,10 @@ describe("themes through the kernel", () => {
     expect(() => themeChoice({ theme: "https://evil.example/theme.json" })).toThrow();
     expect(() => themeChoice({ density: "tiny" })).toThrow();
     expect(() => themeChoice("paper")).toThrow();
+    expect(themeChoice({ mode: "dense", accent: null, badges: "filled" })).toEqual({ mode: "dense", accent: null, badges: "filled" });
+    expect(() => themeChoice({ mode: "Dense; }" })).toThrow();
+    expect(() => themeChoice({ accent: "#ff0000" })).toThrow();
+    expect(() => themeChoice({ badges: "glowing" })).toThrow();
   });
 
   it("sends themes only to Key's own pages", () => {

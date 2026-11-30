@@ -33,6 +33,22 @@
   height: var(--kx-header-h);
 }
 
+/* ── Mode flags: drawn treatments a theme's mode switches on (apply-theme.ts) ── */
+/* Kind badges filled with the kind's colour; site icons keep their neutral tile. */
+:root[data-kx-badges="filled"] :is(.kx-row-kind, .kx-kind-badge):not([data-site-icon]) {
+  background: var(--tone);
+  color: var(--kx-kind-ink);
+  box-shadow: none;
+}
+/* The source list's selection filled with the accent: its icon takes the selection's ink. */
+:root[data-kx-selection="filled"] .kx-nav-item[aria-current="page"] > svg {
+  color: inherit;
+}
+/* Heavier list titles. */
+:root[data-kx-titles="heavy"] .kx-row-text > strong {
+  font-weight: var(--kx-weight-title);
+}
+
 /* ── Fonts: reading mode's serif follows the theme's serif face ── */
 :root[data-kx-fonts~="serif"] {
   --kx-reading-serif: var(--kx-font-serif);

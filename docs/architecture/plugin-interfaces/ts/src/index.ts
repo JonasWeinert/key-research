@@ -364,6 +364,29 @@ export interface Theme {
   slots?: Record<string, Partial<Record<SlotProperty, string>>>;
   /** Package files or installed system fonts only; never URLs. */
   fonts?: ThemeFont[];
+  /** Named variants picked in Settings › Appearance; declared on one entry of the pair, the
+   *  first is the default. Without modes a theme has one, `default`. */
+  modes?: ThemeMode[];
+}
+
+/** One mode: token overrides per appearance (colours, plus metric tokens: type sizes,
+ *  control, row and header heights, gutters, radii, badge size, title weights) and flags.
+ *  The person's density applies on top. */
+export interface ThemeMode {
+  /** `[a-z0-9-]`, 1 to 32 characters. */
+  id: string;
+  name: string;
+  description?: string;
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+  flags?: ModeFlags;
+}
+
+export interface ModeFlags {
+  filledBadges?: boolean;
+  solidCapsules?: boolean;
+  filledSelection?: boolean;
+  heavyTitles?: boolean;
 }
 
 export type FontRole = "ui" | "display" | "serif" | "mono";

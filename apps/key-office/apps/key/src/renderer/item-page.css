@@ -101,12 +101,13 @@
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-text-2);
+  color: var(--kx-accent-text);
   font: var(--kx-font-size-small) var(--kx-font);
 }
+/* Quiet but enabled: page actions read in the accent text colour, never as disabled grey. */
 .kx-page-heading-actions button:hover {
   background: var(--kx-fill);
-  color: var(--kx-text-2);
+  color: var(--kx-accent-text);
 }
 /* The note page indents its title by the editor's gutter; the header follows it. */
 .kx-note-page .kx-page-heading {

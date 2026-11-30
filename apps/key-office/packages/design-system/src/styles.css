@@ -23,9 +23,10 @@
   --key-ui-border-subtle: oklch(15% 0 0 / 0.07);
   --key-ui-hover: oklch(15% 0 0 / 0.055);
   --key-ui-selected: oklch(15% 0 0 / 0.085);
-  --key-ui-primary: var(--key-ui-text);
-  --key-ui-primary-ink: var(--key-ui-bg);
-  --key-ui-focus: #476bba;
+  /* Key's accent (native.css) where the shell's tokens are loaded; Key green otherwise. */
+  --key-ui-primary: var(--kx-accent, #3e7d2c);
+  --key-ui-primary-ink: var(--kx-accent-ink, #ffffff);
+  --key-ui-focus: var(--kx-accent, #3e7d2c);
   --key-ui-danger: #b42336;
   --key-ui-success: #187448;
   --key-ui-warning: #97600d;
@@ -58,7 +59,9 @@
   --key-ui-border-subtle: #ffffff12;
   --key-ui-hover: #ffffff0d;
   --key-ui-selected: #ffffff16;
-  --key-ui-focus: #9fb8f0;
+  --key-ui-primary: var(--kx-accent, #7fb85a);
+  --key-ui-primary-ink: var(--kx-accent-ink, #111114);
+  --key-ui-focus: var(--kx-accent, #7fb85a);
   --key-ui-danger: #f99caa;
   --key-ui-success: #7cd4aa;
   --key-ui-warning: #e2bc70;
@@ -77,7 +80,9 @@
     --key-ui-border-subtle: #ffffff12;
     --key-ui-hover: #ffffff0d;
     --key-ui-selected: #ffffff16;
-    --key-ui-focus: #9fb8f0;
+    --key-ui-primary: var(--kx-accent, #7fb85a);
+    --key-ui-primary-ink: var(--kx-accent-ink, #111114);
+    --key-ui-focus: var(--kx-accent, #7fb85a);
     --key-ui-danger: #f99caa;
     --key-ui-success: #7cd4aa;
     --key-ui-warning: #e2bc70;

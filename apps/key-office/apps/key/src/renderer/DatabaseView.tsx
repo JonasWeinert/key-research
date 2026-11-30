@@ -10,6 +10,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
+import { useTokenPx } from "./theme/token-px";
 import {
   forwardRef,
   useCallback,
@@ -461,7 +462,7 @@ function DatabaseViewInner<T>(
     rowAttrs,
     renderListRow,
     managedListRows,
-    listRowHeight = 58,
+    listRowHeight: listRowHeightProp,
     renderCard,
     cardSize,
     onRange,
@@ -501,6 +502,9 @@ function DatabaseViewInner<T>(
   const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
   const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
+  // List rows default to the library row height of the theme's mode (--kx-row-h-library).
+  const libraryRow = useTokenPx("--kx-row-h-library", 56);
+  const listRowHeight = listRowHeightProp ?? libraryRow;
   const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? TABLE_ROW : listRowHeight;
   const virtualizer = useVirtualizer({
     count,

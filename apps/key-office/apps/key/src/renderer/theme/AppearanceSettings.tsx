@@ -1,11 +1,12 @@
 // Settings › Appearance (K10): light, dark or automatic as before, the theme from every theme
-// plugin that is on (with previews of both appearances), and density. The kernel keeps the
-// theme and density; main applies them to every window at once (main/themes.ts).
+// plugin that is on (with previews of both appearances), the selected theme's modes (Key's
+// Default and Dense), Key's accent and kind badges, and density. The kernel keeps the choice;
+// main applies it to every window and the browser add-on at once (main/themes.ts).
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Group, Row, ThemePicker } from "../Settings";
 import { bridge, type Theme } from "../library-api";
 import { Icon } from "../icons";
-import type { ActiveTheme, Density, ThemeChoice, ThemeList, ThemeSwatch } from "../../shared/themes";
+import type { ActiveTheme, Badges, Density, ThemeChoice, ThemeList, ThemeModeEntry, ThemeSwatch } from "../../shared/themes";
 import "./appearance.css";
 
 export interface ThemeApi {
@@ -21,11 +22,17 @@ const DENSITIES: [Density, string][] = [
   ["comfortable", "Comfortable"],
 ];
 
-/** Key's own colours for the "Key" tile (native.css). */
+/** Key's own colours for the "Key" tile while the kernel has not answered (native.css). */
 const KEY_PREVIEW: Record<"light" | "dark", ThemeSwatch> = {
-  light: { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#6e6e73", accent: "#0a6cff", line: "rgb(0 0 0 / 0.07)" },
-  dark: { window: "#1e1e20", sidebar: "#262628", raised: "#28282b", text: "#f2f2f4", secondary: "#a1a1a8", accent: "#3d8bff", line: "rgb(255 255 255 / 0.07)" },
+  light: { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#3e7d2c", line: "rgb(0 0 0 / 0.08)" },
+  dark: { window: "#1e1e20", sidebar: "#262628", raised: "#2a2a2d", text: "#f2f2f4", secondary: "#a1a1a8", accent: "#7fb85a", line: "rgb(255 255 255 / 0.08)" },
 };
+
+const BADGES: [Badges | null, string][] = [
+  [null, "Automatic"],
+  ["tinted", "Tinted"],
+  ["filled", "Filled"],
+];
 
 /** A miniature window in one appearance: sidebar, title, two lines and the accent. Colours
  *  are the theme's data, passed as custom properties. */
@@ -51,7 +58,7 @@ function Mini({ swatch }: { swatch?: ThemeSwatch }) {
 
 function ThemeTile({ title, detail, preview, selected, problem, onChoose }: { title: string; detail: string; preview: Partial<Record<"light" | "dark", ThemeSwatch>>; selected: boolean; problem?: string | null; onChoose: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={selected} className="kx-appearance-tile" disabled={!!problem} title={problem ?? undefined} onClick={onChoose}>
+    <button type="button" role="radio" aria-checked={selected} className="kx-appearance-tile" disabled={!!problem} title={problem ?? detail} onClick={onChoose}>
       <span className="kx-appearance-preview">
         <Mini swatch={preview.light} />
         <Mini swatch={preview.dark ?? preview.light} />
@@ -79,7 +86,18 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
     if (!api) return;
     setError(null);
     // Shown at once; the kernel's answer (or refusal) follows.
-    setList((l) => (l ? { ...l, ...(choice.theme !== undefined ? { active: choice.theme } : {}), ...(choice.density ? { density: choice.density } : {}) } : l));
+    setList((l) =>
+      l
+        ? {
+            ...l,
+            ...(choice.theme !== undefined ? { active: choice.theme, mode: undefined } : {}),
+            ...(choice.mode !== undefined ? { mode: choice.mode ?? undefined } : {}),
+            ...(choice.accent !== undefined ? { accent: choice.accent } : {}),
+            ...(choice.badges !== undefined ? { badges: choice.badges } : {}),
+            ...(choice.density ? { density: choice.density } : {}),
+          }
+        : l,
+    );
     void api.choose(choice).then(refresh, (e: Error) => {
       setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
       refresh();
@@ -91,6 +109,12 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
   };
   const themes = list?.themes ?? [];
   const active = list?.active ?? null;
+  const keyModes = list?.key?.modes ?? [];
+  const keyPreview = keyModes.find((m) => m.id === (active === null ? list?.mode : "default"))?.preview ?? keyModes[0]?.preview ?? KEY_PREVIEW;
+  const modes: ThemeModeEntry[] = active === null ? keyModes : themes.find((t) => t.id === active)?.modes ?? [];
+  const currentMode = list?.mode ?? modes[0]?.id;
+  const accents = list?.key?.accents ?? [];
+  const accent = list?.accent ?? "green";
   return (
     <>
       <Group title="Light and dark" intro="settings.general.appearance">
@@ -101,7 +125,7 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
       <Group title="Theme" footer="Themes change Key’s colours, type and controls. PDFs, highlights, your note and canvas colours and exports keep their own.">
         <div className="kx-settings-row kx-settings-row-wide">
           <div className="kx-appearance-themes" role="radiogroup" aria-label="Theme">
-            <ThemeTile title="Key" detail="Built in" preview={KEY_PREVIEW} selected={active === null} onChoose={() => choose({ theme: null })} />
+            <ThemeTile title="Key" detail="Built in" preview={keyPreview} selected={active === null} onChoose={() => choose({ theme: null })} />
             {themes.map((t) => (
               <ThemeTile key={t.id} title={t.title} detail={t.fonts.length ? `Set in ${t.fonts.join(", ")}` : t.appearances.length > 1 ? "Light and dark" : t.appearances[0] === "dark" ? "Dark only" : "Light only"} preview={t.preview} selected={active === t.id} problem={t.problem} onChoose={() => choose({ theme: t.id })} />
             ))}
@@ -128,6 +152,47 @@ export default function AppearanceSettings({ api = (window as unknown as { key?:
           </div>
         )}
       </Group>
+      {modes.length > 1 && (
+        <Group title="Mode" footer="Density still applies on top of the mode.">
+          <div className="kx-settings-row kx-settings-row-wide">
+            <div className="kx-appearance-themes kx-appearance-modes" role="radiogroup" aria-label="Mode">
+              {modes.map((m) => (
+                <ThemeTile key={m.id} title={m.name} detail={m.description} preview={m.preview} selected={currentMode === m.id} onChoose={() => choose({ mode: m.id })} />
+              ))}
+            </div>
+          </div>
+        </Group>
+      )}
+      {active === null && accents.length > 0 && (
+        <Group title="Colour">
+          <Row label="Accent" detail={accents.find((a) => a.id === accent)?.name}>
+            <div className="kx-appearance-accents" role="radiogroup" aria-label="Accent">
+              {accents.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={accent === a.id}
+                  aria-label={a.name}
+                  title={a.name}
+                  className="kx-appearance-accent"
+                  style={{ "--p-light": a.light, "--p-dark": a.dark } as CSSProperties}
+                  onClick={() => choose({ accent: a.id })}
+                />
+              ))}
+            </div>
+          </Row>
+          <Row label="Kind badges" detail="Automatic follows the mode: tinted in Default, filled in Dense.">
+            <div className="kx-segmented kx-appearance-density" role="radiogroup" aria-label="Kind badges">
+              {BADGES.map(([id, label]) => (
+                <button key={label} type="button" role="radio" aria-checked={(list?.badges ?? null) === id} aria-pressed={(list?.badges ?? null) === id} onClick={() => choose({ badges: id })}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </Group>
+      )}
       <Group title="Density">
         <Row label="Rows and controls" detail="Compact fits more in lists and the sidebar; Comfortable gives each row more room.">
           <div className="kx-segmented kx-appearance-density" role="radiogroup" aria-label="Density">

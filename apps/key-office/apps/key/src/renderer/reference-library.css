@@ -390,10 +390,10 @@
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 58px;
+  gap: var(--kx-space-3);
+  height: var(--kx-row-h-library);
   margin: 0;
-  padding: 0 var(--kx-space-5);
+  padding: 0 var(--kx-gutter-list);
   /* A hovered or selected row is a full-bleed band (docs/design/ui-standards.md). */
   border-radius: 0;
   cursor: default;
@@ -403,7 +403,7 @@
   background: var(--kx-bg-sunken);
 }
 .kx-row[aria-selected="true"] {
-  background: var(--kx-accent-soft);
+  background: var(--kx-selection-inactive);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] {
   background: var(--kx-accent);
@@ -422,37 +422,51 @@
 .kx-row[data-trashed="true"] {
   opacity: 0.6;
 }
+/* Kind badges: tinted with the kind's colour (the default), or filled with it when the mode
+   or the person's choice says so (theme.css, data-kx-badges). Sizes follow the mode. */
 .kx-row-kind {
-  --tone: var(--kx-text-2);
+  --tone: var(--kx-kind-note);
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 34px;
+  width: var(--kx-badge-w);
+  height: var(--kx-badge-h);
   border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
-  background: color-mix(in srgb, var(--tone) 11%, var(--kx-bg));
+  background: color-mix(in srgb, var(--tone) 14%, var(--kx-bg));
   color: var(--tone);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--tone) 25%, transparent);
 }
+.kx-row > .kx-row-kind svg {
+  width: var(--kx-badge-glyph);
+  height: var(--kx-badge-glyph);
+}
 .kx-row-kind[data-kind="pdf"],
 .kx-kind-badge[data-kind="pdf"] {
-  --tone: var(--kx-red);
+  --tone: var(--kx-kind-pdf);
 }
 .kx-row-kind[data-kind="web"],
 .kx-kind-badge[data-kind="web"] {
-  --tone: var(--kx-accent);
+  --tone: var(--kx-kind-web);
 }
 .kx-row-kind[data-kind="video"],
 .kx-kind-badge[data-kind="video"] {
-  --tone: var(--kx-indigo);
+  --tone: var(--kx-kind-video);
 }
 .kx-row-kind[data-kind="audio"],
 .kx-kind-badge[data-kind="audio"] {
-  --tone: var(--kx-amber);
+  --tone: var(--kx-kind-book);
 }
 .kx-row-kind[data-kind="image"],
 .kx-kind-badge[data-kind="image"] {
-  --tone: var(--kx-green);
+  --tone: var(--kx-kind-dataset);
+}
+.kx-row-kind[data-kind="reference"],
+.kx-kind-badge[data-kind="reference"] {
+  --tone: var(--kx-kind-article);
+}
+.kx-row-kind[data-kind="file"],
+.kx-kind-badge[data-kind="file"] {
+  --tone: var(--kx-kind-report);
 }
 .kx-row-text {
   display: flex;
@@ -468,7 +482,7 @@
   white-space: nowrap;
 }
 .kx-row-text > strong {
-  font-weight: 500;
+  font-weight: var(--kx-weight-medium);
   font-size: var(--kx-font-size-body);
 }
 .kx-row-text > span {
@@ -734,7 +748,7 @@
 .kx-passage mark {
   border-radius: var(--kx-radius-xs);
   padding: 0 1px;
-  background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
+  background: var(--kx-match-bg);
   color: inherit;
 }
 .kx-results-more {
@@ -1980,11 +1994,11 @@
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--kx-text-2);
+  color: var(--kx-accent-text);
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-page-properties-foot button:hover {
-  color: var(--kx-accent);
+  color: var(--kx-text);
 }
 .kx-page-abstract {
   margin: 12px 0 0;
