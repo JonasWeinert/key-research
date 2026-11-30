@@ -303,3 +303,25 @@ fn a_missing_mode_falls_back_to_the_default_and_density_applies_on_top() {
     }
     assert_eq!(theme::mode_css(default, Density::Regular, &Default::default(), &Default::default()), "");
 }
+
+#[test]
+fn theme_layouts_take_only_allowed_values_and_modes_suggest_known_ones() {
+    let mut value = paper_example();
+    value["contributes"]["themes"][0]["layouts"] = json!([{"id": "reader", "name": "Reader", "description": "Sidebar right.", "layout": {"sidebar": "right", "tabStyle": "floating", "inset": "medium"}}]);
+    value["contributes"]["themes"][0]["modes"] = json!([{"id": "default", "name": "Default"}, {"id": "reading", "name": "Reading", "layout": "reader"}, {"id": "small", "name": "Small", "layout": "compact"}]);
+    assert_eq!(issues(value.clone()), Vec::<String>::new());
+
+    // A mode naming a layout nobody offers; a theme reusing one of Key's ids.
+    value["contributes"]["themes"][0]["modes"][1]["layout"] = json!("nowhere");
+    value["contributes"]["themes"][0]["layouts"][0]["id"] = json!("focus");
+    let found = issues(value.clone());
+    assert!(found.iter().any(|i| i.contains("modes[1].layout: nowhere is not one of this theme's layouts")), "{found:#?}");
+    assert!(found.iter().any(|i| i.contains("layout id focus is one of Key's own")), "{found:#?}");
+
+    // Values outside each option's set, and anything that is not an option, are not read at all.
+    for bad in [json!({"sidebar": "top"}), json!({"inset": "13px"}), json!({"rounding": "huge"}), json!({"style": "display:none"})] {
+        let mut value = paper_example();
+        value["contributes"]["themes"][0]["layouts"] = json!([{"id": "x", "name": "X", "layout": bad}]);
+        assert!(serde_json::from_value::<Manifest>(value).is_err(), "{bad}");
+    }
+}

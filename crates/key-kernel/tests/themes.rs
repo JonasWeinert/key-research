@@ -217,3 +217,89 @@ fn a_plugin_themes_modes_are_chosen_and_a_removed_mode_falls_back_to_its_default
     assert_eq!((active["id"].as_str(), active["mode"].as_str()), (Some("org.example.modes/moded"), Some("calm")));
     assert!(!active["css"].as_str().unwrap().contains("--kx-row-h: 22px;"));
 }
+
+#[test]
+fn layouts_are_chosen_changed_reset_kept_and_follow_the_mode() {
+    let data = tempfile::tempdir().unwrap();
+    let mut h = host(&first_party(), data.path());
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    let ids: Vec<&str> = list["layouts"].as_array().unwrap().iter().map(|l| l["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["classic", "activity-bar", "vertical-tabs", "focus", "compact"]);
+    let active = h.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!((active["layout"]["preset"].as_str(), active["layout"]["automatic"].as_bool()), (Some("classic"), Some(true)));
+    assert_eq!(active["layout"]["layout"]["sidebar"], "left");
+
+    // Dense suggests Compact while the layout is Automatic.
+    let active = h.dispatch("themes.choose", json!({"mode": "dense"})).unwrap();
+    assert_eq!(active["layout"]["preset"], "compact");
+    assert_eq!(active["layout"]["layout"]["tabStyle"], "compact");
+
+    // A preset, then single options on top of it; an option equal to the preset's is no change.
+    events(&mut h);
+    let active = h.dispatch("themes.choose", json!({"layout": {"preset": "focus"}})).unwrap();
+    assert_eq!((active["layout"]["preset"].as_str(), active["layout"]["automatic"].as_bool()), (Some("focus"), Some(false)));
+    assert_eq!(events(&mut h), ["theme.changed"]);
+    let active = h.dispatch("themes.choose", json!({"layout": {"set": {"sidebar": "right", "tabStyle": "floating"}}})).unwrap();
+    assert_eq!(active["layout"]["layout"]["sidebar"], "right");
+    assert_eq!(active["layout"]["overrides"], json!({"sidebar": "right"}));
+    assert_eq!(active["layout"]["modified"], true);
+
+    // Kept across a restart; the activity bar's order and hidden items too.
+    h.dispatch("themes.choose", json!({"layout": {"activity": {"order": ["org.key.search/search", "org.key.library/library"], "hidden": ["org.key.agent/agent"]}}})).unwrap();
+    let mut again = host(&first_party(), data.path());
+    let active = again.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!(active["layout"]["preset"], "focus");
+    assert_eq!(active["layout"]["layout"]["sidebar"], "right");
+    assert_eq!(active["layout"]["activity"]["hidden"], json!(["org.key.agent/agent"]));
+
+    // Reset to the preset drops the changed options; null goes back to Automatic.
+    let active = again.dispatch("themes.choose", json!({"layout": {"reset": true}})).unwrap();
+    assert_eq!((active["layout"]["layout"]["sidebar"].as_str(), active["layout"]["modified"].as_bool()), (Some("hidden"), Some(false)));
+    let active = again.dispatch("themes.choose", json!({"layout": {"preset": null}})).unwrap();
+    assert_eq!((active["layout"]["preset"].as_str(), active["layout"]["automatic"].as_bool()), (Some("compact"), Some(true)));
+
+    // Only allowed values and known presets.
+    for bad in [
+        json!({"layout": {"preset": "nope"}}),
+        json!({"layout": {"set": {"sidebar": "top"}}}),
+        json!({"layout": {"set": {"inset": "40px"}}}),
+        json!({"layout": {"set": {"css": "x"}}}),
+        json!({"layout": {"activity": {"order": ["../../etc"]}}}),
+    ] {
+        assert!(again.dispatch("themes.choose", bad.clone()).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_theme_contributes_layouts_and_its_mode_suggests_one() {
+    let plugins = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let manifest = json!({
+        "manifestVersion": 1, "id": "org.example.shelf", "name": "Shelf", "version": "1.0.0",
+        "publisher": {"id": "org.example", "name": "Example"}, "description": "A theme with a layout.", "license": "MIT",
+        "layer": "user", "keyApi": "^0.1", "runtime": {"kind": "declarative"},
+        "contributes": {"themes": [
+            {"id": "l", "title": "Shelf", "appearance": "light", "tokens": {"kx-bg": "#fbfbf8"},
+             "layouts": [{"id": "shelf", "name": "Shelf", "description": "Sidebar on the right.", "layout": {"sidebar": "right", "activityBar": "right"}}],
+             "modes": [{"id": "plain", "name": "Plain"}, {"id": "shelved", "name": "Shelved", "layout": "shelf"}]},
+            {"id": "d", "title": "Shelf", "appearance": "dark", "tokens": {"kx-bg": "#1b1b1a"}}
+        ]}
+    });
+    std::fs::write(plugins.path().join("org.example.shelf.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+    let mut h = host(plugins.path(), data.path());
+    h.dispatch("plugins.enable", json!({"id": "org.example.shelf"})).unwrap();
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    let shelf = list["layouts"].as_array().unwrap().iter().find(|l| l["id"] == "org.example.shelf/shelf").unwrap().clone();
+    assert_eq!(shelf["layout"]["activityBar"], "right");
+    let active = h.dispatch("themes.choose", json!({"theme": "org.example.shelf/shelf", "mode": "shelved"})).unwrap();
+    assert_eq!(active["layout"]["preset"], "org.example.shelf/shelf");
+    assert_eq!(active["layout"]["layout"]["sidebar"], "right");
+
+    // Chosen outright, then the plugin goes off: back to the suggestion of Key's own mode.
+    h.dispatch("themes.choose", json!({"layout": {"preset": "org.example.shelf/shelf"}})).unwrap();
+    h.dispatch("plugins.disable", json!({"id": "org.example.shelf"})).unwrap();
+    let active = h.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!(active["layout"]["preset"], "classic");
+    assert!(active["layout"]["problem"].as_str().unwrap().contains("not available"));
+}
+

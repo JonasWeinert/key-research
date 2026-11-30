@@ -1,0 +1,31 @@
+[
+  {
+    "id": "classic",
+    "name": "Classic",
+    "description": "Sidebar on the left, tabs along the top, inspector on the right."
+  },
+  {
+    "id": "activity-bar",
+    "name": "Activity bar",
+    "description": "A column of icons beside the sidebar for Library, Search, Inbox and more.",
+    "layout": { "activityBar": "left" }
+  },
+  {
+    "id": "vertical-tabs",
+    "name": "Vertical tabs",
+    "description": "Tabs listed down the side with their groups, the content on a card.",
+    "layout": { "tabs": "side", "inset": "small", "rounding": "medium" }
+  },
+  {
+    "id": "focus",
+    "name": "Focus",
+    "description": "No sidebar, floating tabs and generous room around the content.",
+    "layout": { "sidebar": "hidden", "tabStyle": "floating", "inset": "large", "rounding": "large" }
+  },
+  {
+    "id": "compact",
+    "name": "Compact",
+    "description": "Short tabs and a low title bar, for small screens and large libraries.",
+    "layout": { "tabStyle": "compact", "titleBar": "compact" }
+  }
+]

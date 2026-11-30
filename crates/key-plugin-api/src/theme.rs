@@ -681,7 +681,7 @@ pub fn modes_of(pair: &[&Theme]) -> Vec<ThemeMode> {
 }
 
 fn plain_mode() -> ThemeMode {
-    ThemeMode { id: DEFAULT_MODE.into(), name: "Default".into(), description: String::new(), light: BTreeMap::new(), dark: BTreeMap::new(), flags: ModeFlags::default() }
+    ThemeMode { id: DEFAULT_MODE.into(), name: "Default".into(), description: String::new(), light: BTreeMap::new(), dark: BTreeMap::new(), flags: ModeFlags::default(), layout: None }
 }
 
 /// The mode with `id`, else the theme's default (its first): a mode that disappeared falls
@@ -781,6 +781,9 @@ pub struct CompiledMode {
     pub name: String,
     pub description: String,
     pub flags: ModeFlags,
+    /// The layout the mode suggests, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
     pub preview: BTreeMap<String, Swatch>,
 }
 
@@ -796,7 +799,7 @@ fn swatch(entry: &Theme) -> Swatch {
 }
 
 fn empty_entry(title: &str, appearance: Appearance) -> Theme {
-    Theme { id: String::new(), title: title.into(), appearance, tokens: BTreeMap::new(), slots: BTreeMap::new(), fonts: Vec::new(), modes: Vec::new() }
+    Theme { id: String::new(), title: title.into(), appearance, tokens: BTreeMap::new(), slots: BTreeMap::new(), fonts: Vec::new(), modes: Vec::new(), layouts: Vec::new() }
 }
 
 /// Previews of every mode of a pair, light and dark.
@@ -814,7 +817,7 @@ pub fn preview_modes(title: &str, pair: &[&Theme], modes: Vec<ThemeMode>) -> Vec
                 let entry = pair.iter().find(|t| t.appearance == appearance).map(|t| (*t).clone()).unwrap_or_else(|| empty_entry(title, appearance));
                 preview.insert(if appearance == Appearance::Light { "light".into() } else { "dark".into() }, swatch(&with_mode(&entry, &mode)));
             }
-            CompiledMode { id: mode.id, name: mode.name, description: mode.description, flags: mode.flags, preview }
+            CompiledMode { id: mode.id, name: mode.name, description: mode.description, flags: mode.flags, layout: mode.layout, preview }
         })
         .collect()
 }
@@ -863,6 +866,34 @@ pub fn mode_issues(entry: &Theme, all: &[Theme]) -> Vec<(String, String)> {
                 if check.ratio < check.minimum && held {
                     out.push((path.clone(), format!("{} on {} is {}:1 in {:?}, below WCAG AA ({}:1)", check.foreground, check.background, check.ratio, t.appearance, check.minimum)));
                 }
+            }
+        }
+    }
+    out
+}
+
+/// What is wrong with an entry's layouts and its modes' suggested layouts, as (path, message):
+/// one declaration per theme, the preset rules (`layout::preset_issues`), and a suggestion that
+/// names neither one of the theme's layouts nor one of Key's.
+pub fn layout_issues(entry: &Theme, all: &[Theme]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let pair: Vec<&Theme> = all.iter().filter(|t| slug(&t.title) == slug(&entry.title)).collect();
+    if !entry.layouts.is_empty() {
+        if pair.iter().any(|t| !std::ptr::eq(*t, entry) && !t.layouts.is_empty()) {
+            out.push(("layouts".into(), "declare a theme's layouts on one of its entries".into()));
+        }
+        out.extend(crate::layout::preset_issues(&entry.layouts, "layouts"));
+        let key = crate::layout::key_presets();
+        if let Some(clash) = entry.layouts.iter().find(|l| key.iter().any(|k| k.id == l.id)) {
+            out.push(("layouts".into(), format!("layout id {} is one of Key's own; name it differently", clash.id)));
+        }
+    }
+    let own: Vec<&str> = pair.iter().flat_map(|t| t.layouts.iter().map(|l| l.id.as_str())).collect();
+    let key = crate::layout::key_presets();
+    for (i, mode) in entry.modes.iter().enumerate() {
+        if let Some(id) = &mode.layout {
+            if !own.contains(&id.as_str()) && !key.iter().any(|k| &k.id == id) {
+                out.push((format!("modes[{i}].layout"), format!("{id} is not one of this theme's layouts or Key's ({})", key.iter().map(|k| k.id.as_str()).collect::<Vec<_>>().join(", "))));
             }
         }
     }
@@ -1009,6 +1040,9 @@ pub struct CompiledTheme {
     pub colors: BTreeMap<String, BTreeMap<String, String>>,
     /// The theme's modes with previews; the first is the default.
     pub modes: Vec<CompiledMode>,
+    /// Shell layouts the theme offers beside Key's own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layouts: Vec<crate::layout::LayoutPreset>,
 }
 
 /// `Paper Light` → `paper-light`.
@@ -1132,6 +1166,7 @@ pub fn compile(plugin: &str, themes: &[Theme]) -> Vec<CompiledTheme> {
                 .collect();
             CompiledTheme {
                 modes: compile_modes(title, &pair),
+                layouts: pair.iter().flat_map(|t| t.layouts.iter().cloned()).collect(),
                 colors,
                 id: format!("{plugin}/{}", slug(title)),
                 plugin: plugin.into(),
