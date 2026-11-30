@@ -338,3 +338,27 @@ commands/files/note picker/stream-based bridge, theme check and git whitespace c
 documentation test initially rejected a line-wrapped disclosure; whitespace normalization
 fixed that test and the complete rerun passed. Logs: /tmp/a9-final-{focused,theme}.log.
 No browser or visible app was launched.
+
+### 2026-11-30 — run closeout
+
+This run ticked items 1, 2 and 4–10, with separate implementation/test commits and progress
+entries above. Item 3 remains open with its BLOCKED explanation: all new Wave A command
+registrations and requested coverage pass, but that cannot close A5's pre-existing whole-app
+audit (rich-text Vim and remaining action/label migrations). The explicit inventory is in
+docs/keyboard.md and renderer/commands/coverage.md. No item was ticked for an unseen pass.
+
+Final observed verification: 109 touched-area Vitest tests, 53 extension Node tests, two
+documentation contract tests and theme/whitespace checks pass. Earlier baseline/package,
+Rust and build results and socket exceptions are recorded above; they were not overwritten
+by a blanket all-tests-pass claim. Release fanout repeat: first window 29.782417 ms,
+collapse 3.94425 ms, expand 2.753375 ms, indent 10.456208 ms, deletion 265.237583 ms,
+undo 3.117882041 s, payload 82,701 bytes. The 74-image manifest remains built, capture and
+visual review pending. No Chrome/Electron window, user's profile or deployment was used;
+live Overleaf/Docs compatibility remains unverified. No dependency was installed.
+
+Final disk check: 84 GB free; supplied Cargo target/profile settings retained. Commits used
+/tmp/a9-reconcile-index because the protected normal worktree index cannot create its lock
+(reconfirmed with git read-tree HEAD). Branch HEAD and the temporary-index status are
+consistent and clean; the normal git status shows stale-index differences rather than lost
+source work. Inspect with GIT_INDEX_FILE=/tmp/a9-reconcile-index git status --short, or
+initialize a fresh temporary index from HEAD. No existing work was discarded.
