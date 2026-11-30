@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AccessRoute, browserRouteMessage, type AccessRoutes } from "./access-route";
+import { AccessRoute, browserRouteMessage, type AccessRoutes, type BrowserRouteResult } from "./access-route";
 import { DEFAULT_ACCESS, sanitizeAccess, type AccessSetting } from "../shared/access";
 import type { FetchOptions, FetchResult, PairedBrowser } from "./browser-bridge/bridge";
 import { Pacer } from "./browser-bridge/pace";
@@ -42,6 +42,16 @@ describe("AccessRoute", () => {
     expect(off.route.available()).toBe(false);
     expect(await off.route.fetch("w", "https://doi.org/10.1/x")).toMatchObject({ status: "skipped", reason: "off" });
     expect(off.fetchPdf).not.toHaveBeenCalled();
+  });
+
+  it("gives the person’s browser the PDF’s own address, and passes on the page it showed", async () => {
+    const withPdf = { ...wiley, pdf: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/x?download=true" };
+    const page = { path: "/tmp/job/Page.html", url: "https://onlinelibrary.wiley.com/doi/10.1111/x" };
+    const { route, fetchPdf } = setup([{ ok: false, reason: "no-pdf", detail: "", host: "onlinelibrary.wiley.com", browser: "chrome", page }], { routes: withPdf });
+    const result = await route.fetch("w", "https://doi.org/10.1111/x");
+    expect(fetchPdf).toHaveBeenCalledWith(withPdf.routes[0].url, expect.objectContaining({ pdf: withPdf.pdf }));
+    expect(result).toMatchObject({ status: "failed", reason: "no-pdf", page });
+    expect(browserRouteMessage(result as Exclude<BrowserRouteResult, { status: "fetched" }>)).toMatch(/Key saved the page; if you can see the PDF there, open it yourself\./);
   });
 
   it("asks Key’s own browser for the PDF’s own address before the page", async () => {

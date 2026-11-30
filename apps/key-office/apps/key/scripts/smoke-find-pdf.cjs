@@ -228,10 +228,15 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     assert.ok(log.some((l) => l.startsWith("/v2/10.5555/unpaywall-b?email=smoke%40example.org")), "Unpaywall asked with the contact email");
     report.unpaywall = true;
 
-    // 3. Nothing open: the publisher's page opens in the browser; its PDF attaches to the source.
+    // 3. Nothing open: no tab opens by itself. The card offers the publisher's page; opened
+    // from there, its PDF attaches to the source.
     await openSource(c.id);
     const cCard = page.locator(".kx-find-pdf").last();
     await cCard.getByRole("button", { name: "Find PDF" }).click();
+    const openPage = cCard.getByRole("button", { name: "Open page" });
+    await openPage.waitFor({ timeout: 60000 });
+    assert.ok(!app.windows().some((p) => p.url() === "http://journal.example/landing-c"), "no tab was opened for the publisher's page by itself");
+    await openPage.click();
     const landing = await until(async () => app.windows().find((p) => p.url() === "http://journal.example/landing-c"), "the landing page in the browser");
     await landing.waitForSelector("#pdf");
     // The banner's nudge: click the page's own PDF link, which Key points at on the page.
@@ -288,6 +293,7 @@ const BULK_PAGE = `<!doctype html><html><head><title>Bulk publisher page</title>
     const f = await create({ title: "Glaciers and alpine farming", url: "http://journal.example/landing-f" });
     await openSource(f.id);
     await page.locator(".kx-find-pdf").last().getByRole("button", { name: "Find PDF" }).click();
+    await page.locator(".kx-find-pdf").last().getByRole("button", { name: "Open page" }).click({ timeout: 60000 });
     const fBanner = page.locator(".kx-find-pdf-banner", { hasText: "Glaciers" });
     await fBanner.getByRole("button", { name: "Sign in" }).waitFor();
     assert.match(await fBanner.textContent(), /Look for a PDF or Download button on this page/);

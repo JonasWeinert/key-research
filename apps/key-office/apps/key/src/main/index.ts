@@ -1123,9 +1123,9 @@ const hostOfUrl = (url: string) => {
 // PDFs through the person's own browser (browser-bridge, access-route).
 let browserBridge: BrowserBridge | undefined;
 let accessRoute: AccessRoute | undefined;
-/** A fetch waits for the person in their browser while Key is not in front (they are in
- * another app, or in that browser): the system says so, and a click brings the waiting tab
- * forward. With Key in front its own notice does (renderer: App.tsx). */
+/** A fetch waits for the person in their browser: the system's notification says so (they may
+ * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
+ * own notice stays in its windows until it is over (renderer: App.tsx). */
 const accessNotifications = new Map<string, Notification>();
 function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: string; over: true }) {
   if ("over" in need) {
@@ -1133,7 +1133,7 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
     accessNotifications.delete(need.jobId);
     return;
   }
-  if (testMode || !Notification.isSupported() || BrowserWindow.getFocusedWindow()) return;
+  if (testMode || !Notification.isSupported()) return;
   const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "an article";
   const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
   const notification = new Notification({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` });
@@ -1144,6 +1144,21 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
   });
   accessNotifications.get(need.jobId)?.close();
   accessNotifications.set(need.jobId, notification);
+  notification.show();
+}
+/** No PDF came through the person's browser and the publisher's page was saved with the
+ * source: the system says so, and a click brings Key forward, where the page is open for
+ * them to choose the PDF themselves. */
+function pageSavedNotification(title: string) {
+  if (testMode || !Notification.isSupported()) return;
+  const article = title ? `“${title.length > 60 ? `${title.slice(0, 58)}…` : title}”` : "an article";
+  const notification = new Notification({ title: "No PDF found, page saved", body: `Key saved the publisher’s page of ${article}. If you can see the PDF there, open it yourself. Click to go to Key.` });
+  notification.on("click", () => {
+    const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.isVisible());
+    if (window?.isMinimized()) window.restore();
+    window?.show();
+    window?.focus();
+  });
   notification.show();
 }
 let signInService: SignInService | undefined;
@@ -3590,6 +3605,24 @@ else
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
         accessRoute: () => accessRoute,
+        keepPage: async (workspaceId, sourceId, page, title) => {
+          try {
+            if (!findPdfPages || !browserService) return false;
+            const html = await readFile(page.path, "utf8");
+            const pdfFor = { workspaceId, sourceId, title };
+            const snapshot = await browserService.snapshotOf(html, page.url);
+            const landing: any = await registry.invoke("web_landing_page", { html, url: page.url }, workspaceId).catch(() => undefined);
+            await findPdfPages.keep(pdfFor, snapshot, landing);
+            await findPdfPages.saveAsFullText(pdfFor);
+            pageSavedNotification(title);
+            return true;
+          } catch (error) {
+            console.warn("Key: the page from the browser could not be kept", error);
+            return false;
+          } finally {
+            await rm(dirname(page.path), { recursive: true, force: true }).catch(() => undefined);
+          }
+        },
         attachPdf: async (workspaceId, sourceId, path, title) => {
           // Under the source's title, from a folder of its own: the library keeps its own copy.
           const directory = await mkdtemp(join(tmpdir(), "key-browser-pdf-"));

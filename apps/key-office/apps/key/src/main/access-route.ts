@@ -26,7 +26,8 @@ export interface AccessRoutes {
 export type BrowserRouteResult =
   /** The PDF, in a temporary folder of its own: the caller keeps a copy and removes the folder. */
   | { status: "fetched"; path: string; from: string; browser: string; route: string; publisher?: string }
-  | { status: "skipped" | "failed"; reason: FetchFailure | "off" | "resting"; detail: string; browser?: string; publisher?: string; host?: string };
+  /** `page`: the article's page as the person's browser showed it (see FetchResult). */
+  | { status: "skipped" | "failed"; reason: FetchFailure | "off" | "resting"; detail: string; browser?: string; publisher?: string; host?: string; page?: { path: string; url: string } };
 
 /** Minutes a publisher is left alone after it refused a fetch, and after it asked for the
  * person during a batch (they sign in, then find again). */
@@ -135,6 +136,9 @@ export class AccessRoute {
       const waiting = new Set<string>();
       const result = await this.deps.bridge.fetchPdf(route.url, {
         browser: browser.id,
+        // The page first (it sets up the session), then the PDF's own address if the page
+        // points to none.
+        pdf: found.pdf,
         stay: !!options.interactive,
         waitForPersonMs: options.interactive ? WAIT_FOR_ONE : WAIT_IN_A_RUN,
         timeoutMs: 90_000,
@@ -143,7 +147,7 @@ export class AccessRoute {
       for (const jobId of waiting) this.deps.needsYou?.({ jobId, over: true });
       this.pacer.done(publisher, found.pace);
       if (result.ok) return { status: "fetched", path: result.path, from: result.from, browser: browser.name, route: route.label, publisher };
-      last = { status: "failed", reason: result.reason, detail: result.detail, browser: browser.name, publisher, host: result.host };
+      last = { status: "failed", reason: result.reason, detail: result.detail, browser: browser.name, publisher, host: result.host, page: result.page ?? (last.status === "failed" ? last.page : undefined) };
       if (result.reason === "refused") this.pacer.rest(publisher, REST_AFTER_REFUSAL, `${found.platform?.name ?? publisher} refused a request a moment ago; Key asks it again later`);
       else if (result.reason === "needs-you" && !options.interactive) this.pacer.rest(publisher, REST_AFTER_NEEDS_YOU, `${browser.name} has to be signed in at ${result.host || "your library"} first`);
       // Another way only after a page that plainly had no PDF; not after the person was asked.
@@ -164,7 +168,9 @@ export function browserRouteMessage(result: Exclude<BrowserRouteResult, { status
     case "resting":
       return result.detail;
     case "no-pdf":
-      return `The publisher's page shows no PDF to ${browser}: your library may not subscribe to it.`;
+      return result.page
+        ? `The publisher's page shows no PDF to ${browser}: your library may not subscribe to it. Key saved the page; if you can see the PDF there, open it yourself.`
+        : `The publisher's page shows no PDF to ${browser}: your library may not subscribe to it.`;
     case "timeout":
       return `${browser} did not bring the PDF in time.`;
     case "closed":

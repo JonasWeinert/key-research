@@ -21,6 +21,7 @@ const SEEN_MS = 35_000;
 /** How long Key's page in the browser can connect it (time to install the extension). */
 const PAIRING_MS = 30 * 60_000;
 const MAX_PDF = 300 * 1024 * 1024;
+const MAX_PAGE = 12 * 1024 * 1024;
 
 export interface PairedBrowser {
   /** The browser as Key knows it ("chrome", "firefox", "brave"…). */
@@ -44,7 +45,11 @@ export interface BridgeStatus {
 }
 /** Why a fetch through the browser did not bring a PDF. */
 export type FetchFailure = "not-connected" | "needs-you" | "refused" | "no-pdf" | "timeout" | "closed" | "failed";
-export type FetchResult = { ok: true; path: string; from: string; bytes: number; browser: string } | { ok: false; reason: FetchFailure; detail: string; host?: string; browser?: string };
+export type FetchResult =
+  | { ok: true; path: string; from: string; bytes: number; browser: string }
+  /** `page`: the article's page as the browser showed it (its HTML, in a folder of its own that
+   * the caller removes), for Key to keep when no PDF came. */
+  | { ok: false; reason: FetchFailure; detail: string; host?: string; browser?: string; page?: { path: string; url: string } };
 export interface FetchOptions {
   /** The paired browser to use; the connected one otherwise. */
   browser?: string;
@@ -53,6 +58,9 @@ export interface FetchOptions {
   /** When the page asks the person for a sign-in or a check: wait this long for them
    * (0, the default, ends the job at once and closes its tab). */
   waitForPersonMs?: number;
+  /** The PDF's own address, where the site's addresses give it: asked for after the page, when
+   * the page points to no PDF itself. */
+  pdf?: string;
   /** The person asked for this one article: a page that shows no PDF by itself stays open too
    * (they may have to click through to it), for as long as `waitForPersonMs`. */
   stay?: boolean;
@@ -69,7 +77,7 @@ export interface PersonNeeded {
   host: string;
   browser: { id: string; name: string };
 }
-type Job = { kind: "pdf"; id: string; url: string; stay?: boolean } | { kind: "show" | "cancel"; for: string };
+type Job = { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -83,6 +91,8 @@ interface Running {
   waitingForPerson?: boolean;
   /** What the person was last told is needed. */
   needed?: string;
+  /** The article's page as the browser last sent it. */
+  page?: { path: string; url: string };
 }
 
 const sameToken = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -217,14 +227,15 @@ export class BrowserBridge {
         if (!mine) return;
         clearTimeout(mine.timer);
         this.running.delete(id);
-        resolve(result);
+        // Without a PDF the page the browser showed goes along; with one it is not needed.
+        resolve(!result.ok && mine.page ? { ...result, page: mine.page } : result);
       };
       const timer = setTimeout(() => {
         this.send(browser.id, { kind: "cancel", for: id });
         end({ ok: false, reason: this.running.get(id)?.waitingForPerson ? "needs-you" : "timeout", detail: "The browser did not bring a PDF in time", browser: browser.id });
       }, options.timeoutMs ?? 90_000);
       this.running.set(id, { browser: browser.id, resolve: end, options, timer });
-      this.send(browser.id, { kind: "pdf", id, url, ...(options.stay ? { stay: true } : {}) });
+      this.send(browser.id, { kind: "pdf", id, url, ...(options.stay ? { stay: true } : {}), ...(options.pdf && /^https:\/\//i.test(options.pdf) ? { pdf: options.pdf } : {}) });
     });
   }
   /** Brings a job's tab forward in its browser (the person is to finish something there).
@@ -324,11 +335,22 @@ export class BrowserBridge {
     }
 
     const job = this.running.get(id ?? "");
-    if (request.method !== "POST" || (kind !== "status" && kind !== "result")) return void response.writeHead(404).end();
+    if (request.method !== "POST" || (kind !== "status" && kind !== "result" && kind !== "page")) return void response.writeHead(404).end();
     // A job that ended (timed out, cancelled) takes nothing more.
     if (!job || job.browser !== browser.id) return void request.resume().on("end", () => response.writeHead(410).end());
-    const body = await readBody(request, kind === "result" ? MAX_PDF : 64 * 1024);
+    const body = await readBody(request, kind === "result" ? MAX_PDF : kind === "page" ? MAX_PAGE : 64 * 1024);
     if (!body) return void response.writeHead(413).end();
+
+    // The article's page as the browser shows it: kept beside the job, the latest one counts.
+    if (kind === "page") {
+      const url = at.searchParams.get("url") ?? "";
+      if (!/^https:\/\//i.test(url) || !body.length) return void response.writeHead(400).end();
+      await mkdir(join(this.options.incoming, id!), { recursive: true });
+      const path = join(this.options.incoming, id!, "Page.html");
+      await writeFile(path, body);
+      job.page = { path, url };
+      return void response.writeHead(204).end();
+    }
 
     if (kind === "status") {
       response.writeHead(204).end();

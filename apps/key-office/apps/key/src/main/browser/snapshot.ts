@@ -184,7 +184,9 @@ async function inlineCss(text: string, base: string, budget: { left: number }, d
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Captures `contents`' page as it shows now. */
-export async function capturePage(contents: WebContents): Promise<PageSnapshot> {
+/** `url`: the page's address when the contents show it from somewhere else (HTML another
+ * browser handed over). */
+export async function capturePage(contents: WebContents, { url }: { url?: string } = {}): Promise<PageSnapshot> {
   const collected = (await contents.executeJavaScriptInIsolatedWorld(1999, [{ code: COLLECT }], false)) as {
     html: string;
     resources: string[];
@@ -192,7 +194,7 @@ export async function capturePage(contents: WebContents): Promise<PageSnapshot> 
     meta: PageMeta;
   };
   // A page that came through a library proxy is kept under its own address.
-  collected.meta.url = properUrlOf(collected.meta.url);
+  collected.meta.url = properUrlOf(url ?? collected.meta.url);
   const budget = { left: TOTAL_LIMIT };
   const sheets = await mapLimit(collected.sheets, 4, async (url) => {
     const file = await fetchData(url, budget);

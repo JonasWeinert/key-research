@@ -29,6 +29,10 @@ export class WebSearch {
       accessRoute?: () => AccessRoute | undefined;
       /** Makes the PDF at `path` a library source's file (the library keeps its own copy). */
       attachPdf?(workspaceId: string, sourceId: string, path: string, title: string): Promise<void>;
+      /** No PDF came through the person's browser: the article's page as it showed there
+       * (`page.path`, HTML in a folder of its own, removed here) becomes the source's page.
+       * Answers whether it did. */
+      keepPage?(workspaceId: string, sourceId: string, page: { path: string; url: string }, title: string): Promise<boolean>;
     },
   ) {}
 
@@ -75,7 +79,13 @@ export class WebSearch {
     if (fetched?.status === "fetched") {
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
       result = { ...result, status: "attached", via: "browser", browser: fetched.browser };
-    } else if (fetched) result = { ...result, browserRoute: WebSearch.notFetched(fetched) };
+    } else if (fetched) {
+      // The page the browser showed is saved with the source; said only when it was.
+      const page = "page" in fetched ? fetched.page : undefined;
+      const saved = page && typeof rest.id === "string" && this.deps.keepPage ? await this.deps.keepPage(workspaceId, rest.id, page, typeof title === "string" ? title : "").catch(() => false) : false;
+      result = { ...result, ...(saved ? { savedPage: true } : {}), browserRoute: WebSearch.notFetched(saved ? fetched : { ...fetched, page: undefined }) };
+      if (saved) this.deps.emit("library-changed");
+    }
     if (result?.status === "attached") this.deps.emit("library-changed");
     return result;
   }
@@ -87,7 +97,8 @@ export class WebSearch {
     const result = await this.deps.invoke("web_find_pdf_for", rest, workspaceId);
     const fetched = await this.throughBrowser(result, workspaceId, through, rest.title);
     if (fetched?.status === "fetched") return { ...result, status: "downloaded", path: fetched.path, mime: "application/pdf", via: "browser", browser: fetched.browser, url: fetched.from || result.url };
-    return fetched ? { ...result, browserRoute: WebSearch.notFetched(fetched) } : result;
+    // A review's record keeps no page here: the review's own browser saves one when asked.
+    return fetched ? { ...result, browserRoute: WebSearch.notFetched({ ...fetched, page: undefined }) } : result;
   }
 
   /** Adds a work (looked up by its DOI first, when it has one) as the search page does. */

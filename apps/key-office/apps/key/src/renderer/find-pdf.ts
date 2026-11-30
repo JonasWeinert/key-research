@@ -60,18 +60,19 @@ export function useAccessBrowser() {
 /** What Find PDF is doing, for the line shown while it runs. */
 export const findingPdfLabel = (browser?: string) => (browser ? `Looking for the PDF: open access first, then through ${browser} with your library’s access…` : "Looking for a free, legal (open-access) PDF…");
 
-/** One sentence for what happened. */
-export function findPdfMessage(result: FindPdfResult) {
+/** What is said of the publisher's page a search ended on: open in a Key tab, or to be opened. */
+const pageNote = (opened: boolean) => (opened ? "The publisher’s page is open: a PDF you open there is attached to this source." : "A PDF you open on the publisher’s page is attached to this source.");
+
+/** One sentence for what happened. `opened`: the publisher's page was opened in a Key tab. */
+export function findPdfMessage(result: FindPdfResult, opened = false) {
   switch (result.status) {
     case "attached":
       return result.via === "browser" ? `Found the PDF through ${result.browser ?? "your browser"}` : `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
     case "hasFile":
       return "This source has its file already";
     case "browser":
-      if (result.browserRoute?.message) return `${result.browserRoute.message} The publisher’s page is open: a PDF you open there is attached to this source.`;
-      return result.tried?.length
-        ? "No open-access PDF could be downloaded. The publisher’s page is open: a PDF you open there is attached to this source."
-        : "No open-access copy is known. The publisher’s page is open: a PDF you open there is attached to this source.";
+      if (result.browserRoute?.message) return `${result.browserRoute.message} ${pageNote(opened)}`;
+      return result.tried?.length ? `No open-access PDF could be downloaded. ${pageNote(opened)}` : `No open-access copy is known. ${pageNote(opened)}`;
     default:
       return "No PDF was found, and the source has no DOI or link to look further";
   }
@@ -88,12 +89,18 @@ export function browseForPdf(url: string, workspaceId: string, source: Pick<Sour
   return bridge().tabAction("open-url", { url, pdfFor: { workspaceId, sourceId: source.id, title: source.title } });
 }
 
-/** Find PDF for one source: attached, or its landing page opened in the browser. */
+/** Find PDF for one source: attached, or the page it ended on answered (`status: "browser"`).
+ * No tab is opened for that page unless `browse` asks for it: the search runs in the
+ * background, and the person opens the page when they choose to (`browseForPdf`). */
 export async function findPdf(invoke: Invoke, workspaceId: string, source: Pick<Source, "id" | "title">, options: { browse?: boolean; quiet?: boolean } = {}) {
   const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "one" });
   if (result.status === "attached") libraryChanged();
-  if (result.status === "browser" && result.url && options.browse !== false) await browseForPdf(result.url, workspaceId, source).catch(() => undefined);
-  if (!options.quiet) needsExtension(result) ? toast(`${findPdfMessage(result)} ${EXTENSION_HINT}`, undefined, extensionAction) : toast(findPdfMessage(result));
+  const opened = result.status === "browser" && !!result.url && options.browse === true;
+  if (opened) await browseForPdf(result.url!, workspaceId, source).catch(() => undefined);
+  if (!options.quiet) {
+    const open = result.status === "browser" && result.url && !opened ? { label: "Open page", run: () => void browseForPdf(result.url!, workspaceId, source) } : undefined;
+    needsExtension(result) ? toast(`${findPdfMessage(result, opened)} ${EXTENSION_HINT}`, undefined, extensionAction) : toast(findPdfMessage(result, opened), undefined, open);
+  }
   return result;
 }
 

@@ -2,7 +2,10 @@
 //
 // A job from Key is an article's address. It opens in a background tab inside a collapsed "Key"
 // tab group. A PDF answer is handed to Key and the tab closed. An article page is searched for
-// its PDF (find-pdf.js) and the tab sent on to it, twice at most. A page that asks the person
+// its PDF (find-pdf.js) and the tab sent on to it, twice at most; a page that points to none
+// is sent on, once, to the PDF's own address when Key knows it (`job.pdf`, on the site the tab
+// is on). The article's page goes to Key as it stands (its HTML), so that Key can keep it as
+// the source's page when no PDF comes. A page that asks the person
 // for a sign-in or a check is reported and left open for them; the extension answers neither.
 // A job marked `stay` (the person asked for this one article) also waits on a page that shows
 // no PDF by itself: Key tells the person, who clicks through to it in the tab; a PDF reached
@@ -75,7 +78,7 @@ async function begin(job) {
   if (job.kind !== "pdf" || !job.id || !/^https:\/\//.test(job.url ?? "")) return;
   const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito)?.id;
   const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: job.url } : { url: job.url, focused: false })).tabs[0] : await api.tabs.create({ url: job.url, active: false, windowId: target });
-  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true };
+  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true, pdf: typeof job.pdf === "string" && /^https:\/\//.test(job.pdf) ? job.pdf : undefined };
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
@@ -166,6 +169,30 @@ api.webRequest.onHeadersReceived.addListener(
   FIREFOX ? ["blocking", "responseHeaders"] : ["responseHeaders"],
 );
 
+/** The PDF's own address as Key knows it, on the site the tab is on: a page reached through a
+ * library proxy that rewrites hosts keeps the publisher's paths, so the address moves with it. */
+function ownPdf(job, tabUrl) {
+  try {
+    const pdf = new URL(job.pdf);
+    const here = new URL(tabUrl);
+    if (here.protocol !== "https:") return undefined;
+    if (here.hostname !== pdf.hostname) pdf.host = here.host;
+    return pdf.href === here.href ? undefined : pdf.href;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The page as it stands, for Key to keep when no PDF comes (8 MB at most). */
+async function sendPage(tabId, job, url) {
+  const run = () => ({ html: document.documentElement.outerHTML, type: document.contentType });
+  let page;
+  if (api.scripting) page = (await api.scripting.executeScript({ target: { tabId }, func: run }))[0]?.result;
+  else page = (await api.tabs.executeScript(tabId, { code: `(${run})()` }))[0];
+  if (!page?.html || !/html/i.test(page.type ?? "html") || page.html.length > 8 * 1024 * 1024) return;
+  await key(`/page/${job.id}?url=${encodeURIComponent(url)}`, { method: "POST", headers: { "content-type": "text/html" }, body: page.html });
+}
+
 /** What the page in the tab is (find-pdf.js, run in the page's isolated world). */
 async function look(tabId) {
   if (api.scripting) {
@@ -196,10 +223,19 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     if (seen?.check) return report(job.id, "needs-you", `check|${host}`);
     if (seen?.signIn) return report(job.id, "needs-you", `sign-in|${host}`);
     if (job.refused) return finish(tabId, "refused", `${job.refused}|${job.refusedBy ?? host}`);
+    // The article's page (not what the PDF's own address answered with instead of a PDF).
+    if (!job.direct) await sendPage(tabId, job, tab.url ?? "").catch(() => undefined);
     if (seen?.pdf && job.followed < 2) {
       await update(tabId, { followed: job.followed + 1 });
       await report(job.id, "page", host);
       return api.tabs.update(tabId, { url: seen.pdf });
+    }
+    // The page points to no PDF (or what it pointed to was none): the PDF's own address, once.
+    const own = job.pdf && !job.direct ? ownPdf(job, tab.url ?? "") : undefined;
+    if (own) {
+      await update(tabId, { direct: true });
+      await report(job.id, "page", host);
+      return api.tabs.update(tabId, { url: own });
     }
     // No PDF to be found on the page. For one article the person asked for, the tab stays:
     // they may have to click through to it. In a run over many, the job ends here.

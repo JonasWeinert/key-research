@@ -107,6 +107,22 @@ site's addresses give the PDF's own address (`key-scholar-access` `direct_pdf`: 
 so on), that address is asked first and the page second. The library host's open-access chain
 uses the same rules for an open copy it knows only by its page.
 
+## In the person's browser: the page, then the PDF
+
+The extension opens the article's page first (that is what sets up the session), follows the
+PDF the page points to, and, when the page points to none, asks once for the PDF's own
+address on the site the tab is on (so through a library proxy that rewrites hosts as well).
+It sends Key the article's page as it stands. When no PDF comes, Key keeps that page as the
+source's page: its HTML is shown off screen with its scripts taken out and refused
+(`BrowserService.snapshotOf`), saved like any page Key loads itself, and made the source's
+full text (`FindPdfPages.keep`, `saveAsFullText`). A review's record keeps no page this way.
+
+Find PDF opens no tab by itself any more. The search runs in the background; when it ends on
+the publisher's page the source's page and the notice offer **Open page**, which opens it in
+a Key tab where a PDF the person opens is attached to the source. What needs the person is
+said by the system's notifications: a sign-in or a check in their browser (a click brings
+that tab forward), and a page saved because no PDF came (a click brings Key forward).
+
 With no browser connected the route then answers `not-connected`: the publisher's page opens
 in a Key tab as before, and Key offers its browser extension (the source's page, the notice
 after Find PDF). When a tab in the person's browser needs them and Key is not the app in

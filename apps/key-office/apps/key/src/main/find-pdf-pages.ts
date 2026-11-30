@@ -10,7 +10,7 @@ import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WebContents } from "electron";
-import { capturePage, type PageMeta } from "./browser/snapshot";
+import { capturePage, type PageMeta, type PageSnapshot } from "./browser/snapshot";
 import { safeFileName } from "./browser/urls";
 import { properUrlOf } from "./browser/proxy-service";
 
@@ -125,6 +125,28 @@ export class FindPdfPages {
       at: this.now(),
     };
     await writeFile(this.file(key, "json"), JSON.stringify(kept), "utf8");
+  }
+
+  /** Keeps a snapshot made elsewhere (the article's page as the person's own browser showed
+   * it) as this source's attempt's page, in place of any other. */
+  async keep(pdfFor: PdfFor, snapshot: PageSnapshot, landing?: Pick<Landing, "abstractOnly" | "fullText">) {
+    await mkdir(this.dir, { recursive: true });
+    const key = keyOf(pdfFor.workspaceId, pdfFor.sourceId);
+    await this.taking.get(key)?.catch(() => undefined);
+    await writeFile(this.file(key, "html"), snapshot.html, "utf8");
+    const kept: Kept = {
+      workspaceId: pdfFor.workspaceId,
+      sourceId: pdfFor.sourceId,
+      title: snapshot.meta.title || pdfFor.title || "Web page",
+      url: snapshot.meta.url,
+      meta: snapshot.meta,
+      capturedAt: snapshot.capturedAt,
+      abstractOnly: !!landing?.abstractOnly,
+      fullText: !!landing?.fullText,
+      at: this.now(),
+    };
+    await writeFile(this.file(key, "json"), JSON.stringify(kept), "utf8");
+    this.changed();
   }
 
   /** The snapshot kept for this source's attempt, if any. */

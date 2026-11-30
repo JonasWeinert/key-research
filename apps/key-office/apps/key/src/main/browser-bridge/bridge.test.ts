@@ -226,4 +226,35 @@ describe("BrowserBridge", () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(await bridge.fetchPdf("file:///etc/passwd")).toMatchObject({ ok: false, reason: "failed" });
   });
+
+  it("hands on the PDF's own address, and keeps the article's page for when no PDF comes", async () => {
+    const { token } = await pair();
+    const first = call("/next?browser=chrome", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const fetching = bridge.fetchPdf("https://publisher.example/article/1", { pdf: "https://publisher.example/article/1/pdf" });
+    const job = JSON.parse((await first).body.toString());
+    expect(job).toMatchObject({ kind: "pdf", url: "https://publisher.example/article/1", pdf: "https://publisher.example/article/1/pdf" });
+    // The page as the browser shows it: only https pages, only for a running job.
+    expect((await call(`/page/${job.id}?url=${encodeURIComponent("http://plain.example/")}`, { method: "POST", token, body: "<html></html>" })).status).toBe(400);
+    expect((await call(`/page/nothing?url=${encodeURIComponent("https://publisher.example/article/1")}`, { method: "POST", token, body: "<html></html>" })).status).toBe(410);
+    expect((await call(`/page/${job.id}?url=${encodeURIComponent("https://publisher.example/article/1")}`, { method: "POST", token, body: "<html><title>An article</title></html>" })).status).toBe(204);
+    await call(`/status/${job.id}`, { method: "POST", token, body: JSON.stringify({ status: "no-pdf", detail: "publisher.example" }) });
+    const result = await fetching;
+    expect(result).toMatchObject({ ok: false, reason: "no-pdf", page: { url: "https://publisher.example/article/1" } });
+    expect(await readFile((result as { page: { path: string } }).page.path, "utf8")).toContain("An article");
+  });
+
+  it("leaves the page out when the PDF came", async () => {
+    const { token } = await pair();
+    const first = call("/next?browser=chrome", { token });
+    await new Promise((r) => setTimeout(r, 30));
+    const fetching = bridge.fetchPdf("https://publisher.example/article/2");
+    const job = JSON.parse((await first).body.toString());
+    expect(job.pdf).toBeUndefined();
+    await call(`/page/${job.id}?url=${encodeURIComponent("https://publisher.example/article/2")}`, { method: "POST", token, body: "<html></html>" });
+    await call(`/result/${job.id}?from=${encodeURIComponent("https://publisher.example/2.pdf")}`, { method: "POST", token, body: Buffer.from("%PDF-1.7 test") });
+    const result = await fetching;
+    expect(result).toMatchObject({ ok: true });
+    expect("page" in result).toBe(false);
+  });
 });

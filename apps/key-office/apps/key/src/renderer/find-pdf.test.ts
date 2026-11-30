@@ -11,7 +11,9 @@ describe("Find PDF's wording", () => {
   it("offers the extension only when the search ended on a page and no browser was connected", () => {
     const page: FindPdfResult = { status: "browser", url: "https://publisher.test/article", browserRoute: { reason: "not-connected", message: "" } };
     expect(needsExtension(page)).toBe(true);
-    expect(findPdfMessage(page)).toMatch(/publisher’s page is open/);
+    // No tab is opened by itself: the page is said to be there to open.
+    expect(findPdfMessage(page)).toMatch(/A PDF you open on the publisher’s page is attached/);
+    expect(findPdfMessage(page, true)).toMatch(/publisher’s page is open/);
     expect(EXTENSION_HINT).toMatch(/browser extension/);
     // Turned off on purpose, tried and failed, found, or nowhere to look: no offer.
     expect(needsExtension({ ...page, browserRoute: { reason: "off", message: "" } })).toBe(false);

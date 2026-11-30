@@ -28,7 +28,7 @@ import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
-import { EXTENSION_HINT, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser } from "./find-pdf";
+import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroSync } from "./zotero-badge";
 import { FillCellsProvider } from "./fill-cells";
@@ -324,15 +324,19 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [finding, setFinding] = useState<"" | "busy" | string>("");
   // Find PDF ended on the publisher's page with no browser connected: the extension is offered.
   const [offerExtension, setOfferExtension] = useState(false);
+  // The publisher's page the search ended on: opened when the person asks, not by itself.
+  const [landingPage, setLandingPage] = useState("");
   const accessBrowser = useAccessBrowser();
   const canFindPdf = !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
   const findPdf = async () => {
     setError("");
     setFinding("busy");
     setOfferExtension(false);
+    setLandingPage("");
     try {
       const result = await findPdfFor(invoke, workspaceId, source!, { quiet: true });
       setOfferExtension(needsExtension(result));
+      setLandingPage(result.status === "browser" && result.url ? result.url : "");
       if (result.source) {
         setSource(result.source);
         side?.onChanged(result.source);
@@ -822,6 +826,11 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             {finding === "busy" ? <span className="kx-search-spinner" aria-hidden="true" /> : <Icon name="filePdf" size={14} />}
             <span role="status">{finding === "busy" ? findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
+            {landingPage && finding !== "busy" && (
+              <button className="kx-page-action" onClick={() => void browseForPdf(landingPage, workspaceId, source)}>
+                <Icon name="globe" size={12} /> Open page
+              </button>
+            )}
             <button className="kx-page-action kx-find-pdf-button" disabled={finding === "busy"} onClick={() => void findPdf()}>
               <Icon name="search" size={12} /> Find PDF
             </button>
