@@ -5,6 +5,7 @@ import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { DatabaseCell } from "./DatabaseCell";
+import { DatabaseSubItems } from "./DatabaseSubItems";
 import { createDatabaseOption } from "./database-column-model";
 import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabasePageRow, type DatabaseRef, type DatabaseViewSpec, type ResolvedDatabaseRef } from "./database-client";
@@ -83,6 +84,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
               catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); throw reason; }
             }} />
         </div>)}</div>
+        <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} leave={leave} />
         <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).catch(() => { if (alive.current) toast("Could not save the row body. Try again."); }); }}
           searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
           citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />

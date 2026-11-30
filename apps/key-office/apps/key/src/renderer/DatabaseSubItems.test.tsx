@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { DatabaseSubItems } from "./DatabaseSubItems";
+import type { DatabaseClient } from "./database-client";
+import type { Invoke } from "./library-api";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+it("requests direct children and checks, opens and adds them through the host", async () => {
+  const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", done: false }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, context: false };
+  const requests: Record<string, unknown>[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_window") { requests.push(args!); return { revision: 1, rows: [child], total: 1, groups: [], resolvedRefs: [] } as T; }
+    if (command === "store_database_rank_between") return "B" as T;
+    throw Error(command);
+  };
+  const apply = vi.fn(async () => ({}));
+  const client = { databaseId: "db", databaseRowCount: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
+  const leave = vi.fn(async () => {});
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
+  await vi.waitFor(() => expect(element.textContent).toContain("Child"));
+  expect(requests[0].view).toEqual({ filter: { kind: "condition", column: "$parent", op: "is", value: "p" } });
+  await act(async () => { element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+  expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "c", columnId: "done", value: true }]);
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Child")!.click(); });
+  expect(leave).toHaveBeenCalledOnce();
+  const input = element.querySelector<HTMLInputElement>('input[aria-label="New sub-item title"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Next"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { element.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await vi.waitFor(() => expect(apply).toHaveBeenCalledWith([{ type: "addRow", rank: "B", parentId: "p", cells: { title: "Next" } }]));
+  await act(async () => root.unmount()); element.remove();
+});

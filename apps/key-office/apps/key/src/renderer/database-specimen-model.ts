@@ -56,6 +56,7 @@ export function createDatabaseSpecimen(): Invoke {
   let revision = 1;
   let columns = structuredClone(specimenColumns);
   let rows = structuredClone(specimenRows);
+  const parents = new Map<string, string>();
   const filter = { kind: "condition", column: "done", op: "is", value: true };
   const viewColumns = (visible: string[]) =>
     columns.map((column) => ({
@@ -93,7 +94,7 @@ export function createDatabaseSpecimen(): Invoke {
   const filtered = (view: DatabaseViewSpec) => {
     const condition = view.filter as Extract<DatabaseFilter, { kind: "condition" }> | null | undefined;
     let result = rows.filter((row) =>
-      (!condition || condition.kind !== "condition" || row.cells[condition.column] === condition.value) &&
+      (!condition || condition.kind !== "condition" || (condition.column === "$parent" ? (condition.op === "empty" ? !parents.has(row.id) : parents.get(row.id) === condition.value) : row.cells[condition.column] === condition.value)) &&
       (!view.search || String(row.cells.title).toLowerCase().includes(view.search.toLowerCase()))
     );
     if (view.group === "status") {
@@ -101,6 +102,16 @@ export function createDatabaseSpecimen(): Invoke {
         options.findIndex((option) => option.id === a.cells.status) -
         options.findIndex((option) => option.id === b.cells.status)
       );
+    }
+    if (view.nested && !view.filter) {
+      const ordered: typeof result = [];
+      const add = (parent: string | undefined) => {
+        for (const row of result.filter(item => parents.get(item.id) === parent)) {
+          ordered.push(row);
+          if (!view.collapsedRows?.includes(row.id)) add(row.id);
+        }
+      };
+      add(undefined); return ordered;
     }
     return result;
   };
@@ -130,11 +141,16 @@ export function createDatabaseSpecimen(): Invoke {
           return [group];
         })
         : [];
+      const ordered = visible;
       return {
         revision,
-        total: visible.length,
+        total: ordered.length,
         groups,
-        rows: visible.slice(Number(args.offset), Number(args.offset) + Number(args.limit)).map(row => ({ ...row, parentId: null, depth: 0, childCount: 0, context: false })),
+        rows: ordered.slice(Number(args.offset), Number(args.offset) + Number(args.limit)).map(row => {
+          let depth = 0, parent = parents.get(row.id);
+          while (view.nested && parent) { depth++; parent = parents.get(parent); }
+          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: rows.filter(item => parents.get(item.id) === row.id).length, context: false };
+        }),
         resolvedRefs: refs,
       } as T;
     }
@@ -166,12 +182,47 @@ export function createDatabaseSpecimen(): Invoke {
           rowId?: string;
           columnId?: string;
           value?: unknown;
+          parentId?: string | null;
+          after?: string | null;
+          rank?: string;
+          cells?: Record<string, unknown>;
         }[]
       ) {
         if (op.type === "updateView" && op.view) views = views.map((view) => view.id === op.view!.id ? op.view! : view);
         if (op.type === "addColumn" && op.column) columns = [...columns, op.column];
         if (op.type === "updateColumn" && op.column) {
           columns = columns.map((column) => column.id === op.column!.id ? op.column! : column);
+        }
+        if (op.type === "addRow") {
+          const id = op.rowId ?? `row-${crypto.randomUUID()}`;
+          rows.push({ id, rank: op.rank ?? "z", subject: null, cells: op.cells ?? {}, revision: 1, createdAt: 0, updatedAt: 0 });
+          if (op.parentId) parents.set(id, op.parentId);
+        }
+        if ((op.type === "indent" || op.type === "outdent") && op.rowId) {
+          const id = op.rowId;
+          const parent = parents.get(id);
+          const siblings = rows.filter(row => parents.get(row.id) === parent);
+          const index = siblings.findIndex(row => row.id === id);
+          if (op.type === "indent" && index > 0) parents.set(id, siblings[index - 1].id);
+          if (op.type === "outdent" && parent) {
+            const grandparent = parents.get(parent);
+            if (grandparent) parents.set(id, grandparent); else parents.delete(id);
+            const rowIndex = rows.findIndex(row => row.id === id);
+            const [moving] = rows.splice(rowIndex, 1);
+            rows.splice(rows.findIndex(row => row.id === parent) + 1, 0, moving);
+          }
+        }
+        if (op.type === "setParent" && op.rowId && op.rowId !== op.parentId) {
+          let ancestor = op.parentId;
+          while (ancestor) { if (ancestor === op.rowId) throw Error("Cannot move a row into its subtree"); ancestor = parents.get(ancestor); }
+          if (op.parentId) parents.set(op.rowId, op.parentId); else parents.delete(op.rowId);
+          const index = rows.findIndex(row => row.id === op.rowId);
+          if (index >= 0) {
+            const [moving] = rows.splice(index, 1);
+            const after = op.after ? rows.findIndex(row => row.id === op.after) : -1;
+            const firstSibling = rows.findIndex(row => (parents.get(row.id) ?? null) === (op.parentId ?? null));
+            rows.splice(after >= 0 ? after + 1 : firstSibling >= 0 ? firstSibling : rows.length, 0, moving);
+          }
         }
         if (op.type === "setCell") {
           rows = rows.map((row) =>

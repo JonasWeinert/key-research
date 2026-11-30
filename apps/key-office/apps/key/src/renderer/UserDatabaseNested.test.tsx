@@ -45,5 +45,14 @@ it("uses host depth and disclosure state, and reserves Tab for row indentation o
     const newSubItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent === "New sub-item")!;
     await act(async () => { newSubItem.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(calls.some(call => (call.args?.ops as { type: string; parentId?: string }[] | undefined)?.some(op => op.type === "addRow" && op.parentId === "r0"))).toBe(true);
+    const target = host.querySelectorAll<HTMLElement>('[role="option"]')[0];
+    const grip = host.querySelectorAll<HTMLElement>('[aria-label="Drag row"]')[1];
+    target.getBoundingClientRect = () => ({ top: 0, height: 40 } as DOMRect);
+    const drag = new Event("dragstart", { bubbles: true, cancelable: true });
+    Object.defineProperty(drag, "dataTransfer", { value: { effectAllowed: "", setData: () => {} } });
+    await act(async () => { grip.dispatchEvent(drag); target.dispatchEvent(new MouseEvent("dragover", { bubbles: true, clientY: 20, cancelable: true })); });
+    expect(host.querySelector(".key-db-nested-drop-inside")).not.toBeNull();
+    await act(async () => { target.dispatchEvent(new MouseEvent("drop", { bubbles: true, clientY: 20, cancelable: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(calls.some(call => JSON.stringify(call.args?.ops) === '[{"type":"setParent","rowId":"r1","parentId":"r0","after":null}]')).toBe(true);
   } finally { await act(async () => root.unmount()); host.remove(); }
 });

@@ -1,3 +1,4 @@
+import { nestedDropZone, prepareNestedDrop, type NestedDrop } from "./database-nested-drag-model";
 import { toast } from "./item-actions";
 import { Button, EmptyState } from "@key/design-system";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -79,6 +80,7 @@ export default function UserDatabasePage(
     saveView,
     updateView,
   } = useDatabaseTable({ databaseId: record.id, workspaceId, invoke, on, focused, reportError });
+  const [nestedDrop, setNestedDrop] = useState<{ id: string; zone: NestedDrop; depth: number }>();
   const [newRow, setNewRow] = useState<string>();
   const [rowMenu, setRowMenu] = useState<
     { id: string; token: ReturnType<DatabaseClient["watchToken"]>; x: number; y: number }
@@ -376,7 +378,7 @@ export default function UserDatabasePage(
       const current = viewRef.current && viewRef.current.id === view.id ? viewRef.current : view;
       return removeColumnFromView(current, id, deleting);
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
-  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; depth?: number; childCount?: number; context?: boolean };
+  type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
   const visibleColumns = resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
     .filter((column) => !column.hidden).map((column) => column.column.id);
@@ -440,6 +442,7 @@ export default function UserDatabasePage(
             </span>
           )}
           <span className={spec.nested && column.id === client?.schema?.titleColumn ? "key-db-nested-title" : "key-db-cell-content"}>
+          {spec.nested && column.id === client?.schema?.titleColumn && nestedDrop?.id === row.id && <span className={`key-db-nested-drop key-db-nested-drop-${nestedDrop.zone}`} style={{ left: `${nestedDrop.depth * 18 + 26}px` }} />}
           {spec.nested && column.id === client?.schema?.titleColumn && <>
             <span className="key-db-row-indent" style={{ width: `${(row.depth ?? 0) * 18}px` }} />
             {(row.childCount ?? 0) > 0 ? <Button type="button" className="key-db-row-disclosure"
@@ -826,7 +829,7 @@ export default function UserDatabasePage(
       )}
       {total !== undefined && (
         <>
-          <DatabaseView
+          <DatabaseView<IndexedRow>
             ref={view}
             rows={[]}
             range={{
@@ -846,7 +849,7 @@ export default function UserDatabasePage(
               },
             }}
             rowId={(row) => row.id}
-            rowAttrs={(row) => ({ "data-linked-row": row.id === highlighted ? "true" : undefined })}
+            rowAttrs={(row) => ({ "data-linked-row": row.id === highlighted ? "true" : undefined, "data-nested-drop": nestedDrop?.id === row.id ? nestedDrop.zone : undefined })}
             state={viewState}
             onChange={updateView}
             columns={columns}
@@ -931,7 +934,14 @@ export default function UserDatabasePage(
                 event.dataTransfer.setData("text/plain", row.id);
               }
               : undefined}
+            onRowDragOver={spec.nested ? (row, event) => {
+              if (!dragging.current || dragging.current.id === row.id) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const zone = nestedDropZone(event.clientY, rect.top, rect.height);
+              setNestedDrop(current => current?.id === row.id && current.zone === zone ? current : { id: row.id, zone, depth: (row.depth ?? 0) + (zone === "inside" ? 1 : 0) });
+            } : undefined}
             onDragEnd={() => {
+              setNestedDrop(undefined);
               if (client && dragging.current) client.unwatchToken(dragging.current.token);
               dragging.current = null;
             }}
@@ -940,7 +950,15 @@ export default function UserDatabasePage(
                 event.preventDefault();
                 const moving = dragging.current;
                 dragging.current = null;
-                if (client && moving && moving.id !== row.id) {
+                setNestedDrop(undefined);
+                if (client && moving && moving.id !== row.id && spec.nested) {
+                  client.unwatchToken(moving.token);
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const zone = nestedDropZone(event.clientY, rect.top, rect.height);
+                  void prepareNestedDrop(commands, client.databaseId, moving.id, { id: row.id, parentId: row.parentId ?? null }, zone)
+                    .then(ops => ops.length ? client.apply(ops) : undefined)
+                    .catch(() => reportError("Could not move the row. Try again."));
+                } else if (client && moving && moving.id !== row.id) {
                   const from = moving.token.token, before = client.tokenAt(row.index);
                   client.unwatchToken(moving.token);
                   if (!from || !before) return;

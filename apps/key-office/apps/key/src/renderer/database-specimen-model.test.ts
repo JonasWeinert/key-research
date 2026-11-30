@@ -45,3 +45,15 @@ it("provides a deterministic database formula check and persists specimen column
   const opened = await invoke<{ schema: { columns: { id: string }[] } }>("store_database_open", { databaseId: "specimen" });
   expect(opened.schema.columns.some(column => column.id === "f")).toBe(true);
 });
+
+
+it("exposes parent relationships and direct children through the phase 6 window contract", async () => {
+  const invoke = createDatabaseSpecimen();
+  await invoke("store_database_apply", { ops: [{ type: "addRow", rowId: "child", rank: "z", parentId: "row-0", cells: { title: "Child" } }] });
+  const result = await invoke<{ rows: { id: string; parentId: string | null; depth: number; childCount: number; context: boolean }[]; total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-0" } }, offset: 0, limit: 50 });
+  expect(result.total).toBe(1);
+  expect(result.rows[0]).toMatchObject({ id: "child", parentId: "row-0", depth: 0, childCount: 0, context: false });
+  await invoke("store_database_apply", { ops: [{ type: "setParent", rowId: "child", parentId: null }] });
+  const after = await invoke<{ total: number }>("store_database_window", { view: { filter: { kind: "condition", column: "$parent", op: "is", value: "row-0" } }, offset: 0, limit: 50 });
+  expect(after.total).toBe(0);
+});

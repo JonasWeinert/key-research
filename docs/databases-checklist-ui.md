@@ -24,7 +24,7 @@ Rules for this half:
 - [x] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
       reuses `FormulaBuilder.tsx` with the database's columns as its fields; rollup has a
       small popover (relation, field, function). vitest for the model parts.
-- [ ] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
+- [x] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
       by depth, "New sub-item" in the row menu and by pressing Tab on a new empty row;
       Tab and Shift-Tab indent and outdent the focused row when its title is not being
       edited (keep cell-to-cell Tab while editing as it is today, and say what you chose);
@@ -62,6 +62,8 @@ Rules for this half:
 
 ## Contract requests
 
+- Specify which checkbox represents completion when a database has multiple checkbox columns; the row-page sub-item list currently uses the first checkbox column, and omits checks when there is none.
+
 - For unrestricted relations, provide a way to enumerate compatible target database fields; meanwhile the rollup editor accepts a field ID when the relation has no target database.
 - To offer FormulaBuilder's block mode and row previews for database formulas, provide a database-scoped parsed block tree and preview command; meanwhile its database mode uses text and does not show source previews.
 
@@ -92,3 +94,5 @@ Rules for this half:
   additions have not been visually inspected.
 - Electron typecheck passed after restoring ignored local symlinks to the installed shared
   reader dependencies, as in the earlier run. The theme-colour check passed.
+
+- 6.11 completed: nested table drops use the host's `setParent` operation and a host-filtered sibling window, with a depth-positioned indicator. The row sheet lists direct children in pages, adds them, opens their row references, and checks the first checkbox column when present. The specimen supports the hierarchy operations used here. Six focused vitest files passed (22 tests), Electron typecheck and theme-colour checks passed. The new interactions have not been visually inspected; the specimen remains a limited fixture rather than a full host implementation.

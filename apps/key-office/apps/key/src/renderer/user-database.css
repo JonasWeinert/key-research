@@ -200,6 +200,9 @@
   border-bottom: 1px solid var(--kx-line);
 }
 .key-db-row-properties > div > span:first-child { color: var(--kx-text-3); }
+.key-db-subitems h3 { margin: 0 0 8px; font-size: 13px; color: var(--kx-text-3); }
+.key-db-subitem, .key-db-subitems form { display: flex; align-items: center; gap: 8px; }
+.key-db-subitems form input { min-width: 0; flex: 1; }
 
 .key-user-database .kx-table-row[data-linked-row="true"] { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
 
@@ -437,3 +440,8 @@
 .key-db-new-row-input { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; color: var(--kx-text-3); }
 .key-ui-root .key-db-new-row-input .kui-input { flex: 1; min-height: 30px; padding: 0; border: 0; border-radius: 0; color: var(--kx-text); background: transparent; font: 12px var(--kx-font); }
 .key-user-database .kui-empty { margin: 16px 20px; }
+
+.key-db-nested-drop { position: absolute; right: 0; height: 2px; background: var(--kx-accent); pointer-events: none; z-index: 2; }
+.key-db-nested-drop-before { top: 0; }
+.key-db-nested-drop-after { bottom: 0; }
+.key-db-nested-drop-inside { top: 50%; }
