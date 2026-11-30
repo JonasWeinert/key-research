@@ -449,13 +449,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: seven portable main contract tests, five host main-action tests, 34 focused
   main Vitest cases and full workspace typecheck. All provider requests use injected
   responses; tests open no socket and disable automatic timers.
-- [ ] 12al Migrate fill start/control/status calls to typed main actions.
+- [x] 12al Migrate fill start/control/status calls to typed main actions.
   Test: before/after real fill sheet/cell/status interactions and error recovery,
   event/unmount filtering, focused specimens, typecheck/theme/build and reviewer diff.
   AWAITING DIFF: all 10 real-control cases passed before/after migration; 38 focused
   main/control/specimen cases, full workspace typecheck, theme check and Electron bundle
-  passed. The UI item remains unticked until the reviewer captures this commit.
-- [ ] 12am Migrate workspace settings identity/preferences/indexing/reanalysis controls.
+  passed. VERIFIED (run 12): actions-fill-views/actions-fill passed again; capture
+  /tmp/b1m-shots-3 at bbe7a31a matches all 110 images of a fresh b8300ae2 recapture.
+- [x] 12am Migrate workspace settings identity/preferences/indexing/reanalysis controls.
   Test: before/after actions-workspace-views real rename/appearance/optimistic preferences,
   helper empty/false/null scope, pause/reanalysis and errors; supplemental production
   control specimens; touched regressions, typecheck/theme/build and reviewer diff.
@@ -463,8 +464,9 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   with supported legacy calls rejected afterward. All 101 focused main/renderer/contract
   regressions, 32 host action/priority tests, full workspace typecheck, theme check,
   Electron bundle and both static specimen builds passed. Four supplemental real-control
-  specimens have passing headless fixture tests; their eight light/dark PNGs await capture.
-- [ ] 12an Migrate WorkspaceContent's project/record data calls and property revision rebase.
+  specimens have passing headless fixture tests. VERIFIED (run 12): actions-workspace(-views)
+  passed again; zero-image diff in /tmp/b1m-shots-3; supplemental PNGs captured and inspected.
+- [x] 12an Migrate WorkspaceContent's project/record data calls and property revision rebase.
   Test: before/after actions-record-views new/save/in-flight/rejected/revision/membership/
   debounced paging/inactive reads; existing table autosave database-routing tests with
   legacy calls rejected; supplemental record-page specimen; typecheck/theme/build/diff.
@@ -472,7 +474,8 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   eight page/table regression tests and 49 focused final renderer/specimen/property/view
   tests passed. Full workspace typecheck, theme check, Electron bundle and both static
   specimen builds passed. The fifth supplemental specimen uses the real record page;
-  all five fixture cases pass. Capture remains separate from those build/test results.
+  all five fixture cases pass. VERIFIED (run 12): actions-record-views passed again; zero-image
+  diff in /tmp/b1m-shots-3; record-page light/dark supplemental PNGs inspected.
 - [x] 12ao Add typed main tab move/drag-split/Split Right/reorder/pin actions.
   Test: actions-tab-layout real shared model and shell effect ordering, pin boundaries,
   lone-tab launcher and drag distinctions, six-group replacement/cap, explicit ownership,
@@ -487,11 +490,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.
   Passed: all 56 focused cases across eight files, the eight history cases again after
   correcting a mock signature, full workspace typecheck and Electron bundle.
-- [ ] 12ar Migrate supported App layout/history and tab-strip reorder/drop controls.
+- [x] 12ar Migrate supported App layout/history and tab-strip reorder/drop controls.
   Test: actions-shell-layout before/after production helper and real GroupTabStrip
   keyboard interactions, exact numeric-window requests, signed reorder boundaries,
   stale/missing targets and failure propagation; tab-drag and shell/renderer regressions,
   supplemental shell-tabs specimen, typecheck/theme/build and reviewer pixel diff.
+  Passed (run 12): reviewed Codex's interrupted work; kept it and fixed the palette's Split
+  Right, which errored instead of opening Home when no tab is active (bbe7a31a). 89 focused
+  cases across 13 files, Electron typecheck; zero-image diff in /tmp/b1m-shots-3.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

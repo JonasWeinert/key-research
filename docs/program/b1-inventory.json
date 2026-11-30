@@ -5051,6 +5051,13 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/App.tsx",
+      "line": 879,
+      "method": "action",
+      "name": "split-right",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/App.tsx",
       "line": 880,
       "method": "action",
       "name": "quick-capture",
@@ -11510,7 +11517,7 @@
     "hostDispatchArms": 508,
     "uniqueHostCommands": 481,
     "officeDefinitions": 36,
-    "invocationSites": 1107,
+    "invocationSites": 1108,
     "dynamicInvocations": 83,
     "registrationSites": 146,
     "dynamicRegistrations": 18
