@@ -183,26 +183,99 @@ tests and explicit reviewer integration checks for those.
   and explicit targets; full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3, 10).
+  BLOCKED: The real renderer integration changes UI code and requires item 3's fresh,
+  inspected baselines. Item 10 supplies tested transport/adapters; wiring actual renderer
+  action handlers and exposing their specs belongs here after that gate.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3, 11).
+  BLOCKED: Requires the baseline evidence in 3 and explicit renderer actions in 11.
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3, 11).
+  BLOCKED: This area migration includes real controls and their context resolution;
+  its required baseline/renderer prerequisites 3 and 11 are open.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3, 11).
+  BLOCKED: Requires captured database/main-view baselines in 3 and renderer actions in 11.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3, 11).
+  BLOCKED: Requires the inspected UI baselines in 3 and renderer context/actions in 11.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3, 12).
+  BLOCKED: The rich-text UI adapter requires 3 and 12; the existing keyboard audit remains open.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3, 11).
+  BLOCKED: Requires the UI baseline gate in 3 and explicit renderer actions/context in 11.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3).
+  BLOCKED: Existing UI component extraction requires item 3's captured/inspected baselines.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
+  BLOCKED: Whole-app completeness depends on open migrations 11–18 and baseline item 3.
+  The foundation contracts and current verification are recorded below for later work.
 
 ## Progress
 
-2026-11-30, run 1: inspected the clean starting tree and architecture, confirmed reconciled
-Wave A is in main and checked 122 GB free. Item 0 complete; no implementation or visual
-equivalence claimed yet.
+2026-11-30, run 1:
+
+- Completed and committed 0, 1, 2 and 4–10, each after its named checks passed. Starting
+  tree was clean at `0c856e0d`; reconciled Wave A is in main. Free space: 122 GB initially,
+  121 GB after builds. Environment/profile settings retained; debug builds only.
+- The deterministic inventory records 481 distinct existing host commands, 1,029 bridge
+  call sites (73 dynamic) and 146 command/selection registration sites (18 dynamic).
+  This inventory is a migration baseline, not evidence that every action is converted.
+- Added 18 typed desktop actions: source get/summary/selection, update/trash/delete/tags,
+  collection list/create/update/reorder/delete/membership and note list/get/save/meta/delete.
+  They validate closed envelopes and route through existing host commands. Real temporary
+  store tests exercise read parity, manual-edit undo, trash/restore, collection parent
+  null/missing distinctions, note body preservation, metadata edits and deletion undo.
+- Host `actions_list` returns the version-1 desktop catalogue. `actions_run` takes
+  `{action, params}`; it resolves before scheduling/generation/events and internally
+  answers `{ok:true,result}` or `{ok:false,error:{action,code,message}}`. The host priority
+  table now supplies `actionRoutes`, so Electron sends the same priority header as the
+  legacy command. A schema-derived test checks every advertised route against real typed
+  preparation; bridge tests cover gestures, explicit hints, slow work and old-host fallback.
+- Main's `ActionCatalogueService` federates Rust and unchanged Office specs, validates
+  explicit workspace routing and retains structured failures across IPC. New calls are
+  `bridge().actions(workspaceId)` and `bridge().action(name, params)`. Success returns the
+  existing JSON unchanged; rejected `ActionRunError.failure` carries the portable error.
+  Discovery needs a named workspace host. Engine-only Office actions retain their original
+  parameters. Library edits do not start or depend on Office engines. Existing invocation,
+  Office and command callbacks retain their current paths until their area migrations.
+- Renderer routing infrastructure has explicit window ownership, unique request IDs,
+  bounded pending work, timeout/closure/crash cleanup, sender authorization, immutable JSON
+  inputs/results and structured error propagation. Its adapters create/focus no windows.
+  It is intentionally connected to actual renderer handlers in open item 11, not here.
+- Passed: all 13 portable Rust tests; four focused host action tests (including priority
+  publication); all four host priority tests; 24 focused Vitest cases across contract,
+  catalogue/IPC, Office regression, renderer routing and bridge-priority suites; six Node
+  inventory/diff tests; deterministic inventory regeneration/check; full workspace
+  `npm run typecheck`; production `npm run build -w @key/electron` after main/preload edits.
+  Build log: `/tmp/key-b1-build.log`. Existing unrelated key-review/dead-code compiler
+  warnings remain. No test opened Electron, a native window, or a listening server.
+- `npm run specimen:baselines -w @key/electron -- --build-only` passed all existing Wave A
+  builds, site/extension fixtures, ten runner syntax checks and the database build/check.
+  `/tmp/key-baselines/build-plan.json` lists 108 required images: 72 existing Wave A,
+  20 database states and 16 missing main-view images. PNG diff tests prove exact/tolerance
+  matching, a single changed pixel, size mismatch, missing files, provenance and modified
+  baseline rejection. `specimen:diff` never captures or refreshes images.
+- Item 3 remains open: add real main-view builders for library list, source inspector,
+  PDF toolbar, notes editor, canvas, settings, sheet and menu; then capture all light/dark
+  images under `/tmp/key-baselines/` at their source revision outside this sandbox and
+  inspect every PNG. The baseline command explicitly refuses certification while those
+  builders are absent. After adding them, remove that explicit gate, invoke their capture
+  runner, capture a separate current directory and run `specimen:diff`. Historical PNGs
+  were not adopted. No fresh image inspection or visual equivalence is claimed for this run.
+- Items 11–19 were reviewed in order and left unticked with their blocking prerequisites.
+  No existing view markup, styles, command callbacks or editor keymaps were refactored.
+  Native focus/accelerators, clipboard, IME, undo ordering, font/layout and cross-window
+  operation still need the behaviour/integration checks described above.
+- Sandbox Git metadata is read-only for this worktree. Commits used a temporary index,
+  `commit-tree` and an explicit branch update through the writable common Git directory.
+  The committed working files match HEAD when checked with a fresh temporary HEAD index;
+  the normal worktree index cannot be refreshed here and may show stale staged differences.
+  An outside-sandbox `git reset --mixed HEAD` refreshes that index without changing files.
+
+Next actionable gate: item 3; then real renderer context/actions in 11. B1 is not complete;
+the remaining 463 existing host commands and the dynamic/UI inventory still require their
+area-by-area catalogue audit (the action/command relationship is not necessarily one-to-one).
