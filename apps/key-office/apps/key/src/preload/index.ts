@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { agentApi } from "./agent";
+contextBridge.exposeInMainWorld("keyAgent", agentApi);
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",

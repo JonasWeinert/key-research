@@ -42,6 +42,7 @@ import { startZoteroPluginSync } from "./zotero-sync";
 import { startEndnoteSync } from "./endnote-sync";
 import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
+import { registerAgent } from "./agent-ipc";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
@@ -3544,6 +3545,8 @@ else
       process.env.KEY_APP_SETTINGS_FILE = join(app.getPath("userData"), "app-settings.json");
       // The DOCX editor's engine; library hosts run it too, to read documents for search
       // (`key-office-host --extract`, key-index).
+      // Agent threads (main/agent-ipc.ts): nothing starts until a window asks.
+      registerAgent(root);
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
