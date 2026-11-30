@@ -367,6 +367,9 @@ impl Manifest {
                     }
                 }
             }
+            for issue in crate::theme::mode_issues(theme, &cx.themes) {
+                c.fail(format!("{path}.{}", issue.0), issue.1);
+            }
         }
         if let Some(browser) = &cx.browser {
             let extractors: BTreeSet<&str> = cx.extractors.iter().map(|e| e.id.as_str()).collect();

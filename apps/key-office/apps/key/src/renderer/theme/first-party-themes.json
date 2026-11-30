@@ -170,7 +170,40 @@
         "kx-text-3": "#958a79",
         "kx-text-muted": "#625849"
       }
-    }
+    },
+    "modes": [
+      {
+        "id": "default",
+        "name": "Default",
+        "description": "",
+        "flags": {
+          "filledBadges": false,
+          "solidCapsules": false,
+          "filledSelection": false,
+          "heavyTitles": false
+        },
+        "preview": {
+          "dark": {
+            "window": "#1f1b16",
+            "sidebar": "#25201a",
+            "raised": "#29241d",
+            "text": "#ede4d3",
+            "secondary": "#c2b5a0",
+            "accent": "#d9834c",
+            "line": "rgb(255 240 210 / 0.1)"
+          },
+          "light": {
+            "window": "#f7f2e8",
+            "sidebar": "#ebe3d3",
+            "raised": "#fcf9f2",
+            "text": "#2b2620",
+            "secondary": "#5c5244",
+            "accent": "#9a4a1f",
+            "line": "rgb(60 45 20 / 0.12)"
+          }
+        }
+      }
+    ]
   },
   {
     "id": "org.key.theme-contrast/high-contrast",
@@ -287,6 +320,39 @@
         "kx-text-3": "#4a4a4a",
         "kx-text-muted": "#383838"
       }
-    }
+    },
+    "modes": [
+      {
+        "id": "default",
+        "name": "Default",
+        "description": "",
+        "flags": {
+          "filledBadges": false,
+          "solidCapsules": false,
+          "filledSelection": false,
+          "heavyTitles": false
+        },
+        "preview": {
+          "dark": {
+            "window": "#000000",
+            "sidebar": "#0f0f0f",
+            "raised": "#141414",
+            "text": "#ffffff",
+            "secondary": "#e3e3e3",
+            "accent": "#6cb4ff",
+            "line": "rgb(255 255 255 / 0.38)"
+          },
+          "light": {
+            "window": "#ffffff",
+            "sidebar": "#ebebeb",
+            "raised": "#ffffff",
+            "text": "#000000",
+            "secondary": "#2e2e2e",
+            "accent": "#0040c0",
+            "line": "rgb(0 0 0 / 0.32)"
+          }
+        }
+      }
+    ]
   }
 ]

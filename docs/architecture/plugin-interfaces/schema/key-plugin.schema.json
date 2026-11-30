@@ -1626,6 +1626,13 @@
             "$ref": "#/$defs/ThemeFont"
           },
           "description": "Fonts for the theme's type roles. Font tokens (`kx-font*`) are set only here."
+        },
+        "modes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThemeMode"
+          },
+          "description": "Named variants of this theme the person picks in Settings › Appearance (`Default`,\n`Dense`). Declared on one entry of the light/dark pair; the first is the default.\nA theme without modes has one, `default`."
         }
       },
       "required": [
@@ -1715,6 +1722,74 @@
       "required": [
         "path"
       ]
+    },
+    "ThemeMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`[a-z0-9-]`, 1 to 32 characters, unique within the theme."
+        },
+        "name": {
+          "type": "string",
+          "description": "The label in Settings, 1 to 24 characters."
+        },
+        "description": {
+          "type": "string",
+          "description": "One short sentence under the label, up to 120 characters.",
+          "default": ""
+        },
+        "light": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Overrides in light: colours, plus the metric tokens a mode may set (sizes, heights,\ngutters, radii, badge size, title weights)."
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Overrides in dark. Metric tokens may be given in either map and apply to both."
+        },
+        "flags": {
+          "$ref": "#/$defs/ModeFlags"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "description": "One mode of a theme: token overrides per appearance, applied over the theme's own tokens,\nand the flags that switch drawn treatments. The global density applies on top of it."
+    },
+    "ModeFlags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filledBadges": {
+          "type": "boolean",
+          "description": "Kind badges filled with the kind colour and a white glyph (the person can override it).",
+          "default": false
+        },
+        "solidCapsules": {
+          "type": "boolean",
+          "description": "Status capsules filled, with a label that holds 4.5:1.",
+          "default": false
+        },
+        "filledSelection": {
+          "type": "boolean",
+          "description": "The source list's selected row filled with the accent.",
+          "default": false
+        },
+        "heavyTitles": {
+          "type": "boolean",
+          "description": "List row titles at the heavier title weight.",
+          "default": false
+        }
+      },
+      "description": "Drawn treatments a mode switches on; Key's shell draws each from the tokens."
     },
     "StatusItem": {
       "type": "object",

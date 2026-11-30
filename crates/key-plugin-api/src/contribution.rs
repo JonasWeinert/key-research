@@ -397,6 +397,58 @@ pub struct Theme {
     /// Fonts for the theme's type roles. Font tokens (`kx-font*`) are set only here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fonts: Vec<ThemeFont>,
+    /// Named variants of this theme the person picks in Settings › Appearance (`Default`,
+    /// `Dense`). Declared on one entry of the light/dark pair; the first is the default.
+    /// A theme without modes has one, `default`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<ThemeMode>,
+}
+
+/// One mode of a theme: token overrides per appearance, applied over the theme's own tokens,
+/// and the flags that switch drawn treatments. The global density applies on top of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThemeMode {
+    /// `[a-z0-9-]`, 1 to 32 characters, unique within the theme.
+    pub id: String,
+    /// The label in Settings, 1 to 24 characters.
+    pub name: String,
+    /// One short sentence under the label, up to 120 characters.
+    #[serde(default)]
+    pub description: String,
+    /// Overrides in light: colours, plus the metric tokens a mode may set (sizes, heights,
+    /// gutters, radii, badge size, title weights).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub light: BTreeMap<String, String>,
+    /// Overrides in dark. Metric tokens may be given in either map and apply to both.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub dark: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "ModeFlags::is_plain")]
+    pub flags: ModeFlags,
+}
+
+/// Drawn treatments a mode switches on; Key's shell draws each from the tokens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModeFlags {
+    /// Kind badges filled with the kind colour and a white glyph (the person can override it).
+    #[serde(default)]
+    pub filled_badges: bool,
+    /// Status capsules filled, with a label that holds 4.5:1.
+    #[serde(default)]
+    pub solid_capsules: bool,
+    /// The source list's selected row filled with the accent.
+    #[serde(default)]
+    pub filled_selection: bool,
+    /// List row titles at the heavier title weight.
+    #[serde(default)]
+    pub heavy_titles: bool,
+}
+
+impl ModeFlags {
+    pub fn is_plain(&self) -> bool {
+        *self == ModeFlags::default()
+    }
 }
 
 /// The type roles a theme may set; each maps to one `--kx-font*` token.

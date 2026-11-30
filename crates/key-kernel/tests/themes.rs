@@ -55,7 +55,9 @@ fn first_party_themes_are_listed_chosen_kept_and_dropped_with_their_plugin() {
     assert!(events(&mut h).contains(&"theme.changed".to_string()));
     let active = h.dispatch("themes.active", json!({})).unwrap();
     assert_eq!(active["id"], Value::Null);
-    assert_eq!(active["css"], "");
+    // Key's own theme at the compact density the person chose: heights only.
+    assert!(active["css"].as_str().unwrap().contains("--kx-row-h: 24px;"));
+    assert!(!active["css"].as_str().unwrap().contains("--kx-bg"));
     assert!(active["problem"].as_str().unwrap().contains("plugin is off"));
     assert!(h.dispatch("themes.choose", json!({"theme": "org.key.theme-paper/paper"})).unwrap_err().contains("plugin is off"));
     h.dispatch("plugins.enable", json!({"id": "org.key.theme-paper"})).unwrap();
@@ -123,4 +125,95 @@ fn fonts_must_be_real_files_inside_the_package_and_bad_themes_are_refused_with_a
     let active = h.dispatch("themes.active", json!({})).unwrap();
     assert_eq!(active["id"], Value::Null);
     assert!(active["problem"].as_str().unwrap().contains("not a font file"));
+}
+
+#[test]
+fn key_modes_accents_and_badges_are_chosen_kept_and_applied() {
+    let data = tempfile::tempdir().unwrap();
+    let mut h = host(&first_party(), data.path());
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    let modes: Vec<&str> = list["key"]["modes"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(modes, ["default", "dense"]);
+    assert_eq!(list["key"]["modes"][1]["preview"]["light"]["sidebar"], "#e9e7da");
+    assert_eq!(list["key"]["accents"][0]["id"], "green");
+    assert_eq!(list["mode"], "default");
+    assert_eq!(list["accent"], "green");
+    // Paper and High contrast declare only their default mode.
+    for t in list["themes"].as_array().unwrap() {
+        assert_eq!(t["modes"].as_array().unwrap().len(), 1, "{}", t["id"]);
+    }
+
+    let active = h.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!((active["mode"].as_str(), active["css"].as_str()), (Some("default"), Some("")), "Key's default is native.css");
+    assert_eq!(active["flags"]["filledBadges"], false);
+
+    let active = h.dispatch("themes.choose", json!({"mode": "dense"})).unwrap();
+    assert_eq!(active["mode"], "dense");
+    let css = active["css"].as_str().unwrap();
+    assert!(css.contains("--kx-row-h-library: 40px;") && css.contains("--kx-control-h: 22px;"), "{css}");
+    assert_eq!(active["flags"], json!({"filledBadges": true, "solidCapsules": true, "filledSelection": true, "heavyTitles": true}));
+    assert_eq!(active["colors"]["light"]["kx-sidebar-solid"], "#e9e7da", "the add-on gets the mode's colours");
+    assert_eq!(events(&mut h), ["theme.changed"]);
+
+    // The person's badge choice wins over the mode's; density applies on top of the mode.
+    let active = h.dispatch("themes.choose", json!({"badges": "tinted", "density": "compact"})).unwrap();
+    assert_eq!(active["flags"]["filledBadges"], false);
+    assert!(active["css"].as_str().unwrap().contains("--kx-control-h: 20px;"));
+    // An accent: its tokens in both appearances, and the filled selection follows it.
+    let active = h.dispatch("themes.choose", json!({"accent": "blue"})).unwrap();
+    let css = active["css"].as_str().unwrap();
+    assert!(css.contains("--kx-accent: #0a6cff;") && css.contains("--kx-accent: #3d8bff;") && css.contains("--kx-sidebar-selected: #0a6cff;"), "{css}");
+    assert!(h.dispatch("themes.choose", json!({"accent": "neon"})).unwrap_err().contains("No accent neon"));
+    assert!(h.dispatch("themes.choose", json!({"mode": "huge"})).unwrap_err().contains("No mode huge"));
+
+    // Kept across a restart.
+    let mut again = host(&first_party(), data.path());
+    let active = again.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!((active["mode"].as_str(), active["accent"].as_str(), active["density"].as_str()), (Some("dense"), Some("blue"), Some("compact")));
+
+    // Another theme without a mode goes to its default mode; Key's accent does not apply there.
+    let active = h.dispatch("themes.choose", json!({"theme": "org.key.theme-paper/paper"})).unwrap();
+    assert_eq!(active["mode"], "default");
+    assert_eq!(active["accent"], Value::Null);
+    assert!(!active["css"].as_str().unwrap().contains("--kx-accent: #0a6cff;"));
+    // Back to Key: the default mode again, the accent kept.
+    let active = h.dispatch("themes.choose", json!({"theme": null})).unwrap();
+    assert_eq!((active["mode"].as_str(), active["accent"].as_str()), (Some("default"), Some("blue")));
+    let active = h.dispatch("themes.choose", json!({"mode": null, "accent": null, "badges": null})).unwrap();
+    assert_eq!((active["mode"].as_str(), active["accent"].as_str()), (Some("default"), Some("green")));
+}
+
+#[test]
+fn a_plugin_themes_modes_are_chosen_and_a_removed_mode_falls_back_to_its_default() {
+    let plugins = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let write = |modes: Value| {
+        let manifest = json!({
+            "manifestVersion": 1, "id": "org.example.modes", "name": "Modes", "version": "1.0.0",
+            "publisher": {"id": "org.example", "name": "Example"}, "description": "A theme with modes.", "license": "MIT",
+            "layer": "user", "keyApi": "^0.1", "runtime": {"kind": "declarative"},
+            "contributes": {"themes": [
+                {"id": "l", "title": "Moded", "appearance": "light", "tokens": {"kx-bg": "#fbfbf8"}, "modes": modes},
+                {"id": "d", "title": "Moded", "appearance": "dark", "tokens": {"kx-bg": "#1b1b1a"}}
+            ]}
+        });
+        std::fs::write(plugins.path().join("org.example.modes.json"), serde_json::to_string(&manifest).unwrap()).unwrap();
+    };
+    write(json!([{"id": "calm", "name": "Calm"}, {"id": "tight", "name": "Tight", "light": {"kx-row-h": "22px", "kx-line": "rgb(0 0 0 / 0.12)"}, "dark": {"kx-line": "rgb(255 255 255 / 0.12)"}}]));
+    let mut h = host(plugins.path(), data.path());
+    h.dispatch("plugins.enable", json!({"id": "org.example.modes"})).unwrap();
+    let list = h.dispatch("themes.list", json!({})).unwrap();
+    assert_eq!(list["themes"][0]["modes"].as_array().unwrap().len(), 2);
+    let active = h.dispatch("themes.choose", json!({"theme": "org.example.modes/moded", "mode": "tight"})).unwrap();
+    assert_eq!(active["mode"], "tight");
+    let css = active["css"].as_str().unwrap();
+    assert!(css.contains("--kx-bg: #fbfbf8;") && css.contains("--kx-row-h: 22px;") && css.contains("--kx-line: rgb(255 255 255 / 0.12);"), "{css}");
+    assert!(h.dispatch("themes.choose", json!({"mode": "dense"})).unwrap_err().contains("No mode dense"));
+
+    // The plugin drops the mode: the theme stays, at its default mode.
+    write(json!([{"id": "calm", "name": "Calm"}]));
+    let mut again = host(plugins.path(), data.path());
+    let active = again.dispatch("themes.active", json!({})).unwrap();
+    assert_eq!((active["id"].as_str(), active["mode"].as_str()), (Some("org.example.modes/moded"), Some("calm")));
+    assert!(!active["css"].as_str().unwrap().contains("--kx-row-h: 22px;"));
 }
