@@ -500,8 +500,21 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   cases across 13 files, Electron typecheck; zero-image diff in /tmp/b1m-shots-3.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-- [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
+- [x] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
+  Done in 13a–13g: 121 typed desktop actions over the existing host commands (Rust specs in
+  crates/key-actions files/folders/export/media/biblio/cite/managers, type mirror in
+  renderer/actions-files.ts as additions to LibraryActionContract). Final check: all 88
+  key-actions tests, the whole host binary suite (245 passed), renderer+main Vitest 1,087 cases,
+  workspace typecheck, theme check, Electron build, inventory check (legacy renderer invoke sites
+  705 → 561, typed library calls 212 → 360) and the gate below. Left on legacy, deliberately:
+  a note's pasted image (`store_media_save` with binary bytes; actions take JSON only), Link a
+  folder's chooser (`linked_folder_choose`, main's dialog), EntryTools' workspace entries
+  (LibraryHome passes an optional workspace; item 12's view), main-process engine calls (browser
+  bridge, timers, drops, downloads) that call the same host commands, and main/preload IPC that
+  opens dialogs or other apps (add files, import paths, Zotero plugin install/wake, open in,
+  reveal). Test helper: renderer/test-action-host.ts (one fake host for legacy and typed calls;
+  B1_LEGACY=1 runs the original controls).
 - [x] 13a Connected files, runs and terminals: 11 typed actions (`library.file.text.read/save`,
   `library.file.table.read`, `library.file.run(.plan)`, `library.file.environments`,
   `library.terminal.open/input/resize/poll/close`); ConnectedTextFile, DelimitedTable, RunControl,
