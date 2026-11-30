@@ -7,8 +7,9 @@ export interface UiWindow {
   windowId: number;
   workspaceId: string;
   focused: boolean;
-  groups: { groupId: string; tabIds: string[]; activeTabId: string | null }[];
+  groups: { groupId: string; tabIds: string[]; activeTabId: string | null; size?: number }[];
   tabs: { tabId: string; groupId: string; title: string; pinned?: boolean; views: UiView[] }[];
+  activeGroupId?: string;
   activeTabId: string | null;
   activeViewId: string | null;
 }
@@ -37,6 +38,9 @@ export interface UiActionParams {
   "ui.tab.splitRight": { windowId: number; tabId: string };
   "ui.tab.reorder": { windowId: number; tabId: string; index: number };
   "ui.tab.pin": { windowId: number; tabId: string; pinned: boolean };
+  "ui.group.focus": { windowId: number; groupId: string; keyboard?: boolean };
+  "ui.group.resize": { windowId: number; groupIds: string[]; sizes: number[]; done: boolean };
+  "ui.group.equalize": { windowId: number };
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
@@ -65,7 +69,7 @@ const inputIds: Schema = { ...ids, maxItems: 10_000 };
 const array = (items: Schema): Schema => ({ type: "array", items });
 const literal = (...values: string[]): Schema => ({ type: "string", enum: values });
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
-const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId })), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeTabId: nullableId, activeViewId: nullableId });
+const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 export const rendererUiContextSchema = object({
   focus: object({ viewId: nullableId, role: { anyOf: [text, { type: "null" }] }, label: { anyOf: [text, { type: "null" }] } }),
   views: array(object({ viewId: id, workspaceId: id, visible: { enum: [true, false] }, selection: { anyOf: [object({ kind: id, ids, range: object({ from: { type: "integer", minimum: 0 }, to: { type: "integer", minimum: 0 }, text }) }, ["kind", "ids"]), { type: "null" }] }, capabilities: array(literal("selection", "reveal")) })),
@@ -85,6 +89,9 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.tab.splitRight": { title: "Split right", description: "Uses the existing Split Right control for the named tab. A group's only tab stays and a Home launcher opens to its right; with multiple tabs the named tab moves. The six-group limit is retained.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.reorder": { title: "Reorder a tab", description: "Reorders the named tab within its own group, retaining pinned boundaries and the existing active tab.", params: object({ windowId, tabId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }), result: windowState, target: "main" },
   "ui.tab.pin": { title: "Set tab pin", description: "Pins or unpins the named tab through the existing shell persistence path. Pin state is explicit; no toggle or focus fallback.", params: object({ windowId, tabId: id, pinned: { enum: [true, false] } }), result: windowState, target: "main" },
+  "ui.group.focus": { title: "Focus an editor group", description: "Focuses an explicitly named group through the existing shell layout. keyboard true also transfers native content focus; false or omitted retains the mouse path.", params: object({ windowId, groupId: id, keyboard: { enum: [true, false] } }, ["windowId", "groupId"]), result: windowState, target: "main" },
+  "ui.group.resize": { title: "Resize editor groups", description: "Sets shares for the complete, ordered groupIds of the named window. Stale order is refused. Existing normalization retains nonpositive shares; done false places views without final persistence, done true also publishes and saves tabs.", params: object({ windowId, groupIds: { ...ids, maxItems: 6 }, sizes: { type: "array", items: { type: "number" }, maxItems: 6 }, done: { enum: [true, false] } }), result: windowState, target: "main" },
+  "ui.group.equalize": { title: "Equalize editor groups", description: "Gives every group of the named window an equal share through the existing shell layout and persistence path.", params: object({ windowId }), result: windowState, target: "main" },
   "ui.pane.focus": { title: "Focus a pane", description: "Activates and focuses the named tab view or docked panel within the named window.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
   "ui.selection.set": { title: "Select rows", description: "Replaces the named view's row selection with explicit ids (empty clears it). Unloaded/filtered ids and hidden views are refused. Initially supported by library source lists; ui.context reports each mounted adapter.", params: object({ windowId, viewId: id, ids: inputIds }), result: object({ kind: id, ids }), target: "renderer" },
   "ui.reveal": { title: "Reveal an anchor", description: "Reveals an explicit anchor in the named pane: PDF pages are zero-based and queue through the existing reader-focus path; note text or heading anchors return whether they were found. Does not open a different pane.", params: object({ windowId, viewId: id, anchor: { oneOf: [

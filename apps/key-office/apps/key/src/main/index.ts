@@ -50,6 +50,7 @@ import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
 import { RendererActionRouter, registerRendererActionReplies, rendererActionTarget } from "./actions-routing";
 import { UiActions, type UiWindowHost } from "./actions-ui";
+import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
@@ -115,7 +116,6 @@ import {
   newTabGroup,
   normalizeTabs,
   replaceWorkspaceView,
-  setGroupSizes,
   shownTabs,
   singleWorkspaceTab,
   splitWorkspaceTab,
@@ -615,6 +615,9 @@ function uiHost(w: ShellWindow): UiWindowHost {
     splitRight: tabId => splitRight(w, tabId),
     reorder: (tabId, index) => shellTabLayout.reorder(w, tabId, index),
     pin: (tabId, pinned) => pinTab(w, tabId, pinned),
+    groupFocus: (groupId, keyboard) => shellGroupLayout.focus(w, groupId, keyboard),
+    groupResize: (sizes, done) => shellGroupLayout.resize(w, sizes, done),
+    groupEqualize: () => shellGroupLayout.equalize(w),
     focus: viewId => { focus(viewId); focusShown(w); },
     revealPdf: (viewId, anchor) => {
       const view = views.get(viewId);
@@ -697,6 +700,7 @@ function home(w: ShellWindow = focusedShell(), groupId?: string) {
 }
 /** Split Right: the tab moves into a new group to the right of its own. A group's only tab
  * stays, and the new group opens on a Home launcher instead (what it opens takes its place). */
+const shellGroupLayout = groupLayoutActions<ShellWindow>({ layout, place: placeViews, changed: tabsChanged, focusShown });
 const shellTabLayout = tabLayoutActions<ShellWindow>({
   layout, focusShown, changed: tabsChanged, home,
   launcher: () => { const record = homeView(); record.launcher = true; return record.id; },
@@ -5165,18 +5169,14 @@ else
             splitRight(w, typeof p.tabId === "string" ? p.tabId : undefined);
             return snapshot(w);
           case "focus-group":
-            w.state = focusGroup(w.state, String(p.groupId));
-            layout(w);
-            if (p.keyboard) focusShown(w);
+            shellGroupLayout.focus(w, String(p.groupId), Boolean(p.keyboard));
             return snapshot(w);
           case "resize-groups":
-            w.state = setGroupSizes(w.state, Array.isArray(p.sizes) ? p.sizes.map(Number) : []);
-            placeViews(w);
-            if (p.done) tabsChanged(w);
+            shellGroupLayout.resize(w, Array.isArray(p.sizes) ? p.sizes.map(Number) : [], Boolean(p.done));
             return;
           case "equalize-groups":
-            w.state = equalizeGroups(w.state);
-            break;
+            shellGroupLayout.equalize(w);
+            return snapshot(w);
           // A reader's panel: resized, popped out into a tab of its own, or closed.
           case "panel-resize": {
             const pdf = views.get(tabViewId(String(p.viewId)));

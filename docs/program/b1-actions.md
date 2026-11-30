@@ -471,9 +471,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   lone-tab launcher and drag distinctions, six-group replacement/cap, explicit ownership,
   malformed inputs; main/shared/UI integration suites, full typecheck and Electron build.
   Passed: 43 focused cases across six files, full workspace typecheck and Electron bundle.
-- [ ] 12ap Add typed main group focus/resize/equalize actions and discoverable layout.
+- [x] 12ap Add typed main group focus/resize/equalize actions and discoverable layout.
   Test: actions-group-layout explicit group sets, stale-order rejection, normalization,
   preview/final persistence ordering, keyboard focus, same legacy effects; typecheck/build.
+  Passed: all 48 focused cases across seven files, full workspace typecheck and bundle.
 - [ ] 12aq Add typed pane history through the existing DOM/web navigation paths.
   Test: actions-pane-history dirty/no-entry guards, exact back/forward entries, elsewhere
   ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.

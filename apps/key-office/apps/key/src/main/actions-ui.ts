@@ -12,6 +12,9 @@ export interface UiWindowHost {
   splitRight(tabId: string): void;
   reorder(tabId: string, index: number): void;
   pin(tabId: string, pinned: boolean): void;
+  groupFocus(groupId: string, keyboard?: boolean): void;
+  groupResize(sizes: number[], done: boolean): void;
+  groupEqualize(): void;
   focus(viewId: string): void;
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
 }
@@ -69,6 +72,18 @@ export class UiActions {
         else window.pin(input.tabId, (p as UiActionParams["ui.tab.pin"]).pinned);
         return window.snapshot();
       }
+      case "ui.group.focus": {
+        const input = p as UiActionParams["ui.group.focus"];
+        if (!state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
+        window.groupFocus(input.groupId, input.keyboard); return window.snapshot();
+      }
+      case "ui.group.resize": {
+        const input = p as UiActionParams["ui.group.resize"];
+        if (input.groupIds.length !== state.groups.length || input.sizes.length !== state.groups.length || state.groups.some((group, index) => group.groupId !== input.groupIds[index])) return unavailable(name, "The window's group order changed; read ui.context before resizing");
+        window.groupResize(input.sizes, input.done); return window.snapshot();
+      }
+      case "ui.group.equalize":
+        window.groupEqualize(); return window.snapshot();
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;
         const tab = state.tabs.find(tab => tab.views.some(view => view.viewId === viewId));
