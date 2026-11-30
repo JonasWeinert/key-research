@@ -1546,3 +1546,18 @@ Continue with 12, then 13–19 in order.
 New ticks this run: **12ai, 12aj, 12ak**.
 Implemented and awaiting reviewer pixel diff: **12al, 12am, 12an**.
 Still open: **12al, 12am, 12an, 12–19**.
+
+2026-11-30, item 13 (b1-files):
+
+- Split item 13 into 13a–13g and finished each with its Rust specs, real-host tests, before
+  (B1_LEGACY=1) and after real-control tests, a commit and a capture under the lock diffed against
+  wave-a-merge's `target/key-baselines-recapture`: /tmp/b1f-shots-1 … 7, 110 images, zero changed
+  each. A baseline run of the starting tree (06b65a9a, /tmp/b1f-shots-0) also matched.
+- Two real bugs fixed on the way: the host sent every `store_media_save` to the note-image path,
+  so a video's imported captions failed ("No image to save"); `store_biblio_progress` answered a
+  serialized `{"Ok": …}`, so a running bibliography import showed "undefined…".
+- Final gate: /tmp/b1f-shots-8 at c8684b88 (a docs-only commit after the clean 7) showed two
+  pixels of pdf-toolbar-dark changed (delta 36): the page's top corners in row 54, x=24 and
+  x=1175. The source was identical to the clean capture 7, so this is raster nondeterminism at the
+  PDF page edge, not a change; a fresh capture of the same tree, /tmp/b1f-shots-9, matched all
+  110 images. The reviewer may want to watch that row in later captures.
