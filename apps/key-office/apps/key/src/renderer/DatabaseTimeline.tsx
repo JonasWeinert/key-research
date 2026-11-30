@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindowRow } from "./database-client";
-import { dayNumber } from "./database-calendar-model";
-import { displayCell } from "./database-cell-model";
+import { dayNumber, localDayNumber } from "./database-calendar-model";
+import { dateParts, displayCell } from "./database-cell-model";
 import { timelineBar, timelineDateOps, timelineTicks, timelineViewSpec, type TimelineZoom } from "./database-timeline-model";
 import type { Invoke } from "./library-api";
 
@@ -21,7 +21,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
   const [result, setResult] = useState<{ rows: DatabaseWindowRow[]; total: number; refs: import("./database-client").ResolvedDatabaseRef[] }>({ rows: [], total: 0, refs: [] });
   const [offset, setOffset] = useState(0), [generation, setGeneration] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  const gesture = useRef<{ row: DatabaseWindowRow; action: "move" | "start" | "end"; source: string } | null>(null);
+  const gesture = useRef<{ row: DatabaseWindowRow; action: "move" | "start" | "end"; source: string; pointerDay: number } | null>(null);
   const width = widths[zoom], first = Math.max(0, Math.floor(viewport.left / width)), last = Math.min(DAYS - 1, Math.ceil((viewport.left + viewport.width) / width));
   const range = { start: dateString(axisStart + first), end: dateString(axisStart + last) };
   const specKey = JSON.stringify(spec);
@@ -51,8 +51,22 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
   const title = columns.find(column => column.id === client.schema?.titleColumn)!;
   const propertyColumns = properties.flatMap(id => { const column = columns.find(item => item.id === id); return column ? [column] : []; });
   const dateAt = (clientX: number) => { const element = scroll.current!; const rect = element.getBoundingClientRect(); const day = Math.max(0, Math.min(DAYS - 1, Math.floor((clientX - rect.left + element.scrollLeft) / width))); return dateString(axisStart + day); };
-  const begin = (event: React.PointerEvent, row: DatabaseWindowRow, action: "move" | "start" | "end") => { event.preventDefault(); event.stopPropagation(); gesture.current = { row, action, source: dateAt(event.clientX) }; scroll.current?.setPointerCapture?.(event.pointerId); };
-  const finish = (event: React.PointerEvent) => { const current = gesture.current; gesture.current = null; if (!current) return; const ops = timelineDateOps(current.row.id, startColumn, endColumn, current.row.cells[startColumn], endColumn ? current.row.cells[endColumn] : undefined, current.action, dateAt(event.clientX), current.source); if (ops.length) void client.apply(ops).then(() => setGeneration(n => n + 1)).catch(onError); };
+  const begin = (event: React.PointerEvent, row: DatabaseWindowRow, action: "move" | "start" | "end") => {
+    event.preventDefault(); event.stopPropagation();
+    const pointerDay = dayNumber(dateAt(event.clientX))!;
+    const start = dateParts(row.cells[startColumn]), end = endColumn ? dateParts(row.cells[endColumn]) : start;
+    const first = localDayNumber(start.start), last = localDayNumber(endColumn ? end.start || start.start : start.end || start.start);
+    const source = first === undefined || last === undefined ? dateString(pointerDay) : dateString(Math.max(first, Math.min(last, pointerDay)));
+    gesture.current = { row, action, source, pointerDay };
+    scroll.current?.setPointerCapture?.(event.pointerId);
+  };
+  const finish = (event: React.PointerEvent) => {
+    const current = gesture.current; gesture.current = null; if (!current) return;
+    const released = dayNumber(dateAt(event.clientX))!;
+    const destination = current.action === "move" ? dateString(dayNumber(current.source)! + released - current.pointerDay) : dateString(released);
+    const ops = timelineDateOps(current.row.id, startColumn, endColumn, current.row.cells[startColumn], endColumn ? current.row.cells[endColumn] : undefined, current.action, destination, current.source);
+    if (ops.length) void client.apply(ops).then(() => setGeneration(n => n + 1)).catch(onError);
+  };
   return <section className="key-db-timeline" aria-label="Timeline">
     <header className="key-db-timeline-toolbar"><button type="button" aria-label="Earlier dates" onClick={() => setAxisStart(n => n - 180)}>‹</button><button type="button" aria-label="Later dates" onClick={() => setAxisStart(n => n + 180)}>›</button><label>Zoom <select aria-label="Timeline zoom" value={zoom} onChange={event => onZoom(event.target.value as TimelineZoom)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="quarter">Quarter</option></select></label></header>
     <div className="key-db-timeline-body"><div className="key-db-timeline-titles"><div className="key-db-timeline-title-head">Title</div>{result.rows.map(row => <div className="key-db-timeline-title" key={row.id} style={{ height: ROW, paddingLeft: 8 + row.depth * 16 }}>{spec.nested && row.childCount > 0 && <button type="button" aria-label={`${(spec.collapsedRows ?? []).includes(row.id) ? "Expand" : "Collapse"} sub-items`} onClick={() => onCollapse(row)}>{(spec.collapsedRows ?? []).includes(row.id) ? "›" : "⌄"}</button>}<button type="button" onClick={() => onOpen(row)}><strong>{displayCell(title, row, result.refs) || "Untitled"}</strong>{propertyColumns.map(column => <span key={column.id}> {displayCell(column, row, result.refs)}</span>)}</button></div>)}</div>

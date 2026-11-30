@@ -22,6 +22,9 @@ it("requests the visible time range and saves bar and zoom edits", async () => {
   const bar = host.querySelector<HTMLElement>(".key-db-timeline-bar")!; expect(bar).not.toBeNull();
   const scroll = host.querySelector<HTMLElement>(".key-db-timeline-scroll")!;
   const pointer = (target: Element, type: string, x: number) => { const event = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperties(event, { clientX: { value: x }, pointerId: { value: 1 } }); target.dispatchEvent(event); };
+  const beforeMove = calls.filter(call => call.command === "store_database_apply").length;
+  await act(async () => { pointer(bar, "pointerdown", 36); pointer(scroll, "pointerup", 36); await flush(); });
+  expect(calls.filter(call => call.command === "store_database_apply")).toHaveLength(beforeMove);
   await act(async () => { pointer(bar, "pointerdown", 16); pointer(scroll, "pointerup", 48); await flush(); });
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; columnId?: string }[]).some(op => op.type === "setCell" && op.columnId === "date"))).toBe(true);
   const handle = host.querySelector<HTMLElement>('[aria-label^="Resize end of "]')!;
