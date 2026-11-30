@@ -1,5 +1,5 @@
 import { kernel } from "./kernel/client";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, type ActionHosts } from "./actions";
 import { uiActionSpecs } from "../shared/actions-ui";
@@ -101,7 +101,11 @@ describe("main action catalogue", () => {
     // Every alias resolves to a listed action of its owner (the UI's from its specs).
     const ui = new Set(uiActionSpecs().map(spec => spec.name));
     const main: ActionCatalogue = JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
-    const owned = new Set([...desktop().actions, ...main.actions].map(spec => spec.name));
+    // Plugin packages' actions are listed by the hosts that link them, from their manifests.
+    const plugins = new URL("../../../../../../plugins/", import.meta.url);
+    const packaged = readdirSync(plugins).filter(dir => dir.startsWith("org.key.") && existsSync(new URL(`${dir}/manifest.json`, plugins)))
+      .flatMap(dir => (JSON.parse(readFileSync(new URL(`${dir}/manifest.json`, plugins), "utf8")).contributes?.actions ?? []) as { name: string }[]);
+    const owned = new Set([...desktop().actions, ...main.actions, ...packaged].map(spec => spec.name));
     for (const [old, current] of Object.entries(ACTION_ALIASES)) {
       expect(resolveActionAlias(old), old).toBe(current);
       expect(current in ACTION_ALIASES, `${current} is itself an alias`).toBe(false);
