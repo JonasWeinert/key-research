@@ -13,11 +13,11 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop), inset 0 0 0 0.5px var(--kx-line-strong);
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   overflow: hidden;
   will-change: transform, opacity;
 }
@@ -29,9 +29,9 @@
 .kx-look-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 34px;
-  padding: 6px 10px 0;
+  padding: 6px 12px 0;
 }
 .kx-look-close {
   display: grid;
@@ -54,12 +54,12 @@
   gap: 8px;
   margin-left: auto;
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .kx-look-steps {
   display: inline-flex;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
 }
 .kx-look-steps button {
@@ -84,7 +84,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 6px 24px 18px;
+  padding: 6px 24px 16px;
 }
 .kx-look-content {
   animation: kx-look-swap 140ms var(--kx-ease);
@@ -99,13 +99,13 @@
   align-items: center;
   gap: 6px;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
 }
 .kx-look-action:hover:not(:disabled) {
@@ -136,24 +136,24 @@
 .kx-look-action kbd,
 .kx-look-keys kbd {
   font: inherit;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   opacity: 0.7;
 }
 .kx-look-keys {
   display: flex;
   justify-content: center;
   gap: 16px;
-  padding: 7px 12px 8px;
+  padding: 8px 12px 8px;
   border-top: 0.5px solid var(--kx-line);
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-look-keys kbd {
   display: inline-block;
   min-width: 14px;
   margin-right: 2px;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill);
   color: var(--kx-text-2);
   text-align: center;

@@ -4,10 +4,10 @@
   gap: 2px;
   margin-top: 8px;
   padding: 6px 8px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-full-texts-head {
   display: flex;
@@ -20,7 +20,7 @@
 .kx-full-text {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-height: 26px;
   padding: 0 2px;
   color: var(--kx-text);
@@ -38,17 +38,17 @@
 }
 .kx-full-text-badge {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-full-text-action {
   height: 22px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-accent);
   font: inherit;
@@ -62,12 +62,12 @@
   align-items: center;
   gap: 8px;
   margin: 8px 0 0;
-  padding: 7px 8px 7px 12px;
+  padding: 8px 8px 8px 12px;
   border: 0.5px solid var(--kx-line);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.35;
 }
 .kx-kept-page > svg {
@@ -88,14 +88,14 @@
 .kx-review-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-review-link:hover {
   color: var(--kx-text);
@@ -111,11 +111,11 @@
   align-items: center;
   gap: 8px;
   margin: 6px 0;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-review-maybe > span {
   flex: 1 1 auto;
@@ -131,5 +131,5 @@
 .kx-review-links-status {
   margin: 4px 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }

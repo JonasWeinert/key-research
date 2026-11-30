@@ -9,7 +9,7 @@
   padding: 0 8px;
   border-bottom: 0.5px solid var(--kx-line);
   background: var(--kx-bg);
-  font: 12px/1 var(--kx-font, -apple-system, system-ui, sans-serif);
+  font: var(--kx-font-size-small)/1 var(--kx-font, -apple-system, system-ui, sans-serif);
   color: var(--kx-text-2);
   overflow: hidden;
   user-select: none;
@@ -23,7 +23,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -38,7 +38,7 @@
 .key-web-site {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   margin-left: 6px;
   color: var(--kx-text-2);
@@ -66,11 +66,11 @@
 .key-web-actions > button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   font: inherit;
@@ -108,7 +108,7 @@
   height: 22px;
   min-width: 0;
   padding: 0 2px 0 8px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
   white-space: nowrap;
@@ -120,7 +120,7 @@
 }
 .key-web-proxy > svg {
   flex: none;
-  margin-right: 3px;
+  margin-right: 4px;
   color: var(--kx-text-3);
 }
 .key-web-proxy[data-offer] > svg {
@@ -136,7 +136,7 @@
   height: 18px;
   padding: 0 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: transparent;
   color: var(--kx-accent);
   font: inherit;
@@ -178,7 +178,7 @@
   top: 0;
   bottom: 0;
   width: 30%;
-  border-radius: 1px;
+  border-radius: var(--kx-radius-hair);
   background: var(--kx-accent);
   opacity: 0.7;
   animation: key-web-sweep 1.1s var(--kx-ease, ease-in-out) infinite;

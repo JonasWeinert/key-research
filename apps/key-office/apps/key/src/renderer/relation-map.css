@@ -5,10 +5,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   box-shadow: inset 0 0 0 0.5px var(--kx-line);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   color: var(--kx-text-2);
 }
 .kx-map [data-kind="topic"],
@@ -46,8 +46,8 @@
   flex-wrap: wrap;
   row-gap: 4px;
   align-items: flex-start;
-  gap: 6px 10px;
-  padding: 8px 10px 0;
+  gap: 6px 12px;
+  padding: 8px 12px 0;
 }
 .kx-map-legend {
   display: flex;
@@ -59,14 +59,14 @@
 .kx-map-kind {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
   padding: 0 8px 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-map-kind:hover:not(:disabled) {
   background: var(--kx-fill);
@@ -77,7 +77,7 @@
 }
 .kx-map-kind small {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .kx-map-kind[aria-pressed="true"] {
@@ -107,8 +107,8 @@
 .kx-map-legend[data-compact] .kx-map-kind {
   gap: 4px;
   height: 20px;
-  padding: 0 6px 0 5px;
-  font-size: 11.5px;
+  padding: 0 6px 0 4px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-map-foot {
   padding: 0 8px 2px;
@@ -124,10 +124,10 @@
   height: 22px;
   padding: 0 8px 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-map-back:hover {
   background: var(--kx-fill-2);
@@ -151,7 +151,7 @@
 .kx-map-caps {
   display: inline-flex;
   padding: 1px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
 }
 .kx-map-caps button {
@@ -159,10 +159,10 @@
   height: 20px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
-  font: 11.5px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
   font-variant-numeric: tabular-nums;
 }
 .kx-map-caps button[aria-checked="true"] {
@@ -208,10 +208,10 @@
 .kx-map-caption {
   min-height: 16px;
   margin: 0;
-  padding: 0 12px 9px;
+  padding: 0 12px 8px;
   overflow: hidden;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -277,7 +277,7 @@
 }
 .kx-map-label {
   fill: var(--kx-text-2);
-  font: 11.5px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
   opacity: 0;
   transition: opacity 160ms ease;
   pointer-events: none;
@@ -319,7 +319,7 @@
 }
 .kx-map-center-label {
   fill: var(--kx-text);
-  font: 600 12.5px var(--kx-font);
+  font: 600 var(--kx-font-size-small) var(--kx-font);
   paint-order: stroke;
   stroke: var(--kx-bg-sunken);
   stroke-width: 4px;

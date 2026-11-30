@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 6px 10px;
+  padding: 6px 8px 6px 12px;
   border-bottom: 0.5px solid var(--kx-line);
   color: var(--kx-text-3);
 }
@@ -26,10 +26,10 @@
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   outline: none;
 }
 .kx-rv-browser-address input:focus {
@@ -45,12 +45,12 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px 8px 12px;
+  gap: 8px;
+  padding: 8px 12px 8px 12px;
   border-bottom: 0.5px solid var(--kx-line);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-rv-browser-question > svg {
   flex: none;
@@ -73,10 +73,10 @@
   height: 22px;
   padding: 0 8px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font: 500 11px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   white-space: nowrap;
 }
 .kx-rv-library-chip:hover {

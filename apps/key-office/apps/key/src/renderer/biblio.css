@@ -22,16 +22,16 @@
 .kx-bib-source {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .kx-bib-drop {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 26px 16px;
+  padding: 24px 16px;
   border: 1.5px dashed var(--kx-line-strong);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   color: var(--kx-text-2);
   font: inherit;
@@ -53,7 +53,7 @@
   width: 36px;
   height: 36px;
   margin-bottom: 4px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
 }
@@ -62,17 +62,17 @@
   flex-direction: column;
   gap: 6px;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-bib-paste textarea {
   min-height: 120px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 1px var(--kx-line);
   color: var(--kx-text);
-  font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.45 ui-monospace, "SF Mono", Menlo, monospace;
   resize: vertical;
 }
 .kx-bib-paste textarea:focus {
@@ -94,7 +94,7 @@
 .kx-bib-preview-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
 }
@@ -117,14 +117,14 @@
 .kx-bib-facts > * {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
+  gap: 4px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-bib-facts > [data-tone="warning"] {
   color: var(--kx-amber);
@@ -137,18 +137,18 @@
   flex: none;
   max-height: 380px;
   overflow: auto;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
 .kx-bib-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px 44px 120px;
-  gap: 10px;
+  gap: 8px;
   align-items: baseline;
   padding: 6px 12px;
   border-bottom: 1px solid var(--kx-line);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-bib-row > span {
   min-width: 0;
@@ -162,7 +162,7 @@
   z-index: 1;
   background: var(--kx-bg);
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-bib-title {
@@ -178,7 +178,7 @@
 .kx-bib-title small {
   overflow: hidden;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   text-overflow: ellipsis;
 }
 .kx-bib-title em {
@@ -190,17 +190,17 @@
 }
 .kx-bib-key {
   color: var(--kx-text-2);
-  font: 11px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
 }
 .kx-bib-more {
   margin: 0;
   padding: 8px 12px;
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-bib-fields summary {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   cursor: default;
 }
 .kx-bib-fields > div {
@@ -210,11 +210,11 @@
   margin-top: 8px;
 }
 .kx-bib-chip {
-  padding: 2px 7px;
-  border-radius: 5px;
+  padding: 2px 8px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-bib-chip[data-kept] {
   background: var(--kx-accent-soft);
@@ -237,7 +237,7 @@
 .kx-bib-field > span,
 .kx-bib-label {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-bib-field select,
@@ -245,7 +245,7 @@
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 1px var(--kx-line);
   color: var(--kx-text);
@@ -257,7 +257,7 @@
   max-height: 150px;
   overflow: auto;
   padding: 4px 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 1px var(--kx-line);
 }
@@ -265,9 +265,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   color: var(--kx-text);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-bib-collections > label > span {
   overflow: hidden;
@@ -275,16 +275,16 @@
   white-space: nowrap;
 }
 .kx-bib-collections > small {
-  padding: 4px 10px;
+  padding: 4px 12px;
   color: var(--kx-text-3);
 }
 .kx-bib-check,
 .kx-bib-radio {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: 8px;
   color: var(--kx-text);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-bib-check input,
 .kx-bib-radio input {
@@ -300,7 +300,7 @@
 .kx-bib-check small,
 .kx-bib-radio small {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.35;
 }
 .kx-bib-check[data-disabled] {
@@ -310,11 +310,11 @@
   max-height: 140px;
   overflow: auto;
   margin: 0;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   list-style: none;
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-bib-warnings li {
   padding: 2px 0;
@@ -328,7 +328,7 @@
 }
 .kx-bib-count {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Running and done. */
@@ -351,7 +351,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-bib-summary ul {
   margin: 0;
@@ -362,7 +362,7 @@
 .kx-bib-summary h3 {
   margin: 6px 0 0;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-bib-summary .kx-bib-warnings {
@@ -387,11 +387,11 @@
 .kx-bib-export-grid {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
-  gap: 14px 16px;
+  gap: 12px 16px;
   align-items: start;
 }
 .kx-bib-export-grid > .kx-bib-label {
-  padding-top: 5px;
+  padding-top: 4px;
   text-align: right;
 }
 .kx-bib-export-grid .kx-bib-select {
@@ -405,14 +405,14 @@
 }
 .kx-bib-formats button {
   height: 26px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 1px var(--kx-line);
   color: var(--kx-text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-bib-formats button[aria-checked="true"] {
   background: var(--kx-accent-soft);
@@ -424,7 +424,7 @@
 .kx-bib-includes {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 .kx-bib-includes {
   display: grid;
@@ -434,9 +434,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   color: var(--kx-green);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Citation key in a source's details. */
@@ -452,10 +452,10 @@
   height: 22px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
-  font: 12px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small) ui-monospace, "SF Mono", Menlo, monospace;
 }
 .kx-citekey input:hover {
   box-shadow: inset 0 0 0 1px var(--kx-line);
@@ -472,7 +472,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-3);
 }
@@ -485,14 +485,14 @@
 }
 .kx-citekey-error {
   color: var(--kx-red);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-settings-glyph[data-section="export"] {
   --glyph: var(--kx-indigo);
 }
 input.kx-settings-select.kx-citekey-pattern {
   width: 240px;
-  font: 12px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small) ui-monospace, "SF Mono", Menlo, monospace;
 }
 .kx-citekey-examples {
   display: flex;
@@ -506,17 +506,17 @@ input.kx-settings-select.kx-citekey-pattern {
 }
 .kx-citekey-examples code {
   color: var(--kx-text);
-  font: 11px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
 }
 .kx-settings-tag {
   margin-left: 6px;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-cell-mono {
-  font: 11.5px ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
 }

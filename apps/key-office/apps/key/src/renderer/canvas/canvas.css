@@ -22,7 +22,7 @@
   inset: 6px;
   z-index: 5;
   border: 2px dashed var(--kx-accent);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent-soft);
   opacity: 0.5;
   pointer-events: none;
@@ -81,7 +81,7 @@
   position: absolute;
   z-index: 1;
   box-sizing: border-box;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
 }
 .kx-canvas[data-tool="select"] .kx-canvas-node {
   cursor: move;
@@ -91,7 +91,7 @@
   position: absolute;
   inset: -3px;
   border: calc(1.5px / var(--cv-zoom)) solid var(--cv-selection);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   content: "";
   pointer-events: none;
 }
@@ -106,7 +106,7 @@
   width: calc(10px / var(--cv-zoom));
   height: calc(10px / var(--cv-zoom));
   border: calc(1.5px / var(--cv-zoom)) solid var(--cv-selection);
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   background: var(--cv-handle);
   cursor: nwse-resize;
 }
@@ -120,9 +120,9 @@
   height: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--kx-line);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-card);
   color: var(--kx-text);
@@ -144,7 +144,7 @@
 .kx-canvas-card-kind {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   overflow: hidden;
   color: var(--kx-text-3);
   font-size: 11px;
@@ -188,15 +188,15 @@
   width: 100%;
   object-fit: contain;
   object-position: center top;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
 }
 /* The rendered note, page or abstract: fades out at the bottom; a selected card scrolls. */
 .kx-canvas-card-body {
   flex: 1 1 0;
   min-height: 0;
-  margin: 2px -12px -10px;
-  padding: 0 12px 10px;
+  margin: 2px -12px -8px;
+  padding: 0 12px 8px;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
   mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
@@ -263,16 +263,16 @@ textarea.kx-canvas-text[data-centered] {
   border-radius: 50%;
 }
 .kx-canvas-draft[data-shape="rect"] {
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
 }
 .kx-canvas-edge-label,
 .kx-canvas-edge-input {
   position: absolute;
   z-index: 2;
   transform: translate(-50%, -50%);
-  padding: 2px 7px;
+  padding: 2px 8px;
   border: 1px solid var(--kx-line);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   color: var(--kx-text-2);
   font: 12px var(--kx-font);
@@ -301,7 +301,7 @@ textarea.kx-canvas-text[data-centered] {
   max-width: calc(100% - 24px);
   padding: 4px 6px 4px 12px;
   border: 1px solid var(--kx-line);
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-sm);
   color: var(--kx-text-3);
@@ -324,7 +324,7 @@ textarea.kx-canvas-text[data-centered] {
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--kx-line);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
 }
@@ -343,7 +343,7 @@ textarea.kx-canvas-text[data-centered] {
   height: 30px;
   padding: 0 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: transparent;
   color: var(--kx-text-2);
   font: 12px var(--kx-font);
@@ -395,14 +395,14 @@ textarea.kx-canvas-text[data-centered] {
   transform: translateX(-50%);
   overflow: hidden;
   border: 1px solid var(--kx-line);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
 }
 .kx-canvas-add input {
   width: 100%;
   box-sizing: border-box;
-  padding: 11px 14px;
+  padding: 12px 16px;
   border: 0;
   border-bottom: 1px solid var(--kx-line);
   background: transparent;
@@ -420,11 +420,11 @@ textarea.kx-canvas-text[data-centered] {
 .kx-canvas-add li button {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
@@ -458,7 +458,7 @@ textarea.kx-canvas-text[data-centered] {
   text-overflow: ellipsis;
 }
 .kx-canvas-add-empty {
-  padding: 10px;
+  padding: 12px;
 }
 .kx-canvas-empty {
   position: absolute;
@@ -486,7 +486,7 @@ textarea.kx-canvas-text[data-centered] {
   position: absolute;
   inset: 0 0 auto 0;
   height: auto;
-  padding: 10px 14px;
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 600;
   color: var(--kx-text-2);
@@ -499,7 +499,7 @@ textarea.kx-canvas-text[data-centered] {
   margin-left: auto;
   width: 20px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   color: var(--kx-text-3);
   opacity: 0;
   cursor: grab;
@@ -542,7 +542,7 @@ textarea.kx-canvas-text[data-centered] {
   position: absolute;
   right: 12px;
   bottom: 52px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   cursor: pointer;

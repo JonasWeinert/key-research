@@ -10,11 +10,11 @@
   height: 18px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   cursor: default;
 }
 .kx-engine-button:hover,
@@ -51,7 +51,7 @@
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-engine-row[data-dragging] {
   opacity: 0.5;
@@ -70,7 +70,7 @@
 .kx-engine-grip:focus-visible {
   outline: 2px solid var(--kx-accent);
   outline-offset: 1px;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
 }
 .kx-engine-text {
   display: flex;
@@ -80,7 +80,7 @@
 }
 .kx-engine-text > small {
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-engine-rank {
   color: var(--kx-text-3);
@@ -90,14 +90,14 @@
 .kx-engine-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 4px;
 }
 .kx-engine-filter {
-  padding: 0 5px;
-  border-radius: 4px;
+  padding: 0 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 15px;
 }
 .kx-engine-filter[data-on="false"] {
@@ -120,7 +120,7 @@
   padding: 0;
   color: var(--kx-accent);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   cursor: default;
 }
 .kx-engine-link:hover {

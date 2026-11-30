@@ -7,19 +7,19 @@
   max-height: 380px;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   border: 0.5px solid var(--kx-line);
   overflow: hidden;
   animation: kx-pop 140ms var(--kx-ease);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-hover-body {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  padding: 0 12px 10px;
+  padding: 0 12px 8px;
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
   mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent);
 }
@@ -27,19 +27,19 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px 8px;
+  padding: 8px 12px 8px;
 }
 .kx-item-kind {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-item-title {
   color: var(--kx-text);
-  font-size: 13.5px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
   line-height: 1.3;
   display: -webkit-box;
@@ -49,16 +49,16 @@
 }
 .kx-item-subtitle {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-item-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-top: 0.5px solid var(--kx-line);
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-item-keys {
   margin-left: auto;
@@ -81,15 +81,15 @@
   max-width: 100%;
   max-height: 220px;
   margin: 0 auto;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   box-shadow: var(--kx-shadow-sm);
 }
 .kx-item-note .ne-root {
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-item-quote {
   margin: 4px 0;
-  padding: 2px 0 2px 10px;
+  padding: 2px 0 2px 12px;
   border-left: 3px solid var(--kx-quote-color);
 }
 .kx-item-quote blockquote {
@@ -106,7 +106,7 @@
   display: block;
   width: 100%;
   height: 160px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
 }
 .kx-item-minimap rect {
@@ -125,7 +125,7 @@
   z-index: 70;
   min-width: 220px;
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   border: 0.5px solid var(--kx-line);
@@ -143,13 +143,13 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   text-align: left;
 }
 .kx-item-menu button[data-active],
@@ -165,7 +165,7 @@
   color: inherit;
   opacity: 0.6;
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 
 /* Quick look */
@@ -175,14 +175,14 @@
   box-sizing: border-box;
   width: 100%;
   max-height: 80vh;
-  padding: 18px 18px 14px;
+  padding: 16px 20px 12px;
 }
 .kx-quick-look .kx-item-head {
   padding: 4px 4px 12px;
   border-bottom: 0.5px solid var(--kx-line);
 }
 .kx-quick-look .kx-item-title {
-  font-size: 18px;
+  font-size: var(--kx-font-size-title2);
   -webkit-line-clamp: 2;
 }
 .kx-quick-look-actions {
@@ -194,13 +194,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-quick-look-actions .kx-primary {
   border-color: transparent;
@@ -216,13 +216,13 @@
 }
 .kx-quick-look-body .kx-item-summary {
   -webkit-line-clamp: unset;
-  font-size: 13.5px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-quick-look-body .kx-item-minimap {
   height: 50vh;
 }
 .kx-quick-look-body .kx-item-quote blockquote {
-  font-size: 17px;
+  font-size: var(--kx-font-size-title2);
 }
 
 /* Toasts */
@@ -245,13 +245,13 @@
   box-sizing: border-box;
   width: 320px;
   max-width: calc(100vw - 32px);
-  padding: 11px 30px 11px 14px;
+  padding: 12px 32px 12px 16px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
   box-shadow: var(--kx-shadow-pop);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   line-height: 1.4;
   pointer-events: auto;
   animation: kx-pop 160ms var(--kx-ease);
@@ -263,16 +263,16 @@
 .kx-toast-actions {
   display: flex;
   gap: 6px;
-  margin-top: 9px;
+  margin-top: 8px;
 }
 .kx-toast-actions button {
-  padding: 3px 10px;
+  padding: 4px 12px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -306,10 +306,10 @@
 .kx-embed-head {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 8px 7px 12px;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-embed-title {
   min-width: 0;
@@ -333,7 +333,7 @@
   width: 24px;
   height: 22px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-3);
 }
@@ -344,7 +344,7 @@
 .kx-embed-body {
   max-height: 420px;
   overflow: auto;
-  padding: 0 14px 12px;
+  padding: 0 16px 12px;
   border-top: 0.5px solid var(--kx-line);
 }
 .kx-embed[data-kind="note"] .kx-embed-body,
@@ -352,7 +352,7 @@
   padding-top: 4px;
 }
 .kx-embed .kx-item-quote {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 /* A page's cover colour and icon, when it has them. */
@@ -360,10 +360,10 @@
   display: block;
   height: 28px;
   margin: 0 0 8px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
 }
 .kx-item-emoji {
-  font-size: 14px;
+  font-size: var(--kx-font-size-title3);
   line-height: 1;
 }
 /* The preview's foot stays on one line: what links here, then the keys. */

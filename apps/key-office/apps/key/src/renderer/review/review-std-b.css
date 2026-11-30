@@ -1,13 +1,13 @@
 /* std-B: citation searching, conduct checks, AI use, extraction pilot and contacts. Tokens only. */
 
 .kx-sb-lede {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   max-width: 68ch;
   line-height: 1.45;
 }
 .kx-sb-small {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.4;
 }
 .kx-sb-link {
@@ -16,7 +16,7 @@
   background: none;
   color: var(--kx-accent-text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   cursor: default;
 }
 .kx-sb-link:hover {
@@ -27,11 +27,11 @@
   gap: 6px;
   align-items: flex-start;
   margin: 8px 0;
-  padding: 7px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
   color: var(--kx-text);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.4;
 }
 .kx-sb-hint svg {
@@ -43,25 +43,25 @@
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-sb-check small {
   display: block;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-sb-inline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-sb-inline input[type="number"] {
   width: 64px;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
   color: var(--kx-text);
@@ -77,15 +77,15 @@
 .kx-sb-chase-head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   margin: 6px 0;
 }
 .kx-sb-seeds {
   max-height: 260px;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   padding: 2px 0;
   overflow-y: auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   list-style: none;
 }
@@ -94,8 +94,8 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  font-size: 13px;
+  padding: 4px 12px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-sb-seeds li + li label {
   border-top: 0.5px solid var(--kx-line);
@@ -108,19 +108,19 @@
 .kx-sb-chase-run {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-sb-progress {
   display: grid;
   gap: 6px;
   margin-top: 12px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 .kx-sb-tiles[data-small] {
@@ -131,33 +131,33 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
 }
 .kx-sb-tiles > div[data-tone="accent"] {
   background: var(--kx-accent-soft);
 }
 .kx-sb-tiles strong {
-  font: 600 20px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title2) var(--kx-font-display);
   font-variant-numeric: tabular-nums;
 }
 .kx-sb-tiles span {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-seed-outcomes {
   display: grid;
-  gap: 3px;
-  margin: 0 0 10px;
+  gap: 4px;
+  margin: 0 0 8px;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-seed-outcomes li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-sb-seed-outcomes li[data-via="none"] .kx-rv-muted {
   color: var(--kx-amber);
@@ -167,7 +167,7 @@
   margin: 0 0 12px;
   padding: 0;
   overflow-y: auto;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   box-shadow: inset 0 0 0 0.5px var(--kx-line);
   list-style: none;
 }
@@ -176,8 +176,8 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
-  font-size: 12.5px;
+  padding: 4px 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-candidates li + li {
   border-top: 0.5px solid var(--kx-line);
@@ -200,10 +200,10 @@
   place-items: center;
   width: 22px;
   height: 18px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .kx-sb-chase-import {
@@ -218,18 +218,18 @@
 .kx-sb-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .kx-sb-table th {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 0.5px solid var(--kx-line-strong);
   color: var(--kx-text-2);
   font-weight: 500;
   text-align: left;
 }
 .kx-sb-table td {
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-bottom: 0.5px solid var(--kx-line);
 }
 .kx-sb-table tbody th {
@@ -260,7 +260,7 @@
   align-items: center;
   margin: 0;
   color: var(--kx-text-2);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-ok svg {
   color: var(--kx-green);
@@ -275,7 +275,7 @@
 .kx-sb-warnings li {
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr);
-  gap: 10px;
+  gap: 8px;
   padding: 8px 0;
 }
 .kx-sb-warnings li + li {
@@ -284,7 +284,7 @@
 .kx-sb-dot {
   width: 7px;
   height: 7px;
-  margin-top: 5px;
+  margin-top: 4px;
   border-radius: 50%;
   background: var(--kx-text-3);
 }
@@ -295,13 +295,13 @@
   background: var(--kx-fill-2);
 }
 .kx-sb-warning-text strong {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-sb-warning-text p {
   margin: 2px 0 6px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.4;
 }
 .kx-sb-warning-actions {
@@ -313,25 +313,25 @@
 .kx-sb-standard {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   margin-left: auto;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   text-decoration: none;
 }
 .kx-sb-standard:hover {
   color: var(--kx-accent-text);
 }
 .kx-sb-ai {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 0.5px solid var(--kx-line);
 }
 .kx-sb-ai-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-sb-ai-head svg {
   color: var(--kx-indigo);
@@ -339,7 +339,7 @@
 .kx-sb-ai-head .kx-rv-muted {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* ── Sheets ─────────────────────────────────────────────────────────────────── */
@@ -348,9 +348,9 @@
   --kx-modal-width: 860px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 20px 24px 24px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-sb-sheet > p {
   margin: 0;
@@ -359,16 +359,16 @@
 }
 .kx-sb-sheet h3 {
   margin: 0 0 8px;
-  font: 600 13px var(--kx-font-display);
+  font: 600 var(--kx-font-size-body) var(--kx-font-display);
 }
 .kx-sb-sheet section {
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
 }
 .kx-sb-sheet section > p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   line-height: 1.45;
 }
 .kx-sb-sheet-head {
@@ -378,7 +378,7 @@
 }
 .kx-sb-sheet-head h2 {
   margin: 0;
-  font: 600 17px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title2) var(--kx-font-display);
 }
 .kx-sb-sheet-tools {
   display: flex;
@@ -389,7 +389,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 .kx-sb-row-head h3 {
@@ -397,7 +397,7 @@
 }
 .kx-sb-row-head > .kx-rv-muted {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-statement {
   background: var(--kx-accent-soft) !important;
@@ -406,20 +406,20 @@
 .kx-sb-statement p {
   margin: 0 0 6px !important;
   font-family: var(--kx-font-serif);
-  font-size: 13.5px;
+  font-size: var(--kx-font-size-body);
   line-height: 1.5;
 }
 .kx-sb-statement-line {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
 }
 .kx-sb-confusion {
   display: grid;
   grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   align-items: start;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .kx-sb-stats {
   display: grid;
@@ -428,22 +428,22 @@
   margin: 0;
 }
 .kx-sb-stats div {
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
 }
 .kx-sb-stats dt {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-sb-stats dd {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: var(--kx-font-size-title3);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .kx-sb-stats dd .kx-rv-muted {
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 400;
 }
 .kx-sb-audit,
@@ -463,19 +463,19 @@
 .kx-sb-people {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin: 10px 0;
+  gap: 12px;
+  margin: 8px 0;
 }
 .kx-sb-pilot[data-open] {
   box-shadow: inset 0 0 0 1px var(--kx-accent) !important;
 }
 .kx-sb-pilot-studies {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-pilot-studies li {
   display: flex;
@@ -499,18 +499,18 @@
 .kx-sb-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
   align-items: end;
 }
 .kx-sb-contacts {
   display: grid;
   gap: 2px;
   margin: 0;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sb-contacts li {
   display: flex;
@@ -543,7 +543,7 @@
 .kx-sb-standard-tag {
   flex: none;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-sb-warnings li {
   padding: 6px 0;

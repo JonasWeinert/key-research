@@ -7,7 +7,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  font-size: 10px;
+  font-size: var(--kx-font-size-mini);
 }
 .kx-vim-mode[data-vim-mode="insert"] {
   --vim-mode: var(--kx-green);
@@ -23,7 +23,7 @@
   flex: none;
   width: 7px;
   height: 7px;
-  border-radius: 2px;
+  border-radius: var(--kx-radius-hair);
   background: var(--vim-mode);
   box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--vim-mode) 60%, transparent);
 }
@@ -32,10 +32,10 @@
 }
 .kx-vim-pending {
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill-2);
   color: var(--kx-text);
-  font: 500 10px/1.2 ui-monospace, "SF Mono", Menlo, monospace;
+  font: 500 var(--kx-font-size-mini)/1.2 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -45,7 +45,7 @@
   caret-color: transparent;
 }
 .ProseMirror[data-vim-mode="normal"] .ne-vim-cursor {
-  border-radius: 1px;
+  border-radius: var(--kx-radius-hair);
   background: color-mix(in srgb, var(--kx-accent) 32%, transparent);
   box-shadow: inset 0 -2px 0 var(--kx-accent);
 }

@@ -3,19 +3,19 @@
   border: 1px solid var(--border, #e3e6ea);
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-beui-table thead tr {
   height: 44px;
 }
 .key-beui-table th {
   height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   font-weight: 500;
   background: var(--surface-subtle, #f6f7f8);
 }
 .key-beui-table td {
-  padding: 10px 14px;
+  padding: 8px 16px;
   transition: background-color 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .key-beui-table tr[data-selected="true"] td {
@@ -48,8 +48,8 @@
 .key-beui-table .key-inline-edit input,
 .key-beui-table .key-inline-edit select {
   border-color: var(--border, #ddd);
-  border-radius: 5px;
-  padding: 5px 7px;
+  border-radius: var(--kx-radius-sm);
+  padding: 4px 8px;
   background: var(--surface, #fff);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -65,7 +65,7 @@
   height: 17px;
   padding: 0;
   border: 1.5px solid var(--text-tertiary, #a3a6ad);
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--surface, #fff);
   color: var(--color-btn-primary-text, #fff);
   cursor: pointer;

@@ -55,13 +55,13 @@ body,
 .key-pdf-toolbar,
 .key-pdf-find,
 .key-pdf-result {
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--key-pdf-material);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
   backdrop-filter: blur(24px) saturate(1.8);
   box-shadow: var(--key-pdf-material-shadow);
   color: var(--key-ui-text);
-  font: 12px/1 var(--key-ui-font, sans-serif);
+  font: var(--kx-font-size-small)/1 var(--key-ui-font, sans-serif);
 }
 .key-pdf-toolbar {
   display: flex;
@@ -69,14 +69,14 @@ body,
   gap: 2px;
   max-width: 100%;
   height: 34px;
-  padding: 0 3px 0 11px;
+  padding: 0 4px 0 12px;
   white-space: nowrap;
 }
 .key-pdf-toolbar-divider {
   flex: none;
   width: 1px;
   height: 16px;
-  margin: 0 5px;
+  margin: 0 4px;
   background: color-mix(in srgb, var(--key-ui-text) 12%, transparent);
 }
 .key-pdf-seg {
@@ -94,7 +94,7 @@ body,
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: transparent;
   color: var(--key-ui-muted);
   font: inherit;
@@ -125,7 +125,7 @@ body,
   outline-offset: -1px;
 }
 .key-pdf-count {
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .key-pdf-zoom {
@@ -151,7 +151,7 @@ body,
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: color-mix(in srgb, var(--key-ui-text) 6%, transparent);
   color: var(--key-ui-text);
   font: inherit;
@@ -167,14 +167,14 @@ body,
   left: 50%;
   z-index: 20;
   max-width: calc(100% - 32px);
-  padding: 8px 13px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-pdf-material);
   -webkit-backdrop-filter: blur(18px) saturate(1.8);
   backdrop-filter: blur(18px) saturate(1.8);
   box-shadow: var(--key-pdf-material-shadow);
   color: var(--key-ui-danger);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   translate: -50% 0;
 }
 .key-pdf-toast {
@@ -206,7 +206,7 @@ body,
   width: 340px;
   max-width: 100%;
   height: 34px;
-  padding: 0 3px 0 10px;
+  padding: 0 4px 0 12px;
 }
 .key-pdf-find-icon {
   flex: none;
@@ -224,7 +224,7 @@ body,
   background: transparent;
   box-shadow: none;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .key-pdf-find input:focus,
 .key-pdf-find input:focus-visible {
@@ -234,7 +234,7 @@ body,
 .key-pdf-find span {
   padding: 0 4px;
   color: var(--key-ui-muted);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -280,7 +280,7 @@ body,
   gap: 2px;
   max-width: 100%;
   height: 34px;
-  padding: 0 3px;
+  padding: 0 4px;
   white-space: nowrap;
   animation: key-pdf-result-in 220ms var(--key-ui-ease, ease-out);
 }
@@ -306,7 +306,7 @@ body,
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -324,8 +324,8 @@ body,
 }
 .key-pdf-result .key-pdf-result-back {
   display: inline-flex;
-  gap: 5px;
-  padding: 0 10px 0 8px;
+  gap: 4px;
+  padding: 0 12px 0 8px;
   background: color-mix(in srgb, var(--key-ui-primary) 14%, transparent);
   color: var(--key-ui-primary);
   font-weight: 600;
