@@ -1247,6 +1247,7 @@ mod view_tests {
             }],
             group: Some("done".into()),
             search: String::new(),
+            ..Default::default()
         };
         let page = snapshot.window(&spec, 0, 1).unwrap();
         assert_eq!(page.total, 2);
@@ -1417,6 +1418,107 @@ mod view_tests {
             .parse::<u64>()
             .unwrap()
             * 1024
+    }
+
+    #[test]
+    fn tree_performance_50000_rows() {
+        const CHILD: &str = "KEY_DATABASE_TREE_PERF_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "databases::tests::view_tests::tree_performance_50000_rows", "--nocapture", "--test-threads=1"])
+                .env(CHILD, "1").output().unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success(), "isolated tree benchmark failed");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        for i in 0..9 {
+            schema.columns.push(Column { id: format!("c{i}"), name: format!("Column {i}"), kind: "text".into(), config: json!({}) });
+        }
+        store.create_database("tree-performance", &schema).unwrap();
+        {
+            let db = store.db().unwrap();
+            let tx = db.unchecked_transaction().unwrap();
+            let mut stmt = tx.prepare("INSERT INTO db_rows(id,database_id,rank,parent_id,cells,created_at,updated_at) VALUES (?1,'tree-performance',?2,?3,?4,0,0)").unwrap();
+            for i in 0..50_000 {
+                let offset = i % 31;
+                let parent = (offset != 0).then(|| format!("r{}", i - offset + (offset - 1) / 5));
+                let mut cells = json!({"title":format!("Row {i}"), "n":(i * 7919) % 50_000, "done":i % 2 == 0}).as_object().unwrap().clone();
+                for j in 0..9 { cells.insert(format!("c{j}"), json!(format!("value {}", i % 100))); }
+                stmt.execute(params![format!("r{i}"), format!("{i:08}"), parent, Json::Object(cells).to_string()]).unwrap();
+            }
+            drop(stmt);
+            tx.commit().unwrap();
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let before = resident_bytes();
+        let start = Instant::now();
+        let mut snapshot = store.database_snapshot("tree-performance").unwrap();
+        let load = start.elapsed();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let loaded = resident_bytes();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let (sampling, sampler) = {
+            let running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let flag = running.clone();
+            let handle = std::thread::spawn(move || {
+                let mut peak = 0;
+                while flag.load(std::sync::atomic::Ordering::Relaxed) {
+                    peak = peak.max(resident_bytes());
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                peak.max(resident_bytes())
+            });
+            (running, handle)
+        };
+        let sort = ViewSpec { nested: true, sorts: vec![ViewSort { column: "n".into(), descending: false }], ..Default::default() };
+        let start = Instant::now();
+        let first = snapshot.window(&sort, 0, 200).unwrap();
+        let sort_time = start.elapsed();
+        assert_eq!(first.total, 50_000);
+        assert_eq!(first.rows[0].id, "r0");
+        assert_eq!(first.rows[0].child_count, 5);
+        let start = Instant::now();
+        let window = snapshot.window(&sort, 20_000, 200).unwrap();
+        let window_time = start.elapsed();
+        assert_eq!(window.rows.len(), 200);
+        let filter = |n| ViewSpec { nested: true, filter: Some(ViewFilter::Condition { column: "n".into(), op: "greater".into(), value: json!(n) }), ..Default::default() };
+        let start = Instant::now();
+        assert!(!snapshot.window(&filter(25_000), 0, 200).unwrap().rows.is_empty());
+        let filter_time = start.elapsed();
+        for i in 0..10 { snapshot.window(&filter(i * 2000), 0, 0).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let filters = resident_bytes();
+        for i in 0..1000 { snapshot.set_cell(&store, &format!("r{i}"), "n", json!(i)).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let edits = resident_bytes();
+        for i in 0..10 { snapshot.window(&filter(i * 2000), 0, 0).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let filters_again = resident_bytes();
+        for i in 0..1000 { snapshot.set_cell(&store, &format!("r{i}"), "n", json!(i + 1)).unwrap(); }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let edits_again = resident_bytes();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let peak = { sampling.store(false, std::sync::atomic::Ordering::Relaxed); sampler.join().unwrap() };
+        drop((first, window, snapshot));
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let dropped = resident_bytes();
+        println!("50,000 tree rows x 12 ({}): load {load:?}, sort {sort_time:?}, filter {filter_time:?}, cached window {window_time:?}", if cfg!(debug_assertions) { "debug" } else { "release" });
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            println!("RSS bytes: before {before}, loaded {loaded}, peak {peak}, filters {filters}, edits {edits}, filters again {filters_again}, edits again {edits_again}, dropped {dropped}");
+            assert!(loaded.saturating_sub(before) <= 50_000_000, "loaded tree exceeded 1 KB per row");
+            assert!(peak.saturating_sub(before) <= 100_000_000, "tree peak exceeded 2 KB per row");
+            assert!(filters_again.saturating_sub(filters) <= 8_000_000, "tree filters retained memory across rounds");
+            assert!(edits_again.saturating_sub(edits) <= 8_000_000, "tree edits retained memory across rounds");
+            assert!(dropped < peak, "dropping the tree did not reduce RSS");
+        }
+        assert!(sort_time < Duration::from_millis(if cfg!(debug_assertions) { 3000 } else { 300 }));
+        assert!(filter_time < Duration::from_millis(if cfg!(debug_assertions) { 3000 } else { 300 }));
+        assert!(window_time < Duration::from_millis(if cfg!(debug_assertions) { 20 } else { 10 }));
     }
 
     #[test]

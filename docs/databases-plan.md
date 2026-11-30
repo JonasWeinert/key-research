@@ -377,6 +377,24 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.9 connects the iterative tree index to windows, row positions and row-id
+  selection. It sorts siblings, groups root subtrees, retains matching rows' ancestors as
+  context, and excludes collapsed descendants. Nested views wait for the full snapshot:
+  unlike a flat unsorted view, a partial chunk cannot establish a dense tree order. Flat
+  windows obtain direct-child counts in one indexed batch, including children outside the
+  loaded chunk; nested windows use the complete tree index. The view-index memory estimate
+  includes the retained depth, child count and context metadata. Focused store and host
+  tests passed, including paging, filtering, grouping, reparenting and a paused chunk load.
+  For 50,000 rows, 12 columns and a three-level tree with five children per parent, debug
+  load / sort / filter / cached 200-row window took **973.3 / 189.3 / 89.4 / 0.879 ms**;
+  release took **127.9 / 18.5 / 9.8 / 0.213 ms**. Debug RSS before load / after load /
+  peak / after drop was **14.93 / 62.10 / 107.66 / 101.27 MB**; release was
+  **10.04 / 56.02 / 101.42 / 95.04 MB**. Both runs passed the 50 MB load and 100 MB peak
+  increase checks, and repeated filter and edit rounds stayed within the 8 MB allowance.
+  RSS fell after drop but remained well above baseline, consistent with the earlier
+  allocator-retention investigation. Phase 6.3 still needs computed rollup targets; 6.5
+  still needs subject-title search and the picker detail fix in the interface worktree.
+
 - This run added the nested tree-index builder for phase 6.9. It preserves the
   supplied sibling order, marks retained ancestors as context, counts all direct
   children, and excludes collapsed descendants. Traversal is iterative and linear;
@@ -614,11 +632,11 @@ The implemented host commands and JSON shapes are:
   types are strings, config and view entries are JSON values.
 - `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}`
   → `{revision, rows, groups, total, resolvedRefs}`. Each row is
-  `{id, parentId, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
+  `{id, parentId, depth, childCount, context, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
   is an `ItemRef` or `null`, `cells` is a JSON object, and each group is
   `{value, count, offset}`. `ViewSpec` is `{filter?: ViewFilter | null,
   sorts?: [{column: string, descending?: boolean}], group?: string | null,
-  search?: string}`; `{}` requests manual order. `ViewFilter` is
+  search?: string, nested?: boolean, collapsedRows?: string[]}`; `{}` requests manual order. `ViewFilter` is
   `{kind: "all" | "any", filters: ViewFilter[]}`, `{kind: "not", filter: ViewFilter}`,
   or `{kind: "condition", column: string, op: string, value: JSON}`. Refs are distinct
   and not ordered; each resolved ref is `{kind, id, title, exists, anchor?, detail?,

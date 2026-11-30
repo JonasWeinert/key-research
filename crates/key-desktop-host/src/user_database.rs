@@ -642,7 +642,7 @@ impl Lifecycle {
         offset: usize,
         limit: usize,
     ) -> Result<ViewWindow, String> {
-        let simple = view.filter.is_none()
+        let simple = !view.nested && view.filter.is_none()
             && view.sorts.is_empty()
             && view.group.is_none()
             && view.search.trim().is_empty();
@@ -777,6 +777,9 @@ impl Lifecycle {
                 if simple {
                     window.total = total;
                 }
+                if !view.nested {
+                    hydrate_child_counts(store, id, &mut window.rows)?;
+                }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
@@ -836,6 +839,9 @@ impl Lifecycle {
                 }
                 let mut window = raw?;
                 drop(cache);
+                if !view.nested {
+                    hydrate_child_counts(store, id, &mut window.rows)?;
+                }
                 hydrate_lookups(store, library, &schema, &mut window.rows)?;
                 let refs = window.refs(&schema);
                 window.resolved_refs = resolve(store, library, &refs)?;
@@ -859,6 +865,9 @@ impl Lifecycle {
             drop(cache);
             if simple {
                 window.total = total;
+            }
+            if !view.nested {
+                hydrate_child_counts(store, id, &mut window.rows)?;
             }
             hydrate_lookups(store, library, &schema, &mut window.rows)?;
             let refs = window.refs(&schema);
@@ -1110,6 +1119,9 @@ impl Lifecycle {
         let mut public = SnapshotRow {
             id: row.id.clone(),
             parent_id: row.parent_id.clone(),
+            child_count: 0,
+            depth: 0,
+            context: false,
             rank: row.rank.clone(),
             subject: row.subject.clone(),
             cells: row.cells.clone(),
@@ -1223,6 +1235,14 @@ pub(crate) fn link_targets_with_rows(
         }));
     }
     Ok(targets)
+}
+
+fn hydrate_child_counts(store: &Store, database_id: &str, rows: &mut [SnapshotRow]) -> Result<(), String> {
+    let counts = store.database_child_counts(database_id, rows)?;
+    for row in rows {
+        row.child_count = counts.get(&row.id).copied().unwrap_or(0);
+    }
+    Ok(())
 }
 
 fn hydrate_lookups(
@@ -1443,6 +1463,88 @@ mod tests {
         assert_eq!(updated.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
         assert_eq!(updated.rows[0].cells["formula"], json!(2014));
         assert!(!store.database_row(&table.id, "a").unwrap().unwrap().cells.contains_key("formula"));
+    }
+
+    #[test]
+    fn nested_windows_order_filter_collapse_and_group_roots() {
+        use key_store::databases::{DatabaseOp, ViewSort};
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "group".into(), name: "Group".into(), kind: "text".into(), config: json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let title = schema.title_column.clone();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"root-a","rank":"A","cells":{(title.clone()):"Root A", "group":"B"}},
+            {"type":"addRow","rowId":"root-b","rank":"B","cells":{(title.clone()):"Root B", "group":"A"}},
+            {"type":"addRow","rowId":"child-z","rank":"C","parentId":"root-a","cells":{(title.clone()):"Zebra", "group":"A"}},
+            {"type":"addRow","rowId":"child-a","rank":"D","parentId":"root-a","cells":{(title.clone()):"Apple", "group":"A"}},
+            {"type":"addRow","rowId":"grand","rank":"E","parentId":"child-z","cells":{(title.clone()):"Needle", "group":"A"}}
+        ])).unwrap();
+        store.apply_database_ops(&table.id, revision, &ops).unwrap();
+        let view = ViewSpec { nested: true, group: Some("group".into()),
+            sorts: vec![ViewSort { column: title, descending: false }], ..Default::default() };
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 10).unwrap();
+        assert_eq!(window.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["root-b", "root-a", "child-a", "child-z", "grand"]);
+        assert_eq!(window.rows.iter().map(|r| r.depth).collect::<Vec<_>>(), [0, 0, 1, 1, 2]);
+        assert_eq!(window.groups.iter().map(|g| (g.value.clone(), g.count, g.offset)).collect::<Vec<_>>(), [(json!("A"), 1, 0), (json!("B"), 4, 1)]);
+        assert_eq!(window.rows[1].child_count, 2);
+        let page = lifecycle.window(&store, &library, &table.id, &view, 2, 2).unwrap();
+        assert_eq!(page.total, 5);
+        assert_eq!(page.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["child-a", "child-z"]);
+        let filtered = ViewSpec { search: "Needle".into(), group: None, ..view.clone() };
+        let window = lifecycle.window(&store, &library, &table.id, &filtered, 0, 10).unwrap();
+        assert_eq!(window.rows.iter().map(|r| (r.id.as_str(), r.context)).collect::<Vec<_>>(), [("root-a", true), ("child-z", true), ("grand", false)]);
+        assert_eq!(window.rows[0].child_count, 2);
+        let collapsed = ViewSpec { collapsed_rows: vec!["child-z".into()], ..filtered };
+        let window = lifecycle.window(&store, &library, &table.id, &collapsed, 0, 10).unwrap();
+        assert_eq!(window.total, 2);
+        assert_eq!(window.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["root-a", "child-z"]);
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetParent {
+            row_id: "child-z".into(), parent_id: Some("root-b".into()), after: None,
+        }]).unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &view, 0, 10).unwrap();
+        assert_eq!(window.rows.iter().map(|r| (r.id.as_str(), r.depth)).collect::<Vec<_>>(), [("root-b", 0), ("child-z", 1), ("grand", 2), ("root-a", 0), ("child-a", 1)]);
+        assert_eq!(window.rows[0].child_count, 1);
+    }
+
+    #[test]
+    fn window_counts_direct_children_outside_the_window_and_after_edits() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"child","rank":"B","parentId":"parent"},
+            {"type":"addRow","rowId":"grandchild","rank":"C","parentId":"child"},
+            {"type":"addRow","rowId":"other","rank":"D"}
+        ])).unwrap();
+        store.apply_database_ops(&table.id, revision, &ops).unwrap();
+        let first = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(first.rows[0].id, "parent");
+        assert_eq!(first.rows[0].child_count, 1);
+        let serialized = serde_json::to_value(&first.rows[0]).unwrap();
+        assert_eq!(serialized["childCount"], 1);
+        assert_eq!(serialized["depth"], 0);
+        assert_eq!(serialized["context"], false);
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetParent {
+            row_id: "child".into(), parent_id: None, after: None,
+        }]).unwrap();
+        let next = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 4).unwrap();
+        let parent = next.rows.iter().find(|row| row.id == "parent").unwrap();
+        let child = next.rows.iter().find(|row| row.id == "child").unwrap();
+        assert_eq!(parent.child_count, 0);
+        assert_eq!(child.child_count, 1);
     }
 
     #[test]
@@ -2612,6 +2714,43 @@ mod tests {
                 reader.join().unwrap().unwrap().rows[0].cells["title"],
                 "After"
             );
+        });
+    }
+
+    #[test]
+    fn nested_window_waits_for_children_in_later_snapshot_chunks() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tree").unwrap();
+        for i in 0..300 {
+            store.save_database_row(&table.id, Some(&format!("r{i:03}")), &format!("A{i:03}A"), None,
+                json!({"title":format!("Row {i}")}).as_object().unwrap(), "").unwrap();
+        }
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        store.apply_database_ops(&table.id, revision, &[key_store::databases::DatabaseOp::SetParent {
+            row_id: "r299".into(), parent_id: Some("r000".into()), after: None,
+        }]).unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_loading = true;
+        lifecycle.open(&store, &library, &table.id).unwrap();
+        std::thread::scope(|scope| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (lifecycle, store, library, id) = (&lifecycle, &store, &library, &table.id);
+            scope.spawn(move || {
+                let view = ViewSpec { nested: true, ..Default::default() };
+                tx.send(lifecycle.window(store, library, id, &view, 0, 2)).unwrap();
+            });
+            let early = rx.recv_timeout(Duration::from_millis(100));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_loading = false;
+                lifecycle.0.changed.notify_all();
+            }
+            assert!(matches!(early, Err(std::sync::mpsc::RecvTimeoutError::Timeout)));
+            let window = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+            assert_eq!(window.rows.iter().map(|r| (r.id.as_str(), r.depth)).collect::<Vec<_>>(), [("r000", 0), ("r299", 1)]);
+            assert_eq!(window.rows[0].child_count, 1);
         });
     }
 

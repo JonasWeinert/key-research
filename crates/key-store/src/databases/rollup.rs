@@ -88,6 +88,30 @@ pub enum RollupTarget {
 }
 
 impl super::Store {
+    /// Count direct children for a window, including children outside a partial
+    /// snapshot and rows excluded by the view's filter.
+    pub fn database_child_counts(
+        &self,
+        database_id: &str,
+        rows: &[super::SnapshotRow],
+    ) -> super::Result<std::collections::HashMap<String, usize>> {
+        if rows.is_empty() {
+            return Ok(Default::default());
+        }
+        let ids: Vec<_> = rows.iter().map(|row| &row.id).collect();
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT child.parent_id, count(*) FROM (SELECT DISTINCT value FROM json_each(?2)) wanted \
+             CROSS JOIN db_rows child INDEXED BY db_rows_siblings \
+               ON child.database_id=?1 AND child.parent_id=wanted.value \
+             GROUP BY child.parent_id"
+        ).map_err(super::e)?;
+        let encoded = serde_json::to_string(&ids).map_err(super::e)?;
+        let counts = statement.query_map(rusqlite::params![database_id, encoded], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
+        }).map_err(super::e)?.collect::<std::result::Result<_, _>>().map_err(super::e)?;
+        Ok(counts)
+    }
     /// Fill rollup values for a batch of rows. One target projection is made per
     /// rollup column, rather than per row or relation cell.
     pub fn hydrate_database_rollups(
@@ -396,6 +420,9 @@ impl super::Store {
             .map(|id| super::SnapshotRow {
                 id: id.clone(),
                 parent_id: None,
+                child_count: 0,
+                depth: 0,
+                context: false,
                 rank: String::new(),
                 subject: Some(crate::ItemRef::new("source", id, None)),
                 cells: Default::default(),
@@ -744,6 +771,9 @@ mod tests {
         let row = |id: &str, refs: Json| super::super::SnapshotRow {
             id: id.into(),
             parent_id: None,
+            child_count: 0,
+            depth: 0,
+            context: false,
             rank: "A".into(),
             subject: None,
             cells: json!({"refs":refs}).as_object().unwrap().clone(),
@@ -799,6 +829,11 @@ mod tests {
         let (mut snapshot, _) = store.database_snapshot_start("db", 2).unwrap();
         let mut rows = snapshot.window(&super::super::ViewSpec::default(), 0, 2).unwrap().rows;
         rows.push(rows[0].clone());
+        let counts = store.database_child_counts("db", &rows).unwrap();
+        assert_eq!(counts.get("parent"), Some(&2));
+        assert_eq!(counts.get("other"), None);
+        assert!(store.database_child_counts("other-db", &rows).unwrap().is_empty());
+        assert!(store.database_child_counts("db", &[]).unwrap().is_empty());
         store.hydrate_database_rollups(&schema, &mut rows).unwrap();
         assert_eq!(rows[0].cells["count"], json!(2));
         assert_eq!(rows[0].cells["progress"], json!({"done":1,"total":2}));

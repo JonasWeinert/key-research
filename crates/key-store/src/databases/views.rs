@@ -6,6 +6,12 @@ pub struct SnapshotRow {
     pub id: String,
     #[serde(default)]
     pub parent_id: Option<String>,
+    #[serde(default)]
+    pub child_count: usize,
+    #[serde(default)]
+    pub depth: usize,
+    #[serde(default)]
+    pub context: bool,
     pub rank: String,
     pub subject: Option<ItemRef>,
     pub cells: Map<String, Json>,
@@ -257,6 +263,9 @@ impl CompactRow {
         SnapshotRow {
             id: self.id.clone(),
             parent_id: self.parent_id.as_ref().map(ToString::to_string),
+            child_count: 0,
+            depth: 0,
+            context: false,
             rank: self.rank.clone(),
             subject: self.subject.clone(),
             cells,
@@ -302,6 +311,10 @@ pub struct ViewSpec {
     pub group: Option<String>,
     #[serde(default)]
     pub search: String,
+    #[serde(default)]
+    pub nested: bool,
+    #[serde(default)]
+    pub collapsed_rows: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ViewGroup {
@@ -322,6 +335,7 @@ pub struct ViewWindow {
 #[derive(Clone)]
 struct ViewIndex {
     positions: Vec<usize>,
+    tree_metadata: Vec<(usize, usize, bool)>,
     groups: Vec<ViewGroup>,
     resolved_dependent: bool,
     formula_dependent: bool,
@@ -367,6 +381,9 @@ pub(super) fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRo
     Ok(SnapshotRow {
         id: r.get(0)?,
         parent_id: r.get(8)?,
+        child_count: 0,
+        depth: 0,
+        context: false,
         rank: r.get(1)?,
         subject: kind.zip(id).map(|(kind, id)| ItemRef {
             kind,
@@ -991,6 +1008,7 @@ impl TableSnapshot {
                 .map(|(key, index)| {
                     key.capacity()
                         + index.positions.capacity() * size_of::<usize>()
+                        + index.tree_metadata.capacity() * size_of::<(usize, usize, bool)>()
                         + index.groups.capacity() * size_of::<ViewGroup>()
                         + index
                             .groups
@@ -1241,25 +1259,22 @@ impl TableSnapshot {
             .enumerate()
             .map(|(i, c)| (i, c, self.effective_type(c, &types)))
             .collect::<Vec<_>>();
+        let matches: Vec<bool> = self
+            .rows
+            .iter()
+            .map(|row| {
+                filter.as_ref().is_none_or(|f| f.matches(row, self.formulas.as_ref()))
+                    && (search.is_empty() || search_cols.iter().any(|(i, c, t)| {
+                        t.search_text(&projected_value(row, *i, c, self.formulas.as_ref()), &c.config, &self.resolved)
+                            .to_lowercase().contains(&search)
+                    }))
+            })
+            .collect();
         let mut entries = self
             .rows
             .iter()
             .enumerate()
-            .filter(|(_, row)| {
-                filter
-                    .as_ref()
-                    .is_none_or(|f| f.matches(row, self.formulas.as_ref()))
-                    && (search.is_empty()
-                        || search_cols.iter().any(|(i, c, t)| {
-                            t.search_text(
-                                &projected_value(row, *i, c, self.formulas.as_ref()),
-                                &c.config,
-                                &self.resolved,
-                            )
-                            .to_lowercase()
-                            .contains(&search)
-                        }))
-            })
+            .filter(|(i, _)| spec.nested || matches[*i])
             .map(|(i, row)| {
                 let group_key = group.map(|(i, c, t)| {
                     t.sort_key(
@@ -1288,7 +1303,7 @@ impl TableSnapshot {
             .collect::<Vec<_>>();
         if group.is_some() || !sorts.is_empty() {
             entries.sort_by(|a, b| {
-                if let (Some(x), Some(y)) = (&a.1, &b.1) {
+                if let (false, Some(x), Some(y)) = (spec.nested, &a.1, &b.1) {
                     let order = x.compare(y);
                     if order != Ordering::Equal {
                         return order;
@@ -1312,6 +1327,61 @@ impl TableSnapshot {
                 let a = &self.rows[a.0];
                 let b = &self.rows[b.0];
                 a.rank.cmp(&b.rank).then_with(|| a.id.cmp(&b.id))
+            });
+        }
+        if spec.nested {
+            let by_id: HashMap<&str, usize> = self.rows.iter().enumerate()
+                .map(|(i, row)| (row.id.as_str(), i)).collect();
+            let parents: Vec<_> = self.rows.iter().map(|row| {
+                row.parent_id.as_deref().and_then(|id| by_id.get(id).copied())
+            }).collect();
+            let collapsed: HashSet<&str> = spec.collapsed_rows.iter().map(String::as_str).collect();
+            let collapsed: Vec<_> = self.rows.iter().map(|row| collapsed.contains(row.id.as_str())).collect();
+            let order: Vec<_> = entries.iter().map(|entry| entry.0).collect();
+            let tree = super::tree_index(&order, &parents, &matches, &collapsed);
+            let mut positions = Vec::with_capacity(tree.len());
+            let mut metadata = Vec::with_capacity(tree.len());
+            let mut groups: Vec<ViewGroup> = Vec::new();
+            if let Some((column_index, col, ty)) = group {
+                let mut sections = Vec::new();
+                let mut start = 0;
+                while start < tree.len() {
+                    let mut end = start + 1;
+                    while end < tree.len() && tree[end].depth != 0 { end += 1; }
+                    let row = &self.rows[tree[start].position];
+                    let key = ty.sort_key(&projected_value(row, column_index, col, self.formulas.as_ref()), &col.config);
+                    sections.push((start, end, key));
+                    start = end;
+                }
+                sections.sort_by(|a, b| a.2.compare(&b.2));
+                let mut previous: Option<&SortKey> = None;
+                for (start, end, key) in &sections {
+                    if previous.is_some_and(|p| p.compare(key) == Ordering::Equal) {
+                        groups.last_mut().unwrap().count += end - start;
+                    } else {
+                        let row = &self.rows[tree[*start].position];
+                        groups.push(ViewGroup {
+                            value: ty.group(&projected_value(row, column_index, col, self.formulas.as_ref()), &col.config),
+                            count: end - start,
+                            offset: positions.len(),
+                        });
+                    }
+                    for row in &tree[*start..*end] {
+                        positions.push(row.position);
+                        metadata.push((row.depth, row.child_count, row.context));
+                    }
+                    previous = Some(key);
+                }
+            } else {
+                for row in tree {
+                    positions.push(row.position);
+                    metadata.push((row.depth, row.child_count, row.context));
+                }
+            }
+            return Ok(ViewIndex {
+                positions, tree_metadata: metadata, groups,
+                resolved_dependent: self.view_uses_relation_titles(spec) || self.view_uses_lookups(spec),
+                formula_dependent: self.view_uses_formulas(spec),
             });
         }
         let mut groups: Vec<ViewGroup> = Vec::new();
@@ -1341,6 +1411,7 @@ impl TableSnapshot {
         }
         Ok(ViewIndex {
             positions: entries.into_iter().map(|e| e.0).collect(),
+            tree_metadata: Vec::new(),
             groups,
             resolved_dependent: self.view_uses_relation_titles(spec)
                 || self.view_uses_lookups(spec),
@@ -1371,11 +1442,17 @@ impl TableSnapshot {
         let rows: Vec<SnapshotRow> = index
             .positions
             .iter()
+            .enumerate()
             .skip(offset)
             .take(limit)
-            .map(|i| {
+            .map(|(position, i)| {
                 let row = &self.rows[*i];
                 let mut public = row.to_public(&self.database.schema);
+                if let Some(&(depth, child_count, context)) = index.tree_metadata.get(position) {
+                    public.depth = depth;
+                    public.child_count = child_count;
+                    public.context = context;
+                }
                 if let Some(formulas) = &self.formulas {
                     for (index, column) in self
                         .database
@@ -1588,6 +1665,9 @@ impl TableSnapshot {
         let mut row = SnapshotRow {
             id,
             parent_id: None,
+            child_count: 0,
+            depth: 0,
+            context: false,
             rank: rank.into(),
             subject: subject.cloned(),
             cells: cells.clone(),
@@ -2021,7 +2101,7 @@ mod compact_tests {
             title_column: "title".into(),
             views: vec![],
         };
-        let row = SnapshotRow { id: "row".into(), parent_id: None, rank: "A".into(), subject: None,
+        let row = SnapshotRow { id: "row".into(), parent_id: None, child_count: 0, depth: 0, context: false, rank: "A".into(), subject: None,
             cells: json!({"title":"Name", "single":"b", "multi":["b","removed","a"], "created": 7, "$types":{"old": 4}, "deleted":"kept"}).as_object().unwrap().clone(),
             revision: 1, created_at: 42, updated_at: 50 };
         let mut extra_keys = ExtraKeys::new();

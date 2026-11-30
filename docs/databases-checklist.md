@@ -264,7 +264,7 @@ only for `cargo test --release -p key-store` performance tests.
       entry (undo restores the subtree with its links). Apply ops: set parent (with rank),
       indent, outdent; moving a row moves its subtree. Record the design in the plan.
       Tests: cycle rejected, subtree delete and undo, move keeps the subtree.
-- [ ] 6.9 Sub-items in views (host). A view has a `nested` option. Nested: rows are ordered
+- [x] 6.9 Sub-items in views (host). A view has a `nested` option. Nested: rows are ordered
       as a tree (siblings sorted by the view's sorts), each row in a window carries its
       depth, whether it has children, and its child count; collapsed parents (saved per
       view, like group collapse) hide their subtree from the index so windows stay dense.
