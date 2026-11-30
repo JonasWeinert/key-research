@@ -83,5 +83,12 @@ Rules for this half:
   group key fields. Four focused vitest files passed (38 tests), and the theme-colour check
   passed. This remains incomplete: Tab on a newly edited empty row, nested drag and drop,
   row-page parent and sub-items, complete host-shaped fakes, and visual inspection remain.
+- 6.11 continued: Tab in the automatically opened editor of a newly inserted empty title
+  indents the row when nesting is enabled. Once text is entered, Tab saves and moves to
+  the next cell as in other editors; Shift-Tab also retains editor navigation. The focused
+  DatabaseCell vitest file passed (9 tests). The row sheet also resolves its parent row
+  reference and shows a breadcrumb; the row-sheet vitest file passed (4 tests). Nested drag
+  placement and the row-page sub-item list remain open, so 6.11 is not checked off. These
+  additions have not been visually inspected.
 - Electron typecheck passed after restoring ignored local symlinks to the installed shared
   reader dependencies, as in the earlier run. The theme-colour check passed.

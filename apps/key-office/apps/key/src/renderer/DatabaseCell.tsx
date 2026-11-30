@@ -35,6 +35,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const input = useRef<HTMLInputElement | HTMLSelectElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const relation = useRef<HTMLSpanElement>(null);
+  const newEmptyTitle = useRef(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const value = row.cells[column.id];
   const editable = cellEditable(column, row);
@@ -53,7 +54,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     setEditing(true);
   };
   useEffect(() => {
-    if (editOnMount) { begin(); onEditStarted?.(); }
+    if (editOnMount) { newEmptyTitle.current = column.type === "title" && !value; begin(); onEditStarted?.(); }
     // A newly inserted row is edited once, after its cell mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editOnMount]);
@@ -61,6 +62,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     try {
       const parsed = next !== undefined ? next : column.type === "multiSelect" ? selected : parseCellDraft(column.type, draft, end);
       setEditing(false);
+      newEmptyTitle.current = false;
       if (restoreFocus) onReturn();
       void onCommit(parsed).catch(() => toast("Could not save this cell. Try again."));
       return true;
@@ -69,9 +71,12 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const key = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
     if (editing) {
-      if (event.key === "Escape") { event.preventDefault(); setEditing(false); onReturn(); return; }
+      if (event.key === "Escape") { event.preventDefault(); newEmptyTitle.current = false; setEditing(false); onReturn(); return; }
       if (event.key === "Enter" && column.type !== "multiSelect") { event.preventDefault(); save(); return; }
       if (event.key === "Tab" && column.type !== "multiSelect") {
+        if (!event.shiftKey && newEmptyTitle.current && !draft.trim() && onIndent) {
+          event.preventDefault(); newEmptyTitle.current = false; setEditing(false); onReturn(); onIndent(false); return;
+        }
         if (column.type === "date") {
           const controls = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>("input"));
           const index = controls.indexOf(event.target as HTMLInputElement);

@@ -11,6 +11,18 @@ vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async ()
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
+it("shows the resolved parent row as a breadcrumb", async () => {
+  const row = { id: "child", databaseId: "db", rank: "A", subject: null, cells: { title: "Child" }, body: "", revision: 1, createdAt: 0, updatedAt: 0 };
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_row") return row as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...row, parentId: "parent", depth: 1, childCount: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_resolve") { expect(args?.refs).toEqual([{ kind: "record", id: "db", anchor: "row:parent" }]); return [{ kind: "record", id: "db", anchor: "row:parent", title: "Tasks", anchorLabel: "Parent task", exists: true }] as T; }
+    throw Error(command);
+  };
+  const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="child" index={0} total={1} onNavigate={async () => {}} spec={{ nested: true }} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await vi.waitFor(() => expect(host.querySelector('nav[aria-label="Parent row"]')?.textContent).toContain("Parent task"));
+});
 it("loads row properties and embeds the note editor, saving the body through apply", async () => {
   const writes: unknown[] = [];
   const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row title", status: "Ready" }, body: "Hello", revision: 1, createdAt: 0, updatedAt: 0 };
