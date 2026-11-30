@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { Button, Input, Select } from "@key/design-system";
 import { useEffect, useId, useState } from "react";
 import { formulaEvaluator, useFormulaPreview, type FormulaEval } from "./formula";
@@ -63,7 +64,7 @@ export function RecordProperties({
     let active = true;
     if (!workspaceId) return;
     const load = () => {
-      void invoke<Definition[]>("workspace_attributes", {}, workspaceId)
+      void libraryAction("library.properties.list", { workspaceId })
         .then((rows) => {
           if (active) setDefinitions(rows);
         })
@@ -201,11 +202,7 @@ export function RecordProperties({
         )
           renamedFormula = result.attribute.formula;
       }
-      const latestDefinitions = await invoke<Definition[]>(
-        "workspace_attributes",
-        {},
-        workspaceId,
-      );
+      const latestDefinitions = await libraryAction("library.properties.list", { workspaceId });
       const { name: _existingName, ...existingConfig } = latestDefinitions.find(
         (d) => d.name === key,
       ) ?? { name: key };
@@ -215,11 +212,7 @@ export function RecordProperties({
         ...(draft.type === "select" ? { options } : {}),
         ...(draft.type === "formula" ? { formula: renamedFormula } : {}),
       };
-      await invoke(
-        "workspace_save_attribute",
-        { name: key, config },
-        workspaceId,
-      );
+      await libraryAction("library.properties.save", { name: key, config, workspaceId });
       setDefinitions((old) => [
         ...old.filter((d) => d.name !== key && d.name !== originalName),
         { name: key, ...config },

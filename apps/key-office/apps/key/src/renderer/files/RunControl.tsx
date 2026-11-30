@@ -1,29 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Invoke } from "../library-api";
+import "../actions-files";
+import { libraryAction } from "../actions-library";
 import { runFile, type RunResult } from "./run-controller";
 export interface RunPlanResult { supported: boolean; plan: RunResult["plan"] | null; environments: { id: string; title: string }[]; refreshing: boolean; error?: string }
-export function useFileRunner(invoke: Invoke, workspaceId: string, id: string, flush: () => Promise<void>, onRun: (result: RunResult) => void) {
+export function useFileRunner(workspaceId: string, id: string, flush: () => Promise<void>, onRun: (result: RunResult) => void) {
   const [plan, setPlan] = useState<RunPlanResult>(), [environment, setEnvironment] = useState(""), [error, setError] = useState(""), [running, setRunning] = useState(false);
   const live = useRef(false), busy = useRef(false), generation = useRef(0), lifetime = useRef(0), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef({ flush, onRun }); latest.current = { flush, onRun };
   const load = useCallback(async (refresh = false) => {
     const current = ++generation.current;
     try {
-      const result = await invoke<RunPlanResult>("file_run_plan", { id, refresh }, workspaceId);
+      const result = await libraryAction("library.file.run.plan", { workspaceId, id, refresh });
       if (!live.current || current !== generation.current) return;
       setPlan(result); setError(result.error ?? "");
       setEnvironment(previous => result.environments.some(e => e.id === previous) ? previous : result.plan?.environment.id ?? result.environments[0]?.id ?? "");
       if (result.refreshing) timer.current = setTimeout(() => void load(), 500);
     } catch (error) { if (live.current && current === generation.current) setError(String(error).replace(/^Error: /, "")); }
-  }, [invoke, workspaceId, id]);
+  }, [workspaceId, id]);
   useEffect(() => { ++lifetime.current; live.current = true; setPlan(undefined); setEnvironment(""); setError(""); void load(); return () => { ++lifetime.current; live.current = false; ++generation.current; clearTimeout(timer.current); }; }, [load]);
   const run = async () => {
     if (busy.current || !environment || !plan?.supported) return;
     const started = lifetime.current;
     busy.current = true; setRunning(true); setError("");
-    try { await runFile(invoke, workspaceId, id, () => latest.current.flush(), result => {
+    try { await runFile(workspaceId, id, () => latest.current.flush(), result => {
       if (live.current && started === lifetime.current) latest.current.onRun(result);
-      else void invoke("file_terminal_close", { session: result.session }, workspaceId).catch(() => {});
+      else void libraryAction("library.terminal.close", { workspaceId, session: result.session }).catch(() => {});
     }, environment); }
     catch (error) { if (live.current && started === lifetime.current) setError(String(error).replace(/^Error: /, "")); }
     finally { busy.current = false; if (live.current) setRunning(false); }

@@ -1,4 +1,5 @@
 import { CitationLinkHost } from "./citation-link";
+import { libraryAction } from "./actions-library";
 // Markdown export of highlights and notes (key-biblio md_export.rs in the host): Settings ›
 // Markdown export, the "Export highlights" sheet for a selection or collection, the status
 // bar item, and key:// links opened from other apps (an Obsidian note's highlight links).
@@ -15,6 +16,7 @@ import { itemFromHref } from "./note-editor/types";
 import { Group, Row } from "./Settings";
 import type { StatusItem } from "../shared/status-items";
 import "./markdown-export.css";
+import { shellUi } from "./actions-shell";
 
 type Mode = "off" | "change" | "demand";
 export interface MarkdownConfig {
@@ -105,7 +107,7 @@ export const describe = (s: Summary) =>
     .join(" · ");
 
 async function chooseFolder(title: string, current?: string | null) {
-  return bridge().choosePath?.({ mode: "folder", title, defaultPath: current ?? undefined });
+  return shellUi.choosePath({ mode: "folder", title, defaultPath: current ?? undefined });
 }
 
 /** Workspace Settings › Markdown export. */
@@ -120,15 +122,16 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
   const [collections, setCollections] = useState<Collection[]>([]);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
-  const loadStatus = () => workspaceId && void invoke<Status>("store_md_export_status", {}, workspaceId).then(setStatus).catch(() => {});
+  const loadStatus = () => workspaceId && void libraryAction("library.export.markdown.status", { workspaceId }).then((s) => setStatus(s as Status)).catch(() => {});
   useEffect(() => {
     if (!workspaceId) return;
-    void invoke<{ config: MarkdownConfig; defaults: typeof defaults }>("store_md_export_config", {}, workspaceId).then((r) => {
+    void libraryAction("library.export.markdown.config", { workspaceId }).then((answer) => {
+      const r = answer as { config: MarkdownConfig; defaults: typeof defaults };
       setConfig(r.config);
       setDefaults(r.defaults);
       setDraft(r.config.template || r.defaults!.template);
     });
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections).catch(() => {});
+    void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
     loadStatus();
   }, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Automatic exports run in the background: the last one and any conflicts stay current.
@@ -145,7 +148,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
     if (!config || !workspaceId) return;
     const timer = setTimeout(
       () =>
-        void invoke<Preview>("store_md_export_preview", { config: { ...config, template: draft } }, workspaceId)
+        void libraryAction("library.export.markdown.preview", { workspaceId: workspaceId!, config: { ...config, template: draft } }).then((p) => p as Preview)
           .then((p) => (setPreview(p), setPreviewError("")))
           .catch((e) => setPreviewError(message(e))),
       180,
@@ -157,7 +160,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
     const next = { ...config, ...patch };
     setError("");
     try {
-      const r = await invoke<{ config: MarkdownConfig }>("store_md_export_config", { config: next }, workspaceId);
+      const r = (await libraryAction("library.export.markdown.configure", { workspaceId: workspaceId!, config: next })) as { config: MarkdownConfig };
       setConfig(r.config);
       changed();
     } catch (e) {
@@ -180,7 +183,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
     setRunning(true);
     setError("");
     try {
-      await invoke<Summary>("store_md_export_run", { notes: true, force }, workspaceId);
+      await libraryAction("library.export.markdown.run", { workspaceId: workspaceId!, notes: true, force });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -202,7 +205,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
       >
         <Row label="Folder" detail={config.folder ? home(config.folder) : "Choose your vault or a folder in it"} path>
           {config.folder && (
-            <button className="kx-settings-button" aria-label="Show the folder in Finder" onClick={() => void bridge().revealPath(config.folder!)}>
+            <button className="kx-settings-button" aria-label="Show the folder in Finder" onClick={() => void shellUi.revealPath(config.folder!)}>
               <Icon name="folder" size={12} />
             </button>
           )}
@@ -253,10 +256,10 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
         <Group title="Conflicts" footer="Key's section of these files was edited by hand, so Key left them as they are and wrote its new version beside them (.conflict.md). Merge by hand, or let Key's version replace its section; your text outside it stays either way.">
           {status.conflicts.map((c) => (
             <Row key={c.id} label={c.title} detail={home(c.path)} path>
-              <button className="kx-settings-button" onClick={() => c.conflict && void bridge().revealPath(c.conflict)}>
+              <button className="kx-settings-button" onClick={() => c.conflict && void shellUi.revealPath(c.conflict)}>
                 Show
               </button>
-              <button className="kx-settings-button" onClick={() => void invoke("store_md_export_run", { ids: [c.id], force: true }, workspaceId).then(() => (loadStatus(), changed()))}>
+              <button className="kx-settings-button" onClick={() => void libraryAction("library.export.markdown.run", { workspaceId: workspaceId!, ids: [c.id], force: true }).then(() => (loadStatus(), changed()))}>
                 Use Key’s version
               </button>
             </Row>
@@ -267,14 +270,14 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
         <Group title="Deleted from the folder" help="markdown.removed" footer="You deleted these files from the export folder, so Key no longer writes them. Restore one to export it again.">
           {status.removed.slice(0, 20).map((r) => (
             <Row key={r.id} label={r.title} detail={home(r.path)} path>
-              <button className="kx-settings-button" onClick={() => void invoke("store_md_export_restore", { ids: [r.id] }, workspaceId).then(() => loadStatus())}>
+              <button className="kx-settings-button" onClick={() => void libraryAction("library.export.markdown.restore", { workspaceId: workspaceId!, ids: [r.id] }).then(() => loadStatus())}>
                 Restore
               </button>
             </Row>
           ))}
           {status.removed.length > 1 && (
             <Row label={`All ${status.removed.length.toLocaleString()} deleted files`} detail="Written again with the next export">
-              <button className="kx-settings-button" onClick={() => void invoke("store_md_export_restore", {}, workspaceId).then(() => loadStatus())}>
+              <button className="kx-settings-button" onClick={() => void libraryAction("library.export.markdown.restore", { workspaceId: workspaceId! }).then(() => loadStatus())}>
                 Restore all
               </button>
             </Row>
@@ -383,8 +386,8 @@ function HighlightExportSheet({ invoke, workspaceId, request, onClose }: { invok
   const [error, setError] = useState("");
   const [folder, setFolder] = useState<string | null>();
   useEffect(() => {
-    void invoke<{ config: MarkdownConfig }>("store_md_export_config", {}, workspaceId).then((r) => setFolder(r.config.folder ?? null));
-  }, [invoke, workspaceId]);
+    void libraryAction("library.export.markdown.config", { workspaceId }).then((r) => setFolder((r as { config: MarkdownConfig }).config.folder ?? null));
+  }, [workspaceId]);
   const scope = { ids: request.ids ?? null, collectionId: request.collectionId ?? null };
   const what = request.title ?? (request.ids ? plural(request.ids.length, "source") : "this collection");
   const act = async (how: "copy" | "save" | "folder") => {
@@ -393,17 +396,17 @@ function HighlightExportSheet({ invoke, workspaceId, request, onClose }: { invok
     setNotice("");
     try {
       if (how === "copy") {
-        const r = await invoke<{ text: string; count: number }>("store_md_export_render", scope, workspaceId);
+        const r = (await libraryAction("library.export.markdown.render", { workspaceId, ...scope })) as { text: string; count: number };
         await navigator.clipboard.writeText(r.text);
         setNotice(`Copied the highlights of ${plural(r.count, "source")} as Markdown`);
       } else if (how === "save") {
         const name = (request.title ?? "Highlights").replace(/[/:]/g, "-");
-        const path = await bridge().choosePath?.({ mode: "save", title: "Export highlights", defaultPath: `${name}.md`, extensions: ["md"] });
+        const path = await shellUi.choosePath({ mode: "save", title: "Export highlights", defaultPath: `${name}.md`, extensions: ["md"] });
         if (!path) return;
-        const r = await invoke<{ count: number }>("store_md_export_render", { ...scope, path }, workspaceId);
+        const r = (await libraryAction("library.export.markdown.render", { workspaceId, ...scope, path })) as { count: number };
         setNotice(`Saved the highlights of ${plural(r.count, "source")}`);
       } else {
-        const s = await invoke<Summary>("store_md_export_run", scope, workspaceId);
+        const s = (await libraryAction("library.export.markdown.run", { workspaceId, ...scope })) as Summary;
         setNotice(describe(s));
         if (s.conflicts.length || s.errors.length) setError([...s.conflicts, ...s.errors].map((p) => `${p.title}: ${p.message}`).join("\n"));
         changed();
@@ -487,8 +490,8 @@ export function useMarkdownExportStatus(invoke: Invoke, workspaceId?: string): S
   useEffect(() => {
     if (!workspaceId) return;
     const check = () =>
-      void invoke<Status>("store_md_export_status", {}, workspaceId)
-        .then(setStatus)
+      void libraryAction("library.export.markdown.status", { workspaceId })
+        .then((s) => setStatus(s as Status))
         .catch(() => {});
     check();
     const timer = setInterval(check, 15_000);

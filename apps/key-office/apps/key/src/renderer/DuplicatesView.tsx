@@ -13,6 +13,7 @@ import { valueText, type DuplicateGroup, type DuplicateReport, type MergePreview
 import "./entity.css";
 import "./hygiene.css";
 import { Explain } from "./explain";
+import { libraryAction } from "./actions-library";
 
 const KIND_LABEL = { exact: "Same identifier", likely: "Likely duplicate", version: "Preprint and published" } as const;
 
@@ -40,7 +41,7 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
   const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    void invoke<DuplicateReport>("store_duplicates", { withSources: true }, workspaceId)
+    void libraryAction("library.duplicates.list", { withSources: true, workspaceId })
       .then(setReport)
       .catch(() => setReport({ groups: [], count: 0, exactGroups: 0, exactRemovable: 0 }));
   }, [invoke, workspaceId]);
@@ -51,14 +52,14 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
     onChanged();
     load();
   };
-  const decide = async (group: DuplicateGroup, command: "store_mark_distinct" | "store_link_versions") => {
-    const op = await invoke<Operation>(command, { ids: group.ids }, workspaceId);
+  const decide = async (group: DuplicateGroup, action: "library.duplicates.distinct" | "library.versions.link") => {
+    const op = await libraryAction(action, { ids: group.ids, workspaceId });
     done(op);
   };
   const mergeAll = async () => {
     setBusy(true);
     try {
-      done(await invoke<Operation>("store_merge_exact", {}, workspaceId));
+      done(await libraryAction("library.merge.exact", { workspaceId }));
       setConfirmAll(false);
     } finally {
       setBusy(false);
@@ -101,19 +102,19 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
                 <span className="kx-spacer" />
                 {group.kind === "version" ? (
                   <>
-                    <button className="kx-page-action" onClick={() => void decide(group, "store_mark_distinct")}>
+                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicates.distinct")}>
                       Not related
                     </button>
                     <button className="kx-page-action" onClick={() => setReview(group.ids)}>
                       Merge…
                     </button>
-                    <button className="kx-page-action kx-page-action-primary" onClick={() => void decide(group, "store_link_versions")}>
+                    <button className="kx-page-action kx-page-action-primary" onClick={() => void decide(group, "library.versions.link")}>
                       Link as versions
                     </button>
                   </>
                 ) : (
                   <>
-                    <button className="kx-page-action" onClick={() => void decide(group, "store_mark_distinct")}>
+                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicates.distinct")}>
                       Not duplicates
                     </button>
                     <button className="kx-page-action kx-page-action-primary" onClick={() => setReview(group.ids)}>
@@ -181,7 +182,7 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    void invoke<MergePreview>("store_merge_preview", { ids, keep: keep ?? null }, workspaceId)
+    void libraryAction("library.merge.preview", { ids, keep: keep ?? null, workspaceId })
       .then((p) => {
         if (!live) return;
         setPreview(p);
@@ -193,14 +194,14 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
     };
   }, [invoke, workspaceId, ids, keep]);
   useEffect(() => {
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections).catch(() => {});
+    void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
   }, [invoke, workspaceId]);
   const names = useMemo(() => new Map(collections.map((c) => [c.id, c.name])), [collections]);
-  const run = async (command: string, args: Record<string, unknown>) => {
+  const run = async (work: () => Promise<Operation>) => {
     setBusy(true);
     setError("");
     try {
-      onDone(await invoke<Operation>(command, args, workspaceId));
+      onDone(await work());
     } catch (e) {
       setError(String(e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, ""));
     } finally {
@@ -211,7 +212,7 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
     if (!preview) return;
     const [kept, ...others] = preview.sources;
     const fields = Object.fromEntries(preview.fields.map((f) => [f.field, f.values[choices[f.field] ?? f.choice] ?? null]));
-    void run("store_merge_sources", { request: { keep: kept.id, others: others.map((o) => o.id), fields } });
+    void run(() => libraryAction("library.merge.apply", { workspaceId, request: { keep: kept.id, others: others.map((o) => o.id), fields } }));
   };
   const sources = preview?.sources ?? [];
   return (
@@ -304,10 +305,10 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
           )}
         </div>
         <footer className="kx-merge-actions">
-          <button className="kx-page-action" disabled={busy} onClick={() => void run("store_mark_distinct", { ids })} title="Never suggest these as duplicates again">
+          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.duplicates.distinct", { ids, workspaceId }))} title="Never suggest these as duplicates again">
             Not duplicates
           </button>
-          <button className="kx-page-action" disabled={busy} onClick={() => void run("store_link_versions", { ids })} title="Keep both, linked as versions of one work">
+          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.versions.link", { ids, workspaceId }))} title="Keep both, linked as versions of one work">
             Link as versions
           </button>
           <span className="kx-spacer" />

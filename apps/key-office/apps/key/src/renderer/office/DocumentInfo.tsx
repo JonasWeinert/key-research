@@ -13,6 +13,7 @@ import { Icon } from "../icons";
 import { bridge } from "../library-api";
 import { documentEditor, onDocumentEditors } from "./editors";
 import "./document-info.css";
+import { shellUi } from "../actions-shell";
 
 type Info = {
   path?: string | null;
@@ -179,7 +180,7 @@ function Statistics({ info }: { info: Info }) {
       <p>
         <span>Where</span>
         {path ? (
-          <button className="kx-doc-path" title={`${path} · Show in Finder`} onClick={() => void bridge().revealPath(path)}>
+          <button className="kx-doc-path" title={`${path} · Show in Finder`} onClick={() => void shellUi.revealPath(path)}>
             {path.replace(/^\/Users\/[^/]+/, "~")}
           </button>
         ) : (

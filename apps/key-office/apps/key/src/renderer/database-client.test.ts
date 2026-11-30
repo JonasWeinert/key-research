@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { DatabaseClient, databaseCommands, applySchemaOps, type DatabaseApply, type DatabaseOp } from "./database-client";
+import { DatabaseClient, databaseCommands, applySchemaOps, type DatabaseApply, type DatabaseOp, type DatabaseActionRun } from "./database-client";
 import type { Invoke } from "./library-api";
+import { databaseActionRunner } from "./database-specimen-actions";
 
 const schema = { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] };
 const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false });
@@ -24,7 +25,7 @@ function fixture() {
     throw new Error(command);
   };
   const on = (event: string, fn: (value: unknown) => void) => { listeners.set(event, fn); return () => { listeners.delete(event); }; };
-  const commands = databaseCommands(invoke, "w");
+  const commands = databaseCommands("w", databaseActionRunner(invoke) as DatabaseActionRun);
   const client = new DatabaseClient(commands, "w", "db", on);
   return { client, commands, calls, listeners, setRevision: (value: number) => { revision = value; } };
 }
@@ -37,7 +38,7 @@ describe("database client", () => {
       calls.push([command, args, workspaceId]);
       return null as T;
     };
-    const commands = databaseCommands(invoke, "workspace");
+    const commands = databaseCommands("workspace", databaseActionRunner(invoke) as DatabaseActionRun);
     await commands.create("Table");
     await commands.open("db");
     await commands.window("db", {}, 200, 100, "visible");
@@ -524,7 +525,7 @@ describe("database client", () => {
       if (command === "store_database_apply") return (++writes === 1 ? first.promise : second.promise) as T;
       throw new Error(command);
     };
-    const client = new DatabaseClient(databaseCommands(invoke, "w"), "w", "db", () => () => {});
+    const client = new DatabaseClient(databaseCommands("w", databaseActionRunner(invoke) as DatabaseActionRun), "w", "db", () => () => {});
     client.setViewport({}, 0, 4); await client.open(); await settled();
     const a = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r0" }]);
     const b = client.stageRow({ kind: "delete", rows: [client.tokenAt(0)!] }, async () => [{ type: "deleteRow", rowId: "r1" }]);

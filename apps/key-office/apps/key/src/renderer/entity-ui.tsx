@@ -1,3 +1,4 @@
+import { entityPage } from "./actions-library";
 // People, journals, topics and tags wherever they appear. Everywhere the same choice: a
 // click shows a small popover (who or what it is, and what the library holds of it) with
 // "Search library", which filters the library by it, and "Open overview", its own page;
@@ -11,6 +12,8 @@ import { Icon, type IconName } from "./icons";
 import { openItemAt, shellContext } from "./item-actions";
 import { creatorName, type PersonPageData, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
 import { itemHref } from "./note-editor";
+import { itemMenuSubset } from "./item-menu";
+import type { MenuEntry } from "./contributions/menus";
 import type { SearchFilter } from "./search-suggest";
 import "./entity.css";
 import { useDismiss } from "@key-reader/ui/dismiss";
@@ -19,7 +22,6 @@ export type EntityKind = "person" | "venue" | "topic" | "tag";
 export const ENTITY_KINDS: readonly EntityKind[] = ["person", "venue", "topic", "tag"];
 export const isEntityKind = (kind: string): kind is EntityKind => (ENTITY_KINDS as readonly string[]).includes(kind);
 export const ENTITY_ICON: Record<EntityKind, IconName> = { person: "person", venue: "journal", topic: "topic", tag: "tag" };
-export const ENTITY_COMMAND: Record<EntityKind, string> = { person: "store_person", venue: "store_venue", topic: "store_topic", tag: "store_tag" };
 
 export interface EntityRef {
   kind: EntityKind;
@@ -49,12 +51,9 @@ export function searchEntity(entity: EntityRef, from?: Element | null) {
 }
 export const openOverview = (entity: EntityRef, placement: "tab" | "split" = "tab") => openItemAt({ kind: entity.kind, id: entity.id }, placement, entity.name);
 
-/** The two choices as menu entries (right-click, the map's nodes). */
+/** The two choices as menu entries (right-click, the map's nodes): the item menu's own. */
 export function entityChoices(entity: EntityRef, from?: Element | null) {
-  return [
-    { label: "Search library", icon: "search" as const, run: () => searchEntity(entity, from) },
-    { label: "Open overview", icon: "external" as const, shortcut: "↩", run: () => openOverview(entity) },
-  ];
+  return itemMenuSubset([{ item: { kind: entity.kind, id: entity.id }, title: entity.name }], ["entity.search", "entity.overview"], from) as MenuEntry[];
 }
 
 /** Marks an element as showing an entity, for hover previews and the right-click menu. */
@@ -129,7 +128,7 @@ export function EntityPopover({
     if (!invoke || !workspaceId) return;
     let live = true;
     setData(undefined);
-    void invoke<PageData | null>(ENTITY_COMMAND[current.kind], { id: current.id }, workspaceId)
+    void (entityPage(workspaceId, current.kind, current.id) as Promise<PageData | null>)
       .then((page) => live && setData(page ? facts(current.kind, page) : null))
       .catch(() => live && setData(null));
     return () => {

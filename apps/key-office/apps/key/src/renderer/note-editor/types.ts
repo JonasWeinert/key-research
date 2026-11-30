@@ -63,6 +63,8 @@ export interface NoteEditorHandle {
   focus(): void;
   /** Scrolls to the first place the words `text` appear and selects them; false when absent. */
   reveal(text: string): boolean;
+  /** Explicit ProseMirror positions and selected text; reading it never changes selection. */
+  selection(): { from: number; to: number; text: string } | null;
 }
 
 /** What a host's citation finder is asked: the citation's works (editing one) and the note around it. */

@@ -4,6 +4,7 @@ import { Input } from "@key/design-system";
 import { ItemPage } from "./ItemPage";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
+import { databaseActionRunner } from "./database-specimen-actions";
 import "./chrome-tokens.css";
 import "@key/design-system/styles.css";
 import "./design-shell.css";
@@ -23,7 +24,11 @@ const record = {
   revision: 1,
   properties: { table: true },
 };
-(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {} };
+// The in-memory host serves the typed database actions the page calls; shell chrome
+// (overlays, titles) draws no native views here.
+const databaseActions = databaseActionRunner(invoke);
+const shellChrome = async (name: string, params: Record<string, unknown>) => name === "ui.overlay.open" ? { frames: [] } : name.startsWith("ui.") ? null : databaseActions(name, params);
+(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {}, actionWindowId: () => 1, action: shellChrome };
 function Specimen() {
   const [title, setTitle] = useState(record.title);
   const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";

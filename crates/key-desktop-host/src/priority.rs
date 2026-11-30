@@ -153,12 +153,22 @@ pub fn table() -> serde_json::Value {
         "classes": classes,
         "slowPrefixes": SLOW_PREFIXES,
         "quick": QUICK,
+        "actionRoutes": key_actions::desktop_routes(),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn actions_publish_their_existing_commands_for_bridge_scheduling() {
+        let table = table();
+        for (action, command) in key_actions::desktop_routes() {
+            assert_eq!(table["actionRoutes"][&action], command);
+            assert_eq!(class_of(table["actionRoutes"][&action].as_str().unwrap()), class_of(command));
+        }
+        assert_eq!(table["classes"][table["actionRoutes"]["library.source.update"].as_str().unwrap()], "interactive");
+    }
 
     #[test]
     fn database_commands_have_explicit_priorities() {

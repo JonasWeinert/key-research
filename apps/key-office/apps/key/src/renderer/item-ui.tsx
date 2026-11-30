@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The same affordances for an item wherever it appears: a preview on hover, a menu on
 // right-click, Quick Look on Space or ⌘Y (quick-look.tsx), and toasts that can undo. Any
 // element marked with `itemAttrs()` (or a key:// link in a note) takes part; App mounts
@@ -8,9 +9,6 @@ import { coverBackground, readAppearance } from "./page-appearance";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { Icon, type IconName } from "./icons";
 import {
-  copyCitation,
-  copyInTextCitation,
-  copyItemLink,
   describeItem,
   onToast, onToastEnd,
   openItemAt,
@@ -19,17 +17,15 @@ import {
   type ItemInfo,
   type Toast,
 } from "./item-actions";
-import { libraryChanged } from "./library-nav";
-import { openFileRename } from "./export-events";
-import { shareItems } from "./share/share";
 import { itemLinks } from "./item-links";
 import { bridge, type Invoke } from "./library-api";
 import NoteEditor, { itemFromHref, itemHref, setEmbedRenderer, setMapCenterSearch, type DraggedItem, type EmbedView, type ItemLink } from "./note-editor";
-import { EntityPopover, entityChoices, isEntityKind, type EntityRef } from "./entity-ui";
+import { EntityPopover, isEntityKind, type EntityRef } from "./entity-ui";
 import type { MapKind, MapNode } from "./library-api";
 import { noteSources } from "./note-sources";
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
-import { selectionActionsFor } from "./selection-actions";
+import type { MenuEntry } from "./contributions/menus";
+import { itemMenuEntries } from "./item-menu";
 import { useThumbnail } from "./thumbnails";
 import { elementForKey, entryOf, itemElementOf, listOf, lookOpen, lookState, lookTarget, openLook, subscribeLook, toggleLook, type LookEntry, type LookRequest } from "./quick-look-model";
 export { closeLook as closeQuickLook, followLook as followQuickLook, lookOpen as quickLookOpen, registerLookActions, entryOf as lookEntry, type LookEntry, type LookAction } from "./quick-look-model";import "./item-ui.css";
@@ -293,7 +289,7 @@ setEmbedRenderer((item, depth, label, view) => (view?.view === "map" ? <MapEmbed
 setMapCenterSearch(async (query) => {
   const { invoke, workspaceId } = shellContext();
   if (!invoke || !workspaceId || !query.trim()) return [];
-  const found = await invoke<MapNode[]>("store_map_centers", { text: query }, workspaceId).catch(() => []);
+  const found = await libraryAction("library.relations.centers", { workspaceId, text: query }).catch((): MapNode[] => []);
   const label: Record<string, string> = { person: "Person", venue: "Journal", topic: "Topic", tag: "Tag" };
   return found.map((n) => ({ id: n.id, title: n.name, itemKind: n.kind as ItemLink["kind"], detail: `${label[n.kind] ?? ""} · ${n.count} ${n.count === 1 ? "source" : "sources"}` }));
 });
@@ -344,13 +340,7 @@ function HoverCard({ target, onEnter, onLeave, onDismiss }: { target: { rect: DO
 
 // ── Context menu ─────────────────────────────────────────────────────────────
 
-export interface MenuEntry {
-  label: string;
-  icon?: IconName;
-  shortcut?: string;
-  run: () => void;
-  disabled?: boolean;
-}
+export type { MenuEntry } from "./contributions/menus";
 type MenuRequest = { x: number; y: number; entries: (MenuEntry | "-")[] };
 const menuListeners = new Set<(request: MenuRequest | undefined) => void>();
 /** Shows a menu of actions at a point (views add their own entries to an item's). */
@@ -358,80 +348,8 @@ export function showMenu(request: MenuRequest) {
   menuListeners.forEach((listener) => listener(request));
 }
 
-/** The actions every item has; `extra` comes first (a view's own, like Remove from canvas). */
-export function itemMenuEntries(items: { item: ItemLink; title: string }[], extra: (MenuEntry | "-")[] = [], from?: Element | null): (MenuEntry | "-")[] {
-  const { invoke, workspaceId } = shellContext();
-  const first = items[0];
-  const sourceLike = items.some(({ item }) => item.kind === "source");
-  const asDragged = items.map(({ item, title }) => ({ ...item, title }));
-  const entity = items.length === 1 && isEntityKind(first.item.kind) ? ({ kind: first.item.kind, id: first.item.id, name: first.title } as EntityRef) : undefined;
-  return [
-    ...extra,
-    ...(extra.length ? ["-" as const] : []),
-    ...(entity ? entityChoices(entity, from) : [{ label: "Open", icon: "arrowRight" as const, shortcut: "↩", run: () => openItemAt(first.item, "tab", first.title) }]),
-    { label: "Open beside", icon: "split", shortcut: "⌥↩", run: () => openItemAt(first.item, "split", first.title) },
-    { label: "Quick Look", icon: "search", shortcut: "Space", run: () => quickLook({ ...first.item, title: first.title }, { from: from ?? undefined }) },
-    "-",
-    { label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", shortcut: "⌘L", run: () => void copyItemLink(items) },
-    ...(sourceLike
-      ? [
-          { label: "Copy reference", icon: "quote" as const, shortcut: "⌘⇧C", run: () => invoke && workspaceId && void copyCitation(invoke, workspaceId, items.map((i) => i.item)) },
-          { label: "Copy in-text citation", icon: "quote" as const, shortcut: "⌘⇧A", run: () => invoke && workspaceId && void copyInTextCitation(invoke, workspaceId, items.map((i) => i.item)) },
-          ...sourceFileEntries(items, workspaceId),
-        ]
-      : []),
-    // Every way to send, export or copy it, in one place (renderer/share).
-    { label: "Share…", icon: "share", shortcut: "⌥⌘S", run: () => void shareItems(items, workspaceId) },
-    ...registeredEntries(items, workspaceId),
-    "-",
-    { label: "Send to canvas or note…", icon: "canvas", shortcut: "⌘⇧S", run: () => sendTo(asDragged) },
-    { label: "Show in inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => showInInspector(asDragged) },
-    ...trashEntries(items),
-  ];
-}
-
-/** Actions other features register for selected sources (selection-actions.ts). */
-function registeredEntries(items: { item: ItemLink; title: string }[], workspaceId?: string): (MenuEntry | "-")[] {
-  if (!workspaceId || items.some(({ item }) => item.kind !== "source" || item.anchor)) return [];
-  const ctx = { workspaceId, sourceIds: items.map(({ item }) => item.id) };
-  const found = selectionActionsFor(ctx);
-  return found.length ? ["-", ...found.map((a): MenuEntry => ({ label: a.label, icon: a.icon, run: () => void a.run(ctx) }))] : [];
-}
-
-/** Rename files, for whole sources (Export highlights is Share's). */
-function sourceFileEntries(items: { item: ItemLink; title: string }[], workspaceId?: string): MenuEntry[] {
-  const ids = items.filter(({ item }) => item.kind === "source" && !item.anchor).map(({ item }) => item.id);
-  if (!ids.length) return [];
-  return [
-    { label: ids.length > 1 ? "Rename files…" : "Rename file…", icon: "doc", run: () => openFileRename({ workspaceId, ids }) },
-  ];
-}
-
-/** "Move to Trash" for whole sources (they can be restored) and notes (after asking). */
-function trashEntries(items: { item: ItemLink; title: string }[]): (MenuEntry | "-")[] {
-  const { invoke, workspaceId } = shellContext();
-  if (!invoke || !workspaceId || items.some(({ item }) => item.anchor || (item.kind !== "source" && item.kind !== "note"))) return [];
-  const sources = items.filter(({ item }) => item.kind === "source").map(({ item }) => item.id);
-  const notes = items.filter(({ item }) => item.kind === "note").map(({ item }) => item.id);
-  return [
-    "-",
-    {
-      label: notes.length ? (items.length > 1 ? `Delete ${items.length} items…` : "Delete note…") : "Move to Trash",
-      icon: "trash",
-      run: async () => {
-        if (notes.length && !window.confirm(notes.length === 1 ? "Delete this note? This cannot be undone." : `Delete ${notes.length} notes? This cannot be undone.`)) return;
-        if (sources.length) await invoke("store_trash", { ids: sources, trashed: true }, workspaceId);
-        for (const id of notes) await invoke("store_note_delete", { id }, workspaceId);
-        window.dispatchEvent(new Event("key:notes-changed"));
-        libraryChanged();
-        if (sources.length)
-          toast(sources.length === 1 ? "Moved to Trash" : `Moved ${sources.length} sources to Trash`, () =>
-            void invoke("store_trash", { ids: sources, trashed: false }, workspaceId).then(() => libraryChanged()),
-          );
-      },
-    },
-  ];
-}
+// The entries every item has are contributions (item-menu.ts).
+export { itemMenuEntries } from "./item-menu";
 
 function ContextMenu({ request, onClose }: { request: MenuRequest; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);

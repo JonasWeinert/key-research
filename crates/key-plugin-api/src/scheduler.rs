@@ -1,0 +1,74 @@
+//! What a plugin asks of the sealed `kernel.scheduler`. Scheduling is dynamic: shares rather
+//! than hard caps, foreground first, idle capacity borrowed; plugins activate on demand and
+//! unload when idle; a resident slot needs the user's grant (user decision, 2026-11-30). The
+//! classes are key-store's `priority::Class`, which already orders the store's work.
+use crate::When;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// key-store's priority classes (crates/key-store/src/priority.rs), best first.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "lowercase")]
+pub enum Class {
+    Interactive,
+    Foreground,
+    Visible,
+    Background,
+    Idle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SchedulerRequest {
+    /// Relative weight among plugins with work in the same class, 1..=100 (default 10).
+    /// A share is a floor under contention, not a cap: idle capacity is lent out.
+    #[serde(default = "default_share")]
+    pub share: u8,
+    /// Unload after this many seconds without work (default 60). Ignored while resident.
+    #[serde(default = "default_idle")]
+    pub idle_unload_secs: u32,
+    /// Ask for a resident slot; granted only by the user (`resident` permission).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resident: Option<Resident>,
+    /// Soft memory expectation per instance; the monitor flags plugins far above it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mb: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<ScheduledJob>,
+}
+
+fn default_share() -> u8 {
+    10
+}
+fn default_idle() -> u32 {
+    60
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Resident {
+    /// Shown in the grant sheet.
+    pub reason: String,
+}
+
+/// The kernel wakes the plugin to run `action` on this cadence, at `class` or lower.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ScheduledJob {
+    pub id: String,
+    /// One of the plugin's own actions.
+    pub action: String,
+    /// Minimum seconds between runs; the kernel may delay (battery, load), never run early.
+    pub every_secs: u32,
+    #[serde(default = "idle")]
+    pub class: Class,
+    /// Extra conditions, e.g. `power.onBattery == false && network.online`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+fn idle() -> Class {
+    Class::Idle
+}

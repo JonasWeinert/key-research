@@ -1,20 +1,18 @@
+import { libraryAction } from "./actions-library";
 import { Button } from "@key/design-system";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import type {
   LibrarySource,
   LibraryHit,
-  LibraryHomeProps,
 } from "./LibraryHome";
 export default function SearchSourceMetadata({
   hit,
-  invoke,
   workspaceId,
   onClose,
   onEdit,
 }: {
   hit: LibraryHit;
-  invoke: LibraryHomeProps["invoke"];
   workspaceId?: string;
   onClose: () => void;
   onEdit: (source: LibrarySource) => void;
@@ -34,20 +32,12 @@ export default function SearchSourceMetadata({
     setError("");
     const scope = hit.workspaceId || workspaceId;
     void Promise.all([
-      invoke<{ documents: LibrarySource[] }>(
-        "semantic_library_page",
-        { documentHashes: [hit.documentHash], offset: 0, limit: 1 },
-        scope,
-      ),
-      invoke<{
-        tags: string[];
-        collections: string[];
-        properties: Record<string, unknown>;
-      }>("library_metadata_details", { hash: hit.documentHash }, scope),
+      libraryAction("library.documents.page", { workspaceId: scope ?? "", documentHashes: [hit.documentHash], offset: 0, limit: 1 }),
+      libraryAction("library.source.details", { workspaceId: scope ?? "", hash: hit.documentHash }),
     ])
       .then(([page, meta]) => {
         if (live) {
-          setSource(page.documents[0]);
+          setSource(page.documents[0] as LibrarySource | undefined);
           setMetadata(meta);
         }
       })
@@ -57,7 +47,7 @@ export default function SearchSourceMetadata({
     return () => {
       live = false;
     };
-  }, [hit.documentHash, hit.workspaceId, workspaceId, invoke]);
+  }, [hit.documentHash, hit.workspaceId, workspaceId]);
   return (
     <aside
       className={`key-library-detail key-search-metadata ${expanded ? "metadata-expanded" : ""}`}

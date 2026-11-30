@@ -18,6 +18,7 @@ import { errorText, fileName } from "./reference-managers-api";
 import type { Mode } from "./zotero-sheet-model";
 import "./reference-library.css";
 import "./add-sheet.css";
+import { shellUi } from "./actions-shell";
 
 /** Opens the Zotero sheet over any tab (the shell listens), on a mode's second step when given. */
 export const openZoteroSheet = (mode?: Mode) => window.dispatchEvent(new CustomEvent("key:open-zotero", { detail: mode ? { mode } : undefined }));
@@ -99,7 +100,7 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
       setAdding(true);
       setBusy("files", true);
       try {
-        const created = await bridge().importPaths(workspaceId, documents, collectionId);
+        const created = await shellUi.importPaths(workspaceId, documents, collectionId);
         if (created.length) {
           libraryChanged();
           onChanged();
@@ -142,10 +143,7 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
     }
   };
   const chooseFiles = async () => {
-    const api = bridge();
-    const request = { mode: "open" as const, title: "Add to library", allowFolders: true };
-    // Several at once where the shell offers it; one otherwise.
-    const paths = api.choosePaths ? ((await api.choosePaths(request)) ?? []) : [await api.choosePath(request)].filter((p): p is string => !!p);
+    const paths = await shellUi.choosePaths({ title: "Add to library", allowFolders: true });
     if (paths.length) void takePaths(paths);
   };
 

@@ -1,0 +1,146 @@
+/** Deterministic in-memory host. No filesystem, IPC, engines, network or native windows. */
+import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
+import type { CanvasDoc } from "./canvas/model";
+import type { Highlight } from "./item-actions";
+import type { ActionTransportOptions } from "../shared/actions";
+
+export const specimenWorkspace = "b1-specimen";
+export const specimenTime = Date.UTC(2026, 10, 30, 12);
+export const specimenSources: Source[] = [
+  { id: "specimen-memory", kind: "reference", itemType: "article", title: "Memory, sleep and learning", creators: [{ family: "Rivera", given: "Ana" }, { family: "Chen", given: "Lee" }], year: 2024, containerTitle: "Journal of Learning", volume: "12", issue: "3", pages: "41–58", doi: "10.5555/specimen-memory", abstract: "Sleep supports the consolidation of newly learned material. This specimen preserves the library’s metadata, notes and highlight controls.", tags: ["memory", "to read"], properties: { Status: "Reading" }, collections: ["reading"], starred: true, indexStatus: "metadata", indexedChunks: 0, indexTotal: 0, noteCount: 1, annotationCount: 1, addedAt: specimenTime - 86400000, updatedAt: specimenTime, enrichStatus: "done" },
+  { id: "specimen-methods", kind: "reference", itemType: "book", title: "Methods for everyday research", creators: [{ family: "Okafor", given: "Sam" }], year: 2023, publisher: "Example Press", tags: ["methods"], properties: {}, collections: [], starred: false, indexStatus: "metadata", indexedChunks: 0, indexTotal: 0, noteCount: 0, annotationCount: 0, addedAt: specimenTime - 172800000, updatedAt: specimenTime, enrichStatus: "done" },
+  { id: "specimen-open", kind: "web", itemType: "webpage", title: "An introduction to open science", creators: [{ literal: "Open Research Group" }], year: 2025, url: "https://example.test/open-science", tags: ["methods"], properties: {}, collections: ["reading"], starred: false, indexStatus: "ready", indexedChunks: 8, indexTotal: 8, noteCount: 0, annotationCount: 0, addedAt: specimenTime - 259200000, updatedAt: specimenTime, enrichStatus: "done" },
+];
+export const specimenNote: Note = {
+  id: "specimen-note", sourceId: specimenSources[0].id, title: "Reading notes", createdAt: specimenTime, updatedAt: specimenTime,
+  body: '# Reading notes\n\nSleep and memory are closely related. **Compare the methods** before drawing a conclusion.\n\n## Questions\n\n- How was recall measured?\n- Was the follow-up long enough?\n\n```callout tone="tip"\nCheck the sample and the comparison group.\n```\n\n```quote source="specimen-memory" page="0"\nSleep supports the consolidation of newly learned material.\n```\n\nSee [the source](key://source/specimen-memory).',
+};
+export const specimenHighlights: Highlight[] = [{ id: "specimen-highlight", text: "Sleep supports the consolidation of newly learned material.", comment: "Compare the follow-up measures.", color: "orange", anchor: { pages: [{ page: 0 }] } }];
+export const specimenCanvas: CanvasDoc = {
+  version: 1,
+  nodes: [
+    { id: "question", type: "shape", shape: "rect", text: "Research question", color: "blue", x: 0, y: 0, w: 240, h: 120 },
+    { id: "evidence", type: "item", ref: { kind: "source", id: specimenSources[0].id }, title: specimenSources[0].title!, x: 340, y: 0, w: 280, h: 200, face: "abstract" },
+    { id: "next", type: "text", text: "Compare methods\nCheck the follow-up", color: "ink", x: 80, y: 270, w: 310, h: 110 },
+  ],
+  edges: [{ id: "supports", from: { node: "question" }, to: { node: "evidence" }, label: "Evidence", color: "ink" }],
+};
+export const specimenSettings: AppSettings = { theme: "light", onboarded: true, layoutModel: true, zoteroSync: false, openalex: true, openalexMailto: "", openalexApiKey: "", webProviders: {}, addFromSource: "ask", keyboard: { keymap: {}, vim: false } };
+export const specimenInfo: AppInfo = { version: "0.1.0", electron: "43.3.0", platform: "darwin", userData: "/fixture/Key", workspaceParent: "/fixture/Workspaces", modelDir: "/fixture/Models", zoteroDir: "", zoteroFound: false, notices: null };
+
+// A valid, original, one-page PDF. The real PDF.js reader asks our host for byte ranges.
+export function specimenPdf(): Uint8Array {
+  const stream = "BT /F1 20 Tf 60 710 Td (Memory, sleep and learning) Tj 0 -38 Td /F1 12 Tf (A deterministic PDF reader specimen.) Tj ET\n";
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", `<< /Length ${stream.length} >>\nstream\n${stream}endstream`];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => { const offset = pdf.length; pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; return offset; });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(pdf);
+}
+
+export function createActionSpecimenHost() {
+  const sources = structuredClone(specimenSources), note = structuredClone(specimenNote);
+  const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
+  const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
+  const unexpected: string[] = [];
+  const pdf = specimenPdf();
+  const counts = { all: sources.length, trashed: 0, starred: 1, unfiled: 1, ready: 1, indexing: 0, attention: 0 };
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+    calls.push({ command, args, workspaceId });
+    let result: unknown;
+    switch (command) {
+      case "store_sources": result = { items: sources, total: sources.length, nextOffset: null, counts }; break;
+      case "store_source": case "store_refresh": result = sources.find(source => source.id === args?.id) ?? null; break;
+      case "store_collections": result = [{ id: "reading", name: "Reading", parentId: null, position: 0, sourceCount: 2 }]; break;
+      case "store_facets": result = { tags: [{ value: "memory", count: 1 }, { value: "methods", count: 2 }], itemTypes: [{ value: "article", count: 1 }], kinds: [], years: [] }; break;
+      case "store_status": result = { model: { state: "ready", received: 0, total: 0 }, busy: false, vectors: 8, counts }; break;
+      case "store_duplicates_summary": result = { count: 0 }; break;
+      case "store_retractions": result = { flagged: 0, unseen: 0, checked: sources.length, items: [] }; break;
+      case "store_zotero_plugin_status": result = null; break;
+      case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
+      case "store_fill_marks": result = { cells: {}, recipes: [] }; break;
+      case "store_fill_source_cells": result = {}; break;
+      case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
+      case "source_conflicts": result = { id: args?.id, title: sources[0].title, via: null, changes: [] }; break;
+      case "find_pdf_page": result = null; break;
+      case "store_filter_fields": case "store_suggest": case "store_versions": case "store_full_texts": result = []; break;
+      case "library_annotations": result = args?.hash === sources[0].id ? specimenHighlights : []; break;
+      case "store_index_priority": result = true; break;
+      case "store_notes": result = args?.sourceId === sources[0].id ? [note] : []; break;
+      case "store_note": result = args?.id === note.id ? note : null; break;
+      case "store_links": result = { outgoing: [], backlinks: [] }; break;
+      case "store_cited_in": result = { items: [] }; break;
+      case "store_source_graph": result = { people: [], topics: [], keywords: [], grants: [], references: [], citedBy: [] }; break;
+      case "store_reading": result = { status: "reading", manual: false, page: 0, pageCount: 1, pagesRead: 1 }; break;
+      case "store_related": result = { manual: [], cites: [], citedBy: [], versions: [] }; break;
+      case "store_canvas": result = { id: "specimen-canvas", title: "Research map", doc: specimenCanvas }; break;
+      case "library_source_range": {
+        if (args?.hash !== "specimen-pdf" || !Number.isInteger(args.offset) || !Number.isInteger(args.length)) throw Error("Invalid PDF range request");
+        result = pdf.slice(Number(args.offset), Number(args.offset) + Number(args.length)).buffer; break;
+      }
+      default: unexpected.push(command); throw Error(`Unmocked specimen host command: ${command}`);
+    }
+    return structuredClone(result) as T;
+  };
+  const key = {
+    invoke,
+    action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
+      actionCalls.push(structuredClone({ name, params, options }));
+      // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
+      const commands: Record<string, string> = {
+        "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.links.highlightUses": "store_highlight_uses",
+        "library.fill.marks": "store_fill_marks", "library.fill.sourceCells": "store_fill_source_cells",
+        "library.source.graph": "store_source_graph", "library.source.refresh": "store_refresh", "library.source.enrich": "store_enrich", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
+        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
+        "library.source.trash": "store_trash", "library.source.delete": "store_delete", "library.index.prioritize": "store_index_priority",
+        "library.index.status": "store_status", "library.index.control": "store_index_control", "library.collection.list": "store_collections",
+        "library.collection.create": "store_collection_create", "library.collection.update": "store_collection_update",
+        "library.collection.delete": "store_collection_delete", "library.collection.reorder": "store_collection_reorder",
+        "library.collection.membership": "store_membership", "library.note.get": "store_note", "library.note.list": "store_notes",
+        "library.note.save": "store_note_save", "library.highlights.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
+        "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
+        "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
+        "library.reading.get": "store_reading", "library.related.list": "store_related",
+        // Item 13: files, media, import and citations.
+        "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
+        "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
+        "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status",
+        // Item 15: canvases and source details.
+        "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
+        "library.source.details": "library_metadata_details",
+        "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
+      };
+      // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
+      if (name === "ui.overlay.open") return { frames: [] } as T;
+      if (name === "ui.overlay.close" || name === "ui.pane.title" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
+      // No passages wait for a source's note in the specimen.
+      if (name === "ui.note.takeAppends") return { appends: [] } as T;
+      if (!commands[name] || params.workspaceId !== specimenWorkspace) {
+        unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
+      }
+      const { workspaceId, ...args } = params;
+      // As crates/key-actions/src/cite.rs: public links name the action's workspace in the handler's arguments.
+      if (name === "library.cite.render") { const links = args.links; delete args.links; if (links === true) args.workspaceId = workspaceId; }
+      if (name === "library.cite.links") args.workspaceId = workspaceId;
+      return key.invoke<T>(commands[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
+    },
+    on: (event: string, callback: (payload: unknown) => void) => {
+      const set = listeners.get(event) ?? new Set(); listeners.set(event, set); set.add(callback);
+      return () => { set.delete(callback); };
+    },
+    appSettings: async () => ({ settings: structuredClone(specimenSettings), info: specimenInfo }),
+    readerReady: async () => ({ source: { hash: "specimen-pdf", size: pdf.byteLength, title: "Memory, sleep and learning" }, workspaceId: specimenWorkspace }),
+    readerState: () => {},
+    nativeEditHistory: () => {},
+    actionWindowId: () => 1,
+    tabAction: async (action: string) => {
+      if (action === "global-overlay-open") return { frames: [] };
+      if (["global-overlay-close", "content-title"].includes(action)) return null;
+      unexpected.push(`tabAction:${action}`); throw Error(`Unmocked specimen tab action: ${action}`);
+    },
+  };
+  return { invoke, key, calls, actionCalls, unexpected };
+}

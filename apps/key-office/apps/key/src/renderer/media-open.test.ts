@@ -2,13 +2,15 @@
 import { expect, it, vi } from "vitest";
 import { openMediaSource, takeMediaFocus } from "./media-open";
 import { itemFromHref } from "./note-editor/types";
+import { typedHost, MEDIA_ROUTES } from "./test-action-host";
 it("parses note media links in Rust and reveals them in an ordinary source tab", async () => {
     const tabAction = vi.fn(async () => { });
     (window as any).key = { tabAction };
     const invoke = vi.fn(async () => ({ kind: "time", start: 12, end: 20 }));
     const item = itemFromHref("key://source/s#t=12,20")!;
     expect(item.anchor).toBe("t=12,20");
-    await openMediaSource(invoke as any, "w", item.id, item.anchor, "Video");
+    const typed = typedHost(invoke, MEDIA_ROUTES);
+    await (openMediaSource as (...a: unknown[]) => Promise<unknown>)(...(process.env.B1_LEGACY ? [typed] : []), "w", item.id, item.anchor, "Video");
     expect(invoke).toHaveBeenCalledWith("store_media_anchor_parse", { fragment: "t=12,20" }, "w");
     expect(tabAction).toHaveBeenCalledWith("open-content", expect.objectContaining({ section: "source", sourceId: "s" }));
     expect(takeMediaFocus("other", "s")).toBeUndefined();

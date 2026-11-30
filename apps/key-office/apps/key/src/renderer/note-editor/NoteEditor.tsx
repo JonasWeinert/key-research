@@ -1,4 +1,5 @@
 import { registerEditorCommands } from "../commands/editor-commands";
+import { attachNoteVim } from "../vim/prosemirror";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
@@ -382,6 +383,9 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
   }, [editor]);
 
 
+  // Vim (Settings › Keyboard): inert while the setting is off.
+  useEffect(() => (editor && !editor.isDestroyed ? attachNoteVim(editor) : undefined), [editor]);
+
   // a different note loaded from outside: replace without emitting onChange
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -453,6 +457,11 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
           if (editor && !editor.isDestroyed) editor.commands.focus(touched.current ? undefined : "end");
         },
         reveal: (text) => (editor && !editor.isDestroyed ? revealText(editor, text) : false),
+        selection: () => {
+          if (!editor || editor.isDestroyed) return null;
+          const { from, to } = editor.state.selection;
+          return { from, to, text: editor.state.doc.textBetween(from, to, "\n") };
+        },
       };
     },
     [editor],

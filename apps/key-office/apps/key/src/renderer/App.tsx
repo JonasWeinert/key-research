@@ -1,3 +1,7 @@
+import { shellUi } from "./actions-shell";
+import { workspaceAction } from "./actions-workspace";
+import { groupTabsApi, shellLayoutApi } from "./actions-shell-layout";
+import { libraryAction } from "./actions-library";
 import { Button, Input } from "@key/design-system";
 import { Icon, type IconName } from "./icons";
 import { ModelProgressPill, useModelProgress } from "./model-progress";
@@ -27,6 +31,7 @@ import Inspector from "./Inspector";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
+import { useRendererActions } from "./actions-react";
 // Documents opened at a heading or passage: announced before their (lazy) editor loads.
 import "./office/open";
 import { SHOW_DOCUMENT_INFO } from "./office/editors";
@@ -52,6 +57,7 @@ import { InboxRow } from "./inbox-row";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 import TrackedFileSheetHost from "./TrackedFileSheet";
 import { dragDocumentKind, dragPassedOn, dropFiles, onDragEnded } from "./workspace-files";
+import { withShortcut } from "./contributions/shortcuts";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
@@ -72,7 +78,7 @@ interface Project {
 interface RecordItem {
   id: string;
   kind: string;
-  documentHash?: string;
+  documentHash?: string | null;
   title: string;
   body: string;
   properties: Record<string, unknown>;
@@ -100,6 +106,8 @@ interface TabState {
   /** The workspace this window shows; other windows' workspaces for the switcher. */
   workspaceId?: string;
   windowId?: string;
+  /** Numeric Electron id used by explicit UI catalogue actions. */
+  actionWindowId?: number;
   windowCount?: number;
   windows?: { windowId: string; workspaceId: string }[];
   /** Editor groups, left to right. */
@@ -201,27 +209,17 @@ const groupSummaries = (state: TabState) =>
   );
 const groupApis = new Map<string, TabsApi>();
 /** A group's strip acts on main through this (one object per group, so effects keyed on it stay put). */
-function groupApi(groupId: string): TabsApi {
-  let made = groupApis.get(groupId);
+function groupApi(windowId: number | undefined, groupId: string): TabsApi {
+  const key = `${windowId}:${groupId}`;
+  let made = groupApis.get(key);
   if (!made) {
-    made = {
-      activate: (tabId) => api().tabAction("activate", { tabId }),
-      close: (tabId) => api().tabAction("close", { tabId }),
-      reorder: (tabId, index) => api().tabAction("reorder", { tabId, index }),
-      showNewMenu: () => api().tabAction("new", { groupId }),
-      showMenu: (x, y) => api().tabAction("tab-menu", { x, y, groupId }),
-      showTabMenu: (tabId, x, y) => api().tabAction("tab-context-menu", { tabId, x, y }),
-      dropTab: (drop) => api().tabAction("drop-tab", drop as unknown as Record<string, unknown>),
-      tearOff: (tabId) => api().tabAction("tear-off", { tabId }),
-      notifyChromePressed: () => {
-        void api().tabAction("chrome-pressed");
-      },
-    };
-    groupApis.set(groupId, made);
+    made = groupTabsApi(bridge(), windowId, groupId);
+    groupApis.set(key, made);
   }
   return made;
 }
 export default function App() {
+  useRendererActions();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]),
     [workspaceId, setWorkspaceId] = useState<string>();
   const [projects, setProjects] = useState<Project[]>([]),
@@ -257,7 +255,7 @@ export default function App() {
       frame = requestAnimationFrame(() => {
         const width = Math.round(node.getBoundingClientRect().width);
         setSidebarWidth(width);
-        void api().tabAction("sidebar-width", { width });
+        void shellUi.sidebarWidth(width).catch(() => {});
       });
     });
     observer.observe(node);
@@ -312,8 +310,11 @@ export default function App() {
       setError(String(e));
     }
   };
-  const action = (name: string, payload?: Record<string, unknown>) =>
-    void task(() => api().tabAction(name, payload));
+  const shellLayout = shellLayoutApi(bridge(), tabs.actionWindowId);
+  const layoutTask = (run: () => Promise<unknown>) => void task(async () => { await run(); });
+  /** Opens content in this window through the explicit ui.content.open action. */
+  const openContent = (payload: Record<string, unknown>) =>
+    void task(async () => { await shellUi.openContent(payload); });
   // App preferences, Settings and the first-run welcome.
   const [prefs, setPrefs] = useState<{ settings: AppSettings; info: AppInfo }>();
   // Key Settings (⌘,) and Workspace Settings (⌥⌘,): one of them at a time.
@@ -406,12 +407,8 @@ export default function App() {
     setRecords([]);
     if (!workspaceId) return;
     void Promise.all([
-      invoke<Project[]>("workspace_projects", {}, workspaceId),
-      invoke<RecordItem[]>(
-        "workspace_records",
-        { projectId: projectId || null, limit: 500, offset: 0 },
-        workspaceId,
-      ),
+      libraryAction("library.projects.list", { workspaceId }),
+      libraryAction("library.records.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 }),
     ])
       .then(([p, r]) => {
         if (!cancelled) {
@@ -429,7 +426,7 @@ export default function App() {
   const chooseScope = (id?: string, project?: string) => {
     setWorkspaceId(id);
     setProjectId(project);
-    action("open-content", {
+    openContent({
       section: "sources",
       workspaceId: id,
       projectId: project,
@@ -452,13 +449,10 @@ export default function App() {
       return;
     }
     if (r.properties?.path && r.properties?.editor) {
-      action("open-record-file", {
-        recordId: r.id,
-        workspaceId: r.workspaceId || workspaceId,
-      });
+      layoutTask(() => shellUi.openRecordFile(r.workspaceId || workspaceId, r.id));
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId: r.workspaceId || workspaceId,
       projectId,
@@ -469,17 +463,17 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>([]);
   useEffect(() => {
     if (!workspaceId) return setNotes([]);
-    const load = () => void invoke<Note[]>("store_notes", {}, workspaceId).then(setNotes).catch(() => setNotes([]));
+    const load = () => void libraryAction("library.note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
     load();
     window.addEventListener("key:notes-changed", load);
     return () => window.removeEventListener("key:notes-changed", load);
   }, [invoke, workspaceId, refreshKey]);
   const openNote = (note: Pick<Note, "id" | "title">) =>
-    action("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
+    openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
     setCreateMenu(false);
     if (!workspaceId) throw Error("Choose a workspace to create a note.");
-    const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspaceId);
+    const note = await libraryAction("library.note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
     notesChanged();
     openNote(note);
     return note;
@@ -489,18 +483,18 @@ export default function App() {
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId) return setCanvases([]);
-    const load = () => void invoke<{ id: string; title: string }[]>("store_canvases", {}, workspaceId).then(setCanvases).catch(() => setCanvases([]));
+    const load = () => void libraryAction("library.canvas.list", { workspaceId }).then(setCanvases).catch(() => setCanvases([]));
     load();
     window.addEventListener("key:canvases-changed", load);
     return () => window.removeEventListener("key:canvases-changed", load);
   }, [invoke, workspaceId, refreshKey]);
   const openCanvas = (canvas: { id: string; title: string }) =>
-    action("open-content", { section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
+    openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
   const createCanvas = () =>
     void task(async () => {
       setCreateMenu(false);
       if (!workspaceId) throw Error("Choose a workspace to create a canvas.");
-      const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspaceId);
+      const canvas = await libraryAction("library.canvas.create", { workspaceId });
       window.dispatchEvent(new Event("key:canvases-changed"));
       openCanvas(canvas);
     });
@@ -514,13 +508,13 @@ export default function App() {
     }
     if (kind === "database") {
       void task(async () => {
-        const record = await createTableDatabase(invoke, workspaceId, projectId);
+        const record = await createTableDatabase(workspaceId, projectId);
         setRefreshKey(k => k + 1);
-        await api().tabAction("open-content", { section: "record", workspaceId, projectId, record });
+        await shellUi.openContent({ section: "record", workspaceId, projectId, record });
       });
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId,
       projectId,
@@ -607,7 +601,7 @@ export default function App() {
   const inspectorWidth = inspectorOpen ? INSPECTOR_WIDTH : 0;
   useEffect(() => {
     localStorage.setItem("key.inspector.open", String(inspectorOpen));
-    void api().tabAction("inspector-width", { width: inspectorWidth });
+    void shellUi.inspectorWidth(inspectorWidth).catch(() => {});
   }, [inspectorOpen, inspectorWidth]);
   useEffect(() => onShowInInspector(() => setInspectorOpen(true)), []);
   // The editor's File › Info (and Key's Document Info): the inspector, on the document.
@@ -646,7 +640,7 @@ export default function App() {
   );
   useEffect(() => api().on("toggle-inspector", () => setInspectorOpen((open) => !open)), []);
   const switchWorkspace = (id: string, newWindow = false) =>
-    task(() => api().tabAction("switch-workspace", { workspaceId: id, newWindow }));
+    task(async () => { await shellUi.switchWorkspace(id, newWindow); });
   const [switcherRequest, setSwitcherRequest] = useState(0);
   // The Zotero sheet, from the status bar or the library's Add menu, over any tab.
   const [zoteroSheet, setZoteroSheet] = useState<boolean | "import" | "sync">(false);
@@ -745,16 +739,16 @@ export default function App() {
     if (dragging && !dragOverlay.current) {
       const id = `tab-drag-${crypto.randomUUID()}`;
       dragOverlay.current = id;
-      void (api().tabAction("global-overlay-open", { id }) as unknown as Promise<{ frames?: Frame[] }>)
+      void shellUi.openOverlay(id)
         .then((result) => {
-          if (dragOverlay.current === id) setDragFrames(result?.frames ?? []);
+          if (dragOverlay.current === id) setDragFrames((result?.frames ?? []) as Frame[]);
         })
         .catch(() => {});
     } else if (!dragging && dragOverlay.current) {
       const id = dragOverlay.current;
       dragOverlay.current = undefined;
       setDragFrames([]);
-      void api().tabAction("global-overlay-close", { id });
+      void shellUi.closeOverlay(id).catch(() => {});
     }
   };
   const totalTabs = tabs.tabs.length;
@@ -869,22 +863,22 @@ export default function App() {
         commands={[
           { id: "new-note", label: "New note", icon: "note", run: createNote },
           { id: "new-canvas", label: "New canvas", icon: "canvas", run: createCanvas },
-          { id: "library", label: "Show library", icon: "books", run: () => action("open-content", { section: "sources", workspaceId }) },
+          { id: "library", label: "Show library", icon: "books", run: () => openContent({ section: "sources", workspaceId }) },
           ...(workspaceId ? [{ id: "tags", label: "Organise tags…", icon: "tag" as const, run: () => openTagManager(workspaceId) }] : []),
           ...(workspaceId ? [{ id: "databases", label: "Search databases…", icon: "database" as const, keywords: "pubmed scopus web of science openalex systematic review query builder", run: () => openDatabaseSearch(workspaceId) }] : []),
           ...(workspaceId ? [
             { id: "review-new", label: "New systematic review…", icon: "checklist" as const, keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan", run: () => newReview(workspaceId) },
             { id: "review-open", label: "Open review file…", icon: "checklist" as const, keywords: "systematic review import merge", run: () => openReviewFile(invoke, workspaceId) },
           ] : []),
-          { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => action("open-content", { section: "highlights", workspaceId }) },
-          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
+          { id: "highlights", label: "All highlights", icon: "quote", run: () => openContent({ section: "highlights", workspaceId }) },
+          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => action("split-right") },
-          { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => action("quick-capture") },
-          { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
-          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
-          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", shortcut: "⌘/", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
-          { id: "all-tabs", label: "Show all tabs", icon: "tabs", shortcut: "⌃⇥", keywords: "switch tab overview open tabs", run: () => setTimeout(() => void action("tab-switcher", { op: "open" })) },
+          { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
+          { id: "capture", label: "Quick capture", icon: "plus", run: () => layoutTask(() => shellUi.quickCapture()) },
+          { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
+          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
+          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
+          { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
         ]}
       />
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
@@ -920,7 +914,7 @@ export default function App() {
           }}
           onOpenLibrary={(id) => {
             setSettingsSection(undefined);
-            if (id === tabs.workspaceId) action("open-content", { section: "sources", workspaceId: id });
+            if (id === tabs.workspaceId) openContent({ section: "sources", workspaceId: id });
             else void switchWorkspace(id);
           }}
           onWorkspacesChanged={refreshWorkspaces}
@@ -940,7 +934,7 @@ export default function App() {
             updatePrefs({ onboarded: true });
             refreshWorkspaces();
             if (id && id !== tabs.workspaceId) void switchWorkspace(id);
-            else if (id) action("open-content", { section: "sources", workspaceId: id });
+            else if (id) openContent({ section: "sources", workspaceId: id });
           }}
         />
       )}
@@ -967,11 +961,11 @@ export default function App() {
               selectedId={workspaceId}
               openElsewhere={(tabs.windows ?? []).filter((w) => w.windowId !== tabs.windowId).map((w) => w.workspaceId)}
               openRequest={switcherRequest}
-              onHome={() => action("open-home")}
+              onHome={() => layoutTask(() => shellUi.openHome())}
               onSettings={() => openSettingsTarget({ window: "workspace", section: "workspace" })}
               onSelect={(id, newWindow) =>
                 // Choosing the workspace this window already shows goes Home.
-                id === tabs.workspaceId && !newWindow ? action("open-home") : void switchWorkspace(id, newWindow)
+                id === tabs.workspaceId && !newWindow ? layoutTask(() => shellUi.openHome()) : void switchWorkspace(id, newWindow)
               }
               onAdd={async () => {
                 const added = await api().addWorkspace();
@@ -979,11 +973,7 @@ export default function App() {
                 return added;
               }}
               onSave={async (id, icon, color) => {
-                await api().invoke(
-                  "workspace_set_appearance",
-                  { icon, color },
-                  id,
-                );
+                await workspaceAction("workspace.appearance.set", { workspaceId: id, icon, color });
                 setWorkspaces(await api().workspaces());
               }}
             />
@@ -1009,11 +999,11 @@ export default function App() {
                 workspaceId={workspaceId}
                 sourcesCurrent={section === "sources"}
                 budget={collectionsBudget}
-                onOpenLibrary={() => action("open-content", { section: "sources", workspaceId, projectId })}
-                onShowSources={() => action("open-content", { section: "sources", workspaceId, projectId })}
+                onOpenLibrary={() => openContent({ section: "sources", workspaceId, projectId })}
+                onShowSources={() => openContent({ section: "sources", workspaceId, projectId })}
               />
             )}
-            {workspaceId && <InboxRow invoke={invoke} workspaceId={workspaceId} current={section === "inbox"} onOpen={() => action("open-content", { section: "inbox", workspaceId })} />}
+            {workspaceId && <InboxRow invoke={invoke} workspaceId={workspaceId} current={section === "inbox"} onOpen={() => openContent({ section: "inbox", workspaceId })} />}
             {workspaceId && <ReviewsRow invoke={invoke} workspaceId={workspaceId} currentId={section === "review" ? activeView?.content?.entityId : undefined} />}
             <WorkspaceSection
               invoke={invoke}
@@ -1075,7 +1065,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("open-document", { workspaceId });
+                          layoutTask(() => shellUi.openDocument({ workspaceId }));
                         }}
                       >
                         <Icon name="fileDoc" />
@@ -1084,7 +1074,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("open-document", { workspaceId, format: "pptx" });
+                          layoutTask(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
                         }}
                       >
                         <Icon name="fileSlides" />
@@ -1093,7 +1083,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("choose-document", {});
+                          layoutTask(() => shellUi.chooseDocument());
                         }}
                       >
                         <Icon name="folder" />
@@ -1111,7 +1101,7 @@ export default function App() {
               <button
                 className="kx-nav-item"
                 onClick={() =>
-                  action("link-folder", { workspaceId, projectId })
+                  layoutTask(() => shellUi.linkProjectFolder(workspaceId!, projectId))
                 }
               >
                 <Icon name="link" />
@@ -1167,7 +1157,7 @@ export default function App() {
           return (
             <GroupTabStrip
               key={group.id}
-              api={groupApi(group.id)}
+              api={groupApi(tabs.actionWindowId, group.id)}
               groupId={group.id}
               tabs={summaries.get(group.id) ?? []}
               first={index === 0}
@@ -1176,17 +1166,17 @@ export default function App() {
               style={{ position: "absolute", top: 0, left: rect.x, width: rect.width }}
               locateDrop={locateDrop}
               onContentDrag={contentDragging}
-              onFocusGroup={() => action("focus-group", { groupId: group.id })}
+              onFocusGroup={() => layoutTask(() => shellLayout.focusGroup(group.id))}
               chromeControl={index === 0 && sidebarCollapsed ? sidebarToggle : undefined}
               trailingControls={
                 <div className="key-chrome-layout-controls">
                   {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
                   <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={tabs.groups.length < 2 || group.id === tabs.activeGroupId} />
                   <button
-                    title="Split right (⌘\)"
+                    title={withShortcut("Split right", "split")}
                     aria-label="Split right"
                     disabled={tabs.groups.length >= MAX_GROUPS}
-                    onClick={() => action("split-right", { tabId: group.activeTabId })}
+                    onClick={() => layoutTask(() => shellLayout.splitRight(group.activeTabId))}
                   >
                     <Icon name="split" />
                   </button>
@@ -1212,25 +1202,25 @@ export default function App() {
                   tabIndex={-1}
                   hidden={!rect}
                   onPointerDownCapture={() => {
-                    if (tabs.activeViewId !== v.id) action("focus", { viewId: v.id });
+                    if (tabs.activeViewId !== v.id) layoutTask(() => shellUi.show(v.id));
                   }}
                   onFocusCapture={() => {
-                    if (tabs.activeViewId !== v.id) action("focus", { viewId: v.id });
+                    if (tabs.activeViewId !== v.id) layoutTask(() => shellUi.show(v.id));
                   }}
                   style={rect && { left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width, height: rect.height }}
                 >
                   {!!(v.back?.length || v.forward) && (
                     <nav className="key-pane-history" aria-label="History">
-                      <button disabled={!v.back?.length} title={v.back?.length ? `Back to ${v.back.at(-1)} (⌘[)` : undefined} aria-label="Back" onClick={() => action("history", { viewId: v.id, step: -1 })}>
+                      <button disabled={!v.back?.length} title={v.back?.length ? `Back to ${v.back.at(-1)} (⌘[)` : undefined} aria-label="Back" onClick={() => layoutTask(() => shellLayout.history(v.id, -1))}>
                         <Icon name="chevronRight" size={13} style={{ transform: "scaleX(-1)" }} />
                       </button>
-                      <button disabled={!v.forward} title={v.forward ? `Forward to ${v.forward} (⌘])` : undefined} aria-label="Forward" onClick={() => action("history", { viewId: v.id, step: 1 })}>
+                      <button disabled={!v.forward} title={v.forward ? `Forward to ${v.forward} (⌘])` : undefined} aria-label="Forward" onClick={() => layoutTask(() => shellLayout.history(v.id, 1))}>
                         <Icon name="chevronRight" size={13} />
                       </button>
                       <ol className="key-pane-crumbs">
                         {(v.back ?? []).map((title, i, all) => (
                           <li key={i}>
-                            <button onClick={() => { for (let n = 0; n < all.length - i; n++) action("history", { viewId: v.id, step: -1 }); }}>{title}</button>
+                            <button onClick={() => { for (let n = 0; n < all.length - i; n++) layoutTask(() => shellLayout.history(v.id, -1)); }}>{title}</button>
                           </li>
                         ))}
                         <li aria-current="page">{v.title.replace(/ •$/, "")}</li>
@@ -1260,9 +1250,9 @@ export default function App() {
                           sourceId={host.sourceId}
                           tab={((v as { tab?: WebPanelTab }).tab as WebPanelTab) ?? "details"}
                           details={content}
-                          onTab={(tab) => action("panel-tab", { viewId: docked, tab })}
-                          onPopOut={() => action("panel-pop-out", { viewId: docked })}
-                          onClose={() => action("panel-close", { viewId: docked })}
+                          onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
+                          onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
+                          onClose={() => layoutTask(() => shellUi.panelClose(docked))}
                         />
                       );
                     // A reader's panel: the source's details and note, or the PDF's references.
@@ -1271,9 +1261,9 @@ export default function App() {
                         readerId={docked}
                         tab={(v as { tab?: ReaderPanelTab }).tab ?? "details"}
                         details={content}
-                        onTab={(tab) => action("panel-tab", { viewId: docked, tab })}
-                        onPopOut={() => action("panel-pop-out", { viewId: docked })}
-                        onClose={() => action("panel-close", { viewId: docked })}
+                        onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
+                        onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
+                        onClose={() => layoutTask(() => shellUi.panelClose(docked))}
                       />
                     );
                   })()}
@@ -1293,15 +1283,15 @@ export default function App() {
                   state={v.web}
                   viewId={v.id}
                   style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width }}
-                  onStep={(step) => action("history", { viewId: v.id, step })}
-                  onPage={(op) => action("web-page", { viewId: v.id, op })}
+                  onStep={(step) => layoutTask(() => shellLayout.history(v.id, step as -1 | 1))}
+                  onPage={(op) => layoutTask(() => shellUi.webPage(v.id, op))}
                 />
                 {/* Find PDF on a publisher's page: what happened and the ways on, above the page. */}
                 {v.web.findPdf && (
                   <FindPdfBanner
                     state={v.web.findPdf}
                     style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT, width: rect.width }}
-                    onOp={(op, url, at) => action("find-pdf-banner", { viewId: v.id, op, url, ...at })}
+                    onOp={(op, url, at) => layoutTask(() => shellUi.findPdfBanner(v.id, op, url, at))}
                   />
                 )}
                 {/* A passkey the page cannot get: the card stands in for the (hidden) page. */}
@@ -1309,7 +1299,7 @@ export default function App() {
                   <SignInCard
                     card={card}
                     style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT + banner, width: rect.width, height: Math.max(0, rect.height - WEB_BAR_HEIGHT - banner) }}
-                    onPage={(op, url) => action("web-page", { viewId: v.id, op, url })}
+                    onPage={(op, url) => layoutTask(() => shellUi.webPage(v.id, op, url))}
                   />
                 )}
               </Fragment>
@@ -1334,8 +1324,8 @@ export default function App() {
         const sizes = () => dragSizes ?? tabs.groups.map((g) => g.size);
         const resize = (next: number[], done = false) => {
           setDragSizes(next);
-          if (done) action("resize-groups", { sizes: next, done: true });
-          else sendSash(() => void api().tabAction("resize-groups", { sizes: next }));
+          if (done) layoutTask(() => shellLayout.resize(tabs.groups.map(group => group.id), next, true));
+          else sendSash(() => void shellLayout.resize(tabs.groups.map(group => group.id), next, false));
         };
         const left = tabs.groups[sash.index],
           share = sizes()[sash.index] / (sizes().reduce((a, b) => a + b, 0) || 1);
@@ -1371,7 +1361,7 @@ export default function App() {
               sashDragging.current = false;
               setDragSizes(undefined);
             }}
-            onDoubleClick={() => action("equalize-groups")}
+            onDoubleClick={() => layoutTask(() => shellLayout.equalize())}
             onKeyDown={(e) => {
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               e.preventDefault();
@@ -1387,8 +1377,8 @@ export default function App() {
         const resize = (ratio: number, done = false) => {
           const clamped = Math.min(0.8, Math.max(0.2, ratio));
           setDragPanel({ tabId: p.tabId, viewId: p.readerId, ratio: clamped });
-          if (done) action("panel-resize", { viewId: p.readerId, ratio: clamped, done: true });
-          else sendSash(() => void api().tabAction("panel-resize", { viewId: p.readerId, ratio: clamped }));
+          if (done) layoutTask(() => shellUi.panelResize(p.readerId, clamped, true));
+          else sendSash(() => void shellUi.panelResize(p.readerId, clamped));
         };
         return (
           <div
@@ -1448,7 +1438,7 @@ export default function App() {
         activeViewId={tabs.activeViewId}
         onOpenZotero={() => setZoteroSheet(true)}
         onOpenWorkspace={() => setSwitcherRequest((n) => n + 1)}
-        onOpenLibrary={() => action("open-content", { section: "sources", workspaceId })}
+        onOpenLibrary={() => openContent({ section: "sources", workspaceId })}
       />
       <BiblioSheets invoke={invoke} workspaceId={workspaceId} />
       <ShareHost invoke={invoke} views={() => tabs.tabs.flatMap((t) => [t.views[0], ...(t.panel ? [t.panel as ViewState] : [])])} activeViewId={tabs.activeViewId} />
@@ -1480,23 +1470,11 @@ export default function App() {
               if (!workspaceId) return;
               void task(async () => {
                 if (dialog === "project") {
-                  const p = await invoke<Project>(
-                    "workspace_create_project",
-                    { name: dialogValue },
-                    workspaceId,
-                  );
+                  const p = await libraryAction("library.projects.create", { workspaceId, name: dialogValue });
                   chooseScope(workspaceId, p.id);
                 } else {
-                  const folder = await invoke<{ id: string }>(
-                    "workspace_link_folder",
-                    { projectId, path: dialogValue },
-                    workspaceId,
-                  );
-                  await invoke(
-                    "workspace_scan_linked_folder",
-                    { id: folder.id },
-                    workspaceId,
-                  );
+                  const folder = await libraryAction("library.projectFolders.link", { workspaceId, projectId: projectId!, path: dialogValue });
+                  await libraryAction("library.projectFolders.scan", { workspaceId, id: folder.id });
                 }
                 setDialog(null);
                 setRefreshKey((k) => k + 1);

@@ -1,6 +1,6 @@
 // A workspace's own settings, kept in its library by the host (workspace_settings.rs): the
 // citation style and lookups it may take from Key Settings instead, and how sources are added.
-import type { Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 export type AddMode = "ask" | "origin" | "library";
 export interface WorkspaceSettingsState {
@@ -14,5 +14,5 @@ export type WorkspaceSettingsPatch = Partial<{ citationStyle: string | null; cit
 /** Bulk indexing on battery (key-desktop-host power.rs). */
 export type BatteryMode = "low" | "battery" | "never";
 
-export const workspaceSettings = (invoke: Invoke, workspaceId: string, patch?: WorkspaceSettingsPatch) =>
-  invoke<WorkspaceSettingsState>("store_workspace_settings", patch ? { patch } : {}, workspaceId);
+export const workspaceSettings = (workspaceId: string, patch?: WorkspaceSettingsPatch) =>
+  patch ? libraryAction("library.settings.update", { workspaceId, patch }) : libraryAction("library.settings.get", { workspaceId });

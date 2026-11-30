@@ -10,6 +10,8 @@
 // export and print, key-cite's citations, the store's BibTeX), never an export of its own.
 import type { IconName } from "../icons";
 import type { ItemLink } from "../note-editor";
+import type { ShareTarget as ShareTargetContribution } from "@key/plugin-api";
+import { ContributionPoint, type PluginId } from "../contributions/registry";
 
 /** What a Share popover is for: one view's content, or a selection of items. */
 export type ShareKind =
@@ -91,23 +93,29 @@ export interface ShareSection {
 export type ShareContribution = Partial<Record<ShareSectionId, ShareAction[]>>;
 export type ShareProvider = (target: ShareTarget) => ShareContribution | undefined;
 
-const providers = new Map<ShareKind | "*", { provider: ShareProvider; order: number }[]>();
-let registered = 0;
+/** Share targets are contributions (`shareTargets`, key-plugin-api `ShareTarget`): a provider
+ *  for one kind carries the when-condition `share.kind == '<kind>'`; a generic one ("*") none.
+ *  First-party providers describe their actions in-process. */
+export const shareTargets = new ContributionPoint<ShareTargetContribution, ShareProvider>("shareTargets", (d) => d.id, (d) => (d.when ? 0 : 1));
+const registered = new Set<() => void>();
+let count = 0;
 
-/** Registers what `kind` can share ("*": every kind). Returns a function that unregisters it. */
-export function registerShareProvider(kind: ShareKind | "*", provider: ShareProvider): () => void {
-  const entry = { provider, order: registered++ };
-  providers.set(kind, [...(providers.get(kind) ?? []), entry]);
-  return () => providers.set(kind, (providers.get(kind) ?? []).filter((e) => e !== entry));
+/** Registers what `kind` can share ("*": every kind) for `owner`. Returns a function that unregisters it. */
+export function registerShareProvider(kind: ShareKind | "*", provider: ShareProvider, owner: PluginId = "org.key.shell"): () => void {
+  const id = `${owner}.share.${kind === "*" ? "any" : kind}.${count++}`;
+  const off = shareTargets.contribute(owner, { id, title: kind, action: "share.show", accepts: ["item"], when: kind === "*" ? null : `share.kind == '${kind}'` }, provider);
+  registered.add(off);
+  return () => {
+    registered.delete(off);
+    off();
+  };
 }
 
 /** The popover's sections for a target: its kind's providers first, then the generic ones;
  *  empty sections are left out. A provider that throws is skipped (the rest still show). */
 export function shareSections(target: ShareTarget): ShareSection[] {
-  const own = providers.get(target.kind) ?? [];
-  const generic = providers.get("*") ?? [];
   const merged = new Map<ShareSectionId, ShareAction[]>(SECTION_ORDER.map((id) => [id, []]));
-  for (const { provider } of [...own, ...generic]) {
+  for (const { native: provider } of shareTargets.visible({ "share.kind": target.kind })) {
     let contribution: ShareContribution | undefined;
     try {
       contribution = provider(target);
@@ -127,5 +135,6 @@ export const canShare = (target: ShareTarget | undefined) => !!target && (!!targ
 
 /** Tests: forget every provider. */
 export function resetShareProviders() {
-  providers.clear();
+  [...registered].forEach((off) => off());
+  registered.clear();
 }

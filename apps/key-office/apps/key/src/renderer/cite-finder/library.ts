@@ -2,6 +2,7 @@
 // basket chips and the DOCX editor's citation panes) in one batch with their reference-check
 // state, the works open in tabs, the ones cited lately, and a citation's preview in a style.
 import { renderCitations, type CiteItem } from "../cite";
+import { libraryAction } from "../actions-library";
 import { retractionOf } from "../library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "../library-api";
 import { onLibraryChanged } from "../library-nav";
@@ -83,10 +84,10 @@ export async function describeWorks(invoke: Invoke, workspaceId: string, ids: st
   const wanted = [...new Set(ids.filter((id) => id && !id.startsWith("doc:")))];
   const missing = wanted.filter((id) => !cache.has(id));
   if (missing.length) {
-    const page = await invoke<SourcePage>("store_sources", { ids: missing, scope: "all", limit: missing.length, offset: 0 }, workspaceId);
+    const page = await libraryAction("library.source.list", { workspaceId, ids: missing, scope: "all", limit: missing.length, offset: 0 });
     const works = new Map(page.items.map((s) => [s.id, workOf(s)]));
     if (works.size) {
-      const issues = await invoke<{ issues: { kind: string; sourceId?: string }[] }>("store_cite_check", { citations: [...works.keys()].map((id) => ({ items: [{ id }] })) }, workspaceId)
+      const issues = await libraryAction("library.cite.check", { workspaceId, citations: [...works.keys()].map((id) => ({ items: [{ id }] })) })
         .then((r) => r.issues)
         .catch(() => []);
       for (const issue of issues) {
@@ -145,7 +146,7 @@ export async function recentlyAdded(invoke: Invoke, workspaceId: string, limit =
 /** One citation of these works as the document shows it (its style, or Settings'). */
 export async function previewCitation(invoke: Invoke, workspaceId: string, items: CiteItem[], options: { style?: string; locale?: string; note?: boolean; documentItems?: unknown[] } = {}) {
   if (!items.length) return "";
-  const out = await renderCitations(invoke, workspaceId, {
+  const out = await renderCitations(workspaceId, {
     citations: [{ items, ...(options.note ? { noteNumber: 1 } : {}) }],
     bibliography: false,
     ...(options.style ? { style: options.style } : {}),

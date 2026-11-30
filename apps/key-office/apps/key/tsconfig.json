@@ -12,6 +12,8 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "paths": {
+      // The plugin API's TS shapes (crates/key-plugin-api); type-only imports.
+      "@key/plugin-api": ["../../../../docs/architecture/plugin-interfaces/ts/src/index.ts"],
       "pdfjs-dist": ["./node_modules/pdfjs-dist"],
       "pdfjs-dist/*": ["./node_modules/pdfjs-dist/*"],
       "@tauri-apps/api/*": ["../../node_modules/@tauri-apps/api/*"],

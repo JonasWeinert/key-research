@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseColumn } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [], getTotalSize: () => 0, scrollToIndex: () => {}, measure: () => {} }) }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -38,10 +39,13 @@ it("creates and renames columns in the header, changes type, edits options, filt
     throw Error(command);
   };
   const on = () => () => {};
+  (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
+    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+  } };
   const click = async (element: HTMLElement | null) => { expect(element).not.toBeNull(); await act(async () => { element!.click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
   const menu = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === text) ?? null;
   const header = async (name: string) => click(host.querySelector<HTMLButtonElement>(`button[aria-label="${name} column options"]`));
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await click(host.querySelector('[aria-label="Add column"]'));
   await click(menu("Number"));
   expect(columns[1]).toMatchObject({ name: "Number", type: "number" });
@@ -91,9 +95,12 @@ it("adds a validated formula and a rollup through the column picker", async () =
     }
     throw Error(command);
   };
+  (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
+    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+  } };
   const click = async (element: HTMLElement | null) => { expect(element).not.toBeNull(); await act(async () => { element!.click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
   const menu = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === text) ?? null;
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await click(host.querySelector('[aria-label="Add column"]')); await click(menu("Formula"));
   const input = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Formula text"]')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "{Title}"); input.dispatchEvent(new Event("input", { bubbles: true })); });

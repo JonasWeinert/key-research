@@ -1,3 +1,5 @@
+import { shellUi } from "./actions-shell";
+import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { sendNavigationKey } from "./commands/navigation";
 import LinkedFolders from "./LinkedFolders";
@@ -178,7 +180,7 @@ export default function WorkspaceSection({
   // The arrangement, from the store; another window's change arrives as a window event.
   const load = useCallback(() => {
     if (!workspaceId) return setLayout(emptyLayout());
-    void invoke<unknown>("store_ui_get", { key: LAYOUT_KEY }, workspaceId)
+    void libraryAction("library.ui.get", { key: LAYOUT_KEY, workspaceId })
       .then((value) => setLayout(parseLayout(value)))
       .catch(() => setLayout(emptyLayout()));
   }, [invoke, workspaceId]);
@@ -190,7 +192,7 @@ export default function WorkspaceSection({
   const save = (next: SidebarLayout, undo?: SidebarLayout, message?: string) => {
     if (next === layout || !workspaceId) return;
     setLayout(next);
-    void invoke("store_ui_set", { key: LAYOUT_KEY, value: next }, workspaceId).catch((e) => toast(String(e)));
+    void libraryAction("library.ui.set", { key: LAYOUT_KEY, value: next, workspaceId }).catch((e) => toast(String(e)));
     if (message && undo) toast(message, () => save(undo));
   };
 
@@ -199,7 +201,7 @@ export default function WorkspaceSection({
   const readFiles = useCallback(
     (ids: string[]) => {
       if (!workspaceId || !ids.length) return;
-      void Promise.all(ids.map((id) => linkedFile(invoke, workspaceId, id).catch(() => null))).then((found) =>
+      void Promise.all(ids.map((id) => linkedFile(workspaceId, id).catch(() => null))).then((found) =>
         setFiles((now) => {
           const next = new Map(now);
           ids.forEach((id, i) => next.set(id, found[i] && !found[i]!.missing ? found[i] : null));
@@ -412,7 +414,7 @@ export default function WorkspaceSection({
     selectItems(items);
   }, [selected, byKey]);
   const keepFocus = (key: string) => {
-    void bridge().tabAction("focus-shell", {});
+    void shellUi.focus("shell");
     // The row it was about is the selection (a renamed file's row has a new key).
     setSelected((now) => (now.includes(key) ? now : [key]));
     // Once, now: a later focus elsewhere (a click into the note that opened) is the user's.
@@ -423,7 +425,7 @@ export default function WorkspaceSection({
     if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
     else if (entry.kind === "file" && workspaceId) void openLinkedFile(invoke, workspaceId, entry.id, entry.title);
     else onOpen(entry);
-    if (how.focusContent) setTimeout(() => void bridge().tabAction("focus-content", {}), 60);
+    if (how.focusContent) setTimeout(() => void shellUi.focus("content"), 60);
     else if (how.keepFocus) keepFocus(entry.key);
   };
   const open = (key: string, how: { keepFocus: boolean; beside: boolean; focusContent?: boolean }) => {
@@ -446,16 +448,17 @@ export default function WorkspaceSection({
     const entry = byKey.get(key);
     if (!entry) return;
     if (entry.kind === "note") {
-      const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
-      await invoke("store_note_save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body }, workspaceId);
+      const note = await libraryAction("library.note.get", { id: entry.id, workspaceId });
+      if (!note) throw Error("This note no longer exists.");
+      await libraryAction("library.note.save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body, workspaceId });
       notesChanged();
     } else if (entry.kind === "canvas") {
-      await invoke("store_canvas_save", { id: entry.id, title: next }, workspaceId);
+      await libraryAction("library.canvas.save", { id: entry.id, title: next, workspaceId });
       window.dispatchEvent(new Event("key:canvases-changed"));
     } else if (entry.kind === "file") {
       const file = files.get(entry.id);
       if (!file) return;
-      await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name: next });
+      await shellUi.renameFile(workspaceId, file.absPath, next);
       readFiles([entry.id]);
     }
   };
@@ -488,19 +491,19 @@ export default function WorkspaceSection({
     }
     const snapshots: { id: string; title: string; doc: unknown }[] = [];
     for (const c of canvases) {
-      const saved = await invoke<{ id: string; title: string; doc: unknown }>("store_canvas", { id: c.id }, workspaceId).catch(() => undefined);
+      const saved = await libraryAction("library.canvas.get", { id: c.id, workspaceId }).catch(() => undefined);
       if (saved) snapshots.push(saved);
-      await invoke("store_canvas_delete", { id: c.id }, workspaceId);
+      await libraryAction("library.canvas.delete", { id: c.id, workspaceId });
     }
-    for (const n of notes) await invoke("store_note_delete", { id: n.id }, workspaceId);
+    for (const n of notes) await libraryAction("library.note.delete", { id: n.id, workspaceId });
     if (notes.length) notesChanged();
     if (canvases.length) window.dispatchEvent(new Event("key:canvases-changed"));
     const gone = [...notes, ...canvases];
     if (gone.length)
       toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
         // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
-        for (let i = 0; i < notes.length; i++) await invoke("store_undo", {}, workspaceId);
-        for (const c of snapshots) await invoke("store_canvas_save", { id: c.id, title: c.title, doc: c.doc }, workspaceId);
+        for (let i = 0; i < notes.length; i++) await libraryAction("library.history.undo", { workspaceId });
+        for (const c of snapshots) await libraryAction("library.canvas.save", { id: c.id, title: c.title, doc: c.doc, workspaceId });
         notesChanged();
         window.dispatchEvent(new Event("key:canvases-changed"));
       });
@@ -520,20 +523,22 @@ export default function WorkspaceSection({
       const folder = into ?? parentOf(shown, key) ?? ROOT;
       const after = into ? undefined : key;
       if (entry?.kind === "note") {
-        const note = await invoke<Note>("store_note", { id: entry.id }, workspaceId);
-        const copy = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `${entry.title} copy`, body: note.body }, workspaceId);
+        const note = await libraryAction("library.note.get", { id: entry.id, workspaceId });
+        if (!note) throw Error("This note no longer exists.");
+        const copy = await libraryAction("library.note.save", { id: null, sourceId: null, title: `${entry.title} copy`, body: note.body, workspaceId });
         fileInto(folder, [`note:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "canvas") {
-        const canvas = await invoke<{ doc: unknown }>("store_canvas", { id: entry.id }, workspaceId);
-        const copy = await invoke<{ id: string }>("store_canvas_save", { id: null, title: `${entry.title} copy`, doc: canvas.doc }, workspaceId);
+        const canvas = await libraryAction("library.canvas.get", { id: entry.id, workspaceId });
+        if (!canvas) throw Error("This canvas no longer exists.");
+        const copy = await libraryAction("library.canvas.save", { id: null, title: `${entry.title} copy`, doc: canvas.doc, workspaceId });
         fileInto(folder, [`canvas:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "file") {
         const file = files.get(entry.id);
         if (!file) continue;
-        const [copy] = (await bridge().tabAction("files-duplicate", { workspaceId, paths: [file.absPath] })) as unknown as string[];
-        const found = copy ? await invoke<{ id?: string; name: string; absPath: string } | null>("store_document_file", { path: copy }, workspaceId).catch(() => null) : null;
+        const [copy] = await shellUi.duplicateFiles(workspaceId, [file.absPath]);
+        const found = copy ? await libraryAction("library.document.file", { workspaceId, path: copy }).catch(() => null) : null;
         if (found?.id) {
           setFiles((now) => new Map(now).set(found.id!, found as LinkedFile));
           if (folder !== ROOT) fileInto(folder, [`file:${found.id}`], after);
@@ -561,7 +566,7 @@ export default function WorkspaceSection({
     }
     // Files copied in Finder (or here): documents are copied in.
     const pasted = [...(data?.files ?? [])].map((f) => bridge().pathForFile(f)).filter(Boolean);
-    const paths = pasted.length ? pasted : ((await bridge().tabAction("clipboard-files", {})) as unknown as { files: string[] }).files;
+    const paths = pasted.length ? pasted : (await shellUi.clipboardFiles()).files;
     if (!paths.length) return;
     const { target, folder } = pasteTarget(key);
     const result = await addDocuments(workspaceId, paths, target, { tracked: "copy", open: false });
@@ -578,7 +583,7 @@ export default function WorkspaceSection({
     if (paths.length) {
       // Files go on the clipboard as Finder's, to paste here or in Finder.
       clip.current = undefined;
-      void bridge().tabAction("clipboard-write-files", { paths });
+      void shellUi.copyFiles(paths);
       return toast(paths.length === 1 ? `Copied “${paths[0].split("/").pop()}”` : `Copied ${paths.length} files`);
     }
     const items = keys.flatMap((k) => (byKey.get(k) ? [byKey.get(k)!] : []));
@@ -838,7 +843,7 @@ export default function WorkspaceSection({
               if (!host.press(key, e)) return focusRow(key);
               if (e.detail < 2) openEntry(entry, { keepFocus: true });
             }}
-            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onDoubleClick={() => void shellUi.focus("content")}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();

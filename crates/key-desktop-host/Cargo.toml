@@ -7,6 +7,7 @@ description = "Key research PDF reader desktop application"
 
 [workspace]
 [dependencies]
+key-actions = { path = "../key-actions" }
 key-files = { path = "../key-files" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 http = "1"

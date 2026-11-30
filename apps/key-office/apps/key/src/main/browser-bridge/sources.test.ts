@@ -4,6 +4,8 @@ import { readFile, access } from "node:fs/promises";
 import type { Clip } from "./extension-api";
 const clip: Clip = { kind: "page", title: "Page", html: "raw evidence".repeat(100000), url: "https://publisher.test/article", pageUrl: "https://publisher.test/article" };
 const workspace = () => ({ id: "w", name: "Library" });
+/** For paths that must not run a typed action. */
+const unused = vi.fn(async () => { throw Error("No typed action expected"); }) as any;
 describe("browser source plumbing", () => {
   it("hands large raw HTML to Rust by file path, pins workspace and cleans up", async () => {
     let file = "";
@@ -14,13 +16,13 @@ describe("browser source plumbing", () => {
       return { id: "s1", title: "Rust extracted title" };
     });
     const choose = vi.fn(workspace);
-    const api = browserExtensionApi({ invoke: invoke as any, workspace: choose, changed() {} });
+    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace: choose, changed() {} });
     expect(await api.clip(clip)).toEqual({ id: "s1", title: "Rust extracted title" });
     expect(choose).toHaveBeenCalledTimes(1); await expect(access(file)).rejects.toThrow();
   });
   it("hands links and media to Rust without borrowing the referring page's metadata", async () => {
     const invoke = vi.fn(async () => ({ id: "s" }));
-    const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
     for (const kind of ["link", "image", "video"] as const) await api.clip({ ...clip, kind, url: "https://target.test/item" });
     expect(invoke).toHaveBeenCalledWith("store_source_import_url", { url: "https://target.test/item", title: "https://target.test/item" }, "w");
     expect(invoke.mock.calls).toHaveLength(3);
@@ -28,19 +30,19 @@ describe("browser source plumbing", () => {
   it("selection saving adds a web annotation through the existing source hash", async () => {
     const anchor = { version: 1, kind: "web", selectors: [{ type: "TextQuoteSelector", exact: "evidence", prefix: "", suffix: "" }, { type: "TextPositionSelector", start: 0, end: 8 }] };
     const invoke = vi.fn(async (c: string, _a?: unknown, _w?: string) => c === "store_web_clip_import" ? { id: "s", kind: "web", fileHash: "hash" } : null);
-    const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
     await api.clip({ ...clip, kind: "selection", anchor });
     expect(invoke).toHaveBeenLastCalledWith("library_apply_annotations", { hash: "hash", deleted: [], upserts: [expect.objectContaining({ documentId: "s", text: "evidence", anchor })] }, "w");
   });
   it("uses the existing PDF importer and reconciles its capture provenance", async () => {
     const invoke = vi.fn(async c => c === "store_import_files" ? [{ id: "pdf" }] : { id: "pdf", title: "Article" });
-    const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
     expect(await api.pdf!("/tmp/Article.pdf", "https://publisher.test/a.pdf", "w")).toEqual({ id: "pdf", title: "Article" });
     expect(invoke).toHaveBeenCalledWith("store_import_files", { paths: ["/tmp/Article.pdf"] }, "w");
   });
   it("uses the DOCX search operation, Rust formatting, keys and A3 links", async () => {
     const invoke = vi.fn(async c => c === "store_cite_render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : c === "store_cite_links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : c === "store_find" ? { titles: [{ id: "s" }], text: [], meaning: [] } : c === "store_citation_key" ? { key: "doe2024" } : c === "store_biblio_copy" ? "@article{doe2024}" : { items: [{ id: "s" }] });
-    const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
     expect(await api.search("Doe", "w")).toMatchObject({ items: [{ id: "s" }] });
     expect(await api.cite(["s"], "w")).toMatchObject({ text: "(Doe, 2024)", href: expect.stringContaining("/r/"), keys: ["doe2024"] });
     expect(invoke).toHaveBeenCalledWith("store_cite_links", { citations: [{ items: [{ id: "s" }] }], workspaceId: "w" }, "w");
@@ -53,7 +55,7 @@ it("passes the extension academic fixture unchanged to the single Rust clip comm
     expect(command).toBe("store_web_clip_import"); expect(await readFile(String(args.htmlPath), "utf8")).toBe(html);
     return { id: "academic", title: "A scholarly article" };
   });
-  const api = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+  const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
   expect(await api.clip({ ...clip, html })).toEqual({ id: "academic", title: "A scholarly article" });
 });
 
@@ -65,19 +67,19 @@ it("hands bibliography text to Rust through temporary files and cleans up", asyn
     expect(await readFile(paths[0], "utf8")).toBe("unsaved"); expect(await readFile(paths[1], "utf8")).toBe("new entries");
     return { text: "patched" };
   });
-  const service = browserExtensionApi({ invoke: invoke as any, workspace, changed() {} });
+  const service = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
   expect(await service.bibliography!("unsaved", "new entries", "w")).toEqual({ text: "patched" });
   for (const path of paths) await expect(access(path)).rejects.toThrow();
 });
 
 it("keeps preview HTML out of host frames and cleans temporary evidence after success or failure", async () => {
   let path = "";
-  const invoke = vi.fn(async (command: string, args: Record<string, unknown>, w: string) => {
-    expect(command).toBe("web_clip_preview"); expect(w).toBe("w"); expect(args.html).toBeUndefined(); expect(args.enrich).toBe(false); expect(args.icons).toEqual(clip.icons ?? []);
+  const invoke = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    expect(name).toBe("library.web.preview"); expect(args.workspaceId).toBe("w"); expect(args.html).toBeUndefined(); expect(args.enrich).toBe(false); expect(args.icons).toEqual(clip.icons ?? []);
     path = String(args.htmlPath); expect(await readFile(path, "utf8")).toBe(clip.html);
     return { candidate: { title: "Rust title" }, matches: [] };
   });
-  const changed = vi.fn(); const service = browserExtensionApi({ invoke: invoke as any, workspace, changed });
+  const changed = vi.fn(); const service = browserExtensionApi({ invoke: unused, action: invoke as any, workspace, changed });
   expect(await service.preview!({ ...clip, enrich: false })).toMatchObject({ candidate: { title: "Rust title" }, workspace: { id: "w" } });
   expect(changed).not.toHaveBeenCalled(); await expect(access(path)).rejects.toThrow();
   invoke.mockImplementationOnce(async (_c, args) => { path = String(args.htmlPath); throw Error("Host unavailable"); });
@@ -86,32 +88,33 @@ it("keeps preview HTML out of host frames and cleans temporary evidence after su
 });
 
 it("enumerates known workspaces and asks only the selected workspace for its collection tree",async()=>{
- const invoke=vi.fn(async()=>[{id:'c',name:'Papers',parentId:null}]);
+ const invoke=vi.fn();const action=vi.fn(async()=>[{id:'c',name:'Papers',parentId:null}]);
  const choose=vi.fn((id?:string)=>{if(id==='missing')throw Error('Unknown workspace');return{id:id??'w',name:'Research'};});
- const service=browserExtensionApi({invoke:invoke as any,workspace:choose,workspaces:()=>[{id:'w',name:'Research'},{id:'other',name:'Books'}],changed(){}});
+ const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace:choose,workspaces:()=>[{id:'w',name:'Research'},{id:'other',name:'Books'}],changed(){}});
  expect(await service.targets!('other')).toMatchObject({workspace:{id:'other'},workspaces:[{id:'w'},{id:'other'}],collections:[{id:'c'}]});
- expect(invoke).toHaveBeenCalledWith('store_collections',{},'other');await expect(service.targets!('missing')).rejects.toThrow('Unknown workspace');
+ expect(action).toHaveBeenCalledWith('library.collection.list',{workspaceId:'other'});expect(invoke).not.toHaveBeenCalled();await expect(service.targets!('missing')).rejects.toThrow('Unknown workspace');
 });
 
 it("sends explicit Save edits through Rust and attaches a PDF as the saved source's full text",async()=>{
- const paths:string[]=[];const invoke=vi.fn(async(c:string,a:Record<string,unknown>)=>{if(c==='web_clip_save'){paths.push(String(a.htmlPath));expect(await readFile(String(a.htmlPath),'utf8')).toBe(clip.html);expect(a.draft).toEqual({patch:{title:'Edited'},tags:[],note:'',savePdf:true});return{id:'saved',title:'Edited'};}return{id:'saved',title:'Edited'};});const changed=vi.fn();const api=browserExtensionApi({invoke:invoke as any,workspace,changed});
+ const paths:string[]=[];const invoke=vi.fn();const action=vi.fn(async(n:string,a:Record<string,unknown>)=>{expect(a.workspaceId).toBe('w');if(n==='library.web.save'){paths.push(String(a.htmlPath));expect(await readFile(String(a.htmlPath),'utf8')).toBe(clip.html);expect(a.draft).toEqual({patch:{title:'Edited'},tags:[],note:'',savePdf:true});return{id:'saved',title:'Edited'};}return{id:'saved',title:'Edited'};});const changed=vi.fn();const api=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed});
  expect(await api.save!({...clip,draft:{patch:{title:'Edited'},tags:[],note:'',savePdf:true}})).toMatchObject({id:'saved'});await expect(access(paths[0])).rejects.toThrow();
- await api.pdf!('/tmp/Article.pdf','https://publisher.test/a.pdf','w','saved');expect(invoke).toHaveBeenCalledWith('store_full_text_add',{id:'saved',path:'/tmp/Article.pdf',primary:false},'w');expect(invoke).not.toHaveBeenCalledWith('store_import_files',expect.anything(),'w');
+ await api.pdf!('/tmp/Article.pdf','https://publisher.test/a.pdf','w','saved');expect(action).toHaveBeenCalledWith('library.source.addFullText',{workspaceId:'w',id:'saved',path:'/tmp/Article.pdf',primary:false});expect(invoke).not.toHaveBeenCalled();
 });
 
 it("preserves selection capture through the new Save route's existing annotation intent",async()=>{
  const anchor={version:1,kind:'web',selectors:[{type:'TextQuoteSelector',exact:'evidence',prefix:'',suffix:''},{type:'TextPositionSelector',start:0,end:8}]};
- const invoke=vi.fn(async(c:string)=>c==='web_clip_save'?{id:'s',source:{id:'s',kind:'web',fileHash:'hash'}}:null);
- const service=browserExtensionApi({invoke:invoke as any,workspace,changed(){}});
+ const invoke=vi.fn(async()=>null);const action=vi.fn(async(n:string)=>n==='library.web.save'?{id:'s',source:{id:'s',kind:'web',fileHash:'hash'}}:null);
+ const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed(){}});
  await service.save!({...clip,kind:'selection',anchor,draft:{patch:{},tags:[],note:'',savePdf:false}});
  expect(invoke).toHaveBeenCalledWith('library_apply_annotations',{hash:'hash',deleted:[],upserts:[expect.objectContaining({documentId:'s',anchor,text:'evidence'})]},'w');
 });
 
 it("hands citation options and style to Rust unchanged and uses the same group for D1 links",async()=>{
  const items=[{id:'s',locator:'12',label:'page',prefix:'see',suffix:'for details',suppressAuthor:true}];
- const invoke=vi.fn(async(c:string)=>c==='store_cite_render'?{citations:[{text:'Rust formatted'}],missing:[]}:c==='store_cite_links'?['https://cite.test/r/-']:c==='store_citation_key'?{key:'doe2024'}:c==='store_cite_styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:'@article{doe2024}');
- const service=browserExtensionApi({invoke:invoke as any,workspace,changed(){}});
+ const invoke=vi.fn(async(c:string)=>c==='store_cite_render'?{citations:[{text:'Rust formatted'}],missing:[]}:c==='store_cite_links'?['https://cite.test/r/-']:c==='store_citation_key'?{key:'doe2024'}:'@article{doe2024}');
+ const action=vi.fn(async(n:string)=>n==='library.cite.styles'?{styles:[{id:'apa'}],locales:[{code:'en-GB'}],folder:'/private/styles'}:null);
+ const service=browserExtensionApi({invoke:invoke as any,action:action as any,workspace,changed(){}});
  expect(await service.cite(['s'],'w',{items,style:'apa',locale:'en-GB'})).toMatchObject({text:'Rust formatted',items});
  expect(invoke).toHaveBeenCalledWith('store_cite_render',{citations:[{items}],bibliography:true,style:'apa',locale:'en-GB'},'w');expect(invoke).toHaveBeenCalledWith('store_cite_links',{citations:[{items}],workspaceId:'w'},'w');
- expect(await service.styles!('w')).not.toHaveProperty('folder');expect(invoke).toHaveBeenCalledWith('store_cite_styles',{},'w');
+ expect(await service.styles!('w')).not.toHaveProperty('folder');expect(action).toHaveBeenCalledWith('library.cite.styles',{workspaceId:'w'});
 });

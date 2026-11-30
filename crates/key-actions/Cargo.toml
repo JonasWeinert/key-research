@@ -1,0 +1,12 @@
+[package]
+name = "key-actions"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Portable typed action catalogue and existing-command adapters for Key"
+
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

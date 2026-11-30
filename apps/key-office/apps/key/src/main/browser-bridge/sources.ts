@@ -5,10 +5,12 @@ import { join } from "node:path";
 import type { Clip, ExtensionApi } from "./extension-api";
 import { documentState } from "./document";
 type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
+/** A typed catalogue action (key-actions); params name their workspace explicitly. */
+export type RunAction = <T>(name: string, params: Record<string, unknown>) => Promise<T>;
 type Source = { id: string; kind?: string; title?: string; filePath?: string; fileHash?: string };
 /** Rust owns extraction, matching, merging, formatting and links. Main owns file plumbing. */
 export function browserExtensionApi(o: {
-  invoke: Invoke; workspace(requested?: string): { id: string; name: string };
+  invoke: Invoke; action: RunAction; workspace(requested?: string): { id: string; name: string };
   changed(): void;
   workspaces?(): { id: string; name: string }[];
 }): ExtensionApi {
@@ -23,16 +25,16 @@ export function browserExtensionApi(o: {
       const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-save-"));
       try {
         const htmlPath = join(dir, "Captured.html"); await writeFile(htmlPath, clip.html, "utf8");
-        const result = await o.invoke<{ id: string; source?: Source }>("web_clip_save", { htmlPath, url: clip.url, kind: clip.kind, draft: clip.draft, icons: clip.icons ?? [] }, workspace.id);
+        const result = await o.action<{ id: string; source?: Source }>("library.web.save", { workspaceId: workspace.id, htmlPath, url: clip.url, kind: clip.kind, draft: clip.draft, icons: clip.icons ?? [] });
         if (!result.id) throw Error("Key did not return a saved source");
-        const source = result.source ?? await o.invoke<Source>("store_source", { id: result.id }, workspace.id);
+        const source = result.source ?? await o.action<Source>("library.source.get", { workspaceId: workspace.id, id: result.id });
         await selection(source, clip, workspace.id);
         o.changed(); return { ...result, workspace };
       } finally { await rm(dir, { recursive: true, force: true }); }
     },
     async targets(workspaceId) {
       const workspace = o.workspace(workspaceId);
-      const collections = await o.invoke<{ id: string; name: string; parentId: string | null }[]>("store_collections", {}, workspace.id);
+      const collections = await o.action<{ id: string; name: string; parentId: string | null }[]>("library.collection.list", { workspaceId: workspace.id });
       return { workspace, workspaces: (o.workspaces?.() ?? [workspace]).map(({ id, name }) => ({ id, name })), collections };
     },
     async preview(clip) {
@@ -40,7 +42,7 @@ export function browserExtensionApi(o: {
       try {
         const htmlPath = join(dir, "Captured.html");
         await writeFile(htmlPath, clip.html, "utf8");
-        const preview = await o.invoke<Record<string, unknown>>("web_clip_preview", { htmlPath, url: clip.url, kind: clip.kind, title: clip.title, enrich: clip.enrich, icons: clip.icons ?? [] }, workspace.id);
+        const preview = await o.action<Record<string, unknown>>("library.web.preview", { workspaceId: workspace.id, htmlPath, url: clip.url, kind: clip.kind, title: clip.title, enrich: clip.enrich, icons: clip.icons ?? [] });
         return { ...preview, workspace };
       } finally { await rm(dir, { recursive: true, force: true }); }
     },
@@ -75,8 +77,8 @@ export function browserExtensionApi(o: {
     async pdf(path, url, workspaceId, sourceId) {
       if (sourceId) {
         const w = o.workspace(workspaceId);
-        await o.invoke("store_full_text_add", { id: sourceId, path, primary: false }, w.id);
-        const source = await o.invoke<Source>("store_source", { id: sourceId }, w.id);
+        await o.action("library.source.addFullText", { workspaceId: w.id, id: sourceId, path, primary: false });
+        const source = await o.action<Source>("library.source.get", { workspaceId: w.id, id: sourceId });
         o.changed(); return { id: sourceId, title: source.title || "Article PDF" };
       }
       const w = o.workspace(workspaceId);
@@ -109,10 +111,10 @@ export function browserExtensionApi(o: {
         return await o.invoke<{ text: string }>("store_biblio_upsert", { existingPath, incomingPath }, workspace.id);
       } finally { await rm(directory, { recursive: true, force: true }); }
     },
-    document: (input) => documentState(o.invoke, o.workspace(input.workspaceId), input),
+    document: (input) => documentState(o.action, o.workspace(input.workspaceId), input),
     async styles(workspaceId) {
       const workspace = o.workspace(workspaceId);
-      const result = await o.invoke<Record<string, unknown>>("store_cite_styles", {}, workspace.id);
+      const result = await o.action<Record<string, unknown>>("library.cite.styles", { workspaceId: workspace.id });
       return { workspace, styles: result.styles, locales: result.locales, style: result.style, locale: result.locale, data: result.data };
     },
     async cite(ids, workspaceId, options) {

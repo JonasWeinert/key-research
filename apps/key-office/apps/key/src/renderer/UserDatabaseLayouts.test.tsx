@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
@@ -17,7 +18,7 @@ it("renders a nested list and a gallery with their chosen properties", async () 
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 10)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 10)); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   expect(host.querySelector('[aria-label="Database rows"]')?.getAttribute("data-layout")).toBe("list");
   expect(host.textContent).toContain("Visible row");

@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import {
   useEffect,
   useId,
@@ -105,7 +106,7 @@ export function GlobalDrawerHost() {
     setReady(false);
     setFrames([]);
     last.current = null;
-    void bridge().tabAction("global-overlay-close", { id });
+    void shellUi.closeOverlay(id).catch(() => {});
     const body = document.querySelector<HTMLElement>(".key-shell-body");
     if (body) body.inert = false;
     savedFocus.current?.isConnected && savedFocus.current.focus();
@@ -115,24 +116,22 @@ export function GlobalDrawerHost() {
     const id = crypto.randomUUID();
     lease.current = id;
     savedFocus.current = document.activeElement as HTMLElement;
-    void bridge()
-      .tabAction("global-overlay-open", { id })
-      .then((result: { frames: Frame[] }) => {
+    void shellUi
+      .openOverlay(id)
+      .then((result) => {
         if (lease.current !== id) return;
-        setFrames(result.frames);
+        setFrames(result.frames as Frame[]);
         setReady(true);
         if (!current) {
           lease.current = undefined;
           setReady(false);
           setFrames([]);
-          void bridge().tabAction("global-overlay-close", { id });
+          void shellUi.closeOverlay(id).catch(() => {});
         }
       })
       .catch(() => {
         if (lease.current !== id) return;
-        void bridge()
-          .tabAction("global-overlay-close", { id })
-          .catch(() => {});
+        void shellUi.closeOverlay(id).catch(() => {});
         lease.current = undefined;
         setFrames([]);
         setReady(false);
@@ -165,7 +164,7 @@ export function GlobalDrawerHost() {
     () => () => {
       const id = lease.current;
       lease.current = undefined;
-      if (id) void bridge().tabAction("global-overlay-close", { id });
+      if (id) void shellUi.closeOverlay(id).catch(() => {});
     },
     [],
   );

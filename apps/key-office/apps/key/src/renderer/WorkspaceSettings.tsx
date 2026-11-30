@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { ActivityPanel, olderSources, useLibraryStatus } from "./index-activity";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type MergeSuggestion, type WorkspaceSummary, type ZoteroOptions, type ZoteroStatus, type ZoteroSyncStatus } from "./library-api";
 import { Group, Overridable, Row, SettingsFrame } from "./Settings";
-import { APP_SECTIONS, WORKSPACE_GROUPS, WORKSPACE_SECTIONS, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
+import { settingsGroups, settingsSections, openKeySettings, type WorkspaceSettingsSection } from "./settings-catalog";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
 import CitationSettings from "./CitationSettings";
@@ -22,6 +22,9 @@ import { ZoteroSettings, zoteroWorkspaceOf } from "./ZoteroSyncSettings";
 import { openTagManager } from "./tag-manager-open";
 import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
 import type { Mode as ZoteroMode } from "./zotero-sheet-model";
+import { libraryAction } from "./actions-library";
+import { workspaceAction } from "./actions-workspace";
+import { shellUi } from "./actions-shell";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -39,7 +42,7 @@ function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
   useEffect(() => {
     let live = true;
     setState(undefined);
-    void workspaceSettings(invoke, workspaceId)
+    void workspaceSettings(workspaceId)
       .then((s) => live && setState(s))
       .catch((e) => live && setError(String(e).replace(/^Error: /, "")));
     return () => {
@@ -57,7 +60,7 @@ function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
       return { ...s, own: { ...s.own, ...change }, effective: effective as WorkspaceSettingsState["effective"] };
     });
     try {
-      setState(await workspaceSettings(invoke, workspaceId, change));
+      setState(await workspaceSettings(workspaceId, change));
       // Open notes render their citations again in the workspace's style.
       if ("citationStyle" in change || "citationLocale" in change) window.dispatchEvent(new Event("key:citation-style-changed"));
     } catch (e) {
@@ -100,7 +103,7 @@ export default function WorkspaceSettings({
   const ws = useWorkspaceSettings(invoke, workspace?.id ?? "");
   if (!workspace) return null;
   const id = workspace.id;
-  const current = WORKSPACE_SECTIONS.some((s) => s.id === section) ? section : "workspace";
+  const current = settingsSections("workspace").some((s) => s.id === section) ? section : "workspace";
   return (
     <SettingsFrame
       label="Workspace Settings"
@@ -124,10 +127,10 @@ export default function WorkspaceSettings({
       }
       scope={`Applies to ${workspace.name}`}
       scopeHelp="settings.scope.workspace"
-      groups={WORKSPACE_GROUPS}
+      groups={settingsGroups<WorkspaceSettingsSection>("workspace")}
       section={current}
       onSection={onSection}
-      elsewhere={{ label: "Key Settings", sections: APP_SECTIONS, open: (s) => openKeySettings(s as never) }}
+      elsewhere={{ label: "Key Settings", sections: settingsSections("app"), open: (s) => openKeySettings(s as never) }}
       onClose={onClose}
     >
       <div key={id} className="kx-settings-workspace" data-workspace={id}>
@@ -168,7 +171,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
     if (!next || next === workspace.name) return setName(workspace.name);
     setError("");
     try {
-      await invoke("workspace_rename", { name: next }, workspace.id);
+      await workspaceAction("workspace.rename", { workspaceId: workspace.id, name: next });
       onChanged();
     } catch (e) {
       setError(String(e).replace(/^Error: /, ""));
@@ -178,7 +181,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
   const look = async (icon: string, color: string) => {
     setError("");
     try {
-      await invoke("workspace_set_appearance", { icon, color }, workspace.id);
+      await workspaceAction("workspace.appearance.set", { workspaceId: workspace.id, icon, color });
       onChanged();
     } catch (e) {
       setError(String(e).replace(/^Error: /, ""));
@@ -239,7 +242,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
       </Group>
       <Group title="Location" footer="Move… takes the folder and everything in it to another folder on the same disk; its tabs close and reopen.">
         <Row label="Folder" path detail={home(workspace.root)}>
-          <button className="kx-settings-button" onClick={() => void bridge().revealPath(workspace.root)}>
+          <button className="kx-settings-button" onClick={() => void shellUi.revealPath(workspace.root)}>
             Show in Finder
           </button>
           <button
@@ -330,8 +333,8 @@ function Zotero({
   useEffect(() => {
     let live = true;
     void Promise.all([
-      invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspace.id).catch(() => undefined),
-      invoke<ZoteroStatus>("store_zotero_status", {}, workspace.id).catch(() => undefined),
+      (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
+      (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
     ]).then(([sync, imported]) => live && setOwn(!!sync?.configured || !!imported?.at));
     return () => {
       live = false;
@@ -406,12 +409,12 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   useEffect(() => setPausing(undefined), [status?.activity?.paused]);
   const setPaused = (value: boolean) => {
     setPausing(value);
-    void invoke("store_index_control", { action: value ? "pause" : "resume" }, workspaceId);
+    void libraryAction("library.index.control", { workspaceId, action: value ? "pause" : "resume" });
   };
   // PDFs read before the current analysis (or with the other layout setting).
   const [outdated, setOutdated] = useState<number>();
   useEffect(() => {
-    void invoke<{ outdated: number }>("store_analysis_options", {}, workspaceId)
+    void libraryAction("library.analysis.options", { workspaceId })
       .then((o) => setOutdated(o.outdated))
       .catch(() => setOutdated(undefined));
   }, [invoke, workspaceId]);
@@ -476,7 +479,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!failed}
             onClick={async () => {
-              const count = await invoke<number>("store_index_control", { action: "retry_failed" }, workspaceId);
+              const count = await libraryAction("library.index.control", { workspaceId, action: "retry_failed" });
               setMessage(count ? `Queued ${count} ${count === 1 ? "source" : "sources"} again.` : "Nothing to retry.");
             }}
           >
@@ -497,7 +500,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!outdated}
             onClick={async () => {
-              const result = await invoke<{ outdated: number }>("store_analysis_options", { reanalyzeOutdated: true }, workspaceId);
+              const result = await libraryAction("library.analysis.options", { workspaceId, reanalyzeOutdated: true });
               setMessage(`Queued ${outdated?.toLocaleString()} PDFs for analysis.`);
               setOutdated(result.outdated);
             }}
@@ -546,7 +549,7 @@ function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspace
   const [count, setCount] = useState<number>();
   const [open, setOpen] = useState(false);
   const load = useCallback(() => {
-    void invoke<MergeSuggestion[]>("store_merge_suggestions", {}, workspaceId)
+    void libraryAction("library.people.mergeSuggestions", { workspaceId })
       .then((list) => setCount(list.length))
       .catch(() => setCount(0));
   }, [invoke, workspaceId]);
@@ -579,7 +582,7 @@ function CitationStyle({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceI
   const own = !!state && (state.own.citationStyle != null || state.own.citationLocale != null);
   useEffect(() => {
     if (!state || own) return;
-    void invoke<{ styles: { id: string; title: string }[] }>("store_cite_styles", {}, workspaceId)
+    void libraryAction("library.cite.styles", { workspaceId })
       .then((l) => setTitle(l.styles.find((s) => s.id === state.app.citationStyle)?.title ?? state.app.citationStyle))
       .catch(() => setTitle(state.app.citationStyle));
   }, [invoke, workspaceId, state, own]);

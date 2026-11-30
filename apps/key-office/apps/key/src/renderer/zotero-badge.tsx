@@ -3,9 +3,11 @@
 // Zotero library it syncs with, when it last synced, and a link that selects it in Zotero.
 // Read from the sync's own status (`store_zotero_plugin_status`) and the stored origin keys.
 import { useEffect, useState } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import "./zotero-badge.css";
 import { bridge, type Collection, type Invoke, type Source, type ZoteroSyncStatus } from "./library-api";
+import { shellUi } from "./actions-shell";
 
 const cache = new Map<string, Promise<ZoteroSyncStatus | null>>();
 const listeners = new Set<() => void>();
@@ -39,7 +41,7 @@ export function useZoteroSync(invoke: Invoke, workspaceId?: string) {
     let live = true;
     let request = cache.get(workspaceId);
     if (!request) {
-      request = invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspaceId).catch(() => null);
+      request = (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>).catch(() => null);
       cache.set(workspaceId, request);
     }
     void request.then((s) => live && setStatus(s?.configured ? s : null));
@@ -102,7 +104,7 @@ export function ZoteroSourceLine({ source, status }: { source: Source; status: Z
       <span>{status ? `Synced with ${status.libraryName || "Zotero"}` : "Imported from Zotero"}</span>
       {status && <small>{status.paused ? "sync paused" : `synced ${syncedAgo(status.syncedAt)}`}</small>}
       {url && (
-        <a href={url} onClick={(e) => (e.preventDefault(), void bridge().tabAction("open-url", { url }))} title="Select this item in Zotero">
+        <a href={url} onClick={(e) => (e.preventDefault(), void shellUi.openUrl({ url }))} title="Select this item in Zotero">
           Open in Zotero
         </a>
       )}

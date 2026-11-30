@@ -6,6 +6,7 @@ import { addWorkToLibrary, candidateFromWork, cleanCandidate, moveSource } from 
 import { workCandidate } from "./add-from-source";
 import { recordCandidate, type DbRecord } from "./db-search-api";
 import { onLibraryChanged } from "./library-nav";
+import { actionHost, FOLDER_ROUTES } from "./test-action-host";
 
 let sent: { command: string; args: any }[] = [];
 const answer = (over: Record<string, unknown> = {}) => ({ state: "library", source: { id: "s1" }, sourceId: "s1", created: true, existed: false, matched: null, changed: [], conflicts: [], ...over });
@@ -19,13 +20,14 @@ const invoke = vi.fn(async (command: string, args: any) => {
 beforeEach(() => {
   sent = [];
   (window as any).key = { on: () => () => {}, tabAction: async () => {} };
+  actionHost(invoke, FOLDER_ROUTES).install();
 });
 
 describe("the source move", () => {
   it("sends the candidate without blanks, with its origin and target, and says the library changed", async () => {
     let changed = 0;
     const off = onLibraryChanged(() => changed++);
-    const out = await moveSource(invoke, "w", { title: "A work", abstract: "Kept.", doi: "", url: null, keywords: [] }, { kind: "citation-panel" }, { collectionId: "c1" });
+    const out = await moveSource("w", { title: "A work", abstract: "Kept.", doi: "", url: null, keywords: [] }, { kind: "citation-panel" }, { collectionId: "c1" });
     off();
     expect(sent[0].command).toBe("source_ingest");
     expect(sent[0].args.candidate).toEqual({ title: "A work", abstract: "Kept." });

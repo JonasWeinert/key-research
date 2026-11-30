@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // "Update metadata…": what OpenAlex (or Crossref) says now about one or many sources, as
 // old → new per field with a checkbox each. Fields the user edited by hand are listed but
 // not ticked. Nothing changes until Apply, which is one journaled operation (⌘Z undoes).
@@ -10,7 +11,7 @@ import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
 import type { Invoke } from "./library-api";
-import { valueText, type Operation, type RefreshProposal } from "./library-hygiene";
+import { valueText, type RefreshProposal } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
 import { resolveConflicts, sourceConflicts } from "./source-move";
@@ -40,8 +41,8 @@ export default function MetadataUpdateSheet({
   useEffect(() => {
     let live = true;
     const load = conflicts
-      ? Promise.all(ids.map((id) => sourceConflicts(invoke, workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
-      : invoke<RefreshProposal[]>("store_refresh_metadata", { ids }, workspaceId);
+      ? Promise.all(ids.map((id) => sourceConflicts(workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
+      : libraryAction("library.metadata.preview", { ids, workspaceId });
     void load
       .then((list) => {
         if (!live) return;
@@ -66,7 +67,7 @@ export default function MetadataUpdateSheet({
         for (const p of proposals) {
           const apply = Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new]));
           const dismiss = p.changes.filter((c) => !picked[`${p.id}:${c.field}`]).map((c) => c.field);
-          const op = await resolveConflicts(invoke, workspaceId, p.id, apply, dismiss);
+          const op = await resolveConflicts(workspaceId, p.id, apply, dismiss);
           label ||= op.entry?.label ?? "";
         }
         onDone(label || "Kept the library's details");
@@ -75,7 +76,7 @@ export default function MetadataUpdateSheet({
       const items = proposals
         .map((p) => ({ id: p.id, fields: Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new])) }))
         .filter((i) => Object.keys(i.fields).length);
-      const op = await invoke<Operation>("store_apply_metadata", { items }, workspaceId);
+      const op = await libraryAction("library.metadata.apply", { items, workspaceId });
       libraryChanged();
       onDone(op.entry?.label ?? "Nothing changed");
     } catch (e) {
@@ -86,7 +87,7 @@ export default function MetadataUpdateSheet({
   };
   const linkPublished = async (p: RefreshProposal) => {
     if (!p.published) return;
-    const result = await invoke<{ id: string }>("store_add_published", { id: p.id, published: p.published }, workspaceId);
+    const result = await libraryAction("library.metadata.addPublished", { id: p.id, published: p.published, workspaceId });
     setLinked({ ...linked, [p.id]: result.id });
     libraryChanged();
   };

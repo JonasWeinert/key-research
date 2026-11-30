@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { actionCaller, rendererActionBridge } from "./actions";
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",
@@ -33,15 +34,8 @@ contextBridge.exposeInMainWorld("key", {
   zoteroWorkspace: (workspaceId?: string) => ipcRenderer.invoke("key:zotero-workspace", workspaceId),
   syncZotero: () => ipcRenderer.invoke("key:sync-zotero"),
   zoteroPlugin: (action?: "wake" | "status" | "install" | "restart" | "open") => ipcRenderer.invoke("key:zotero-plugin", action),
-  addFiles: (workspaceId: string, collectionId?: string) =>
-    ipcRenderer.invoke("key:add-files", workspaceId, collectionId),
   importPaths: (workspaceId: string, paths: string[], collectionId?: string) =>
     ipcRenderer.invoke("key:import-paths", workspaceId, paths, collectionId),
-  choosePath: (request: unknown) => ipcRenderer.invoke("key:choose-path", request),
-  choosePaths: (request: unknown) => ipcRenderer.invoke("key:choose-paths", request),
-  fileOpenIn: (path: string, application?: string) => ipcRenderer.invoke("key:file-open-in", path, application),
-  openPath: (path: string) => ipcRenderer.invoke("key:open-path", path),
-  revealPath: (path: string) => ipcRenderer.invoke("key:reveal-path", path),
   writeClipboard: (data: { text: string; html?: string; rtf?: string }) => ipcRenderer.invoke("key:write-clipboard", data),
   thumbnail: (path: string, size?: number) => ipcRenderer.invoke("key:thumbnail", path, size),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
@@ -51,8 +45,13 @@ contextBridge.exposeInMainWorld("key", {
     ipcRenderer.invoke("key:open-source", source, hit, results),
   tabAction: (action: string, payload?: unknown) =>
     ipcRenderer.invoke("key:tab-action", action, payload),
+  /** This window's numeric id, the explicit windowId of its own ui.* catalogue calls. */
+  actionWindowId: () => ipcRenderer.sendSync("key:action-window-id") as number,
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
+  actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
+  action: actionCaller(ipcRenderer, () => navigator.userActivation?.isActive ?? false),
+  ...rendererActionBridge(ipcRenderer),
   readerBack: () => ipcRenderer.invoke("key:reader-back"),
   readerDismiss: () => ipcRenderer.invoke("key:reader-dismiss"),
   readerNotes: (tab?: string) => ipcRenderer.invoke("key:reader-notes", tab),

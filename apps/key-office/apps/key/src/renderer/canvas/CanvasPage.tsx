@@ -5,12 +5,15 @@
 // connector between two cards is a link, so the items show it under "Linked from".
 // Anything dragged in (library rows, sidebar items, files, web links) lands as cards where
 // it is dropped, and notes and pages show their whole text, rendered.
+import { shellUi } from "../actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { coverBackground, readAppearance } from "../page-appearance";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Icon, type IconName } from "../icons";
 import { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag, type DraggedItem, type LinkEnd } from "../item-links";
+import { libraryAction } from "../actions-library";
+import { registerSurfaceCommands, type SurfaceCommand } from "../commands/surface-commands";
 import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type Source } from "../library-api";
 import NoteEditor, { itemHref, markdownToPlainText } from "../note-editor";
 import { noteSources } from "../note-sources";
@@ -171,7 +174,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   );
   useEffect(() => {
     let current = true;
-    void invoke<{ title: string; doc: unknown } | null>("store_canvas", { id: canvasId }, workspaceId)
+    void libraryAction("library.canvas.get", { workspaceId, id: canvasId })
       .then((canvas) => {
         if (!current) return;
         if (!canvas) return setError("This canvas no longer exists.");
@@ -199,7 +202,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     dirty.current = false;
     setSaved("saving");
     const docToSave = docRef.current;
-    const run = queue.current.then(() => invoke("store_canvas_save", { id: canvasId, doc: docToSave }, workspaceId));
+    const run = queue.current.then(() => libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: docToSave }));
     queue.current = run.catch(() => {});
     return run.then(() => setSaved("saved")).catch((e) => setError(String(e)));
   }, [invoke, workspaceId, canvasId]);
@@ -246,9 +249,9 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     setTitle(value);
     clearTimeout(titleTimer.current);
     titleTimer.current = setTimeout(() => {
-      void invoke("store_canvas_save", { id: canvasId, title: value }, workspaceId).then(() => {
+      void libraryAction("library.canvas.save", { workspaceId, id: canvasId, title: value }).then(() => {
         canvasesChanged();
-        void bridge().tabAction("content-title", { viewId, title: value });
+        void shellUi.title(viewId, value);
       });
     }, 300);
   };
@@ -293,7 +296,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   };
   /** A new note, as a card being written in. */
   const newNoteCard = async () => {
-    const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspaceId);
+    const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
     window.dispatchEvent(new Event("key:notes-changed"));
     const [node] = layoutCards([{ kind: "note", id: note.id, title: "Untitled note" }], viewportCentre());
     node.h = 160;
@@ -543,8 +546,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     const source = nodeById.get(id);
     if (source?.type !== "item" || source.ref.kind !== "source" || source.ref.anchor) return;
     const [notes, highlights] = await Promise.all([
-      invoke<Note[]>("store_notes", { sourceId: source.ref.id }, workspaceId).catch(() => []),
-      invoke<Highlight[]>("library_annotations", { hash: source.ref.id }, workspaceId).catch(() => []),
+      libraryAction("library.note.list", { workspaceId, sourceId: source.ref.id }).catch(() => []),
+      libraryAction("library.highlights.list", { workspaceId, hash: source.ref.id }).catch(() => [] as Highlight[]),
     ]);
     const already = new Set(docRef.current.nodes.filter((n): n is ItemNode => n.type === "item").map((n) => itemHref(n.ref)));
     const sourceTitle = live.get(id)?.title ?? source.title;
@@ -661,6 +664,58 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       edges: docRef.current.edges.map((edge) => (selected.has(edge.id) ? { ...edge, color: key } : edge)),
     });
   };
+  // The canvas's keyboard actions, one function each: the key handler below runs them, and so
+  // do the palette and remapped shortcuts (registered as the focused canvas's commands).
+  const actions = {
+    undo,
+    redo,
+    selectAll: () => setSelected(new Set(doc.nodes.map((n) => n.id))),
+    group: () => commit(group(doc, selected)),
+    ungroup: () => commit(ungroup(doc, selected)),
+    duplicate: () => {
+      const copy = duplicate(doc, selected);
+      commit(copy.doc);
+      setSelected(copy.ids);
+    },
+    zoomIn: () => zoomBy(1.2),
+    zoomOut: () => zoomBy(1 / 1.2),
+    remove: () => {
+      if (selected.size) commit(removeAll(doc, selected));
+      setSelected(new Set());
+    },
+    copy: () => copySelection(),
+    unfold: () => void unfold(selectedNodes[0].id),
+    add: () => setAdding(true),
+  };
+  const latestActions = useRef(actions);
+  latestActions.current = actions;
+  const canCopy = itemNodes(selected).length > 0;
+  const canUnfold = selectedNodes.length === 1;
+  const enabled = useRef({ canCopy, canUnfold });
+  enabled.current = { canCopy, canUnfold };
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const both = (...keys: string[]) => ({ mac: keys, windows: keys, linux: keys });
+    const command = (id: keyof typeof actions, title: string, keys: string[], when?: () => boolean): SurfaceCommand => ({ id: `canvas.${id}`, title, category: "Canvas", keys: both(...keys), enabled: when, run: () => latestActions.current[id]() });
+    return registerSurfaceCommands("canvas", element, [
+      command("undo", "Undo on canvas", ["Mod+z"]),
+      // ⌘Y also redoes here, in the key handler; as a command it would clash with Quick Look.
+      command("redo", "Redo on canvas", ["Mod+Shift+z"]),
+      command("selectAll", "Select everything on canvas", ["Mod+a"]),
+      command("group", "Group selection", ["Mod+g"]),
+      command("ungroup", "Ungroup selection", ["Mod+Shift+g"]),
+      command("duplicate", "Duplicate selection", ["Mod+d"]),
+      command("zoomIn", "Zoom canvas in", ["Mod+=", "Mod+Plus"]),
+      command("zoomOut", "Zoom canvas out", ["Mod+-"]),
+      command("remove", "Delete selection", ["Backspace", "Delete"]),
+      command("copy", "Copy selected cards", ["Mod+c"], () => enabled.current.canCopy),
+      command("unfold", "Show a source's notes and highlights", ["u"], () => enabled.current.canUnfold),
+      command("add", "Add to canvas", ["/"]),
+    ]);
+    // Registered once per mounted canvas; actions and their guards are read when run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Writing in a note card: keys are the editor's, Escape finishes.
     if ((e.target as HTMLElement).closest("[contenteditable='true']")) {
@@ -694,24 +749,21 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     }
     if (mod && key === "a") {
       e.preventDefault();
-      return setSelected(new Set(doc.nodes.map((n) => n.id)));
+      return actions.selectAll();
     }
     if (mod && key === "g") {
       e.preventDefault();
-      return commit(e.shiftKey ? ungroup(doc, selected) : group(doc, selected));
+      return e.shiftKey ? actions.ungroup() : actions.group();
     }
     if (mod && key === "d") {
       e.preventDefault();
-      const copy = duplicate(doc, selected);
-      commit(copy.doc);
-      return setSelected(copy.ids);
+      return actions.duplicate();
     }
-    if (mod && (key === "=" || key === "+")) return zoomBy(1.2);
-    if (mod && key === "-") return zoomBy(1 / 1.2);
+    if (mod && (key === "=" || key === "+")) return actions.zoomIn();
+    if (mod && key === "-") return actions.zoomOut();
     if (key === "backspace" || key === "delete") {
       e.preventDefault();
-      if (selected.size) commit(removeAll(doc, selected));
-      return setSelected(new Set());
+      return actions.remove();
     }
     if (key === "escape") {
       setSelected(new Set());
@@ -725,9 +777,9 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
       if (only.type === "item" && (only.ref.kind !== "note" || e.altKey || mod)) return openNode(only, e.altKey ? "split" : "tab");
       return setEditing(only.id);
     }
-    if (mod && key === "c" && itemNodes(selected).length) {
+    if (mod && key === "c" && canCopy) {
       e.preventDefault();
-      return copySelection();
+      return actions.copy();
     }
     if (mod && e.altKey && key === "g" && selected.size) {
       e.preventDefault();
@@ -735,10 +787,10 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     }
     if (e.shiftKey && key === "2") return fit(true);
     if (e.shiftKey && key === "1") return fit(false);
-    if (!mod && key === "u" && selectedNodes.length === 1) return void unfold(selectedNodes[0].id);
+    if (!mod && key === "u" && canUnfold) return actions.unfold();
     if (!mod && key === "/") {
       e.preventDefault();
-      return setAdding(true);
+      return actions.add();
     }
     if (key.startsWith("arrow") && selectedNodes.length) {
       e.preventDefault();
@@ -988,7 +1040,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
           aria-label="Delete canvas"
           onClick={async () => {
             if (!window.confirm("Delete this canvas? Links from it are removed. This cannot be undone.")) return;
-            await invoke("store_canvas_delete", { id: canvasId }, workspaceId);
+            await libraryAction("library.canvas.delete", { workspaceId, id: canvasId });
             canvasesChanged();
             setError("This canvas was deleted.");
           }}
@@ -1219,12 +1271,12 @@ function ItemCard({
   useEffect(() => {
     let current = true;
     const loadNote = () =>
-      void invoke<Note | null>("store_note", { id }, workspaceId)
+      void libraryAction("library.note.get", { workspaceId, id })
         .then((found) => current && (setNote(found ?? undefined), setMarkdown(found?.body ?? ""), setLoaded(true)))
         .catch(() => {});
     if (kind === "note") loadNote();
     if (kind === "record")
-      void invoke<{ kind: string; body: string } | null>("workspace_record", { id }, workspaceId)
+      void libraryAction("library.records.get", { workspaceId, id })
         .then((record) => current && (setMarkdown(record && record.kind !== "database" ? record.body : ""), setLoaded(true)))
         .catch(() => {});
     if (kind === "canvas")
@@ -1232,7 +1284,7 @@ function ItemCard({
         .then((info) => current && (setCanvas(info.canvas), setLoaded(true)))
         .catch(() => current && setLoaded(true));
     if (kind === "source" && !highlight)
-      void invoke<Source | null>("store_source", { id }, workspaceId)
+      void libraryAction("library.source.get", { workspaceId, id })
         .then((found) => {
           if (!current || !found) return;
           setSource(found);
@@ -1261,8 +1313,8 @@ function ItemCard({
     if (kind !== "source" || highlight || (face !== "notes" && face !== "highlights")) return;
     let current = true;
     void Promise.all([
-      invoke<Note[]>("store_notes", { sourceId: id }, workspaceId).catch(() => []),
-      invoke<Highlight[]>("library_annotations", { hash: id }, workspaceId).catch(() => []),
+      libraryAction("library.note.list", { workspaceId, sourceId: id }).catch(() => []),
+      libraryAction("library.highlights.list", { workspaceId, hash: id }).catch(() => [] as Highlight[]),
     ]).then(([notes, highlights]) => current && setExtras({ notes: notes.filter((n) => n.body.trim()), highlights }));
     return () => {
       current = false;
@@ -1292,7 +1344,7 @@ function ItemCard({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saveNote = (body: string) => {
     if (!note) return;
-    const run = queue.current.then(() => invoke("store_note_save", { id: note.id, title: note.title, body }, workspaceId));
+    const run = queue.current.then(() => libraryAction("library.note.save", { workspaceId, id: note.id, title: note.title, body }));
     queue.current = run.catch(() => {});
     void run.then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: note.id })));
   };

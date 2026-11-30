@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`shows each kind's share sections and actions in the popover 1`] = `
+{
+  "canvas": [
+    "Copy",
+    "Copy linkOpens it in Key⌘L",
+  ],
+  "collection": [
+    "Export as",
+    "References…BibTeX, RIS, CSL-JSON, EndNote, CSV",
+    "Highlights…Markdown, for Obsidian and others",
+    "Copy",
+    "Copy bibliographyIn your citation style",
+  ],
+  "document": [],
+  "entity": [
+    "Copy",
+    "Copy linkOpens it in Key⌘L",
+  ],
+  "file": [
+    "Send a copy",
+    "The file",
+    "More",
+    "Show in Finder",
+  ],
+  "items": [
+    "Send a copy",
+    "Their files (2)",
+    "Export as",
+    "References…BibTeX, RIS, CSL-JSON, EndNote, CSV",
+    "Highlights…Markdown, for Obsidian and others",
+    "Copy",
+    "Copy 2 linksOpens it in Key⌘L",
+    "Copy referencesIn your citation style⌘⇧C",
+    "Copy in-text citation⌘⇧A",
+    "Copy BibTeX",
+  ],
+  "library": [
+    "Export as",
+    "References…The whole library: BibTeX, RIS, CSL-JSON…",
+  ],
+  "note": [
+    "Send a copy",
+    "Markdown file",
+    "Export as",
+    "Markdown…",
+    "Copy",
+    "Copy linkOpens it in Key⌘L",
+    "Copy as Markdown",
+  ],
+  "pdf": [
+    "Export as",
+    "References…BibTeX, RIS, CSL-JSON, EndNote, CSV",
+    "Highlights…Markdown, for Obsidian and others",
+    "Copy",
+    "Copy linkOpens it in Key⌘L",
+    "Copy referenceIn your citation style⌘⇧C",
+    "Copy in-text citation⌘⇧A",
+    "Copy BibTeX",
+  ],
+  "source": [
+    "Export as",
+    "References…BibTeX, RIS, CSL-JSON, EndNote, CSV",
+    "Highlights…Markdown, for Obsidian and others",
+    "Copy",
+    "Copy linkOpens it in Key⌘L",
+    "Copy referenceIn your citation style⌘⇧C",
+    "Copy in-text citation⌘⇧A",
+    "Copy BibTeX",
+  ],
+  "web": [
+    "Send a copy",
+    "Link",
+    "Copy",
+    "Copy address",
+    "More",
+    "Open in Default Browser",
+  ],
+}
+`;

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The inspector: a panel at the window's right edge that follows whatever is selected
 // (a library row, a canvas card, the focused note) and shows it in place — its preview,
 // details, a source's notes and highlights, and what links to it — without opening it.
@@ -14,6 +15,9 @@ import { bridge, creatorName, type Invoke, type Note } from "./library-api";
 import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
 import { currentTheme, highlightColor } from "./canvas/canvas-colors";
 import "./inspector.css";
+import { withShortcut } from "./contributions/shortcuts";
+import { contributeInspectorSection, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";
+import { ContributedToolbar, contributeToolbarButton, type ToolbarBinding } from "./contributions/toolbar";
 
 // A document tab's Info (properties, statistics, protection), loaded with the first one shown.
 const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
@@ -24,8 +28,8 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
   useEffect(() => {
     let current = true;
     const load = () => {
-      void invoke<Note[]>("store_notes", { sourceId }, workspaceId).then((n) => current && setNotes(n)).catch(() => {});
-      void invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId).then((h) => current && setHighlights(h)).catch(() => {});
+      void libraryAction("library.note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
+      void libraryAction("library.highlights.list", { workspaceId, hash: sourceId }).then((h) => current && setHighlights(h)).catch(() => {});
     };
     load();
     const stop = bridge().on("annotations-changed", load);
@@ -119,16 +123,90 @@ function LinksTo({ invoke, workspaceId, item }: { invoke: Invoke; workspaceId: s
   );
 }
 
+// The card's toolbar: Open, Beside, Copy link, Copy citation (sources) and Send to.
+const button = (action: string, title: string, icon: string | null, order: number, binding: ToolbarBinding<InspectorContext>, when?: string) =>
+  contributeToolbarButton<InspectorContext>(action.startsWith("copy-citation") ? "org.key.citations" : "org.key.shell", { action, title, icon, group: "inspector", order, ...(when ? { when } : {}) }, binding);
+button("item.open", "Open", null, 0, { show: "label", run: ({ item, info }) => openItemAt(item, "tab", info.title) });
+button("selection.open-beside", "Beside", "split", 1, { show: "both", run: ({ item, info }) => openItemAt(item, "split", info.title) });
+button("copy-link", "Copy link", "link", 2, { show: "icon", hint: "Copy link", ariaLabel: "Copy link", run: ({ items }) => void copyItemLink(items.map((i) => ({ item: i, title: i.title }))) });
+button("copy-citation", "Copy citation", "quote", 3, { show: "icon", hint: "Copy citation", ariaLabel: "Copy citation", run: ({ invoke, workspaceId, items }) => void copyCitation(invoke, workspaceId, items) }, "item.isSource");
+button("send-to", "Send to", "arrowRight", 4, { show: "icon", hint: "Send to a canvas or note", ariaLabel: "Send to", run: ({ items }) => sendTo(items) });
+
+// The sections under the card, contributed by the plugins that own them (contributions/inspector.tsx).
+function SourceFacts({ info, workspaceId }: InspectorContext) {
+  const source = info.source!;
+  return (
+    <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
+      <section className="kx-inspector-section kx-inspector-facts">
+        {source.creators.length > 0 && (
+          <p>
+            <span>Authors</span>
+            {source.creators.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && ", "}
+                <CreatorLink creator={c} />
+              </Fragment>
+            ))}
+          </p>
+        )}
+        {source.year && (
+          <p>
+            <span>Year</span>
+            <FilterLink filter={sourceFilter.year(source.year)}>{source.year}</FilterLink>
+          </p>
+        )}
+        {source.containerTitle && (
+          <p>
+            <span>In</span>
+            <VenueLink venueId={source.venueId} title={source.containerTitle} />
+          </p>
+        )}
+        {source.doi && (
+          <p>
+            <span>DOI</span>
+            <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
+              {source.doi}
+            </a>
+          </p>
+        )}
+        {source.tags.length > 0 && (
+          <p>
+            <span>Tags</span>
+            {source.tags.map((tag, i) => (
+              <Fragment key={tag}>
+                {i > 0 && ", "}
+                <TagLink tag={tag} />
+              </Fragment>
+            ))}
+          </p>
+        )}
+      </section>
+    </FilterLinks.Provider>
+  );
+}
+contributeInspectorSection("org.key.library", { id: "facts", title: "Details", kinds: [], ui: { kind: "native", component: "SourceFacts" }, order: 10, when: "item.isSource && !item.isHighlight" }, (cx) => <SourceFacts {...cx} />);
+contributeInspectorSection("org.key.office", { id: "document-info", title: "Document", ui: { kind: "native", component: "DocumentInfo" }, order: 20, when: "document.view" }, ({ documentViewId }) => (
+  <Suspense fallback={<div className="kx-skeleton-line" />}>
+    <DocumentInfo viewId={documentViewId!} />
+  </Suspense>
+));
+contributeInspectorSection("org.key.library", { id: "source-extras", title: "Notes and highlights", ui: { kind: "native", component: "SourceExtras" }, order: 30, when: "item.isSource && !item.anchor" }, ({ invoke, workspaceId, info }) => (
+  <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source!.id} sourceTitle={info.source!.title || "Untitled"} />
+));
+contributeInspectorSection("org.key.library", { id: "links-to", title: "Links to", ui: { kind: "native", component: "LinksTo" }, order: 40 }, ({ invoke, workspaceId, item }) => <LinksTo invoke={invoke} workspaceId={workspaceId} item={item} />);
+contributeInspectorSection("org.key.library", { id: "linked-from", title: "Linked from", ui: { kind: "native", component: "LinkedFrom" }, order: 50 }, ({ invoke, workspaceId, item }) => <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: item.kind, id: item.id }} />);
+
 /** `documentViewId`: the inspector shows a document tab (what it is, or nothing else selected):
  *  its Info section comes with it, in place of the editor's File › Info page. */
 export default function Inspector({ invoke, workspaceId, items, onClose, documentViewId }: { invoke: Invoke; workspaceId?: string; items: DraggedItem[]; onClose: () => void; documentViewId?: string }) {
   const item = items[0];
   const info = useItemInfo(invoke, workspaceId, item);
+  const cx: InspectorContext | undefined = item && workspaceId && info ? { invoke, workspaceId, item, items, info, documentViewId } : undefined;
   return (
     <aside className="kx-inspector-panel key-ui-root" aria-label="Inspector" data-no-preview>
       <div className="kx-inspector-panel-bar">
         <span>{items.length > 1 ? `${items.length} selected` : "Inspector"}</span>
-        <button className="kx-icon-button" aria-label="Close inspector" title="Close (⌘⇧I)" onClick={onClose}>
+        <button className="kx-icon-button" aria-label="Close inspector" title={withShortcut("Close", "inspector")} onClick={onClose}>
           <Icon name="close" size={13} />
         </button>
       </div>
@@ -152,82 +230,13 @@ export default function Inspector({ invoke, workspaceId, items, onClose, documen
           >
             <ItemHeader info={info} />
             <div className="kx-inspector-actions">
-              <button onClick={() => openItemAt(item, "tab", info.title)}>Open</button>
-              <button onClick={() => openItemAt(item, "split", info.title)}>
-                <Icon name="split" size={12} /> Beside
-              </button>
-              <button title="Copy link (⌘L)" aria-label="Copy link" onClick={() => void copyItemLink(items.map((i) => ({ item: i, title: i.title })))}>
-                <Icon name="link" size={12} />
-              </button>
-              {info.source && (
-                <button title="Copy citation (⌘⇧C)" aria-label="Copy citation" onClick={() => void copyCitation(invoke, workspaceId, items)}>
-                  <Icon name="quote" size={12} />
-                </button>
-              )}
-              <button title="Send to a canvas or note (⌘⇧S)" aria-label="Send to" onClick={() => sendTo(items)}>
-                <Icon name="arrowRight" size={12} />
-              </button>
+              <ContributedToolbar group="inspector" when={inspectorWhenContext(cx!)} cx={cx!} />
             </div>
             <div className="kx-inspector-preview">
               <ItemBody info={info} invoke={invoke} workspaceId={workspaceId} />
             </div>
           </div>
-          {info.source && !info.highlight && (
-            <FilterLinks.Provider value={(filter) => showInLibrary(workspaceId, filter)}>
-              <section className="kx-inspector-section kx-inspector-facts">
-                {info.source.creators.length > 0 && (
-                  <p>
-                    <span>Authors</span>
-                    {info.source.creators.map((c, i) => (
-                      <Fragment key={i}>
-                        {i > 0 && ", "}
-                        <CreatorLink creator={c} />
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-                {info.source.year && (
-                  <p>
-                    <span>Year</span>
-                    <FilterLink filter={sourceFilter.year(info.source.year)}>{info.source.year}</FilterLink>
-                  </p>
-                )}
-                {info.source.containerTitle && (
-                  <p>
-                    <span>In</span>
-                    <VenueLink venueId={info.source.venueId} title={info.source.containerTitle} />
-                  </p>
-                )}
-                {info.source.doi && (
-                  <p>
-                    <span>DOI</span>
-                    <a href={`https://doi.org/${info.source.doi}`} target="_blank" rel="noreferrer">
-                      {info.source.doi}
-                    </a>
-                  </p>
-                )}
-                {info.source.tags.length > 0 && (
-                  <p>
-                    <span>Tags</span>
-                    {info.source.tags.map((tag, i) => (
-                      <Fragment key={tag}>
-                        {i > 0 && ", "}
-                        <TagLink tag={tag} />
-                      </Fragment>
-                    ))}
-                  </p>
-                )}
-              </section>
-            </FilterLinks.Provider>
-          )}
-          {documentViewId && (
-            <Suspense fallback={<div className="kx-skeleton-line" />}>
-              <DocumentInfo viewId={documentViewId} />
-            </Suspense>
-          )}
-          {info.source && !item.anchor && <SourceExtras invoke={invoke} workspaceId={workspaceId} sourceId={info.source.id} sourceTitle={info.source.title || "Untitled"} />}
-          <LinksTo invoke={invoke} workspaceId={workspaceId} item={item} />
-          <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: item.kind, id: item.id }} />
+          <InspectorSections cx={cx!} />
         </div>
       )}
     </aside>

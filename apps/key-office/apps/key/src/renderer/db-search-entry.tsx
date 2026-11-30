@@ -1,6 +1,7 @@
 // Ways into database search: the "Databases" pill beside "Web" (the search tab, the popup
 // search), the "Search databases…" command, and openDatabaseSearch, which opens (or brings
 // forward) the workspace's Database search tab with the typed words as a first concept.
+import { shellUi } from "./actions-shell";
 import type { MouseEvent } from "react";
 import { bridge } from "./library-api";
 import { Icon } from "./icons";
@@ -14,7 +15,7 @@ export function openDatabaseSearch(workspaceId: string, text = "") {
     pending.set(workspaceId, text.trim());
     listeners.forEach((listener) => listener(workspaceId));
   }
-  void bridge().tabAction("open-content", { section: "databases", workspaceId });
+  void shellUi.openContent({ section: "databases", workspaceId });
 }
 /** The words a new Database search tab starts with, once. */
 export function takePendingDatabaseText(workspaceId: string) {

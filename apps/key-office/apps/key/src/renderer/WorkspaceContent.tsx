@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import HomeView from "./HomeView";
 import UserDatabasePage from "./UserDatabasePage";
 import { isTableDatabase } from "./database-record-model";
@@ -11,13 +12,15 @@ import { EntryDetails } from "./EntryTools";
 import { RecordProperties } from "./RecordProperties";
 import { ItemPage } from "./ItemPage";
 import { readAppearance } from "./page-appearance";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ContributedView, contributeView, type ViewContext } from "./contributions/views";
 import LibraryHome, {
   type LibrarySource,
   type LibraryHit,
 } from "./LibraryHome";
 import "./shell.css";
 import ReferenceLibrary from "./ReferenceLibrary";
+import { libraryAction } from "./actions-library";
 
 // Pages that load with their first tab (the note editor, canvas and entity pages are large).
 const NotePage = lazyComponent(() => import("./NotePage").then((m) => m.default));
@@ -46,7 +49,7 @@ interface Project {
 export interface RecordItem {
   id: string;
   kind: string;
-  documentHash?: string;
+  documentHash?: string | null;
   title: string;
   body: string;
   properties: Record<string, unknown>;
@@ -128,15 +131,15 @@ function WorkspaceRecordTable({
     setLoading(true);
     setError("");
     try {
-      const page = await api().invoke<RecordItem[]>(
-        "workspace_records",
+      const page = await libraryAction(
+        "library.records.list",
         {
+          workspaceId,
           projectId: projectId || null,
           query: view.query || null,
           limit: 100,
           offset: start,
         },
-        workspaceId,
       );
       if (seq !== generation.current) return;
       setRows((previous) => (start ? [...previous, ...page] : page));
@@ -251,6 +254,26 @@ export interface ContentSpec {
   /** A document tab's editor: "pptx" for a deck. */
   format?: "docx" | "pptx";
 }
+type ViewSpec = ContentSpec & { docked?: DockedPanel; panelTab?: string };
+const view = (owner: string, id: string, title: string, icon: string, opens: string[], render: (cx: ViewContext<ViewSpec>) => ReactNode) =>
+  contributeView<ViewSpec>(owner, { id, title, icon, opens, ui: { kind: "native", component: id } }, render);
+view("org.key.library", "source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
+view("org.key.web", "webpage", "Web page", "globe", [], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <WebPageReader invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} panelTab={spec.panelTab as "details" | undefined} />);
+view("org.key.canvas", "canvas", "Canvas", "canvas", ["canvas"], ({ invoke, workspaceId, viewId, spec }) => spec.canvasId && <CanvasPage invoke={invoke} workspaceId={workspaceId} canvasId={spec.canvasId} viewId={viewId} />);
+view("org.key.library", "highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
+view("org.key.library", "inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+view("org.key.review", "review", "Review", "checklist", ["review"], ({ invoke, workspaceId, viewId, spec, active }) => spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={active} />);
+view("org.key.literature", "databases", "Database search", "database", [], ({ invoke, workspaceId, viewId, active }) => <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+view("org.key.search", "search", "Search", "search", [], ({ invoke, workspaceId, viewId, active }) => <SearchPage invoke={invoke} workspaceId={workspaceId} active={active} viewId={viewId} />);
+view("org.key.files", "terminal", "Terminal", "terminal", [], ({ workspaceId, spec }) => spec.folderId && <TerminalPane workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />);
+view("org.key.files", "file", "File", "doc", ["file"], ({ invoke, workspaceId, spec }) => spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />);
+view("org.key.office", "document", "Document", "doc", [], ({ invoke, workspaceId, viewId, spec, suspended }) => (
+  <DocumentPane invoke={invoke} workspaceId={workspaceId} viewId={viewId} path={spec.path} template={spec.template} recovered={spec.recovered} hostDoc={spec.hostDoc} format={spec.format} suspended={suspended} />
+));
+for (const kind of ["person", "venue", "topic", "tag"] as const)
+  view("org.key.library", kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
+view("org.key.notes", "note", "Note", "note", ["note"], ({ invoke, workspaceId, viewId, spec }) => spec.noteId && <NotePage invoke={invoke} workspaceId={workspaceId} noteId={spec.noteId} viewId={viewId} />);
+
 export default function WorkspaceContent({
   viewId,
   spec,
@@ -312,8 +335,8 @@ export default function WorkspaceContent({
       setError(String(e));
     }
   };
-  const action = (name: string, payload?: Record<string, unknown>) =>
-    void task(() => api().tabAction(name, payload));
+  const openContent = (payload: Record<string, unknown>) =>
+    void task(async () => { await shellUi.openContent(payload); });
   useEffect(() => {
     void api()
       .workspaces()
@@ -328,7 +351,7 @@ export default function WorkspaceContent({
   useEffect(() => {
     // A record's page reports its state; a document's editor reports its own (docx/DocumentPane).
     if (record?.properties.sourceType || section === "document") return;
-    void api().tabAction("content-state", {
+    void shellUi.paneState({
       viewId,
       dirty,
       title: title || "Untitled",
@@ -338,7 +361,7 @@ export default function WorkspaceContent({
   useEffect(() => {
     if (!visible || !workspaceId || section !== "record") return;
     let cancelled = false;
-    void invoke<Project[]>("workspace_projects", {}, workspaceId)
+    void libraryAction("library.projects.list", { workspaceId })
       .then((p) => {
         if (!cancelled) setProjects(p);
       })
@@ -366,13 +389,10 @@ export default function WorkspaceContent({
       return;
     }
     if (r.properties?.path && r.properties?.editor) {
-      action("open-record-file", {
-        recordId: r.id,
-        workspaceId: r.workspaceId || workspaceId,
-      });
+      void task(async () => { await shellUi.openRecordFile(r.workspaceId || workspaceId, r.id); });
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId: r.workspaceId || workspaceId,
       projectId,
@@ -392,9 +412,10 @@ export default function WorkspaceContent({
       )
         throw new Error("Properties must be a JSON object.");
       if (record.kind === "database" && !isTableDatabase(record)) properties.view = databaseView;
-      const saved = await invoke<RecordItem>(
-        "workspace_save_record",
+      const saved = await libraryAction(
+        "library.records.save",
         {
+          workspaceId,
           id: record.id || null,
           kind: record.kind,
           title,
@@ -402,22 +423,20 @@ export default function WorkspaceContent({
           properties,
           expectedRevision: record.id ? record.revision : null,
         },
-        workspaceId,
       );
       if (projectId && !record.id)
-        await invoke(
-          "workspace_set_project_membership",
-          { projectId, recordId: saved.id, present: true },
-          workspaceId,
+        await libraryAction(
+          "library.projects.membership",
+          { workspaceId, projectId, recordId: saved.id, present: true },
         );
-      await api().tabAction("content-saved", { viewId, recordId: saved.id });
+      await shellUi.paneSaved(viewId, saved.id);
       setRecord(saved);
       const unchanged = latestDraft.current.title === title && latestDraft.current.propertiesText === propertiesText && latestDraft.current.body === body;
       if (unchanged) {
         setPropertiesText(JSON.stringify(saved.properties, null, 2));
         setDirty(false);
       } else {
-        void api().tabAction("content-state", { viewId, dirty: true, title: latestDraft.current.title || "Untitled", recordId: saved.id });
+        void shellUi.paneState({ viewId, dirty: true, title: latestDraft.current.title || "Untitled", recordId: saved.id });
       }
       setMessage("Saved");
       setRefreshKey((k) => k + 1);
@@ -445,19 +464,12 @@ export default function WorkspaceContent({
     }
     setBusy(true);
     try {
-      const result = await invoke<{
-        attribute?: {
-          type?: string;
-          options?: string[];
-          formula?: string;
-        } | null;
-      }>("workspace_rename_attribute", { name, newName }, workspaceId);
+      const result = await libraryAction("library.properties.rename", { workspaceId, name, newName });
       // Rebase only the revision caused by this rename, never unrelated concurrent edits.
       if (record.id) {
-        const fresh = await invoke<RecordItem>(
-          "workspace_record",
-          { id: record.id },
-          workspaceId,
+        const fresh = await libraryAction(
+          "library.records.get",
+          { workspaceId, id: record.id },
         );
         const affected =
           Object.prototype.hasOwnProperty.call(record.properties, name) ||
@@ -526,13 +538,10 @@ export default function WorkspaceContent({
           onClose={() => {}}
           onSaved={() => {
             setRefreshKey((k) => k + 1);
-            void api().tabAction("content-saved", {
-              viewId,
-              recordId: record.id,
-            });
+            void shellUi.paneSaved(viewId, record.id);
           }}
           onState={(dirty, title) => {
-            void api().tabAction("content-state", {
+            void shellUi.paneState({
               viewId,
               dirty,
               title,
@@ -728,7 +737,7 @@ export default function WorkspaceContent({
               : message ||
                 (record.id ? `Revision ${record.revision}` : "New page")}
           </div>
-          {record.id && projects.length > 0 && (
+          {record.id && workspaceId && projects.length > 0 && (
             <details className="key-record-projects">
               <summary>Project membership</summary>
               {projects.map((p) => (
@@ -737,14 +746,14 @@ export default function WorkspaceContent({
                   <Button
                     onClick={() =>
                       void task(async () => {
-                        await invoke(
-                          "workspace_set_project_membership",
+                        await libraryAction(
+                          "library.projects.membership",
                           {
+                            workspaceId,
                             projectId: p.id,
                             recordId: record.id,
                             present: true,
                           },
-                          workspaceId,
                         );
                         setMessage(`Added to ${p.name}`);
                         setRefreshKey((k) => k + 1);
@@ -756,14 +765,14 @@ export default function WorkspaceContent({
                   <Button
                     onClick={() =>
                       void task(async () => {
-                        await invoke(
-                          "workspace_set_project_membership",
+                        await libraryAction(
+                          "library.projects.membership",
                           {
+                            workspaceId,
                             projectId: p.id,
                             recordId: record.id,
                             present: false,
                           },
-                          workspaceId,
                         );
                         setMessage(`Removed from ${p.name}`);
                         setRefreshKey((k) => k + 1);
@@ -797,41 +806,23 @@ export default function WorkspaceContent({
           />
         </section>
       )}
-      {section === "source" && workspaceId && spec.sourceId && (
-        <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={docked} />
-      )}
-      {section === "webpage" && workspaceId && spec.sourceId && <WebPageReader invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} panelTab={tabs.tabs.find((t) => t.views[0]?.id === viewId)?.panel?.tab as "details" | undefined} />}
-      {section === "canvas" && workspaceId && spec.canvasId && (
-        <CanvasPage invoke={invoke} workspaceId={workspaceId} canvasId={spec.canvasId} viewId={viewId} />
-      )}
-      {section === "highlights" && workspaceId && <HighlightsPage invoke={invoke} workspaceId={workspaceId} />}
-      {section === "inbox" && workspaceId && <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "review" && workspaceId && spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
-      {section === "terminal" && workspaceId && spec.folderId && <TerminalPane invoke={invoke} workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />}
-      {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
-      {section === "document" && workspaceId && (
-        <DocumentPane
-          invoke={invoke}
-          workspaceId={workspaceId}
-          viewId={viewId}
-          path={spec.path}
-          template={spec.template}
-          recovered={spec.recovered}
-          hostDoc={spec.hostDoc}
-          format={spec.format}
-          suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
+      {/* Tab content types are view contributions (contributions/views.tsx). */}
+      {workspaceId && (
+        <ContributedView
+          section={section}
+          cx={{
+            invoke,
+            workspaceId,
+            viewId,
+            spec: { ...spec, docked, panelTab: tabs.tabs.find((t) => t.views[0]?.id === viewId)?.panel?.tab },
+            visible,
+            active: visible && tabs.activeViewId === viewId,
+            suspended: !visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended)),
+          }}
         />
       )}
-      {(section === "person" || section === "venue" || section === "topic" || section === "tag") && workspaceId && spec.entityId && (
-        <EntityPage invoke={invoke} workspaceId={workspaceId} kind={section} id={spec.entityId} viewId={viewId} />
-      )}
-      {section === "note" && workspaceId && spec.noteId && (
-        <NotePage invoke={invoke} workspaceId={workspaceId} noteId={spec.noteId} viewId={viewId} />
-      )}
       {section === "home" && <HomeView workspaces={workspaces} active={visible} invoke={invoke}
-        action={action} openSource={source => void task(() => api().openSource(source))}
+        openContent={openContent} openSource={source => void task(() => api().openSource(source))}
         importSources={id => void task(() => api().openSources(id))} refreshKey={refreshKey} />}
       {section === "sources" && (() => {
         // Each workspace has its own library; without a choice, use the first one.
@@ -847,30 +838,30 @@ export default function WorkspaceContent({
             refreshKey={refreshKey}
             // A source opens as its page; a PDF opens beside its reader.
             onOpen={(source) =>
-              void task(() =>
-                api().tabAction("open-source-page", {
+              void task(async () => {
+                await shellUi.openSource({
                   workspaceId: library.id,
                   sourceId: source.id,
                   title: source.title || "Untitled",
                   read: !!source.filePath && source.kind === "pdf",
                   pdf: { documentId: source.fileHash, documentHash: source.fileHash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId: library.id },
-                }),
-              )
+                });
+              })
             }
             onOpenNote={(note) =>
-              void task(() => api().tabAction("open-content", { section: "note", workspaceId: library.id, noteId: note.id, title: note.title }))
+              void task(async () => { await shellUi.openContent({ section: "note", workspaceId: library.id, noteId: note.id, title: note.title }); })
             }
             onOpenHit={({ source, passage, results, query }) => {
               const hash = "documentHash" in source ? source.documentHash : (source.fileHash ?? source.id);
-              void task(() =>
-                api().tabAction("preview-result", {
+              void task(async () => {
+                await shellUi.searchPreview({
                   sourceViewId: viewId,
                   source: { documentHash: hash, documentId: hash, title: source.title, workspaceId: library.id },
                   hit: { id: passage.id, documentHash: hash, documentTitle: source.title, page: passage.page ?? 0, workspaceId: library.id },
                   results: results.map((r) => ({ ...r, workspaceId: library.id })),
                   query,
-                }),
-              );
+                });
+              });
             }}
           />
         );

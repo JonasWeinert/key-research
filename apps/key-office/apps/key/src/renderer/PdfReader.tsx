@@ -4,6 +4,7 @@ import { installShortcuts } from "./commands/dispatcher";
 import { currentPlatform } from "./commands/keys";
 import ShortcutHints from "./commands/ShortcutHints";
 import { bridge as appBridge } from "./library-api";
+import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { readerNavigation } from "./commands/reader-navigation";
 import { installVim } from "./commands/navigation";
@@ -86,6 +87,8 @@ interface ReaderBridge {
   addFromSource?(request: { origin: { workspaceId: string; sourceId?: string | null }; work: Record<string, unknown> }): Promise<{ id: string } | null>;
 }
 const bridge = () => (window as unknown as { key: ReaderBridge }).key;
+/** The reader's workspace when its window can run typed library actions (item 13). */
+const typedWorkspace = (workspaceId?: string) => (workspaceId && typeof (window as unknown as { key?: { action?: unknown } }).key?.action === "function" ? workspaceId : undefined);
 
 /** Where a quote copied with Cite is from: the library's record of this PDF. */
 interface CiteSource {
@@ -102,15 +105,16 @@ const CHROME_INSET = 30;
 
 /** "Mark as read" in the toolbar: read by hand, or back to following the reading (the host
  * moves a source to read on its own at the last page; see key-store reading.rs). */
-function ReadButton({ hash }: { hash: string }) {
+function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string }) {
   const [reading, setReading] = useState<{ status: string; manual: boolean }>();
-  const load = useCallback(() => void bridge().invoke?.<{ status: string; manual: boolean }>("store_reading", { id: hash }).then(setReading).catch(() => {}), [hash]);
+  const typed = typedWorkspace(workspaceId);
+  const load = useCallback(() => void (typed ? libraryAction("library.reading.get", { workspaceId: typed, id: hash }).then(setReading).catch(() => {}) : undefined), [hash, typed]);
   useEffect(() => {
     load();
     const timer = setInterval(load, 15_000);
     return () => clearInterval(timer);
   }, [load]);
-  if (!reading || !bridge().invoke) return null;
+  if (!reading || !typed) return null;
   const read = reading.status === "read";
   return (
     <button
@@ -120,8 +124,7 @@ function ReadButton({ hash }: { hash: string }) {
       title={read ? (reading.manual ? "Marked as read. Click to follow your reading again." : "Read to the end. Click to mark it unread.") : reading.status === "reading" ? "In progress. Click to mark as read." : "Unread. Click to mark as read."}
       onClick={() => {
         const status = read ? (reading.manual ? null : "unread") : "read";
-        void bridge()
-          .invoke?.("store_set_reading_status", { ids: [hash], status })
+        void libraryAction("library.reading.set", { workspaceId: typed, ids: [hash], status })
           .then(load)
           .catch(() => {});
       }}
@@ -205,10 +208,8 @@ export default function PdfReader() {
       citeSource.current ??= (async (): Promise<CiteSource> => {
         const fallback: CiteSource = { authors: [], title: initial.source.title };
         try {
-          const found = await bridge().invoke?.<{ items: { id: string; title?: string; year?: number; creators?: Creator[] }[] }>(
-            "store_sources",
-            { ids: [initial.source.hash], limit: 1, scope: "all" },
-          );
+          const typed = typedWorkspace(initial.workspaceId);
+          const found = typed ? ((await libraryAction("library.source.list", { workspaceId: typed, ids: [initial.source.hash], limit: 1, scope: "all" })) as unknown as { items: { id: string; title?: string; year?: number; creators?: Creator[] }[] }) : undefined;
           const source = found?.items[0];
           if (!source) return fallback;
           const authors = (source.creators ?? []).filter((c) => !c.role || c.role === "author").map(surname).filter(Boolean);
@@ -220,9 +221,9 @@ export default function PdfReader() {
       const source = await citeSource.current;
       try {
         // The attribution in the chosen citation style (the fallback formats it when this fails).
-        const attribution = source.sourceId
-          ? await bridge()
-              .invoke?.<{ text: string }>("store_cite_attribution", { id: source.sourceId, page: passage.page >= 0 ? String(passage.page + 1) : null })
+        const typed = typedWorkspace(initial.workspaceId);
+        const attribution = source.sourceId && typed
+          ? await libraryAction("library.cite.attribution", { workspaceId: typed, id: source.sourceId, page: passage.page >= 0 ? String(passage.page + 1) : null })
               .then((a) => a.text)
               .catch(() => undefined)
           : undefined;
@@ -257,6 +258,7 @@ export default function PdfReader() {
     const workspaceId = initial.workspaceId;
     return readerLibraryWorks({
       invoke: <T,>(command: string, args?: Record<string, unknown>) => call<T>(command, args),
+      workspaceId: typedWorkspace(workspaceId),
       open: (sourceId) => void bridge().readerOpenSource?.(sourceId),
       collections: () =>
         call<{ items: { collections?: string[] }[] }>("store_sources", { ids: [initial.source.hash], limit: 1, scope: "all" }).then(
@@ -609,7 +611,7 @@ export default function PdfReader() {
                   <Icon name="panelRight" filled={panelTab === "details"} />
                 </button>
               )}
-              {docks && <ReadButton hash={document.initial.source.hash} />}
+              {docks && <ReadButton hash={document.initial.source.hash} workspaceId={document.initial.workspaceId} />}
             </span>
           </header>
           {showSearch && (

@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { useNavigation } from "./commands/useNavigation";
 import { readerNavigation } from "./commands/reader-navigation";
 import { installVim, registerNavigation } from "./commands/navigation";
@@ -235,7 +236,7 @@ export function WebPageReader({
     return bridge().on("annotations-changed", () => void loadAnnotations());
   }, [loadAnnotations]);
   useEffect(() => {
-    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Web page", ...(source.siteIcon ? { icon: iconUrl(source.siteIcon, 16) } : {}) });
+    if (source && viewId) void shellUi.title(viewId, source.title || "Web page", source.siteIcon ? iconUrl(source.siteIcon, 16) : undefined);
   }, [source?.title, source?.siteIcon?.hash, viewId]);
 
   const save = useCallback(
@@ -487,7 +488,7 @@ export function WebPageReader({
   const cite = async (text = contextText, color: Color | undefined = active?.color) => {
     if (!source || !text.trim()) return;
     const authors = (source.creators ?? []).map((c) => c.family || c.literal || c.given || "").filter(Boolean);
-    const attribution = sourceId ? await quoteAttribution(invoke, workspaceId, sourceId).then((a) => a.text).catch(() => undefined) : undefined;
+    const attribution = sourceId ? await quoteAttribution(workspaceId, sourceId).then((a) => a.text).catch(() => undefined) : undefined;
     await writeQuoteClipboard({
       v: 1,
       attribution,
@@ -539,7 +540,7 @@ export function WebPageReader({
 
   // The panel beside the page in its tab: details, highlights, references (as a PDF's).
   const showPanel = (tab: PanelTab) => {
-    if (viewId) void bridge().tabAction("web-panel", { viewId, tab });
+    if (viewId) void shellUi.webPanel(viewId, tab);
   };
   useStatusItems(viewId, webPanelStatusItems(panelTab), (id) => showPanel(id as PanelTab));
   const citationCard = useWebReferences({

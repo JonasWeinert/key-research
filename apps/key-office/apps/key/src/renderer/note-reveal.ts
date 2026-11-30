@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 // Opening a note at a passage (a highlight's "Used in" row): the shell opens or focuses the
 // note's tab and announces the words; the note scrolls to them and selects them, once.
 import { bridge } from "./library-api";
@@ -31,5 +32,5 @@ export function takeNoteReveal(noteId: string) {
 
 /** Opens a note (in a tab, or the tab it is in) at the words `text`. */
 export function openNoteAt(workspaceId: string, noteId: string, text: string | undefined, title?: string) {
-  return bridge().tabAction("open-content", { section: "note", workspaceId, noteId, title, ...(text ? { reveal: text.slice(0, 600) } : {}) });
+  return shellUi.openContent({ section: "note", workspaceId, noteId, title, ...(text ? { reveal: text.slice(0, 600) } : {}) });
 }

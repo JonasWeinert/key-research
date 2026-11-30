@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The tag tree the manager shows (tags plus their parents and colours from the store's tag
 // tree), and plans as the host turns them into one store operation (`store_tag_plan`, then
 // `store_tag_apply`), with a preview of exactly what will change.
@@ -155,7 +156,7 @@ export type ManagerPlan =
 
 /** The plan against the tags as they are now. Rejects with the reason when it cannot apply. */
 export function planChange(invoke: Invoke, workspaceId: string, plan: ManagerPlan): Promise<PlannedChange> {
-  return invoke<PlannedChange>("store_tag_plan", { plan }, workspaceId);
+  return libraryAction("library.tags.plan", { plan, workspaceId });
 }
 
 /** `store_tag_apply_many` with `withIndex`: the whole index when items changed, else the tree. */

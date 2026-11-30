@@ -1,9 +1,11 @@
+import { shellUi } from "./actions-shell";
+import { entityPage, libraryAction } from "./actions-library";
 // A person, journal or topic as a page of its own, in the style of a note: a quiet header,
 // the name, one list of properties (what OpenAlex says, and what the library connects to
 // it), then its sources in the library, the notes that mention it, and a button to write
 // one. Counts OpenAlex keeps changing are cached and fetched again when the page opens.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { EntityLink, ENTITY_COMMAND, ENTITY_ICON, entityFilter, type EntityKind } from "./entity-ui";
+import { EntityLink, ENTITY_ICON, entityFilter, type EntityKind } from "./entity-ui";
 import { FilterLink, showInLibrary, sourceFilter } from "./filter-links";
 import { Icon } from "./icons";
 import { copyItemLink, openItemAt } from "./item-actions";
@@ -51,7 +53,6 @@ function followTarget(kind: EntityKind, data: Data, name: string): { kind: FeedK
   if (kind === "topic") return { kind: "topic", title: name, config: { openalexId: (data as TopicPageData).topic.id }, hint: "New works on this topic in your Inbox" };
   return { kind: "topic", title: name, config: null, hint: "" };
 }
-const COMMAND = ENTITY_COMMAND;
 const KIND_LABEL: Record<EntityKind, string> = { person: "Person", venue: "Journal", topic: "Topic", tag: "Tag" };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -91,10 +92,10 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
 
   const load = useCallback(async () => {
     try {
-      const page = await invoke<Data | null>(COMMAND[kind], { id }, workspaceId);
+      const page = (await entityPage(workspaceId, kind, id)) as Data | null;
       setData(page);
       if (!page) return;
-      const list = await invoke<SourcePage>("store_sources", { filters: [{ field: kind, op: "is", value: id }], sort: "year", descending: true, limit: 200 }, workspaceId);
+      const list = await libraryAction("library.source.list", { workspaceId, filters: [{ field: kind, op: "is", value: id }], sort: "year", descending: true, limit: 200 });
       setSources(list.items);
       setTotal(list.total);
     } catch (e) {
@@ -105,7 +106,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
     void load().then(() => {
       // Cached counts that are old are fetched again (the host decides, and respects Settings).
       if (kind === "person" || kind === "venue")
-        void invoke<(Data & { refreshing?: boolean }) | null>("store_refresh", { kind, id }, workspaceId)
+        void (libraryAction(kind === "person" ? "library.person.refresh" : "library.venue.refresh", { workspaceId, id }) as Promise<(Data & { refreshing?: boolean }) | null>)
           .then((page) => {
             if (!page) return;
             setData(page);
@@ -126,7 +127,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
           ? (data as TagPageData).name
           : (data as TopicPageData).topic.name;
   useEffect(() => {
-    if (name && viewId) void bridge().tabAction("content-title", { viewId, title: name });
+    if (name && viewId) void shellUi.title(viewId, name);
   }, [name, viewId]);
 
   if (error && !data) return <p className="kx-note-page-error">{error}</p>;
@@ -134,7 +135,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
   if (!data) return <div className="kx-entity-page" aria-busy="true" />;
 
   const refresh = () =>
-    void invoke<Data & { refreshing?: boolean }>("store_refresh", { kind, id, force: true }, workspaceId)
+    void (libraryAction(kind === "person" ? "library.person.refresh" : "library.venue.refresh", { workspaceId, id, force: true }) as Promise<Data & { refreshing?: boolean }>)
       .then((page) => {
         setData(page);
         if (page.refreshing) setTimeout(() => void load(), 2500);
@@ -142,13 +143,13 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
       .catch((e) => setError(String(e).replace(/^Error: /, "")));
   const showSources = () => showInLibrary(workspaceId, entityFilter({ kind, id, name }));
   const newNote = async () => {
-    const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` }, workspaceId);
+    const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` });
     window.dispatchEvent(new CustomEvent("key:notes-changed"));
     openItemAt({ kind: "note", id: note.id }, "tab", note.title);
   };
   const askOpenAlex = () => {
     setExtra("loading");
-    void invoke<OpenAlexExtra>("store_openalex_extra", { kind, id }, workspaceId)
+    void libraryAction("library.openalex.extra", { workspaceId, kind: kind as "person" | "venue", id })
       .then(setExtra)
       .catch((e) => setExtra(String(e).replace(/^Error: /, "")));
   };

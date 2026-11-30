@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The note's library: a quiet button at the top of a note opens a panel docked on its left
 // with the workspace search (the search tab's field, kind chips and result rows, compact),
 // listing every reference when nothing is typed. A click or Enter puts the result in at the
@@ -46,7 +47,7 @@ function useLibrary(invoke: Invoke, workspaceId: string, active: boolean) {
       const all: Source[] = [];
       let offset: number | null = 0;
       while (offset !== null && current) {
-        const page: SourcePage = await invoke<SourcePage>("store_sources", { limit: 400, offset, sort: "added", descending: true }, workspaceId).catch(() => ({ items: [], total: 0, nextOffset: null }) as unknown as SourcePage);
+        const page: SourcePage = await libraryAction("library.source.list", { limit: 400, offset, sort: "added", descending: true, workspaceId }).catch(() => ({ items: [], total: 0, nextOffset: null }) as unknown as SourcePage);
         all.push(...page.items);
         if (current) setSources([...all]);
         offset = page.nextOffset;
@@ -68,7 +69,7 @@ function useBylines(invoke: Invoke, workspaceId: string, ids: string[]) {
     for (const id of ids) {
       if (asked.current.has(id)) continue;
       asked.current.add(id);
-      void invoke<Source | null>("store_source", { id }, workspaceId)
+      void libraryAction("library.source.get", { id, workspaceId })
         .then((source) => source && setKnown((k) => ({ ...k, [id]: byline(source) ?? "" })))
         .catch(() => {});
     }

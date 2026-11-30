@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 vi.mock("./DatabaseView", () => ({
   DatabaseColumnMenu: () => <button>Columns</button>,
@@ -16,7 +17,7 @@ it("only offers controls that affect the current layout", async () => {
   const root = createRoot(host);
   const render = async (layout: "table" | "list" | "grid") => act(async () => root.render(
     <UserDatabaseToolbar columns={[]} storedColumns={[]} viewState={{ layout, columns: [], sorts: [] }}
-      filter={null} operators={{}} invoke={vi.fn()} workspaceId="test" search=""
+      filter={null} operators={{}} invoke={withDatabaseActions(vi.fn())} workspaceId="test" search=""
       onSearch={() => {}} onViewChange={() => {}} onFilter={() => {}} onAddFromLibrary={() => {}} />
   ));
   await render("table");

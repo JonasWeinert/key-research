@@ -1,5 +1,5 @@
 import type { DocumentInput, DocumentItem } from "./extension-api";
-type Invoke = <T>(command: string, args: Record<string, unknown>, workspaceId: string) => Promise<T>;
+import type { RunAction } from "./sources";
 type Source = { id: string; title?: string; creators?: { family?: string; given?: string; literal?: string }[]; year?: number | null };
 type Rendered = { citations: { text: string }[]; bibliography?: { entries: { id: string; text: string }[]; text: string; html: string }; missing: string[]; hrefs?: string[]; style?: unknown; noteStyle?: boolean };
 
@@ -16,13 +16,13 @@ function difference(current: string[], next: string[]) {
  * citation formatted again in the chosen style, and the bibliography with its pending
  * changes. Rust resolves cite keys, formats and builds links; this only joins the answers.
  */
-export async function documentState(invoke: Invoke, workspace: { id: string; name: string }, input: DocumentInput) {
+export async function documentState(action: RunAction, workspace: { id: string; name: string }, input: DocumentInput) {
   const keys = [...new Set(input.citations.flatMap(c => c.items.filter(i => !i.id && i.key).map(i => i.key!)))];
-  const found = keys.length ? await invoke<(string | null)[]>("store_citation_key_sources", { keys }, workspace.id) : [];
+  const found = keys.length ? await action<(string | null)[]>("library.citationKey.sources", { workspaceId: workspace.id, keys }) : [];
   const byKey = new Map(keys.map((key, i) => [key, found[i] ?? undefined]));
   const resolve = (item: DocumentItem) => item.id ?? (item.key ? byKey.get(item.key) : undefined);
   const ids = [...new Set(input.citations.flatMap(c => c.items.map(resolve)).filter((id): id is string => !!id))];
-  const page = ids.length ? await invoke<{ items: Source[] }>("store_sources", { ids, limit: ids.length, offset: 0 }, workspace.id) : { items: [] };
+  const page = ids.length ? await action<{ items: Source[] }>("library.source.list", { workspaceId: workspace.id, ids, limit: ids.length, offset: 0 }) : { items: [] };
   const sources = new Map(page.items.map(s => [s.id, s]));
   const option = ({ id: _id, key: _key, ...rest }: DocumentItem) => rest;
   // Citations whose sources Key holds; the rest are shown as missing and left alone.
@@ -30,10 +30,10 @@ export async function documentState(invoke: Invoke, workspace: { id: string; nam
   const style = { ...(input.style ? { style: input.style } : {}), ...(input.locale ? { locale: input.locale } : {}) };
   let rendered: Rendered | undefined, bibtex: string | undefined;
   if (input.service === "overleaf") {
-    if (ids.length) bibtex = await invoke<string>("store_biblio_copy", { ids: ids.filter(id => sources.has(id)), format: "bibtex" }, workspace.id);
+    if (ids.length) bibtex = await action<string>("library.bibliography.copy", { workspaceId: workspace.id, ids: ids.filter(id => sources.has(id)), format: "bibtex" });
   } else {
     const citations = renderable.filter(r => r.length).map(r => ({ items: r.map(x => ({ id: x.id!, ...option(x.item) })) }));
-    rendered = await invoke<Rendered>("store_cite_render", { citations, bibliography: true, workspaceId: workspace.id, ...style }, workspace.id);
+    rendered = await action<Rendered>("library.cite.render", { workspaceId: workspace.id, citations, bibliography: true, links: true, ...style });
   }
   let at = 0;
   const citations = input.citations.map((c, index) => {

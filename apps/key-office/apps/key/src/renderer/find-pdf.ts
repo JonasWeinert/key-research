@@ -11,6 +11,7 @@ import { libraryChanged } from "./library-nav";
 import { openKeySettings } from "./settings-catalog";
 import { workspaceSettings } from "./workspace-settings-api";
 import "./find-pdf.css";
+import { shellUi } from "./actions-shell";
 
 export interface FindPdfResult {
   status: "attached" | "hasFile" | "browser" | "notFound";
@@ -91,7 +92,7 @@ export function findPdfRequest(invoke: Invoke, workspaceId: string, sourceId: st
 
 /** Opens the landing page in the in-app browser, set to attach the PDF captured there. */
 export function browseForPdf(url: string, workspaceId: string, source: Pick<Source, "id" | "title">) {
-  return bridge().tabAction("open-url", { url, pdfFor: { workspaceId, sourceId: source.id, title: source.title } });
+  return shellUi.openUrl({ url, pdfFor: { workspaceId, sourceId: source.id, title: source.title } });
 }
 
 /** Find PDF for one source: attached, or the page it ended on answered (`status: "browser"`).
@@ -211,7 +212,7 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
 
 /** After an add: Find PDF when the workspace's settings say to (off by default). Silent. */
 export async function findPdfAfterAdd(invoke: Invoke, workspaceId: string, sourceId: string) {
-  const settings = await workspaceSettings(invoke, workspaceId)
+  const settings = await workspaceSettings(workspaceId)
     .then((r) => r.effective)
     .catch(() => undefined);
   if (!settings?.findPdfOnAdd) return;

@@ -8,6 +8,7 @@
 // db-search-mock.ts when the build's host has no database engine yet or KEY_DB_SEARCH_MOCK=1
 // (smokes). `isMock` tells the page to say it shows sample data.
 import type { Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
 import { moveSource, type SourceCandidate } from "./source-move";
 import { inboxCollection } from "./item-links";
 
@@ -432,10 +433,10 @@ export function dbSearchApi(invoke: Invoke, workspaceId: string): Promise<DbSear
 
 export type LibraryState = { state: "none" | "inbox" | "library"; itemId?: string; sourceId?: string };
 
-/** inbox_state for records; unknown where the Inbox module is missing. */
-export function inboxStates(invoke: Invoke, workspaceId: string, records: DbRecord[]): Promise<LibraryState[]> {
+/** The records' Inbox states; unknown where the Inbox module is missing. */
+export function inboxStates(workspaceId: string, records: DbRecord[]): Promise<LibraryState[]> {
   if (!records.length) return Promise.resolve([]);
-  return invoke<LibraryState[]>("inbox_state", { works: records }, workspaceId).catch(() => records.map((r) => ({ state: r.inLibrary ? "library" : "none", sourceId: r.inLibrary }) as LibraryState));
+  return libraryAction("library.inbox.state", { workspaceId, works: records }).catch(() => records.map((r) => ({ state: r.inLibrary ? "library" : "none", sourceId: r.inLibrary }) as LibraryState));
 }
 
 /** A database record as a source-move candidate: the record as a search result, and what it
@@ -456,7 +457,7 @@ export async function saveToInbox(invoke: Invoke, workspaceId: string, records: 
     type Saved = { state: "inbox" | "library"; itemId?: string; sourceId?: string; existed: boolean };
     const out: Saved = viaCollection
       ? await toInboxCollection(invoke, workspaceId, work, viaCollection)
-      : await moveSource(invoke, workspaceId, recordCandidate(work), { kind: "database", label, query, url: work.landingUrl ?? null }, { to: "inbox" }).then((m) => ({ state: m.state, itemId: m.itemId ?? undefined, sourceId: m.sourceId ?? undefined, existed: m.existed })).catch(async (error) => {
+      : await moveSource(workspaceId, recordCandidate(work), { kind: "database", label, query, url: work.landingUrl ?? null }, { to: "inbox" }).then((m) => ({ state: m.state, itemId: m.itemId ?? undefined, sourceId: m.sourceId ?? undefined, existed: m.existed })).catch(async (error) => {
           // A library without the Inbox module (older host): the Inbox collection instead.
           if (!/source_ingest|inbox_save|unknown|not found|unsupported/i.test(String(error))) throw error;
           viaCollection = await inboxCollection(invoke, workspaceId);

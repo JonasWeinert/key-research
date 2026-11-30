@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`mounts each content section's page with its props 1`] = `
+{
+  "canvas": [
+    "CanvasPage {"workspaceId":"w1","canvasId":"c1","viewId":"view"}",
+  ],
+  "databases": [
+    "DatabaseSearchPage {"workspaceId":"w1","viewId":"view","active":true}",
+  ],
+  "document": [
+    "DocumentPane {"workspaceId":"w1","viewId":"view","path":"/d.docx","format":"docx","suspended":false}",
+  ],
+  "file": [
+    "LinkedFileView {"workspaceId":"w1","fileId":"x1"}",
+  ],
+  "highlights": [
+    "HighlightsPage {"workspaceId":"w1"}",
+  ],
+  "inbox": [
+    "InboxPage {"workspaceId":"w1","viewId":"view","active":true}",
+  ],
+  "note": [
+    "NotePage {"workspaceId":"w1","noteId":"n1","viewId":"view"}",
+  ],
+  "note-missing": [],
+  "person": [
+    "EntityPage {"workspaceId":"w1","kind":"person","id":"p1","viewId":"view"}",
+  ],
+  "review": [
+    "ReviewPage {"workspaceId":"w1","reviewId":"r1","viewId":"view","active":true}",
+  ],
+  "search": [
+    "SearchPage {"workspaceId":"w1","active":true,"viewId":"view"}",
+  ],
+  "source": [
+    "SourcePage {"workspaceId":"w1","sourceId":"s1","viewId":"view"}",
+  ],
+  "source-missing": [],
+  "tag": [
+    "EntityPage {"workspaceId":"w1","kind":"tag","id":"t1","viewId":"view"}",
+  ],
+  "terminal": [
+    "TerminalPane {"workspaceId":"w1","folderId":"f1","dir":"sub"}",
+  ],
+  "webpage": [
+    "WebPageReader {"workspaceId":"w1","sourceId":"s2","viewId":"view"}",
+  ],
+}
+`;

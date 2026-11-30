@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 vi.mock("./DatabaseViewNameSheet", () => ({ DatabaseViewNameSheet: ({ title, onSave, onClose }: { title: string; onSave: (name: string) => Promise<void>; onClose: () => void }) => <button onClick={() => void onSave(title === "Add view" ? "New view" : title === "Rename view" ? "Renamed" : "Copy").then(onClose)}>Confirm {title}</button> }));
@@ -39,7 +40,7 @@ it("creates, renames, duplicates and deletes views and sends view controls to th
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent?.trim() === label)!;
   const click = async (label: string) => { await act(async () => { button(label).click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
   await act(async () => {
-    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Add view"]')!.click(); });

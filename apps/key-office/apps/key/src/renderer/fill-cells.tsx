@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { Icon } from "./icons";
 import { bridge, relativeDate, type Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
+import { workspaceAction } from "./actions-workspace";
 import { Explain } from "./explain";
 import { FormulaValue } from "./formula-display";
 import type { Recipe } from "./FillSheet";
@@ -26,7 +28,7 @@ export interface StaleRecipe {
   stale: number;
   ids: string[];
 }
-interface Marks {
+export interface Marks {
   cells: Record<string, Record<string, CellMark>>;
   recipes: StaleRecipe[];
 }
@@ -40,7 +42,7 @@ interface Evidence {
   quote: string;
   verified: boolean;
 }
-interface Cell {
+export interface Cell {
   sourceId: string;
   property: string;
   recipe: { id: string; name: string; onChange: string; method: string } | null;
@@ -77,7 +79,7 @@ export function FillCellsProvider({ invoke, workspaceId, version, children }: { 
   const refresh = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      void invoke<Marks>("store_fill_marks", {}, workspaceId)
+      void libraryAction("library.fill.marks", { workspaceId })
         .then((m) => setMarks(m ?? { cells: {}, recipes: [] }))
         .catch(() => {});
     }, 250);
@@ -139,8 +141,7 @@ export function useSourceFillCells(sourceId?: string) {
   useEffect(() => {
     if (!context || !sourceId) return setCells({});
     let live = true;
-    void context
-      .invoke<Record<string, CellMark>>("store_fill_source_cells", { id: sourceId }, context.workspaceId)
+    void libraryAction("library.fill.sourceCells", { workspaceId: context.workspaceId, id: sourceId })
       .then((c) => live && setCells(c ?? {}))
       .catch(() => {});
     return () => {
@@ -193,7 +194,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
   const [again, setAgain] = useState<{ ids: string[]; recipe: Recipe; tokens: number; cost?: number; scope: "one" | "all" }>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    void invoke<Cell | null>("store_fill_cell", { id: sourceId, property }, workspaceId)
+    void libraryAction("library.fill.cell.get", { workspaceId, id: sourceId, property })
       .then(setCell)
       .catch((e) => setMessage(errorText(e)));
   }, [invoke, workspaceId, sourceId, property]);
@@ -205,10 +206,10 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
   }, [placed]);
   useDismiss(placed, { refs: [ref, anchor], anchor, onDismiss: onClose });
 
-  const act = async (command: string, done: string) => {
+  const act = async (execute: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
-      await invoke(command, { id: sourceId, property }, workspaceId);
+      await execute();
       context.refresh();
       setMessage(done);
       load();
@@ -225,11 +226,11 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     setBusy(true);
     setMessage("");
     try {
-      const recipes = await invoke<Recipe[]>("store_fill_recipes", {}, workspaceId);
+      const recipes = await libraryAction("library.fill.recipes", { workspaceId });
       const recipe = recipes.find((r) => r.id === cell.recipeId);
       if (!recipe) throw Error("The recipe that filled this value was deleted");
-      const ids = scope === "one" ? [sourceId] : await invoke<string[]>("store_fill_again_ids", { recipeId: recipe.id }, workspaceId);
-      const estimate = await invoke<{ eligible: number; inputTokens: number; outputTokens: number }>("store_fill_estimate", { recipe, ids, again: true }, workspaceId);
+      const ids = scope === "one" ? [sourceId] : await libraryAction("library.fill.againIds", { workspaceId, recipeId: recipe.id });
+      const estimate = await libraryAction("library.fill.estimate", { workspaceId, recipe, ids, again: true });
       const tokens = estimate.inputTokens + estimate.outputTokens;
       const cost = recipe.method === "ai" ? await invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: estimate.inputTokens, outputTokens: estimate.outputTokens }, workspaceId).then((c) => c.cost).catch(() => undefined) : 0;
       setAgain({ ids, recipe, tokens, cost, scope });
@@ -243,7 +244,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     if (!again) return;
     setBusy(true);
     try {
-      const run = await invoke<{ id: string }>("fill_start", { recipe: again.recipe, ids: again.ids, again: true }, workspaceId);
+      const run = await workspaceAction("workspace.fill.start", { workspaceId, recipe: again.recipe, ids: again.ids, again: true });
       setAgain(undefined);
       setMessage(again.recipe.auto ? "Filling again…" : "Filling again. The new answer waits for your review.");
       window.dispatchEvent(new CustomEvent("key:fill-run-started", { detail: { runId: run.id, workspaceId } }));
@@ -396,10 +397,10 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
               <span className="kx-spacer" />
               {differs && (
                 <>
-                  <button type="button" className="kx-settings-button" disabled={busy} onClick={() => void act("store_fill_cell_keep", "Kept your value")}>
+                  <button type="button" className="kx-settings-button" disabled={busy} onClick={() => void act(() => libraryAction("library.fill.cell.keep", { workspaceId, id: sourceId, property }), "Kept your value")}>
                     Keep mine
                   </button>
-                  <button type="button" className="kx-settings-button kx-service-primary" disabled={busy} onClick={() => void act("store_fill_cell_use_answer", "Using the AI answer again. Undo with ⌘Z.")}>
+                  <button type="button" className="kx-settings-button kx-service-primary" disabled={busy} onClick={() => void act(() => libraryAction("library.fill.cell.useAnswer", { workspaceId, id: sourceId, property }), "Using the AI answer again. Undo with ⌘Z.")}>
                     Use AI answer again
                   </button>
                 </>
