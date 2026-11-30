@@ -291,7 +291,7 @@ only for `cargo test --release -p key-store` performance tests.
       range: add range operators for date columns (on or after, on or before, between,
       and relative ones: today, this week, this month, next / past N days) to the date
       column type, usable in ordinary filters too. Tests for each layout's windowing.
-- [ ] 6.19c Implement docs/databases-contract-2.md on the host: date and time-zone rules
+- [x] 6.19c Implement docs/databases-contract-2.md on the host: date and time-zone rules
       with `utcOffsetMinutes`, `doneColumn` with its apply op and `childDone` on window
       rows, relation grouping by first ref with `ItemRef` group values,
       `store_database_rollup_fields`, `blocks` on the formula check and

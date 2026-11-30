@@ -9,7 +9,7 @@ pub use key_store::priority::Class;
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
-    "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview",
+    "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
     "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn database_commands_have_explicit_priorities() {
         let table = table();
-        for command in ["store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids"] {
+        for command in ["store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields", "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids"] {
             assert_eq!(class_of(command), Class::Interactive);
             assert_eq!(table["classes"][command], "interactive");
         }

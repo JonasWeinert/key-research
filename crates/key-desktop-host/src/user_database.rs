@@ -185,6 +185,32 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
+    pub fn rollup_fields(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        relation: &str,
+    ) -> Result<serde_json::Value, String> {
+        let schema = self.open(store, library, id)?.schema;
+        let target = if matches!(relation, "$subitems" | "$parent") {
+            Some(schema.clone())
+        } else {
+            let column = schema.columns.iter().find(|column| column.id == relation && column.kind == "relation")
+                .ok_or("Unknown relation column")?;
+            match column.config.get("targetDatabase").and_then(serde_json::Value::as_str) {
+                Some(target) => Some(self.open(store, library, target)?.schema),
+                None => None,
+            }
+        };
+        let fields = match target {
+            Some(schema) => schema.columns.iter().map(|column| serde_json::json!({
+                "id":column.id, "name":column.name, "type":column.kind, "of":"database"
+            })).collect::<Vec<_>>(),
+            None => store.database_source_rollup_fields()?,
+        };
+        Ok(serde_json::json!({"fields":fields}))
+    }
     /// Preview a draft with the same row scope used by database formula columns.
     pub fn formula_preview(
         &self,
@@ -1680,6 +1706,38 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn rollup_fields_follow_relation_targets_and_source_properties() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let source = lifecycle.create(&store, &library, "Source").unwrap();
+        let target = lifecycle.create(&store, &library, "Target").unwrap();
+        store.save_property_definition("Score", &json!({"type":"number"})).unwrap();
+        let revision = store.database(&target.id).unwrap().unwrap().revision;
+        let target_ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addColumn","column":{"id":"target-score","name":"Target score","type":"number","config":{}}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &target.id, revision, &target_ops).unwrap();
+        let revision = store.database(&source.id).unwrap().unwrap().revision;
+        let source_ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addColumn","column":{"id":"target","name":"Target","type":"relation","config":{"targetDatabase":target.id}}},
+            {"type":"addColumn","column":{"id":"items","name":"Items","type":"relation","config":{}}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &source.id, revision, &source_ops).unwrap();
+        let fields = lifecycle.rollup_fields(&store, &library, &source.id, "target").unwrap();
+        assert!(fields["fields"].as_array().unwrap().iter().any(|field| field == &json!({"id":"target-score","name":"Target score","type":"number","of":"database"})));
+        let own = lifecycle.rollup_fields(&store, &library, &source.id, "$subitems").unwrap();
+        assert!(own["fields"].as_array().unwrap().iter().any(|field| field["id"] == "items" && field["of"] == "database"));
+        let parent = lifecycle.rollup_fields(&store, &library, &source.id, "$parent").unwrap();
+        assert_eq!(parent, own);
+        let sources = lifecycle.rollup_fields(&store, &library, &source.id, "items").unwrap();
+        assert!(sources["fields"].as_array().unwrap().iter().any(|field| field["id"] == "$property:Score" && field["of"] == "source"));
+        assert!(lifecycle.rollup_fields(&store, &library, &source.id, "missing").is_err());
     }
 
     #[test]

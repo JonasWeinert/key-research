@@ -34,6 +34,7 @@ fn read_only(command: &str) -> bool {
             | "store_database_operators"
             | "store_database_formula_check"
             | "store_database_formula_preview"
+            | "store_database_rollup_fields"
             | "store_source"
             | "store_sources"
             | "store_search"
@@ -171,6 +172,7 @@ mod tests {
         drop(super::CommandGeneration::new("store_database_rank_between"));
         drop(super::CommandGeneration::new("store_database_operators"));
         drop(super::CommandGeneration::new("store_database_formula_preview"));
+        drop(super::CommandGeneration::new("store_database_rollup_fields"));
         assert_eq!(super::generation(), before);
         drop(super::CommandGeneration::new("store_update"));
         let after_write = super::generation();

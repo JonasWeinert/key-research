@@ -331,6 +331,10 @@ Contract changes:
   integer N and include today as
   one of the N days; `thisWeek` covers Monday through Sunday and `thisMonth` covers the
   full calendar month. The original contract did not specify these endpoints.
+- Source custom properties use `$property:<name>` as rollup field ids. This distinguishes
+  them from built-in source fields with the same name; the field-discovery command returns
+  that id and the projection accepts it. The original contract did not specify how to
+  distinguish those two lookup namespaces.
 
 ## Phases
 
@@ -380,6 +384,13 @@ what you touched until the last phase.
   you changed from the plan and why, and anything the reviewer should look at.
 
 ## Progress and deviations
+
+- Phase 6.19c's host work is complete. Rollup-field discovery returns the target
+  database's columns or the source lookup catalog and defined custom properties; the
+  source-property ID distinction is documented under Contract changes. Focused tests
+  passed for discovery and projection, date/time-zone filters and buckets, completion
+  counts, relation grouping, formula blocks and preview, dispatch, priority and generation.
+  The computed rollup-target work in 6.3 remains open independently.
 
 - Phase 6.19c's formula preview is implemented with the source preview's row shape and
   the existing row scope. It parses a draft once, batches up to 20 requested rows and
@@ -738,6 +749,7 @@ The implemented host commands and JSON shapes are:
   fractional rank string strictly between the supplied bounds. Either bound may be null.
 - `store_database_formula_check`: `{databaseId, formula, columnId?}` → `{ok, resultType?, error?: {message, from, to}, fields: [{id, name, type}], blocks}`.
 - `store_database_formula_preview`: `{databaseId, formula, rowIds?: string[], limit?: usize}` → `{rows: [{id, title, value, text, type} | {id, title, error, hint}]}`.
+- `store_database_rollup_fields`: `{databaseId, relation}` → `{fields: [{id, name, type, of: "database" | "source"}]}`.
 - `store_database_operators`: `{types: string[]}` → an object mapping each requested
   column type to its supported filter operator strings.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked

@@ -88,6 +88,37 @@ pub enum RollupTarget {
 }
 
 impl super::Store {
+    /// Source fields accepted by lookup columns, including named custom properties.
+    pub fn database_source_rollup_fields(&self) -> super::Result<Vec<Json>> {
+        fn label(id: &str) -> String {
+            let mut out = String::new();
+            for (index, ch) in id.chars().enumerate() {
+                if index > 0 && ch.is_uppercase() { out.push(' '); }
+                if index == 0 { out.extend(ch.to_uppercase()); } else { out.push(ch); }
+            }
+            out
+        }
+        let mut fields = vec![
+            serde_json::json!({"id":"kind", "name":"Kind", "type":"text", "of":"source"}),
+            serde_json::json!({"id":"creators", "name":"Authors", "type":"list", "of":"source"}),
+        ];
+        for (id, _) in crate::TEXT_FIELDS {
+            let name = match *id { "containerTitle" => "Venue".into(), "doi" => "DOI".into(), "url" => "URL".into(), _ => label(id) };
+            let kind = if matches!(*id, "date" | "accessed" | "retractionDate") { "date" } else { "text" };
+            fields.push(serde_json::json!({"id":id, "name":name, "type":kind, "of":"source"}));
+        }
+        for (id, _) in crate::NUMBER_FIELDS {
+            fields.push(serde_json::json!({"id":id, "name":label(id), "type":"number", "of":"source"}));
+        }
+        let db = self.read()?;
+        let mut statement = db.prepare("SELECT name, CASE WHEN json_type(config, '$.type')='text' THEN json_extract(config, '$.type') ELSE 'text' END FROM property_definitions ORDER BY name COLLATE NOCASE").map_err(super::e)?;
+        let properties = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))).map_err(super::e)?;
+        for property in properties {
+            let (name, kind) = property.map_err(super::e)?;
+            fields.push(serde_json::json!({"id":format!("$property:{name}"), "name":name, "type":kind, "of":"source"}));
+        }
+        Ok(fields)
+    }
     /// Populate the two read-only tree relations for a batch of window rows.
     pub fn hydrate_database_tree_relations(&self, schema: &super::Schema, rows: &mut [super::SnapshotRow]) -> super::Result<()> {
         let (parents, parent_indices) = self.database_parent_rollup_refs(rows)?;
@@ -464,7 +495,11 @@ impl super::Store {
                     id: field.clone(),
                     name: field.clone(),
                     kind: "lookup".into(),
-                    config: serde_json::json!({"field": field}),
+                    config: if let Some(property) = field.strip_prefix("$property:") {
+                        serde_json::json!({"property": property})
+                    } else {
+                        serde_json::json!({"field": field})
+                    },
                 })
                 .collect(),
             ..Default::default()
@@ -861,6 +896,25 @@ mod tests {
         assert_eq!(rows[1].cells["average"], Json::Null);
         assert_eq!(rows[2].cells["count"], json!(2));
         assert_eq!(rows[2].cells["average"], json!(2020.0));
+    }
+
+    #[test]
+    fn source_rollup_fields_disambiguate_custom_properties() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        store.save_property_definition("year", &json!({"type":"number"})).unwrap();
+        store.save_property_definition("Score", &json!({"type":"number"})).unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({
+            "kind":"reference", "title":"Paper", "year":2020, "properties":{"year":5,"Score":7}
+        })).unwrap()).unwrap();
+        let fields = store.database_source_rollup_fields().unwrap();
+        for (id, kind) in [("year", "number"), ("$property:year", "number"), ("$property:Score", "number"), ("title", "text")] {
+            assert!(fields.iter().any(|field| field["id"] == id && field["type"] == kind && field["of"] == "source"));
+        }
+        let refs = [crate::ItemRef::new("source", &source.id, None)];
+        assert_eq!(store.database_rollup_target_values(&refs, Some("year")).unwrap(), vec![Some(json!(2020))]);
+        assert_eq!(store.database_rollup_target_values(&refs, Some("$property:year")).unwrap(), vec![Some(json!(5))]);
+        assert_eq!(store.database_rollup_target_values(&refs, Some("$property:Score")).unwrap(), vec![Some(json!(7))]);
     }
 
     #[test]

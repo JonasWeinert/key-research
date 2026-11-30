@@ -3001,6 +3001,8 @@ mod tests {
         let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
+        let rollup_fields = call("store_database_rollup_fields", serde_json::json!({"databaseId":id, "relation":"$subitems"}));
+        assert_eq!(rollup_fields["fields"][0], serde_json::json!({"id":"title", "name":"Title", "type":"title", "of":"database"}));
         assert_eq!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":row.id, "view":{}})), 0);
         assert_eq!(call("store_database_row_ids", serde_json::json!({"databaseId":id, "view":{}, "offset":0, "limit":100})), serde_json::json!({"revision":opened["revision"], "ids":[row.id]}));
         assert!(call("store_database_row_position", serde_json::json!({"databaseId":id, "rowId":"missing", "view":{}})).is_null());
@@ -3194,7 +3196,7 @@ impl Host {
     }
     /// Workspace-library commands and reader commands for sources that live in key-store.
     async fn library_dispatch(&self, command: &str, args: &serde_json::Value) -> Option<Result<Output, String>> {
-        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview") {
+        if matches!(command, "store_database_create" | "store_database_open" | "store_database_delete" | "store_database_row" | "store_database_row_position" | "store_database_row_ids" | "store_database_window" | "store_database_residency" | "store_database_apply" | "store_database_rank_between" | "store_database_operators" | "store_database_formula_check" | "store_database_formula_preview" | "store_database_rollup_fields") {
             return Some(tokio::task::block_in_place(|| {
                 let store = &self.library.store;
                 let library = self.search.library();
@@ -3212,6 +3214,11 @@ impl Host {
                         let rows: Option<Vec<String>> = arg(args, "rowIds")?;
                         let limit: Option<usize> = arg(args, "limit")?;
                         json_output(self.user_databases.formula_preview(store, library, &id, &formula, &rows.unwrap_or_default(), limit.unwrap_or(5))?)
+                    }
+                    "store_database_rollup_fields" => {
+                        let id: String = arg(args, "databaseId")?;
+                        let relation: String = arg(args, "relation")?;
+                        json_output(self.user_databases.rollup_fields(store, library, &id, &relation)?)
                     }
                     "store_database_operators" => {
                         let types: Vec<String> = arg(args, "types")?;
