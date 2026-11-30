@@ -2,8 +2,8 @@
 use key_store::{
     ItemRef, LinkEnd, Store,
     databases::{
-        Column, DatabaseApplyResult, DatabaseOp, Schema, SnapshotRow, TableSnapshot, ViewSpec,
-        ViewWindow,
+        Column, DatabaseApplyResult, DatabaseOp, RowFormulaCache, RowFormulaPlan, Schema, SnapshotRow,
+        SubjectFormulaFields, TableSnapshot, ViewSpec, ViewWindow,
     },
     find::PageRecord,
 };
@@ -359,6 +359,12 @@ impl Lifecycle {
                                 Err(_) => return,
                             };
                         }
+                        while !cache.entries.contains_key(&id) && cache.pending.contains(&id) {
+                            cache = match shared.changed.wait(cache) {
+                                Ok(cache) => cache,
+                                Err(_) => return,
+                            };
+                        }
                         let Some(entry) = cache
                             .entries
                             .get(&id)
@@ -381,6 +387,12 @@ impl Lifecycle {
                             Ok(cache) => cache,
                             Err(_) => break,
                         };
+                        while !cache.entries.contains_key(&id) && cache.pending.contains(&id) {
+                            cache = match shared.changed.wait(cache) {
+                                Ok(cache) => cache,
+                                Err(_) => return,
+                            };
+                        }
                         let Some(entry) = cache
                             .entries
                             .get_mut(&id)
@@ -707,6 +719,73 @@ impl Lifecycle {
                 continue;
             }
             let schema = entry.snapshot.database.schema.clone();
+            if entry.snapshot.has_formulas() {
+                // Resolve subjects without holding the shared cache lock. The loader waits
+                // for the pending entry, so an unsorted first window remains available.
+                let mut entry = cache.entries.remove(id).unwrap();
+                let epoch = cache.epoch;
+                cache.pending.insert(id.to_string());
+                cache
+                    .evaluating_bytes
+                    .insert(id.to_string(), entry.snapshot.estimated_size());
+                cache.enforce_budget(None);
+                drop(cache);
+                let plan = RowFormulaPlan::new(&schema);
+                let raw = if needs_lookups {
+                    entry.snapshot.window_with_lookups_and_formulas(
+                        view,
+                        offset,
+                        limit,
+                        generation,
+                        |schema, rows| hydrate_lookups(store, library, schema, rows),
+                        |schema, rows| hydrate_formula_inputs(store, library, &plan, schema, rows),
+                    )
+                } else {
+                    entry.snapshot.window_with_formulas(
+                        view,
+                        offset,
+                        limit,
+                        generation,
+                        |schema, rows| hydrate_formula_inputs(store, library, &plan, schema, rows),
+                    )
+                };
+                entry.snapshot.clear_resolved_refs();
+                entry.resolved_ready = false;
+                let total = entry.total;
+                cache = self
+                    .0
+                    .cache
+                    .lock()
+                    .map_err(|_| "Database cache lock poisoned")?;
+                cache.pending.remove(id);
+                cache.evaluating_bytes.remove(id);
+                let valid = cache.epoch == epoch
+                    && *cache.discard_versions.get(id).unwrap_or(&0) == version
+                    && crate::events::generation() == generation;
+                if valid {
+                    entry.shown = cache.residency.get(id) == Some(&Residency::Shown);
+                    entry.last_used = Instant::now();
+                    cache.entries.insert(id.to_string(), entry);
+                    cache.enforce_budget(Some(id));
+                }
+                self.0.changed.notify_all();
+                if !valid {
+                    continue;
+                }
+                let mut window = raw?;
+                drop(cache);
+                if simple {
+                    window.total = total;
+                }
+                hydrate_lookups(store, library, &schema, &mut window.rows)?;
+                let refs = window.refs(&schema);
+                window.resolved_refs = resolve(store, library, &refs)?;
+                if crate::events::generation() != generation {
+                    cache = self.0.cache.lock().map_err(|_| "Database cache lock poisoned")?;
+                    continue;
+                }
+                return Ok(window);
+            }
             if needs_lookups && !entry.snapshot.has_cached_view(view)? {
                 // Keep slow batch lookups off the shared cache lock. A pending marker
                 // serializes other readers of this snapshot while writes remain free.
@@ -784,26 +863,67 @@ impl Lifecycle {
         }
     }
     /// Locate a row in the host's evaluated index, including sorted and grouped views.
-    pub fn row_position(&self, store: &Store, library: &key_library::Library, id: &str, view: &ViewSpec, row_id: &str) -> Result<Option<usize>, String> {
+    pub fn row_position(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        view: &ViewSpec,
+        row_id: &str,
+    ) -> Result<Option<usize>, String> {
         loop {
             // This offset waits for the full snapshot, including for the simple manual view.
             self.window(store, library, id, view, usize::MAX, 0)?;
-            let cache = self.0.cache.lock().map_err(|_| "Database lifecycle lock poisoned")?;
-            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else { continue };
-            if (entry.snapshot.view_uses_lookups(view) || entry.snapshot.view_uses_relation_titles(view))
-                && entry.resolved_generation != Some(crate::events::generation()) { continue; }
-            if let Some(position) = entry.snapshot.cached_row_position(view, row_id)? { return Ok(position); }
+            let cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database lifecycle lock poisoned")?;
+            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else {
+                continue;
+            };
+            if (entry.snapshot.view_uses_lookups(view)
+                || entry.snapshot.view_uses_relation_titles(view))
+                && entry.resolved_generation != Some(crate::events::generation())
+            {
+                continue;
+            }
+            if !entry.snapshot.formulas_current(crate::events::generation()) { continue; }
+            if let Some(position) = entry.snapshot.cached_row_position(view, row_id)? {
+                return Ok(position);
+            }
         }
     }
     /// Select identities from the host's complete evaluated view, including unloaded rows.
-    pub fn row_ids(&self, store: &Store, library: &key_library::Library, id: &str, view: &ViewSpec, offset: usize, limit: usize) -> Result<(i64, Vec<String>), String> {
+    pub fn row_ids(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        view: &ViewSpec,
+        offset: usize,
+        limit: usize,
+    ) -> Result<(i64, Vec<String>), String> {
         loop {
             self.window(store, library, id, view, usize::MAX, 0)?;
-            let cache = self.0.cache.lock().map_err(|_| "Database lifecycle lock poisoned")?;
-            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else { continue };
-            if (entry.snapshot.view_uses_lookups(view) || entry.snapshot.view_uses_relation_titles(view))
-                && entry.resolved_generation != Some(crate::events::generation()) { continue; }
-            if let Some(ids) = entry.snapshot.cached_row_ids(view, offset, limit)? { return Ok((entry.snapshot.database.revision, ids)); }
+            let cache = self
+                .0
+                .cache
+                .lock()
+                .map_err(|_| "Database lifecycle lock poisoned")?;
+            let Some(entry) = cache.entries.get(id).filter(|entry| !entry.loading) else {
+                continue;
+            };
+            if (entry.snapshot.view_uses_lookups(view)
+                || entry.snapshot.view_uses_relation_titles(view))
+                && entry.resolved_generation != Some(crate::events::generation())
+            {
+                continue;
+            }
+            if !entry.snapshot.formulas_current(crate::events::generation()) { continue; }
+            if let Some(ids) = entry.snapshot.cached_row_ids(view, offset, limit)? {
+                return Ok((entry.snapshot.database.revision, ids));
+            }
         }
     }
     pub fn open(
@@ -972,14 +1092,32 @@ impl Lifecycle {
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, database_id)?;
-        let Some(mut row) = store.database_row(database_id, row_id)? else { return Ok(None) };
-        let schema = store.database(database_id)?.ok_or("Unknown database")?.schema;
-        let mut public = SnapshotRow {
-            id: row.id.clone(), rank: row.rank.clone(), subject: row.subject.clone(),
-            cells: row.cells.clone(), revision: row.revision,
-            created_at: row.created_at, updated_at: row.updated_at,
+        let Some(mut row) = store.database_row(database_id, row_id)? else {
+            return Ok(None);
         };
-        hydrate_lookups(store, library, &schema, std::slice::from_mut(&mut public))?;
+        let schema = store
+            .database(database_id)?
+            .ok_or("Unknown database")?
+            .schema;
+        let mut public = SnapshotRow {
+            id: row.id.clone(),
+            rank: row.rank.clone(),
+            subject: row.subject.clone(),
+            cells: row.cells.clone(),
+            revision: row.revision,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        };
+        if schema.columns.iter().any(|column| column.kind == "formula") {
+            let plan = RowFormulaPlan::new(&schema);
+            let subjects = hydrate_formula_inputs(store, library, &plan, &schema, std::slice::from_mut(&mut public))?;
+            let mut cache = RowFormulaCache::new(plan);
+            let ids = cache.column_ids().map(str::to_string).collect::<Vec<_>>();
+            let values = cache.values(&public, &subjects[0], crate::events::generation(), 0).to_vec();
+            for (id, value) in ids.into_iter().zip(values) { public.cells.insert(id, value); }
+        } else {
+            hydrate_lookups(store, library, &schema, std::slice::from_mut(&mut public))?;
+        }
         row.cells = public.cells;
         Ok(Some(row))
     }
@@ -1096,6 +1234,64 @@ fn hydrate_lookups(
     Ok(())
 }
 
+fn hydrate_formula_inputs(
+    store: &Store,
+    library: &key_library::Library,
+    plan: &RowFormulaPlan,
+    schema: &Schema,
+    rows: &mut [SnapshotRow],
+) -> Result<Vec<SubjectFormulaFields>, String> {
+    let fields = plan.subject_fields();
+    let mut lookup_schema = schema.clone();
+    for (index, field) in fields.iter().enumerate() {
+        let key = key_store::formula_catalog::field(field).map_or(field.as_str(), |item| item.id);
+        for (part, config) in [
+            ("field", serde_json::json!({"field": key})),
+            ("property", serde_json::json!({"property": field})),
+        ] {
+            lookup_schema.columns.push(Column {
+                id: format!("$formula:{index}:{part}"),
+                name: field.clone(),
+                kind: "lookup".into(),
+                config,
+            });
+        }
+    }
+    hydrate_lookups(store, library, &lookup_schema, rows)?;
+    let sources = store.database_formula_source_fields(plan, rows)?;
+    let mut result = Vec::with_capacity(rows.len());
+    for row in rows {
+        let mut subject = row
+            .subject
+            .as_ref()
+            .filter(|item| item.kind == "source")
+            .and_then(|item| sources.get(&item.id).cloned())
+            .unwrap_or_default();
+        if row
+            .subject
+            .as_ref()
+            .is_some_and(|item| item.kind != "source")
+        {
+            for (index, field) in fields.iter().enumerate() {
+                let value = row
+                    .cells
+                    .remove(&format!("$formula:{index}:field"))
+                    .filter(|value| !value.is_null())
+                    .or_else(|| row.cells.remove(&format!("$formula:{index}:property")));
+                if let Some(value) = value {
+                    subject.insert(field.clone(), RowFormulaPlan::subject_value(&value));
+                }
+            }
+        }
+        for index in 0..fields.len() {
+            row.cells.remove(&format!("$formula:{index}:field"));
+            row.cells.remove(&format!("$formula:{index}:property"));
+        }
+        result.push(subject);
+    }
+    Ok(result)
+}
+
 pub fn resolve(
     store: &Store,
     library: &key_library::Library,
@@ -1129,6 +1325,65 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn formula_windows_resolve_bound_sources_and_refresh_after_generation_changes() {
+        use key_store::databases::ViewSort;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let a = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Alpha","year":2020})).unwrap()).unwrap();
+        let b = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Beta","year":2021})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "score".into(), name: "Score".into(), kind: "number".into(), config: json!({}) });
+        schema.columns.push(Column { id: "formula".into(), name: "Total".into(), kind: "formula".into(), config: json!({"formula":"{Score} + {Year}"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        for (id, rank, source, score) in [("a", "A", &a, 4), ("b", "B", &b, 1)] {
+            store.save_database_row(&table.id, Some(id), rank, Some(&ItemRef::new("source", &source.id, None)), json!({"score":score}).as_object().unwrap(), "body").unwrap();
+        }
+        let sort = ViewSpec { sorts: vec![ViewSort { column: "formula".into(), descending: false }], ..Default::default() };
+        let first = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
+        assert_eq!(first.rows.iter().map(|row| (row.id.as_str(), row.cells["formula"].clone())).collect::<Vec<_>>(), vec![("b", json!(2022)), ("a", json!(2024))]);
+        assert_eq!(lifecycle.row(&store, &library, &table.id, "a").unwrap().unwrap().cells["formula"], json!(2024));
+        store.update_source(&a.id, json!({"year":2010}).as_object().unwrap()).unwrap();
+        crate::events::library_changed();
+        let updated = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
+        assert_eq!(updated.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["a", "b"]);
+        assert_eq!(updated.rows[0].cells["formula"], json!(2014));
+        assert!(!store.database_row(&table.id, "a").unwrap().unwrap().cells.contains_key("formula"));
+    }
+
+    #[test]
+    fn formula_first_window_does_not_stop_the_chunk_loader() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Table").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "formula".into(), name: "Formula".into(), kind: "formula".into(), config: json!({"formula":"1 + 1"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let mut rank = key_store::databases::rank_between(None, None).unwrap();
+        for n in 0..300 {
+            store.save_database_row(&table.id, Some(&format!("r{n}")), &rank, None, &Default::default(), "").unwrap();
+            rank = key_store::databases::rank_between(Some(&rank), None).unwrap();
+        }
+        lifecycle.0.cache.lock().unwrap().pause_loading = true;
+        let first = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(first.total, 300);
+        assert_eq!(first.rows[0].cells["formula"], json!(2));
+        {
+            let mut cache = lifecycle.0.cache.lock().unwrap();
+            assert!(cache.entries[&table.id].loading);
+            cache.pause_loading = false;
+            lifecycle.0.changed.notify_all();
+        }
+        let last = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 299, 1).unwrap();
+        assert_eq!(last.rows[0].id, "r299");
+        assert_eq!(last.rows[0].cells["formula"], json!(2));
+    }
+
+    #[test]
     fn orphan_sweep_worker_runs_at_idle_priority() {
         let (send, receive) = std::sync::mpsc::channel();
         let worker =
@@ -1146,18 +1401,79 @@ mod tests {
         let lifecycle = Lifecycle::default();
         let table = lifecycle.create(&store, &library, "Table").unwrap();
         for (id, rank, title) in [("a", "A", "Zulu"), ("b", "B", "Alpha"), ("c", "C", "Beta")] {
-            store.save_database_row(&table.id, Some(id), rank, None, json!({"title": title}).as_object().unwrap(), "").unwrap();
+            store
+                .save_database_row(
+                    &table.id,
+                    Some(id),
+                    rank,
+                    None,
+                    json!({"title": title}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
         }
-        let sorted = ViewSpec { sorts: vec![ViewSort { column: "title".into(), descending: false }], ..Default::default() };
-        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &sorted, "a").unwrap(), Some(2));
-        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &ViewSpec::default(), "a").unwrap(), Some(0));
-        let filtered = ViewSpec { search: "Beta".into(), ..Default::default() };
-        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "c").unwrap(), Some(0));
-        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &filtered, "a").unwrap(), None);
-        assert_eq!(lifecycle.row_position(&store, &library, &table.id, &sorted, "missing").unwrap(), None);
-        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &sorted, 0, usize::MAX).unwrap().1, vec!["b", "c", "a"]);
-        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &sorted, 1, 2).unwrap().1, vec!["c", "a"]);
-        assert_eq!(lifecycle.row_ids(&store, &library, &table.id, &filtered, 0, usize::MAX).unwrap().1, vec!["c"]);
+        let sorted = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "title".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        assert_eq!(
+            lifecycle
+                .row_position(&store, &library, &table.id, &sorted, "a")
+                .unwrap(),
+            Some(2)
+        );
+        assert_eq!(
+            lifecycle
+                .row_position(&store, &library, &table.id, &ViewSpec::default(), "a")
+                .unwrap(),
+            Some(0)
+        );
+        let filtered = ViewSpec {
+            search: "Beta".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            lifecycle
+                .row_position(&store, &library, &table.id, &filtered, "c")
+                .unwrap(),
+            Some(0)
+        );
+        assert_eq!(
+            lifecycle
+                .row_position(&store, &library, &table.id, &filtered, "a")
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            lifecycle
+                .row_position(&store, &library, &table.id, &sorted, "missing")
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            lifecycle
+                .row_ids(&store, &library, &table.id, &sorted, 0, usize::MAX)
+                .unwrap()
+                .1,
+            vec!["b", "c", "a"]
+        );
+        assert_eq!(
+            lifecycle
+                .row_ids(&store, &library, &table.id, &sorted, 1, 2)
+                .unwrap()
+                .1,
+            vec!["c", "a"]
+        );
+        assert_eq!(
+            lifecycle
+                .row_ids(&store, &library, &table.id, &filtered, 0, usize::MAX)
+                .unwrap()
+                .1,
+            vec!["c"]
+        );
     }
 
     #[test]
@@ -1821,7 +2137,10 @@ mod tests {
         assert_eq!(result.rows[0].cells["name"], "Alpha");
         assert_eq!(result.rows[0].cells["status"], "waiting");
         assert_eq!(result.rows[0].cells["body"], "workspace body");
-        let full = lifecycle.row(&store, &library, &table.id, &result.rows[0].id).unwrap().unwrap();
+        let full = lifecycle
+            .row(&store, &library, &table.id, &result.rows[0].id)
+            .unwrap()
+            .unwrap();
         assert_eq!(full.cells["name"], "Alpha");
         assert_eq!(full.cells["status"], "waiting");
         assert_eq!(full.cells["body"], "workspace body");

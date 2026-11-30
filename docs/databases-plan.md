@@ -386,14 +386,11 @@ what you touched until the last phase.
   view's hover state. Six focused Vitest files (21 tests), Electron typecheck and the
   theme-colour check passed. Native chrome, real host data and the other interactions
   listed below remain visually unverified.
-- Phase 6.1 is in progress, not complete. The evaluator already accepts another `Scope`,
-  so the plan's large-rewrite blocker does not apply. Source and row scopes now share the
-  dependency memo and cycle detection; the row scope and a revision/generation/day-keyed
-  result cache have focused tests. These are not wired to snapshots or the host yet:
-  batched subject hydration, lazy window/view evaluation, cache budgeting and invalidation
-  in the lifecycle still need implementation before formula columns can be used. Three
-  row-scope/cache tests and six existing source-scope tests passed; `cargo check -p
-  key-store` passed before the cache addition. No later Phase 6 items have been completed.
+- Phase 6.1 is complete: the shared evaluator and dependency memo run in a row scope,
+  with batched subject hydration and lazy snapshot evaluation. Cached values are accounted
+  for and invalidated by revision, generation and day; deleting a snapshot row releases its
+  cached results. Five focused store tests and two host formula-window tests passed in debug.
+  Typed formula behavior and the formula-check command remain open under phase 6.2.
 - Phase 5b replaced the database scaffolding with the shared record header, view tabs,
   design-system controls and notices, compact toolbar/filter chips, in-place column and cell
   editors, direct row actions, standard journal undo, and empty states. User databases are

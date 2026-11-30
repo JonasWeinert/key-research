@@ -224,7 +224,7 @@ only for `cargo test --release -p key-store` performance tests.
       beside the chip; make it part of the chip.
       (g) Check the title cell shows its open affordance on hover and the row its drag
       handle (shoot a hover state).
-- [ ] 6.1 Decision: database formulas are evaluated in the snapshot, not persisted. A
+- [x] 6.1 Decision: database formulas are evaluated in the snapshot, not persisted. A
       formula column's value for a row is computed from that row's cells (and, for bound
       rows, the subject's fields) with the existing evaluator and function catalog
       (`formula.rs`, `formula_catalog.rs`, `formula_scope.rs`) through a row scope beside

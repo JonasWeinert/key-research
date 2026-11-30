@@ -316,6 +316,7 @@ struct ViewIndex {
     positions: Vec<usize>,
     groups: Vec<ViewGroup>,
     resolved_dependent: bool,
+    formula_dependent: bool,
 }
 /// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
 pub struct TableSnapshot {
@@ -326,6 +327,24 @@ pub struct TableSnapshot {
     resolved: std::collections::HashMap<ItemRef, crate::LinkEnd>,
     row_heap_bytes: usize,
     resolved_heap_bytes: usize,
+    formulas: Option<RowFormulaCache>,
+    formula_stamp: Option<(u64, i64)>,
+}
+
+fn projected_value<'a>(
+    row: &'a CompactRow,
+    index: usize,
+    column: &'a Column,
+    formulas: Option<&'a RowFormulaCache>,
+) -> std::borrow::Cow<'a, Json> {
+    if column.kind == "formula" {
+        return std::borrow::Cow::Borrowed(
+            formulas
+                .and_then(|cache| cache.value(&row.id, index))
+                .unwrap_or(&Json::Null),
+        );
+    }
+    row.value(index, column)
 }
 fn snapshot_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SnapshotRow> {
     let kind: Option<String> = r.get(2)?;
@@ -524,6 +543,12 @@ impl Store {
             ));
         }
         let row_heap_bytes = rows.iter().map(CompactRow::heap_size).sum();
+        let formulas = database
+            .schema
+            .columns
+            .iter()
+            .any(|column| column.kind == "formula")
+            .then(|| RowFormulaCache::new(RowFormulaPlan::new(&database.schema)));
         Ok((
             TableSnapshot {
                 database,
@@ -533,6 +558,8 @@ impl Store {
                 resolved: Default::default(),
                 row_heap_bytes,
                 resolved_heap_bytes: 0,
+                formulas,
+                formula_stamp: None,
             },
             total,
         ))
@@ -620,6 +647,12 @@ impl Store {
             .iter()
             .map(|(item, end)| resolved_entry_size(item, end))
             .sum();
+        let formulas = database
+            .schema
+            .columns
+            .iter()
+            .any(|column| column.kind == "formula")
+            .then(|| RowFormulaCache::new(RowFormulaPlan::new(&database.schema)));
         Ok(TableSnapshot {
             database,
             rows,
@@ -628,6 +661,8 @@ impl Store {
             resolved,
             row_heap_bytes,
             resolved_heap_bytes,
+            formulas,
+            formula_stamp: None,
         })
     }
 }
@@ -644,16 +679,28 @@ enum CompiledFilter<'a> {
     ),
 }
 impl CompiledFilter<'_> {
-    fn matches(&self, row: &CompactRow) -> bool {
+    fn matches(&self, row: &CompactRow, formulas: Option<&RowFormulaCache>) -> bool {
         match self {
-            Self::All(fs) => fs.iter().all(|f| f.matches(row)),
-            Self::Any(fs) => fs.iter().any(|f| f.matches(row)),
-            Self::Not(f) => !f.matches(row),
-            Self::Condition(i, c, t, op, v) => t.matches(&row.value(*i, c), op, v, &c.config),
+            Self::All(fs) => fs.iter().all(|f| f.matches(row, formulas)),
+            Self::Any(fs) => fs.iter().any(|f| f.matches(row, formulas)),
+            Self::Not(f) => !f.matches(row, formulas),
+            Self::Condition(i, c, t, op, v) => {
+                t.matches(&projected_value(row, *i, c, formulas), op, v, &c.config)
+            }
         }
     }
 }
 impl TableSnapshot {
+    #[cfg(test)]
+    pub(super) fn has_cached_formula_row(&self, id: &str, column: usize) -> bool {
+        self.formulas.as_ref().is_some_and(|cache| cache.value(id, column).is_some())
+    }
+    pub fn has_formulas(&self) -> bool {
+        self.formulas.is_some()
+    }
+    pub fn formulas_current(&self, generation: u64) -> bool {
+        self.formulas.is_none() || self.formula_stamp == Some((generation, crate::formula::today()))
+    }
     /// Relation titles are required for searching or sorting relation columns.
     pub fn view_uses_relation_titles(&self, spec: &ViewSpec) -> bool {
         let columns = &self.database.schema.columns;
@@ -699,13 +746,123 @@ impl TableSnapshot {
                     .iter()
                     .any(|sort| ids.contains(sort.column.as_str())))
     }
+    /// Whether evaluating the view itself needs formula values for every row.
+    pub fn view_uses_formulas(&self, spec: &ViewSpec) -> bool {
+        fn filter_uses(filter: &ViewFilter, ids: &HashSet<&str>) -> bool {
+            match filter {
+                ViewFilter::All { filters } | ViewFilter::Any { filters } => {
+                    filters.iter().any(|f| filter_uses(f, ids))
+                }
+                ViewFilter::Not { filter } => filter_uses(filter, ids),
+                ViewFilter::Condition { column, .. } => ids.contains(column.as_str()),
+            }
+        }
+        let ids: HashSet<_> = self
+            .database
+            .schema
+            .columns
+            .iter()
+            .filter(|column| column.kind == "formula")
+            .map(|column| column.id.as_str())
+            .collect();
+        !ids.is_empty()
+            && (!spec.search.trim().is_empty()
+                || spec
+                    .filter
+                    .as_ref()
+                    .is_some_and(|filter| filter_uses(filter, &ids))
+                || spec
+                    .group
+                    .as_ref()
+                    .is_some_and(|column| ids.contains(column.as_str()))
+                || spec
+                    .sorts
+                    .iter()
+                    .any(|sort| ids.contains(sort.column.as_str())))
+    }
+    /// Calculate only the rows required by this view or its requested window.
+    /// The resolver fills lookup columns and returns one subject-field map per row.
+    pub fn window_with_formulas(
+        &mut self,
+        spec: &ViewSpec,
+        offset: usize,
+        limit: usize,
+        generation: u64,
+        mut resolve: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<Vec<SubjectFormulaFields>>,
+    ) -> Result<ViewWindow> {
+        if self.formulas.is_none() {
+            return self.window_raw(spec, offset, limit);
+        }
+        let day = crate::formula::today();
+        if self.formula_stamp != Some((generation, day)) {
+            self.cache.retain(|(_, index)| !index.formula_dependent);
+            self.formula_stamp = Some((generation, day));
+        }
+        let positions = if self.view_uses_formulas(spec) {
+            (0..self.rows.len()).collect::<Vec<_>>()
+        } else {
+            self.window_raw(spec, offset, limit)?;
+            self.cache
+                .front()
+                .unwrap()
+                .1
+                .positions
+                .iter()
+                .skip(offset)
+                .take(limit)
+                .copied()
+                .collect()
+        };
+        for chunk in positions.chunks(256) {
+            let mut rows = chunk
+                .iter()
+                .filter(|i| { let row = &self.rows[**i]; !self.formulas.as_ref().unwrap().contains_revision(&row.id, row.revision, generation, day) })
+                .map(|i| self.rows[*i].to_public(&self.database.schema))
+                .collect::<Vec<_>>();
+            if rows.is_empty() {
+                continue;
+            }
+            let subjects = resolve(&self.database.schema, &mut rows)?;
+            if subjects.len() != rows.len() {
+                return Err("Formula subject results do not match rows".into());
+            }
+            let formulas = self.formulas.as_mut().unwrap();
+            for (row, subject) in rows.iter().zip(subjects) {
+                formulas.values(row, &subject, generation, day);
+            }
+        }
+        self.window_raw(spec, offset, limit)
+    }
     /// Evaluate with temporary lookup values, restoring the original cells even on error.
     pub fn window_with_lookups(
         &mut self,
         spec: &ViewSpec,
         offset: usize,
         limit: usize,
+        hydrate: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<()>,
+    ) -> Result<ViewWindow> {
+        self.window_with_hydration(hydrate, |snapshot| snapshot.window(spec, offset, limit))
+    }
+
+    /// Hydrate lookup inputs for a view and resolve formula subjects in batches.
+    pub fn window_with_lookups_and_formulas(
+        &mut self,
+        spec: &ViewSpec,
+        offset: usize,
+        limit: usize,
+        generation: u64,
+        hydrate: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<()>,
+        resolve: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<Vec<SubjectFormulaFields>>,
+    ) -> Result<ViewWindow> {
+        self.window_with_hydration(hydrate, |snapshot| {
+            snapshot.window_with_formulas(spec, offset, limit, generation, resolve)
+        })
+    }
+
+    fn window_with_hydration(
+        &mut self,
         mut hydrate: impl FnMut(&Schema, &mut [SnapshotRow]) -> Result<()>,
+        evaluate: impl FnOnce(&mut Self) -> Result<ViewWindow>,
     ) -> Result<ViewWindow> {
         let schema = &self.database.schema;
         let indices = schema
@@ -738,7 +895,7 @@ impl TableSnapshot {
                 self.row_heap_bytes += row.heap_size();
             }
         }
-        let result = result.and_then(|()| self.window(spec, offset, limit));
+        let result = result.and_then(|()| evaluate(self));
         for (row, cells) in self
             .rows
             .iter_mut()
@@ -794,6 +951,10 @@ impl TableSnapshot {
                 .map(|(key, shared)| key.capacity() + shared.len() + 2 * size_of::<usize>())
                 .sum::<usize>()
             + self.resolved_heap_bytes
+            + self
+                .formulas
+                .as_ref()
+                .map_or(0, RowFormulaCache::estimated_size)
             + self
                 .cache
                 .iter()
@@ -889,18 +1050,44 @@ impl TableSnapshot {
         Ok(self.cache.iter().any(|(candidate, _)| candidate == &key))
     }
     /// Position in a previously evaluated view; the outer option is absent if it was evicted.
-    pub fn cached_row_position(&self, spec: &ViewSpec, row_id: &str) -> Result<Option<Option<usize>>> {
+    pub fn cached_row_position(
+        &self,
+        spec: &ViewSpec,
+        row_id: &str,
+    ) -> Result<Option<Option<usize>>> {
         let key = serde_json::to_string(spec).map_err(e)?;
-        Ok(self.cache.iter().find(|(candidate, _)| candidate == &key).map(|(_, index)| {
-            index.positions.iter().position(|position| self.rows[*position].id == row_id)
-        }))
+        Ok(self
+            .cache
+            .iter()
+            .find(|(candidate, _)| candidate == &key)
+            .map(|(_, index)| {
+                index
+                    .positions
+                    .iter()
+                    .position(|position| self.rows[*position].id == row_id)
+            }))
     }
     /// Identities in a previously evaluated view, without materializing row cells.
-    pub fn cached_row_ids(&self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<Option<Vec<String>>> {
+    pub fn cached_row_ids(
+        &self,
+        spec: &ViewSpec,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Option<Vec<String>>> {
         let key = serde_json::to_string(spec).map_err(e)?;
-        Ok(self.cache.iter().find(|(candidate, _)| candidate == &key).map(|(_, index)| {
-            index.positions.iter().skip(offset).take(limit).map(|position| self.rows[*position].id.clone()).collect()
-        }))
+        Ok(self
+            .cache
+            .iter()
+            .find(|(candidate, _)| candidate == &key)
+            .map(|(_, index)| {
+                index
+                    .positions
+                    .iter()
+                    .skip(offset)
+                    .take(limit)
+                    .map(|position| self.rows[*position].id.clone())
+                    .collect()
+            }))
     }
     #[cfg(test)]
     pub(super) fn cache_len_for_test(&self) -> usize {
@@ -998,20 +1185,31 @@ impl TableSnapshot {
             .iter()
             .enumerate()
             .filter(|(_, row)| {
-                filter.as_ref().is_none_or(|f| f.matches(row))
+                filter
+                    .as_ref()
+                    .is_none_or(|f| f.matches(row, self.formulas.as_ref()))
                     && (search.is_empty()
                         || search_cols.iter().any(|(i, c, t)| {
-                            t.search_text(&row.value(*i, c), &c.config, &self.resolved)
-                                .to_lowercase()
-                                .contains(&search)
+                            t.search_text(
+                                &projected_value(row, *i, c, self.formulas.as_ref()),
+                                &c.config,
+                                &self.resolved,
+                            )
+                            .to_lowercase()
+                            .contains(&search)
                         }))
             })
             .map(|(i, row)| {
-                let group_key = group.map(|(i, c, t)| t.sort_key(&row.value(i, c), &c.config));
+                let group_key = group.map(|(i, c, t)| {
+                    t.sort_key(
+                        &projected_value(row, i, c, self.formulas.as_ref()),
+                        &c.config,
+                    )
+                });
                 let keys = sorts
                     .iter()
                     .map(|(i, c, t, _)| {
-                        let value = row.value(*i, c);
+                        let value = projected_value(row, *i, c, self.formulas.as_ref());
                         if c.kind == "relation"
                             && value.as_array().is_some_and(|items| !items.is_empty())
                         {
@@ -1064,7 +1262,15 @@ impl TableSnapshot {
                     groups.last_mut().unwrap().count += 1;
                 } else {
                     groups.push(ViewGroup {
-                        value: ty.group(&self.rows[*i].value(column_index, col), &col.config),
+                        value: ty.group(
+                            &projected_value(
+                                &self.rows[*i],
+                                column_index,
+                                col,
+                                self.formulas.as_ref(),
+                            ),
+                            &col.config,
+                        ),
                         count: 1,
                         offset,
                     });
@@ -1077,10 +1283,17 @@ impl TableSnapshot {
             groups,
             resolved_dependent: self.view_uses_relation_titles(spec)
                 || self.view_uses_lookups(spec),
+            formula_dependent: self.view_uses_formulas(spec),
         })
     }
     /// A window is independent of the representation of the cached view index.
     pub fn window(&mut self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<ViewWindow> {
+        if self.formulas.is_some() {
+            return Err("Formula windows need a subject resolver".into());
+        }
+        self.window_raw(spec, offset, limit)
+    }
+    fn window_raw(&mut self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<ViewWindow> {
         let key = serde_json::to_string(spec).map_err(e)?;
         if let Some(pos) = self.cache.iter().position(|(k, _)| k == &key) {
             let entry = self.cache.remove(pos).unwrap();
@@ -1099,7 +1312,26 @@ impl TableSnapshot {
             .iter()
             .skip(offset)
             .take(limit)
-            .map(|i| self.rows[*i].to_public(&self.database.schema))
+            .map(|i| {
+                let row = &self.rows[*i];
+                let mut public = row.to_public(&self.database.schema);
+                if let Some(formulas) = &self.formulas {
+                    for (index, column) in self
+                        .database
+                        .schema
+                        .columns
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, c)| c.kind == "formula")
+                    {
+                        public.cells.remove(&column.id);
+                        if let Some(value) = formulas.value(&row.id, index) {
+                            public.cells.insert(column.id.clone(), value.clone());
+                        }
+                    }
+                }
+                public
+            })
             .collect();
         let refs: Vec<ItemRef> = rows
             .iter()
@@ -1409,6 +1641,9 @@ impl TableSnapshot {
             })?;
         self.row_heap_bytes -= self.rows[pos].heap_size();
         self.rows.remove(pos);
+        if let Some(formulas) = &mut self.formulas {
+            formulas.remove(row_id);
+        }
         let anchor = format!("row:{row_id}");
         for (item, resolved) in &mut self.resolved {
             if item.kind == "record"

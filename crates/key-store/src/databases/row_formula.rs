@@ -17,6 +17,11 @@ pub struct RowFormulaPlan {
 }
 
 impl RowFormulaPlan {
+    /// Convert a scalar subject field into the evaluator's value representation.
+    pub fn subject_value(value: &Json) -> std::result::Result<Value, String> {
+        from_json(value)
+    }
+
     pub fn new(schema: &Schema) -> Self {
         let formulas: Vec<_> = schema
             .columns
@@ -162,30 +167,32 @@ struct CachedRow {
     revision: i64,
     generation: u64,
     day: i64,
-    values: Vec<std::result::Result<Value, String>>,
+    values: Vec<Json>,
 }
 
 impl CachedRow {
     fn heap_size(&self) -> usize {
-        fn value_size(value: &Value) -> usize {
+        fn value_size(value: &Json) -> usize {
             match value {
-                Value::Str(text) => text.capacity(),
-                Value::List(items) => {
-                    items.capacity() * std::mem::size_of::<Value>()
+                Json::String(text) => text.capacity(),
+                Json::Array(items) => {
+                    items.capacity() * std::mem::size_of::<Json>()
                         + items.iter().map(value_size).sum::<usize>()
                 }
+                Json::Object(map) => map
+                    .iter()
+                    .map(|(key, value)| {
+                        key.capacity()
+                            + std::mem::size_of::<(String, Json)>()
+                            + 32
+                            + value_size(value)
+                    })
+                    .sum(),
                 _ => 0,
             }
         }
-        self.values.capacity() * std::mem::size_of::<std::result::Result<Value, String>>()
-            + self
-                .values
-                .iter()
-                .map(|value| match value {
-                    Ok(value) => value_size(value),
-                    Err(error) => error.capacity(),
-                })
-                .sum::<usize>()
+        self.values.capacity() * std::mem::size_of::<Json>()
+            + self.values.iter().map(value_size).sum::<usize>()
     }
 }
 
@@ -228,12 +235,12 @@ impl RowFormulaCache {
         subject: &SubjectFormulaFields,
         generation: u64,
         day: i64,
-    ) -> &'a [std::result::Result<Value, String>] {
+    ) -> &'a [Json] {
         let valid = self.contains(row, generation, day);
         if !valid {
             let scope = self.plan.scope(row, subject);
             let values = (0..self.plan.columns.len())
-                .map(|i| scope.formula(i))
+                .map(|i| crate::formula_scope::json_result(scope.formula(i)))
                 .collect();
             let cached = CachedRow {
                 revision: row.revision,
@@ -248,9 +255,18 @@ impl RowFormulaCache {
         &self.rows[&row.id].values
     }
 
+    pub(super) fn value(&self, row_id: &str, column_index: usize) -> Option<&Json> {
+        let position = self.plan.columns.iter().position(|i| *i == column_index)?;
+        self.rows.get(row_id)?.values.get(position)
+    }
+
     pub fn contains(&self, row: &SnapshotRow, generation: u64, day: i64) -> bool {
-        self.rows.get(&row.id).is_some_and(|cached| {
-            cached.revision == row.revision
+        self.contains_revision(&row.id, row.revision, generation, day)
+    }
+
+    pub(super) fn contains_revision(&self, id: &str, revision: i64, generation: u64, day: i64) -> bool {
+        self.rows.get(id).is_some_and(|cached| {
+            cached.revision == revision
                 && cached.generation == generation
                 && (!self.plan.volatile || cached.day == day)
         })
@@ -307,16 +323,11 @@ impl Scope for RowScope<'_> {
                     .position(|i| *i == index)
                     .map_or(Ok(Value::Null), |i| self.formula(i));
             }
-            let value = match column.kind.as_str() {
-                "createdAt" => Json::from(self.row.created_at),
-                "updatedAt" => Json::from(self.row.updated_at),
-                _ => self
-                    .row
-                    .cells
-                    .get(&column.id)
-                    .cloned()
-                    .unwrap_or(Json::Null),
-            };
+            if column.kind == "createdAt" || column.kind == "updatedAt" {
+                let timestamp = if column.kind == "createdAt" { self.row.created_at } else { self.row.updated_at };
+                return Ok(Value::Date(timestamp.div_euclid(86_400_000)));
+            }
+            let value = self.row.cells.get(&column.id).cloned().unwrap_or(Json::Null);
             if column.kind == "date" {
                 let date = value
                     .as_str()
@@ -453,17 +464,18 @@ mod tests {
         };
         let mut subject = HashMap::from([("year".into(), Ok(Value::Num(2020.0)))]);
         let mut cache = RowFormulaCache::new(RowFormulaPlan::new(&schema));
-        let first = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
+        let first = cache.values(&row, &subject, 1, 10)[0].clone();
         let filled_size = cache.estimated_size();
         assert!(filled_size > 0);
         assert!(cache.contains(&row, 1, 10));
         row.cells.insert("n".into(), json!(5));
-        assert_eq!(cache.values(&row, &subject, 1, 10)[0], Ok(first.clone()));
+        assert_eq!(cache.values(&row, &subject, 1, 10)[0], first);
         row.revision += 1;
-        let next = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
+        let next = cache.values(&row, &subject, 1, 10)[0].clone();
         assert_ne!(next, first);
         subject.insert("year".into(), Ok(Value::Num(2021.0)));
-        assert_ne!(cache.values(&row, &subject, 2, 10)[0], Ok(next));
+        assert_ne!(cache.values(&row, &subject, 2, 10)[0], next);
+        assert!(!cache.contains(&row, 2, 11));
         cache.values(&row, &subject, 2, 11);
         assert_eq!(cache.rows["r"].day, 11);
         cache.remove("r");
@@ -524,5 +536,83 @@ mod tests {
             plan.evaluate(&rows[1], &fields[&b], "result").unwrap(),
             Value::Str("Beta 2021".into())
         );
+    }
+
+    #[test]
+    fn snapshot_evaluates_window_lazily_and_view_inputs_before_sorting() {
+        use crate::databases::{ViewSort, ViewSpec};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("n", "Score", "number", json!({})),
+                column(
+                    "double",
+                    "Double",
+                    "formula",
+                    json!({"formula":"{Score} * 2"}),
+                ),
+            ],
+        };
+        store.create_database("db", &schema).unwrap();
+        for (rank, n) in [("A", 3), ("B", 1), ("C", 2)] {
+            store
+                .save_database_row(
+                    "db",
+                    None,
+                    rank,
+                    None,
+                    json!({"n":n}).as_object().unwrap(),
+                    "",
+                )
+                .unwrap();
+        }
+        let mut snapshot = store.database_snapshot_unresolved("db").unwrap();
+        let resolved = std::cell::Cell::new(0);
+        let mut resolve = |_: &Schema, rows: &mut [SnapshotRow]| {
+            resolved.set(resolved.get() + rows.len());
+            Ok(vec![SubjectFormulaFields::new(); rows.len()])
+        };
+        let first = snapshot
+            .window_with_formulas(&ViewSpec::default(), 0, 1, 1, &mut resolve)
+            .unwrap();
+        assert_eq!(first.rows[0].cells["double"], json!(6));
+        assert_eq!(resolved.get(), 1);
+        let sort = ViewSpec {
+            sorts: vec![ViewSort {
+                column: "double".into(),
+                descending: false,
+            }],
+            ..Default::default()
+        };
+        let sorted = snapshot
+            .window_with_formulas(&sort, 0, 3, 1, &mut resolve)
+            .unwrap();
+        assert_eq!(
+            sorted
+                .rows
+                .iter()
+                .map(|r| r.cells["double"].clone())
+                .collect::<Vec<_>>(),
+            vec![json!(2), json!(4), json!(6)]
+        );
+        assert_eq!(resolved.get(), 3);
+        snapshot
+            .window_with_formulas(&sort, 0, 3, 1, &mut resolve)
+            .unwrap();
+        assert_eq!(resolved.get(), 3);
+        assert!(
+            !store
+                .database_row("db", &first.rows[0].id)
+                .unwrap()
+                .unwrap()
+                .cells
+                .contains_key("double")
+        );
+        snapshot.delete_row(&store, &first.rows[0].id).unwrap();
+        assert!(!snapshot.has_cached_formula_row(&first.rows[0].id, 2));
     }
 }

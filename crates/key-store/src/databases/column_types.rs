@@ -481,7 +481,33 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "updatedAt" => Some(&UpdatedAt),
         "relation" => Some(&Relation),
         "lookup" => Some(&Lookup),
+        "formula" => Some(&Formula),
         _ => None,
+    }
+}
+
+struct Formula;
+impl ColumnType for Formula {
+    fn editable(&self) -> bool {
+        false
+    }
+    fn convert(&self, _: &Json, _: &str, _: &Json) -> Option<Json> {
+        None
+    }
+    fn valid(&self, value: &Json, _: &Json) -> bool {
+        value.is_null() || value.is_string() || value.is_number() || value.is_boolean()
+    }
+    fn sort_key(&self, value: &Json, _: &Json) -> SortKey {
+        if value.is_object() || value.is_array() {
+            SortKey::Null
+        } else {
+            basic_key(value)
+        }
+    }
+    fn operators(&self) -> &'static [&'static str] {
+        &[
+            "is", "isNot", "empty", "notEmpty", "contains", "greater", "less",
+        ]
     }
 }
 
