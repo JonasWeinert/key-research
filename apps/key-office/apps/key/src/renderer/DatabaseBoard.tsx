@@ -6,7 +6,6 @@ import { databaseCommands, type DatabaseClient, type DatabaseColumn, type Databa
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
 
-const HEIGHT = 104;
 type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
 type Drag = { row: DatabaseWindowRow; group: string };
 
@@ -83,11 +82,12 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
   const columns = client.schema?.columns ?? [];
   const title = columns.find(item => item.id === client.schema?.titleColumn);
   const properties = options.properties.flatMap(id => { const item = columns.find(column => column.id === id); return item ? [item] : []; });
+  const height = Math.max(104, 52 + properties.length * 20 + (nested ? 20 : 0));
   const first = Math.max(0, offset - 2), last = Math.min(pager.total, offset + 14);
   return <div className={`key-db-board-column${collapsed ? " is-collapsed" : ""}`} onDragOver={event => { if (drag.current) event.preventDefault(); }} onDrop={event => { if (!drag.current) return; event.preventDefault(); const moving = drag.current; drag.current = null; onMove(moving, group); }}>
     <header><button type="button" aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.label}`} onClick={() => onCollapse(!collapsed)}>{collapsed ? "›" : "⌄"}</button><strong>{group.label}</strong><span>{group.count}</span><button type="button" aria-label={`Hide ${group.label}`} onClick={onHide}>×</button></header>
-    {!collapsed && <><div className="key-db-board-scroll" onScroll={event => setOffset(Math.floor(event.currentTarget.scrollTop / HEIGHT))}><div style={{ height: pager.total * HEIGHT, position: "relative" }}>
-      {Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i).map(index => { const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <button className="key-db-board-card" type="button" key={row.id} style={{ top: index * HEIGHT, height: HEIGHT - 8 }} draggable
+    {!collapsed && <><div className="key-db-board-scroll" onScroll={event => setOffset(Math.floor(event.currentTarget.scrollTop / height))}><div style={{ height: pager.total * height, position: "relative" }}>
+      {Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i).map(index => { const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <button className="key-db-board-card" type="button" key={row.id} style={{ top: index * height, height: height - 8 }} draggable
         onDragStart={event => { drag.current = { row, group: group.key }; event.dataTransfer.setData("text/plain", row.id); event.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { drag.current = null; }}
         onDrop={event => { if (!drag.current) return; event.preventDefault(); event.stopPropagation(); const moving = drag.current; drag.current = null; onMove(moving, group, { id: row.id, offset: index }); }} onClick={() => onOpen(row)}>
         <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>{properties.map(property => <span key={property.id}>{displayCell(property, row, refs)}</span>)}

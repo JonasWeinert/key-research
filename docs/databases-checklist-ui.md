@@ -82,6 +82,8 @@ Rules for this half:
 
 ## Progress
 
+- Board follow-up: card height now grows with the configured properties and nested progress line. Three focused board vitest files passed (7 tests).
+
 - Timeline follow-up: clamped the grabbed day for visually widened point bars, so a click without movement cannot shift a date and dragging retains the pointer's day offset. The timeline integration and model files passed (14 tests).
 
 - 6.20b: Completed the round-two audit: saved view requests carry the local UTC offset, relation and hierarchy window fakes include the contract fields, and the specimen returns target-database rollup fields for its own database. The previously built completion, formula and rollup paths were rechecked. Calendar and timeline now replace bounded pages instead of accumulating them, and switching to a custom layout clears the old table viewport. Twenty-one focused vitest files passed (63 tests), followed by six focused files (34 tests) after the final fixture adjustments; Electron typecheck passed. Real-host behavior and daylight-saving gaps/folds remain unverified.

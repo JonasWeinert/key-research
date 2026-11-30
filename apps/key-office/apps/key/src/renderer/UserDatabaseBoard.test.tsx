@@ -34,3 +34,20 @@ it("connects the board to group windows, card moves, row creation and saved opti
   expect(calls.some(call => call.command === "store_database_apply" && (call.args.ops as { type: string; view?: { options?: { board?: { hiddenGroups?: string[] } } } }[]).some(op => op.type === "updateView" && !!op.view?.options?.board?.hiddenGroups?.length))).toBe(true);
   await act(async () => root.unmount()); host.remove();
 });
+
+it("gives cards enough room for their chosen properties", async () => {
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host); const specimen = createDatabaseSpecimen();
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+    const result = await specimen<T>(command, args, workspaceId);
+    if (command === "store_database_open") { const opened = result as { schema: { views: { id: string; options?: { board?: { properties: string[] } } }[] } }; opened.schema.views.find(view => view.id === "board")!.options!.board!.properties = ["date", "status", "done", "amount", "text"]; }
+    return result;
+  };
+  const on = () => () => {};
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
+  await act(async () => { await flush(); });
+  const card = host.querySelector<HTMLElement>(".key-db-board-card")!;
+  expect(card.querySelectorAll("span")).toHaveLength(5);
+  expect(parseInt(card.style.height, 10)).toBeGreaterThanOrEqual(150);
+  await act(async () => root.unmount()); host.remove();
+});
