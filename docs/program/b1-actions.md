@@ -234,7 +234,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   `src/main/actions-priority.test.ts`, full typecheck and Electron bundle build.
 - [x] 12b Add Rust source-list/facet/search/create actions with exact legacy query semantics.
   Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
-- [ ] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
+- [x] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
   Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).

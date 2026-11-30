@@ -1,5 +1,11 @@
 use serde_json::{Value, json};
 fn example(schema: &Value) -> Value {
+    if let Some(value) = schema["enum"].as_array().and_then(|a| a.first()) {
+        return value.clone();
+    }
+    if schema.get("type").is_none() {
+        return Value::Null;
+    }
     match schema["type"]
         .as_str()
         .or_else(|| schema["type"].as_array().and_then(|a| a[0].as_str()))

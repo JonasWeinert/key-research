@@ -2,6 +2,7 @@
 //! their transactions, events and worker wakeups. No renderer state or transport lives here.
 mod contract;
 pub use contract::*;
+pub mod control;
 mod desktop;
 pub mod library;
 pub mod mutations;

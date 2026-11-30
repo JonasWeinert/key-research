@@ -338,4 +338,77 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn actions_control_real_history_persisted_state_and_indexing_without_changing_legacy_paths() {
+        with_action_host(|legacy, run| {
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Before","indexStatus":"metadata"}}),
+            );
+            let id = source["id"].as_str().unwrap();
+            run(
+                "library.source.update",
+                json!({"id":id,"patch":{"title":"After"},"byHand":true}),
+            );
+            assert_eq!(
+                run("library.history.list", json!({"limit":1})),
+                legacy("store_journal", json!({"limit":1}))
+            );
+            let undone = run("library.history.undo", json!({}));
+            assert!(undone["entry"].is_object());
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["title"],
+                "Before"
+            );
+            let redone = run("library.history.redo", json!({}));
+            assert!(redone["entry"].is_object());
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["title"],
+                "After"
+            );
+            assert_eq!(
+                run("library.ui.get", json!({"key":"sidebar.workspace"})),
+                Value::Null
+            );
+            for v in [json!(false), Value::Null, json!(["note:a", "source:b"])] {
+                assert_eq!(
+                    run(
+                        "library.ui.set",
+                        json!({"key":"sidebar.workspace","value":v})
+                    ),
+                    true
+                );
+                assert_eq!(run("library.ui.get", json!({"key":"sidebar.workspace"})), v);
+            }
+            assert_eq!(
+                run("library.index.control", json!({"action":"pause"})),
+                true
+            );
+            assert_eq!(
+                run(
+                    "library.index.prioritize",
+                    json!({"ids":[id],"reason":"selected"})
+                ),
+                true
+            );
+            assert_eq!(
+                run(
+                    "library.index.control",
+                    json!({"action":"reindex","ids":[id]})
+                ),
+                true
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["indexStatus"],
+                "pending"
+            );
+            assert!(run("library.index.control", json!({"action":"retry_failed"})).is_number());
+            assert!(run("library.index.status", json!({}))["counts"].is_object());
+            assert_eq!(
+                run("library.index.control", json!({"action":"resume"})),
+                true
+            );
+        });
+    }
 }
