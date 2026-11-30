@@ -1,8 +1,12 @@
 //! Formula evaluation over one row, using the source evaluator and dependency memo.
-use super::{Json, Map, Schema, SnapshotRow};
+use super::{Json, Schema, SnapshotRow, Store, e};
 use crate::formula::{Scope, Value, dependencies, from_json, parse_date};
 use crate::formula_catalog::normalize;
-use crate::formula_scope::{Env, FormulaMemo};
+use crate::formula_scope::{Env, FormulaMemo, Related, SourceScope, definitions};
+use std::collections::HashMap;
+
+/// Typed values resolved for the fields of a bound row's subject.
+pub type SubjectFormulaFields = HashMap<String, std::result::Result<Value, String>>;
 
 /// Formula definitions for a database schema. Values are computed in a row scope.
 pub struct RowFormulaPlan {
@@ -53,7 +57,7 @@ impl RowFormulaPlan {
     pub(super) fn scope<'a>(
         &'a self,
         row: &'a SnapshotRow,
-        subject: &'a Map<String, Json>,
+        subject: &'a SubjectFormulaFields,
     ) -> RowScope<'a> {
         RowScope {
             plan: self,
@@ -68,7 +72,7 @@ impl RowFormulaPlan {
     pub fn evaluate(
         &self,
         row: &SnapshotRow,
-        subject: &Map<String, Json>,
+        subject: &SubjectFormulaFields,
         column_id: &str,
     ) -> std::result::Result<Value, String> {
         let index = self
@@ -77,6 +81,80 @@ impl RowFormulaPlan {
             .position(|i| self.schema.columns[*i].id == column_id)
             .ok_or("Unknown formula column")?;
         self.scope(row, subject).formula(index)
+    }
+
+    /// References that are not database columns must come from the row's subject.
+    pub fn subject_fields(&self) -> Vec<String> {
+        let mut fields = Vec::new();
+        for i in 0..self.env.len() {
+            if let Some((names, _)) = dependencies(self.env.text(i)) {
+                for name in names {
+                    let key = normalize(&name);
+                    let column = self
+                        .schema
+                        .columns
+                        .iter()
+                        .find(|c| c.id == name || normalize(&c.name) == key);
+                    let subject_name = match column {
+                        Some(c) if c.kind == "title" => "Title".to_owned(),
+                        Some(_) => continue,
+                        None => name,
+                    };
+                    if !fields
+                        .iter()
+                        .any(|existing: &String| normalize(existing) == normalize(&subject_name))
+                    {
+                        fields.push(subject_name);
+                    }
+                }
+            }
+        }
+        fields
+    }
+}
+
+impl Store {
+    /// Resolve the source subject fields needed by these formulas in one source batch.
+    pub fn database_formula_source_fields(
+        &self,
+        plan: &RowFormulaPlan,
+        rows: &[SnapshotRow],
+    ) -> crate::Result<HashMap<String, SubjectFormulaFields>> {
+        let ids: Vec<String> = rows
+            .iter()
+            .filter_map(|row| row.subject.as_ref())
+            .filter(|subject| subject.kind == "source")
+            .map(|subject| subject.id.clone())
+            .collect::<std::collections::HashSet<_>>()
+            .into_iter()
+            .collect();
+        let fields = plan.subject_fields();
+        if ids.is_empty() || fields.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let db = self.read()?;
+        let mut formulas = definitions(&db)?;
+        // Related-field loading inspects formulas' inputs; dummy names cannot collide
+        // with user properties, but let it see the row formulas' source references.
+        formulas.extend(
+            (0..plan.env.len()).map(|i| (format!("\0row{i}"), plan.env.text(i).to_owned())),
+        );
+        let env = Env::new(formulas);
+        let related = Related::load(&db, &env, Some(&ids))?;
+        let json = serde_json::to_string(&ids).map_err(e)?;
+        let mut statement = db.prepare(&format!("{} WHERE s.id IN (SELECT value FROM json_each(?1)) AND s.trashed_at IS NULL AND s.merged_into IS NULL", crate::select_sources())).map_err(e)?;
+        let sources = statement.query_map([json], crate::read_source).map_err(e)?;
+        let mut result = HashMap::new();
+        for source in sources {
+            let source = source.map_err(e)?;
+            let scope = SourceScope::new(&source, &related, &env);
+            let values = fields
+                .iter()
+                .map(|field| (field.clone(), scope.lookup(field)))
+                .collect();
+            result.insert(source.id.clone(), values);
+        }
+        Ok(result)
     }
 }
 
@@ -116,7 +194,7 @@ impl RowFormulaCache {
     pub fn values<'a>(
         &'a mut self,
         row: &SnapshotRow,
-        subject: &Map<String, Json>,
+        subject: &SubjectFormulaFields,
         generation: u64,
         day: i64,
     ) -> &'a [std::result::Result<Value, String>] {
@@ -182,7 +260,7 @@ pub(super) struct RowScope<'a> {
     plan: &'a RowFormulaPlan,
     schema: &'a Schema,
     row: &'a SnapshotRow,
-    subject: &'a Map<String, Json>,
+    subject: &'a SubjectFormulaFields,
     memo: FormulaMemo,
 }
 
@@ -202,6 +280,16 @@ impl Scope for RowScope<'_> {
             .enumerate()
             .find(|(_, column)| column.id == name || normalize(&column.name) == key)
         {
+            if column.kind == "title" && self.row.subject.is_some() {
+                if let Some(value) = self
+                    .subject
+                    .iter()
+                    .find(|(field, _)| normalize(field) == "title")
+                    .map(|(_, value)| value)
+                {
+                    return value.clone();
+                }
+            }
             if column.kind == "formula" {
                 return self
                     .plan
@@ -231,7 +319,7 @@ impl Scope for RowScope<'_> {
         self.subject
             .iter()
             .find(|(field, _)| normalize(field) == key)
-            .map_or(Ok(Value::Null), |(_, value)| from_json(value))
+            .map_or(Ok(Value::Null), |(_, value)| value.clone())
     }
 }
 
@@ -239,7 +327,7 @@ impl Scope for RowScope<'_> {
 mod tests {
     use super::*;
     use crate::databases::Column;
-    use serde_json::json;
+    use serde_json::{Map, json};
 
     fn column(id: &str, name: &str, kind: &str, config: Json) -> Column {
         Column {
@@ -286,7 +374,7 @@ mod tests {
             created_at: 0,
             updated_at: 0,
         };
-        let subject = json!({"year": 2020}).as_object().unwrap().clone();
+        let subject = HashMap::from([("year".into(), Ok(Value::Num(2020.0)))]);
         let plan = RowFormulaPlan::new(&schema);
         let scope = plan.scope(&row, &subject);
         assert_eq!(scope.formula(1).unwrap(), Value::Num(2026.0));
@@ -320,7 +408,7 @@ mod tests {
             updated_at: 0,
         };
         let plan = RowFormulaPlan::new(&schema);
-        let subject = Map::new();
+        let subject = HashMap::new();
         assert!(
             plan.scope(&row, &subject)
                 .formula(0)
@@ -354,7 +442,7 @@ mod tests {
             created_at: 0,
             updated_at: 0,
         };
-        let mut subject = json!({"year": 2020}).as_object().unwrap().clone();
+        let mut subject = HashMap::from([("year".into(), Ok(Value::Num(2020.0)))]);
         let mut cache = RowFormulaCache::new(RowFormulaPlan::new(&schema));
         let first = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
         assert!(cache.estimated_size() > 0);
@@ -363,9 +451,64 @@ mod tests {
         row.revision += 1;
         let next = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
         assert_ne!(next, first);
-        subject.insert("year".into(), json!(2021));
+        subject.insert("year".into(), Ok(Value::Num(2021.0)));
         assert_ne!(cache.values(&row, &subject, 2, 10)[0], Ok(next));
         cache.values(&row, &subject, 2, 11);
         assert_eq!(cache.rows["r"].day, 11);
+    }
+
+    #[test]
+    fn source_subject_fields_are_resolved_in_batch_with_source_types() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let add = |title: &str, year: i64| {
+            store
+                .insert_source(
+                    serde_json::from_value(json!({"kind":"reference", "title":title, "year":year}))
+                        .unwrap(),
+                )
+                .unwrap()
+                .id
+        };
+        let a = add("Alpha", 2020);
+        let b = add("Beta", 2021);
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Name", "title", json!({})),
+                column(
+                    "result",
+                    "Result",
+                    "formula",
+                    json!({"formula":"{Name} & \" \" & year({Published})"}),
+                ),
+            ],
+        };
+        let plan = RowFormulaPlan::new(&schema);
+        let row = |id: &str| SnapshotRow {
+            id: format!("row-{id}"),
+            rank: "a".into(),
+            subject: Some(crate::ItemRef {
+                kind: "source".into(),
+                id: id.into(),
+                anchor: None,
+            }),
+            cells: Map::new(),
+            revision: 1,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let rows = vec![row(&a), row(&b)];
+        let fields = store.database_formula_source_fields(&plan, &rows).unwrap();
+        assert_eq!(fields.len(), 2);
+        assert_eq!(
+            plan.evaluate(&rows[0], &fields[&a], "result").unwrap(),
+            Value::Str("Alpha 2020".into())
+        );
+        assert_eq!(
+            plan.evaluate(&rows[1], &fields[&b], "result").unwrap(),
+            Value::Str("Beta 2021".into())
+        );
     }
 }

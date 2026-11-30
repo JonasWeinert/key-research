@@ -12,7 +12,7 @@ mod schema;
 mod store;
 mod views;
 pub use column_types::*;
-pub use row_formula::{RowFormulaCache, RowFormulaPlan};
+pub use row_formula::{RowFormulaCache, RowFormulaPlan, SubjectFormulaFields};
 pub use schema::*;
 pub use store::*;
 use store::{ROW, row};
