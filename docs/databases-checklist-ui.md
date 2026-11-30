@@ -38,7 +38,10 @@ Rules for this half:
       column adds a row with that value; columns can be hidden and collapsed. Sub-items
       show as a progress line on the parent's card when nested.
   Unblocked: the contract questions are answered in docs/databases-contract-2.md.
-  BLOCKED: With multiple relation refs, the contract says a drop into "No value" removes only the first ref; the next ref then determines a non-empty group. This cannot both preserve the remaining refs and put the card in that column. Clarification is requested below.
+  Answered: dropping a card on the "No value" column clears the relation cell (all refs).
+  Dropping it on a group's column makes that group's ref the row's first ref: moved to the
+  front if the row already has it, otherwise replacing the first ref; other refs are kept.
+  Both are one `setCell` op with the new ordered list. Nothing else is needed from the host.
 - [x] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
