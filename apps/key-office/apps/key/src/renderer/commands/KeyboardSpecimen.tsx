@@ -22,7 +22,8 @@ import "./specimen.css";
 const context = () => ({});
 const emptySearch = { titles: [], text: [], meaning: [], counts: {}, all: 0, semantic: false, pending: false };
 const invoke = async <T,>() => emptySearch as T;
-(window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: async () => ({ frames: [] }) };
+// Shell chrome only: overlays capture no native frames in this specimen.
+(window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: async () => ({ frames: [] }), actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : null) };
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
 function Specimen() {
   const [prefs, setPrefs] = useState<Preferences>(() => sanitizeKeyboard(JSON.parse(localStorage.getItem("specimen.keyboard") ?? "{}")));
