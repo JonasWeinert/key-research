@@ -4394,6 +4394,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-actions"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-biblio"
 version = "0.1.0"
 dependencies = [
@@ -4414,6 +4422,7 @@ dependencies = [
  "base64 0.22.1",
  "citationberg",
  "hayagriva",
+ "key-actions",
  "key-store",
  "serde",
  "serde_json",
