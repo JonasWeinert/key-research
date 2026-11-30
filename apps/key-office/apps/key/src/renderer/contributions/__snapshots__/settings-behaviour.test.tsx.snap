@@ -19,7 +19,6 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 1`]
       "access:Library access",
       "services:Services & API keys",
       "ai:AI assistant",
-      "plugin-activity:Plugin activity",
       "agent:Agent",
       "local-api:Local API",
       "command-line:Command Line",

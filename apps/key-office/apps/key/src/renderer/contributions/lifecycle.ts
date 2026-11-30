@@ -1,11 +1,11 @@
 // Which plugins run, as the shell sees it (docs/architecture/plugins.md §2.2, §10). The kernel
 // owns plugin lifecycle (K1, `crates/key-kernel`): it loads the first-party manifests, starts and
-// stops plugins and undoes a stopped plugin's registrations. Until K1's lifecycle reaches the
-// renderer, this module is the typed stand-in for its two actions, `kernel.plugins.list` and
-// `kernel.plugins.setEnabled`: it keeps the switches in this window's storage and applies them
-// in the renderer, where a switched-off plugin's contributions leave every point at once
-// (registry.ts filters by `isPluginEnabled`). Swapping the stub for the kernel's actions changes
-// nothing for its callers: Settings › Plugins and the contribution points.
+// stops plugins, keeps the choice and undoes a stopped plugin's registrations. The renderer asks
+// it through main (`key:kernel-plugins`, `key:kernel-plugin-set`, main/kernel/ipc.ts) and
+// applies the answer here, where a switched-off plugin's contributions leave every point at once
+// (registry.ts filters by `isPluginEnabled`). A window without the kernel (a specimen, a test)
+// keeps the switches in its own storage, so the same two actions work everywhere.
+import type { PluginInfo } from "../../shared/kernel";
 import { pluginManifests, type PluginManifest } from "./plugin-manifests";
 
 /** The kernel's plugin-lifecycle actions, as the renderer calls them. */
@@ -43,11 +43,31 @@ function readDisabled(): Set<string> {
 let disabled = readDisabled();
 let revision = 0;
 const listeners = new Set<() => void>();
-function store(next: Set<string>) {
+function store(next: Set<string>, keep = true) {
   disabled = next;
   revision++;
-  try { localStorage.setItem(STORAGE, JSON.stringify([...next].sort())); } catch { /* private mode: this window only */ }
+  if (keep) try { localStorage.setItem(STORAGE, JSON.stringify([...next].sort())); } catch { /* private mode: this window only */ }
   listeners.forEach((listener) => listener());
+}
+
+/** The kernel through main, when this window has it. */
+interface KernelBridge {
+  kernelPlugins(): Promise<{ plugins: PluginInfo[] }>;
+  setKernelPlugin(id: string, on: boolean): Promise<{ enabled?: string[]; disabled?: string[] }>;
+}
+const kernel = (): KernelBridge | undefined => {
+  const key = (globalThis as { key?: Partial<KernelBridge> }).key;
+  return typeof key?.kernelPlugins === "function" && typeof key.setKernelPlugin === "function" ? (key as KernelBridge) : undefined;
+};
+/** Takes the kernel's word for what is off. */
+async function syncFromKernel(bridge: KernelBridge) {
+  const { plugins } = await bridge.kernelPlugins();
+  store(new Set(plugins.filter((p) => p.state === "disabled").map((p) => p.id)), false);
+}
+// At start, the kernel's choices replace this window's (a choice made in another window too).
+{
+  const bridge = kernel();
+  if (bridge) void syncFromKernel(bridge).catch(() => {});
 }
 
 const manifest = (id: string) => pluginManifests.find((m) => m.id === id);
@@ -72,15 +92,24 @@ function stateOf(m: PluginManifest): PluginState {
   return { id: m.id, enabled, canDisable: canDisable(m), ...(off.length ? { blocked: `Needs ${off.map(nameOf).join(" and ")}, which ${off.length > 1 ? "are" : "is"} off.` } : {}) };
 }
 
-/** The renderer's stand-in for the kernel's plugin actions; K1 replaces its body, not its type. */
+/** The kernel's plugin actions, as the renderer calls them (in a window without the kernel, kept here). */
 export const kernelPlugins = {
   async list(): Promise<KernelPluginActions["kernel.plugins.list"][1]> {
+    const bridge = kernel();
+    if (bridge) await syncFromKernel(bridge);
     return pluginManifests.map(stateOf);
   },
   async setEnabled({ pluginId, enabled }: KernelPluginActions["kernel.plugins.setEnabled"][0]): Promise<KernelPluginActions["kernel.plugins.setEnabled"][1]> {
     const m = manifest(pluginId);
     if (!m) throw new Error(`No plugin "${pluginId}" is installed.`);
     if (!canDisable(m)) throw new Error(`${m.name} is part of Key and cannot be switched off.`);
+    const bridge = kernel();
+    if (bridge) {
+      // The kernel decides, switching what depends on it too, and remembers the choice.
+      const answer = await bridge.setKernelPlugin(pluginId, enabled);
+      await syncFromKernel(bridge);
+      return { pluginId, enabled, alsoChanged: (answer.enabled ?? answer.disabled ?? []).filter((id) => id !== pluginId) };
+    }
     const next = new Set(disabled);
     const alsoChanged: string[] = [];
     // Turning a plugin off turns off what needs it; turning it on turns on what it needs.

@@ -83,3 +83,28 @@ it("switches a plugin from Settings › Plugins, and its page says what it adds"
   await act(async () => root.unmount());
   host.remove();
 });
+
+it("asks the kernel through main when the window has it, and takes its word for what is off", async () => {
+  const calls: unknown[][] = [];
+  let off = new Set<string>();
+  (window as unknown as { key: unknown }).key = {
+    kernelPlugins: async () => ({ plugins: pluginManifests.map((m) => ({ id: m.id, name: m.name, version: m.version, layer: m.layer, state: off.has(m.id) ? "disabled" : "enabled", alwaysOn: false, requires: [], requiredBy: [], effects: 0 })) }),
+    setKernelPlugin: async (id: string, on: boolean) => {
+      calls.push([id, on]);
+      const ids = id === "org.key.api" ? ["org.key.api", "org.key.cli"] : [id];
+      ids.forEach((x) => (on ? off.delete(x) : off.add(x)));
+      return on ? { enabled: ids } : { disabled: ids };
+    },
+  };
+  try {
+    expect(await kernelPlugins.setEnabled({ pluginId: "org.key.api", enabled: false })).toEqual({ pluginId: "org.key.api", enabled: false, alsoChanged: ["org.key.cli"] });
+    expect(calls).toEqual([["org.key.api", false]]);
+    expect(isPluginEnabled("org.key.cli")).toBe(false);
+    // Another window turned it back on: listing takes the kernel's state.
+    off = new Set();
+    await kernelPlugins.list();
+    expect(isPluginEnabled("org.key.cli")).toBe(true);
+  } finally {
+    delete (window as unknown as { key?: unknown }).key;
+  }
+});

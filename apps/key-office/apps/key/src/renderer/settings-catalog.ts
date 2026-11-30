@@ -58,7 +58,7 @@ page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe"
 page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
-page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor" }, () => createElement(PluginsSettings));
+page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
 page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
 page("org.key.zotero", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" });
@@ -103,6 +103,8 @@ const LEGACY: Record<string, SettingsTarget> = {
   feeds: { window: "workspace", section: "feeds" },
   indexing: { window: "workspace", section: "indexing" },
   workspace: { window: "workspace", section: "workspace" },
+  // The activity monitor is a tab of Settings › Plugins.
+  "plugin-activity": { window: "app", section: "plugins" },
 };
 
 /** Where a `key:open-settings-section` request goes: a section id (old or new), or a target. */

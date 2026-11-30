@@ -61,6 +61,7 @@ function pluginIcon(id: string): IconName {
 const usePlugins = () => useSyncExternalStore(subscribePlugins, pluginsRevision, pluginsRevision);
 
 const SELECTED = "key.settings.plugins.selected";
+const TAB = "key.settings.plugins.tab";
 function readSelected() {
   try {
     return sessionStorage.getItem(SELECTED) ?? undefined;
@@ -95,7 +96,17 @@ export default function PluginsSettings() {
   };
   // A page another plugin contributes beside the list (the activity monitor).
   const extra = settingsPages.all().filter((c) => c.native.window === "plugins" && c.native.render);
-  const [tab, setTab] = useState("plugins");
+  const [tab, setTabState] = useState(() => {
+    try {
+      return sessionStorage.getItem(TAB) ?? "plugins";
+    } catch {
+      return "plugins";
+    }
+  });
+  const setTab = (id: string) => {
+    setTabState(id);
+    try { sessionStorage.setItem(TAB, id); } catch { /* private mode */ }
+  };
   useEffect(() => {
     if (tab !== "plugins" && !extra.some((c) => c.native.section === tab)) setTab("plugins");
   }, [tab, extra.length]);
