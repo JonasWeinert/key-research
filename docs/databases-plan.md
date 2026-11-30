@@ -377,6 +377,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run added a mixed rollup-target batch that preserves full target snapshots for
+  subsequent computed-field evaluation and distinguishes missing targets from empty fields.
+  All five focused rollup tests passed in debug. Phase 6.3 remains open: target computed
+  fields, registry and host/view integration, generation invalidation and end-to-end tests
+  are still needed. No phase 6 checklist item was completed in this run.
+
 - This run advanced Phase 6.3 with batched reads for referenced database rows and
   source lookup fields. Row reads check both database and row identity and exclude bodies;
   source reads distinguish missing or trashed sources from empty fields. Four focused

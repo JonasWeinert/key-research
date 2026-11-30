@@ -13,7 +13,7 @@ mod schema;
 mod store;
 mod views;
 pub use column_types::*;
-pub use rollup::aggregate_rollup;
+pub use rollup::{RollupTarget, aggregate_rollup};
 pub use row_formula::{RowFormulaCache, RowFormulaPlan, SubjectFormulaFields};
 pub use schema::*;
 pub use store::*;

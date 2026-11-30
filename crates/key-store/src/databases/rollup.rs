@@ -1,5 +1,5 @@
 //! Aggregation for database rollups. Target resolution is performed by the caller.
-use super::{column_type, Json};
+use super::{Json, column_type};
 use std::cmp::Ordering;
 
 /// Aggregate values from existing targets. Null entries represent empty fields.
@@ -53,7 +53,35 @@ pub fn aggregate_rollup(function: &str, values: &[Json]) -> Result<Json, String>
     }
 }
 
+/// Resolved input to a rollup. Keep the whole snapshot row so callers can evaluate
+/// calculated fields and timestamps against its target database's schema.
+pub enum RollupTarget {
+    Row(super::SnapshotRow),
+    Source(super::Map<String, Json>),
+}
+
 impl super::Store {
+    /// Fetch rows and source lookup fields for a mixed batch of targets.
+    /// Each result is aligned with the corresponding reference; a missing target is
+    /// distinct from an existing target with no value for a requested field. Computed
+    /// row fields must be evaluated by the caller using the target database schema.
+    pub fn database_rollup_targets(
+        &self,
+        refs: &[crate::ItemRef],
+        fields: &[String],
+    ) -> super::Result<Vec<Option<RollupTarget>>> {
+        let rows = self.database_rollup_rows(refs)?;
+        let sources = self.database_rollup_sources(refs, fields)?;
+        Ok(rows
+            .into_iter()
+            .zip(sources)
+            .map(|(row, source)| {
+                row.map(RollupTarget::Row)
+                    .or_else(|| source.map(RollupTarget::Source))
+            })
+            .collect())
+    }
+
     /// Resolve source fields for a batch of references using the existing lookup
     /// resolver. Missing and trashed sources remain distinct from empty fields.
     pub fn database_rollup_sources(
@@ -233,6 +261,64 @@ mod tests {
         assert!(rows[1..4].iter().all(Option::is_none));
         assert_eq!(rows[0], rows[4]);
         assert!(store.database_rollup_rows(&[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn batches_mixed_target_fields_without_confusing_missing_and_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        let schema = super::super::Schema {
+            columns: vec![super::super::Column {
+                id: "title".into(),
+                name: "Title".into(),
+                kind: "title".into(),
+                config: json!({}),
+            }],
+            title_column: "title".into(),
+            views: vec![],
+        };
+        store.create_database("db", &schema).unwrap();
+        store
+            .save_database_row(
+                "db",
+                Some("row"),
+                "A",
+                None,
+                json!({"title":"Target"}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        let source = store
+            .insert_source(
+                serde_json::from_value(json!({
+                    "kind":"reference", "title":"Paper", "year":2020
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        let refs = vec![
+            crate::ItemRef::new("record", "db", Some("row:row")),
+            crate::ItemRef::new("source", &source.id, None),
+            crate::ItemRef::new("record", "db", Some("row:missing")),
+            crate::ItemRef::new("source", &source.id, None),
+        ];
+        let values = store
+            .database_rollup_targets(&refs, &["year".into()])
+            .unwrap();
+        let Some(RollupTarget::Row(row)) = &values[0] else {
+            panic!("expected row")
+        };
+        assert_eq!(row.cells["title"], json!("Target"));
+        assert!(!row.cells.contains_key("year"));
+        let Some(RollupTarget::Source(fields)) = &values[1] else {
+            panic!("expected source")
+        };
+        assert_eq!(fields["year"], json!(2020));
+        assert!(values[2].is_none());
+        let Some(RollupTarget::Source(repeated)) = &values[3] else {
+            panic!("expected source")
+        };
+        assert_eq!(fields, repeated);
     }
 
     #[test]
