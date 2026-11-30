@@ -88,7 +88,7 @@ describe("the kernel decides for every caller path", () => {
       await kernel().disable("org.key.review");
       try {
         for (const [path, run] of Object.entries({ ...all, ui })) expect(await run("library.review.list", { workspaceId: "w1" }), path).toEqual({ ok: false, code: "plugin_disabled" });
-        expect(f.desktop.mock.calls.some(([command, args]) => command === "actions_run" && (args as { action?: string }).action === "library.review.list")).toBe(false);
+        expect((f.desktop.mock.calls as unknown as [string, { action?: string }][]).some(([command, args]) => command === "actions_run" && args?.action === "library.review.list")).toBe(false);
       } finally { await kernel().enable("org.key.review"); }
       expect(await ui("library.review.list", { workspaceId: "w1" })).toEqual({ ok: true });
     } finally { await close(); }

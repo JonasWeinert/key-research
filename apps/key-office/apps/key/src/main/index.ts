@@ -30,6 +30,7 @@ import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { registerKernelIpc } from "./kernel/ipc";
 import { preferredBackend } from "./secrets";
 import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
@@ -4244,6 +4245,7 @@ else
         requireWorkspaceActionOwner(action, !!shellBySender(sender));
         return window.window.id;
       });
+      registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
