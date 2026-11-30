@@ -238,7 +238,7 @@ only for `cargo test --release -p key-store` performance tests.
 - [x] 6.2 `formula` column type in the registry: typed result (text, number, date,
       boolean) drives compare, sort key, filter operators and group; read-only cells;
       errors shown per cell. Tests for dependencies, cycles, type changes, bound-row fields.
-- [ ] 6.3 `rollup` column type: over a relation column, count, count of non-empty, and
+- [x] 6.3 (finished under phase 6c) `rollup` column type: over a relation column, count, count of non-empty, and
       sum / average / min / max / earliest / latest of a field of the targets (a column of
       the target database, or a lookup field of a source), resolved in batch for the rows
       needed. Invalidated by the host generation counter. Tests.
@@ -246,7 +246,7 @@ only for `cargo test --release -p key-store` performance tests.
       can be ticked. Evaluation needs batched transitive dependencies and cycle handling,
       including formulas that depend on target rollups. Built-in relation integration
       and `$subitems` rollups are implemented.
-- [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
+- [x] 6.5 (finished under phase 6c) Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
       and text cells, shown with its database's name, and opens the database at the row.
       Keep it indexed (FTS maintained on row write in the same transaction), not scanned.
       BLOCKED: The picker currently replaces a record target's supplied detail with
@@ -274,7 +274,7 @@ only for `cargo test --release -p key-store` performance tests.
       "Parent" condition (is empty, is, is not). Grouping applies to top-level rows when
       nested. The 50,000-row performance and RSS tests gain a tree case (five children per
       parent, three levels) with the same budgets.
-- [ ] 6.10 Sub-items built-ins: every database has read-only "Parent" and "Sub-items"
+- [x] 6.10 (finished under phase 6c) Sub-items built-ins: every database has read-only "Parent" and "Sub-items"
       pseudo-relation columns that can be shown, filtered on and used by rollups without
       the user creating a relation column; a rollup over "Sub-items" gives progress
       (percent of a checkbox column checked, count done of total) shown as a small
@@ -296,7 +296,73 @@ only for `cargo test --release -p key-store` performance tests.
       rows, relation grouping by first ref with `ItemRef` group values,
       `store_database_rollup_fields`, `blocks` on the formula check and
       `store_database_formula_preview`. Tests for each.
-- [ ] 6.20 "Progress and deviations" updated (do this last in phase 6).
+- [x] 6.20 (finished under phase 6c) "Progress and deviations" updated (do this last in phase 6).
+
+## Phase 6c: merge and reconcile
+
+The two phase 6 branches are merged here (`user-databases` now contains the interface
+work). From now on one agent works the whole tree: `crates/`, `apps/` and `docs/`. The
+interface was built against a mocked host; this phase makes it true against the real one.
+
+- [ ] 6c.1 `DatabaseViewNameSheet.test.tsx > creates the chosen layout` fails after the
+      merge. Fix the cause, not the test.
+- [ ] 6c.2 One contract, checked from both sides. Add JSON fixtures produced by the real
+      host (a Rust test writes or compares them under a fixtures directory in the repo):
+      an open result, a window for each layout (table grouped, nested list, board column
+      via `group`, calendar range, timeline range), a window with formula, rollup,
+      relation and lookup cells including an error value and a broken ref, the rollup
+      field list, a formula check with blocks, and an apply result. A vitest test loads
+      the same files through `database-client.ts` and the specimen's fake host is built
+      from them, so the fake can no longer drift from the host. Fix every mismatch found,
+      on whichever side is wrong against the plan's contract and
+      `docs/databases-contract-2.md`, including the three "Contract changes" (relative
+      range endpoints, `$property:<name>` rollup field ids, absent formula result types).
+- [ ] 6c.3 Daylight-saving answer for the interface's open contract request: moving a
+      date-time to a local time that does not exist moves it forward to the next valid
+      time; an ambiguous local time takes the earlier occurrence. Record it in
+      `docs/databases-contract-2.md` and test it.
+- [ ] 6c.4 Finish rollups (was 6.3). Decision: a rollup's field may be a stored column, a
+      lookup field, or a formula column of the target that does not itself depend on a
+      rollup; it may not be a rollup column. The schema check rejects anything else with a
+      message a person can act on, so there are no transitive rollup chains and no cycle
+      search at evaluation time. Formulas may read rollups of their own row. Implement the
+      computed (formula) targets in batch, with tests, and record the decision.
+- [ ] 6c.5 Find and the link picker show a database row with its database's name (was
+      6.5): fix `item-links.ts` so a record target keeps the detail the host supplies.
+- [ ] 6c.6 Sub-item progress cell (was 6.10): a `percentChecked` rollup renders as a small
+      progress bar with "done / total"; board cards and list rows use `childDone` and
+      `childCount` the same way.
+- [ ] 6c.7 The plan flags high-fan-out sub-item windows for review. Test a parent with
+      20,000 direct children and a 6-level chain: window, collapse, expand, indent, delete
+      and undo stay within the plan's budgets, or fix what does not.
+- [ ] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
+      look again after fixing.
+      (a) Nested list ("Tasks"): the property columns of a sub-item are shifted right by
+      its indentation, so pills, checkboxes and dates do not line up between levels. Only
+      the title indents; every other column keeps one position for all rows.
+      (b) Timeline: the zoom control is a raw `<select>`; use the app's control. Axis
+      labels are ISO dates (`2026-11-02`); show them as the app shows dates ("Nov 2",
+      with the year only when it changes). A one-day bar shows a clipped "R": when a bar
+      is too short for its title, draw the title beside the bar, not inside it. The title
+      column shows every title in bold with the status run into it and a broken
+      disclosure glyph; use the list layout's row for this column.
+      (c) Calendar: a multi-day row appears as repeated text on each day; draw it as one
+      bar spanning its days. Days list up to eight rows and then clip; show what fits and
+      a "+N more" that opens the day. Mark today. Rows are bare text; give them the
+      quiet chip the rest of the app uses for small items.
+      (d) Board: the column header has a tiny misaligned chevron and a bare close glyph;
+      put Hide and Collapse in the column's menu and align the header with the cards.
+      Cards have a fixed height with empty space; size them to their content. Show the
+      select value and other chosen properties as the same pills the table uses. The
+      board starts further right than the page's left edge; use the page's edge.
+      (e) All layouts: one left edge for title, tabs, toolbar and content, in every
+      layout, light and dark.
+- [ ] 6c.9 Sweep the database UI again for raw `<button>`, `<input>`, `<select>` and
+      `String(error)` that came back with the new layouts.
+- [ ] 6c.10 Typecheck, the full Electron vitest run, the theme-colour check, the store,
+      library and host database tests, and "Progress and deviations" updated: what phase 6
+      built, the contract as it now stands, and what is visually unverified. Fold what
+      still matters from `docs/databases-checklist-ui.md` into the plan.
 
 ## Phase 7: finish
 
