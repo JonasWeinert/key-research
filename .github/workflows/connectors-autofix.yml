@@ -52,8 +52,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Reproduce
         run: |
           if tools/connectors/test --live --id "$ID" --report "$RUNNER_TEMP/live.json"; then echo "The connector works live; nothing to fix."; echo "SKIP=1" >> "$GITHUB_ENV"; fi

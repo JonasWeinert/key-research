@@ -1,7 +1,7 @@
 # Database search host commands
 
 The per-workspace Rust host (`key-desktop-host`, module `connectors/`) answers these. All take and
-return JSON (camelCase). The engine is `crates/key-connectors`; specs are described in `SPEC.md`.
+return JSON (camelCase). The engine is `plugins/org.key.literature/crates/key-connectors`; specs are described in `SPEC.md`.
 
 Priority classes (`crates/key-desktop-host/src/priority.rs`): `db_search_start`, `db_search_more`,
 `db_estimate`, `db_connectors_check`, `db_saved_run` are slow (network). `db_search_cancel` and

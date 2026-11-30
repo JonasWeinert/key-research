@@ -1,7 +1,7 @@
 # Connector tools
 
 Scripts for the database search connectors in `connectors/` (format: `connectors/SPEC.md`).
-Each script runs the `key-connectors` binary from `crates/key-connectors` (built on first use;
+Each script runs the `key-connectors` binary from `plugins/org.key.literature/crates/key-connectors` (built on first use;
 set `KEY_CONNECTORS_BIN` to reuse a build).
 
 | script | what it does |

@@ -1,11 +1,11 @@
 // Systematic reviews (`review_*`, crates/key-review): the workspace's reviews live in their own
 // SQLite file beside the library. Records come from files, the library (sources, a collection,
-// a filter) and database search runs (through the `db_*` commands, never their internals).
+// a filter) and database search runs (org.key.literature's `db_*` commands, through the
+// host's plugin packages, never their internals).
 // The library answers the rules' questions about linked sources (custom properties, files) and
 // gets a source when a record needs its full text.
-use super::databases::Databases;
 use super::library_store::Library;
-use super::web_search::{self, StoreLibrary};
+use super::web_search;
 use crate::ipc::{Output, arg, json_output};
 use key_review::derive::Share;
 use key_review::export::AnalysisRequest;
@@ -15,7 +15,7 @@ use key_review::{Reviews, import};
 use key_store::{ListQuery as SourceQuery, SourceInput};
 use serde_json::{Map, Value as Json, json};
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 #[path = "review_commands/library_links.rs"]
 mod library_links;
@@ -217,20 +217,18 @@ fn batch_from(args: &Json, kind: &str) -> Result<Batch, String> {
     Ok(batch)
 }
 
-fn call_db(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary, command: &str, args: Json) -> Result<Json, String> {
-    match databases.dispatch(web, library, command, &args) {
-        Some(Ok(Output::Json(v))) => Ok(v),
-        Some(Ok(_)) => Err("Unexpected answer from database search".into()),
-        Some(Err(e)) => Err(e),
-        None => Err(format!("Database search has no {command}")),
-    }
+/// Database search's commands (org.key.literature): refused while that plugin is off.
+pub type Literature<'a> = dyn Fn(&str, Json) -> Result<Json, String> + 'a;
+
+fn call_db(databases: &Literature, command: &str, args: Json) -> Result<Json, String> {
+    databases(command, args)
 }
 
 /// What PRISMA counts each connector's records as (database | register | repository | other),
 /// by the connector's id and its name.
-fn connector_kinds(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary) -> std::collections::HashMap<String, String> {
+fn connector_kinds(databases: &Literature) -> std::collections::HashMap<String, String> {
     let mut out = std::collections::HashMap::new();
-    if let Ok(Json::Array(list)) = call_db(databases, web, library, "db_connectors", json!({})) {
+    if let Ok(Json::Array(list)) = call_db(databases, "db_connectors", json!({})) {
         for c in list {
             let kind = c.get("prisma").and_then(Json::as_str).unwrap_or("database").to_string();
             for key in ["id", "name"] {
@@ -245,9 +243,9 @@ fn connector_kinds(databases: &Arc<Databases>, web: &web_search::WebSearch, libr
 
 /// A database search run's records and its PRISMA identification numbers.
 /// `keys` (the run's work keys) keeps only those works, every version of each.
-fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library: &StoreLibrary, run: &str, keys: &[String]) -> Result<(Batch, Vec<RecordMeta>), String> {
+fn database_run(databases: &Literature, run: &str, keys: &[String]) -> Result<(Batch, Vec<RecordMeta>), String> {
     let wanted = |row: &&Json| keys.is_empty() || row.get("key").and_then(Json::as_str).is_some_and(|k| keys.iter().any(|w| w == k));
-    let report = call_db(databases, web, library, "db_run", json!({ "runId": run }))?;
+    let report = call_db(databases, "db_run", json!({ "runId": run }))?;
     let mut batch = Batch { kind: "database".into(), group: "databases".into(), db_run_id: run.into(), ..Default::default() };
     batch.name = report.get("label").and_then(Json::as_str).filter(|l| !l.trim().is_empty()).unwrap_or("Database search").to_string();
     batch.searched_at = report.get("startedAt").and_then(Json::as_i64).map(|ms| ms.to_string()).unwrap_or_default();
@@ -264,7 +262,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
         }
         batch.strategy = lines.join("\n");
     }
-    if let Ok(strategy) = call_db(databases, web, library, "db_strategy", json!({ "runId": run, "format": "text" })) {
+    if let Ok(strategy) = call_db(databases, "db_strategy", json!({ "runId": run, "format": "text" })) {
         if let Some(t) = strategy.get("content").and_then(Json::as_str).filter(|t| !t.trim().is_empty()) {
             batch.strategy = t.to_string();
         }
@@ -274,7 +272,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
     let mut records = Vec::new();
     let mut offset = 0;
     let live = loop {
-        match call_db(databases, web, library, "db_results", json!({ "runId": run, "dedupe": false, "offset": offset, "limit": 2000 })) {
+        match call_db(databases, "db_results", json!({ "runId": run, "dedupe": false, "offset": offset, "limit": 2000 })) {
             Ok(page) => {
                 let rows = page.get("rows").or_else(|| page.get("records")).and_then(Json::as_array).cloned().unwrap_or_default();
                 records.extend(rows.iter().filter(wanted).map(from_db_row));
@@ -299,7 +297,7 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
     }
     // Registers (ClinicalTrials.gov, WHO ICTRP …) searched in the same run go to PRISMA's
     // register box, not the databases'.
-    let kinds = connector_kinds(databases, web, library);
+    let kinds = connector_kinds(databases);
     batch.per_source_kind = batch.per_source.keys().filter_map(|n| kinds.get(n).map(|k| (n.clone(), k.clone()))).collect();
     if batch.per_source.is_empty() && !records.is_empty() {
         // No per-database counts: a run that searched only registers is a register import.
@@ -319,15 +317,14 @@ fn database_run(databases: &Arc<Databases>, web: &web_search::WebSearch, library
 // std-A: each database search run's own strategy log (queries as sent, dates, Key's
 // reconstruction), for the PRISMA-S report; runs whose log is gone are left out (the report
 // then uses the strategy stored with the import).
-fn run_strategies(reviews: &Reviews, review: &str, databases: &Arc<Databases>, web: &web_search::WebSearch, library: &Library, root: &Path) -> std::collections::HashMap<String, Json> {
+fn run_strategies(reviews: &Reviews, review: &str, databases: &Literature) -> std::collections::HashMap<String, Json> {
     let runs: Vec<String> = reviews.read(review, |s, _| Ok(s.batches.iter().filter(|b| !b.db_run_id.is_empty()).map(|b| b.db_run_id.clone()).collect())).unwrap_or_default();
-    let store_library = StoreLibrary { library, root };
     let mut out = std::collections::HashMap::new();
     for run in runs {
         if out.contains_key(&run) {
             continue;
         }
-        if let Ok(v) = call_db(databases, web, &store_library, "db_strategy", json!({ "runId": run, "format": "json" })) {
+        if let Ok(v) = call_db(databases, "db_strategy", json!({ "runId": run, "format": "json" })) {
             if let Some(parsed) = v.get("content").and_then(Json::as_str).and_then(|c| serde_json::from_str::<Json>(c).ok()) {
                 out.insert(run, parsed);
             }
@@ -338,11 +335,10 @@ fn run_strategies(reviews: &Reviews, review: &str, databases: &Arc<Databases>, w
 
 /// Search runs imported before databases and registers were told apart: classified once from
 /// the connectors' kinds (an event in the review's log).
-fn classify_runs(reviews: &Reviews, review: &str, databases: &Arc<Databases>, web: &web_search::WebSearch, library: &Library, root: &Path) {
+fn classify_runs(reviews: &Reviews, review: &str, databases: &Literature) {
     let pending = reviews.read(review, |s, _| Ok(s.batches.iter().any(|b| !b.db_run_id.is_empty() && !b.per_source.is_empty() && b.per_source_kind.is_empty()))).unwrap_or(false);
     if pending {
-        let store_library = StoreLibrary { library, root };
-        let _ = reviews.classify_batches(review, &connector_kinds(databases, web, &store_library));
+        let _ = reviews.classify_batches(review, &connector_kinds(databases));
     }
 }
 
@@ -469,7 +465,7 @@ fn study_passages(library: &Library, meta: &RecordMeta, source: Option<&str>) ->
     out
 }
 
-pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web: &web_search::WebSearch, command: &str, args: &Json) -> Option<Result<Output, String>> {
+pub fn dispatch(root: &Path, library: &Library, databases: &Literature, web: &web_search::WebSearch, command: &str, args: &Json) -> Option<Result<Output, String>> {
     let reviews = match reviews(root) {
         Ok(r) => r,
         Err(e) => return Some(Err(format!("Reviews are not available: {e}"))),
@@ -498,7 +494,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_get" => {
                 let id = review()?;
-                classify_runs(reviews, &id, databases, web, library, root);
+                classify_runs(reviews, &id, databases);
                 reviews.summary(&id, text(args, "viewer"))?
             }
             // Cheap: whether anything changed since the screen last read (another window, a merge).
@@ -570,12 +566,10 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
                 json!({ "report": reviews.import(&review()?, batch, records, &actor()?, &lookup)? })
             }
             "review_db_runs" => {
-                let store_library = StoreLibrary { library, root };
-                call_db(databases, web, &store_library, "db_runs", json!({ "limit": args.get("limit").and_then(Json::as_u64).unwrap_or(20) }))?
+                call_db(databases, "db_runs", json!({ "limit": args.get("limit").and_then(Json::as_u64).unwrap_or(20) }))?
             }
             "review_import_db_run" => {
-                let store_library = StoreLibrary { library, root };
-                let (mut batch, records) = database_run(databases, web, &store_library, &arg::<String>(args, "runId")?, &strings(args, "keys"))?;
+                let (mut batch, records) = database_run(databases, &arg::<String>(args, "runId")?, &strings(args, "keys"))?;
                 if let Some(name) = args.pointer("/batch/name").and_then(Json::as_str).filter(|n| !n.trim().is_empty()) {
                     batch.name = name.into();
                 }
@@ -733,7 +727,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_agreement" => reviews.agreement(&review()?, stage(args)?, args.get("pilotId").and_then(Json::as_str))?,
             "review_prisma" => {
                 let id = review()?;
-                classify_runs(reviews, &id, databases, web, library, root);
+                classify_runs(reviews, &id, databases);
                 json!(reviews.prisma(&id)?)
             }
             "review_studies" => reviews.studies(&review()?, text(args, "viewer"))?,
@@ -937,7 +931,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             // std-A: reporting — PRISMA checklists, protocol document and registration, PRISMA-S report.
             "review_checklist" => {
                 let id = review()?;
-                reviews.checklist(&id, &run_strategies(reviews, &id, databases, web, library, root))?
+                reviews.checklist(&id, &run_strategies(reviews, &id, databases))?
             }
             "review_checklist_note" => {
                 reviews.checklist_note(&review()?, text(args, "list"), text(args, "item"), text(args, "location"), text(args, "text"), &actor()?)?;
@@ -954,7 +948,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             }
             "review_search_report" => {
                 let id = review()?;
-                reviews.search_report(&id, &run_strategies(reviews, &id, databases, web, library, root))?
+                reviews.search_report(&id, &run_strategies(reviews, &id, databases))?
             }
             "review_search_source" => {
                 reviews.set_source_detail(&review()?, args.get("detail").cloned().unwrap_or(Json::Null), &actor()?)?;
@@ -964,7 +958,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_search_prior" => json!(reviews.set_prior_work(&review()?, args.get("entry").cloned().unwrap_or(Json::Null), &actor()?)?),
             "review_report_export" => {
                 let id = review()?;
-                let strategies = run_strategies(reviews, &id, databases, web, library, root);
+                let strategies = run_strategies(reviews, &id, databases);
                 let (filename, content, mime) = reviews.read(&id, |state, _| key_review::reporting_hooks::export_with(state, text(args, "kind"), &strategies))?;
                 json!({ "filename": filename, "content": content, "mime": mime })
             }
@@ -999,7 +993,7 @@ pub fn dispatch(root: &Path, library: &Library, databases: &Arc<Databases>, web:
             "review_bundle" => {
                 let plots = args.get("plots").cloned().map(serde_json::from_value::<std::collections::BTreeMap<String, String>>).transpose().map_err(|e| e.to_string())?.unwrap_or_default();
                 let current = args.get("current").filter(|c| !c.is_null()).cloned().map(serde_json::from_value::<key_review::interop::AnalysisSpec>).transpose().map_err(|e| e.to_string())?;
-                let (name, bytes) = { let id = review()?; let strategies = run_strategies(reviews, &id, databases, web, library, root); reviews.bundle(&id, text(args, "viewer"), &plots, current.as_ref(), args.get("anonymise").and_then(Json::as_bool).unwrap_or(false), &strategies)? };
+                let (name, bytes) = { let id = review()?; let strategies = run_strategies(reviews, &id, databases); reviews.bundle(&id, text(args, "viewer"), &plots, current.as_ref(), args.get("anonymise").and_then(Json::as_bool).unwrap_or(false), &strategies)? };
                 json!({ "filename": name, "content": key_review::interop::base64(&bytes), "encoding": "base64", "mime": "application/zip" })
             }
             "review_migrate_preview" => json!(key_review::migrate::preview(text(args, "text"))?),

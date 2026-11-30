@@ -1,6 +1,6 @@
 # Connector spec, format 1
 
-A connector tells Key's database search engine (`crates/key-connectors`) how to search one
+A connector tells Key's database search engine (`plugins/org.key.literature/crates/key-connectors`) how to search one
 scholarly database or grey-literature source: what it can do, how a neutral query becomes the
 service's own syntax, which HTTP requests to send, and how to read the answers into Key's work
 record. Specs are JSON data only. They never contain code: anything that needs real logic is a
@@ -97,7 +97,7 @@ What the visual query builder may offer for this connector (and what the engine 
 `boolean` (engine 1.1.0) says what the query language can combine: `and`, `or`, `not` and how deep brackets
 may go (`nesting`: 1 = one flat group such as `a AND b AND c`). Left out, it follows
 `query.mode` (native: everything; terms and harvest: nothing). Key plans each search from it
-(`crates/key-connectors/src/plan.rs`): what the service can do is sent; what it cannot is relaxed
+(`plugins/org.key.literature/crates/key-connectors/src/plan.rs`): what the service can do is sent; what it cannot is relaxed
 to a superset (a phrase becomes its words, an unsupported field a broader one, a NOT or a
 year/type term is left out), the search is split into one query per AND-combination when there
 is no OR or no nesting, or into one query per term of its narrowest part when there is no AND;

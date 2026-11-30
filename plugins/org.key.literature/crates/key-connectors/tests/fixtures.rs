@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 fn fixtures_of(id: &str) -> Vec<Fixture> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../connectors/fixtures").join(id);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../connectors/fixtures").join(id);
     std::fs::read_dir(dir)
         .map(|d| d.flatten().filter_map(|e| std::fs::read_to_string(e.path()).ok()).filter_map(|t| serde_json::from_str(&t).ok()).collect())
         .unwrap_or_default()

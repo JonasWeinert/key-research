@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 pub const BUNDLE_FORMAT: u64 = 1;
 const INDEX_CONTEXT: &[u8] = b"key-connectors bundle v1\n";
 const CERT_CONTEXT: &str = "key-connectors signing key v1\n";
-pub const TRUST_TEXT: &str = include_str!("../../../connectors/trust.json");
+pub const TRUST_TEXT: &str = include_str!("../../../../../connectors/trust.json");
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

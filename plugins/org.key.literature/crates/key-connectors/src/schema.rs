@@ -6,7 +6,7 @@ use regex::Regex;
 use serde_json::Value as Json;
 use std::sync::OnceLock;
 
-pub const SCHEMA_TEXT: &str = include_str!("../../../connectors/schema/connector-1.schema.json");
+pub const SCHEMA_TEXT: &str = include_str!("../../../../../connectors/schema/connector-1.schema.json");
 
 fn schema() -> &'static Json {
     static SCHEMA: OnceLock<Json> = OnceLock::new();

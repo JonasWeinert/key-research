@@ -1,0 +1,1162 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.literature",
+  "name": "Literature databases",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Searches PubMed, Scopus, OpenAlex and other databases.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-connectors"
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Checks for updated database connectors at most once a day, while Key is open."
+    }
+  ],
+  "scheduling": {
+    "jobs": [
+      {
+        "id": "checkUpdates",
+        "action": "literature.connector.check",
+        "everySecs": 21600,
+        "class": "background"
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "literature.*"
+    ],
+    "crates": [
+      "key-connectors"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "literature.options.set",
+        "title": "Set database search options",
+        "description": "Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "keys": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "mailto": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "updateUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "connectorsDir": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "literature.connector.list",
+        "title": "List databases",
+        "description": "Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      {
+        "name": "literature.connector.status",
+        "title": "Get connector bundle status",
+        "description": "Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.connector.check",
+        "title": "Check for connector updates",
+        "description": "Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "force": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.connector.rollback",
+        "title": "Roll back connector update",
+        "description": "Go back to the connectors before the last downloaded update (or the ones built into Key).",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.translation.list",
+        "title": "Translate search",
+        "description": "The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "query": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "overrides": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Native query text by connector id, used in place of the translation"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Connector options by connector id"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      {
+        "name": "literature.estimate.get",
+        "title": "Estimate result counts",
+        "description": "How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "query": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "overrides": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Native query text by connector id, used in place of the translation"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Connector options by connector id"
+            },
+            "perConcept": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "requestId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.estimate.cancel",
+        "title": "Cancel estimate",
+        "description": "Stop the estimate with this request id.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "requestId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "requestId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "literature.search.start",
+        "title": "Start database search",
+        "description": "Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "query": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "overrides": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Native query text by connector id, used in place of the translation"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Connector options by connector id"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "background": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "allow": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "savedId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.search.cancel",
+        "title": "Cancel database search",
+        "description": "Stop a running search; what came in so far stays.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "literature.search.resume",
+        "title": "Fetch more search results",
+        "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "connector": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.result.list",
+        "title": "List search results",
+        "description": "A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "dedupe": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "offset": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "connector": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.record.get",
+        "title": "Get search record",
+        "description": "One merged work of a run with every database's version of it.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.result.add",
+        "title": "Add search results to library",
+        "description": "Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lookup": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "tag": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "keys"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.saved.list",
+        "title": "List saved searches",
+        "description": "The workspace's saved searches with when each last ran and how many works were new.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      {
+        "name": "literature.saved.save",
+        "title": "Save search",
+        "description": "Save the search under a name (with id, replace that saved search).",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "query": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "overrides": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Native query text by connector id, used in place of the translation"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Connector options by connector id"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.saved.delete",
+        "title": "Delete saved search",
+        "description": "Forget a saved search; its past runs stay.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      {
+        "name": "literature.saved.run",
+        "title": "Run saved search",
+        "description": "Run a saved search again, marking the works that are new since it last ran.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "background": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "allow": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "savedId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.report.get",
+        "title": "Get search report",
+        "description": "A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "json",
+                "csv",
+                "markdown",
+                null
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.strategy.get",
+        "title": "Get search strategy",
+        "description": "The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "query": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "overrides": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Native query text by connector id, used in place of the translation"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "description": "Connector options by connector id"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "markdown",
+                "text",
+                "json",
+                "csv",
+                null
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.run.get",
+        "title": "Get search run",
+        "description": "The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.run.list",
+        "title": "List search runs",
+        "description": "The workspace's recent searches, newest first.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      {
+        "name": "literature.query.parse",
+        "title": "Parse search text",
+        "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "defaultField": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.query.format",
+        "title": "Format search tree",
+        "description": "A search tree as Key's Boolean search syntax.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "tree": {
+              "type": "object"
+            },
+            "defaultField": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "tree"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.query.import",
+        "title": "Import database query",
+        "description": "A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "dialect": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "auto",
+                "pubmed",
+                "scopus",
+                "wos",
+                null
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.term.suggest",
+        "title": "Suggest search terms",
+        "description": "Subject headings for the words, where a database offers them; empty otherwise.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "connectors": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "workspaceId",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      {
+        "name": "literature.problem.report",
+        "title": "Report connector problem",
+        "description": "An address for reporting a database's problem, with its last error.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "connector": {
+              "type": "string"
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "connector"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "literature.recall.check",
+        "title": "Check search recall",
+        "description": "Which known works (by DOI or title) a run found, overall and per database.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "seeds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "doi": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "seeds"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

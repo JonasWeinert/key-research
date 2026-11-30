@@ -24,7 +24,7 @@ use std::sync::Arc;
 fn root() -> PathBuf {
     // tools/connectors run from the repository root; fall back to the crate's location.
     let here = PathBuf::from("connectors");
-    if here.exists() { PathBuf::from(".") } else { Path::new(env!("CARGO_MANIFEST_DIR")).join("../..") }
+    if here.exists() { PathBuf::from(".") } else { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..") }
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {

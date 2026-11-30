@@ -55,8 +55,6 @@ pub(crate) mod inbox_commands;
 pub(crate) mod seams;
 #[path = "plugins.rs"]
 mod plugins;
-#[path = "databases.rs"]
-mod databases;
 #[path = "user_database.rs"]
 mod user_database;
 #[path = "models_commands.rs"]
@@ -3181,7 +3179,7 @@ mod tests {
 
 pub struct Host {
     root: PathBuf,
-    library: library_store::Library,
+    library: Arc<library_store::Library>,
     native: NativePdfService,
     store: CompanionStore,
     search: SemanticSearchService,
@@ -3190,8 +3188,6 @@ pub struct Host {
     web: Arc<web_search::WebSearch>,
     /// The plugin packages this host links (plugins.rs, written from their manifests).
     plugins: key_plugin::Plugins,
-    /// Database search through declarative connectors (databases.rs).
-    databases: Arc<databases::Databases>,
     user_databases: user_database::Lifecycle,
 }
 impl Host {
@@ -3200,13 +3196,14 @@ impl Host {
         let native = NativePdfService::start();
         // The workspace library lives in key-store; the legacy pipeline is kept but no
         // longer resumes processing on start.
-        let library = library_store::Library::open(&root, native.clone(), search.library().clone())?;
+        let library = Arc::new(library_store::Library::open(&root, native.clone(), search.library().clone())?);
         let user_databases = user_database::Lifecycle::default();
         user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
-        let packages = key_plugin::Host::new(library.store.clone()).provide("web.openalex", seams::openalex(web.clone()));
+        let packages = key_plugin::Host::new(library.store.clone())
+            .provide("web.openalex", seams::openalex(web.clone()))
+            .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()));
         let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
-        let root_for_databases = root.clone();
         let host = Self {
             root,
             library,
@@ -3223,10 +3220,8 @@ impl Host {
             sessions: Arc::default(),
             web,
             plugins,
-            databases: Arc::new(databases::Databases::new(root_for_databases)),
             user_databases,
         };
-        host.databases.start_background_checks();
         host.user_databases.start_auto_add(host.library.store.clone(), host.search.library().clone());
         scholarly_resolver::start_retry_worker(host.search.library().clone());
         Ok(host)
@@ -3537,14 +3532,8 @@ impl Host {
                 self.web.cancel(&id);
                 json_output(true)
             })),
-            "db_search_cancel" => Some(arg::<String>(args, "runId").and_then(|id| {
-                self.databases.cancel_run(&id);
-                json_output(true)
-            })),
-            "db_estimate_cancel" => Some(arg::<String>(args, "requestId").and_then(|id| {
-                self.databases.cancel_estimate(&id);
-                json_output(true)
-            })),
+            // org.key.literature's (plugins.rs), answered at once for the same reason.
+            "db_search_cancel" | "db_estimate_cancel" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
             "library_prioritize" => {
                 Some(arg(args, "hash").and_then(|hash| json_output(library_prioritize(hash))))
             }
@@ -3608,12 +3597,9 @@ impl Host {
             });
         }
         if command.starts_with("review_") {
-            return tokio::task::block_in_place(|| review_commands::dispatch(&self.root, &self.library, &self.databases, &self.web, command, args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
-        }
-        if command.starts_with("db_") {
-            let library = web_search::StoreLibrary { library: &self.library, root: &self.root };
-            return tokio::task::block_in_place(|| self.databases.dispatch(&self.web, &library, command, args))
+            // Review reads database search runs through org.key.literature's commands.
+            let literature = |command: &str, args: serde_json::Value| self.plugins.dispatch(command, &args).unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+            return tokio::task::block_in_place(|| review_commands::dispatch(&self.root, &self.library, &literature, &self.web, command, args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
         if let Some(result) = self.library_dispatch(command, args).await {

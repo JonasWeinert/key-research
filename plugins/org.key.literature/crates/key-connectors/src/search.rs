@@ -1,23 +1,25 @@
-// Database search (`db_*`, connectors/COMMANDS.md): the declarative connectors of
-// crates/key-connectors run here. A search is a run in the background (one thread per
+// Database search (`db_*`, connectors/COMMANDS.md; the typed `literature.*` actions): the
+// declarative connectors of this crate run here, in the workspace host. A search is a run in the background (one thread per
 // connector, polite to each service); the app polls `db_results`, which merges what came in
 // with key-store's duplicate matcher and marks what the library already has. Runs, saved
 // searches and connector health are kept on disk; connector updates are bundles
-// (key_connectors::bundle; unsigned while signing is postponed) checked on demand and at most daily.
+// (crate::bundle; unsigned while signing is postponed) checked on demand and when the kernel's
+// ledger wakes the `checkUpdates` job (at most daily).
 //
 // Keys come from the app (`db_options`, like `web_options`); nothing here reads a keychain.
-use super::web_search::{self, Library, library::Asked, types::{Ids, WebResult}};
-use crate::ipc::{Output, arg, json_output};
-use key_connectors::baseline::{self, Loaded};
-use key_connectors::bundle::{self, Store, Trust};
-use key_connectors::engine::{CancellationSource, Credentials, Engine, EngineError, Request, RunControl, SearchState, Transport};
-use key_connectors::merge::{Found, Merger};
-use key_connectors::net::SafeTransport;
-use key_connectors::query::{self, Query};
-use key_connectors::record::Record;
-use key_connectors::report::{RunReport, SourceLog};
-use key_connectors::spec::Spec;
-use key_connectors::template::Vars;
+// What the library has, and adding to it, go through the host's `library.add` seam: `has`
+// (which of these works the library has), `add` (the source move) and `tag`.
+use key_plugin::{Service, arg};
+use crate::baseline::{self, Loaded};
+use crate::bundle::{self, Store, Trust};
+use crate::engine::{CancellationSource, Credentials, Engine, EngineError, Request, RunControl, SearchState, Transport};
+use crate::merge::{Found, Merger};
+use crate::net::SafeTransport;
+use crate::query::{self, Query};
+use crate::record::Record;
+use crate::report::{RunReport, SourceLog};
+use crate::spec::Spec;
+use crate::template::Vars;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -76,8 +78,8 @@ struct Progress {
     rejected: usize,
     unverified: usize,
     repeats: usize,
-    /// How the search is run here (key_connectors::plan).
-    strategy: Option<key_connectors::plan::Strategy>,
+    /// How the search is run here (crate::plan).
+    strategy: Option<crate::plan::Strategy>,
 }
 
 struct RunData {
@@ -136,8 +138,12 @@ pub struct Databases {
     dev_trust: bool,
 }
 
+fn json_output<T: Serialize>(value: T) -> Result<Json, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
 fn now_ms() -> i64 {
-    key_connectors::time::now_ms()
+    crate::time::now_ms()
 }
 
 /// "Family, Given" as people write it ("Given Family"); a literal name stays.
@@ -164,23 +170,22 @@ fn web_kind(kind: Option<&str>) -> Option<String> {
     )
 }
 
-/// The record as web search's result (what `inbox_save` and the add path take).
-fn web_result(connector: &str, r: &Record) -> WebResult {
-    WebResult {
-        provider: connector.into(),
-        provider_id: r.source_id.clone(),
-        title: r.title.clone(),
-        authors: r.authors.iter().map(|a| display_name(a)).collect(),
-        year: r.year,
-        venue: r.venue.clone().or_else(|| r.series.clone()),
-        abstract_: r.abstract_.clone(),
-        doi: r.doi.clone(),
-        ids: Ids { openalex: r.openalex.clone(), arxiv: r.arxiv.clone(), pmid: r.pmid.clone(), pmcid: r.pmcid.clone(), ..Default::default() },
-        pdf_url: r.pdf_url.clone(),
-        landing_url: r.url.clone(),
-        kind: web_kind(r.kind.as_deref()),
-        ..Default::default()
-    }
+/// The record as web search's result (`WebResult`: what the library's add seam takes).
+fn web_result(connector: &str, r: &Record) -> Json {
+    json!({
+        "provider": connector,
+        "providerId": r.source_id,
+        "title": r.title,
+        "authors": r.authors.iter().map(|a| display_name(a)).collect::<Vec<_>>(),
+        "year": r.year,
+        "venue": r.venue.clone().or_else(|| r.series.clone()),
+        "abstract": r.abstract_,
+        "doi": r.doi,
+        "ids": { "openalex": r.openalex, "arxiv": r.arxiv, "pmid": r.pmid, "pmcid": r.pmcid },
+        "pdfUrl": r.pdf_url,
+        "landingUrl": r.url,
+        "type": web_kind(r.kind.as_deref()),
+    })
 }
 
 /// What a database record knows beyond a search result: Key's fields for the source move.
@@ -232,27 +237,6 @@ impl Databases {
         this
     }
 
-    /// A minute after start, and then every few hours, checks for connector updates (at most
-    /// once a day; nothing is fetched without an update address in connectors/trust.json).
-    pub fn start_background_checks(self: &Arc<Self>) {
-        if std::env::var("KEY_CONNECTORS_NO_AUTO_CHECK").is_ok() {
-            return;
-        }
-        let weak = Arc::downgrade(self);
-        let _ = std::thread::Builder::new().name("key-db-updates".into()).spawn(move || {
-            std::thread::sleep(Duration::from_secs(60));
-            loop {
-                let Some(this) = weak.upgrade() else { return };
-                key_store::priority::set_thread_class(key_store::priority::Class::Background);
-                if this.trust().configured() {
-                    this.check_updates(false);
-                }
-                drop(this);
-                std::thread::sleep(Duration::from_secs(6 * 3600));
-            }
-        });
-    }
-
     fn data_dir(&self) -> PathBuf {
         self.root.join("databases")
     }
@@ -276,7 +260,7 @@ impl Databases {
 
     /// Built-in plus verified downloaded connectors.
     fn reload(&self) {
-        let verified = self.store().load(&self.trust(), key_connectors::time::now_secs());
+        let verified = self.store().load(&self.trust(), crate::time::now_secs());
         let set = baseline::combine(verified.as_ref());
         *self.loaded.write().unwrap_or_else(|e| e.into_inner()) = (set, verified);
     }
@@ -402,7 +386,7 @@ impl Databases {
             "lastCheckAt": state.last_check_at.map(|t| t * 1000), "lastResult": state.last_result, "lastError": state.last_error,
             "updatesConfigured": trust.configured(), "updateUrl": trust.update_url,
             "signed": loaded.1.as_ref().map(|v| v.signed), "signingKey": loaded.1.as_ref().and_then(|v| v.key_id.clone()), "signatureRequired": trust.requires_signature(),
-            "engine": key_connectors::ENGINE_VERSION, "connectors": loaded.0.len(), "warnings": loaded.1.as_ref().map(|v| v.warnings.clone()).unwrap_or_default(),
+            "engine": crate::ENGINE_VERSION, "connectors": loaded.0.len(), "warnings": loaded.1.as_ref().map(|v| v.warnings.clone()).unwrap_or_default(),
         })
     }
 
@@ -422,7 +406,7 @@ impl Databases {
                 headers.push(("if-none-match".into(), tag.into()));
             }
             let request = Request { connector: "updates".into(), method: "GET".into(), url, headers, body: Vec::new(), format: "json".into(), hosts: vec![host.clone()], max_bytes: 8 * 1024 * 1024 };
-            let response = transport.send(&request, &key_connectors::engine::CancellationToken::active()).map_err(|e| format!("{e:?}"))?;
+            let response = transport.send(&request, &crate::engine::CancellationToken::active()).map_err(|e| format!("{e:?}"))?;
             match response.status {
                 304 => Ok(None),
                 // Nothing published yet: the built-in connectors are current.
@@ -434,7 +418,7 @@ impl Databases {
         };
         let fetch = |rel: &str| get(rel, None).map(|o| o.map(|(b, _)| b)).or_else(|e| if e.contains("was not found") && (rel == "keys.json" || rel == "index.sig") { Ok(None) } else { Err(e) });
         let conditional = |etag: Option<&str>| get("index.json", etag);
-        let result = self.store().check(&trust, &fetch, key_connectors::time::now_secs(), force, &conditional);
+        let result = self.store().check(&trust, &fetch, crate::time::now_secs(), force, &conditional);
         if result.state == "updated" {
             self.engine.clear_cache();
             self.reload();
@@ -487,7 +471,7 @@ impl Databases {
                 let encode = |s: &str| url::form_urlencoded::byte_serialize(s.as_bytes()).collect::<String>();
                 vars = vars.into_iter().map(|(k, v)| (k, encode(&v))).collect();
                 vars.insert("query".into(), encode(&t.native));
-                value["manualUrl"] = json!(key_connectors::template::render(&manual.url, &vars).ok().flatten().unwrap_or_else(|| manual.url.replace("{query}", "")));
+                value["manualUrl"] = json!(crate::template::render(&manual.url, &vars).ok().flatten().unwrap_or_else(|| manual.url.replace("{query}", "")));
             }
             out.push(value);
         }
@@ -559,6 +543,16 @@ impl Databases {
     pub fn cancel_estimate(&self, id: &str) {
         if let Some(s) = self.estimates.lock().unwrap_or_else(|e| e.into_inner()).remove(id) {
             s.cancel();
+        }
+    }
+
+    /// The plugin was turned off: every search and estimate in flight stops.
+    pub fn stop(&self) {
+        for run in self.runs.lock().unwrap_or_else(|e| e.into_inner()).values() {
+            run.cancel.lock().unwrap_or_else(|e| e.into_inner()).cancel();
+        }
+        for (_, estimate) in self.estimates.lock().unwrap_or_else(|e| e.into_inner()).drain() {
+            estimate.cancel();
         }
     }
 
@@ -872,7 +866,7 @@ impl Databases {
         RunReport {
             run_id: run.id.clone(),
             label: run.label.clone(),
-            engine: key_connectors::ENGINE_VERSION.into(),
+            engine: crate::ENGINE_VERSION.into(),
             started_at: run.started_at,
             finished_at: d.finished_at,
             state: d.state.clone(),
@@ -909,7 +903,7 @@ impl Databases {
         value
     }
 
-    fn results(&self, library: &dyn Library, args: &Json) -> Result<Json, String> {
+    fn results(&self, library: Option<&Service>, args: &Json) -> Result<Json, String> {
         let run = self.run(&arg::<String>(args, "runId")?)?;
         let dedupe = arg::<Option<bool>>(args, "dedupe")?.unwrap_or(true);
         let offset = args.get("offset").and_then(Json::as_u64).unwrap_or(0) as usize;
@@ -918,7 +912,7 @@ impl Databases {
         let d = run.data.lock().unwrap_or_else(|e| e.into_inner());
         let progress: Vec<&Progress> = run.connectors.iter().filter_map(|c| d.progress.get(c)).collect();
         let mut rows: Vec<Json> = Vec::new();
-        let mut asked: Vec<Asked> = Vec::new();
+        let mut asked: Vec<Json> = Vec::new();
         let previous = &d.previous;
         let is_new = |versions: &[Found], record: &Record| (!previous.is_empty()).then(|| !identities(versions, record).iter().any(|i| previous.contains(i)));
         let total;
@@ -927,14 +921,14 @@ impl Databases {
             total = groups.len();
             for g in groups.into_iter().skip(offset).take(limit) {
                 rows.push(Self::record_json(&g.found_by[0], &g.key, &g.record, &g.versions, &g.found_by, None, is_new(&g.versions, &g.record)));
-                asked.push(Asked::from(&web_result(&g.found_by[0], &g.record)));
+                asked.push(web_result(&g.found_by[0], &g.record));
             }
         } else {
             let flat: Vec<(&str, &Found)> = d.merger.groups.iter().flat_map(|g| g.versions.iter().map(move |v| (g.key.as_str(), v))).filter(|(_, v)| only.as_ref().is_none_or(|o| v.connector == *o)).collect();
             total = flat.len();
             for (key, v) in flat.into_iter().skip(offset).take(limit) {
                 rows.push(Self::record_json(&v.connector, key, &v.record, std::slice::from_ref(v), std::slice::from_ref(&v.connector), None, is_new(std::slice::from_ref(v), &v.record)));
-                asked.push(Asked::from(&web_result(&v.connector, &v.record)));
+                asked.push(web_result(&v.connector, &v.record));
             }
         }
         let progress_json = serde_json::to_value(&progress).unwrap_or(Json::Null);
@@ -944,13 +938,11 @@ impl Databases {
         });
         drop(d);
         // "In library": the store's matcher, for the page being shown.
-        if !asked.is_empty() {
-            for (i, a) in asked.iter_mut().enumerate() {
-                a.key = i.to_string();
-            }
-            let found = web_search::library::existing(library, &asked, false);
+        // The seam keys its answer by each work's place in the list.
+        if let (false, Some(library)) = (asked.is_empty(), library) {
+            let found = library("has", &json!({ "works": asked })).unwrap_or(Json::Null);
             for (i, row) in rows.iter_mut().enumerate() {
-                if let Some(id) = found.get(&i.to_string()) {
+                if let Some(id) = found.get(i.to_string()) {
                     row["inLibrary"] = id.clone();
                 }
             }
@@ -969,14 +961,15 @@ impl Databases {
         Ok(json!({ "record": Self::record_json(&g.found_by[0], &g.key, &g.record, &g.versions, &g.found_by, None, None), "versions": versions }))
     }
 
-    fn add(&self, web: &web_search::WebSearch, library: &dyn Library, args: &Json) -> Result<Json, String> {
+    fn add(&self, library: Option<&Service>, args: &Json) -> Result<Json, String> {
         let run = self.run(&arg::<String>(args, "runId")?)?;
         let keys: Vec<String> = arg::<Option<Vec<String>>>(args, "keys")?.unwrap_or_default();
         let collection: Option<String> = arg(args, "collectionId")?;
         let lookup = arg::<Option<bool>>(args, "lookup")?.unwrap_or(false);
         let tag: Option<String> = arg::<Option<String>>(args, "tag")?.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
         let label: Option<String> = arg(args, "label")?;
-        let works: Vec<(String, WebResult, Json)> = {
+        let library = library.ok_or("The library cannot take works here")?;
+        let works: Vec<(String, Json, Json)> = {
             let d = run.data.lock().unwrap_or_else(|e| e.into_inner());
             keys.iter().filter_map(|k| d.merger.get(k).map(|g| (k.clone(), web_result(&g.found_by[0], &g.record), record_fields(&g.record)))).collect()
         };
@@ -984,13 +977,13 @@ impl Databases {
         let mut results = Vec::new();
         let origin = json!({ "kind": "database", "label": label, "runId": run.id });
         for (key, work, more) in works {
-            match web_search::add_to_library(web, library, work, collection.as_deref(), lookup, &more, &origin) {
+            match library("add", &json!({ "work": work, "collectionId": collection, "lookup": lookup, "more": more, "origin": origin })).map_err(|e| e.message) {
                 Ok(answer) => {
                     let was = answer["existed"].as_bool().unwrap_or(false);
                     if was { existed += 1 } else { added += 1 }
                     let source_id = answer["source"]["id"].as_str().map(String::from);
                     if let (Some(tag), Some(id)) = (&tag, &source_id) {
-                        let _ = library.tag(id, tag);
+                        let _ = library("tag", &json!({ "id": id, "tag": tag }));
                     }
                     results.push(json!({ "key": key, "sourceId": source_id, "existed": was }));
                 }
@@ -1055,7 +1048,7 @@ impl Databases {
             }
             Err(e) => std::fs::read(self.data_dir().join("runs").join(format!("{id}.json"))).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or(e)?,
         };
-        let date = key_connectors::time::format(report.started_at / 1000)[..10].to_string();
+        let date = crate::time::format(report.started_at / 1000)[..10].to_string();
         let (content, ext, mime) = match format.as_str() {
             "csv" => (report.csv(), "csv", "text/csv"),
             "markdown" | "md" => (report.markdown(), "md", "text/markdown"),
@@ -1095,7 +1088,7 @@ impl Databases {
                 }
                 RunReport {
                     label: arg::<Option<String>>(args, "label")?.unwrap_or_default(),
-                    engine: key_connectors::ENGINE_VERSION.into(),
+                    engine: crate::ENGINE_VERSION.into(),
                     rerun: json!({ "query": query, "connectors": ids, "options": options, "overrides": overrides }),
                     query,
                     sources,
@@ -1103,7 +1096,7 @@ impl Databases {
                 }
             }
         };
-        let date = if report.started_at > 0 { key_connectors::time::format(report.started_at / 1000)[..10].to_string() } else { key_connectors::time::format(key_connectors::time::now_secs())[..10].to_string() };
+        let date = if report.started_at > 0 { crate::time::format(report.started_at / 1000)[..10].to_string() } else { crate::time::format(crate::time::now_secs())[..10].to_string() };
         let (content, ext, mime) = match format.as_str() {
             "json" => (report.strategy_json(), "json", "application/json"),
             "csv" => (report.strategy_csv(), "csv", "text/csv"),
@@ -1141,7 +1134,7 @@ impl Databases {
             spec.id,
             spec.version,
             l.origin,
-            key_connectors::ENGINE_VERSION,
+            crate::ENGINE_VERSION,
             error.as_deref().unwrap_or("none")
         );
         let mut url = url::Url::parse(ISSUES_URL).map_err(|e| e.to_string())?;
@@ -1180,7 +1173,7 @@ impl Databases {
         Ok(json!({ "seeds": out, "found": found, "of": seeds.len(), "perConnector": per }))
     }
 
-    pub fn dispatch(self: &Arc<Self>, web: &web_search::WebSearch, library: &dyn Library, command: &str, args: &Json) -> Option<Result<Output, String>> {
+    pub fn dispatch(self: &Arc<Self>, library: Option<&Service>, command: &str, args: &Json) -> Option<Result<Json, String>> {
         let result = match command {
             "db_options" => {
                 self.set_options(args);
@@ -1188,7 +1181,16 @@ impl Databases {
             }
             "db_connectors" => json_output(self.connectors_info()),
             "db_connectors_status" => json_output(self.status()),
-            "db_connectors_check" => json_output(self.check_updates(arg::<Option<bool>>(args, "force").ok().flatten().unwrap_or(false))),
+            // Without force, the ledger's `checkUpdates` job: at most once a day, and not with
+            // KEY_CONNECTORS_NO_AUTO_CHECK.
+            "db_connectors_check" => {
+                let force = arg::<Option<bool>>(args, "force").ok().flatten().unwrap_or(false);
+                if !force && std::env::var("KEY_CONNECTORS_NO_AUTO_CHECK").is_ok() {
+                    json_output(json!({ "state": "skipped", "sequence": 0, "changed": [] }))
+                } else {
+                    json_output(self.check_updates(force))
+                }
+            }
             "db_connectors_rollback" => (|| {
                 self.store().rollback()?;
                 self.reload();
@@ -1212,9 +1214,9 @@ impl Databases {
                 self.spawn_fetch(&run, only.as_deref(), extra);
                 json_output(json!({ "runId": run.id }))
             })(),
-            "db_results" => self.results(library, args).and_then(json_output),
+            "db_results" => self.results(library, args),
             "db_record" => self.record(args).and_then(json_output),
-            "db_add_to_library" => self.add(web, library, args).and_then(json_output),
+            "db_add_to_library" => self.add(library, args),
             "db_saved_list" => json_output(self.saved_list().into_iter().map(|s| Saved { seen: Vec::new(), ..s }).collect::<Vec<_>>()),
             "db_saved_save" => self.saved_save(args).and_then(json_output),
             "db_saved_delete" => arg::<String>(args, "id").and_then(|id| {
@@ -1236,15 +1238,15 @@ impl Databases {
             "db_query_parse" => (|| {
                 let text: String = arg(args, "text")?;
                 let default = arg::<Option<String>>(args, "defaultField")?.unwrap_or_else(|| "all".into());
-                json_output(match key_connectors::boolean::parse_in(&text, &default) {
+                json_output(match crate::boolean::parse_in(&text, &default) {
                     Ok(parsed) => json!({ "ok": true, "tree": parsed.tree, "text": parsed.text, "notes": parsed.notes }),
                     Err(error) => json!({ "ok": false, "error": error }),
                 })
             })(),
             "db_query_format" => (|| {
-                let tree: key_connectors::Node = arg(args, "tree")?;
+                let tree: crate::Node = arg(args, "tree")?;
                 let default = arg::<Option<String>>(args, "defaultField")?.unwrap_or_else(|| "all".into());
-                json_output(json!({ "text": key_connectors::boolean::format_in(&tree, &default) }))
+                json_output(json!({ "text": crate::boolean::format_in(&tree, &default) }))
             })(),
             "db_runs" => self.runs_list(args).and_then(json_output),
             "db_report_problem" => self.report_problem(args).and_then(json_output),
@@ -1252,7 +1254,7 @@ impl Databases {
             "db_parse" => (|| {
                 let text: String = arg(args, "text")?;
                 let dialect = arg::<Option<String>>(args, "dialect")?.unwrap_or_else(|| "auto".into());
-                json_output(match key_connectors::parse::parse(&text, &dialect) {
+                json_output(match crate::parse::parse(&text, &dialect) {
                     Ok((query, warnings)) => json!({ "query": query, "warnings": warnings }),
                     Err(error) => json!({ "raw": text, "error": error }),
                 })
