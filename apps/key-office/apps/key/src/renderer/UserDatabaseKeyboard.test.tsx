@@ -15,6 +15,10 @@ vi.stubGlobal("ResizeObserver", Observer);
 const host = document.createElement("div"); document.body.appendChild(host);
 const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
+// Library history is a typed catalogue call (library-hygiene.ts); route it to each test's host.
+let current: Invoke = async () => { throw Error("No host"); };
+const historyCommands: Record<string, string> = { "library.history.undo": "store_undo", "library.history.redo": "store_redo" };
+(window as unknown as { key: unknown }).key = { ...((window as unknown as { key?: object }).key ?? {}), action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => current(historyCommands[name] ?? name, args, workspaceId as string) };
 
 it("moves focus between cells and applies typed edits", async () => {
   const calls: { command: string; args?: Record<string, unknown> }[] = [];
@@ -27,6 +31,7 @@ it("moves focus between cells and applies typed edits", async () => {
     throw Error(command);
   };
   const on = () => () => {};
+  current = invoke;
   await act(async () => {
     root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -67,6 +72,7 @@ it("selects several rows, deletes them together, and invokes library undo", asyn
     throw Error(command);
   };
   const on = () => () => {};
+  current = invoke;
   await act(async () => {
     root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -96,6 +102,7 @@ it("adds rows at the end and below a selection and drags before a row", async ()
     throw Error(command);
   };
   const on = () => () => {};
+  current = invoke;
   await act(async () => {
     root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -133,6 +140,7 @@ it("persists column visibility through the active view", async () => {
     throw Error(command);
   };
   const on = () => () => {};
+  current = invoke;
   await act(async () => {
     root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -202,7 +210,8 @@ it("routes Edit menu history to the journal while preserving text-field undo", a
   const listeners = new Map<string, (value: unknown) => void>();
   const calls: string[] = [];
   const nativeHistory = vi.fn();
-  (window as unknown as { key: unknown }).key = { nativeEditHistory: nativeHistory };
+  const previous = (window as unknown as { key: object }).key;
+  (window as unknown as { key: unknown }).key = { ...previous, nativeEditHistory: nativeHistory };
   const invoke: Invoke = async <T,>(command: string) => {
     calls.push(command);
     if (command === "store_database_operators") return { title: ["is"] } as T;
@@ -212,6 +221,7 @@ it("routes Edit menu history to the journal while preserving text-field undo", a
     throw Error(command);
   };
   const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => { if (listeners.get(event) === callback) listeners.delete(event); }; };
+  current = invoke;
   await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const cell = host.querySelector<HTMLButtonElement>('[data-db-row="0"][data-db-column="0"]')!;
   await act(async () => { cell.focus(); listeners.get("database-history")!(true); await new Promise(resolve => setTimeout(resolve, 0)); });
@@ -221,6 +231,7 @@ it("routes Edit menu history to the journal while preserving text-field undo", a
   await act(async () => { listeners.get("database-history")!(true); });
   expect(nativeHistory).toHaveBeenCalledWith(true);
   expect(calls.filter(command => command === "store_undo")).toHaveLength(1);
+  (window as unknown as { key: unknown }).key = previous;
 });
 
 it("duplicates a row from its context menu with its cells and body", async () => {
