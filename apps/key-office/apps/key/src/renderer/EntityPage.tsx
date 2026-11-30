@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // A person, journal or topic as a page of its own, in the style of a note: a quiet header,
 // the name, one list of properties (what OpenAlex says, and what the library connects to
 // it), then its sources in the library, the notes that mention it, and a button to write
@@ -94,7 +95,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
       const page = await invoke<Data | null>(COMMAND[kind], { id }, workspaceId);
       setData(page);
       if (!page) return;
-      const list = await invoke<SourcePage>("store_sources", { filters: [{ field: kind, op: "is", value: id }], sort: "year", descending: true, limit: 200 }, workspaceId);
+      const list = await libraryAction("library.source.list", { workspaceId, filters: [{ field: kind, op: "is", value: id }], sort: "year", descending: true, limit: 200 });
       setSources(list.items);
       setTotal(list.total);
     } catch (e) {
@@ -142,7 +143,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
       .catch((e) => setError(String(e).replace(/^Error: /, "")));
   const showSources = () => showInLibrary(workspaceId, entityFilter({ kind, id, name }));
   const newNote = async () => {
-    const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` }, workspaceId);
+    const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` });
     window.dispatchEvent(new CustomEvent("key:notes-changed"));
     openItemAt({ kind: "note", id: note.id }, "tab", note.title);
   };

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Possible duplicate people, one pair at a time: both side by side with what tells them apart
 // (identifiers, institution, spellings, years, co-authors, journals and a few of their
 // sources), the one to keep picked by clicking it, then Merge, Not the same or Skip.
@@ -21,7 +22,7 @@ function useProfile(invoke: Invoke, workspaceId: string, id: string) {
     setProfile(undefined);
     void Promise.all([
       invoke<PersonPageData | null>("store_person", { id }, workspaceId),
-      invoke<SourcePage>("store_sources", { filters: [{ field: "person", op: "is", value: id }], sort: "year", descending: true, limit: 4 }, workspaceId),
+      libraryAction("library.source.list", { workspaceId, filters: [{ field: "person", op: "is", value: id }], sort: "year", descending: true, limit: 4 }),
     ])
       .then(([page, list]) => live && page && setProfile({ page, sources: list.items }))
       .catch(() => {});

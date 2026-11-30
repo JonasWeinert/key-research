@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
@@ -462,7 +463,7 @@ function Workspaces({
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     for (const w of workspaces)
-      void invoke<{ counts: { all: number } }>("store_status", {}, w.id)
+      void libraryAction("library.index.status", { workspaceId: w.id })
         .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
         .catch(() => {});
   }, [invoke, workspaces]);

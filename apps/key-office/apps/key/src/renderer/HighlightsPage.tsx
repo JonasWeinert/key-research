@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Every highlight in the library in one place: filter by colour (each colour can be given a
 // meaning, like "Method" or "Disagree"), by words, grouped by source or newest first.
 // Highlights drag onto canvases and into notes (where they arrive as quotes with citations).
@@ -48,7 +49,7 @@ export function useColorLabels(workspaceId: string) {
 async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
   const sources: Source[] = [];
   for (let offset = 0; offset < 20000; offset += 500) {
-    const page = await invoke<SourcePage>("store_sources", { limit: 500, offset, sort: "added", descending: true }, workspaceId);
+    const page = await libraryAction("library.source.list", { workspaceId, limit: 500, offset, sort: "added", descending: true });
     sources.push(...page.items.filter((s) => s.annotationCount > 0));
     if (page.nextOffset == null) break;
   }

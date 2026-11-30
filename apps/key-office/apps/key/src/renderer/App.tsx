@@ -403,12 +403,8 @@ export default function App() {
     setRecords([]);
     if (!workspaceId) return;
     void Promise.all([
-      invoke<Project[]>("workspace_projects", {}, workspaceId),
-      invoke<RecordItem[]>(
-        "workspace_records",
-        { projectId: projectId || null, limit: 500, offset: 0 },
-        workspaceId,
-      ),
+      libraryAction("library.projects.list", { workspaceId }),
+      libraryAction("library.records.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 }),
     ])
       .then(([p, r]) => {
         if (!cancelled) {
@@ -1477,11 +1473,7 @@ export default function App() {
               if (!workspaceId) return;
               void task(async () => {
                 if (dialog === "project") {
-                  const p = await invoke<Project>(
-                    "workspace_create_project",
-                    { name: dialogValue },
-                    workspaceId,
-                  );
+                  const p = await libraryAction("library.projects.create", { workspaceId, name: dialogValue });
                   chooseScope(workspaceId, p.id);
                 } else {
                   const folder = await invoke<{ id: string }>(

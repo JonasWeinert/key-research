@@ -106,7 +106,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title, kindLabel: "Note", icon: "note", subtitle, body: note.body, note, exists: true };
     }
     case "record": {
-      const record = await invoke<{ title: string; kind: string; body: string } | null>("workspace_record", { id: item.id }, workspaceId);
+      const record = await libraryAction("library.records.get", { workspaceId, id: item.id });
       if (!record) return missing("Page");
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }

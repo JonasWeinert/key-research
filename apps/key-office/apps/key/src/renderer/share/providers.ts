@@ -1,3 +1,4 @@
+import { libraryAction } from "../actions-library";
 // What each kind of content shares (registry.ts). Every action runs what Key already does
 // elsewhere: main's document export and print (`export-document`, `print-document`), the share
 // sheet and its copies (main/share.ts), key-cite's citations (item-actions.ts), the store's
@@ -123,7 +124,7 @@ function itemsProvider(t: ShareTarget): ShareContribution {
             run: reported("share the files", async ({ at }) => {
               const { invoke } = invoker();
               if (!invoke || !workspaceId) return;
-              const page = await invoke<{ items: { filePath?: string | null }[] }>("store_sources", { ids, limit: ids.length, offset: 0 }, workspaceId);
+              const page = await libraryAction("library.source.list", { workspaceId, ids, limit: ids.length, offset: 0 });
               const paths = page.items.map((s) => s.filePath).filter((p): p is string => !!p);
               if (!paths.length) return toast(ids.length > 1 ? "None of these sources has a file" : "This source has no file");
               await shareSheet(at, { paths });

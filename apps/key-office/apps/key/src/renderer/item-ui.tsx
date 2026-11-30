@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The same affordances for an item wherever it appears: a preview on hover, a menu on
 // right-click, Quick Look on Space or ⌘Y (quick-look.tsx), and toasts that can undo. Any
 // element marked with `itemAttrs()` (or a key:// link in a note) takes part; App mounts
@@ -420,13 +421,13 @@ function trashEntries(items: { item: ItemLink; title: string }[]): (MenuEntry | 
       icon: "trash",
       run: async () => {
         if (notes.length && !window.confirm(notes.length === 1 ? "Delete this note? This cannot be undone." : `Delete ${notes.length} notes? This cannot be undone.`)) return;
-        if (sources.length) await invoke("store_trash", { ids: sources, trashed: true }, workspaceId);
-        for (const id of notes) await invoke("store_note_delete", { id }, workspaceId);
+        if (sources.length) await libraryAction("library.source.trash", { workspaceId, ids: sources, trashed: true });
+        for (const id of notes) await libraryAction("library.note.delete", { workspaceId, id });
         window.dispatchEvent(new Event("key:notes-changed"));
         libraryChanged();
         if (sources.length)
           toast(sources.length === 1 ? "Moved to Trash" : `Moved ${sources.length} sources to Trash`, () =>
-            void invoke("store_trash", { ids: sources, trashed: false }, workspaceId).then(() => libraryChanged()),
+            void libraryAction("library.source.trash", { workspaceId, ids: sources, trashed: false }).then(() => libraryChanged()),
           );
       },
     },

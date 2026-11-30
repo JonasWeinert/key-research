@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { GlobalDialog } from "./GlobalDrawer";
 import "./content-design.css";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
@@ -274,7 +275,7 @@ export default function LibraryHome({
       if(rename)pendingRename=rename;
       const current = ++request;
       try {
-        const definitions = await invoke<PropertyDefinition[]>("workspace_attributes", {}, workspaceId);
+        const definitions = await libraryAction("library.properties.list", { workspaceId });
         if(cancelled || current!==request)return;
         const resolvedRename=pendingRename;pendingRename=undefined;
         setColumns(previous=>{const merged=mergePropertyColumns(previous,definitions,resolvedRename);try{localStorage.setItem(`key:library-columns:${workspaceId}`,JSON.stringify(merged));}catch{}return merged;});
@@ -378,22 +379,15 @@ export default function LibraryHome({
     setDetails(undefined);
     setSourceRecordId(undefined);
     setProjects([]);
-    if (!selected) return;
+    const selectedWorkspace = selected?.workspaceId || workspaceId;
+    if (!selected || !selectedWorkspace) return;
     let cancelled = false;
     void (async () => {
       try {
-        const list = await call<{ id: string; name: string }[]>(
-          "workspace_projects",
-          {},
-          selected,
-        );
+        const list = await libraryAction("library.projects.list", { workspaceId: selectedWorkspace });
         if (cancelled) return;
         setProjects(list);
-        const source = await call<{ id: string } | null>(
-          "workspace_record",
-          { id: `source:${selected.documentHash}` },
-          selected,
-        );
+        const source = await libraryAction("library.records.get", { workspaceId: selectedWorkspace, id: `source:${selected.documentHash}` });
         if (!cancelled) setSourceRecordId(source?.id);
       } catch (e) {
         if (!cancelled) setError(String(e));
@@ -653,14 +647,14 @@ export default function LibraryHome({
           calculated.push({ d, value: next });
         }
         if(renaming){
-          const renamed=await invoke<{attribute?:{formula?:string}}>("workspace_rename_attribute",{name:originalName,newName:name},targetWorkspace);
+          const renamed=await libraryAction("library.properties.rename",{workspaceId:targetWorkspace,name:originalName,newName:name});
           if(config.type==='formula' && renamed.attribute?.formula)config.formula=renamed.attribute.formula;
           if(propertyGeneration===context.current)setAttributeName(name);
         }
-        const definitions = await invoke<Array<Record<string, unknown> & {name:string}>>("workspace_attributes", {}, targetWorkspace);
+        const definitions = await libraryAction("library.properties.list", { workspaceId: targetWorkspace }) as unknown as Array<Record<string, unknown> & {name:string}>;
         const previousDefinition: Record<string, unknown> = definitions.find(definition=>definition.name===name) || {};
         const {name: _key, type: _type, options: _options, formula: _formula, ...retained} = previousDefinition;
-        await invoke("workspace_save_attribute", { name, config: {...retained, ...config} }, targetWorkspace);
+        await libraryAction("library.properties.save", { workspaceId: targetWorkspace, name, config: {...retained, ...config} });
         for (const item of calculated)
           await call(
             "library_set_property",
@@ -668,7 +662,7 @@ export default function LibraryHome({
             item.d,
           );
         if (propertyGeneration !== context.current) return;
-        const currentDefinitions = await invoke<PropertyDefinition[]>("workspace_attributes", {}, targetWorkspace);
+        const currentDefinitions = await libraryAction("library.properties.list", { workspaceId: targetWorkspace });
         if(propertyGeneration!==context.current)return;
         setColumns(previous=>{const merged=mergePropertyColumns(previous,currentDefinitions,renaming?{name:originalName,newName:name}:undefined);try{localStorage.setItem(`key:library-columns:${targetWorkspace}`,JSON.stringify(merged));}catch{}return merged;});
         setAttribute(configureAgent);

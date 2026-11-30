@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { onLibraryChanged } from "./library-nav";
 import { useEffect, useState } from "react";
 import type { LibrarySource } from "./LibraryHome";
@@ -97,7 +98,7 @@ export default function HomeView({
     let current = true;
     setError("");
     setLoading(true);
-    invoke<SourcePage>("store_sources", { limit: 6, offset: 0, sort: "added", descending: true }, workspace.id)
+    libraryAction("library.source.list", { workspaceId: workspace.id, limit: 6, offset: 0, sort: "added", descending: true })
       .then((page) => {
         if (!current) return;
         setRecent(page.items.map((item) => toCard(item, workspace.id)));
@@ -149,7 +150,7 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const note = await invoke<{ id: string }>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspace.id);
+        const note = await libraryAction("library.note.save", { workspaceId: workspace.id, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
         action("open-content", { section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
       },
@@ -211,7 +212,7 @@ export default function HomeView({
           ))}
         </div>
         <ModelProgressCard progress={model} />
-        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void invoke("store_index_control", { action: paused ? "pause" : "resume" }, workspace.id)} />
+        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void libraryAction("library.index.control", { workspaceId: workspace.id, action: paused ? "pause" : "resume" })} />
         <div className="kx-section-head">
           <h2>Recently updated</h2>
           <button

@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // The window's status bar (contract in shared/status-items.ts). Left: Zotero sync, background
 // work and the workspace, plus the latest error notice (main/app-notices.ts). Right: the
 // focused view's items, from native views over IPC or from DOM views via useStatusItems.
@@ -347,7 +348,7 @@ export function StatusBar({
   const inbox = inboxStatusItem(useFeedCounts(invoke, workspaceId));
   const fill = useFillStatus(invoke, workspaceId);
   const [fillRun, setFillRun] = useState<string>();
-  const pauseIndexing = (paused: boolean) => void invoke("store_index_control", { action: paused ? "pause" : "resume" }, workspaceId).catch(() => {});
+  const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("library.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
   const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;
