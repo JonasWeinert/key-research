@@ -236,3 +236,15 @@ time. Stay in:
 
 Keep edits to shared files (the command registry, `backend.rs` dispatch, preload) small and
 additive. Do not change Key's app UI outside what the bridge needs.
+
+## Plan
+
+(Item 0 writes this: what exists, what to build, the design, dependencies with licences,
+the headless test approach, and "Deviations".)
+
+## Checklist
+
+- [ ] 0 Investigate, write the Plan above and replace this item with 15 to 30 concrete items
+  below, each naming its test, then tick this line and go straight on to item 1.
+
+## Progress
