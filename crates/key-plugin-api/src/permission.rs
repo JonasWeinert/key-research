@@ -127,6 +127,10 @@ pub enum PageCapability {
     Clip,
     /// Fetch a PDF through the browser's own session (existing browser-bridge job).
     FetchPdf,
+    /// The caption and transcript tracks the page's video player offers (YouTube caption
+    /// tracks or its transcript panel, Vimeo text tracks, TED transcripts, `<track>` files),
+    /// read in the page's own context. Key parses them.
+    ReadCaptions,
     /// Draw Key highlights and notes over the page.
     Annotate,
     /// Read and change citations in a web editor (panel-protocol.js: capture, insert, scan,

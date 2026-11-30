@@ -21,7 +21,7 @@ const REVIEW_READS = new Set([
 ]);
 /** Review commands that may change the library too (a full text shared with a linked source). */
 /** Library writes a review linked to a source must hear of (its file, a merge, the trash). */
-const LIBRARY_FILE_WRITES = new Set(["store_attach_file", "store_full_text_add", "store_full_text_primary", "store_full_text_remove", "store_trash", "store_restore", "store_merge_sources", "store_merge_exact", "store_delete"]);
+const LIBRARY_FILE_WRITES = new Set(["store_attach_file", "store_full_text_add", "store_full_text_capture", "store_full_text_primary", "store_full_text_remove", "store_trash", "store_restore", "store_merge_sources", "store_merge_exact", "store_delete"]);
 const REVIEW_LIBRARY_WRITES = new Set(["review_fulltext_attach", "review_fulltext_detach", "review_fulltext_reconcile", "review_fulltext_to_library", "review_link_library", "review_links_refresh",
   // Linked records (review_commands/library_sync.rs): confirmed, unlinked, details taken, undone, highlights moved.
   "review_link_take", "review_link_confirm", "review_link_unlink", "review_link_undo", "review_highlights_carry", "review_undo"]);

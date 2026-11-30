@@ -1,0 +1,37 @@
+[
+  {
+    "name": "youtube-manual",
+    "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+    "note": "manual English captions and many languages",
+    "capturedAt": "2026-11-30T16:58:28.280Z",
+    "title": "But what is a neural network? | Deep learning chapter 1 - YouTube"
+  },
+  {
+    "name": "youtube-auto",
+    "url": "https://www.youtube.com/watch?v=_OBlgSz8sSM",
+    "note": "auto-generated English only",
+    "capturedAt": "2026-11-30T16:59:10.341Z",
+    "title": "Charlie bit my finger - again ! - YouTube"
+  },
+  {
+    "name": "youtube-none",
+    "url": "https://www.youtube.com/watch?v=hY7m5jjJ9mM",
+    "note": "no captions",
+    "capturedAt": "2026-11-30T16:58:35.825Z",
+    "title": "CATS will make you LAUGH YOUR HEAD OFF - Funny CAT compilation - YouTube"
+  },
+  {
+    "name": "vimeo-tracks",
+    "url": "https://vimeo.com/76979871",
+    "note": "uploaded subtitles in four languages",
+    "capturedAt": "2026-11-30T16:58:38.480Z",
+    "title": "The New Vimeo Player (You Know, For Videos)"
+  },
+  {
+    "name": "ted-talk",
+    "url": "https://www.ted.com/talks/brene_brown_the_power_of_vulnerability",
+    "note": "transcript data in the page",
+    "capturedAt": "2026-11-30T16:58:50.034Z",
+    "title": "TED: Ideas change everything"
+  }
+]

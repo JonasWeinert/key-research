@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Key</title><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="panel.css"></head>
 <body>
-<header class="panel-header">
-  <span class="mark" aria-hidden="true">K</span><span class="brand">Key</span>
-  <span id="connection" class="connection" role="status" data-state="connecting"><span class="dot" aria-hidden="true"></span><span id="connection-label">Connecting</span></span>
-  <button id="settings" class="btn icon" type="button" aria-label="Extension settings" title="Extension settings"></button>
-</header>
+<div class="panel-top" id="panel-top">
 <nav class="tabs" role="tablist" aria-label="Key views">
   <button id="tab-document" type="button" role="tab" data-view="document" aria-controls="view" aria-selected="false" tabindex="-1">Document</button>
   <button id="tab-cite" type="button" role="tab" data-view="cite" aria-controls="view" aria-selected="false" tabindex="-1">Cite</button>
   <button id="tab-save" type="button" role="tab" data-view="save" aria-controls="view" aria-selected="true" tabindex="0">Save</button>
 </nav>
 <div id="context" class="page-context"><span id="site-identity" class="site-identity"></span><span id="destination" class="destination-slot"></span></div>
+</div>
 <main id="view" role="tabpanel" aria-labelledby="tab-save" tabindex="-1"></main>
 <div id="notice" class="toast" role="status" hidden></div>
-<script src="citation-links.js"></script><script src="model.js"></script><script src="save-model.js"></script><script src="panel-protocol.js"></script><script src="panel-icons.js"></script><script src="panel-kit.js"></script><script src="panel-save.js"></script><script src="panel-cite.js"></script><script src="panel-document.js"></script><script src="panel.js"></script>
+<footer class="panel-footer">
+  <span id="connection" class="connection" role="status" data-state="connecting"><span class="dot" aria-hidden="true"></span><span id="connection-label">Connecting</span></span>
+  <button id="settings" class="btn icon small" type="button" aria-label="Extension settings" title="Extension settings"></button>
+</footer>
+<script src="citation-links.js"></script><script src="model.js"></script><script src="save-model.js"></script><script src="panel-protocol.js"></script><script src="panel-icons.js"></script><script src="panel-kit.js"></script><script src="capture-jobs.js"></script><script src="panel-capture.js"></script><script src="panel-save.js"></script><script src="panel-cite.js"></script><script src="panel-document.js"></script><script src="panel.js"></script>
 </body></html>

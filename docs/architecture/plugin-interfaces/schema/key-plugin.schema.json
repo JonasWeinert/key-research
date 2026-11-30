@@ -774,6 +774,11 @@
         },
         {
           "type": "string",
+          "const": "readCaptions",
+          "description": "The caption and transcript tracks the page's video player offers (YouTube caption\ntracks or its transcript panel, Vimeo text tracks, TED transcripts, `<track>` files),\nread in the page's own context. Key parses them."
+        },
+        {
+          "type": "string",
           "const": "annotate",
           "description": "Draw Key highlights and notes over the page."
         },

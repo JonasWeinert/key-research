@@ -40,7 +40,7 @@
       }
       const scanned = cached.scanned, resolved = cached.resolved, overleaf = scanned.service === 'overleaf';
       const citations = resolved?.citations ?? [];
-      const head = el('header', 'doc-head');
+      const head = el('header', 'doc-head view-head');
       const glyph = el('span', 'doc-glyph'); glyph.append(icon(overleaf ? 'overleaf' : 'document', 16));
       const text = el('div', 'doc-text'); text.append(el('h1', 'doc-title', scanned.title || state.tab.title || 'This document'));
       const sources = new Set(citations.flatMap(c => c.items.map(i => i.id ?? i.key)));

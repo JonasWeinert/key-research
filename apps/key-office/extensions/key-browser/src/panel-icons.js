@@ -43,6 +43,9 @@
     overleaf: ['M8 14c-3.5 0-5.5-2.5-5.5-5.25S5 3 12.5 2c.5 4.5-1.5 9-6 9', 'M4.5 12c1-2.5 3-4.5 5.5-6'],
     list: ['M5.5 4h8', 'M5.5 8h8', 'M5.5 12h8', 'M2.5 4h.01', 'M2.5 8h.01', 'M2.5 12h.01'],
     lock: ['M3.5 7h9v6.5h-9Z', 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2'],
+    minus: ['M4 8h8'],
+    transcript: ['M2 3.5h12v7H8.5L5.5 13v-2.5H2Z', 'M4.5 6h7', 'M4.5 8h4.5'],
+    fullText: ['M4 1.5h5l3.5 3.5v9.5h-8.5Z', 'M9 1.5V5h3.5', 'M6 8h4.5', 'M6 10h4.5', 'M6 12h3'],
   };
   /** The item types Key saves, with the icon and label the panel shows for each. */
   K.itemTypes = [

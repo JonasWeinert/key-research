@@ -170,6 +170,7 @@ export type PageCapability =
   | "detectIdentifiers"
   | "clip"
   | "fetchPdf"
+  | "readCaptions"
   | "annotate"
   | "editorCitations"
   | "badge";

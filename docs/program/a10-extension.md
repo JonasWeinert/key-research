@@ -524,6 +524,42 @@ signed-in service checks are recorded separately, never called passing tests.
   full app vitest (198 files, 932 tests). Specimens captured headlessly and reviewed by a10-icons:
   `node scripts/icon-specimen.cjs` → `/tmp/key-icon-shots/icons-{library-table,library-list,inspector}-{light,dark}.png`.
 
+- [x] 28 Full text, transcripts and the reading list (user requests 2026-11-30).
+  - Full text: a "Capture full text" switch for academic types (replaces Save PDF, remembered per
+    site); the details saved first, the PDF through a background tab in the "Key" group, else the
+    page (its article or the whole page, Rust), the kind and origin recorded
+    (`properties.fullTextCapture`), two progress lines, jobs that outlive the panel, "Attach full
+    text" on existing sources. Typed action `library.web.attachFullText` (org.key.web), host
+    `store_full_text_capture`.
+  - Transcripts: "Save transcript", the `readCaptions` page capability (`captions-page.js`),
+    YouTube/Vimeo/TED/`<track>` readers, Rust parsers for WebVTT, SRT, YouTube json3/srv3/XML, TED
+    and segments, `library.media.attachTranscript` (org.key.media). Caption corpus:
+    `test/corpus/capture-captions.mjs` → `target/page-corpus/captions`, trimmed with `--trim`.
+  - Reading list: Library | Reading list on the Save card (per site, default in options);
+    `library.reading.set` after saving.
+  Test: `cargo test -p key-store --lib` (captions 10 incl. committed real excerpts, media, web_import,
+  save, full_text), host `browser_full_text_capture_and_video_transcripts_attach_through_typed_actions`,
+  key-actions tests, bridge vitest (58), `fulltext-worker.test.mjs`, `capture-lines.test.mjs`,
+  `captions-page.test.mjs`, `capture-headless.mjs` (real extension: PDF, page fallback, transcript).
+  Uncertain: headless YouTube answers timed text empty and shows no transcript button on the
+  auto-captioned video; signed-in, the player's own caption request or the transcript panel should
+  serve (check in the user's Chrome). In headless Chromium a PDF address that answered with a
+  sign-in page ended with reason `no-pdf` rather than `sign-in` (the page is saved either way).
+- [x] 29 Panel, options, floating button, Cite and Overleaf (user requests 2026-11-30).
+  - Chrome's own header only (a footer with connection and settings), sticky view switcher, view
+    heads and action bar; Cite on `library.find` with match context, chosen-source chips (reorder,
+    options, Backspace, Clear, count on Insert), a clear selection after a confirmed insert.
+  - Options rebuilt as a settings page (720px column, grouped rows, switches, segmented controls,
+    site-list chips). Not done: mirroring them in Key's Library access settings.
+  - Floating button (`pill-detect.js`, `pill.js`, worker decisions): kinds, allow and block
+    lists, hide per site or for a day, drag, fold, no focus taken; editors keep the quote button.
+  - Overleaf against the real tree (lead's live findings): names from aria-label, no duplicates,
+    open by name; wait for the shared view to take the .bib and check the store before writing.
+  Test: `panel-cite.test.mjs`, `panel.test.mjs`, `settings.test.mjs`, `pill.test.mjs`,
+  `pill-headless.mjs` (article and YouTube shown; news, Docs and Overleaf not), `overleaf.test.mjs`,
+  `extension-insert.test.mjs`, `real-editors.test.mjs`; shots `panel-specimen.mjs` (61 states),
+  `options-specimen.mjs`.
+
 ## Progress
 
 2026-11-30 (a10-insert, items 13–18): insertion rebuilt on real editors. Real-library

@@ -15,12 +15,52 @@
   };
   K.overleafProject = function (url) { try { const u = new URL(url); return (u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && /^\/project\/[^/]+/.test(u.pathname) ? u.origin + u.pathname.match(/^\/project\/[^/]+/)[0] : ""; } catch { return ""; } };
   K.docsDocument = function (url) { try { const u = new URL(url); return u.hostname === "docs.google.com" && u.pathname.startsWith("/document/"); } catch { return false; } };
+  /** A site pattern for the floating button's lists: "nature.com" (and its subdomains),
+   * "*.ac.uk", or a host with a path prefix ("example.org/journals"). Lower case, no scheme. */
+  K.sitePattern = function (raw) {
+    let value = String(raw ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (!value || value.length > 200) return "";
+    const [host, ...path] = value.split("/");
+    if (!/^(\*\.)?([a-z0-9-]+\.)*[a-z0-9-]+$/.test(host) || (!host.includes(".") && host !== "localhost")) return "";
+    return [host, ...path].join("/");
+  };
+  K.siteMatches = function (pattern, url) {
+    let u; try { u = new URL(url); } catch { return false; }
+    const [host, ...path] = pattern.split("/"), bare = host.replace(/^\*\./, ""), here = u.hostname.replace(/^www\./, "");
+    const hostOk = here === bare || here.endsWith(`.${bare}`);
+    return hostOk && (!path.length || u.pathname.startsWith(`/${path.join("/")}`));
+  };
+  K.pillCategories = ["academic", "preprint", "book", "video", "news", "editors"];
   K.settings = function (value = {}) {
+    const list = raw => [...new Set((Array.isArray(raw) ? raw : []).map(K.sitePattern).filter(Boolean))].slice(0, 200);
+    const categories = {};
+    const given = value?.pill?.categories ?? {};
+    for (const c of K.pillCategories) categories[c] = typeof given[c] === "boolean" ? given[c] : c !== "news";
+    // The editors category is the in-page quote button beside editors: one setting, two names.
+    if (typeof value?.floatingButton === "boolean" && typeof given.editors !== "boolean") categories.editors = value.floatingButton;
+    const target = value?.defaultTarget;
     return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
       plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",
       citeCommand: ["cite", "citep", "citet", "parencite", "textcite", "autocite"].includes(value?.citeCommand) ? value.citeCommand : "cite",
-      floatingButton: value?.floatingButton !== false,
+      floatingButton: categories.editors,
+      fullText: value?.fullText !== false,
+      transcript: value?.transcript !== false,
+      saveTo: value?.saveTo === "readingList" ? "readingList" : "library",
+      ...(target && typeof target.workspaceId === "string" && target.workspaceId.length <= 200 ? { defaultTarget: { workspaceId: target.workspaceId, ...(typeof target.collectionId === "string" && target.collectionId.length <= 200 ? { collectionId: target.collectionId } : {}) } } : {}),
+      pill: { enabled: value?.pill?.enabled !== false, categories, allow: list(value?.pill?.allow), block: list(value?.pill?.block) },
       docsClientId: typeof value?.docsClientId === "string" && /^[\w-]{6,120}\.apps\.googleusercontent\.com$/.test(value.docsClientId.trim()) ? value.docsClientId.trim() : "" };
+  };
+  /**
+   * Whether the floating button may show on a page of a category: never when it is off or the
+   * site is on the block list; always on the allow list; else when its category is on.
+   */
+  K.pillAllowed = function (settings, url, category) {
+    const pill = K.settings(settings).pill;
+    if (!pill.enabled) return { show: false, reason: "off" };
+    if (pill.block.some(p => K.siteMatches(p, url))) return { show: false, reason: "blocked" };
+    if (pill.allow.some(p => K.siteMatches(p, url))) return { show: !!category, reason: "allowed" };
+    if (!category || !pill.categories[category]) return { show: false, reason: "category" };
+    return { show: true, reason: "category" };
   };
   K.recentClips = function (clips) {
     return (Array.isArray(clips) ? clips : []).filter(c => c && typeof c.id === "string" && typeof c.title === "string")

@@ -16,6 +16,19 @@ pub struct Draft {
     pub update_id: Option<String>,
     #[serde(default)]
     pub save_pdf: bool,
+    /// For an academic item: capture its full text after saving (a PDF through the browser,
+    /// else the page). The source is saved with its details only, and the page waits beside it
+    /// (`set_html_hint`) for the PDF's structure or as the fallback. `None`: the page is the
+    /// source's file, as for any web page.
+    pub full_text: Option<bool>,
+    /// For a video: save its captions as its transcript after saving (the extension reads
+    /// them from the page; Rust parses them with `library.media.attachTranscript`).
+    pub transcript: Option<bool>,
+}
+/// Item types whose full text is an article, a book or a report rather than the page.
+pub const ACADEMIC_TYPES: &[&str] = &["journalArticle", "article", "article-journal", "preprint", "conferencePaper", "paper-conference", "bookSection", "chapter", "book", "report", "thesis", "manuscript"];
+pub fn is_academic(item_type: Option<&str>) -> bool {
+    item_type.is_some_and(|t| ACADEMIC_TYPES.contains(&t))
 }
 impl Draft {
     pub fn validate(&self, store: &Store) -> Result<()> {
@@ -199,6 +212,21 @@ pub fn clip(
                 .unwrap_or(url),
             json!({"kind":"browser-clip","url":url}),
         )?
+    } else if kind == "page"
+        && draft.full_text.is_some()
+        && is_academic(draft.patch.get("itemType").and_then(Value::as_str).or_else(|| preview.extracted.candidate.fields.get("itemType").and_then(Value::as_str)))
+    {
+        // Its details now; its full text follows (a PDF, else this page), so saving is quick.
+        let mut candidate = preview.extracted.candidate.clone();
+        candidate.kind = None;
+        let source = store
+            .ingest(&crate::ingest::IngestRequest { candidate, origin: json!({"kind":"browser-clip","url":url}), ..Default::default() })?
+            .source
+            .ok_or("No saved source")?;
+        if draft.full_text == Some(true) {
+            store.set_html_hint(&source.id, html, Some(url))?;
+        }
+        source
     } else if matches!(kind, "page" | "selection") {
         store.import_web_html(url, html)?
     } else if kind == "pdf" {
@@ -329,6 +357,28 @@ mod tests {
         assert_eq!(saved.note_id, repeated.note_id);
         assert_eq!(store.notes(&source.id).unwrap().len(), 1);
         assert!(store.source_origins(&source.id).unwrap().records.len() >= 2);
+    }
+    #[test]
+    fn an_academic_page_with_full_text_capture_saves_its_details_and_keeps_the_page_waiting() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let html = "<meta name=citation_title content='Work'><meta name=citation_journal_title content='Journal'><meta name=citation_doi content=10.1234/work><main><p>Abstract only</p></main>";
+        let preview = super::super::preview::preview(&store, html, "https://e.org/work", false, |_| panic!()).unwrap();
+        assert!(is_academic(preview.extracted.candidate.fields.get("itemType").and_then(Value::as_str)));
+        let draft: Draft = serde_json::from_value(json!({"fullText":true,"transcript":false})).unwrap();
+        let saved = clip(&store, &preview, html, "https://e.org/work", "page", &draft, || panic!()).unwrap();
+        assert!(saved.source.file_path().is_none(), "no page snapshot as its file");
+        assert_eq!(store.html_hint(&saved.id).unwrap().unwrap().1.as_deref(), Some("https://e.org/work"));
+        // Off: details only, nothing waiting. A news page keeps its snapshot either way.
+        let other = "<meta name=citation_title content='Other'><meta name=citation_journal_title content='Journal'><meta name=citation_doi content=10.1234/other>";
+        let preview = super::super::preview::preview(&store, other, "https://e.org/other", false, |_| panic!()).unwrap();
+        let off: Draft = serde_json::from_value(json!({"fullText":false})).unwrap();
+        let saved = clip(&store, &preview, other, "https://e.org/other", "page", &off, || panic!()).unwrap();
+        assert!(saved.source.file_path().is_none() && store.html_hint(&saved.id).unwrap().is_none());
+        let news = "<meta property=og:type content=article><meta property=og:title content='News'><article><p>Story</p></article>";
+        let preview = super::super::preview::preview(&store, news, "https://news.test/story", false, |_| panic!()).unwrap();
+        let saved = clip(&store, &preview, news, "https://news.test/story", "page", &draft, || panic!()).unwrap();
+        assert!(saved.source.file_path().is_some());
     }
     #[test]
     fn rejects_missing_targets_and_foreign_fields_before_writing() {

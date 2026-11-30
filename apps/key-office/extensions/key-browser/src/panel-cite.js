@@ -47,10 +47,58 @@
     const copy = button('Copy', { icon: 'save', onClick: () => void copyCitation() }); copy.disabled = true; copy.querySelector('svg').replaceWith(icon('document'));
     const insert = button('Insert', { kind: 'primary grow', type: 'submit', shortcut: 'Mod+Enter' }); insert.disabled = true;
     const footer = el('div', 'action-bar'); footer.append(copy, insert);
-    form.append(target, searchBox, results, status, group, outcome, error, footer);
+    // The selected sources as chips above the search: in citation order, draggable, each with ×.
+    const chipRow = el('div', 'chosen-row'); chipRow.setAttribute('role', 'list'); chipRow.setAttribute('aria-label', 'Selected sources, in citation order');
+    // Where the citation goes, the selection and the search stay at the top while results scroll.
+    const head = el('div', 'view-head'); head.append(target, chipRow, searchBox);
+    form.append(head, results, status, group, outcome, error, footer);
 
     const persist = () => { ++selectionRevision; changed({ query: query.value, chosen: [...chosen.values()], style, locale }); };
     const wanted = () => [...chosen.values()].map(v => ({ id: v.source.id, ...Object.fromEntries(Object.entries(v.options).filter(([, x]) => x !== '' && x !== false && x !== undefined)) }));
+    const familyOf = item => { const c = (item.creators ?? [])[0]; return c?.family || c?.literal || c?.given || ''; };
+    /** "Jumper 2021", "Jumper et al. 2021": the chip's short name. */
+    const shortName = item => { const n = (item.creators ?? []).length, family = familyOf(item); return [family ? `${family}${n > 2 ? ' et al.' : n === 2 ? ` & ${item.creators[1].family || item.creators[1].literal || ''}` : ''}` : '', item.year].filter(Boolean).join(' ') || (item.title ?? 'Untitled').slice(0, 24); };
+    const plainText = html => { const t = doc.createElement('template'); t.innerHTML = String(html ?? ''); return t.content.textContent.replace(/\s+/g, ' ').trim(); };
+    let dragging;
+    function drawChips() {
+      chipRow.replaceChildren(); chipRow.hidden = !chosen.size;
+      const order = [...chosen.keys()];
+      for (const [id, value] of chosen) {
+        const chip = el('span', 'chosen-chip'); chip.setAttribute('role', 'listitem'); chip.draggable = true; chip.dataset.id = id; chip.title = value.source.title || '';
+        const open = el('button', 'chosen-name', shortName(value.source)); open.type = 'button';
+        open.setAttribute('aria-label', `${shortName(value.source)}: ${value.source.title || 'source'}. Options; Alt and arrow keys move it`);
+        if (['locator', 'prefix', 'suffix'].some(k => value.options[k]) || value.options.suppressAuthor) chip.classList.add('has-options');
+        open.addEventListener('click', () => openOptions(id));
+        open.addEventListener('keydown', event => {
+          if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+          event.preventDefault(); move(id, order.indexOf(id) + (event.key === 'ArrowRight' ? 1 : -1));
+          [...chipRow.querySelectorAll('.chosen-chip')].find(c => c.dataset.id === id)?.querySelector('.chosen-name')?.focus();
+        });
+        const remove = button('', { kind: 'chosen-remove', icon: 'close', title: `Remove ${shortName(value.source)}`, onClick: () => { chosen.delete(id); updateSelection(); query.focus(); } });
+        remove.querySelector('svg').setAttribute('width', '10'); remove.querySelector('svg').setAttribute('height', '10');
+        chip.append(open, remove);
+        chip.addEventListener('dragstart', event => { dragging = id; chip.classList.add('dragging'); event.dataTransfer?.setData('text/plain', id); if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'; });
+        chip.addEventListener('dragend', () => { dragging = undefined; chip.classList.remove('dragging'); });
+        chip.addEventListener('dragover', event => { if (dragging && dragging !== id) { event.preventDefault(); chip.classList.add('drop'); } });
+        chip.addEventListener('dragleave', () => chip.classList.remove('drop'));
+        chip.addEventListener('drop', event => { event.preventDefault(); chip.classList.remove('drop'); if (dragging && dragging !== id) move(dragging, order.indexOf(id)); });
+        chipRow.append(chip);
+      }
+      if (chosen.size) chipRow.append(button('Clear', { kind: 'quiet small chosen-clear', onClick: () => { chosen.clear(); updateSelection(); query.focus(); } }));
+    }
+    /** Moves a chosen source to a place in the citation group; the order is the citation's. */
+    function move(id, to) {
+      const entries = [...chosen.entries()], from = entries.findIndex(([k]) => k === id);
+      if (from < 0) return; to = Math.max(0, Math.min(entries.length - 1, to)); if (to === from) return;
+      const [entry] = entries.splice(from, 1); entries.splice(to, 0, entry);
+      chosen.clear(); for (const [k, v] of entries) chosen.set(k, v);
+      updateSelection();
+    }
+    function openOptions(id) {
+      const part = [...group.querySelectorAll('.cited-item')].find(n => n.dataset.id === id); if (!part) return;
+      for (const other of group.querySelectorAll('.cited-item')) if (other !== part) other.open = false;
+      part.open = true; part.scrollIntoView?.({ block: 'nearest' }); part.querySelector('[data-cite-option="locator"]')?.focus();
+    }
     const authorsOf = item => { const names = (item.creators ?? []).map(v => v.family || v.literal || v.given || '').filter(Boolean); return names.length > 2 ? `${names[0]} et al.` : names.join(' & '); };
 
     function drawResults() {
@@ -64,7 +112,10 @@
         if (who) meta.append(el('span', '', who)); if (item.year) meta.append(el('span', '', String(item.year)));
         const where = (item.collections ?? []).map(id => collections.find(c => c.id === id)?.name).filter(Boolean)[0];
         if (where) { const c = el('span', 'result-collection'); c.append(icon('folder', 12), el('span', '', where)); meta.append(c); }
-        text.append(meta); row.append(mark, text);
+        text.append(meta);
+        // Where a passage or a note matched, its words, so the match is plain to see.
+        if (item.match?.context) { const context = el('span', 'result-context', plainText(item.match.context)); context.title = item.match.via === 'meaning' ? 'Matched by meaning' : 'Matched in the text'; text.append(context); }
+        row.append(mark, text);
         row.addEventListener('mousedown', e => e.preventDefault());
         row.addEventListener('click', () => { active = i; toggle(); query.focus(); });
         results.append(row);
@@ -72,6 +123,7 @@
       if (items[active]) query.setAttribute('aria-activedescendant', `cite-source-${active}`); else query.removeAttribute('aria-activedescendant');
       results.querySelector('[data-active="true"]')?.scrollIntoView?.({ block: 'nearest' });
       insert.disabled = !chosen.size; copy.disabled = !chosen.size;
+      insert.querySelector('.btn-label').textContent = chosen.size > 1 ? `Insert ${chosen.size}` : 'Insert';
     }
     function optionField(value, name, label, { placeholder = '', className = '' } = {}) {
       const wrap = el('label', `mini-field ${className}`.trim()); wrap.append(el('span', 'field-label', label));
@@ -83,11 +135,11 @@
       group.replaceChildren(); group.hidden = !chosen.size;
       if (!chosen.size) return;
       const head = el('div', 'group-head'); head.append(el('h2', 'section-title', chosen.size === 1 ? 'Citation' : `Citation · ${chosen.size} sources`));
-      head.append(button('Clear', { kind: 'quiet small', onClick: () => { chosen.clear(); updateSelection(); query.focus(); } })); group.append(head);
+      group.append(head); // Clear is on the chip row above the search.
       for (const [id, value] of chosen) {
         const has = ['locator', 'prefix', 'suffix'].some(k => value.options[k]) || value.options.suppressAuthor;
         const short = [authorsOf(value.source), value.source.year].filter(Boolean).join(', ');
-        const part = disclosure(short || value.source.title || 'Untitled source', { open: has, className: 'cited-item', meta: short ? value.source.title : '' });
+        const part = disclosure(short || value.source.title || 'Untitled source', { open: has, className: 'cited-item', meta: short ? value.source.title : '' }); part.dataset.id = id;
         part.querySelector('summary').append(button('', { kind: 'icon small', icon: 'close', title: `Remove ${value.source.title || 'source'}`, onClick: event => { event.preventDefault(); chosen.delete(id); updateSelection(); } }));
         const fields = el('div', 'option-grid');
         const label = el('label', 'mini-field'); label.append(el('span', 'field-label', 'Locator'));
@@ -134,7 +186,9 @@
       rest.forEach(add);
       if (!all.length) styleList.append(el('p', 'empty-line', 'No style matches. Install more styles in Key’s settings.'));
     }
-    function updateSelection() { preview = undefined; ++formatRevision; drawResults(); drawGroup(); persist(); scheduleFormat(); }
+    function updateSelection() { preview = undefined; ++formatRevision; drawResults(); drawChips(); drawGroup(); persist(); scheduleFormat(); }
+    /** After a confirmed insertion: a clean slate for the next citation. */
+    function ready() { chosen.clear(); query.value = ''; updateSelection(); clearTimeout(timer); void search(); query.focus(); }
     function toggle() {
       const source = items[active]; if (!source) return; error.textContent = '';
       if (chosen.has(source.id)) chosen.delete(source.id);
@@ -178,6 +232,8 @@
       if (event.isComposing) return;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); active = Math.max(0, Math.min(items.length - 1, active + (event.key === 'ArrowDown' ? 1 : -1))); drawResults(); }
       else if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); toggle(); }
+      // Backspace in an empty search takes the last chosen source off.
+      else if (event.key === 'Backspace' && !query.value && chosen.size) { event.preventDefault(); chosen.delete([...chosen.keys()].at(-1)); updateSelection(); }
     });
     form.addEventListener('keydown', event => {
       if (event.isComposing) return;
@@ -186,7 +242,7 @@
     });
     function report(text, tone) { outcome.hidden = !text; outcome.dataset.tone = tone; outcome.replaceChildren(icon(tone === 'success' ? 'checkCircle' : tone === 'pending' ? 'refresh' : 'alert'), el('span', '', text)); }
     // Docs confirms a paste later, from its own export of the document.
-    form.documentEvent = event => { if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') report('Google Docs shows the citation.', 'success'); else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
+    form.documentEvent = event => { if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') { report('Google Docs shows the citation.', 'success'); ready(); } else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
     async function submit() {
       if (!chosen.size || insert.disabled) return;
       insert.disabled = true; error.textContent = ''; report('');
@@ -198,7 +254,7 @@
         const result = await send({ keyUi: 'page', op: 'insert', tabId: state.tab.id, url: state.tab.url, args: { citation, settings: K.serviceSettings(state) } });
         if (result.fallback) report(result.notice || 'The editor refused the citation. It is on the clipboard; paste it.', 'attention');
         else if (result.confirming) report(result.notice || 'Sent to Google Docs. Key is checking that the citation appears.', 'pending');
-        else { report(result.notice || 'Citation inserted', 'success'); notice(''); }
+        else { report(result.notice || 'Citation inserted', 'success'); notice(''); ready(); }
       } catch (e) { error.textContent = `${e.message} Your sources are kept; you can also copy the citation.`; }
       finally { if (!disposed) insert.disabled = !chosen.size; }
     }
@@ -214,7 +270,7 @@
     }
     form.addEventListener('submit', event => { event.preventDefault(); void submit(); });
     form.dispose = () => { disposed = true; ++searchRevision; ++formatRevision; clearTimeout(timer); clearTimeout(formatTimer); };
-    drawResults(); drawGroup(); void initialize();
+    drawResults(); drawChips(); drawGroup(); void initialize();
     root.requestAnimationFrame?.(() => { if (!disposed && doc.activeElement === doc.body) query.focus({ preventScroll: true }); });
     return form;
   };

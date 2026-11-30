@@ -690,6 +690,7 @@ page capabilities; plugins request them per site; their site logic runs in Key a
 | `detectIdentifiers` | DOIs, ISBNs, arXiv, PubMed ids | `citation-links.js` |
 | `clip` | save page, selection, PDF, image, video or link | `ExtensionApi.clip` |
 | `fetchPdf` | fetch through the browser session | `bridge.ts` jobs |
+| `readCaptions` | a video's caption or transcript tracks, read in the page's context (Key parses them) | `captions-page.js` |
 | `annotate` | draw Key highlights over the page | `web-highlight-markers.ts` |
 | `editorCitations` | `capture`, `insert`, `scan`, `reveal`, `refresh`, `bibliography` | `panel-protocol.js` (wave/a10-extension) |
 | `badge` | toolbar badge or notice | `chrome.action` badge |

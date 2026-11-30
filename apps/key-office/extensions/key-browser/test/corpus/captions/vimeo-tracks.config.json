@@ -1,0 +1,39 @@
+{
+ "request": {
+  "text_tracks": [
+   {
+    "id": 170,
+    "lang": "de",
+    "url": "https://captions.vimeo.com/captions/170.vtt?fixture",
+    "kind": "subtitles",
+    "label": "Deutsch",
+    "provenance": "user_uploaded"
+   },
+   {
+    "id": 171,
+    "lang": "es",
+    "url": "https://captions.vimeo.com/captions/171.vtt?fixture",
+    "kind": "subtitles",
+    "label": "Español",
+    "provenance": "user_uploaded"
+   },
+   {
+    "id": 140662,
+    "lang": "en",
+    "url": "https://captions.vimeo.com/captions/140662.vtt?fixture",
+    "kind": "subtitles",
+    "label": "English",
+    "provenance": "user_uploaded",
+    "default": true
+   },
+   {
+    "id": 4678937,
+    "lang": "fr",
+    "url": "https://captions.vimeo.com/captions/4678937.vtt?fixture",
+    "kind": "subtitles",
+    "label": "Français",
+    "provenance": "user_uploaded"
+   }
+  ]
+ }
+}
