@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { itemHrefs } from "./public-citations";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
 // describe itself for previews, open in a tab, beside the current pane or in its place,
@@ -97,11 +98,11 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
   const missing = (label: string): ItemInfo => ({ item, title: `This ${label.toLowerCase()} no longer exists`, kindLabel: label, icon: itemIcon(item), exists: false });
   switch (item.kind) {
     case "note": {
-      const note = await invoke<Note | null>("store_note", { id: item.id }, workspaceId);
+      const note = await libraryAction("library.note.get", { workspaceId, id: item.id });
       if (!note) return missing("Note");
       const title = note.title || markdownToPlainText(note.body).split("\n").find(Boolean) || "Untitled note";
       let subtitle: string | undefined;
-      if (note.sourceId) subtitle = `Note on ${(await invoke<Source | null>("store_source", { id: note.sourceId }, workspaceId).catch(() => null))?.title ?? "a source"}`;
+      if (note.sourceId) subtitle = `Note on ${(await libraryAction("library.source.get", { workspaceId, id: note.sourceId }).catch(() => null))?.title ?? "a source"}`;
       return { item, title, kindLabel: "Note", icon: "note", subtitle, body: note.body, note, exists: true };
     }
     case "record": {
@@ -189,7 +190,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "source": {
-      const source = await invoke<Source | null>("store_source", { id: item.id }, workspaceId);
+      const source = await libraryAction("library.source.get", { workspaceId, id: item.id });
       if (!source) return missing("Source");
       const byline = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
       if (item.anchor?.startsWith("highlight:")) {
@@ -267,7 +268,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
 /** Opens a library source whose file is a Word, OpenDocument or RTF document or a PowerPoint
  *  deck in its document tab, at `place`; false when its file is something else (or it has none). */
 async function openSourceDocument(invoke: Invoke, workspaceId: string, id: string, place: { anchor?: string; text?: string }, where: Record<string, unknown>): Promise<boolean> {
-  const source = await invoke<Source | null>("store_source", { id }, workspaceId).catch(() => null);
+  const source = await libraryAction("library.source.get", { workspaceId, id }).catch(() => null);
   const path = source?.filePath;
   if (!path || !isDocumentFile(path)) return false;
   await openDocumentFile(path, workspaceId, place, where);
@@ -361,7 +362,7 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
 /** A collection's bibliography (its sources, sub-collections included as the library shows them). */
 export async function copyCollectionBibliography(invoke: Invoke, workspaceId: string, collectionId: string, name: string) {
   try {
-    const page = await invoke<{ items: { id: string }[] }>("store_sources", { collectionId, limit: 5000, offset: 0, sort: "title" }, workspaceId);
+    const page = await libraryAction("library.source.list", { workspaceId, collectionId, limit: 5000, offset: 0, sort: "title" });
     if (!page.items.length) return toast(`“${name}” has no sources`);
     const bib = await bibliography(invoke, workspaceId, page.items.map((s) => s.id));
     if (!bib) return toast("This style has no reference list");
@@ -440,12 +441,12 @@ export async function sendToNote(invoke: Invoke, workspaceId: string, noteId: st
   const markdown = await itemsMarkdown(invoke, workspaceId, items, mode);
   const live = openNotes.get(noteId);
   if (live) return live(markdown);
-  const note = await invoke<Note | null>("store_note", { id: noteId }, workspaceId);
+  const note = await libraryAction("library.note.get", { workspaceId, id: noteId });
   if (!note) throw Error("This note no longer exists");
   const body = `${note.body.replace(/\s+$/, "")}\n\n${markdown}\n`;
-  await invoke("store_note_save", { id: noteId, title: note.title, body }, workspaceId);
+  await libraryAction("library.note.save", { workspaceId, id: noteId, title: note.title, body });
   window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId }));
-  return () => void invoke("store_note_save", { id: noteId, title: note.title, body: note.body }, workspaceId).then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId })));
+  return () => void libraryAction("library.note.save", { workspaceId, id: noteId, title: note.title, body: note.body }).then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId })));
 }
 
 /** Items in a DOM drag or a key:// address list. */

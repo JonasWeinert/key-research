@@ -1,5 +1,6 @@
 // Cross-references between items (the `store_links` / `store_link_targets` host commands):
 // what the link picker offers, and how a link opens what it points at.
+import { libraryAction } from "./actions-library";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { openItemAt, type Placement } from "./item-actions";
 import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink, type SourceRef } from "./note-editor";
@@ -133,10 +134,10 @@ function createWebSources(invoke: Invoke, workspaceId: string, urls: string[], c
 
 /** The workspace's Inbox collection, where things dropped on the window land; made when first needed. */
 export async function inboxCollection(invoke: Invoke, workspaceId: string): Promise<string> {
-  const collections = await invoke<{ id: string; name: string; parentId: string | null }[]>("store_collections", {}, workspaceId);
+  const collections = await libraryAction("library.collection.list", { workspaceId });
   const inbox = collections.find((c) => !c.parentId && c.name === "Inbox");
   if (inbox) return inbox.id;
-  const created = await invoke<{ id: string }>("store_collection_create", { name: "Inbox", parentId: null }, workspaceId);
+  const created = await libraryAction("library.collection.create", { workspaceId, name: "Inbox", parentId: null });
   libraryChanged();
   return created.id;
 }

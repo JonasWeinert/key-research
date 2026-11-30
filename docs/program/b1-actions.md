@@ -185,7 +185,9 @@ tests and explicit reviewer integration checks for those.
   (12t) and supported desktop control calls (12u). Main provider scheduling and abort
   stay in item 12; stored run primitives do not claim to start/stop main’s driver.
   Completed 12k/m/n/p/q are grouped with their original evidence retained in Progress,
-  keeping 25 checklist entries. Recipe defaults/normalisation stay in key-store.
+  keeping the checklist within 25 entries. Recipe defaults/normalisation stay in key-store.
+  Item 12v isolates supported data calls in shared item helpers; other item kinds and
+  citation/import behavior stay in their later areas. Completed 12r/s/t are grouped.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -277,21 +279,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: reviewer diff after 90f53613 covers all five; 110 light/dark
   images match, zero changed pixels at tolerance 8. All 18 pending control/adapter
   cases passed again. Run 6 retains each migration's detailed evidence and limits.
-- [x] 12r Add typed Rust fill recipe/gallery/import/export/validation/estimate actions.
-  Test: portable library_fill_recipes closed/nested/default/JSON/scope/schema/routes;
-  real-host recipe normalization, import safety and eligible-scope parity.
-  Passed: all portable tests plus the three focused recipe/schema tests and the real
-  host recipe test. Eight actions; nested recipes/rules are closed and defaultable.
-- [x] 12s Add typed Rust fill run lifecycle/answer/review/undo actions.
-  Test: portable library_fill_runs exact JSON/invalid envelopes/routes; real-host
-  ordered rule/AI proposals, evidence, token accounting, review guards and undo parity.
-  Passed: all portable tests (including three run tests) and the real-host run test.
-  Ten actions retain ordered deduplication, false edit values and sample/history rules.
-- [x] 12t Add typed Rust fill cell provenance/refill/candidate actions.
-  Test: portable library_fill_cells closed/default/JSON/routes; real-host stale/edited
-  marks, refill filters, keep/use-answer and journal undo parity.
-  Passed: all portable tests (including three cell/schema tests) and the real-host
-  provenance test. Eight actions disclose synchronisation side effects in their specs.
+- [x] 12r/s/t Add typed Rust fill recipe/estimate, run/review and cell/provenance actions.
+  Completed separately in fb2b477b, 772bed33 and e1723345. Tests: portable
+  library_fill_recipes/runs/cells closed/nested/default/exact-JSON/schema/routes;
+  three real-host recipe normalization/import/scoping, ordered rule/AI evidence/tokens/
+  review guards/undo, and stale/edited/refill/keep/use-answer parity tests. All 43
+  portable tests and 15 host action tests passed. Main's provider driver remains separate.
 - [ ] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
   Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
   cell provenance/refill controls; action/view/specimen regressions, full typecheck,
@@ -300,6 +293,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   after migration with supported legacy calls rejected. All 84 focused regressions,
   command dispatch/registry checks, full typecheck/theme check, Electron bundle and
   static main-view build passed. No CSS, labels or rendered markup changed.
+- [ ] 12v Migrate supported source/note/collection calls in shared item helpers.
+  Test: before/after actions-item-adapters description caching/workspace/missing/highlight
+  behavior, closed-note append/undo and live editor delegation, Inbox lookup/create,
+  collection bibliography ordering/errors; item/detail/view/specimen/command regressions,
+  full typecheck/theme/build and reviewer pixel diff. Other item kinds stay in their areas.
+  AWAITING DIFF: seven real-helper cases passed before and after migration with
+  supported legacy calls rejected. All 98 focused renderer regressions, full workspace
+  typecheck, Electron bundle and static main-view build passed. CSS/markup are unchanged.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
