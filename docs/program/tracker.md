@@ -152,6 +152,8 @@ Layer baseline 487 → 476 (the 11 feeds violations; none added).
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decision (lead, feeds): the Inbox belongs to the library (clips, alerts and feeds all deliver into it). Feeds owns only subscriptions and fetching, and delivers through a library seam; the Inbox sidebar row moves to the library. The renderer's raw `feeds_*` host calls must become typed actions decided by the kernel. The first poll waiting for the scheduler (1–2 minutes) is accepted.
+
 - Decision (lead): the own-data `plugin.data.*` actions stay out of the public API/MCP catalogue; only plugins use them. `hosts` contribution shape goes into key-plugin-api and the manifest schema (with K8's declarative contributions).
 - Recapture the B1/K4 pixel baseline after K10 (themes) and K4b landed; the extension specimen timeout blocks the full `specimen:baselines`.
 
