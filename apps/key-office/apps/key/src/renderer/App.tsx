@@ -723,6 +723,7 @@ export default function App() {
       onFocusGroup={(id) => layoutTask(() => shellLayout.focusGroup(id))}
       lead={L.sidebar !== "right" && collapsed ? sidebarToggle : undefined}
       underLights={leftOf("tabs") < TRAFFIC_LIGHTS_END}
+      side={L.sidebar === "right" ? "right" : "left"}
       style={{ width: sideTabsWidth, ...lightsClear("tabs") } as React.CSSProperties}
     />
   );

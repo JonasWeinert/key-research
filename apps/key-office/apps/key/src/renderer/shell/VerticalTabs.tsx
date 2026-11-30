@@ -24,7 +24,7 @@ function Glyph({ tab }: { tab: TabSummary }) {
 
 interface Drag { pointerId: number; tabId: string; groupId: string; startY: number; moved: boolean; over?: { groupId: string; index: number } }
 
-export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, underLights, style }: {
+export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, underLights, side = "left", style }: {
   groups: SideGroup[];
   narrow: boolean;
   onNarrow(narrow: boolean): void;
@@ -33,6 +33,8 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
   lead?: ReactNode;
   /** Its title band starts under the traffic lights. */
   underLights?: boolean;
+  /** Which side of the content the list is on: its narrow button points the way it grows. */
+  side?: "left" | "right";
   style?: CSSProperties;
 }) {
   const root = useRef<HTMLElement>(null);
@@ -149,7 +151,7 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
         {lead}
         <span className="kx-vtabs-spacer" />
         <button type="button" className="kx-vtabs-button" data-command-id="layout.narrow-tabs" title={narrow ? "Widen the tab list" : "Narrow the tab list"} aria-label={narrow ? "Widen the tab list" : "Narrow the tab list"} aria-pressed={narrow} onClick={() => onNarrow(!narrow)}>
-          <Icon name={narrow ? "chevronRight" : "chevronLeft"} size={13} />
+          <Icon name={(narrow ? side === "left" : side === "right") ? "chevronRight" : "chevronLeft"} size={13} />
         </button>
       </div>
       <div className="kx-vtabs-scroll">

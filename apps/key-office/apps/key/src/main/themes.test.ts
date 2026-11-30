@@ -74,6 +74,25 @@ describe("themes through the kernel", () => {
     }
   });
 
+  it("switches the shell layout live in every window, checked twice", async () => {
+    const { client, service, sent } = setup();
+    try {
+      const list = await service.list();
+      expect(list.layouts?.map((l) => l.id)).toEqual(["classic", "activity-bar", "vertical-tabs", "focus", "compact"]);
+      sent.length = 0;
+      const chosen = await service.choose(themeChoice({ layout: { preset: "vertical-tabs", set: { sidebar: "right" } } }));
+      expect(chosen.layout).toMatchObject({ preset: "vertical-tabs", modified: true, layout: { tabs: "side", sidebar: "right" } });
+      expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ layout: expect.objectContaining({ preset: "vertical-tabs" }) })]);
+      const reset = await service.choose(themeChoice({ layout: { reset: true } }));
+      expect(reset.layout).toMatchObject({ modified: false, layout: { sidebar: "left" } });
+      // Main refuses what is not a layout before the kernel sees it.
+      for (const bad of [{ preset: "../x" }, { set: { sidebar: "top" } }, { set: { padding: 4 } }, { activity: { order: ["nope"] } }, { css: "x" }])
+        expect(() => themeChoice({ layout: bad }), JSON.stringify(bad)).toThrow();
+    } finally {
+      await client.shutdown();
+    }
+  });
+
   it("switches Key's modes and accent live in every window and the add-on", async () => {
     const { client, service, sent } = setup();
     try {

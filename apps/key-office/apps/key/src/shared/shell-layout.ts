@@ -84,7 +84,7 @@ export interface LayoutChoice { preset?: string | null; set?: LayoutPatch; reset
 
 export const KEY_LAYOUT: ActiveLayout = { preset: "classic", name: "Classic", automatic: true, modified: false, overrides: {}, layout: CLASSIC_LAYOUT, activity: {} };
 
-const PRESET_ID = /^([a-z0-9.-]+\/)?[a-z0-9-]{1,32}$/;
+const PRESET_ID = /^([a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\/)?[a-z0-9-]{1,32}$/;
 const ACTIVITY_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+\/[a-z0-9-]{1,32}$/;
 
 /** A patch with only known options and allowed values, or the reason it is not. */

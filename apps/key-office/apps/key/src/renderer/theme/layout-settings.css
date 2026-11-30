@@ -181,8 +181,17 @@
   background: var(--kx-bg-sunken);
   box-shadow: inset 0 0.5px 0 var(--kx-line);
 }
-.kx-layout-segmented {
+.kx-segmented.kx-layout-segmented {
   flex-wrap: nowrap;
+}
+.kx-segmented.kx-layout-segmented button {
+  width: auto;
+  padding: 0 var(--kx-space-3);
+  font: var(--kx-font-size-small) var(--kx-font);
+  white-space: nowrap;
+}
+.kx-segmented.kx-layout-segmented button:disabled {
+  opacity: 0.45;
 }
 .kx-layout-activity {
   display: grid;
