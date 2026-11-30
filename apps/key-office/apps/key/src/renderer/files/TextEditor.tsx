@@ -3,6 +3,7 @@ import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { editorExtensions } from "./editor-config";
+import { applyTextChanges } from "./line-endings";
 import "./files.css";
 
 export default function TextEditor({ name, text, readOnly = false, onChange }: { name: string; text: string; readOnly?: boolean; onChange(text: string): void }) {
@@ -13,10 +14,11 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
   const [wrap, setWrap] = useState(false);
   useEffect(() => {
     if (!mount.current) return;
+    let raw = text;
     const editor = new EditorView({ parent: mount.current, state: EditorState.create({ doc: text, extensions: [
       config.current.of(editorExtensions(name, text, wrap, readOnly)),
       EditorView.contentAttributes.of({ "aria-label": `${name} text editor` }),
-      EditorView.updateListener.of((update) => { if (update.docChanged) change.current(update.state.sliceDoc()); }),
+      EditorView.updateListener.of((update) => { if (update.docChanged) { raw = applyTextChanges(raw, update.changes); change.current(raw); } }),
     ] }) });
     view.current = editor;
     return () => { editor.destroy(); view.current = null; };

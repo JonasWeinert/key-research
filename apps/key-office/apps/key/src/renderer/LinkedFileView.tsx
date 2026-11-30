@@ -3,57 +3,30 @@
 // shows as it is; everything else gets a Quick Look preview and "Open in default app".
 // The file is re-read when the folder watcher reports a change made elsewhere.
 import { isDocumentFile, openDocumentFile } from "./office/open";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
 import LinkedFrom from "./LinkedFrom";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
-import NoteEditor from "./note-editor";
-import { noteSources } from "./note-sources";
+import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
 
-type Text = { text: string; version: number };
 /** Excel, PowerPoint and other office files: Key has no editor for them (documents open in its DOCX editor). */
 const OFFICE_FILE = /\.(xlsx?|xlsm|pptx?|ods|odp|pages|numbers)$/i;
 
 export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke: Invoke; workspaceId: string; fileId: string }) {
   const [file, setFile] = useState<LinkedFile | null>();
-  const [text, setText] = useState<Text>();
-  const [error, setError] = useState("");
-  const [conflict, setConflict] = useState(false);
-  const [saved, setSaved] = useState<"saved" | "saving">("saved");
   const [preview, setPreview] = useState<string | null>(null);
   const [folderName, setFolderName] = useState("");
-  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
-  /** The mtime of the version on screen; saves must match it. */
-  const mtime = useRef(0);
-  const pending = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-
-  const load = async (force = false) => {
+  const [binary, setBinary] = useState(false);
+  const load = async () => {
     const found = await linkedFile(invoke, workspaceId, fileId).catch(() => null);
     setFile(found);
-    if (!found) return;
-    void linkedFolders(invoke, workspaceId).then((all) => setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""), () => {});
-    const shows = fileShowsAs(found);
-    if (shows !== "markdown" && shows !== "text") return;
-    // Our own save, or an edit still being saved: nothing new to show.
-    if (!force && (found.mtime === mtime.current || pending.current > 0)) return;
-    try {
-      const read = await invoke<{ file: LinkedFile; text: string }>("store_linked_read", { id: fileId }, workspaceId);
-      mtime.current = read.file.mtime;
-      setText((t) => ({ text: read.text, version: (t?.version ?? 0) + 1 }));
-      setConflict(false);
-      setError("");
-    } catch (e) {
-      setError(String(e).replace(/^Error: /, ""));
-    }
+    if (found) void linkedFolders(invoke, workspaceId).then((all) => setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""), () => {});
   };
-
   useEffect(() => {
-    mtime.current = 0;
-    setText(undefined);
-    void load(true);
+    setBinary(false);
+    void load();
     void invoke("store_linked_priority", { id: fileId }, workspaceId).catch(() => {});
     return bridge().on("linked-folders-changed", (value) => {
       if ((value as { workspaceId?: string })?.workspaceId === workspaceId) void load();
@@ -64,7 +37,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
     setPreview(null);
     if (!file || file.missing) return;
     const shows = fileShowsAs(file);
-    if (shows === "markdown" || shows === "text") return;
+    if (!binary && (shows === "markdown" || shows === "text" || shows === "other")) return;
     let current = true;
     void bridge()
       .thumbnail(file.absPath, 800)
@@ -73,27 +46,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
     return () => {
       current = false;
     };
-  }, [file?.absPath, file?.mtime, file?.missing]);
-
-  const save = (body: string) => {
-    pending.current++;
-    setSaved("saving");
-    const run = queue.current.then(async () => {
-      try {
-        const written = await invoke<LinkedFile>("store_linked_write", { id: fileId, text: body, expectedMtime: mtime.current || null }, workspaceId);
-        mtime.current = written.mtime;
-        setFile(written);
-        setSaved("saved");
-      } catch (e) {
-        const message = String(e);
-        if (/changed in another app/i.test(message)) setConflict(true);
-        else setError(message.replace(/^Error: /, ""));
-      } finally {
-        pending.current--;
-      }
-    });
-    queue.current = run;
-  };
+  }, [file?.absPath, file?.mtime, file?.missing, binary]);
 
   if (file === null) return <p className="kx-note-page-error">This file is no longer in its linked folder.</p>;
   if (!file) return <div className="kx-note-page" aria-busy="true" />;
@@ -110,11 +63,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
           </span>
           <span className="kx-spacer" />
           <span className="kx-note-saved" aria-live="polite">
-            {shows === "markdown"
-              ? saved === "saving"
-                ? "Saving…"
-                : `Saved to disk · ${formatSize(file.size)}`
-              : [formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
+            {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
           </span>
           <button className="kx-icon-button" title="Open in default app" aria-label="Open in default app" onClick={() => void bridge().openPath(file.absPath)}>
             <Icon name="external" size={14} />
@@ -125,39 +74,8 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}
-        {conflict && (
-          <p className="kx-linked-file-banner" role="alert">
-            This file was changed in another app. Your last edit was not saved.
-            <button className="kx-linked-file-banner-action" onClick={() => void load(true)}>
-              Reload from disk
-            </button>
-          </p>
-        )}
-        {error && <p className="kx-linked-file-banner">{error}</p>}
-        {shows === "markdown" && text && (
-          <NoteEditor
-            key={text.version}
-            value={text.text}
-            onChange={save}
-            readOnly={conflict}
-            searchSources={sources.searchSources}
-            resolveSource={sources.resolveSource}
-            citationFinder={sources.citationFinder}
-            onOpenSource={sources.onOpenSource}
-            searchItems={sources.searchItems}
-            searchItemsMore={sources.searchItemsMore}
-            citeLabel={sources.citeLabel}
-            formatCitations={sources.formatCitations}
-            renderCitations={sources.renderCitations}
-            checkCitations={sources.checkCitations}
-            restoreSource={sources.restoreSource}
-            formatBibliography={sources.formatBibliography}
-            onOpenItem={sources.onOpenItem}
-            className="kx-note-page-editor"
-          />
-        )}
-        {shows === "text" && text && <pre className="kx-linked-file-text">{text.text}</pre>}
-        {shows !== "markdown" && shows !== "text" && (
+        {!binary && !file.missing && ["markdown", "text", "other"].includes(shows) && <ConnectedTextFile key={`${workspaceId}:${fileId}`} invoke={invoke} workspaceId={workspaceId} id={fileId} name={file.name} onBinary={() => setBinary(true)} />}
+        {(binary || !["markdown", "text", "other"].includes(shows)) && (
           <div className="kx-linked-file-preview">
             {preview ? <img src={preview} alt="" draggable={false} /> : <Icon name={shows === "image" ? "image" : "doc"} size={40} />}
             <div className="kx-linked-file-actions">
@@ -173,7 +91,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             </div>
             <p className="kx-linked-file-note">
               {OFFICE_FILE.test(file.name) ? "Key can't edit this yet. It opens in its default app. " : ""}
-              {isDocumentFile(file.name) ? "Documents and presentations open in Key's editors and save back to this file." : "Files in linked folders stay where they are. Only Markdown can be edited here."}
+              {isDocumentFile(file.name) ? "Documents and presentations open in Key's editors and save back to this file." : "Files in linked folders stay where they are. Text files can be edited in Key."}
             </p>
           </div>
         )}

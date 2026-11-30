@@ -1,3 +1,4 @@
+import { applyTextChanges } from "./line-endings";
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { syntaxTree, foldable, indentUnit } from "@codemirror/language";
@@ -18,8 +19,15 @@ describe("connected file editor", () => {
     const text = "first\r\nsecond\r\n";
     const state = EditorState.create({ doc: text, extensions: editorExtensions("log", text, false, true) });
     expect(state.doc.toString()).toBe("first\nsecond\n");
-    expect(state.sliceDoc()).toBe(text);
+    expect(state.sliceDoc()).toBe("first\nsecond\n");
     expect(state.facet(EditorState.readOnly)).toBe(true);
     expect(lineSeparatorFor(text)).toBe("\r\n");
   });
+});
+
+it("preserves mixed line endings through multiple edits and inserted lines", () => {
+  const raw = "one\r\ntwo\nthree\rfour";
+  const state = EditorState.create({ doc: raw });
+  const update = state.update({ changes: [{ from: 0, to: 3, insert: "ONE" }, { from: 14, insert: "new\n" }] });
+  expect(applyTextChanges(raw, update.changes)).toBe("ONE\r\ntwo\nthree\rnew\r\nfour");
 });

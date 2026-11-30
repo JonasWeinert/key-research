@@ -44,7 +44,7 @@ export function editorExtensions(name: string, text: string, wrap: boolean, read
     highlightActiveLine(), highlightActiveLineGutter(), foldGutter(), bracketMatching(), closeBrackets(), indentOnInput(),
     highlightSelectionMatches(), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap, indentWithTab]),
     languageFor(name), syntaxHighlighting(colors), indentUnit.of(indentationFor(name)),
-    EditorState.lineSeparator.of(lineSeparatorFor(text)), theme, ...(wrap ? [EditorView.lineWrapping] : []),
+    theme, ...(wrap ? [EditorView.lineWrapping] : []),
     EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly),
   ];
 }
