@@ -468,6 +468,42 @@
         "workspace"
       ],
       "target": "main"
+    },
+    {
+      "name": "workspace.fill.active",
+      "title": "Get active fill runs",
+      "description": "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
     }
   ]
 }

@@ -12,6 +12,7 @@ input!(Start, start, "fill_start", {
 input!(Pause, pause, "fill_pause", { run_id: String, });
 input!(Resume, resume, "fill_resume", { run_id: String, });
 input!(Cancel, cancel, "fill_cancel", { run_id: String, });
+input!(Active, active, "fill_active", {});
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let mut params = scope_schema();
@@ -68,5 +69,18 @@ pub(crate) fn definitions() -> Vec<Definition> {
         def.spec.target = Target::Main;
         definitions.push(def);
     }
+    let mut active = definition(
+        "workspace.fill.active",
+        "Get active fill runs",
+        "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
+        true,
+        json!({}),
+        &[],
+        json!({"type":"array","items":{"type":"object"}}),
+        "fill_active",
+        active,
+    );
+    active.spec.target = Target::Main;
+    definitions.push(active);
     definitions
 }

@@ -425,9 +425,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   isolation, duplicate resume, failures and progress parity; full typecheck.
   Passed: six portable main contract tests, 31 focused main Vitest cases and full
   workspace typecheck. Existing abort-before-write failure behavior is retained.
-- [ ] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
+- [x] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
   Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
   resumption, configured-provider failures and automatic candidates; full typecheck.
+  Passed: seven portable main contract tests, five host main-action tests, 34 focused
+  main Vitest cases and full workspace typecheck. All provider requests use injected
+  responses; tests open no socket and disable automatic timers.
 - [ ] 12al Migrate fill start/control/status calls to typed main actions.
   Test: before/after real fill sheet/cell/status interactions and error recovery,
   event/unmount filtering, focused specimens, typecheck/theme/build and reviewer diff.

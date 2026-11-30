@@ -10,14 +10,14 @@ import type { Registry } from "./workspaces";
 import type { ActionCatalogue } from "../shared/actions";
 
 const catalogue = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
-const commands: Record<string, string> = { "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel" };
+const commands: Record<string, string> = { "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel", "workspace.fill.active": "fill_active" };
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
 async function fixture(configured = true) {
   const root = await mkdtemp(join(tmpdir(), "key-fill-actions-")), settingsPath = join(root, "ai.json");
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   if (configured) await writeFile(settingsPath, JSON.stringify({ version: 2, provider: "custom", providers: { custom: { baseUrl: "https://fixture.invalid/v1", model: "fixture-model" } } }));
-  const runs = new Map<string, any>(), claimed = new Set<string>();
+  const runs = new Map<string, any>(), claimed = new Set<string>(), candidates = new Map<string, any[]>();
   const key = (ws: string, id: string) => `${ws}:${id}`;
   const calls: { command: string; args: any; workspaceId: string }[] = [], events: { event: string; value: any }[] = [];
   const invoke = vi.fn(async (command: string, args: any, workspaceId: string): Promise<any> => {
@@ -27,6 +27,7 @@ async function fixture(configured = true) {
       const { workspaceId: ws, ...fields } = args.params;
       return { ok: true, result: { workspaceId: ws, command: commands[args.action], args: fields } };
     }
+    if (command === "store_fill_auto_candidates") return structuredClone(candidates.get(workspaceId) ?? []);
     if (command === "store_fill_run_create") {
       const run = { id: "run", status: "running", recipe: args.recipe, provider: args.provider, model: args.model, sample: args.sample, auto: args.auto, again: args.again, total: 1, done: 0, tokensIn: 0, tokensOut: 0 };
       runs.set(key(workspaceId, run.id), run); return structuredClone(run);
@@ -52,9 +53,59 @@ async function fixture(configured = true) {
   const office = { list: vi.fn(async () => { throw Error("Office unavailable"); }), run: vi.fn() }, desktop = vi.fn();
   const service = new ActionCatalogueService({ desktop, office, main });
   const finished = () => vi.waitFor(() => { expect(events.at(-1)?.value.run?.status).toBe("done"); expect(events.filter(e => e.value.run?.status === "done").length).toBeGreaterThanOrEqual(2); });
-  return { ai, main, service, runs, calls, events, fetch, invoke, finished, office, desktop, refreshWorkspaces, launcherChanged };
+  return { ai, main, service, runs, candidates, calls, events, fetch, invoke, finished, office, desktop, refreshWorkspaces, launcherChanged };
 }
 describe("main fill driver catalogue", () => {
+  it("retains one-time restart resumption, running-status filtering and workspace ownership", async () => {
+    const legacy = await fixture(), typed = await fixture();
+    for (const f of [legacy, typed]) {
+      for (const status of ["running", "paused", "done", "cancelled"]) f.runs.set(`two:${status}`, { id: status, status, recipe: { method: "ai" } });
+      f.runs.set("one:foreign", { id: "foreign", status: "running", recipe: { method: "ai" } });
+      f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => options.signal!.addEventListener("abort", () => reject(Error("Stopped")), { once: true })));
+    }
+    expect(await typed.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
+    for (const f of [legacy, typed]) await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
+    expect(await typed.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
+    expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
+    expect(typed.calls.filter(c => c.command === "store_fill_runs")).toEqual([{ command: "store_fill_runs", args: { limit: 20 }, workspaceId: "two" }]);
+    expect(typed.calls.filter(c => c.command === "store_fill_run_next").map(c => c.args.runId)).toEqual(["running"]);
+    for (const f of [legacy, typed]) {
+      f.runs.set("two:late", { id: "late", status: "running", recipe: { method: "rule" } });
+      await f.ai.handle("fill_active", {}, "two");
+      expect(f.calls.some(c => c.args.runId === "late")).toBe(false);
+      await f.ai.handle("fill_cancel", { runId: "running" }, "two");
+      await vi.waitFor(() => expect(f.events.filter(e => e.value.run?.status === "cancelled")).toHaveLength(2));
+    }
+    expect(typed.runs.get("one:foreign").status).toBe("running");
+  });
+  it("retains swallowed restart-list failure and does not retry once that workspace is watched", async () => {
+    const f = await fixture(false), original = f.invoke.getMockImplementation()!;
+    f.invoke.mockImplementation(async (command, args, ws) => { if (command === "store_fill_runs") throw Error("Listing unavailable"); return original(command, args, ws); });
+    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    f.invoke.mockClear();
+    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    expect(f.invoke.mock.calls.map(c => c[0])).toEqual(["actions_main_prepare"]);
+    expect(f.fetch).not.toHaveBeenCalled(); expect(f.events).toEqual([]);
+  });
+  it("retains restart errors without a provider and watches automatic candidates only for explicit workspaces", async () => {
+    const f = await fixture(false);
+    f.runs.set("two:restart", { id: "restart", status: "running", recipe: { method: "ai" } });
+    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    await f.finished();
+    expect(f.calls.find(c => c.command === "store_fill_run_answer")?.args).toMatchObject({ runId: "restart", sourceId: "source", error: expect.stringContaining("Choose an AI provider") });
+    f.calls.length = 0; f.events.length = 0;
+    f.candidates.set("two", [
+      { recipe: { id: "rule", method: "rule", property: "Flag" }, ids: ["source"], again: true },
+      { recipe: { id: "ai", method: "ai", property: "Remote" }, ids: ["source"] },
+      { recipe: { id: "limited", property: "Limited" }, ids: [], capped: true, waiting: 4, dailyTokens: 10 },
+    ]);
+    f.candidates.set("one", [{ recipe: { method: "rule" }, ids: ["foreign"] }]);
+    await f.ai.autoFill(); await f.finished();
+    expect(f.calls.find(c => c.command === "store_fill_auto_candidates")).toEqual({ command: "store_fill_auto_candidates", args: { limit: 50, settleMs: Number(process.env.KEY_FILL_SETTLE_MS ?? 20000) }, workspaceId: "two" });
+    expect(f.calls.filter(c => c.command === "store_fill_run_create")).toEqual([{ command: "store_fill_run_create", workspaceId: "two", args: { recipe: { id: "rule", method: "rule", property: "Flag" }, ids: ["source"], collectionId: null, all: false, sample: false, auto: true, again: true, provider: "rule", model: null } }]);
+    expect(f.events[0]).toEqual({ event: "fill-progress", value: { workspaceId: "two", auto: { capped: [{ recipeId: "limited", property: "Limited", waiting: 4, dailyTokens: 10 }] } } });
+    expect(f.calls.every(c => c.workspaceId === "two")).toBe(true); expect(f.fetch).not.toHaveBeenCalled();
+  });
   it("aborts provider work before pause/cancel persistence and preserves the legacy traces", async () => {
     for (const operation of ["pause", "cancel"]) {
       const legacy = await fixture(), typed = await fixture();

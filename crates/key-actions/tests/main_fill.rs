@@ -2,6 +2,42 @@ use key_actions::{ErrorCode, Target, main_catalogue, prepare, prepare_main};
 use serde_json::json;
 
 #[test]
+fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
+    let call = prepare_main("workspace.fill.active", json!({"workspaceId":"two"})).unwrap();
+    assert_eq!(call.workspace_id, "two");
+    assert_eq!(call.command, "fill_active");
+    assert_eq!(call.args, json!({}));
+    for params in [
+        json!({}),
+        json!({"workspaceId":"all"}),
+        json!({"workspaceId":"two","runId":"run"}),
+        json!({"workspaceId":"two","resume":false}),
+    ] {
+        assert_eq!(
+            prepare_main("workspace.fill.active", params)
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidParams
+        );
+    }
+    let spec = main_catalogue()
+        .actions
+        .into_iter()
+        .find(|s| s.name == "workspace.fill.active")
+        .unwrap();
+    assert!(spec.mutates);
+    assert_eq!(spec.target, Target::Main);
+    assert_eq!(spec.params["required"], json!(["workspaceId"]));
+    assert_eq!(spec.result["type"], "array");
+    assert_eq!(
+        prepare("workspace.fill.active", json!({"workspaceId":"two"}))
+            .unwrap_err()
+            .code,
+        ErrorCode::UnknownAction
+    );
+}
+
+#[test]
 fn main_fill_controls_require_explicit_run_and_never_become_desktop_primitives() {
     for (name, command) in [
         ("workspace.fill.pause", "fill_pause"),

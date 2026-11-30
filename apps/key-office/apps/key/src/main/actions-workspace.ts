@@ -12,6 +12,7 @@ interface Dependencies {
 const commands: Record<string, string> = {
   "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance",
   "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel",
+  "workspace.fill.active": "fill_active",
 };
 export function isWorkspaceAction(name: string): boolean {
   return Object.hasOwn(commands, name);

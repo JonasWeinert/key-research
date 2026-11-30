@@ -38,6 +38,7 @@ fn actions_main_fill_intents_are_pure_and_cannot_bypass_the_provider_driver() {
             "fill_start",
             json!({"recipe":{"method":"rule"},"ids":["b","a"],"sample":false}),
         ),
+        ("workspace.fill.active", "fill_active", json!({})),
         ("workspace.fill.pause", "fill_pause", json!({"runId":"run"})),
         (
             "workspace.fill.resume",

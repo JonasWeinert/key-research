@@ -14,6 +14,7 @@ export interface WorkspaceActionParams {
   "workspace.fill.pause": { workspaceId: string; runId: string };
   "workspace.fill.resume": { workspaceId: string; runId: string };
   "workspace.fill.cancel": { workspaceId: string; runId: string };
+  "workspace.fill.active": { workspaceId: string };
 }
 export interface WorkspaceActionResults {
   "workspace.info": ActionWorkspaceInfo | null;
@@ -23,4 +24,5 @@ export interface WorkspaceActionResults {
   "workspace.fill.pause": import("../renderer/FillSheet").RunSummary;
   "workspace.fill.resume": import("../renderer/FillSheet").RunSummary;
   "workspace.fill.cancel": import("../renderer/FillSheet").RunSummary;
+  "workspace.fill.active": import("../renderer/FillSheet").RunSummary[];
 }
