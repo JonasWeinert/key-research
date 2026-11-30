@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 vi.mock("./DatabaseView", () => ({ DatabaseView: () => null, DatabaseColumnMenu: () => null, DatabaseSortMenu: () => null, DatabaseGroupMenu: () => null, ContextMenu: ({ children, onClose }: { children: (close: () => void) => React.ReactNode; onClose: () => void }) => children(onClose) }));
 vi.mock("./DatabaseBoundSheet", () => ({ DatabaseBoundSheet: ({ onSave }: { onSave: (subjects: DatabaseRef[]) => Promise<void> }) => <button onClick={() => void onSave([{ kind: "source", id: "s" }])}>Choose source</button> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,7 +23,7 @@ it("adds a selected library item as a bound row", async () => {
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", properties: { table: true }, revision: 1 }} invoke={invoke} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", properties: { table: true }, revision: 1 }} invoke={withDatabaseActions(invoke)} workspaceId="w" on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const click = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === text)!.click();
   await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="Database options"]')!.click(); });
   await act(async () => { click("Add from library…"); });

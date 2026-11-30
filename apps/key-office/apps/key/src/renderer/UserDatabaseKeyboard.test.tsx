@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({
   getVirtualItems: () => [{ index: 0, key: 0, start: 0 }, { index: 1, key: 1, start: 34 }],
@@ -33,7 +34,7 @@ it("moves focus between cells and applies typed edits", async () => {
   const on = () => () => {};
   current = invoke;
   await act(async () => {
-    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   const first = host.querySelector<HTMLButtonElement>('[data-db-row="0"][data-db-column="0"]')!;
@@ -74,7 +75,7 @@ it("selects several rows, deletes them together, and invokes library undo", asyn
   const on = () => () => {};
   current = invoke;
   await act(async () => {
-    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   const cell = (index: number) => host.querySelector<HTMLButtonElement>(`[data-db-row="${index}"][data-db-column="0"]`)!;
@@ -104,7 +105,7 @@ it("adds rows at the end and below a selection and drags before a row", async ()
   const on = () => () => {};
   current = invoke;
   await act(async () => {
-    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent?.trim() === text)!;
@@ -142,7 +143,7 @@ it("persists column visibility through the active view", async () => {
   const on = () => () => {};
   current = invoke;
   await act(async () => {
-    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />);
+    root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')!.click(); });
@@ -168,7 +169,7 @@ it("selects host-evaluated ranges and all view rows beyond the loaded window", a
     if (command === "store_database_apply") return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T;
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const cell = (index: number) => host.querySelector<HTMLElement>(`[data-db-row="${index}"][data-db-column="0"]`)!;
   await act(async () => { cell(0).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); cell(1).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, shiftKey: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(calls.find(call => call.command === "store_database_row_ids")?.args).toMatchObject({ offset: 0, limit: 2 });
@@ -193,7 +194,7 @@ it.each(["button", "shortcut", "filtered"])("adds a row by %s and starts editing
     if (command === "store_database_row_position") return ((args?.view as { filter?: unknown })?.filter ? null : rows.findIndex(row => row.id === args?.rowId)) as T;
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => {
     if (method === "button") host.querySelector<HTMLInputElement>('input[aria-label="New row title"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     else if (method === "filtered") [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "New")!.click();
@@ -222,7 +223,7 @@ it("routes Edit menu history to the journal while preserving text-field undo", a
   };
   const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => { if (listeners.get(event) === callback) listeners.delete(event); }; };
   current = invoke;
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const cell = host.querySelector<HTMLButtonElement>('[data-db-row="0"][data-db-column="0"]')!;
   await act(async () => { cell.focus(); listeners.get("database-history")!(true); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(calls.filter(command => command === "store_undo")).toHaveLength(1);
@@ -248,7 +249,7 @@ it("duplicates a row from its context menu with its cells and body", async () =>
     if (command === "store_database_apply") return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T;
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => { host.querySelector('[data-db-row="0"]')!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
   await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent === "Duplicate")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(calls.find(call => call.command === "store_database_apply")?.args?.ops).toEqual([{ type: "addRow", rowId: expect.stringMatching(/^r_/), rank: "B", cells: { title: "Original" }, body: "Notes" }]);

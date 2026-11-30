@@ -14,7 +14,7 @@ export function DatabaseCalendarView({ client, invoke, workspaceId, spec, dateCo
   client: DatabaseClient; invoke: Invoke; workspaceId: string; spec: DatabaseViewSpec; dateColumn: string; mode: "month" | "week"; focused: boolean;
   on: (event: string, callback: (value: unknown) => void) => () => void; onMode: (mode: "month" | "week") => void; onConfigure: () => void; onCreateDate: () => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
-  const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
   const [anchor, setAnchor] = useState(today);
   const [generation, setGeneration] = useState(0);
   const [dated, setDated] = useState<{ rows: DatabaseWindowRow[]; total: number; refs: ResolvedDatabaseRef[] }>({ rows: [], total: 0, refs: [] });

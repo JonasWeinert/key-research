@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Invoke } from "./library-api";
 import UserDatabasePage from "./UserDatabasePage";
+import { withDatabaseActions } from "./database-action-host";
 
 const scroll = vi.hoisted(() => vi.fn());
 vi.mock("./DatabaseView", async () => {
@@ -34,7 +35,7 @@ it("reveals a filtered-out row in a temporary all-rows view and supports repeate
   };
   const on = () => () => {};
   const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
-  const render = (token: string) => <UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible reveal={{ rowId: "target", token }} />;
+  const render = (token: string) => <UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible reveal={{ rowId: "target", token }} />;
   await act(async () => { root.render(render("first")); await new Promise(resolve => setTimeout(resolve, 30)); });
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
   expect((positions[0].view as { filter?: unknown }).filter).toBeTruthy();

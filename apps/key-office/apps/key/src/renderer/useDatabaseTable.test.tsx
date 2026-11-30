@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { useDatabaseTable } from "./useDatabaseTable";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("loads the saved view, selects host rows across windows, and saves view changes", async () => {
@@ -22,7 +23,7 @@ it("loads the saved view, selects host rows across windows, and saves view chang
   const on = () => () => {};
   const reportError = vi.fn();
   function Harness() {
-    const table = useDatabaseTable({ databaseId: "db", workspaceId: "w", invoke, on, focused: true, reportError });
+    const table = useDatabaseTable({ databaseId: "db", workspaceId: "w", invoke: withDatabaseActions(invoke), on, focused: true, reportError });
     return <><div>{table.savedView?.name as string}:{[...table.selected.keys()].join(",")}</div><button onClick={() => table.selectRange(199, 201)}>Select</button><button onClick={() => table.updateView({ group: "title" })}>Group</button></>;
   }
   const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);

@@ -20,7 +20,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   client: DatabaseClient; rowId: string; index: number; total: number; spec: DatabaseViewSpec; invoke: Invoke; workspaceId: string; onClose: () => void; onNavigate: (direction: -1 | 1) => Promise<void>;
   on?: (event: string, callback: (value: unknown) => void) => () => void;
 }) {
-  const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   const [row, setRow] = useState<DatabasePageRow | null>();
   const [refs, setRefs] = useState<ResolvedDatabaseRef[]>([]);

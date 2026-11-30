@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: () => null }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,7 +14,7 @@ afterEach(async () => { await act(async () => root.render(null)); });
 it("builds a typed filter tree using host-reported operators", async () => {
   const save = vi.fn();
   const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[{ id: "n", name: "Number", type: "number", config: {} }]} operators={{ number: ["is", "greater", "empty"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[{ id: "n", name: "Number", type: "number", config: {} }]} operators={{ number: ["is", "greater", "empty"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={() => {}} />));
   const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(element => element.textContent === text)!;
   await act(async () => { button("Add condition").click(); });
   const operator = host.querySelector<HTMLSelectElement>('select[aria-label="Filter operator"]')!;
@@ -27,7 +28,7 @@ it("builds a typed filter tree using host-reported operators", async () => {
 it("renders its filter builder as a dialog that can be dismissed", async () => {
   const close = vi.fn();
   const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[]} operators={{}} invoke={invoke} workspaceId="w" onSave={() => {}} onClose={close} />));
+  await act(async () => root.render(<DatabaseFilterSheet initial={null} columns={[]} operators={{}} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={() => {}} onClose={close} />));
   expect(host.querySelector('[role="dialog"][aria-label="Filter database"]')).not.toBeNull();
   await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Cancel")!.click(); });
   expect(close).toHaveBeenCalledOnce();
@@ -36,7 +37,7 @@ it("renders its filter builder as a dialog that can be dismissed", async () => {
 it("uses a date picker and preserves a date-time offset in the typed condition", async () => {
   const save = vi.fn();
   const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-02-01T14:30:00+02:00" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-02-01T14:30:00+02:00" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={() => {}} />));
   const picker = host.querySelector<HTMLInputElement>('input[aria-label="Filter date picker"]')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(picker, "2024-02-10"); picker.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Apply")!.click(); });
@@ -46,7 +47,7 @@ it("uses a date picker and preserves a date-time offset in the typed condition",
 it("saves relative ranges in the host's format", async () => {
   const save = vi.fn();
   const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-01-01" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is", "relative"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-01-01" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is", "relative"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={() => {}} />));
   const select = async (label: string, value: string) => { const input = host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!; await act(async () => { input.value = value; input.dispatchEvent(new Event("change", { bubbles: true })); }); };
   await select("Filter operator", "relative");
   expect(host.querySelector<HTMLSelectElement>('select[aria-label="Relative date range"]')!.value).toBe("today");
@@ -63,7 +64,7 @@ it("saves relative ranges in the host's format", async () => {
 it("saves between bounds as an object and uses a single bound for on-or-after", async () => {
   const save = vi.fn();
   const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-01-01" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is", "between", "onOrAfter"] }} invoke={invoke} workspaceId="w" onSave={save} onClose={() => {}} />));
+  await act(async () => root.render(<DatabaseFilterSheet initial={{ kind: "condition", column: "d", op: "is", value: "2024-01-01" }} columns={[{ id: "d", name: "Date", type: "date", config: {} }]} operators={{ date: ["is", "between", "onOrAfter"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={() => {}} />));
   const operator = host.querySelector<HTMLSelectElement>('select[aria-label="Filter operator"]')!;
   await act(async () => { operator.value = "between"; operator.dispatchEvent(new Event("change", { bubbles: true })); });
   const enter = async (label: string, value: string) => { const input = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!; await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }); };

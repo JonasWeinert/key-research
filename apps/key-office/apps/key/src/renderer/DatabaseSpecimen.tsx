@@ -4,6 +4,7 @@ import { Input } from "@key/design-system";
 import { ItemPage } from "./ItemPage";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
+import { databaseActionRunner } from "./database-action-host";
 import "./chrome-tokens.css";
 import "@key/design-system/styles.css";
 import "./design-shell.css";
@@ -23,7 +24,8 @@ const record = {
   revision: 1,
   properties: { table: true },
 };
-(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {} };
+// The in-memory host serves the typed database actions the page calls.
+(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {}, action: databaseActionRunner(invoke) };
 function Specimen() {
   const [title, setTitle] = useState(record.title);
   const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";

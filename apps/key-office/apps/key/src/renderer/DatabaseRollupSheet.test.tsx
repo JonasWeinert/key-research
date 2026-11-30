@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { DatabaseRollupSheet } from "./DatabaseRollupSheet";
 import type { DatabaseSchema } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("loads related fields and saves the selected contract configuration", async () => {
@@ -19,7 +20,7 @@ it("loads related fields and saves the selected contract configuration", async (
     return { fields: args?.relation === "rel" ? [{ id: "cost", name: "Cost", type: "number", of: "database" }] : args?.relation === "any" ? [{ id: "year", name: "Year", type: "number", of: "source" }] : [{ id: "title", name: "Title", type: "title", of: "database" }] } as T;
   };
   const onSave = vi.fn(); const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
-  await act(async () => { root.render(<DatabaseRollupSheet column={{ id: "roll", name: "Rollup", type: "rollup", config: {} }} schema={schema} databaseId="db" invoke={invoke} workspaceId="w" onSave={onSave} onClose={vi.fn()} />); });
+  await act(async () => { root.render(<DatabaseRollupSheet column={{ id: "roll", name: "Rollup", type: "rollup", config: {} }} schema={schema} databaseId="db" invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={onSave} onClose={vi.fn()} />); });
   const change = async (label: string, value: string) => { const select = host.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!; await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
   await change("Relation", "any");
   expect(host.querySelector<HTMLSelectElement>('select[aria-label="Field"]')?.textContent).toContain("Year");

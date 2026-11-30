@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("./item-actions", async (load) => ({ ...(await load<typeof import("./item-actions")>()), toast: notice }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }, { index: 1, key: 1, start: 34 }, { index: 2, key: 2, start: 68 }], getTotalSize: () => 102, scrollToIndex: () => {}, measure: () => {} }) }));
@@ -30,7 +31,7 @@ it("shows a deletion and a second addition immediately, then rolls back the fail
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   const first = host.querySelector<HTMLElement>('[data-db-row="0"]')!;
   await act(async () => { first.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
   await act(async () => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
@@ -58,7 +59,7 @@ it("requires a fresh selection after an external reorder instead of deleting the
     throw Error(command);
   };
   const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => listeners.delete(event); };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => { host.querySelector('[data-db-row="0"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
   rows = [rows[1], rows[0]];
   await act(async () => { listeners.get("library-changed")!(undefined); await new Promise(resolve => setTimeout(resolve, 0)); });

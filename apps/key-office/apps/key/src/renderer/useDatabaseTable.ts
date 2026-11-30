@@ -35,7 +35,7 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
   const view = useRef<DatabaseViewHandle>(null);
   useEffect(() => {
     let active = true;
-    const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, databaseId, on);
+    const next = new DatabaseClient(databaseCommands(workspaceId), workspaceId, databaseId, on);
     next.setSuspended(!visible);
     setClient(next);
     const off = next.subscribe(() => redraw((n) => n + 1));
@@ -78,7 +78,7 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
     if (!client?.schema) return;
     let active = true;
     const types = [...new Set(client.schema.columns.map((column) => column.type))];
-    void databaseCommands(invoke, workspaceId).operators(types).then((value) => {
+    void databaseCommands(workspaceId).operators(types).then((value) => {
       if (active) setOperators(value);
     }).catch(() => {
       if (active) reportError();
@@ -91,7 +91,7 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
     if (client?.error != null) toast("Could not load the database. Try again.");
   }, [client?.error]);
   const total = client?.rowCount;
-  const commands = databaseCommands(invoke, workspaceId);
+  const commands = databaseCommands(workspaceId);
   const viewState = columnViewState(savedView);
   const spec = revealAll ? {} : viewSpec(savedView, search);
   const specKey = JSON.stringify(spec);

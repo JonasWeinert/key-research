@@ -1,8 +1,9 @@
 import { expect, it, vi } from "vitest";
 import fixture from "./fixtures/database-host.json";
-import { databaseCommands } from "./database-client";
+import { databaseCommands, type DatabaseActionRun } from "./database-client";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
+import { databaseActionRunner } from "./database-action-host";
 
 it("reads the real host results through the database command surface", async () => {
   const invoke: Invoke = async <T>(command: string, args?: Record<string, unknown>) => {
@@ -16,7 +17,7 @@ it("reads the real host results through the database command surface", async () 
     }
     throw new Error(`Unexpected command: ${command}`);
   };
-  const commands = databaseCommands(invoke, "workspace");
+  const commands = databaseCommands("workspace", databaseActionRunner(invoke) as DatabaseActionRun);
   const open = await commands.open("fixture-db");
   expect(open.schema.columns.find(column => column.id === "ambiguous")).not.toHaveProperty("resultType");
   const table = await commands.window("fixture-db", { group: "status" }, 0, 20);
@@ -40,7 +41,7 @@ it("uses host-shaped values and inclusive local relative ranges in the specimen"
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
-    const commands = databaseCommands(createDatabaseSpecimen(), "workspace");
+    const commands = databaseCommands("workspace", databaseActionRunner(createDatabaseSpecimen()) as DatabaseActionRun);
     const open = await commands.open("specimen");
     expect(open.schema.columns.find(column => column.id === "ambiguous")).not.toHaveProperty("resultType");
     expect((await commands.rollupFields("specimen", "relation")).fields).toContainEqual(expect.objectContaining({ id: "$property:Score" }));
@@ -56,7 +57,7 @@ it("uses host-shaped values and inclusive local relative ranges in the specimen"
 });
 
 it("reproduces the host fixtures when the specimen starts with the same data", async () => {
-  const commands = databaseCommands(createDatabaseSpecimen(true), "workspace");
+  const commands = databaseCommands("workspace", databaseActionRunner(createDatabaseSpecimen(true)) as DatabaseActionRun);
   expect(await commands.open("fixture-db")).toEqual(fixture.open);
   const canonical = <T extends { resolvedRefs: unknown[] }>(window: T) => ({ ...window, resolvedRefs: [...window.resolvedRefs].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) });
   const check = async (view: Parameters<typeof commands.window>[1], expected: typeof fixture.table, group?: string) => {
@@ -89,7 +90,7 @@ it("bounds host relation previews and omits hidden refs", () => {
 
 it("reads a cell page with labels through the host command surface", async () => {
   const invoke = vi.fn(async () => fixture.cellRefs) as Invoke;
-  const page = await databaseCommands(invoke, "workspace").cellRefs("fixture-db", "parent", "relation", 8, 3);
+  const page = await databaseCommands("workspace", databaseActionRunner(invoke) as DatabaseActionRun).cellRefs("fixture-db", "parent", "relation", 8, 3);
   expect(page.total).toBe(12);
   expect(page.refs.map(ref => ref.id)).toEqual(["ref-8", "ref-9", "ref-10"]);
   expect(page.resolvedRefs.map(ref => ref.id).sort()).toEqual(page.refs.map(ref => ref.id).sort());

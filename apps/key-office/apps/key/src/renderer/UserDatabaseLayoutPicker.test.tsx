@@ -6,6 +6,7 @@ import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseColumn } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
@@ -33,7 +34,7 @@ it("creates a required date column and saves it on the calendar view", async () 
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
   expect(host.textContent).toContain("Choose date column");
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Create date column")!.click(); await flush(); });
   expect(apply).toHaveBeenCalledWith([expect.objectContaining({ type: "addColumn", column: expect.objectContaining({ type: "date" }) }), expect.objectContaining({ type: "updateView", view: expect.objectContaining({ name: "Schedule", layout: "calendar", options: { calendar: { dateColumn: columns[1].id, mode: "month" } } }) })]);
@@ -60,7 +61,7 @@ it.each([
     if (command === "store_database_apply") { ops(args!.ops); return { revision: ++revision, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await flush(); });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Add view"]')!.click(); });
   const input = host.querySelector<HTMLInputElement>('input[aria-label="View name"]')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Roadmap"); input.dispatchEvent(new Event("input", { bubbles: true })); [...host.querySelectorAll<HTMLButtonElement>("fieldset button")].find(button => button.textContent === label)!.click(); });

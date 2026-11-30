@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -14,7 +15,7 @@ it("requests the visible time range and saves bar and zoom edits", async () => {
   const specimen = createDatabaseSpecimen(); const calls: { command: string; args: Record<string, unknown> }[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => { calls.push({ command, args: args ?? {} }); return specimen<T>(command, args, workspaceId); };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Timeline")!.click(); await flush(); });
   await act(async () => { await flush(); });
   expect(host.querySelector('[aria-label="Timeline"]')).not.toBeNull();
@@ -46,7 +47,7 @@ it("replaces timeline pages with bounded host windows", async () => {
     throw Error(command);
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
   await act(async () => { await flush(); });
   expect(host.textContent).toContain("Rows 1–200 of 201");
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Next")!.click(); await flush(); });

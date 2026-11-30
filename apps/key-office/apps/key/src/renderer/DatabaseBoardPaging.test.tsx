@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import { DatabaseBoard } from "./DatabaseBoard";
 import type { DatabaseClient, DatabaseWindowRow } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-action-host";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 80 })), getTotalSize: () => count * 80, measureElement: () => {} }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("preserves refs beyond the preview when moving a relation board card", async () => {
@@ -22,7 +23,7 @@ it("preserves refs beyond the preview when moving a relation board card", async 
   const client = { databaseId: "db", revision: 1, apply, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "links", name: "Links", type: "relation", config: {} }] } } as unknown as DatabaseClient;
   const error = vi.fn();
   try {
-    await act(async () => root.render(<DatabaseBoard client={client} invoke={invoke} workspaceId="w" spec={{}} options={{ groupColumn: "links", hiddenGroups: [], collapsedGroups: [], properties: [] }} nested={false} focused on={() => () => {}} onOptions={() => {}} onConfigure={() => {}} onOpen={() => {}} onError={error} />));
+    await act(async () => root.render(<DatabaseBoard client={client} invoke={withDatabaseActions(invoke)} workspaceId="w" spec={{}} options={{ groupColumn: "links", hiddenGroups: [], collapsedGroups: [], properties: [] }} nested={false} focused on={() => () => {}} onOptions={() => {}} onConfigure={() => {}} onOpen={() => {}} onError={error} />));
     const card = host.querySelector(".key-db-board-card")!;
     const target = [...host.querySelectorAll(".key-db-board-column")].find(column => column.textContent?.includes("ref-11"))!;
     const drag = (type: string) => { const event = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(event, "dataTransfer", { value: { setData() {}, effectAllowed: "" } }); return event; };

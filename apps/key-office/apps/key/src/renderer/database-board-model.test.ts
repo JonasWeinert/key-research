@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { boardCellValue, boardGroups, prepareBoardReorder } from "./database-board-model";
-import { databaseCommands } from "./database-client";
+import { databaseCommands, type DatabaseActionRun } from "./database-client";
 import type { Invoke } from "./library-api";
+import { databaseActionRunner } from "./database-action-host";
 it("uses configured select order and keeps empty options and host counts", () => {
   const column = { id: "s", name: "Status", type: "select", config: { options: [{ id: "a", name: "A" }, { id: "b", name: "B" }] } };
   const groups = boardGroups(column, [{ key: "b", value: { id: "b", name: "B" }, count: 5 }, { key: "", value: null, count: 2 }]);
@@ -17,7 +18,7 @@ it("uses group-relative host windows to rank before a card and detects stale tar
     if (command === "store_database_rank_between") return "B";
     throw Error(command);
   });
-  const commands = databaseCommands(invoke as Invoke, "workspace");
+  const commands = databaseCommands("workspace", databaseActionRunner(invoke as Invoke) as DatabaseActionRun);
   const view = { group: "status" };
   expect(await prepareBoardReorder(commands, "db", view, "ready", "moving", { id: "target", offset: 2 })).toEqual([{ type: "moveRow", rowId: "moving", rank: "B" }]);
   expect(invoke).toHaveBeenCalledWith("store_database_window", expect.objectContaining({ group: "ready", offset: 0, limit: 3 }), "workspace");

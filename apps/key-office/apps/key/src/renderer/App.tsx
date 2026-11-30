@@ -508,7 +508,7 @@ export default function App() {
     }
     if (kind === "database") {
       void task(async () => {
-        const record = await createTableDatabase(invoke, workspaceId, projectId);
+        const record = await createTableDatabase(workspaceId, projectId);
         setRefreshKey(k => k + 1);
         await api().tabAction("open-content", { section: "record", workspaceId, projectId, record });
       });

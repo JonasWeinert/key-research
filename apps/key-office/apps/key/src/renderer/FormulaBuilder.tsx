@@ -1,4 +1,5 @@
 import { libraryAction } from "./actions-library";
+import { databaseCommands } from "./database-client";
 // The formula builder: an empty formula opens on a gallery of examples (reachable again
 // from Examples); the sidebar is only a reference to insert from (the source's properties
 // and the functions, searchable, each described when pointed at); the middle edits the
@@ -729,7 +730,7 @@ export default function FormulaBuilder({
     let live = true;
     const timer = setTimeout(() => {
       const check = database
-        ? invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula, ...(database.columnId ? { columnId: database.columnId } : {}) }, workspaceId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks ?? undefined, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
+        ? databaseCommands(workspaceId ?? "").formulaCheck(database.id, formula, database.columnId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks ?? undefined, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
         : libraryAction("library.formula.analyze", { formula, name: name || null, workspaceId: workspaceId ?? "" });
       void check
         .then((a) => {
@@ -739,7 +740,7 @@ export default function FormulaBuilder({
         })
         .catch((e) => { if (live) { setAnalysis(undefined); setError(errorText(e)); } });
       void (database
-        ? invoke<{ rows: PreviewRow[] }>("store_database_formula_preview", { databaseId: database.id, formula, ...(sampleIds?.length ? { rowIds: sampleIds.slice(0, 6) } : {}), limit: 6 }, workspaceId)
+        ? databaseCommands(workspaceId ?? "").formulaPreview(database.id, formula, sampleIds?.slice(0, 6), 6)
         : libraryAction("library.formula.preview", { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6, workspaceId: workspaceId ?? "" }))
         .then((r) => live && setRows(r.rows))
         .catch(() => {});
@@ -791,7 +792,7 @@ export default function FormulaBuilder({
     const slot = root ? firstEmpty(root) : undefined;
     if (!slot || !root) return start(text);
     const piece = database
-      ? await invoke<import("./database-client").DatabaseFormulaCheck>("store_database_formula_check", { databaseId: database.id, formula: text }, workspaceId).catch(() => undefined)
+      ? await databaseCommands(workspaceId ?? "").formulaCheck(database.id, text).catch(() => undefined)
       : await libraryAction("library.formula.analyze", { formula: text, workspaceId: workspaceId ?? "" }).catch(() => undefined);
     if (piece?.blocks && tree.current) setBlocks(setAt(tree.current, slot, piece.blocks));
   };
