@@ -117,7 +117,8 @@ catalogues/fixtures; a deterministic drift check supports later B1 additions.
 ### Dependencies and licences
 
 Existing Node built-ins for HTTP, crypto and filesystem; React/Vite/Vitest (MIT),
-TypeScript and Playwright (Apache-2.0). No new dependency for REST/auth/SSE/Settings.
+TypeScript and Playwright (Apache-2.0); existing esbuild (MIT) for the build-only
+reference generator. No new dependency for REST/auth/SSE/Settings.
 Official `@modelcontextprotocol/sdk` 1.27.1 is MIT, verified against its tagged
 [manifest](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/package.json)
 and [licence](https://github.com/modelcontextprotocol/typescript-sdk/blob/v1.27.1/LICENSE).
@@ -193,7 +194,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
   BLOCKED: SDK MCP transport is unavailable (item 10). REST and pure tool-adapter
   parity tests pass, but do not prove SDK transport reachability.
-- [ ] 13 Generate API/MCP reference and B3 connection instructions deterministically.
+- [x] 13 Generate API/MCP reference and B3 connection instructions deterministically.
   Test: `scripts/api-reference.test.mjs` and generation drift check.
 - [ ] 14 Build, capture and personally inspect Settings specimens in both themes.
   Test: static specimen build, headless capture and inspection of light/dark PNGs.

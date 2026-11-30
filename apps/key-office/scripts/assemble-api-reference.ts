@@ -1,0 +1,15 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { OfficeActions } from "../apps/key/src/main/office-actions";
+import { mergeCatalogues } from "../apps/key/src/main/actions";
+import { uiActionSpecs } from "../apps/key/src/shared/actions-ui";
+import { externalSpec } from "../apps/key/src/main/api/approval";
+import { catalogueTools } from "../apps/key/src/main/api/tools";
+import { referenceFiles, writeReference } from "./api-reference.mjs";
+const [input, directory, mode] = process.argv.slice(2);
+const rust = JSON.parse(await readFile(input, "utf8"));
+const office = new OfficeActions({ office: async () => ({ result: { actions: rust.office } }), library: async () => { throw Error("Discovery must not execute an action"); } });
+const catalogue = mergeCatalogues(rust.desktop, (await office.list()).map(spec => ({ ...spec, target: "office" as const, contexts: ["document"] })), uiActionSpecs(), rust.main.actions);
+catalogue.actions = catalogue.actions.map(externalSpec);
+await writeReference(resolve(directory), referenceFiles(catalogue, catalogueTools(catalogue)), mode === "--check");
+console.log(`API reference: ${catalogue.actions.length} actions and MCP tools ${mode === "--check" ? "verified" : "generated"}.`);

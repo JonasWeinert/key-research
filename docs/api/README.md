@@ -1,0 +1,125 @@
+# Key local API
+
+Enable **Key Settings → Local API → Allow local connections**, choose a port and Apply.
+The default port is 47616; the API is off on first launch. This server binds only to
+`127.0.0.1`, independently of the browser-extension bridge on port 47615.
+
+Create a named client in that same section. Choose read-only access, workspace limits,
+optional exact action names and Office file folders. The token is shown once; store it
+in the client's secret storage. Key persists only its digest. Revoking the client closes
+its event streams and rejects future requests. Requests already executing may have effects.
+A write asks in the owning workspace window unless the token explicitly pre-approves writes.
+Keep writes awaiting approval connected; closing a connection should cancel the pending call.
+
+## B3 and other HTTP clients
+
+Read the endpoint and workspace id from Settings/your connection configuration. Never derive
+routing from the focused window. Set `KEY_API_TOKEN` in the client's environment; do not put
+tokens in command-line arguments, URLs, logs or committed files. Every request needs:
+
+```http
+Authorization: Bearer <token>
+Host: 127.0.0.1:<port>
+```
+
+The native client should omit Origin. Browser origins other than the exact loopback origin
+are refused; CORS and browser token issuance are not provided. Redirects are not used.
+Use one explicit `workspaceId` query parameter, including for Office calls whose own schema
+has no workspace input. Pass action parameters unchanged in the JSON body:
+
+```http
+GET /v1/actions?workspaceId=<workspace-id>
+POST /v1/actions/library.source.get?workspaceId=<workspace-id>
+Content-Type: application/json
+
+{"workspaceId":"<workspace-id>","id":"<source-id>"}
+```
+
+Discovery returns `{version:1, actions:[…]}` with input/result JSON Schemas. Successful
+invocation returns `{ok:true,result:<the action result>}`. B1 action failures are preserved
+as `{ok:false,error:{action,code,message}}`: `invalid_params` (400), `unknown_action` (404),
+`target_unavailable` (409), `execution_failed` (422). Transport/auth failures return
+`{error:{code,message}}`: 401 for invalid/revoked tokens, 403 for scope/confirmation denial,
+400 for malformed requests, 413 for bodies larger than 1 MiB, 415 for unsupported media.
+No transport options or scheduling controls belong inside the closed action parameters.
+
+Use `ui.context {}` to discover live numeric window ids, then supply the explicit window,
+group, tab/view and workspace parameters required by the chosen UI action. Scoped context
+omits windows containing views outside the client's workspaces. Closed/stale windows and
+sibling targets retain B1's routing failures. UI changes run through Key's existing save
+checks, shell and renderer adapters.
+
+Office files require explicitly allowed canonical directories. Empty folder grants allow
+no disk files. Existing documents must belong to the requested workspace; documents created
+through the API are tracked until close/host restart. A generic `engine.command`,
+`engine.query` or `actions.batch` can hide arbitrary nested actions/paths, so it requires an
+explicit all-workspace/all-action grant plus the filesystem root (`/`). Narrow clients can
+use the specific actions. File checks reject traversal, dangling links and symlinks outside
+the allowed roots. They cannot prevent another local process replacing a file between the
+check and the engine opening it; fully eliminating that race needs a host file-handle API.
+`document.exportFor` and `document.close` are conservatively classified as writes because
+the original catalogue understates their file/recovery effects.
+
+## Events
+
+`GET /v1/events?workspaceId=<id>` with the same bearer token opens SSE. Event types:
+
+- `change`: `{workspaceId,name}` is a tagged invalidation, without raw host payloads.
+- `action-result`: `{workspaceId,action,reply}` is private to the invoking client.
+
+Ids are monotonic across the server lifetime; gaps are normal because other clients'
+results and other workspaces are filtered. Tagged changes emitted during an action precede
+its completion. This is not a durable change log. Reconnect with `Last-Event-ID`; the last
+256 events are retained, with a 64 KiB per-event bound. A larger event says `omitted:true`:
+query current state. HTTP 409 `replay_unavailable` also means query current state and open a
+fresh stream. Slow streams, revoked clients and shutdown are disconnected. Maximum 8 streams
+per client and 64 overall. Untagged legacy notifications are not exposed across workspaces.
+
+## MCP availability
+
+Tool definitions are generated from every catalogue entry, including UI actions, with exact
+input schemas. Results use `structuredContent: {result:<original value>}` because MCP requires
+an object even for scalar, array or null action results. Its output schema describes that
+wrapper; text content contains the original result JSON. Action failures preserve the error
+in structured content and text, with `isError:true`. Read-only/destructive hints use the
+catalogue's write facts, with the two conservative Office corrections above.
+
+**The official SDK is not installed in this worktree:** registry DNS is unavailable and no
+SDK is cached. `/mcp` and the `key-mcp` stdio launcher are not operational yet. Generated tool
+definitions and in-process adapters do not prove transport conformance. Items 10–12 in the
+[B2 plan](../program/b2-api.md) record this blocker. Do not configure an MCP client until those
+items pass. The planned endpoint is authenticated streamable HTTP on this same server;
+the stdio launcher will connect to the running app, rather than start another app or host.
+
+## Generated reference and checks
+
+[Action reference](reference.md), [catalogue schemas](catalogue.json),
+[MCP tool definitions](mcp-tools.json).
+
+From the repository root, using the supplied debug Cargo target/profile variables:
+
+```sh
+node apps/key-office/scripts/generate-api-reference.mjs
+node apps/key-office/scripts/generate-api-reference.mjs --check
+node --test apps/key-office/scripts/api-reference.test.mjs
+```
+
+The generator compiles a temporary MIT binary which calls Rust discovery exports only,
+then federates the Office/main/UI TypeScript exports without starting an engine. No socket,
+Electron process, native dialog or browser is needed. B1 catalogue additions update these
+files on regeneration. Runtime discovery always uses the live exports.
+
+Focused tests, from `apps/key-office/apps/key`:
+
+```sh
+../../node_modules/.bin/vitest run src/main/api src/renderer/LocalApiSettings.test.tsx
+```
+
+For the reviewer **outside the sandbox**, enable real sockets explicitly:
+
+```sh
+KEY_API_SOCKET_TESTS=1 ../../node_modules/.bin/vitest run src/main/api/server.socket.test.ts
+```
+
+`KEY_API_TEST_PORT` optionally chooses the test port (default 47626). These tests never open
+an app window. Native prompt focus, Electron IPC delivery and UI captures need separate review.
