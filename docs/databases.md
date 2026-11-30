@@ -196,6 +196,11 @@ and dispatch contract test passed again; the missing tick was recorded before th
 checklist was removed again. No Phase 7 items remain open. No product code changed in
 that inspection.
 
+The next handoff inspected the retired plan and checklist in Git history: all five
+Phase 7 items were already ticked before the checklist was removed. No product code
+or tests changed in that run; the outside-sandbox reruns and phase 6c.7 remain open
+as described below.
+
 **Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
 and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
 currently projected, even if the column is hidden. The debug test measured first / collapse /
