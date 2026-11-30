@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import HomeView from "./HomeView";
 import UserDatabasePage from "./UserDatabasePage";
 import { isTableDatabase } from "./database-record-model";
@@ -315,6 +316,8 @@ export default function WorkspaceContent({
   };
   const action = (name: string, payload?: Record<string, unknown>) =>
     void task(() => api().tabAction(name, payload));
+  const openContent = (payload: Record<string, unknown>) =>
+    void task(async () => { await shellUi.openContent(payload); });
   useEffect(() => {
     void api()
       .workspaces()
@@ -373,7 +376,7 @@ export default function WorkspaceContent({
       });
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId: r.workspaceId || workspaceId,
       projectId,
@@ -824,7 +827,7 @@ export default function WorkspaceContent({
         <NotePage invoke={invoke} workspaceId={workspaceId} noteId={spec.noteId} viewId={viewId} />
       )}
       {section === "home" && <HomeView workspaces={workspaces} active={visible} invoke={invoke}
-        action={action} openSource={source => void task(() => api().openSource(source))}
+        openContent={openContent} openSource={source => void task(() => api().openSource(source))}
         importSources={id => void task(() => api().openSources(id))} refreshKey={refreshKey} />}
       {section === "sources" && (() => {
         // Each workspace has its own library; without a choice, use the first one.
@@ -840,18 +843,18 @@ export default function WorkspaceContent({
             refreshKey={refreshKey}
             // A source opens as its page; a PDF opens beside its reader.
             onOpen={(source) =>
-              void task(() =>
-                api().tabAction("open-source-page", {
+              void task(async () => {
+                await shellUi.openSource({
                   workspaceId: library.id,
                   sourceId: source.id,
                   title: source.title || "Untitled",
                   read: !!source.filePath && source.kind === "pdf",
                   pdf: { documentId: source.fileHash, documentHash: source.fileHash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId: library.id },
-                }),
-              )
+                });
+              })
             }
             onOpenNote={(note) =>
-              void task(() => api().tabAction("open-content", { section: "note", workspaceId: library.id, noteId: note.id, title: note.title }))
+              void task(async () => { await shellUi.openContent({ section: "note", workspaceId: library.id, noteId: note.id, title: note.title }); })
             }
             onOpenHit={({ source, passage, results, query }) => {
               const hash = "documentHash" in source ? source.documentHash : (source.fileHash ?? source.id);

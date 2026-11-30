@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { workspaceAction } from "./actions-workspace";
 import { groupTabsApi, shellLayoutApi } from "./actions-shell-layout";
 import { libraryAction } from "./actions-library";
@@ -253,7 +254,7 @@ export default function App() {
       frame = requestAnimationFrame(() => {
         const width = Math.round(node.getBoundingClientRect().width);
         setSidebarWidth(width);
-        void api().tabAction("sidebar-width", { width });
+        void shellUi.sidebarWidth(width).catch(() => {});
       });
     });
     observer.observe(node);
@@ -312,6 +313,9 @@ export default function App() {
   const layoutTask = (run: () => Promise<unknown>) => void task(async () => { await run(); });
   const action = (name: string, payload?: Record<string, unknown>) =>
     void task(() => api().tabAction(name, payload));
+  /** Opens content in this window through the explicit ui.content.open action. */
+  const openContent = (payload: Record<string, unknown>) =>
+    void task(async () => { await shellUi.openContent(payload); });
   // App preferences, Settings and the first-run welcome.
   const [prefs, setPrefs] = useState<{ settings: AppSettings; info: AppInfo }>();
   // Key Settings (⌘,) and Workspace Settings (⌥⌘,): one of them at a time.
@@ -423,7 +427,7 @@ export default function App() {
   const chooseScope = (id?: string, project?: string) => {
     setWorkspaceId(id);
     setProjectId(project);
-    action("open-content", {
+    openContent({
       section: "sources",
       workspaceId: id,
       projectId: project,
@@ -452,7 +456,7 @@ export default function App() {
       });
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId: r.workspaceId || workspaceId,
       projectId,
@@ -469,7 +473,7 @@ export default function App() {
     return () => window.removeEventListener("key:notes-changed", load);
   }, [invoke, workspaceId, refreshKey]);
   const openNote = (note: Pick<Note, "id" | "title">) =>
-    action("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
+    openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
     setCreateMenu(false);
     if (!workspaceId) throw Error("Choose a workspace to create a note.");
@@ -489,7 +493,7 @@ export default function App() {
     return () => window.removeEventListener("key:canvases-changed", load);
   }, [invoke, workspaceId, refreshKey]);
   const openCanvas = (canvas: { id: string; title: string }) =>
-    action("open-content", { section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
+    openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
   const createCanvas = () =>
     void task(async () => {
       setCreateMenu(false);
@@ -510,11 +514,11 @@ export default function App() {
       void task(async () => {
         const record = await createTableDatabase(invoke, workspaceId, projectId);
         setRefreshKey(k => k + 1);
-        await api().tabAction("open-content", { section: "record", workspaceId, projectId, record });
+        await shellUi.openContent({ section: "record", workspaceId, projectId, record });
       });
       return;
     }
-    action("open-content", {
+    openContent({
       section: "record",
       workspaceId,
       projectId,
@@ -601,7 +605,7 @@ export default function App() {
   const inspectorWidth = inspectorOpen ? INSPECTOR_WIDTH : 0;
   useEffect(() => {
     localStorage.setItem("key.inspector.open", String(inspectorOpen));
-    void api().tabAction("inspector-width", { width: inspectorWidth });
+    void shellUi.inspectorWidth(inspectorWidth).catch(() => {});
   }, [inspectorOpen, inspectorWidth]);
   useEffect(() => onShowInInspector(() => setInspectorOpen(true)), []);
   // The editor's File › Info (and Key's Document Info): the inspector, on the document.
@@ -739,16 +743,16 @@ export default function App() {
     if (dragging && !dragOverlay.current) {
       const id = `tab-drag-${crypto.randomUUID()}`;
       dragOverlay.current = id;
-      void (api().tabAction("global-overlay-open", { id }) as unknown as Promise<{ frames?: Frame[] }>)
+      void shellUi.openOverlay(id)
         .then((result) => {
-          if (dragOverlay.current === id) setDragFrames(result?.frames ?? []);
+          if (dragOverlay.current === id) setDragFrames((result?.frames ?? []) as Frame[]);
         })
         .catch(() => {});
     } else if (!dragging && dragOverlay.current) {
       const id = dragOverlay.current;
       dragOverlay.current = undefined;
       setDragFrames([]);
-      void api().tabAction("global-overlay-close", { id });
+      void shellUi.closeOverlay(id).catch(() => {});
     }
   };
   const totalTabs = tabs.tabs.length;
@@ -863,14 +867,14 @@ export default function App() {
         commands={[
           { id: "new-note", label: "New note", icon: "note", run: createNote },
           { id: "new-canvas", label: "New canvas", icon: "canvas", run: createCanvas },
-          { id: "library", label: "Show library", icon: "books", run: () => action("open-content", { section: "sources", workspaceId }) },
+          { id: "library", label: "Show library", icon: "books", run: () => openContent({ section: "sources", workspaceId }) },
           ...(workspaceId ? [{ id: "tags", label: "Organise tags…", icon: "tag" as const, run: () => openTagManager(workspaceId) }] : []),
           ...(workspaceId ? [{ id: "databases", label: "Search databases…", icon: "database" as const, keywords: "pubmed scopus web of science openalex systematic review query builder", run: () => openDatabaseSearch(workspaceId) }] : []),
           ...(workspaceId ? [
             { id: "review-new", label: "New systematic review…", icon: "checklist" as const, keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan", run: () => newReview(workspaceId) },
             { id: "review-open", label: "Open review file…", icon: "checklist" as const, keywords: "systematic review import merge", run: () => openReviewFile(invoke, workspaceId) },
           ] : []),
-          { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => action("open-content", { section: "highlights", workspaceId }) },
+          { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => openContent({ section: "highlights", workspaceId }) },
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
           { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : action("split-right") },
@@ -914,7 +918,7 @@ export default function App() {
           }}
           onOpenLibrary={(id) => {
             setSettingsSection(undefined);
-            if (id === tabs.workspaceId) action("open-content", { section: "sources", workspaceId: id });
+            if (id === tabs.workspaceId) openContent({ section: "sources", workspaceId: id });
             else void switchWorkspace(id);
           }}
           onWorkspacesChanged={refreshWorkspaces}
@@ -934,7 +938,7 @@ export default function App() {
             updatePrefs({ onboarded: true });
             refreshWorkspaces();
             if (id && id !== tabs.workspaceId) void switchWorkspace(id);
-            else if (id) action("open-content", { section: "sources", workspaceId: id });
+            else if (id) openContent({ section: "sources", workspaceId: id });
           }}
         />
       )}
@@ -999,11 +1003,11 @@ export default function App() {
                 workspaceId={workspaceId}
                 sourcesCurrent={section === "sources"}
                 budget={collectionsBudget}
-                onOpenLibrary={() => action("open-content", { section: "sources", workspaceId, projectId })}
-                onShowSources={() => action("open-content", { section: "sources", workspaceId, projectId })}
+                onOpenLibrary={() => openContent({ section: "sources", workspaceId, projectId })}
+                onShowSources={() => openContent({ section: "sources", workspaceId, projectId })}
               />
             )}
-            {workspaceId && <InboxRow invoke={invoke} workspaceId={workspaceId} current={section === "inbox"} onOpen={() => action("open-content", { section: "inbox", workspaceId })} />}
+            {workspaceId && <InboxRow invoke={invoke} workspaceId={workspaceId} current={section === "inbox"} onOpen={() => openContent({ section: "inbox", workspaceId })} />}
             {workspaceId && <ReviewsRow invoke={invoke} workspaceId={workspaceId} currentId={section === "review" ? activeView?.content?.entityId : undefined} />}
             <WorkspaceSection
               invoke={invoke}
@@ -1438,7 +1442,7 @@ export default function App() {
         activeViewId={tabs.activeViewId}
         onOpenZotero={() => setZoteroSheet(true)}
         onOpenWorkspace={() => setSwitcherRequest((n) => n + 1)}
-        onOpenLibrary={() => action("open-content", { section: "sources", workspaceId })}
+        onOpenLibrary={() => openContent({ section: "sources", workspaceId })}
       />
       <BiblioSheets invoke={invoke} workspaceId={workspaceId} />
       <ShareHost invoke={invoke} views={() => tabs.tabs.flatMap((t) => [t.views[0], ...(t.panel ? [t.panel as ViewState] : [])])} activeViewId={tabs.activeViewId} />

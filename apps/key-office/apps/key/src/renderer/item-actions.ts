@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { itemHrefs } from "./public-citations";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
@@ -232,7 +233,8 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
 export function openItemAt(item: ItemLink, placement: Placement = "tab", title?: string, workspaceId = shell.workspaceId, invoke = shell.invoke) {
   if (!workspaceId || !invoke) return;
   const where = placement === "tab" ? {} : { placement, fromViewId: shell.viewId };
-  const action = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, { ...payload, ...where });
+  const action = (name: "open-content" | "open-source-page", payload: Record<string, unknown>) =>
+    void (name === "open-content" ? shellUi.openContent({ ...payload, ...where }) : shellUi.openSource({ ...(payload as { workspaceId: string; sourceId: string }), ...where }));
   switch (item.kind) {
     case "note":
       // A note at a heading (`heading:<slug>`): the note scrolls to it once shown (NotePage's reveal).

@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { sendNavigationKey } from "./commands/navigation";
@@ -413,7 +414,7 @@ export default function WorkspaceSection({
     selectItems(items);
   }, [selected, byKey]);
   const keepFocus = (key: string) => {
-    void bridge().tabAction("focus-shell", {});
+    void shellUi.focus("shell");
     // The row it was about is the selection (a renamed file's row has a new key).
     setSelected((now) => (now.includes(key) ? now : [key]));
     // Once, now: a later focus elsewhere (a click into the note that opened) is the user's.
@@ -424,7 +425,7 @@ export default function WorkspaceSection({
     if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
     else if (entry.kind === "file" && workspaceId) void openLinkedFile(invoke, workspaceId, entry.id, entry.title);
     else onOpen(entry);
-    if (how.focusContent) setTimeout(() => void bridge().tabAction("focus-content", {}), 60);
+    if (how.focusContent) setTimeout(() => void shellUi.focus("content"), 60);
     else if (how.keepFocus) keepFocus(entry.key);
   };
   const open = (key: string, how: { keepFocus: boolean; beside: boolean; focusContent?: boolean }) => {
@@ -841,7 +842,7 @@ export default function WorkspaceSection({
               if (!host.press(key, e)) return focusRow(key);
               if (e.detail < 2) openEntry(entry, { keepFocus: true });
             }}
-            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onDoubleClick={() => void shellUi.focus("content")}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();

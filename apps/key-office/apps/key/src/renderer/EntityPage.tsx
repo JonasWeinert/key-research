@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { entityPage, libraryAction } from "./actions-library";
 // A person, journal or topic as a page of its own, in the style of a note: a quiet header,
 // the name, one list of properties (what OpenAlex says, and what the library connects to
@@ -126,7 +127,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
           ? (data as TagPageData).name
           : (data as TopicPageData).topic.name;
   useEffect(() => {
-    if (name && viewId) void bridge().tabAction("content-title", { viewId, title: name });
+    if (name && viewId) void shellUi.title(viewId, name);
   }, [name, viewId]);
 
   if (error && !data) return <p className="kx-note-page-error">{error}</p>;

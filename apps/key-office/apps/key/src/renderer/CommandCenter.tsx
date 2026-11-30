@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { registerRemoteCommands } from "./commands/remote-commands";
 import type { CommandMetadata } from "./commands/registry";
@@ -109,7 +110,7 @@ export default function CommandCenter({
         case "import-zotero":
           return void window.dispatchEvent(new CustomEvent("key:open-zotero"));
         case "highlights":
-          return workspaceId && void bridge().tabAction("open-content", { section: "highlights", workspaceId });
+          return workspaceId && void shellUi.openContent({ section: "highlights", workspaceId });
         case "copy-link":
           // A text selection copies as usual; the shortcut is for items.
           if (document.getSelection()?.toString()) return;

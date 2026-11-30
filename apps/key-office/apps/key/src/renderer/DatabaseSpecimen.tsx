@@ -23,7 +23,9 @@ const record = {
   revision: 1,
   properties: { table: true },
 };
-(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, nativeEditHistory: () => {} };
+// Shell chrome only (overlays, titles): no native views or library actions in this specimen.
+const shellChrome = async (name: string) => { if (name === "ui.overlay.open") return { frames: [] }; if (name.startsWith("ui.")) return null; throw TypeError(`No ${name} action in the database specimen`); };
+(window as unknown as { key: unknown }).key = { on, tabAction: async () => null, action: shellChrome, actionWindowId: () => 1, nativeEditHistory: () => {} };
 function Specimen() {
   const [title, setTitle] = useState(record.title);
   const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";

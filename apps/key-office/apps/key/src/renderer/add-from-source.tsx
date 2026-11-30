@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "./overlay-frames";
 // Adding a work to the library from another source's context: its references or related
 // works, a citation card in its PDF, a web result opened from it. A small chooser asks which
 // collections (the origin source's by default, several allowed) unless "Don't ask again" was
@@ -195,23 +196,7 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
   const rows = useMemo(() => treeOrder(request.collections), [request.collections]);
   const shown = filter.trim() ? rows.filter((r) => r.c.name.toLowerCase().includes(filter.trim().toLowerCase())) : rows;
   useDismiss(true, { refs: [box], onDismiss: () => onDone(null), scroll: false });
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    if (!request.remote) return;
-    const id = `add-from-source-${crypto.randomUUID()}`;
-    let open = true;
-    const tab = (window as unknown as { key?: { tabAction?(a: string, p?: unknown): Promise<unknown> } }).key?.tabAction;
-    void (tab?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)?.then((r) => open && setFrames(r?.frames ?? [])).catch(() => {});
-    const off = bridge().on("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off();
-      void tab?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, [request.remote]);
+  const frames = useOverlayFrames("add-from-source", !!request.remote);
   // Beside the button that asked, inside the window; centred near the top otherwise.
   const [place, setPlace] = useState<{ left: number; top: number }>();
   useLayoutEffect(() => {

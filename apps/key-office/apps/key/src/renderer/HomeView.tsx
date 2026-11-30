@@ -52,7 +52,7 @@ export default function HomeView({
   workspaces,
   active,
   invoke,
-  action,
+  openContent,
   openSource,
   importSources,
   refreshKey,
@@ -64,7 +64,8 @@ export default function HomeView({
     args?: Record<string, unknown>,
     workspaceId?: string,
   ) => Promise<T>;
-  action: (name: string, args: Record<string, unknown>) => void;
+  /** Opens content in this window (ui.content.open). */
+  openContent: (content: Record<string, unknown>) => void;
   openSource: (source: LibrarySource) => void;
   importSources: (workspaceId: string) => void;
   refreshKey?: number;
@@ -139,7 +140,7 @@ export default function HomeView({
         if (!workspace) return;
         const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspace.id);
         window.dispatchEvent(new Event("key:canvases-changed"));
-        action("open-content", { section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
+        openContent({ section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
     },
     {
@@ -152,7 +153,7 @@ export default function HomeView({
         if (!workspace) return;
         const note = await libraryAction("library.note.save", { workspaceId: workspace.id, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
-        action("open-content", { section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
+        openContent({ section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
       },
     },
     {
@@ -160,7 +161,7 @@ export default function HomeView({
       hint: "Browse your library",
       icon: "books",
       tone: "green",
-      run: () => action("open-content", { section: "sources", workspaceId: workspace?.id }),
+      run: () => openContent({ section: "sources", workspaceId: workspace?.id }),
     },
   ];
   return (
@@ -217,7 +218,7 @@ export default function HomeView({
           <h2>Recently updated</h2>
           <button
             className="kx-link-button"
-            onClick={() => action("open-content", { section: "sources" })}
+            onClick={() => openContent({ section: "sources" })}
           >
             Browse all sources
             <Icon name="arrowRight" size={13} />
@@ -248,7 +249,7 @@ export default function HomeView({
                     onClick={() =>
                       source.kind === "pdf"
                         ? openSource(source)
-                        : action("open-content", { section: "sources", workspaceId: workspace?.id })
+                        : openContent({ section: "sources", workspaceId: workspace?.id })
                     }
                     title={source.title}
                   >

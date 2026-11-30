@@ -11,7 +11,7 @@ const host = document.createElement("div"); document.body.appendChild(host); con
 const action = vi.fn();
 // Typed link reads reach the same fixture host as the component's invoke (item-links.ts).
 let current: Invoke = async () => { throw Error("No host"); };
-(window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: action, action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => current(name === "library.links.get" ? "store_links" : name, args, workspaceId as string) };
+(window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: action, actionWindowId: () => 7, action: (name: string, params: Record<string, unknown>) => { if (name.startsWith("ui.")) return action(name, params); const { workspaceId, ...args } = params; return current(name === "library.links.get" ? "store_links" : name, args, workspaceId as string); } };
 afterEach(async () => { await act(async () => root.render(null)); action.mockReset(); });
 const link = (id: number, anchor: string): Link => ({ id, from: { kind: "record", id: "db", anchor, title: "Table", anchorLabel: anchor.slice(4), exists: true }, to: { kind: "note", id: "n", title: "Note", exists: true }, label: null, context: null, broken: false, createdAt: 0 });
 it("groups mentions by database row and opens the selected row anchor", async () => {
@@ -24,5 +24,5 @@ it("groups mentions by database row and opens the selected row anchor", async ()
   expect(buttons).toHaveLength(2);
   expect(buttons[1].textContent).toContain("b");
   await act(async () => buttons[1].click());
-  expect(action).toHaveBeenCalledWith("open-content", expect.objectContaining({ section: "record", record: { id: "db" }, workspaceId: "w", reveal: "row:b" }));
+  expect(action).toHaveBeenCalledWith("ui.content.open", { windowId: 7, workspaceId: "w", content: expect.objectContaining({ section: "record", record: { id: "db" }, reveal: "row:b" }) });
 });

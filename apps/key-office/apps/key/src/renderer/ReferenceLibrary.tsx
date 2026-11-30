@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { openMediaSource } from "./media-open";
 import { MediaImport } from "./MediaImport";
@@ -1070,7 +1071,7 @@ export default function ReferenceLibrary({
                 updateSource(source);
                 if (source.collections.length !== inspector.collections.length || source.tags.join("\n") !== inspector.tags.join("\n")) libraryChanged();
               },
-              onOpenPage: (source) => void bridge().tabAction("open-source-page", { workspaceId, sourceId: source.id, title: source.title || "Untitled", read: false }),
+              onOpenPage: (source) => void shellUi.openSource({ workspaceId, sourceId: source.id, title: source.title || "Untitled", read: false }),
               onClose: () => setFocusId(undefined),
               progress: jobProgress(activity, inspector.id),
               onAgentFill: (name) => setAgent({ targets: [inspector], name }),

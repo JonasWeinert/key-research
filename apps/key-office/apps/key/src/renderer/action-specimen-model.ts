@@ -104,6 +104,9 @@ export function createActionSpecimenHost() {
         "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
         "library.reading.get": "store_reading", "library.related.list": "store_related",
       };
+      // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
+      if (name === "ui.overlay.open") return { frames: [] } as T;
+      if (name === "ui.overlay.close" || name === "ui.pane.title") return null as T;
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }
@@ -118,6 +121,7 @@ export function createActionSpecimenHost() {
     readerReady: async () => ({ source: { hash: "specimen-pdf", size: pdf.byteLength, title: "Memory, sleep and learning" }, workspaceId: specimenWorkspace }),
     readerState: () => {},
     nativeEditHistory: () => {},
+    actionWindowId: () => 1,
     tabAction: async (action: string) => {
       if (action === "global-overlay-open") return { frames: [] };
       if (action === "take-note-appends") return [];

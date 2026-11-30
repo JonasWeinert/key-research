@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "./overlay-frames";
 // Key's Quick Look: one floating preview over the window, as macOS Quick Look is a panel
 // over Finder rather than a sheet. It grows from the row or card it shows and shrinks back
 // to it; the list behind keeps the keyboard, so ↑/↓ move the list's selection and the preview
@@ -42,24 +43,7 @@ type Frame = { id: string; image: string; x: number; y: number; width: number; h
 
 /** Native views (a PDF, a web page) draw above the shell: while Quick Look is open they
  *  stand still as pictures, so it can float over them (as Share does). */
-function useNativeFrames() {
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    const id = `look-${crypto.randomUUID()}`;
-    let open = true;
-    void (bridge()?.tabAction?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)?.then((r) => open && setFrames(r?.frames ?? [])).catch(() => {});
-    const off = bridge()?.on?.("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off?.();
-      void bridge()?.tabAction?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, []);
-  return frames;
-}
+const useNativeFrames = () => useOverlayFrames("look");
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";

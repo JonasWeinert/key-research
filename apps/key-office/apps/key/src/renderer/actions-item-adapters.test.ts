@@ -18,7 +18,7 @@ function host() {
     return dispatch(command,args,workspace);
   };
   const tabAction = vi.fn().mockResolvedValue(undefined), openPath = vi.fn();
-  (window as unknown as {key:unknown}).key = { invoke, tabAction, openPath, action:<T,>(name:string,params:Record<string,unknown>):Promise<T>=>{if(!routes[name])throw Error(`Unexpected item action ${name}`); const {workspaceId:workspace,...args}=params; return dispatch<T>(routes[name],args,workspace as string);} };
+  (window as unknown as {key:unknown}).key = { invoke, tabAction, openPath, actionWindowId:()=>7, action:<T,>(name:string,params:Record<string,unknown>):Promise<T>=>{if(name.startsWith("ui."))return tabAction(name,params);if(!routes[name])throw Error(`Unexpected item action ${name}`); const {workspaceId:workspace,...args}=params; return dispatch<T>(routes[name],args,workspace as string);} };
   return {invoke,calls,replies,tabAction,openPath};
 }
 beforeEach(()=>{forgetItems();vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(10000);cite.bibliography.mockReset();cite.writeRichClipboard.mockReset();});
@@ -78,5 +78,5 @@ it("keeps document anchors and split placement when opening a source, with the e
   expect(fixture.calls[0]).toEqual({command:"store_source",args:{id:source.id},workspace:workspaceId});expect(fixture.openPath).not.toHaveBeenCalled();
   fixture.tabAction.mockClear();fixture.replies.store_source=()=>{throw Error("Unavailable source");};
   openItemAt({kind:"source",id:source.id,anchor:"heading:missing"},"split","Fallback",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("open-source-page",{workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:"split",fromViewId:"origin-pane"}));
+  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.source.open",{windowId:7,workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:{mode:"split",fromViewId:"origin-pane"}}));
 });

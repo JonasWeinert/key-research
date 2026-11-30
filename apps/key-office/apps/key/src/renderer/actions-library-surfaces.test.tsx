@@ -71,13 +71,13 @@ it("Home lists recent sources, creates a note and pauses indexing in its explici
   const status = { model: { state: "ready", received: 0, total: 0 }, busy: true, vectors: 1, counts: { all: 2, trashed: 0, starred: 0, unfiled: 0, ready: 1, indexing: 1, attention: 0 }, activity: { batchDone: 2, batchTotal: 9, paused: false, reading: null, embedding: null } };
   const fixture = host({ store_sources: { items: [source], total: 1, nextOffset: null, counts: status.counts }, store_note_save: { id: "new-note", title: "" }, store_status: status, store_index_control: true });
   const action = vi.fn();
-  await act(async () => root.render(<HomeView workspaces={[{ id: ws, name: "Research" } as never]} active invoke={fixture.invoke} action={action} openSource={() => {}} importSources={() => {}} />));
+  await act(async () => root.render(<HomeView workspaces={[{ id: ws, name: "Research" } as never]} active invoke={fixture.invoke} openContent={action} openSource={() => {}} importSources={() => {}} />));
   await flush();
   expect(fixture.of("store_sources")[0]).toEqual({ command: "store_sources", args: { limit: 6, offset: 0, sort: "added", descending: true }, workspace: ws });
   expect(container.textContent).toContain(source.title);
   await act(async () => button("New note").click()); await flush();
   expect(fixture.of("store_note_save")).toEqual([{ command: "store_note_save", args: { id: null, sourceId: null, title: "", body: "" }, workspace: ws }]);
-  expect(action).toHaveBeenCalledWith("open-content", { section: "note", workspaceId: ws, noteId: "new-note", title: "" });
+  expect(action).toHaveBeenCalledWith({ section: "note", workspaceId: ws, noteId: "new-note", title: "" });
   const pause = container.querySelector(".kx-activity-pause") as HTMLButtonElement;
   await act(async () => pause.click()); await flush();
   expect(fixture.of("store_index_control")).toEqual([{ command: "store_index_control", args: { action: "pause" }, workspace: ws }]);

@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "./overlay-frames";
 import { libraryAction } from "./actions-library";
 // The window's status bar (contract in shared/status-items.ts). Left: Zotero sync, background
 // work and the workspace, plus the latest error notice (main/app-notices.ts). Right: the
@@ -170,23 +171,7 @@ function StatusPopover({ anchor, label, onClose, children }: { anchor: HTMLEleme
   const [left, setLeft] = useState<number>();
   // Native views (a PDF, a web page) draw above the shell: while the popover is open they
   // stand still as pictures, as under the drawer, so it can hang over them.
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    const id = `status-popover-${crypto.randomUUID()}`;
-    let open = true;
-    void (bridge().tabAction?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)
-      ?.then((result) => open && setFrames(result?.frames ?? []))
-      .catch(() => {});
-    const off = bridge().on("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off();
-      void bridge().tabAction?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, []);
+  const frames = useOverlayFrames("status-popover");
   useLayoutEffect(() => {
     const width = box.current?.offsetWidth ?? 0;
     const rect = anchor.getBoundingClientRect();

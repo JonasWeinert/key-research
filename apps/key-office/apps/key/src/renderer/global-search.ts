@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 // Search across everything (sources, notes, pages, canvases and highlights) for the
 // search popup and the search tab: the same three sections as everywhere, counted and
 // narrowed by kind, by the library's filter tokens and by one item picked in the sidebar.
@@ -123,7 +124,7 @@ const pendingListeners = new Set<(workspaceId: string) => void>();
 export function openSearchTab(workspaceId: string, state: FindState) {
   pending.set(workspaceId, state);
   pendingListeners.forEach((listener) => listener(workspaceId));
-  void bridge().tabAction("open-content", { section: "search", workspaceId });
+  void shellUi.openContent({ section: "search", workspaceId });
 }
 /** The state a new search tab starts with, once. */
 export function takePendingFind(workspaceId: string) {

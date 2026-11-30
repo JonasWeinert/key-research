@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
@@ -233,7 +234,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [sourceId, workspaceId, loadSource, loadGraph, loadNotes, loadHighlights]);
   // The tab follows the title.
   useEffect(() => {
-    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Untitled" });
+    if (source && viewId) void shellUi.title(viewId, source.title || "Untitled");
   }, [source?.title, viewId]);
 
   const save = async (patch: Record<string, unknown>) => {
@@ -312,7 +313,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     [sourceId, takeAppends],
   );
   const openNote = (note: Note) =>
-    void bridge().tabAction("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
+    void shellUi.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
     const saved = await libraryAction("library.note.save", { id: null, sourceId, title: "", body: "", workspaceId });
     setNotes((list) => [...list, saved]);
@@ -459,7 +460,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       pageCount: source.pageCount ?? 0,
     });
   const openReader = () =>
-    void bridge().tabAction("open-source-page", {
+    void shellUi.openSource({
       workspaceId,
       sourceId,
       title: source.title,
@@ -928,7 +929,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                       {h.reviewLink?.reviewId && (
                         <button
                           title={`From review “${h.reviewLink.reviewName ?? ""}”: open it at this record and passage`}
-                          onClick={() => void bridge().tabAction("open-content", { section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
+                          onClick={() => void shellUi.openContent({ section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
                         >
                           <Icon name="checklist" size={11} /> In review
                         </button>
