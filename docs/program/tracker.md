@@ -105,13 +105,13 @@ Done:
 - `check:ui-standards --all` is clean outside the database files (content stylesheets marked `ui-standards: content`, specimen hosts skipped).
 
 Open:
-- App still imports areas for its sheets and hosts (BiblioSheets, ReaderPanel, WebReaderPanel, BrowserBar, Zotero sheet, TagManagerHost, ReviewSheetsHost, AddFromSource, model progress, palette rows such as tags/databases/reviews): needs an `overlays`/hosts point and palette rows as menu contributions. The status bar's Zotero item and work item are still the shell's. | open
-- Audit item 1, adopting `List`/`ListRow`/`SectionHeader`/`Toolbar`/`FieldRow` across views (library rows, inspector sections, "Linked from", tag manager, launcher, settings rows, files and terminal toolbars). | open
-- Audit items 8 (file view: inline banner, one 28px toolbar height) and 9 (media annotation chip as a tag pill). | open
-- Audit item 11, remaining specimens: tag manager, review screens, onboarding, launcher, hover and selected rows, 900px width. | open
-- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. | open (K7)
-- Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). | open (db-ux)
-- The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete. | open
+- App still imports areas for its sheets and hosts (BiblioSheets, ReaderPanel, WebReaderPanel, BrowserBar, Zotero sheet, TagManagerHost, ReviewSheetsHost, AddFromSource, model progress, palette rows such as tags/databases/reviews): needs an `overlays`/hosts point and palette rows as menu contributions. The status bar's Zotero item and work item are still the shell's.
+- Audit item 1, adopting `List`/`ListRow`/`SectionHeader`/`Toolbar`/`FieldRow` across views (library rows, inspector sections, "Linked from", tag manager, launcher, settings rows, files and terminal toolbars).
+- Audit items 8 (file view: inline banner, one 28px toolbar height) and 9 (media annotation chip as a tag pill).
+- Audit item 11, remaining specimens: tag manager, review screens, onboarding, launcher, hover and selected rows, 900px width.
+- Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
+- Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
+- The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
 ## Decisions on record
 
