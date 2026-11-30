@@ -47,7 +47,9 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) -> Vec<Hint> {
                 if let Some(ids) = ids.as_array_mut() { let value = serde_json::json!(value); if !ids.contains(&value) { ids.push(value); } }
             }
         }
-        let link = if dom.tag(id) == "link" {
+        let link = if dom.tag(id)=="track" && dom.attr(id,"kind").is_some_and(|k|matches!(k,"captions"|"subtitles")) {
+            dom.attr(id,"src").map(|src|("captions",src,Some("text/vtt")))
+        } else if dom.tag(id) == "link" {
             let rel = dom.attr(id, "rel").unwrap_or("").to_ascii_lowercase();
             let kind = rel.split_whitespace().find_map(|r| match r { "canonical" => Some("canonical"), "alternate" => Some("alternate"), "unapi-server" => Some("unapi-server"), _ => None });
             kind.zip(dom.attr(id, "href")).map(|(kind, href)| (kind, href, dom.attr(id, "type")))

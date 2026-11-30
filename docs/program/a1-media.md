@@ -30,7 +30,9 @@ ordinary sources, existing attachments/properties, annotations and chunks.
 - New renderer `media-*`/`Media*` files implement viewers and import controls;
   small routing lines in WorkspaceContent/SourcePage/ReferenceLibrary and item-links
   only as necessary. The existing main/note-media.ts protocol gets a small
-  streaming plumbing change for video; it currently serves images only. Existing
+  streaming plumbing change for video; it previously served images only.
+  main/web-sources.ts passes captured DOM to Rust via a temporary file.
+  The focused host contract test crate is crates/key-desktop-host/media-tests. Existing
   web reader files receive focused changes only where their behavior needs it.
 - This plan and `docs/program/web-meta.md` are owned coordination documents.
   No numbered migrations, new parallel source/annotation tables, or main-process
@@ -39,7 +41,7 @@ ordinary sources, existing attachments/properties, annotations and chunks.
 ## Dependencies and licences
 
 Reuse serde/serde_json (MIT OR Apache-2.0), regex (MIT OR Apache-2.0), rusqlite
-(MIT), the repository HTML parser (MIT), React (MIT), Vitest (MIT) and existing
+(MIT), the repository HTML parser (MIT), key-safe-http (repository MIT), React (MIT), Vitest (MIT) and existing
 headless Chrome tooling. Add workspace `url` (MIT OR Apache-2.0) to key-store for
 correct URL resolution and host validation; it is already in the dependency
 graph. No translator code, downloading tools, native Node modules or vendored
@@ -87,7 +89,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 12 Follow and seek captions, create/edit/delete time and transcript annotations — test: `media-transcript.test.ts`.
 - [x] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
 - [x] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
-- [ ] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
+- [x] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
 - [ ] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
 - [ ] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.
 

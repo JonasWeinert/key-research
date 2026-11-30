@@ -35,7 +35,7 @@ pub fn public_url(raw: &str) -> Result<Url> {
     if !matches!(url.scheme(),"https"|"http") || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some() { return Err("Media URL must be HTTP(S), without credentials".into()); }
     Ok(url)
 }
-fn format(bytes: &[u8]) -> Option<(&'static str,&'static str,&'static str)> {
+pub(super) fn format(bytes: &[u8]) -> Option<(&'static str,&'static str,&'static str)> {
     if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { Some(("image","png","image/png")) }
     else if bytes.starts_with(b"\xff\xd8\xff") { Some(("image","jpg","image/jpeg")) }
     else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") { Some(("image","gif","image/gif")) }
