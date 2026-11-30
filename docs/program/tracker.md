@@ -257,6 +257,8 @@ the 32 review entries removed, none added.
 
 ## Known bugs and gaps (not yet assigned)
 
+- Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
+
 - Decisions (lead, review): the layer lint ignoring `[dev-dependencies]` is accepted. Add a help contribution point so packages own their help texts (review and feeds help sits in the shell registry for now).
 
 - Decisions (lead, canvas and Inbox): accept the canvas specimen's lazy-load baseline. Plugins need to declare keybindings in their manifest (contract addition), so ⌘⌥C moves to the canvas package. Main's tab restore must go through typed actions; when a plugin is off, its tabs restore as a "turned off" placeholder. Move the stray search-details test out of canvas. The library purges the Inbox itself (a library job), not only feeds. The library seam as key-store methods is fine while key-store is shared. Bug to fix: unfollowing a feed removes items the user saved then dismissed.
