@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js"];
+const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css", "options.html", "options.js", "capture.js"];
 const fingerprint = createHash("sha256");
 for (const file of files) fingerprint.update(readFileSync(`${root}src/${file}`));
 const nativeCss = readFileSync(`${root}../../apps/key/src/renderer/native.css`, "utf8");

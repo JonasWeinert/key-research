@@ -32,7 +32,7 @@ small host dispatch additions. This document and `docs/program/web-meta.md` are 
 ## Dependencies and licences
 
 No new runtime JavaScript dependency is planned. Browser APIs, Node test/VM and the existing
-Playwright installation (Apache-2.0) provide the harness. Reuse Rust dependencies already in
+Playwright installation (Apache-2.0), existing jsdom (MIT) provide the harness. Reuse Rust dependencies already in
 key-store (serde MIT/Apache-2.0, serde_json MIT/Apache-2.0, regex MIT/Apache-2.0).
 A real HTML parser, if needed for D3, must be recorded here before adding it. Never use Zotero
 translators. Existing Key code is MIT.
@@ -51,8 +51,10 @@ paths must be honest and leave the document untouched.
 
 ## Deviations
 
-- No pre-existing A1 extractor or A3 citation port exists at the starting revision. Integration
-  seams must stay explicit until those arrive; details and blockers will be recorded below.
+- Neither contract exists at the starting revision. A read-only inspection of the sibling
+  A1 worktree now confirms A1 owns the extractor and `store_web_meta_extract`; A4 calls it
+  and will not duplicate it. A3 owns `sites/cite/shared/links.ts` and the host link command.
+  Cross-stream integration needs reconciliation; contract tests can run here with mocks.
 - The DOCX picker is React and uses the renderer bridge; extension pages cannot import it
   directly without bundling the app. Reuse its search protocol and keyboard behavior in a
   small isolated extension page, documenting any remaining mismatch.
@@ -63,7 +65,7 @@ paths must be honest and leave the document untouched.
 - [x] 1 Add authenticated development reload jobs and safe worker handling — tests: reload.test.mjs and reload.test.ts (no sockets).
 - [x] 2 Build popup with connection state and current-page capabilities — tests: popup.test.mjs and static package checks.
 - [x] 3 Add options for theme, citation format and recent clips with safe storage — tests: settings.test.mjs.
-- [ ] 4 Capture page, selection, PDF, image, video and link intents with bounded raw HTML — tests: capture.test.mjs on academic and media fixtures.
+- [x] 4 Capture page, selection, PDF, image, video and link intents with bounded raw HTML — tests: capture.test.mjs on academic and media fixtures.
 - [ ] 5 Establish shared Rust metadata extraction and bridge source-save integration — tests: key-store web_meta tests and clip adapter tests.
 - [ ] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
 - [ ] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.

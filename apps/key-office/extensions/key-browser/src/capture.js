@@ -1,0 +1,39 @@
+(function (root) {
+  const K = root.KeyBrowser ??= {};
+  const MAX_HTML = 8 * 1024 * 1024;
+  const web = value => { try { const u = new URL(value); return ["http:", "https:"].includes(u.protocol) ? u.href : ""; } catch { return ""; } };
+  /** Capture DOM evidence only. Extraction, identification and matching belong to Rust. */
+  K.capture = function (doc, intent = {}) {
+    const pageUrl = web(doc.location.href);
+    if (!pageUrl) throw Error("This browser page cannot be saved");
+    const kind = intent.kind ?? (/\.pdf$/i.test(new URL(pageUrl).pathname) || doc.contentType === "application/pdf" ? "pdf" : "page");
+    if (!["page", "selection", "pdf", "image", "video", "link"].includes(kind)) throw Error("Unknown clip type");
+    const target = ["image", "video", "link"].includes(kind) ? web(intent.url) : pageUrl;
+    if (!target) throw Error("Choose an HTTP or HTTPS link to save");
+    const selection = doc.getSelection();
+    let anchor;
+    if (kind === "selection") {
+      if (!selection?.rangeCount || selection.isCollapsed) throw Error("Select some text to save");
+      const range = selection.getRangeAt(0);
+      const exact = range.toString();
+      if (!exact.trim() || exact.length > 100_000) throw Error("Select between 1 and 100,000 characters");
+      const before = range.cloneRange();
+      before.selectNodeContents(doc.body);
+      before.setEnd(range.startContainer, range.startOffset);
+      const start = before.toString().length;
+      const text = doc.body.textContent ?? "";
+      anchor = { type: "text", quote: { exact, prefix: text.slice(Math.max(0, start - 48), start), suffix: text.slice(start + exact.length, start + exact.length + 48) }, position: { start, end: start + exact.length } };
+    }
+    // Do not capture live form state. Keep JSON-LD and scholarly DOM metadata for Rust.
+    const clone = doc.documentElement.cloneNode(true);
+    for (const node of clone.querySelectorAll("input, textarea, select")) {
+      node.removeAttribute("value");
+      if (node.tagName === "TEXTAREA") node.textContent = "";
+      if (node.tagName === "SELECT") for (const option of node.querySelectorAll("option")) option.removeAttribute("selected");
+    }
+    const html = clone.outerHTML;
+    if (new TextEncoder().encode(html).length > MAX_HTML) throw Error("This page is too large to save (8 MB maximum)");
+    return { kind, url: target, pageUrl, title: (doc.title || target).slice(0, 300), html, ...(anchor ? { anchor } : {}) };
+  };
+  if (typeof module !== "undefined") module.exports = K;
+})(globalThis);

@@ -47,7 +47,28 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
+async function captureTab(tabId, intent = {}) {
+  if (!Number.isInteger(tabId)) throw Error("Choose a browser tab");
+  if (api.scripting) {
+    await api.scripting.executeScript({ target: { tabId }, files: ["capture.js"] });
+    return (await api.scripting.executeScript({ target: { tabId }, func: (intent) => globalThis.KeyBrowser.capture(document, intent), args: [intent] }))[0]?.result;
+  }
+  await api.tabs.executeScript(tabId, { file: "capture.js" });
+  return (await api.tabs.executeScript(tabId, { code: `KeyBrowser.capture(document, ${JSON.stringify(intent)})` }))[0];
+}
+async function clipTab(tabId, intent = {}) {
+  const capture = await captureTab(tabId, intent);
+  if (!capture) throw Error("Could not read this page");
+  const response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(capture) });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error ?? "Key could not save this source");
+  const { recent } = await api.storage.local.get("recent");
+  const saved = { id: result.id, title: result.title || capture.title, savedAt: Date.now() };
+  await api.storage.local.set({ recent: KeyBrowser.recentClips([saved, ...KeyBrowser.recentClips(recent).filter(c => c.id !== saved.id)]) });
+  return { ok: true, ...saved };
+}
 async function uiRequest(message) {
+  if (message.keyUi === "clip") return clipTab(message.tabId, message.intent ?? {});
   if (message.keyUi === "state") {
     const paired = !!(await token());
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
