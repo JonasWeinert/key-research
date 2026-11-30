@@ -190,6 +190,12 @@ contract check complete phase 7.5. The normal Git index in this worktree can be 
 temporary index; inspect staged work before resetting it to HEAD outside the sandbox.
 The Electron production build was repeated successfully after the review fixes.
 
+A later Phase 7 handoff inspection found that 7.5 was implemented and the plan and
+checklist deleted in `df2b6956` before its checkbox was recorded. The host documentation
+and dispatch contract test passed again; the missing tick was recorded before the retired
+checklist was removed again. No Phase 7 items remain open. No product code changed in
+that inspection.
+
 **Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
 and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
 currently projected, even if the column is hidden. The debug test measured first / collapse /
