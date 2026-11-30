@@ -10,7 +10,14 @@ import { openHighlightExport } from "../export-events";
 import { couldNot } from "../../shared/plain-error";
 import { registerShareProvider, type ShareAction, type ShareContext, type ShareContribution, type ShareTarget } from "./registry";
 import { shellUi } from "../actions-shell";
+import { shortcutLabel } from "../contributions/shortcuts";
 import type { UiActionParams } from "../../shared/actions-ui";
+
+/** A copy action's shortcut, from the command's effective binding. */
+const shortcut = (command: string) => {
+  const label = shortcutLabel(command);
+  return label ? { shortcut: label } : {};
+};
 
 const reported = (what: string, run: (context: ShareContext) => Promise<unknown>) => async (context: ShareContext) => {
   try {
@@ -35,11 +42,11 @@ function copyActions(t: ShareTarget): ShareAction[] {
   const cited = sources(t);
   const ids = wholeSources(t).map(({ item }) => item.id);
   return [
-    { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", shortcut: "⌘L", detail: "Opens it in Key", run: () => copyItemLink(items) },
+    { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", ...shortcut("copy-link"), detail: "Opens it in Key", run: () => copyItemLink(items) },
     ...(cited.length && invoke && workspaceId
       ? [
-          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, shortcut: "⌘⇧C", detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
-          { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, shortcut: "⌘⇧A", run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, ...shortcut("copy-citation"), detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, ...shortcut("copy-in-text"), run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
         ]
       : []),
     ...(ids.length && invoke && workspaceId
@@ -256,16 +263,16 @@ let installed = false;
 export function installShareProviders(again = false) {
   if (installed && !again) return;
   installed = true;
-  registerShareProvider("pdf", pdfProvider);
-  registerShareProvider("source", sourceProvider);
-  registerShareProvider("items", itemsProvider);
-  registerShareProvider("note", noteProvider);
-  registerShareProvider("document", documentProvider);
-  registerShareProvider("presentation", documentProvider);
-  registerShareProvider("web", webProvider);
-  registerShareProvider("file", fileProvider);
-  registerShareProvider("collection", collectionProvider);
-  registerShareProvider("library", libraryProvider);
-  registerShareProvider("canvas", linkOnly);
-  registerShareProvider("entity", linkOnly);
+  registerShareProvider("pdf", pdfProvider, "org.key.pdf");
+  registerShareProvider("source", sourceProvider, "org.key.library");
+  registerShareProvider("items", itemsProvider, "org.key.library");
+  registerShareProvider("note", noteProvider, "org.key.notes");
+  registerShareProvider("document", documentProvider, "org.key.office");
+  registerShareProvider("presentation", documentProvider, "org.key.office");
+  registerShareProvider("web", webProvider, "org.key.web");
+  registerShareProvider("file", fileProvider, "org.key.files");
+  registerShareProvider("collection", collectionProvider, "org.key.library");
+  registerShareProvider("library", libraryProvider, "org.key.library");
+  registerShareProvider("canvas", linkOnly, "org.key.canvas");
+  registerShareProvider("entity", linkOnly, "org.key.library");
 }
