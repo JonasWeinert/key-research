@@ -385,6 +385,11 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.6 adds a shared compact progress bar and count for percent-checked rollups
+  and nested board/list completion; without a completion column, child counts remain
+  counts only. Twenty focused cell, list and board tests, Electron typecheck and the
+  theme-colour check passed. The new progress display has not been visually inspected.
+
 - Phase 6c.5 preserves the database name supplied for a record target in the link
   picker, with a Page fallback when no detail is supplied. A focused picker test passed
   for row anchors, the fallback, sources and highlights. Phase 6c.4 remains blocked

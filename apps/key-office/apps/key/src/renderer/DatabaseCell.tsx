@@ -9,6 +9,7 @@ import { Icon } from "./icons";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelationChips";
 import type { Invoke } from "./library-api";
+import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
 export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs, editOnMount, onEditStarted, onCreateOption, onIndent }: {
@@ -100,6 +101,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     }
   };
   const options = cellOptions(column);
+  const progress = column.type === "rollup" && (column.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
   if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
   if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}>
@@ -131,7 +133,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     title={column.type === "createdAt" || column.type === "updatedAt" ? new Date(column.type === "createdAt" ? row.createdAt : row.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : undefined}
     onDoubleClick={event => { event.stopPropagation(); begin(); }} onClick={() => { if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again.")); }}
     aria-label={`${column.name}: ${displayCell(column, row, refs) || "Empty"}${editable ? "" : ", read only"}`}>
-    {column.type === "select" || column.type === "multiSelect" ? (Array.isArray(value) ? value : value == null ? [] : [value]).map(id => {
+    {progress ? <DatabaseProgress {...progress} label={`${column.name}: ${progress.done} of ${progress.total} done`} /> : column.type === "select" || column.type === "multiSelect" ? (Array.isArray(value) ? value : value == null ? [] : [value]).map(id => {
       const option = options.find(item => item.id === id);
       return <span key={String(id)} className="key-db-option-pill" data-color={option?.color ?? "gray"}>{option?.name ?? String(id)}</span>;
     }) : displayCell(column, row, refs)}

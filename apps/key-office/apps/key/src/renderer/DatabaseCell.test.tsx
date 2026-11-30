@@ -28,6 +28,16 @@ async function render(type: string, value: unknown = null, config: unknown = {},
 }
 
 describe("database cells", () => {
+  it("renders percent-checked rollups as read-only progress, including empty totals", async () => {
+    const result = await render("rollup", { done: 2, total: 4 }, { fn: "percentChecked" });
+    expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("50");
+    expect(host.textContent).toContain("2 / 4");
+    await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
+    expect(result.commit).not.toHaveBeenCalled();
+    await render("rollup", { done: 0, total: 0 }, { fn: "percentChecked" });
+    expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("0");
+    expect(host.textContent).toContain("0 / 0");
+  });
   it("indents a newly inserted empty title on Tab while preserving ordinary editor navigation", async () => {
     const indent = vi.fn(), move = vi.fn(), commit = vi.fn(async () => {});
     const renderNew = async () => {

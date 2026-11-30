@@ -330,6 +330,10 @@
 .key-db-list-title { flex: 1; min-width: 0; }
 .key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
 .key-db-list-progress { flex: none; padding: 0 12px; color: var(--kx-text-2); font-size: 12px; }
+.key-db-progress { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--kx-text-2); font-size: 12px; }
+.key-db-progress-track { display: block; flex: none; width: 48px; height: 4px; overflow: hidden; border-radius: 4px; background: var(--kx-line); }
+.key-db-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--kx-accent); }
+.key-db-progress-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .key-db-gallery-content { display: flex; flex-direction: column; min-width: 0; padding: 12px; gap: 4px; }
 .key-db-gallery-title { font-weight: 600; }
 .key-db-gallery-property { color: var(--kx-text-2); }

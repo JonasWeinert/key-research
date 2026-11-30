@@ -24,6 +24,9 @@ it("connects the board to group windows, card moves, row creation and saved opti
   const cards = [...host.querySelectorAll<HTMLButtonElement>(".key-db-board-card")];
   const columns = [...host.querySelectorAll<HTMLElement>(".key-db-board-column")];
   expect(cards.length).toBeGreaterThan(0); expect(columns.length).toBeGreaterThan(1);
+  const progress = host.querySelector('[role="progressbar"][aria-label="1 of 2 sub-items done"]');
+  expect(progress?.getAttribute("aria-valuenow")).toBe("50");
+  expect(progress?.parentElement?.textContent).toBe("1 / 2");
   const transfer = { effectAllowed: "", setData() {} };
   const drag = (type: string) => { const event = new Event(type, { bubbles: true, cancelable: true }); Object.defineProperty(event, "dataTransfer", { value: transfer }); return event; };
   await act(async () => { cards[0].dispatchEvent(drag("dragstart")); columns[1].dispatchEvent(drag("drop")); await flush(); });
@@ -47,7 +50,23 @@ it("gives cards enough room for their chosen properties", async () => {
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
   await act(async () => { await flush(); });
   const card = host.querySelector<HTMLElement>(".key-db-board-card")!;
-  expect(card.querySelectorAll("span")).toHaveLength(5);
+  expect(card.querySelectorAll(".key-db-board-property")).toHaveLength(5);
   expect(parseInt(card.style.height, 10)).toBeGreaterThanOrEqual(150);
+  await act(async () => root.unmount()); host.remove();
+});
+
+it("shows only the child count when there is no completion column", async () => {
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const specimen = createDatabaseSpecimen();
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
+    const result = await specimen<T>(command, args, workspaceId);
+    if (command === "store_database_open") (result as { schema: { doneColumn: string | null } }).schema.doneColumn = null;
+    return result;
+  };
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await flush(); });
+  await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
+  await act(async () => { await flush(); });
+  expect(host.querySelector(".key-db-board-card")?.textContent).toContain("2 sub-items");
+  expect(host.querySelector('.key-db-board-card [role="progressbar"]')).toBeNull();
   await act(async () => root.unmount()); host.remove();
 });

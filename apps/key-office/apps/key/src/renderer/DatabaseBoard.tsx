@@ -5,6 +5,7 @@ import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabaseColumn, type DatabaseViewSpec, type DatabaseWindow, type DatabaseWindowRow } from "./database-client";
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
+import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
 type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
 type Drag = { row: DatabaseWindowRow; group: string };
@@ -90,8 +91,11 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
       {Array.from({ length: Math.max(0, last - first) }, (_, i) => first + i).map(index => { const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <button className="key-db-board-card" type="button" key={row.id} style={{ top: index * height, height: height - 8 }} draggable
         onDragStart={event => { drag.current = { row, group: group.key }; event.dataTransfer.setData("text/plain", row.id); event.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { drag.current = null; }}
         onDrop={event => { if (!drag.current) return; event.preventDefault(); event.stopPropagation(); const moving = drag.current; drag.current = null; onMove(moving, group, { id: row.id, offset: index }); }} onClick={() => onOpen(row)}>
-        <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>{properties.map(property => <span key={property.id}>{displayCell(property, row, refs)}</span>)}
-        {nested && row.childCount > 0 && <small>{client.schema?.doneColumn ? `${row.childDone} / ${row.childCount} done` : `${row.childCount} sub-items`}</small>}
+        <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>{properties.map(property => {
+          const progress = property.type === "rollup" && (property.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(row.cells[property.id]) : undefined;
+          return <span className="key-db-board-property" key={property.id}>{progress ? <DatabaseProgress {...progress} label={`${property.name}: ${progress.done} of ${progress.total} done`} /> : displayCell(property, row, refs)}</span>;
+        })}
+        {nested && row.childCount > 0 && (client.schema?.doneColumn ? <DatabaseProgress done={row.childDone} total={row.childCount} label={`${row.childDone} of ${row.childCount} sub-items done`} /> : <small>{row.childCount} sub-items</small>)}
       </button>; })}
     </div></div><button type="button" className="key-db-board-add" onClick={() => onAdd(group)}>+ New</button></>}
   </div>;

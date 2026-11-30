@@ -340,7 +340,7 @@ interface was built against a mocked host; this phase makes it true against the 
       insufficient to guarantee the stated restriction.
 - [x] 6c.5 Find and the link picker show a database row with its database's name (was
       6.5): fix `item-links.ts` so a record target keeps the detail the host supplies.
-- [ ] 6c.6 Sub-item progress cell (was 6.10): a `percentChecked` rollup renders as a small
+- [x] 6c.6 Sub-item progress cell (was 6.10): a `percentChecked` rollup renders as a small
       progress bar with "done / total"; board cards and list rows use `childDone` and
       `childCount` the same way.
 - [ ] 6c.7 The plan flags high-fan-out sub-item windows for review. Test a parent with
