@@ -1,0 +1,138 @@
+/* Plugin themes (K10, docs/architecture/plugins.md §4.2): density and the named component slots.
+   A theme sets only custom properties (compiled in Rust, applied by apply-theme.ts). Each slot
+   rule below is guarded by the slot being set (`data-kx-slots`), so Key's own look never
+   passes through here, and falls back to the surface's own token. Document content (PDF
+   pages, note and canvas colours, highlights) has no slot and is never re-themed. */
+
+/* ── Density: row, control and header heights (Settings › Appearance) ── */
+:root:root[data-kx-density="compact"] {
+  --kx-row-h-compact: 22px;
+  --kx-row-h: 24px;
+  --kx-row-h-double: 40px;
+  --kx-control-h: 24px;
+  --kx-control-h-lg: 28px;
+  --kx-header-h: 40px;
+}
+:root:root[data-kx-density="comfortable"] {
+  --kx-row-h-compact: 28px;
+  --kx-row-h: 32px;
+  --kx-row-h-double: 52px;
+  --kx-control-h-lg: 34px;
+  --kx-header-h: 48px;
+}
+
+/* ── Fonts: reading mode's serif follows the theme's serif face ── */
+:root[data-kx-fonts~="serif"] {
+  --kx-reading-serif: var(--kx-font-serif);
+}
+
+/* ── Window ── */
+:root[data-kx-slots~="window.background"] :is(.kx-main, .key-shell-body) {
+  background: var(--kx-slot-window-background, var(--kx-bg));
+}
+:root[data-kx-slots~="window.foreground"] .key-shell {
+  color: var(--kx-slot-window-foreground, var(--kx-text));
+}
+
+/* ── Sidebar ── */
+:root[data-kx-slots~="sidebar.background"] .key-sidebar-slot {
+  background: var(--kx-slot-sidebar-background, var(--kx-sidebar-tint));
+}
+:root[data-kx-slots~="sidebar.material.solid"] .key-sidebar-slot {
+  background: var(--kx-slot-sidebar-background, var(--kx-sidebar-solid));
+}
+:root[data-kx-slots~="sidebar.foreground"] .key-sidebar-slot {
+  color: var(--kx-slot-sidebar-foreground, var(--kx-text));
+}
+:root[data-kx-slots~="sidebar.row.selected.background"] .kx-nav-item[aria-current="page"] {
+  background: var(--kx-slot-sidebar-row-selected-background, var(--kx-sidebar-selected));
+}
+:root[data-kx-slots~="sidebar.row.selected.foreground"] .kx-nav-item[aria-current="page"] {
+  color: var(--kx-slot-sidebar-row-selected-foreground, var(--kx-text));
+}
+
+/* ── Tab bar and the active tab ── */
+:root[data-kx-slots~="tabBar.background"] .kx-tabs {
+  background: var(--kx-slot-tabbar-background, var(--kx-bg));
+}
+:root[data-kx-slots~="tabBar.border"] .kx-tabs {
+  box-shadow: inset 0 -1px 0 var(--kx-slot-tabbar-border, var(--kx-line));
+}
+:root[data-kx-slots~="tab.active.background"] .kx-tab[aria-selected="true"] {
+  background: var(--kx-slot-tab-active-background, var(--kx-accent-soft));
+}
+:root[data-kx-slots~="tab.active.foreground"] .kx-tab[aria-selected="true"] {
+  color: var(--kx-slot-tab-active-foreground, var(--kx-text));
+}
+
+/* ── Inspector ── */
+:root[data-kx-slots~="inspector.background"] .kx-inspector {
+  background: var(--kx-slot-inspector-background, var(--kx-bg-sunken));
+}
+:root[data-kx-slots~="inspector.border"] .kx-inspector {
+  border-left-color: var(--kx-slot-inspector-border, var(--kx-line));
+}
+
+/* ── Status bar ── */
+:root[data-kx-slots~="statusBar.background"] .kx-status-bar {
+  background: var(--kx-slot-statusbar-background, var(--kx-bg-sunken));
+}
+:root[data-kx-slots~="statusBar.foreground"] .kx-status-bar {
+  color: var(--kx-slot-statusbar-foreground, var(--kx-text-2));
+}
+:root[data-kx-slots~="statusBar.border"] .kx-status-bar {
+  border-top-color: var(--kx-slot-statusbar-border, var(--kx-line));
+}
+
+/* ── Lists: the focused selection ── */
+:root[data-kx-slots~="list.row.selected.background"] .kx-list:focus-within .kx-row[aria-selected="true"] {
+  background: var(--kx-slot-list-row-selected-background, var(--kx-accent));
+}
+:root[data-kx-slots~="list.row.selected.foreground"] .kx-list:focus-within .kx-row[aria-selected="true"] {
+  color: var(--kx-slot-list-row-selected-foreground, var(--kx-accent-ink));
+}
+
+/* ── Menus ── */
+:root[data-kx-slots~="menu.background"] :is(.kx-menu-popover, .kx-item-menu, .kx-context-menu) {
+  background: var(--kx-slot-menu-background, var(--kx-bg-raised));
+}
+:root[data-kx-slots~="menu.item.highlighted.background"] :is(.kx-menu-popover, .kx-item-menu, .kx-context-menu) {
+  --kx-menu-highlight: var(--kx-slot-menu-item-highlighted-background);
+}
+:root[data-kx-slots~="menu.item.highlighted.foreground"] :is(.kx-menu-popover, .kx-item-menu, .kx-context-menu) {
+  --kx-menu-highlight-ink: var(--kx-slot-menu-item-highlighted-foreground);
+}
+
+/* ── Sheets and windows over the shell ── */
+:root[data-kx-slots~="sheet.background"] .key-global-drawer {
+  background: var(--kx-slot-sheet-background, var(--kx-bg));
+}
+
+/* ── Primary buttons ── */
+:root[data-kx-slots~="button.primary.background"] :is(.kx-button-primary, .key-ui-root .kui-button[data-variant="primary"]) {
+  background: var(--kx-slot-button-primary-background, var(--kx-accent));
+}
+:root[data-kx-slots~="button.primary.foreground"] :is(.kx-button-primary, .key-ui-root .kui-button[data-variant="primary"]) {
+  color: var(--kx-slot-button-primary-foreground, var(--kx-accent-ink));
+}
+:root[data-kx-slots~="button.primary.radius"] :is(.kx-button-primary, .key-ui-root .kui-button[data-variant="primary"]) {
+  border-radius: var(--kx-slot-button-primary-radius, var(--kx-radius-sm));
+}
+
+/* ── Fields ── */
+:root[data-kx-slots~="field.border"] :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select, .kx-settings-select) {
+  border-color: var(--kx-slot-field-border, var(--kx-line-strong));
+}
+:root[data-kx-slots~="field.background"] :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select, .kx-settings-select) {
+  background: var(--kx-slot-field-background, var(--kx-bg-raised));
+}
+
+/* ── Note page: the frame around a note, not its content colours ── */
+:root[data-kx-slots~="note.page.background"] .kx-note-page {
+  background: var(--kx-slot-note-page-background, var(--kx-bg));
+}
+
+/* ── Command palette ── */
+:root[data-kx-slots~="palette.background"] .kx-palette {
+  background: var(--kx-slot-palette-background, var(--kx-bg-raised));
+}

@@ -579,6 +579,9 @@ pub struct CompiledTheme {
     pub preview: BTreeMap<String, Swatch>,
     /// Families the theme names without files: used when installed on this Mac.
     pub system_fonts: Vec<String>,
+    /// Colour tokens per appearance (`light`, `dark`), for surfaces outside Key's windows that
+    /// take colours only (the browser add-on's panel).
+    pub colors: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 /// `Paper Light` → `paper-light`.
@@ -710,7 +713,15 @@ pub fn compile(plugin: &str, themes: &[Theme]) -> Vec<CompiledTheme> {
                     Swatch { window: get("kx-bg"), sidebar, raised: get("kx-bg-raised"), text: get("kx-text"), secondary: get("kx-text-2"), accent: get("kx-accent"), line: get("kx-line") },
                 );
             }
+            let colors = pair
+                .iter()
+                .map(|t| {
+                    let key = if t.appearance == Appearance::Light { "light" } else { "dark" };
+                    (key.to_string(), t.tokens.iter().filter(|(k, _)| token_kind(k) == Some(Color)).map(|(k, v)| (k.clone(), v.clone())).collect())
+                })
+                .collect();
             CompiledTheme {
+                colors,
                 id: format!("{plugin}/{}", slug(title)),
                 plugin: plugin.into(),
                 title: title.into(),

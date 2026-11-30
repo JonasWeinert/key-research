@@ -128,13 +128,13 @@ impl Kernel {
     /// whose fonts no longer resolve, falls back to Key's own and says why.
     pub fn themes_active(&self) -> Value {
         let density = self.choices.appearance.density;
-        let none = |problem: Option<String>| json!({"id": null, "title": "Key", "css": "", "slots": [], "fonts": [], "systemFonts": [], "density": density, "problem": problem});
+        let none = |problem: Option<String>| json!({"id": null, "title": "Key", "css": "", "colors": {}, "slots": [], "fonts": [], "systemFonts": [], "density": density, "problem": problem});
         let Some(id) = &self.choices.appearance.theme else { return none(None) };
         let Some(theme) = self.compiled_themes().into_iter().find(|t| &t.id == id) else {
             return none(Some(format!("The theme {id} is not available; its plugin is off or removed")));
         };
         match self.theme_fonts(&theme) {
-            Ok(fonts) => json!({"id": theme.id, "title": theme.title, "plugin": theme.plugin, "css": theme.css, "slots": theme.slots, "fonts": fonts, "systemFonts": theme.system_fonts, "density": density, "problem": null}),
+            Ok(fonts) => json!({"id": theme.id, "title": theme.title, "plugin": theme.plugin, "css": theme.css, "colors": theme.colors, "slots": theme.slots, "fonts": fonts, "systemFonts": theme.system_fonts, "density": density, "problem": null}),
             Err(problem) => none(Some(problem)),
         }
     }

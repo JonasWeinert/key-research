@@ -31,6 +31,7 @@ import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, kernel, useKernel } from "./kernel/client";
 import { registerKernelIpc } from "./kernel/ipc";
+import { ThemeService, keyPages, registerThemeIpc } from "./themes";
 import { preferredBackend } from "./secrets";
 import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
@@ -3799,6 +3800,8 @@ let officeStopped = false;
 let pluginsStopped = false;
 let kernelStopped = false;
 let kernelClient: KernelClient | undefined;
+// Plugin themes (K10): the kernel keeps the choice; every Key window applies it live.
+const themes = new ThemeService({ kernel: () => kernelClient, targets: () => keyPages(webContents.getAllWebContents(), join(__dirname, "../renderer")) });
 app.on("will-quit", (event) => {
   if (!kernelStopped) {
     kernelStopped = true; event.preventDefault();
@@ -3848,6 +3851,7 @@ else
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
         onEvent: (name, result) => {
+          themes.kernelEvent(name);
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
@@ -3999,7 +4003,7 @@ else
       });
       watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
-      serveNoteMedia(registry);
+      serveNoteMedia(registry, (id) => themes.font(id));
       tempPdfs = new TempPdfs(browserCache(), { workspace: scratchWorkspace, invoke: (c, a, id) => registry.invoke(c, a, id) });
       findPdfPages = new FindPdfPages(join(browserCache(), "find-pdf-pages"), (c, a, id) => registry.invoke(c, a, id), () => {
         for (const v of views.values()) if (v.findPdf && v.pdfFor) void findPdfLandedSnapshot(v);
@@ -4036,6 +4040,7 @@ else
               return workspace;
             },
             changed: () => emit("library-changed"),
+            theme: () => themes.extensionTheme(),
           }),
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
@@ -4252,6 +4257,7 @@ else
         return window.window.id;
       });
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
+      registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),

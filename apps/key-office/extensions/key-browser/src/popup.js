@@ -7,6 +7,7 @@
     const [tab] = await api.tabs.query({ active: true, currentWindow: true });
     const page = KeyBrowser.pageCapabilities(tab);
     document.documentElement.dataset.theme = state.settings?.theme ?? "system";
+    KeyBrowser.applyTheme?.(document, state.themeCss ?? "");
     $("connection").textContent = KeyBrowser.connectionLabel(state);
     $("connection").dataset.connected = String(state.connected);
     $("page-name").textContent = page.title;

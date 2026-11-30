@@ -70,6 +70,23 @@
   // so a handle from an older scan never reveals or rewrites a different citation.
   const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
   K.citationId = (index, c) => `c${index}-${c.from ?? ""}-${hash(`${c.text}\u0000${c.href ?? ""}`)}`;
+  // The plugin theme Key shows (K10): its colour tokens only, checked again here, as the four
+  // blocks Key's own windows use. Never fonts, never anything but custom properties.
+  const THEME_NAME = /^kx-[a-z0-9-]+$/, THEME_VALUE = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([0-9a-z.%\/, -]{1,80}\)|transparent)$/i;
+  K.themeCss = theme => {
+    const block = colors => Object.entries(colors && typeof colors === "object" ? colors : {}).filter(([k, v]) => THEME_NAME.test(k) && !k.startsWith("kx-font") && typeof v === "string" && THEME_VALUE.test(v)).slice(0, 120).map(([k, v]) => `--${k}: ${v};`).join(" ");
+    const light = block(theme?.colors?.light), dark = block(theme?.colors?.dark);
+    return [light && `:root:root[data-theme="light"] { ${light} } @media (prefers-color-scheme: light) { :root:root:not([data-theme="dark"]) { ${light} } }`,
+      dark && `:root:root[data-theme="dark"] { ${dark} } @media (prefers-color-scheme: dark) { :root:root:not([data-theme="light"]) { ${dark} } }`].filter(Boolean).join("\n");
+  };
+  /** Applies (or clears) the theme's colours on an extension page. */
+  K.applyTheme = (doc, css) => {
+    if (!doc?.adoptedStyleSheets || typeof CSSStyleSheet === "undefined") return;
+    const sheet = doc.__keyTheme ??= new CSSStyleSheet();
+    if (sheet.__css === css) return;
+    sheet.replaceSync(css || ""); sheet.__css = css;
+    if (!doc.adoptedStyleSheets.includes(sheet)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  };
   K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key is not running";
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

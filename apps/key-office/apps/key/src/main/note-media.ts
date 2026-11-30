@@ -4,7 +4,8 @@
 // survive the workspace folder being renamed or moved. `key-media://icons/<sha256>[-64].png`
 // serves a site icon from the app's shared, content-addressed icon store (KEY_ICON_DIR); its
 // files never change, so the renderer may cache them for good. Embedded players get what they
-// need to load, and links they open go to the user's browser.
+// need to load, and links they open go to the user's browser. `key-media://theme-fonts/<id>`
+// serves a plugin theme's font file (main/themes.ts).
 import { net, protocol, session } from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,10 +24,12 @@ export function registerMediaScheme() {
 
 const notFound = () => new Response("Not found", { status: 404 });
 
-export function serveNoteMedia(registry: Registry) {
+export function serveNoteMedia(registry: Registry, themeFont?: (id: string) => { path: string; type: string } | undefined) {
   protocol.handle(MEDIA_SCHEME, async (request) => {
     const url = new URL(request.url);
     if (url.hostname === "icons") return serveIcon(url.pathname.slice(1));
+    // A plugin theme's font (main/themes.ts): only files the kernel resolved inside a package.
+    if (url.hostname === "theme-fonts") return serveThemeFont(themeFont?.(url.pathname.slice(1)));
     // standard schemes lower-case the host
     const workspace = (await registry.list()).find((w) => w.id.toLowerCase() === url.hostname);
     if (!workspace) return notFound();
@@ -40,6 +43,13 @@ export function serveNoteMedia(registry: Registry) {
     }
     return notFound();
   });
+}
+
+async function serveThemeFont(font: { path: string; type: string } | undefined) {
+  if (!font) return notFound();
+  const response = await net.fetch(pathToFileURL(font.path).toString()).catch(() => null);
+  if (!response?.ok) return notFound();
+  return new Response(response.body, { headers: { "content-type": font.type, "cache-control": "no-cache" } });
 }
 
 async function serveIcon(name: string) {

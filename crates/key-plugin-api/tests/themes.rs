@@ -167,3 +167,20 @@ fn compiled_css_is_only_custom_properties() {
     assert_eq!(paper.preview["dark"].window, "#1f1b16");
     assert_eq!(paper.system_fonts, vec!["New York".to_string()]);
 }
+
+/// The compiled first-party themes, as the kernel gives them, for the renderer's tests and
+/// specimens. Rewrite with `KEY_PLUGIN_API_BLESS=1 cargo test`.
+#[test]
+fn committed_compiled_themes_are_current() {
+    let path = repo().join("apps/key-office/apps/key/src/renderer/theme/first-party-themes.json");
+    let mut all = Vec::new();
+    for id in ["org.key.theme-paper", "org.key.theme-contrast"] {
+        all.extend(theme::compile(id, &first_party(id).contributes.themes));
+    }
+    let generated = serde_json::to_string_pretty(&all).unwrap() + "\n";
+    if std::env::var_os("KEY_PLUGIN_API_BLESS").is_some() {
+        std::fs::write(&path, &generated).unwrap();
+    }
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(committed == generated, "first-party-themes.json is stale; run KEY_PLUGIN_API_BLESS=1 cargo test");
+}

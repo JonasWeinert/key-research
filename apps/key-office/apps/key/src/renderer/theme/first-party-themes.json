@@ -1,0 +1,276 @@
+[
+  {
+    "id": "org.key.theme-paper/paper",
+    "plugin": "org.key.theme-paper",
+    "title": "Paper",
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "css": ":root:root[data-theme=\"light\"] {\n  --kx-accent: #9a4a1f;\n  --kx-accent-ink: #ffffff;\n  --kx-accent-soft: rgb(154 74 31 / 0.13);\n  --kx-accent-text: #87401a;\n  --kx-amber: #b0670c;\n  --kx-bg: #f7f2e8;\n  --kx-bg-raised: #fcf9f2;\n  --kx-bg-sunken: #efe8da;\n  --kx-code-ink: #a3361f;\n  --kx-fill: rgb(60 45 20 / 0.06);\n  --kx-fill-2: rgb(60 45 20 / 0.1);\n  --kx-font-display: \"New York\", -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Helvetica Neue\", system-ui, sans-serif;\n  --kx-font-serif: \"Source Serif 4\", \"New York\", \"Iowan Old Style\", Charter, Georgia, serif;\n  --kx-green: #3f7d3a;\n  --kx-indigo: #5a52b0;\n  --kx-line: rgb(60 45 20 / 0.12);\n  --kx-line-content: rgb(60 45 20 / 0.45);\n  --kx-line-strong: rgb(60 45 20 / 0.2);\n  --kx-on-accent: rgb(255 255 255 / 0.2);\n  --kx-red: #b8402b;\n  --kx-shadow-card: 0 1px 2px rgb(60 45 20 / 0.06), 0 0 0 0.5px rgb(60 45 20 / 0.1);\n  --kx-shadow-pop: 0 12px 32px -6px rgb(60 45 20 / 0.22), 0 0 0 0.5px rgb(60 45 20 / 0.14);\n  --kx-sidebar-selected: rgb(154 74 31 / 0.14);\n  --kx-sidebar-solid: #ebe3d3;\n  --kx-sidebar-tint: rgb(235 226 208 / 0.72);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-button-primary-radius: var(--kx-radius-sm);\n  --kx-slot-note-page-background: var(--kx-bg-raised);\n  --kx-slot-reader-canvas-background: var(--kx-bg-sunken);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-slot-tab-active-background: var(--kx-bg-raised);\n  --kx-text: #2b2620;\n  --kx-text-2: #5c5244;\n  --kx-text-3: #958a79;\n  --kx-text-muted: #625849;\n}\n@media (prefers-color-scheme: light) {\n:root:root:not([data-theme=\"dark\"]) {\n  --kx-accent: #9a4a1f;\n  --kx-accent-ink: #ffffff;\n  --kx-accent-soft: rgb(154 74 31 / 0.13);\n  --kx-accent-text: #87401a;\n  --kx-amber: #b0670c;\n  --kx-bg: #f7f2e8;\n  --kx-bg-raised: #fcf9f2;\n  --kx-bg-sunken: #efe8da;\n  --kx-code-ink: #a3361f;\n  --kx-fill: rgb(60 45 20 / 0.06);\n  --kx-fill-2: rgb(60 45 20 / 0.1);\n  --kx-font-display: \"New York\", -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Helvetica Neue\", system-ui, sans-serif;\n  --kx-font-serif: \"Source Serif 4\", \"New York\", \"Iowan Old Style\", Charter, Georgia, serif;\n  --kx-green: #3f7d3a;\n  --kx-indigo: #5a52b0;\n  --kx-line: rgb(60 45 20 / 0.12);\n  --kx-line-content: rgb(60 45 20 / 0.45);\n  --kx-line-strong: rgb(60 45 20 / 0.2);\n  --kx-on-accent: rgb(255 255 255 / 0.2);\n  --kx-red: #b8402b;\n  --kx-shadow-card: 0 1px 2px rgb(60 45 20 / 0.06), 0 0 0 0.5px rgb(60 45 20 / 0.1);\n  --kx-shadow-pop: 0 12px 32px -6px rgb(60 45 20 / 0.22), 0 0 0 0.5px rgb(60 45 20 / 0.14);\n  --kx-sidebar-selected: rgb(154 74 31 / 0.14);\n  --kx-sidebar-solid: #ebe3d3;\n  --kx-sidebar-tint: rgb(235 226 208 / 0.72);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-button-primary-radius: var(--kx-radius-sm);\n  --kx-slot-note-page-background: var(--kx-bg-raised);\n  --kx-slot-reader-canvas-background: var(--kx-bg-sunken);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-slot-tab-active-background: var(--kx-bg-raised);\n  --kx-text: #2b2620;\n  --kx-text-2: #5c5244;\n  --kx-text-3: #958a79;\n  --kx-text-muted: #625849;\n}\n}\n:root:root[data-theme=\"dark\"] {\n  --kx-accent: #d9834c;\n  --kx-accent-ink: #1f1b16;\n  --kx-accent-soft: rgb(224 136 79 / 0.2);\n  --kx-accent-text: #eda270;\n  --kx-amber: #e8a54a;\n  --kx-bg: #1f1b16;\n  --kx-bg-raised: #29241d;\n  --kx-bg-sunken: #18150f;\n  --kx-code-ink: #f08a6c;\n  --kx-fill: rgb(255 240 210 / 0.06);\n  --kx-fill-2: rgb(255 240 210 / 0.1);\n  --kx-font-display: \"New York\", -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Helvetica Neue\", system-ui, sans-serif;\n  --kx-font-serif: \"Source Serif 4\", \"New York\", \"Iowan Old Style\", Charter, Georgia, serif;\n  --kx-green: #7cc47a;\n  --kx-indigo: #a09af0;\n  --kx-line: rgb(255 240 210 / 0.1);\n  --kx-line-content: rgb(255 240 210 / 0.35);\n  --kx-line-strong: rgb(255 240 210 / 0.17);\n  --kx-on-accent: rgb(31 27 22 / 0.2);\n  --kx-red: #f07a63;\n  --kx-sidebar-selected: rgb(224 136 79 / 0.2);\n  --kx-sidebar-solid: #25201a;\n  --kx-sidebar-tint: rgb(37 32 26 / 0.8);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-button-primary-radius: var(--kx-radius-sm);\n  --kx-slot-note-page-background: var(--kx-bg-raised);\n  --kx-slot-reader-canvas-background: var(--kx-bg-sunken);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-slot-tab-active-background: var(--kx-bg-raised);\n  --kx-text: #ede4d3;\n  --kx-text-2: #c2b5a0;\n  --kx-text-3: #857a68;\n  --kx-text-muted: #ab9f8b;\n}\n@media (prefers-color-scheme: dark) {\n:root:root:not([data-theme=\"light\"]) {\n  --kx-accent: #d9834c;\n  --kx-accent-ink: #1f1b16;\n  --kx-accent-soft: rgb(224 136 79 / 0.2);\n  --kx-accent-text: #eda270;\n  --kx-amber: #e8a54a;\n  --kx-bg: #1f1b16;\n  --kx-bg-raised: #29241d;\n  --kx-bg-sunken: #18150f;\n  --kx-code-ink: #f08a6c;\n  --kx-fill: rgb(255 240 210 / 0.06);\n  --kx-fill-2: rgb(255 240 210 / 0.1);\n  --kx-font-display: \"New York\", -apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Helvetica Neue\", system-ui, sans-serif;\n  --kx-font-serif: \"Source Serif 4\", \"New York\", \"Iowan Old Style\", Charter, Georgia, serif;\n  --kx-green: #7cc47a;\n  --kx-indigo: #a09af0;\n  --kx-line: rgb(255 240 210 / 0.1);\n  --kx-line-content: rgb(255 240 210 / 0.35);\n  --kx-line-strong: rgb(255 240 210 / 0.17);\n  --kx-on-accent: rgb(31 27 22 / 0.2);\n  --kx-red: #f07a63;\n  --kx-sidebar-selected: rgb(224 136 79 / 0.2);\n  --kx-sidebar-solid: #25201a;\n  --kx-sidebar-tint: rgb(37 32 26 / 0.8);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-button-primary-radius: var(--kx-radius-sm);\n  --kx-slot-note-page-background: var(--kx-bg-raised);\n  --kx-slot-reader-canvas-background: var(--kx-bg-sunken);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-slot-tab-active-background: var(--kx-bg-raised);\n  --kx-text: #ede4d3;\n  --kx-text-2: #c2b5a0;\n  --kx-text-3: #857a68;\n  --kx-text-muted: #ab9f8b;\n}\n}\n",
+    "slots": [
+      "button.primary.background",
+      "button.primary.foreground",
+      "button.primary.radius",
+      "note.page.background",
+      "reader.canvas.background",
+      "sidebar.background",
+      "sidebar.material.solid",
+      "tab.active.background"
+    ],
+    "fonts": [
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "appearance": "light"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-It.ttf",
+        "weight": 400,
+        "italic": true,
+        "appearance": "light"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Semibold.ttf",
+        "weight": 600,
+        "italic": false,
+        "appearance": "light"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "appearance": "light"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "appearance": "dark"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-It.ttf",
+        "weight": 400,
+        "italic": true,
+        "appearance": "dark"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Semibold.ttf",
+        "weight": 600,
+        "italic": false,
+        "appearance": "dark"
+      },
+      {
+        "family": "Source Serif 4",
+        "role": "serif",
+        "path": "fonts/SourceSerif4-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "appearance": "dark"
+      }
+    ],
+    "preview": {
+      "dark": {
+        "window": "#1f1b16",
+        "sidebar": "#25201a",
+        "raised": "#29241d",
+        "text": "#ede4d3",
+        "secondary": "#c2b5a0",
+        "accent": "#d9834c",
+        "line": "rgb(255 240 210 / 0.1)"
+      },
+      "light": {
+        "window": "#f7f2e8",
+        "sidebar": "#ebe3d3",
+        "raised": "#fcf9f2",
+        "text": "#2b2620",
+        "secondary": "#5c5244",
+        "accent": "#9a4a1f",
+        "line": "rgb(60 45 20 / 0.12)"
+      }
+    },
+    "systemFonts": [
+      "New York"
+    ],
+    "colors": {
+      "dark": {
+        "kx-accent": "#d9834c",
+        "kx-accent-ink": "#1f1b16",
+        "kx-accent-soft": "rgb(224 136 79 / 0.2)",
+        "kx-accent-text": "#eda270",
+        "kx-amber": "#e8a54a",
+        "kx-bg": "#1f1b16",
+        "kx-bg-raised": "#29241d",
+        "kx-bg-sunken": "#18150f",
+        "kx-code-ink": "#f08a6c",
+        "kx-fill": "rgb(255 240 210 / 0.06)",
+        "kx-fill-2": "rgb(255 240 210 / 0.1)",
+        "kx-green": "#7cc47a",
+        "kx-indigo": "#a09af0",
+        "kx-line": "rgb(255 240 210 / 0.1)",
+        "kx-line-content": "rgb(255 240 210 / 0.35)",
+        "kx-line-strong": "rgb(255 240 210 / 0.17)",
+        "kx-on-accent": "rgb(31 27 22 / 0.2)",
+        "kx-red": "#f07a63",
+        "kx-sidebar-selected": "rgb(224 136 79 / 0.2)",
+        "kx-sidebar-solid": "#25201a",
+        "kx-sidebar-tint": "rgb(37 32 26 / 0.8)",
+        "kx-text": "#ede4d3",
+        "kx-text-2": "#c2b5a0",
+        "kx-text-3": "#857a68",
+        "kx-text-muted": "#ab9f8b"
+      },
+      "light": {
+        "kx-accent": "#9a4a1f",
+        "kx-accent-ink": "#ffffff",
+        "kx-accent-soft": "rgb(154 74 31 / 0.13)",
+        "kx-accent-text": "#87401a",
+        "kx-amber": "#b0670c",
+        "kx-bg": "#f7f2e8",
+        "kx-bg-raised": "#fcf9f2",
+        "kx-bg-sunken": "#efe8da",
+        "kx-code-ink": "#a3361f",
+        "kx-fill": "rgb(60 45 20 / 0.06)",
+        "kx-fill-2": "rgb(60 45 20 / 0.1)",
+        "kx-green": "#3f7d3a",
+        "kx-indigo": "#5a52b0",
+        "kx-line": "rgb(60 45 20 / 0.12)",
+        "kx-line-content": "rgb(60 45 20 / 0.45)",
+        "kx-line-strong": "rgb(60 45 20 / 0.2)",
+        "kx-on-accent": "rgb(255 255 255 / 0.2)",
+        "kx-red": "#b8402b",
+        "kx-sidebar-selected": "rgb(154 74 31 / 0.14)",
+        "kx-sidebar-solid": "#ebe3d3",
+        "kx-sidebar-tint": "rgb(235 226 208 / 0.72)",
+        "kx-text": "#2b2620",
+        "kx-text-2": "#5c5244",
+        "kx-text-3": "#958a79",
+        "kx-text-muted": "#625849"
+      }
+    }
+  },
+  {
+    "id": "org.key.theme-contrast/high-contrast",
+    "plugin": "org.key.theme-contrast",
+    "title": "High contrast",
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "css": ":root:root[data-theme=\"light\"] {\n  --kx-accent: #0040c0;\n  --kx-accent-ink: #ffffff;\n  --kx-accent-soft: rgb(0 64 192 / 0.14);\n  --kx-accent-text: #0037a6;\n  --kx-amber: #8a5200;\n  --kx-bg: #ffffff;\n  --kx-bg-raised: #ffffff;\n  --kx-bg-sunken: #f2f2f2;\n  --kx-code-ink: #a01010;\n  --kx-fill: rgb(0 0 0 / 0.07);\n  --kx-fill-2: rgb(0 0 0 / 0.12);\n  --kx-green: #0a6b2e;\n  --kx-indigo: #3b2fc9;\n  --kx-line: rgb(0 0 0 / 0.32);\n  --kx-line-content: rgb(0 0 0 / 0.7);\n  --kx-line-strong: rgb(0 0 0 / 0.6);\n  --kx-on-accent: rgb(255 255 255 / 0.24);\n  --kx-red: #b3140b;\n  --kx-shadow-card: 0 0 0 1px rgb(0 0 0 / 0.4);\n  --kx-shadow-lift: 0 8px 24px -8px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.5);\n  --kx-shadow-pop: 0 12px 32px -6px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.6);\n  --kx-shadow-sm: 0 0 0 1px rgb(0 0 0 / 0.4);\n  --kx-sidebar-selected: rgb(0 0 0 / 0.14);\n  --kx-sidebar-solid: #ebebeb;\n  --kx-sidebar-tint: rgb(235 235 235 / 0.94);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-field-border: var(--kx-line-strong);\n  --kx-slot-list-row-selected-background: var(--kx-accent);\n  --kx-slot-list-row-selected-foreground: var(--kx-accent-ink);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-syntax-comment: #4b5560;\n  --kx-syntax-function: #1f4f55;\n  --kx-syntax-keyword: #7a0f72;\n  --kx-syntax-number: #1a00a8;\n  --kx-syntax-string: #a3120e;\n  --kx-syntax-type: #073a59;\n  --kx-text: #000000;\n  --kx-text-2: #2e2e2e;\n  --kx-text-3: #4a4a4a;\n  --kx-text-muted: #383838;\n}\n@media (prefers-color-scheme: light) {\n:root:root:not([data-theme=\"dark\"]) {\n  --kx-accent: #0040c0;\n  --kx-accent-ink: #ffffff;\n  --kx-accent-soft: rgb(0 64 192 / 0.14);\n  --kx-accent-text: #0037a6;\n  --kx-amber: #8a5200;\n  --kx-bg: #ffffff;\n  --kx-bg-raised: #ffffff;\n  --kx-bg-sunken: #f2f2f2;\n  --kx-code-ink: #a01010;\n  --kx-fill: rgb(0 0 0 / 0.07);\n  --kx-fill-2: rgb(0 0 0 / 0.12);\n  --kx-green: #0a6b2e;\n  --kx-indigo: #3b2fc9;\n  --kx-line: rgb(0 0 0 / 0.32);\n  --kx-line-content: rgb(0 0 0 / 0.7);\n  --kx-line-strong: rgb(0 0 0 / 0.6);\n  --kx-on-accent: rgb(255 255 255 / 0.24);\n  --kx-red: #b3140b;\n  --kx-shadow-card: 0 0 0 1px rgb(0 0 0 / 0.4);\n  --kx-shadow-lift: 0 8px 24px -8px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.5);\n  --kx-shadow-pop: 0 12px 32px -6px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.6);\n  --kx-shadow-sm: 0 0 0 1px rgb(0 0 0 / 0.4);\n  --kx-sidebar-selected: rgb(0 0 0 / 0.14);\n  --kx-sidebar-solid: #ebebeb;\n  --kx-sidebar-tint: rgb(235 235 235 / 0.94);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-field-border: var(--kx-line-strong);\n  --kx-slot-list-row-selected-background: var(--kx-accent);\n  --kx-slot-list-row-selected-foreground: var(--kx-accent-ink);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-syntax-comment: #4b5560;\n  --kx-syntax-function: #1f4f55;\n  --kx-syntax-keyword: #7a0f72;\n  --kx-syntax-number: #1a00a8;\n  --kx-syntax-string: #a3120e;\n  --kx-syntax-type: #073a59;\n  --kx-text: #000000;\n  --kx-text-2: #2e2e2e;\n  --kx-text-3: #4a4a4a;\n  --kx-text-muted: #383838;\n}\n}\n:root:root[data-theme=\"dark\"] {\n  --kx-accent: #6cb4ff;\n  --kx-accent-ink: #000000;\n  --kx-accent-soft: rgb(108 180 255 / 0.26);\n  --kx-accent-text: #8ec7ff;\n  --kx-amber: #ffc457;\n  --kx-bg: #000000;\n  --kx-bg-raised: #141414;\n  --kx-bg-sunken: #000000;\n  --kx-code-ink: #ff9a92;\n  --kx-fill: rgb(255 255 255 / 0.1);\n  --kx-fill-2: rgb(255 255 255 / 0.16);\n  --kx-green: #5fe39a;\n  --kx-indigo: #b4b2ff;\n  --kx-line: rgb(255 255 255 / 0.38);\n  --kx-line-content: rgb(255 255 255 / 0.75);\n  --kx-line-strong: rgb(255 255 255 / 0.65);\n  --kx-on-accent: rgb(0 0 0 / 0.2);\n  --kx-red: #ff8a80;\n  --kx-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.45);\n  --kx-shadow-lift: 0 10px 28px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.55);\n  --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.65);\n  --kx-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.45);\n  --kx-sidebar-selected: rgb(255 255 255 / 0.2);\n  --kx-sidebar-solid: #0f0f0f;\n  --kx-sidebar-tint: rgb(15 15 15 / 0.94);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-field-border: var(--kx-line-strong);\n  --kx-slot-list-row-selected-background: var(--kx-accent);\n  --kx-slot-list-row-selected-foreground: var(--kx-accent-ink);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-syntax-comment: #b5bec7;\n  --kx-syntax-function: #8fd6c4;\n  --kx-syntax-keyword: #ff9ccb;\n  --kx-syntax-number: #ecdf9c;\n  --kx-syntax-string: #ffa093;\n  --kx-syntax-type: #9ae8ff;\n  --kx-text: #ffffff;\n  --kx-text-2: #e3e3e3;\n  --kx-text-3: #b8b8b8;\n  --kx-text-muted: #cfcfcf;\n}\n@media (prefers-color-scheme: dark) {\n:root:root:not([data-theme=\"light\"]) {\n  --kx-accent: #6cb4ff;\n  --kx-accent-ink: #000000;\n  --kx-accent-soft: rgb(108 180 255 / 0.26);\n  --kx-accent-text: #8ec7ff;\n  --kx-amber: #ffc457;\n  --kx-bg: #000000;\n  --kx-bg-raised: #141414;\n  --kx-bg-sunken: #000000;\n  --kx-code-ink: #ff9a92;\n  --kx-fill: rgb(255 255 255 / 0.1);\n  --kx-fill-2: rgb(255 255 255 / 0.16);\n  --kx-green: #5fe39a;\n  --kx-indigo: #b4b2ff;\n  --kx-line: rgb(255 255 255 / 0.38);\n  --kx-line-content: rgb(255 255 255 / 0.75);\n  --kx-line-strong: rgb(255 255 255 / 0.65);\n  --kx-on-accent: rgb(0 0 0 / 0.2);\n  --kx-red: #ff8a80;\n  --kx-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.45);\n  --kx-shadow-lift: 0 10px 28px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.55);\n  --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.65);\n  --kx-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.45);\n  --kx-sidebar-selected: rgb(255 255 255 / 0.2);\n  --kx-sidebar-solid: #0f0f0f;\n  --kx-sidebar-tint: rgb(15 15 15 / 0.94);\n  --kx-slot-button-primary-background: var(--kx-accent);\n  --kx-slot-button-primary-foreground: var(--kx-accent-ink);\n  --kx-slot-field-border: var(--kx-line-strong);\n  --kx-slot-list-row-selected-background: var(--kx-accent);\n  --kx-slot-list-row-selected-foreground: var(--kx-accent-ink);\n  --kx-slot-sidebar-background: var(--kx-sidebar-solid);\n  --kx-syntax-comment: #b5bec7;\n  --kx-syntax-function: #8fd6c4;\n  --kx-syntax-keyword: #ff9ccb;\n  --kx-syntax-number: #ecdf9c;\n  --kx-syntax-string: #ffa093;\n  --kx-syntax-type: #9ae8ff;\n  --kx-text: #ffffff;\n  --kx-text-2: #e3e3e3;\n  --kx-text-3: #b8b8b8;\n  --kx-text-muted: #cfcfcf;\n}\n}\n",
+    "slots": [
+      "button.primary.background",
+      "button.primary.foreground",
+      "field.border",
+      "list.row.selected.background",
+      "list.row.selected.foreground",
+      "sidebar.background",
+      "sidebar.material.solid"
+    ],
+    "fonts": [],
+    "preview": {
+      "dark": {
+        "window": "#000000",
+        "sidebar": "#0f0f0f",
+        "raised": "#141414",
+        "text": "#ffffff",
+        "secondary": "#e3e3e3",
+        "accent": "#6cb4ff",
+        "line": "rgb(255 255 255 / 0.38)"
+      },
+      "light": {
+        "window": "#ffffff",
+        "sidebar": "#ebebeb",
+        "raised": "#ffffff",
+        "text": "#000000",
+        "secondary": "#2e2e2e",
+        "accent": "#0040c0",
+        "line": "rgb(0 0 0 / 0.32)"
+      }
+    },
+    "systemFonts": [],
+    "colors": {
+      "dark": {
+        "kx-accent": "#6cb4ff",
+        "kx-accent-ink": "#000000",
+        "kx-accent-soft": "rgb(108 180 255 / 0.26)",
+        "kx-accent-text": "#8ec7ff",
+        "kx-amber": "#ffc457",
+        "kx-bg": "#000000",
+        "kx-bg-raised": "#141414",
+        "kx-bg-sunken": "#000000",
+        "kx-code-ink": "#ff9a92",
+        "kx-fill": "rgb(255 255 255 / 0.1)",
+        "kx-fill-2": "rgb(255 255 255 / 0.16)",
+        "kx-green": "#5fe39a",
+        "kx-indigo": "#b4b2ff",
+        "kx-line": "rgb(255 255 255 / 0.38)",
+        "kx-line-content": "rgb(255 255 255 / 0.75)",
+        "kx-line-strong": "rgb(255 255 255 / 0.65)",
+        "kx-on-accent": "rgb(0 0 0 / 0.2)",
+        "kx-red": "#ff8a80",
+        "kx-sidebar-selected": "rgb(255 255 255 / 0.2)",
+        "kx-sidebar-solid": "#0f0f0f",
+        "kx-sidebar-tint": "rgb(15 15 15 / 0.94)",
+        "kx-syntax-comment": "#b5bec7",
+        "kx-syntax-function": "#8fd6c4",
+        "kx-syntax-keyword": "#ff9ccb",
+        "kx-syntax-number": "#ecdf9c",
+        "kx-syntax-string": "#ffa093",
+        "kx-syntax-type": "#9ae8ff",
+        "kx-text": "#ffffff",
+        "kx-text-2": "#e3e3e3",
+        "kx-text-3": "#b8b8b8",
+        "kx-text-muted": "#cfcfcf"
+      },
+      "light": {
+        "kx-accent": "#0040c0",
+        "kx-accent-ink": "#ffffff",
+        "kx-accent-soft": "rgb(0 64 192 / 0.14)",
+        "kx-accent-text": "#0037a6",
+        "kx-amber": "#8a5200",
+        "kx-bg": "#ffffff",
+        "kx-bg-raised": "#ffffff",
+        "kx-bg-sunken": "#f2f2f2",
+        "kx-code-ink": "#a01010",
+        "kx-fill": "rgb(0 0 0 / 0.07)",
+        "kx-fill-2": "rgb(0 0 0 / 0.12)",
+        "kx-green": "#0a6b2e",
+        "kx-indigo": "#3b2fc9",
+        "kx-line": "rgb(0 0 0 / 0.32)",
+        "kx-line-content": "rgb(0 0 0 / 0.7)",
+        "kx-line-strong": "rgb(0 0 0 / 0.6)",
+        "kx-on-accent": "rgb(255 255 255 / 0.24)",
+        "kx-red": "#b3140b",
+        "kx-sidebar-selected": "rgb(0 0 0 / 0.14)",
+        "kx-sidebar-solid": "#ebebeb",
+        "kx-sidebar-tint": "rgb(235 235 235 / 0.94)",
+        "kx-syntax-comment": "#4b5560",
+        "kx-syntax-function": "#1f4f55",
+        "kx-syntax-keyword": "#7a0f72",
+        "kx-syntax-number": "#1a00a8",
+        "kx-syntax-string": "#a3120e",
+        "kx-syntax-type": "#073a59",
+        "kx-text": "#000000",
+        "kx-text-2": "#2e2e2e",
+        "kx-text-3": "#4a4a4a",
+        "kx-text-muted": "#383838"
+      }
+    }
+  }
+]

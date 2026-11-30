@@ -8,6 +8,9 @@ import "../global-drawer.css";
 import "../modal.css";
 import "./launcher.css";
 import Launcher from "./Launcher";
+import { startThemeSync } from "../theme/apply-theme";
+// The plugin theme chosen in Settings › Appearance, applied live (K10).
+startThemeSync();
 
 if (/Macintosh/.test(navigator.userAgent)) document.documentElement.classList.add("kx-vibrancy");
 createRoot(document.getElementById("root")!).render(<Launcher />);
