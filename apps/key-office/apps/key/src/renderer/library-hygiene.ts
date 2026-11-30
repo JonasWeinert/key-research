@@ -112,7 +112,7 @@ export const NOTICE_LABEL: Record<string, string> = {
 
 /** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
 export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
-  const result = await libraryAction(undo ? "library.history.undo" : "library.history.redo", { workspaceId });
+  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
   if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
   return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
 }
@@ -140,7 +140,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
     let live = true;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
-      void libraryAction("library.duplicates.summary", { workspaceId })
+      void libraryAction("library.duplicate.summary", { workspaceId })
         .then((d) => {
           if (!live) return;
           setDuplicates(d);
@@ -148,7 +148,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
           if (d.pending) soon = setTimeout(load, 3000);
         })
         .catch(() => {});
-      void libraryAction("library.retractions.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
+      void libraryAction("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
     };
     load();
     const timer = setInterval(load, 20_000);
@@ -158,5 +158,5 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
       clearTimeout(soon);
     };
   }, [invoke, workspaceId, active, refreshKey]);
-  return { duplicates, retractions, reload: () => void libraryAction("library.retractions.list", { workspaceId }).then(setRetractions).catch(() => {}) };
+  return { duplicates, retractions, reload: () => void libraryAction("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {}) };
 }

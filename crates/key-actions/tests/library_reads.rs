@@ -11,7 +11,7 @@ fn library_reads_preserve_commands_arguments_order_and_explicit_workspace() {
             json!({"id":"merged-id"}),
         ),
         (
-            "library.summary",
+            "library.summary.get",
             json!({"workspaceId":"one"}),
             "store_summary",
             json!({}),
@@ -65,7 +65,7 @@ fn library_reads_catalogue_is_valid_and_describes_closed_explicit_inputs() {
         .filter(|s| {
             [
                 "library.source.get",
-                "library.summary",
+                "library.summary.get",
                 "library.source.selection",
             ]
             .contains(&s.name.as_str())

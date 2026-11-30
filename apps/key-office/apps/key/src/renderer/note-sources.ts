@@ -31,7 +31,7 @@ export async function noteHeadingRefs(workspaceId: string, split: { title: strin
   const words = split.heading.toLowerCase();
   const out: SourceRef[] = [];
   for (const found of notes) {
-    const note = await libraryAction("library.note.get", { id: found.id, workspaceId }).catch(() => null);
+    const note = await libraryAction("note.get", { id: found.id, workspaceId }).catch(() => null);
     if (!note) continue;
     for (const h of noteHeadings(note.body)) {
       if (words && !h.text.toLowerCase().includes(words)) continue;
@@ -146,7 +146,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         if (!source) return;
         if(source.kind==="image"||source.kind==="video") {
           const {openMediaSource,focusMediaSource}=await import("./media-open");
-          if(annotationId){const annotations=await libraryAction("library.highlights.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
+          if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
           await openMediaSource(workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;

@@ -30,7 +30,7 @@ fn mutations_preserve_false_and_manual_edit_flags_and_open_patch_values() {
     );
     for (name, field) in [
         ("library.source.trash", "trashed"),
-        ("library.collection.membership", "present"),
+        ("library.collection.setMembership", "present"),
     ] {
         let mut p = json!({"ids":["s"]});
         if field == "present" {
@@ -132,7 +132,7 @@ fn mutations_reject_unknown_fields_and_wrong_types_and_have_valid_specs() {
             json!({"name":"A","unknown":true,"workspaceId":"one"}),
         ),
         (
-            "library.collection.membership",
+            "library.collection.setMembership",
             json!({"ids":[],"workspaceId":"one"}),
         ),
     ] {

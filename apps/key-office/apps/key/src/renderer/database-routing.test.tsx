@@ -12,10 +12,10 @@ function installRecordActions() {
   const key = (window as unknown as { key: { invoke: (command: string, args: Record<string, unknown>, workspaceId?: string) => Promise<unknown>; action?: unknown; actionWindowId?: () => number; tabAction: (verb: string, payload: Record<string, unknown>) => unknown } }).key;
   key.actionWindowId = () => TEST_WINDOW_ID;
   const dispatch = key.invoke;
-  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.records.save": "workspace_save_record" };
+  const routes: Record<string, string> = { "library.project.list": "workspace_projects", "library.record.save": "workspace_save_record" };
   key.action = async (name: string, params: Record<string, unknown>) => {
     if (name.startsWith("ui.")) return viaTabAction(key.tabAction, name, params);
-    if (name === "library.properties.list") return [];
+    if (name === "library.property.list") return [];
     if (!routes[name]) throw Error(`Unexpected record action ${name}`);
     const { workspaceId, ...args } = params;
     expect(workspaceId).toBe("workspace");

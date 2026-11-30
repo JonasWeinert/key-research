@@ -79,7 +79,7 @@ export function FillCellsProvider({ invoke, workspaceId, version, children }: { 
   const refresh = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      void libraryAction("library.fill.marks", { workspaceId })
+      void libraryAction("fill.marks", { workspaceId })
         .then((m) => setMarks(m ?? { cells: {}, recipes: [] }))
         .catch(() => {});
     }, 250);
@@ -141,7 +141,7 @@ export function useSourceFillCells(sourceId?: string) {
   useEffect(() => {
     if (!context || !sourceId) return setCells({});
     let live = true;
-    void libraryAction("library.fill.sourceCells", { workspaceId: context.workspaceId, id: sourceId })
+    void libraryAction("fill.sourceCells", { workspaceId: context.workspaceId, id: sourceId })
       .then((c) => live && setCells(c ?? {}))
       .catch(() => {});
     return () => {
@@ -194,7 +194,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
   const [again, setAgain] = useState<{ ids: string[]; recipe: Recipe; tokens: number; cost?: number; scope: "one" | "all" }>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    void libraryAction("library.fill.cell.get", { workspaceId, id: sourceId, property })
+    void libraryAction("fill.cell.get", { workspaceId, id: sourceId, property })
       .then(setCell)
       .catch((e) => setMessage(errorText(e)));
   }, [invoke, workspaceId, sourceId, property]);
@@ -226,11 +226,11 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     setBusy(true);
     setMessage("");
     try {
-      const recipes = await libraryAction("library.fill.recipes", { workspaceId });
+      const recipes = await libraryAction("fill.recipe.list", { workspaceId });
       const recipe = recipes.find((r) => r.id === cell.recipeId);
       if (!recipe) throw Error("The recipe that filled this value was deleted");
-      const ids = scope === "one" ? [sourceId] : await libraryAction("library.fill.againIds", { workspaceId, recipeId: recipe.id });
-      const estimate = await libraryAction("library.fill.estimate", { workspaceId, recipe, ids, again: true });
+      const ids = scope === "one" ? [sourceId] : await libraryAction("fill.againIds", { workspaceId, recipeId: recipe.id });
+      const estimate = await libraryAction("fill.estimate", { workspaceId, recipe, ids, again: true });
       const tokens = estimate.inputTokens + estimate.outputTokens;
       const cost = recipe.method === "ai" ? await invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: estimate.inputTokens, outputTokens: estimate.outputTokens }, workspaceId).then((c) => c.cost).catch(() => undefined) : 0;
       setAgain({ ids, recipe, tokens, cost, scope });
@@ -244,7 +244,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     if (!again) return;
     setBusy(true);
     try {
-      const run = await workspaceAction("workspace.fill.start", { workspaceId, recipe: again.recipe, ids: again.ids, again: true });
+      const run = await workspaceAction("fill.driver.start", { workspaceId, recipe: again.recipe, ids: again.ids, again: true });
       setAgain(undefined);
       setMessage(again.recipe.auto ? "Filling again…" : "Filling again. The new answer waits for your review.");
       window.dispatchEvent(new CustomEvent("key:fill-run-started", { detail: { runId: run.id, workspaceId } }));
@@ -397,10 +397,10 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
               <span className="kx-spacer" />
               {differs && (
                 <>
-                  <button type="button" className="kx-settings-button" disabled={busy} onClick={() => void act(() => libraryAction("library.fill.cell.keep", { workspaceId, id: sourceId, property }), "Kept your value")}>
+                  <button type="button" className="kx-settings-button" disabled={busy} onClick={() => void act(() => libraryAction("fill.cell.keep", { workspaceId, id: sourceId, property }), "Kept your value")}>
                     Keep mine
                   </button>
-                  <button type="button" className="kx-settings-button kx-service-primary" disabled={busy} onClick={() => void act(() => libraryAction("library.fill.cell.useAnswer", { workspaceId, id: sourceId, property }), "Using the AI answer again. Undo with ⌘Z.")}>
+                  <button type="button" className="kx-settings-button kx-service-primary" disabled={busy} onClick={() => void act(() => libraryAction("fill.cell.useAnswer", { workspaceId, id: sourceId, property }), "Using the AI answer again. Undo with ⌘Z.")}>
                     Use AI answer again
                   </button>
                 </>

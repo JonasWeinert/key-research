@@ -16,7 +16,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.properties.list",
+                "library.property.list",
                 "List workspace properties",
                 "Read shared property definitions, including their existing configuration and inferred formula types.",
                 false,
@@ -29,7 +29,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.properties.save",
+                "library.property.save",
                 "Save workspace property",
                 "Save an explicit property configuration through the existing validation, select-option and formula synchronization paths.",
                 true,
@@ -42,7 +42,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.properties.rename",
+                "library.property.rename",
                 "Rename workspace property",
                 "Rename an explicit property and its stored values, formula references, recipes and provenance through the existing store transaction.",
                 true,
@@ -55,7 +55,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.properties.delete",
+                "library.property.delete",
                 "Delete workspace property",
                 "Delete an explicit property definition; deleteValues defaults to false and retains stored values.",
                 true,
@@ -68,7 +68,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.properties.options",
+                "library.property.options",
                 "List property options",
                 "Read an explicit select property's options in stored order, including source counts.",
                 false,
@@ -81,7 +81,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.properties.renameOption",
+                "library.property.option.rename",
                 "Rename property option",
                 "Rename one explicit select option, updating stored values; renaming to an existing option merges them through the existing transaction.",
                 true,

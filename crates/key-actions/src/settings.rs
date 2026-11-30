@@ -32,7 +32,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.settings.get",
+                "workspace.settings.get",
                 "Read workspace settings",
                 "Read own, app and effective workspace settings through the existing handler. This may persist the one-time migration of legacy app defaults, so it is a mutating action.",
                 true,
@@ -45,7 +45,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.settings.update",
+                "workspace.settings.update",
                 "Update workspace settings",
                 "Apply explicitly named workspace settings with the existing validation, default inheritance, OpenAlex preference and indexing power-policy effects. Omitted fields remain unchanged; existing JSON coercions stay in the host.",
                 true,

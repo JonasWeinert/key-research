@@ -308,7 +308,7 @@ export default function ReferenceLibrary({
         const [page, nextFacets] = await Promise.all([
           // A newer filter or sort replaces (and stops) a first page still being counted.
           libraryAction("library.source.list", { ...query, offset, limit: PAGE, workspaceId }, offset ? undefined : { supersede: `${listKey.current}:list` }),
-          offset ? Promise.resolve(undefined) : libraryAction("library.facets", { ...query, kind: null, tag: null, workspaceId }, { supersede: `${listKey.current}:facets` }),
+          offset ? Promise.resolve(undefined) : libraryAction("library.source.facets", { ...query, kind: null, tag: null, workspaceId }, { supersede: `${listKey.current}:facets` }),
         ]);
         if (id !== request.current) return;
         setItems((previous) => (offset ? [...previous, ...page.items] : page.items));
@@ -398,7 +398,7 @@ export default function ReferenceLibrary({
   // Indexing follows the user: what they open, select and scroll to is read first.
   const prioritize = useCallback(
     (ids: string[], reason: "opened" | "selected" | "visible") => {
-      if (ids.length) void libraryAction("library.index.prioritize", { ids, reason, workspaceId }).catch(() => {});
+      if (ids.length) void libraryAction("search.index.prioritize", { ids, reason, workspaceId }).catch(() => {});
     },
     [invoke, workspaceId],
   );
@@ -434,10 +434,10 @@ export default function ReferenceLibrary({
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");
-      void libraryAction("library.retractions.seen", { workspaceId }).then(hygiene.reload);
+      void libraryAction("metadata.retraction.markSeen", { workspaceId }).then(hygiene.reload);
     }
   });
-  const pauseIndexing = (paused: boolean) => void libraryAction("library.index.control", { action: paused ? "pause" : "resume", workspaceId });
+  const pauseIndexing = (paused: boolean) => void libraryAction("search.index.control", { action: paused ? "pause" : "resume", workspaceId });
 
   // While searching, selection, arrow keys and bulk actions work on the results, in the
   // order of their sections (collapsed sections left out).

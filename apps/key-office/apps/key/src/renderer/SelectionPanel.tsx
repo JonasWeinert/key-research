@@ -372,7 +372,7 @@ function LibrarySelection({
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
                     void attempt("Looking up…", async () => {
-                      const count = await libraryAction("library.source.enrich", { ids, workspaceId });
+                      const count = await libraryAction("metadata.enrich", { ids, workspaceId });
                       return `Looking up ${plural(count, "source")} in OpenAlex`;
                     })
                   }
@@ -382,7 +382,7 @@ function LibrarySelection({
                   label="Check retractions"
                   onClick={() =>
                     void attempt("Checking for retractions…", async () => {
-                      const r = await libraryAction("library.retractions.check", { workspaceId, ids });
+                      const r = await libraryAction("metadata.retraction.check", { workspaceId, ids });
                       onRetractionsChecked();
                       return r.flagged ? `${r.flagged} of ${r.checked} flagged as retracted` : `Checked ${r.checked}: no retractions`;
                     })

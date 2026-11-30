@@ -64,7 +64,7 @@ function load(invoke: Invoke, workspaceId: string, center: MapCenter, cap: numbe
   const kind = center.kind === "field" ? "topic" : center.kind;
   const key = `${workspaceId}|${kind}:${center.id}|${cap}`;
   if (!cache.has(key)) {
-    const answer = libraryAction("library.relations.map", { workspaceId, kind, id: center.id, limit: cap });
+    const answer = libraryAction("library.relation.map", { workspaceId, kind, id: center.id, limit: cap });
     answer.catch(() => cache.delete(key));
     cache.set(key, answer);
   }

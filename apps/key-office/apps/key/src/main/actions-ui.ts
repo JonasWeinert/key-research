@@ -134,16 +134,16 @@ export class UiActions {
         const { windowId: _, ...source } = p as UiActionParams["ui.source.open"];
         await window.openSource(source); return window.snapshot();
       }
-      case "ui.pane.title": {
-        const { viewId, title, icon } = p as UiActionParams["ui.pane.title"];
+      case "ui.pane.setTitle": {
+        const { viewId, title, icon } = p as UiActionParams["ui.pane.setTitle"];
         // Titles follow content even while its tab is hidden or docked as a panel.
         if (!state.tabs.some(tab => tab.views.some(view => view.viewId === viewId))) return unavailable(name, "The specified view does not belong to this window");
         window.setTitle(viewId, title, icon); return window.snapshot();
       }
-      case "ui.sidebar.width":
-        window.sidebarWidth((p as UiActionParams["ui.sidebar.width"]).width); return window.snapshot();
-      case "ui.inspector.width":
-        window.inspectorWidth((p as UiActionParams["ui.inspector.width"]).width); return window.snapshot();
+      case "ui.sidebar.setWidth":
+        window.sidebarWidth((p as UiActionParams["ui.sidebar.setWidth"]).width); return window.snapshot();
+      case "ui.inspector.setWidth":
+        window.inspectorWidth((p as UiActionParams["ui.inspector.setWidth"]).width); return window.snapshot();
       case "ui.overlay.open":
         return { frames: ((await window.overlay((p as UiActionParams["ui.overlay.open"]).overlayId, true)) ?? { frames: [] }).frames };
       case "ui.overlay.close":
@@ -214,7 +214,7 @@ export class UiActions {
         if (name === "ui.pane.show") { window.show(viewId); return window.snapshot(); }
         // An action may not operate on a tab that is mounted but hidden. Activate explicitly.
         if (!state.groups.some(group => group.activeTabId === tab.tabId)) return unavailable(name, "The specified view is hidden; activate its tab first");
-        if (name === "ui.pane.history") { window.history(viewId, (p as UiActionParams["ui.pane.history"]).step); return window.snapshot(); }
+        if (name === "ui.pane.navigate") { window.history(viewId, (p as UiActionParams["ui.pane.navigate"]).step); return window.snapshot(); }
         if (name === "ui.reveal") {
           const { anchor } = p as UiActionParams["ui.reveal"];
           const view = tab.views.find(view => view.viewId === viewId)!;

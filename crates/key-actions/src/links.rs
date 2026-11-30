@@ -10,7 +10,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.links.get",
+                "link.get",
                 "Read item links",
                 "Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions.",
                 false,
@@ -23,7 +23,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.links.targets",
+                "link.targets",
                 "Read link targets",
                 "Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.",
                 false,
@@ -36,7 +36,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.links.highlightUses",
+                "link.highlightUses",
                 "Read highlight uses",
                 "Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.",
                 false,

@@ -132,7 +132,7 @@ function WorkspaceRecordTable({
     setError("");
     try {
       const page = await libraryAction(
-        "library.records.list",
+        "library.record.list",
         {
           workspaceId,
           projectId: projectId || null,
@@ -361,7 +361,7 @@ export default function WorkspaceContent({
   useEffect(() => {
     if (!visible || !workspaceId || section !== "record") return;
     let cancelled = false;
-    void libraryAction("library.projects.list", { workspaceId })
+    void libraryAction("library.project.list", { workspaceId })
       .then((p) => {
         if (!cancelled) setProjects(p);
       })
@@ -413,7 +413,7 @@ export default function WorkspaceContent({
         throw new Error("Properties must be a JSON object.");
       if (record.kind === "database" && !isTableDatabase(record)) properties.view = databaseView;
       const saved = await libraryAction(
-        "library.records.save",
+        "library.record.save",
         {
           workspaceId,
           id: record.id || null,
@@ -426,7 +426,7 @@ export default function WorkspaceContent({
       );
       if (projectId && !record.id)
         await libraryAction(
-          "library.projects.membership",
+          "library.project.setMembership",
           { workspaceId, projectId, recordId: saved.id, present: true },
         );
       await shellUi.paneSaved(viewId, saved.id);
@@ -464,11 +464,11 @@ export default function WorkspaceContent({
     }
     setBusy(true);
     try {
-      const result = await libraryAction("library.properties.rename", { workspaceId, name, newName });
+      const result = await libraryAction("library.property.rename", { workspaceId, name, newName });
       // Rebase only the revision caused by this rename, never unrelated concurrent edits.
       if (record.id) {
         const fresh = await libraryAction(
-          "library.records.get",
+          "library.record.get",
           { workspaceId, id: record.id },
         );
         const affected =
@@ -747,7 +747,7 @@ export default function WorkspaceContent({
                     onClick={() =>
                       void task(async () => {
                         await libraryAction(
-                          "library.projects.membership",
+                          "library.project.setMembership",
                           {
                             workspaceId,
                             projectId: p.id,
@@ -766,7 +766,7 @@ export default function WorkspaceContent({
                     onClick={() =>
                       void task(async () => {
                         await libraryAction(
-                          "library.projects.membership",
+                          "library.project.setMembership",
                           {
                             workspaceId,
                             projectId: p.id,

@@ -55,7 +55,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.summary",
+      "name": "library.summary.get",
       "title": "Library summary",
       "description": "Read the existing source and note counts for one workspace.",
       "kinds": [
@@ -255,6 +255,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -569,6 +570,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -599,7 +601,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.collection.membership",
+      "name": "library.collection.setMembership",
       "title": "File sources in collection",
       "description": "Change membership for explicit sources; present defaults to true, false removes membership.",
       "kinds": [
@@ -650,7 +652,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.note.list",
+      "name": "note.list",
       "title": "List notes",
       "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
       "kinds": [
@@ -723,7 +725,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.note.get",
+      "name": "note.get",
       "title": "Get note",
       "description": "Read an existing note by id; null when absent.",
       "kinds": [
@@ -794,7 +796,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.note.save",
+      "name": "note.save",
       "title": "Save note",
       "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
       "kinds": [
@@ -880,7 +882,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.note.metadata",
+      "name": "note.metadata",
       "title": "Update note metadata",
       "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
       "kinds": [
@@ -952,13 +954,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.note.delete",
+      "name": "note.delete",
       "title": "Delete note",
       "description": "Delete a note through the existing undoable library operation.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -1212,7 +1215,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.facets",
+      "name": "library.source.facets",
       "title": "Library facets",
       "description": "Count existing source facets using the same explicit query as the library.",
       "kinds": [
@@ -1657,7 +1660,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.history.undo",
+      "name": "history.undo",
       "title": "Undo library edit",
       "description": "Undo the latest workspace library edit through the existing journal and linked-review synchronization.",
       "kinds": [
@@ -1705,7 +1708,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.history.redo",
+      "name": "history.redo",
       "title": "Redo library edit",
       "description": "Redo the latest undone workspace library edit through the existing journal and linked-review synchronization.",
       "kinds": [
@@ -1753,7 +1756,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.history.list",
+      "name": "history.list",
       "title": "Library edit history",
       "description": "Read the existing workspace journal; limit defaults to 20.",
       "kinds": [
@@ -1793,7 +1796,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.ui.get",
+      "name": "workspace.uiState.get",
       "title": "Read workspace presentation state",
       "description": "Read a named persisted workspace UI value; missing values return null.",
       "kinds": [
@@ -1828,7 +1831,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.ui.set",
+      "name": "workspace.uiState.set",
       "title": "Save workspace presentation state",
       "description": "Persist an explicit JSON value for a named workspace UI key.",
       "kinds": [
@@ -1868,7 +1871,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.index.status",
+      "name": "search.index.status",
       "title": "Library indexing status",
       "description": "Read the workspace's existing model, queue, reference and source indexing activity.",
       "kinds": [
@@ -1901,7 +1904,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.index.control",
+      "name": "search.index.control",
       "title": "Control library indexing",
       "description": "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
       "kinds": [
@@ -1957,7 +1960,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.index.prioritize",
+      "name": "search.index.prioritize",
       "title": "Prioritize sources for indexing",
       "description": "Report explicit visible, selected or opened source ids through the existing indexer.",
       "kinds": [
@@ -2110,7 +2113,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.duplicates.list",
+      "name": "library.duplicate.list",
       "title": "List duplicate groups",
       "description": "Compare existing sources; withSources defaults to true, including merge candidates and versions.",
       "kinds": [
@@ -2149,7 +2152,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.duplicates.summary",
+      "name": "library.duplicate.summary",
       "title": "Duplicate summary",
       "description": "Read the cached duplicate count and wake its existing background refresh; pending is true before the first count.",
       "kinds": [
@@ -2235,6 +2238,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -2307,6 +2311,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -2349,7 +2354,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.duplicates.distinct",
+      "name": "library.duplicate.markDistinct",
       "title": "Mark sources distinct",
       "description": "Record explicit sources as distinct works using the existing undoable duplicate decision.",
       "kinds": [
@@ -2405,7 +2410,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.versions.link",
+      "name": "library.version.link",
       "title": "Link source versions",
       "description": "Link explicit sources as versions; linked defaults to true, false removes the relation.",
       "kinds": [
@@ -2467,7 +2472,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.versions.list",
+      "name": "library.version.list",
       "title": "List source versions",
       "description": "Read the existing versions of an explicit source.",
       "kinds": [
@@ -2520,7 +2525,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.metadata.preview",
+      "name": "metadata.preview",
       "title": "Preview metadata updates",
       "description": "Look up metadata and return per-field proposals without applying them; existing host limits apply (first 100 sources).",
       "kinds": [
@@ -2563,7 +2568,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.metadata.apply",
+      "name": "metadata.apply",
       "title": "Apply metadata updates",
       "description": "Apply only the caller's explicit chosen metadata fields through the existing undoable refresh operation.",
       "kinds": [
@@ -2632,7 +2637,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.metadata.addPublished",
+      "name": "metadata.published.add",
       "title": "Add published version",
       "description": "Add or link the explicit published version through existing metadata, version-link and journal paths.",
       "kinds": [
@@ -2721,7 +2726,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.retractions.list",
+      "name": "metadata.retraction.list",
       "title": "List retraction notices",
       "description": "Read the workspace's existing flagged, unseen and checked counts and notice items.",
       "kinds": [
@@ -2754,7 +2759,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.retractions.seen",
+      "name": "metadata.retraction.markSeen",
       "title": "Mark retraction notices seen",
       "description": "Mark the workspace's current notices seen through the existing store operation.",
       "kinds": [
@@ -2788,7 +2793,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.retractions.dismiss",
+      "name": "metadata.retraction.dismiss",
       "title": "Dismiss retraction notices",
       "description": "Dismiss notices for explicit sources; dismissed defaults to true, false restores them.",
       "kinds": [
@@ -2835,7 +2840,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.retractions.check",
+      "name": "metadata.retraction.check",
       "title": "Check for retractions",
       "description": "Check explicit sources now; omitted or null ids checks the existing due queue (up to 50). An empty list checks none.",
       "kinds": [
@@ -2889,7 +2894,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.tags.index",
+      "name": "library.tag.list",
       "title": "Tag index",
       "description": "Read the workspace's existing tags, per-source memberships and tag tree.",
       "kinds": [
@@ -2922,7 +2927,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.tags.suggestions",
+      "name": "library.tag.suggest",
       "title": "Suggest tag changes",
       "description": "Read the existing Rust analysis and planned changes; omitted or null dismissed uses stored dismissals and maxThemes retains the host default.",
       "kinds": [
@@ -2974,7 +2979,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.tags.convertDefaults",
+      "name": "library.tag.previewConversion",
       "title": "Tag conversion defaults",
       "description": "Read the existing suggested property name and values for explicit tags.",
       "kinds": [
@@ -3014,7 +3019,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.tags.plan",
+      "name": "library.tag.plan",
       "title": "Plan a tag change",
       "description": "Validate an explicit tag plan against the current index and return its operation, preview and prediction without applying it.",
       "kinds": [
@@ -3270,7 +3275,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.tags.apply",
+      "name": "library.tag.apply",
       "title": "Apply tag operations",
       "description": "Apply explicit tag operations as one existing journal entry; withIndex defaults to false, true includes the changed index or tree.",
       "kinds": [
@@ -3673,7 +3678,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.related.list",
+      "name": "library.relation.list",
       "title": "Read related sources",
       "description": "Read an explicit source's manually linked, citing, cited and version sources through the existing store.",
       "kinds": [
@@ -3794,7 +3799,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.related.link",
+      "name": "library.relation.link",
       "title": "Link related sources",
       "description": "Link two explicit source ids both ways as one journal entry; linked defaults to true, false unlinks them.",
       "kinds": [
@@ -3857,7 +3862,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.list",
+      "name": "library.property.list",
       "title": "List workspace properties",
       "description": "Read shared property definitions, including their existing configuration and inferred formula types.",
       "kinds": [
@@ -3901,7 +3906,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.save",
+      "name": "library.property.save",
       "title": "Save workspace property",
       "description": "Save an explicit property configuration through the existing validation, select-option and formula synchronization paths.",
       "kinds": [
@@ -3942,7 +3947,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.rename",
+      "name": "library.property.rename",
       "title": "Rename workspace property",
       "description": "Rename an explicit property and its stored values, formula references, recipes and provenance through the existing store transaction.",
       "kinds": [
@@ -3999,13 +4004,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.delete",
+      "name": "library.property.delete",
       "title": "Delete workspace property",
       "description": "Delete an explicit property definition; deleteValues defaults to false and retains stored values.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -4043,7 +4049,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.options",
+      "name": "library.property.options",
       "title": "List property options",
       "description": "Read an explicit select property's options in stored order, including source counts.",
       "kinds": [
@@ -4103,7 +4109,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.properties.renameOption",
+      "name": "library.property.option.rename",
       "title": "Rename property option",
       "description": "Rename one explicit select option, updating stored values; renaming to an existing option merges them through the existing transaction.",
       "kinds": [
@@ -4149,7 +4155,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.catalog",
+      "name": "database.formula.catalog",
       "title": "Formula reference",
       "description": "Read the formula language reference and this workspace's typed fields and properties.",
       "kinds": [
@@ -4182,7 +4188,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.status",
+      "name": "database.formula.status",
       "title": "Formula update status",
       "description": "Read whether stored formula values are being updated in this workspace.",
       "kinds": [
@@ -4223,7 +4229,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.evaluate",
+      "name": "database.formula.evaluate",
       "title": "Evaluate formula",
       "description": "Evaluate a formula on an explicit source id or explicit property map. The existing evaluator returns value/type/text or a structured formula error without editing the source.",
       "kinds": [
@@ -4272,7 +4278,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.analyze",
+      "name": "database.formula.analyze",
       "title": "Check formula",
       "description": "Check syntax, references, types, warnings and blocks; an explicit property name additionally checks for reference cycles.",
       "kinds": [
@@ -4315,7 +4321,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.preview",
+      "name": "database.formula.preview",
       "title": "Preview formula on sources",
       "description": "Evaluate on ordered explicit source ids or the most recently added sources. The existing store clamps the default sample size and retains per-source errors.",
       "kinds": [
@@ -4379,7 +4385,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.print",
+      "name": "database.formula.format",
       "title": "Print formula blocks",
       "description": "Print explicit block JSON with the existing formula printer, retaining its empty-block defaults and validation. Does not edit a formula or source.",
       "kinds": [
@@ -4422,7 +4428,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.prompt",
+      "name": "database.formula.prompt",
       "title": "Prepare formula drafting request",
       "description": "Build the existing formula drafting prompt with this workspace's language and fields. This only prepares data; it does not contact a model.",
       "kinds": [
@@ -4459,7 +4465,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.formula.fromAnswer",
+      "name": "database.formula.parseAnswer",
       "title": "Check drafted formula",
       "description": "Read and validate an explicit model answer with the existing formula parser and workspace checks. Does not contact a model or edit sources.",
       "kinds": [
@@ -4533,7 +4539,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.enrich",
+      "name": "metadata.enrich",
       "title": "Look up source metadata",
       "description": "Request OpenAlex enrichment for ordered explicit source ids and wake the existing worker; the result counts queued source updates, including repeated ids.",
       "kinds": [
@@ -4574,7 +4580,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.refresh",
+      "name": "metadata.metrics.get",
       "title": "Refresh cached source metrics",
       "description": "Read an explicit source and its cached metrics, letting the existing worker refresh stale metrics when allowed. force defaults to false; source kind is explicit in this adapter.",
       "kinds": [
@@ -4620,7 +4626,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipes",
+      "name": "fill.recipe.list",
       "title": "List fill recipes",
       "description": "Read saved recipes in the existing update order.",
       "kinds": [
@@ -4656,7 +4662,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.starters",
+      "name": "fill.recipe.starters",
       "title": "List starter recipes",
       "description": "Read Key's built-in fill recipe gallery without saving it.",
       "kinds": [
@@ -4692,7 +4698,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipe.save",
+      "name": "fill.recipe.save",
       "title": "Save fill recipe",
       "description": "Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.",
       "kinds": [
@@ -4812,13 +4818,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipe.delete",
+      "name": "fill.recipe.delete",
       "title": "Delete fill recipe",
       "description": "Delete an explicit saved recipe; existing run snapshots and answers remain.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -4849,7 +4856,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipe.export",
+      "name": "fill.recipe.export",
       "title": "Export fill recipe",
       "description": "Validate a recipe and return shareable JSON text without ids or automatic-fill dates.",
       "kinds": [
@@ -4977,7 +4984,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipe.import",
+      "name": "fill.recipe.import",
       "title": "Import fill recipe",
       "description": "Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.",
       "kinds": [
@@ -5014,7 +5021,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.recipe.validate",
+      "name": "fill.recipe.validate",
       "title": "Validate fill recipe",
       "description": "Return the store's validated recipe and defaults without saving it.",
       "kinds": [
@@ -5134,7 +5141,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.estimate",
+      "name": "fill.estimate",
       "title": "Estimate fill run",
       "description": "Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.",
       "kinds": [
@@ -5281,7 +5288,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.create",
+      "name": "fill.run.create",
       "title": "Create fill run",
       "description": "Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.",
       "kinds": [
@@ -5452,7 +5459,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.next",
+      "name": "fill.run.next",
       "title": "Advance fill run",
       "description": "Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.",
       "kinds": [
@@ -5496,7 +5503,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.answer",
+      "name": "fill.run.answer",
       "title": "Record fill answer",
       "description": "Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.",
       "kinds": [
@@ -5561,7 +5568,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.status",
+      "name": "fill.run.status",
       "title": "Set stored fill status",
       "description": "Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.",
       "kinds": [
@@ -5602,7 +5609,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.list",
+      "name": "fill.run.list",
       "title": "List fill runs",
       "description": "List nonsample runs, newest first, with limit defaulting to 20.",
       "kinds": [
@@ -5645,7 +5652,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.get",
+      "name": "fill.run.get",
       "title": "Read fill run",
       "description": "Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.",
       "kinds": [
@@ -5702,7 +5709,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.passages",
+      "name": "fill.run.passages",
       "title": "Read fill evidence",
       "description": "Read the stored evidence passages for an explicit run and source.",
       "kinds": [
@@ -5746,7 +5753,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.review",
+      "name": "fill.run.review",
       "title": "Review fill proposals",
       "description": "Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.",
       "kinds": [
@@ -5813,7 +5820,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.undo",
+      "name": "fill.run.undo",
       "title": "Undo fill run",
       "description": "Undo the run's journaled reviews and reopen accepted proposals for review.",
       "kinds": [
@@ -5850,13 +5857,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.run.delete",
+      "name": "fill.run.delete",
       "title": "Delete fill run",
       "description": "Delete an explicit run and its proposal records through the existing handler.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -5887,7 +5895,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.autoCandidates",
+      "name": "fill.autoCandidates",
       "title": "Read automatic fill candidates",
       "description": "Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.",
       "kinds": [
@@ -5936,7 +5944,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.sync",
+      "name": "fill.sync",
       "title": "Synchronise fill provenance",
       "description": "Update edited and out-of-date cell provenance using existing input and recipe hashes.",
       "kinds": [
@@ -5970,7 +5978,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.marks",
+      "name": "fill.marks",
       "title": "Read fill marks",
       "description": "Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.",
       "kinds": [
@@ -6003,7 +6011,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.sourceCells",
+      "name": "fill.sourceCells",
       "title": "Read source fill marks",
       "description": "Synchronise provenance and read fill marks for an explicit source.",
       "kinds": [
@@ -6040,7 +6048,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.cell.get",
+      "name": "fill.cell.get",
       "title": "Read filled cell",
       "description": "Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.",
       "kinds": [
@@ -6084,7 +6092,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.cell.useAnswer",
+      "name": "fill.cell.useAnswer",
       "title": "Use fill answer again",
       "description": "Restore the cell's stored answer and clear its user edit in one journaled transaction.",
       "kinds": [
@@ -6125,7 +6133,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.cell.keep",
+      "name": "fill.cell.keep",
       "title": "Keep current filled value",
       "description": "Keep the current value and clear its out-of-date mark through the existing journaled handler.",
       "kinds": [
@@ -6166,7 +6174,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.fill.againIds",
+      "name": "fill.againIds",
       "title": "Read refill source ids",
       "description": "Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.",
       "kinds": [
@@ -6221,7 +6229,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.links.get",
+      "name": "link.get",
       "title": "Read item links",
       "description": "Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions.",
       "kinds": [
@@ -6280,7 +6288,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.links.targets",
+      "name": "link.targets",
       "title": "Read link targets",
       "description": "Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.",
       "kinds": [
@@ -6338,7 +6346,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.links.highlightUses",
+      "name": "link.highlightUses",
       "title": "Read highlight uses",
       "description": "Read notes and canvases using an explicit source highlight through the existing link and quote matching rules, including the source's own notes.",
       "kinds": [
@@ -6382,7 +6390,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.projects.list",
+      "name": "library.project.list",
       "title": "List workspace projects",
       "description": "Read projects in the existing name/id order for one explicit workspace.",
       "kinds": [
@@ -6434,7 +6442,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.projects.create",
+      "name": "library.project.create",
       "title": "Create workspace project",
       "description": "Create a project and its content folder through the existing workspace validation and transaction. The workspace must already be initialized.",
       "kinds": [
@@ -6487,7 +6495,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.projects.membership",
+      "name": "library.project.setMembership",
       "title": "Set project membership",
       "description": "Explicitly add or remove one workspace record from one project through the existing idempotent membership operation.",
       "kinds": [
@@ -6532,7 +6540,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.records.get",
+      "name": "library.record.get",
       "title": "Read workspace record",
       "description": "Read one explicit legacy workspace record including body, properties and revision; a missing record returns null.",
       "kinds": [
@@ -6611,7 +6619,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.records.list",
+      "name": "library.record.list",
       "title": "List workspace records",
       "description": "Read visible records through existing project filtering, phrase search, updated-time/id ordering and pagination. Defaults are limit 100 and offset 0; the store clamps limits to 1–500.",
       "kinds": [
@@ -6712,7 +6720,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.records.save",
+      "name": "library.record.save",
       "title": "Save workspace record",
       "description": "Create or save one legacy workspace record through its existing transaction and FTS update. Existing records require their exact expectedRevision; kind, title and size validation remain in key-library.",
       "kinds": [
@@ -6812,7 +6820,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.analysis.options",
+      "name": "search.analysis.options",
       "title": "Read or update analysis options",
       "description": "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
       "kinds": [
@@ -6870,7 +6878,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.analysis",
+      "name": "search.analysis.get",
       "title": "Read source analysis",
       "description": "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
       "kinds": [
@@ -6952,7 +6960,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.markdown",
+      "name": "search.analysis.markdown",
       "title": "Read analyzed source text",
       "description": "Read one explicit source's stored Markdown; null when analysis has not stored it.",
       "kinds": [
@@ -6992,7 +7000,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.reanalyze",
+      "name": "search.analysis.rerun",
       "title": "Queue source reanalysis",
       "description": "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
       "kinds": [
@@ -7029,7 +7037,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.settings.get",
+      "name": "workspace.settings.get",
       "title": "Read workspace settings",
       "description": "Read own, app and effective workspace settings through the existing handler. This may persist the one-time migration of legacy app defaults, so it is a mutating action.",
       "kinds": [
@@ -7078,7 +7086,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.settings.update",
+      "name": "workspace.settings.update",
       "title": "Update workspace settings",
       "description": "Apply explicitly named workspace settings with the existing validation, default inheritance, OpenAlex preference and indexing power-policy effects. Omitted fields remain unchanged; existing JSON coercions stay in the host.",
       "kinds": [
@@ -7152,7 +7160,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.propertyFill.apply",
+      "name": "fill.property.apply",
       "title": "Apply guarded property proposal",
       "description": "Apply an explicit scalar only while the stored property equals expectedValue, and retain the supplied provenance. Source ids and file hashes keep the existing host compatibility/fallback, select-option synchronization and transaction behavior; no new undo entry is added.",
       "kinds": [
@@ -7205,7 +7213,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.propertyFill.copyKnown",
+      "name": "fill.property.copyKnown",
       "title": "Copy known metadata to property",
       "description": "Copy known title/authors/year/pageCount into empty properties, retaining the existing ordered first-100 source-hash handling, duplicate/missing skips and metadata validation. Existing values are preserved; no provider or inference is run and no new undo behavior is introduced.",
       "kinds": [
@@ -7271,7 +7279,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.propertyFill.context",
+      "name": "fill.property.context",
       "title": "Read property fill inputs",
       "description": "Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.",
       "kinds": [
@@ -7315,7 +7323,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.propertyFill.recipe.get",
+      "name": "fill.property.recipe.get",
       "title": "Read property fill instructions",
       "description": "Read the legacy per-property fill configuration by its exact name; a missing configuration returns null. This is separate from the newer fill-run recipes.",
       "kinds": [
@@ -7355,7 +7363,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.propertyFill.recipe.save",
+      "name": "fill.property.recipe.save",
       "title": "Save property fill instructions",
       "description": "Save the legacy per-property fill configuration through the existing prompt/input validation and name normalization. Configuration JSON remains store data, including extension fields; this does not run a provider or start a fill run.",
       "kinds": [
@@ -7554,7 +7562,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.person.refresh",
+      "name": "metadata.person.refresh",
       "title": "Refresh a person's metrics",
       "description": "Read an explicit person's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
       "kinds": [
@@ -7600,7 +7608,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.venue.refresh",
+      "name": "metadata.venue.refresh",
       "title": "Refresh a journal's metrics",
       "description": "Read an explicit journal's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
       "kinds": [
@@ -7646,7 +7654,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.openalex.extra",
+      "name": "metadata.citationsByYear.get",
       "title": "Read OpenAlex citations by year",
       "description": "Ask OpenAlex now for an explicit person's, journal's or source's citations by year (and a source's related works). Fails when the entity has no OpenAlex identity yet; nothing is stored.",
       "kinds": [
@@ -7702,7 +7710,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.people.mergeSuggestions",
+      "name": "library.person.merge.suggestions",
       "title": "List possible duplicate people",
       "description": "List unanswered pairs of people who might be the same, each with the suggested person to keep, the other and the reason, oldest first.",
       "kinds": [
@@ -7754,13 +7762,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.people.merge",
+      "name": "library.person.merge",
       "title": "Merge two people",
       "description": "Fold the explicit other person into keep: its sources, spellings, identifiers keep lacks and links. Returns the kept person.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -7795,7 +7804,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.people.dismissMerge",
+      "name": "library.person.merge.dismiss",
       "title": "Not the same person",
       "description": "Dismiss the merge suggestion between two explicit people, in either order, so it is not suggested again.",
       "kinds": [
@@ -7836,7 +7845,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.relations.map",
+      "name": "library.relation.map",
       "title": "Read a relation map",
       "description": "Read the relations around an explicit center for the relation map. kind is person, venue, topic (or field), tag, collection or source; a center that does not exist, including one of another kind, is null. limit defaults to 8 and is clamped to 1–40 per relation.",
       "kinds": [
@@ -7887,7 +7896,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.relations.centers",
+      "name": "library.relation.centers",
       "title": "Find relation map centers",
       "description": "Find up to ten people, journals, topics and tags with a word starting with the text, most-used first, as relation map centers. Blank text finds none.",
       "kinds": [
@@ -7927,7 +7936,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.highlights.list",
+      "name": "annotation.highlight.list",
       "title": "List a source's highlights",
       "description": "List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.",
       "kinds": [
@@ -7967,7 +7976,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.documents.page",
+      "name": "library.document.list",
       "title": "List library documents",
       "description": "Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page.",
       "kinds": [
@@ -8079,7 +8088,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.documents.processing",
+      "name": "library.document.setProcessing",
       "title": "Pause, resume or retry a document",
       "description": "Control processing of the document an explicit hash names: pause, resume, or anything else to retry. A key-store source maps to the indexer's pause, resume or retry for that source.",
       "kinds": [
@@ -8118,13 +8127,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.purge",
+      "name": "library.document.delete",
       "title": "Delete a document permanently",
       "description": "Permanently delete the removed document an explicit hash names, with its stored analysis.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -8153,7 +8163,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.setRemoved",
+      "name": "library.document.setRemoved",
       "title": "Remove or restore a document",
       "description": "Move the document an explicit hash names to Removed (true) or back to the library (false).",
       "kinds": [
@@ -8194,7 +8204,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.setLabels",
+      "name": "library.document.setLabels",
       "title": "Set a document's tags and collections",
       "description": "Replace the tags and collection names of the document an explicit hash names.",
       "kinds": [
@@ -8245,7 +8255,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.updateMetadata",
+      "name": "library.document.update",
       "title": "Edit a document's title, year and authors",
       "description": "Replace the title, year (null clears it) and ordered authors of the document an explicit hash names.",
       "kinds": [
@@ -8299,7 +8309,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.setProperty",
+      "name": "library.property.setValue",
       "title": "Set a document property",
       "description": "Set one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library.",
       "kinds": [
@@ -8342,7 +8352,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.create",
+      "name": "database.create",
       "title": "Create a database",
       "description": "Create an empty table database with the given title (a Title column and one table view) and return its workspace record.",
       "kinds": [
@@ -8379,7 +8389,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.open",
+      "name": "database.open",
       "title": "Open a database",
       "description": "Read an explicit database's schema (columns with formula result types, title and done columns, saved views), revision and row count.",
       "kinds": [
@@ -8433,13 +8443,14 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.delete",
+      "name": "database.delete",
       "title": "Delete a database",
       "description": "Delete an explicit database with its rows and record. Returns whether it existed.",
       "kinds": [
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -8470,7 +8481,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.window",
+      "name": "database.window",
       "title": "Read a window of rows",
       "description": "Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead.",
       "kinds": [
@@ -8623,7 +8634,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.rowIds",
+      "name": "database.rowIds",
       "title": "List row ids in view order",
       "description": "List the ids of rows offset..offset+limit in the view's order, with the database revision.",
       "kinds": [
@@ -8751,7 +8762,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.rowPosition",
+      "name": "database.rowPosition",
       "title": "Find a row's position",
       "description": "Find an explicit row's zero-based position in the view, or null when the view does not show it.",
       "kinds": [
@@ -8862,7 +8873,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.row",
+      "name": "database.row",
       "title": "Read a row",
       "description": "Read an explicit row with its cells, body and parent, or null when there is none.",
       "kinds": [
@@ -8906,7 +8917,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.cellRefs",
+      "name": "database.cellRefs",
       "title": "Page a relation cell",
       "description": "Read references offset..offset+limit of an explicit row's relation cell, resolved, with the total.",
       "kinds": [
@@ -8978,7 +8989,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.resolve",
+      "name": "database.resolve",
       "title": "Resolve references",
       "description": "Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.",
       "kinds": [
@@ -9040,7 +9051,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.suggestions",
+      "name": "database.suggestions",
       "title": "Suggest rows",
       "description": "Read a window of an explicit database's rows whose title matches the search, with its title column.",
       "kinds": [
@@ -9127,7 +9138,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.rankBetween",
+      "name": "database.rankBetween",
       "title": "Rank between two rows",
       "description": "Compute an ordering key strictly between left and right; null means the start or the end.",
       "kinds": [
@@ -9172,7 +9183,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.operators",
+      "name": "database.operators",
       "title": "Filter operators by column type",
       "description": "List the filter operators each explicit column type supports. Unknown types fail.",
       "kinds": [
@@ -9218,7 +9229,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.formulaCheck",
+      "name": "database.formula.check",
       "title": "Check a row formula",
       "description": "Check a row formula against an explicit database's columns: ok, result type, the error span, referable fields and blocks. columnId excludes that column's own value.",
       "kinds": [
@@ -9265,7 +9276,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.formulaPreview",
+      "name": "database.formula.previewRows",
       "title": "Preview a row formula",
       "description": "Evaluate a row formula on explicit rows (or the first rows) of a database. limit defaults to 5.",
       "kinds": [
@@ -9330,7 +9341,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.rollupFields",
+      "name": "database.rollupFields",
       "title": "List rollup fields",
       "description": "List the fields a rollup over an explicit relation column (or $subitems) can read.",
       "kinds": [
@@ -9379,7 +9390,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.apply",
+      "name": "database.apply",
       "title": "Apply database operations",
       "description": "Apply row, cell, schema and view operations to an explicit database at baseRevision as one undoable step. Returns the new revision, changed rows, deleted row ids and the journal entry.",
       "kinds": [
@@ -9986,7 +9997,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.addChoices",
+      "name": "database.addChoices",
       "title": "Offer ways to add an item",
       "description": "For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.",
       "kinds": [
@@ -10073,7 +10084,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.addMatching",
+      "name": "database.addMatching",
       "title": "Add matching items",
       "description": "Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.",
       "kinds": [
@@ -10190,7 +10201,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.autoAddRules",
+      "name": "database.autoAddRules",
       "title": "List auto-add rules",
       "description": "List an explicit database's auto-add rules: id, kind, filters, label and creation time.",
       "kinds": [
@@ -10230,7 +10241,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.removeAutoAdd",
+      "name": "database.removeAutoAdd",
       "title": "Remove an auto-add rule",
       "description": "Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.",
       "kinds": [
@@ -10271,7 +10282,7 @@
       "target": "desktop"
     },
     {
-      "name": "library.database.residency",
+      "name": "scheduler.residency.set",
       "title": "Set a database's residency",
       "description": "Tell the host's resource scheduler whether an explicit database is shown, warm or put away. Stored data does not change.",
       "kinds": [
@@ -10381,6 +10392,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -11013,6 +11025,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -11255,6 +11268,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -12275,6 +12289,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -14300,6 +14315,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -14754,6 +14770,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -15999,6 +16016,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -16480,6 +16498,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -16956,6 +16975,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -17615,6 +17635,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -18033,6 +18054,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -21242,6 +21264,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -21983,6 +22006,7 @@
         "library"
       ],
       "mutates": true,
+      "destructive": true,
       "params": {
         "additionalProperties": false,
         "properties": {

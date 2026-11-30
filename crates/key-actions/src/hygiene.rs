@@ -141,7 +141,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             source_edit
         ),
         action!(
-            "library.duplicates.list",
+            "library.duplicate.list",
             "List duplicate groups",
             "Compare existing sources; withSources defaults to true, including merge candidates and versions.",
             false,
@@ -152,7 +152,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             duplicates
         ),
         action!(
-            "library.duplicates.summary",
+            "library.duplicate.summary",
             "Duplicate summary",
             "Read the cached duplicate count and wake its existing background refresh; pending is true before the first count.",
             false,
@@ -196,7 +196,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             merge_exact
         ),
         action!(
-            "library.duplicates.distinct",
+            "library.duplicate.markDistinct",
             "Mark sources distinct",
             "Record explicit sources as distinct works using the existing undoable duplicate decision.",
             true,
@@ -207,7 +207,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             distinct
         ),
         action!(
-            "library.versions.link",
+            "library.version.link",
             "Link source versions",
             "Link explicit sources as versions; linked defaults to true, false removes the relation.",
             true,
@@ -218,7 +218,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             link_versions
         ),
         action!(
-            "library.versions.list",
+            "library.version.list",
             "List source versions",
             "Read the existing versions of an explicit source.",
             false,
@@ -229,7 +229,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             versions
         ),
         action!(
-            "library.metadata.preview",
+            "metadata.preview",
             "Preview metadata updates",
             "Look up metadata and return per-field proposals without applying them; existing host limits apply (first 100 sources).",
             false,
@@ -240,7 +240,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             metadata_preview
         ),
         action!(
-            "library.metadata.apply",
+            "metadata.apply",
             "Apply metadata updates",
             "Apply only the caller's explicit chosen metadata fields through the existing undoable refresh operation.",
             true,
@@ -251,7 +251,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             metadata_apply
         ),
         action!(
-            "library.metadata.addPublished",
+            "metadata.published.add",
             "Add published version",
             "Add or link the explicit published version through existing metadata, version-link and journal paths.",
             true,
@@ -262,7 +262,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             add_published
         ),
         action!(
-            "library.retractions.list",
+            "metadata.retraction.list",
             "List retraction notices",
             "Read the workspace's existing flagged, unseen and checked counts and notice items.",
             false,
@@ -273,7 +273,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             retractions
         ),
         action!(
-            "library.retractions.seen",
+            "metadata.retraction.markSeen",
             "Mark retraction notices seen",
             "Mark the workspace's current notices seen through the existing store operation.",
             true,
@@ -284,7 +284,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             retractions_seen
         ),
         action!(
-            "library.retractions.dismiss",
+            "metadata.retraction.dismiss",
             "Dismiss retraction notices",
             "Dismiss notices for explicit sources; dismissed defaults to true, false restores them.",
             true,
@@ -295,7 +295,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             retraction_dismiss
         ),
         action!(
-            "library.retractions.check",
+            "metadata.retraction.check",
             "Check for retractions",
             "Check explicit sources now; omitted or null ids checks the existing due queue (up to 50). An empty list checks none.",
             true,

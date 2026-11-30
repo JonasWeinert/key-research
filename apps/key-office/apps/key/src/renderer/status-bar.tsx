@@ -334,7 +334,7 @@ export function StatusBar({
   const inbox = inboxStatusItem(useFeedCounts(invoke, workspaceId));
   const fill = useFillStatus(invoke, workspaceId);
   const [fillRun, setFillRun] = useState<string>();
-  const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("library.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
+  const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("search.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
   const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;

@@ -84,7 +84,7 @@ export default function MergeReview({ invoke, workspaceId, first, onClose }: { i
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(0);
   useEffect(() => {
-    void libraryAction("library.people.mergeSuggestions", { workspaceId })
+    void libraryAction("library.person.merge.suggestions", { workspaceId })
       .then((list) => {
         // The pair the user came from comes first.
         const at = first ? list.findIndex((s) => s.person.id === first || s.other.id === first) : -1;
@@ -109,9 +109,9 @@ export default function MergeReview({ invoke, workspaceId, first, onClose }: { i
       try {
         if (merge) {
           const [keep, other] = keepOther ? [pair.other, pair.person] : [pair.person, pair.other];
-          await libraryAction("library.people.merge", { workspaceId, keep: keep.id, other: other.id });
+          await libraryAction("library.person.merge", { workspaceId, keep: keep.id, other: other.id });
           libraryChanged();
-        } else await libraryAction("library.people.dismissMerge", { workspaceId, personId: pair.person.id, otherId: pair.other.id });
+        } else await libraryAction("library.person.merge.dismiss", { workspaceId, personId: pair.person.id, otherId: pair.other.id });
         setDone((n) => n + 1);
         next(true);
       } finally {

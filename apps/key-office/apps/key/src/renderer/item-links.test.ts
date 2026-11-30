@@ -4,7 +4,7 @@ import { itemSearch, targetRef, itemLinks, linkTargets, type LinkTarget } from "
 import { highlightUsage } from "./highlight-usage";
 import type { Invoke } from "./library-api";
 
-const routes: Record<string,string> = { "library.links.get":"store_links", "library.links.targets":"store_link_targets", "library.links.highlightUses":"store_highlight_uses" };
+const routes: Record<string,string> = { "link.get":"store_links", "link.targets":"store_link_targets", "link.highlightUses":"store_highlight_uses" };
 function bridgeHost(dispatch:Invoke) {
   const invoke: Invoke = (command,args,workspace) => {
     if(Object.values(routes).includes(command)) throw Error(`Legacy link adapter call ${command}`);

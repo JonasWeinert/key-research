@@ -8,33 +8,33 @@ fn params(mut args: Value) -> Value {
 fn links_preserve_explicit_kinds_filters_order_and_defaults() {
     for (name, command, args) in [
         (
-            "library.links.get",
+            "link.get",
             "store_links",
             json!({"kind":"source","id":"s"}),
         ),
         (
-            "library.links.get",
+            "link.get",
             "store_links",
             json!({"kind":"unknown-kind","id":"s"}),
         ),
-        ("library.links.targets", "store_link_targets", json!({})),
+        ("link.targets", "store_link_targets", json!({})),
         (
-            "library.links.targets",
+            "link.targets",
             "store_link_targets",
             json!({"text":null,"kinds":null,"limit":null}),
         ),
         (
-            "library.links.targets",
+            "link.targets",
             "store_link_targets",
             json!({"text":"  %_ ","kinds":["record","note","record","future-kind"],"limit":0}),
         ),
         (
-            "library.links.targets",
+            "link.targets",
             "store_link_targets",
             json!({"text":"","kinds":[],"limit":8}),
         ),
         (
-            "library.links.highlightUses",
+            "link.highlightUses",
             "store_highlight_uses",
             json!({"sourceId":"s","highlightId":"h"}),
         ),
@@ -48,20 +48,20 @@ fn links_preserve_explicit_kinds_filters_order_and_defaults() {
 #[test]
 fn links_reject_implicit_scopes_and_invalid_query_types() {
     for (name, args) in [
-        ("library.links.get", json!({"kind":"source"})),
-        ("library.links.get", json!({"kind":null,"id":"s"})),
+        ("link.get", json!({"kind":"source"})),
+        ("link.get", json!({"kind":null,"id":"s"})),
         (
-            "library.links.get",
+            "link.get",
             json!({"kind":"source","id":"s","anchor":"page:2"}),
         ),
-        ("library.links.targets", json!({"text":3})),
-        ("library.links.targets", json!({"kinds":[1]})),
-        ("library.links.targets", json!({"limit":-1})),
-        ("library.links.targets", json!({"limit":0.5})),
-        ("library.links.targets", json!({"current":true})),
-        ("library.links.highlightUses", json!({"sourceId":"s"})),
+        ("link.targets", json!({"text":3})),
+        ("link.targets", json!({"kinds":[1]})),
+        ("link.targets", json!({"limit":-1})),
+        ("link.targets", json!({"limit":0.5})),
+        ("link.targets", json!({"current":true})),
+        ("link.highlightUses", json!({"sourceId":"s"})),
         (
-            "library.links.highlightUses",
+            "link.highlightUses",
             json!({"sourceId":"s","highlightId":"h","text":"quote"}),
         ),
     ] {
@@ -78,7 +78,7 @@ fn link_schemas_are_read_only_and_close_the_workspace_envelope() {
     let specs: Vec<_> = catalogue
         .actions
         .iter()
-        .filter(|s| s.name.starts_with("library.links."))
+        .filter(|s| s.name.starts_with("link."))
         .collect();
     assert_eq!(specs.len(), 3);
     for spec in specs {

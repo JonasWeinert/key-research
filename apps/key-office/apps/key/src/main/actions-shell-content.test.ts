@@ -46,8 +46,8 @@ describe("shell content UI actions", () => {
       ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "sources" }, placement: { mode: "beside", fromViewId: "pdf" } }],
       ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "sources" }, placement: { mode: "split", fromViewId: "" } }],
       ["ui.source.open", { windowId: 3, sourceId: "s" }],
-      ["ui.pane.title", { windowId: 3, viewId: "note" }],
-      ["ui.sidebar.width", { windowId: 3 }],
+      ["ui.pane.setTitle", { windowId: 3, viewId: "note" }],
+      ["ui.sidebar.setWidth", { windowId: 3 }],
       ["ui.window.focus", { windowId: 3, target: "inspector" }],
     ] as const) expect(await failure(actions.run(name, params as never))).toMatchObject({ action: name, code: "invalid_params" });
     expect(await failure(actions.run("ui.content.open", { windowId: 9, workspaceId: "w", content: { section: "sources" } }))).toMatchObject({ code: "target_unavailable" });
@@ -55,19 +55,19 @@ describe("shell content UI actions", () => {
   });
   it("titles hidden and docked panes of the named window only", async () => {
     const { actions, events } = fixture();
-    await actions.run("ui.pane.title", { windowId: 3, viewId: "note", title: "Renamed" });
-    await actions.run("ui.pane.title", { windowId: 3, viewId: "panel", title: "" });
-    expect(await failure(actions.run("ui.pane.title", { windowId: 3, viewId: "elsewhere", title: "X" }))).toMatchObject({ code: "target_unavailable" });
+    await actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Renamed" });
+    await actions.run("ui.pane.setTitle", { windowId: 3, viewId: "panel", title: "" });
+    expect(await failure(actions.run("ui.pane.setTitle", { windowId: 3, viewId: "elsewhere", title: "X" }))).toMatchObject({ code: "target_unavailable" });
     const icon = `key-media://icons/${"a".repeat(64)}-64.png#dark`;
-    await actions.run("ui.pane.title", { windowId: 3, viewId: "note", title: "Site", icon });
-    expect(await failure(actions.run("ui.pane.title", { windowId: 3, viewId: "note", title: "Site", icon: "https://tracker.test/icon.png" }))).toMatchObject({ code: "invalid_params" });
+    await actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Site", icon });
+    expect(await failure(actions.run("ui.pane.setTitle", { windowId: 3, viewId: "note", title: "Site", icon: "https://tracker.test/icon.png" }))).toMatchObject({ code: "invalid_params" });
     expect(events).toEqual([["setTitle", "note", "Renamed", undefined], ["setTitle", "panel", "", undefined], ["setTitle", "note", "Site", icon]]);
   });
   it("passes layout widths, overlays and focus through unchanged, returning the overlay's frames", async () => {
     const { actions, events, snapshot } = fixture();
-    await actions.run("ui.sidebar.width", { windowId: 3, width: 512 });
-    await actions.run("ui.sidebar.width", { windowId: 3, width: null });
-    await actions.run("ui.inspector.width", { windowId: 3, width: -4 });
+    await actions.run("ui.sidebar.setWidth", { windowId: 3, width: 512 });
+    await actions.run("ui.sidebar.setWidth", { windowId: 3, width: null });
+    await actions.run("ui.inspector.setWidth", { windowId: 3, width: -4 });
     expect(await actions.run("ui.overlay.open", { windowId: 3, overlayId: "sheet-1" })).toEqual({ frames: [{ id: "pdf", image: "data:," }] });
     expect(await actions.run("ui.overlay.close", { windowId: 3, overlayId: "sheet-1" })).toEqual(snapshot);
     await actions.run("ui.window.focus", { windowId: 3, target: "shell" });

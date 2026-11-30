@@ -72,7 +72,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.note.list",
+                "note.list",
                 "List notes",
                 "List notes for a source; omitted or null sourceId lists standalone notes.",
                 false,
@@ -85,7 +85,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.note.get",
+                "note.get",
                 "Get note",
                 "Read an existing note by id; null when absent.",
                 false,
@@ -98,7 +98,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.note.save",
+                "note.save",
                 "Save note",
                 "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
                 true,
@@ -111,7 +111,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.note.metadata",
+                "note.metadata",
                 "Update note metadata",
                 "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
                 true,
@@ -124,7 +124,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.note.delete",
+                "note.delete",
                 "Delete note",
                 "Delete a note through the existing undoable library operation.",
                 true,

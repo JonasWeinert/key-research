@@ -18,7 +18,7 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
   switch (name) {
     case "ui.content.open": { const { content, placement, workspaceId } = p as { content: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string }; return ["open-content", { ...content, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }]; }
     case "ui.source.open": { const { placement, ...source } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-source-page", { ...source, ...placementOf(placement) }]; }
-    case "ui.pane.title": return ["content-title", p];
+    case "ui.pane.setTitle": return ["content-title", p];
     case "ui.overlay.open": return ["global-overlay-open", { id: p.overlayId }];
     case "ui.overlay.close": return ["global-overlay-close", { id: p.overlayId }];
     case "ui.window.focus": return [p.target === "shell" ? "focus-shell" : "focus-content", {}];
@@ -165,7 +165,7 @@ export const EXPORT_ROUTES: Record<string, string> = {
   "library.export.markdown.config": "store_md_export_config", "library.export.markdown.configure": "store_md_export_config",
   "library.export.markdown.preview": "store_md_export_preview", "library.export.markdown.run": "store_md_export_run",
   "library.export.markdown.render": "store_md_export_render", "library.export.markdown.status": "store_md_export_status",
-  "library.export.markdown.restore": "store_md_export_restore", "library.history.undo": "store_undo", "library.collection.list": "store_collections",
+  "library.export.markdown.restore": "store_md_export_restore", "history.undo": "store_undo", "library.collection.list": "store_collections",
 };
 Object.assign(ITEM13_ROUTES, EXPORT_ROUTES);
 

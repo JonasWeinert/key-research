@@ -20,7 +20,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     params["sample"] = json!({"type":["boolean","null"]});
     params["auto"] = json!({"type":["boolean","null"]});
     let mut start = definition(
-        "workspace.fill.start",
+        "fill.driver.start",
         "Start fill run",
         "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
         true,
@@ -34,21 +34,21 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let mut definitions = vec![start];
     for (name, title, description, command, prepare) in [
         (
-            "workspace.fill.pause",
+            "fill.driver.pause",
             "Pause fill run",
             "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
             "fill_pause",
             pause as fn(_) -> _,
         ),
         (
-            "workspace.fill.resume",
+            "fill.driver.resume",
             "Resume fill run",
             "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
             "fill_resume",
             resume as fn(_) -> _,
         ),
         (
-            "workspace.fill.cancel",
+            "fill.driver.cancel",
             "Cancel fill run",
             "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
             "fill_cancel",
@@ -70,7 +70,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         definitions.push(def);
     }
     let mut active = definition(
-        "workspace.fill.active",
+        "fill.driver.active",
         "Get active fill runs",
         "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
         true,

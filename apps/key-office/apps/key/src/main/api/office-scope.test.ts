@@ -20,13 +20,13 @@ describe("Office external confinement", () => {
   it("checks live document ownership, tracks external documents and clears ownership after host restart", async () => {
     const scope = new OfficeScope({ ownerOf: doc => doc === 1 ? "w2" : undefined, info: async () => ({ path: null }) });
     const client = { id: "c", name: "Agent", createdAt: "", grant: grant({ workspaceIds: ["w1"] }) };
-    for (const doc of [1, 2]) await expect(scope.authorize(client, "w1", spec("document.info"), { doc })).rejects.toMatchObject({ status: 403 });
-    scope.completed("w1", "document.new", {}, { doc: 2 }); await scope.authorize(client, "w1", spec("document.info"), { doc: 2 });
-    scope.reset(); await expect(scope.authorize(client, "w1", spec("document.info"), { doc: 2 })).rejects.toMatchObject({ status: 403 });
+    for (const doc of [1, 2]) await expect(scope.authorize(client, "w1", spec("office.document.info"), { doc })).rejects.toMatchObject({ status: 403 });
+    scope.completed("w1", "office.document.new", {}, { doc: 2 }); await scope.authorize(client, "w1", spec("office.document.info"), { doc: 2 });
+    scope.reset(); await expect(scope.authorize(client, "w1", spec("office.document.info"), { doc: 2 })).rejects.toMatchObject({ status: 403 });
   });
   it("requires explicit unrestricted scopes for generic nested action/path escapes", async () => {
     const scope = new OfficeScope({ ownerOf: () => "w1", info: async () => ({ path: null }) });
-    for (const name of ["actions.batch", "engine.command", "engine.query"]) {
+    for (const name of ["office.batch.run", "office.engine.command", "office.engine.query"]) {
       for (const limited of [grant(), grant({ fileRoots: ["/"], workspaceIds: ["w1"] }), grant({ fileRoots: ["/"], actionNames: [name] })]) await expect(scope.authorize({ id: "c", name: "", createdAt: "", grant: limited }, "w1", spec(name), { doc: 1 })).rejects.toMatchObject({ status: 403 });
       await scope.authorize({ id: "c", name: "", createdAt: "", grant: grant({ fileRoots: ["/"] }) }, "w1", spec(name), { doc: 1 });
     }

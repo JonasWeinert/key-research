@@ -18,7 +18,7 @@ describe("API event stream", () => {
       if (command === "actions_list") return f.desktopCatalogue;
       hub.change("w1", "library-changed"); return { ok: true, result: { total: 7 } };
     });
-    await f.api.run("client", "w1", "library.summary", { workspaceId: "w1" });
+    await f.api.run("client", "w1", "library.summary.get", { workspaceId: "w1" });
     hub.completed("client", "w1", "private.action", { ok: true, result: { secret: "result" } });
     expect(one.text.indexOf("event: change")).toBeLessThan(one.text.indexOf("event: action-result"));
     expect(two.text).toContain("library-changed"); expect(two.text).not.toContain("event: action-result"); expect(other.text).not.toContain("library-changed");

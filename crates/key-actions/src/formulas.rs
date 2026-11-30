@@ -39,7 +39,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     }
     vec![
         action!(
-            "library.formula.catalog",
+            "database.formula.catalog",
             "Formula reference",
             "Read the formula language reference and this workspace's typed fields and properties.",
             json!({}),
@@ -49,7 +49,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             catalog
         ),
         action!(
-            "library.formula.status",
+            "database.formula.status",
             "Formula update status",
             "Read whether stored formula values are being updated in this workspace.",
             json!({}),
@@ -59,7 +59,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             status
         ),
         action!(
-            "library.formula.evaluate",
+            "database.formula.evaluate",
             "Evaluate formula",
             "Evaluate a formula on an explicit source id or explicit property map. The existing evaluator returns value/type/text or a structured formula error without editing the source.",
             json!({"formula":string,"id":{"type":["string","null"]},"properties":{"type":["object","null"]}}),
@@ -69,7 +69,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             evaluate
         ),
         action!(
-            "library.formula.analyze",
+            "database.formula.analyze",
             "Check formula",
             "Check syntax, references, types, warnings and blocks; an explicit property name additionally checks for reference cycles.",
             json!({"formula":string,"name":{"type":["string","null"]}}),
@@ -79,7 +79,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             analyze
         ),
         action!(
-            "library.formula.preview",
+            "database.formula.preview",
             "Preview formula on sources",
             "Evaluate on ordered explicit source ids or the most recently added sources. The existing store clamps the default sample size and retains per-source errors.",
             json!({"formula":string,"ids":{"type":["array","null"],"items":string},"limit":{"type":["integer","null"],"minimum":0}}),
@@ -89,7 +89,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             preview
         ),
         action!(
-            "library.formula.print",
+            "database.formula.format",
             "Print formula blocks",
             "Print explicit block JSON with the existing formula printer, retaining its empty-block defaults and validation. Does not edit a formula or source.",
             json!({"blocks":{}}),
@@ -99,7 +99,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             print
         ),
         action!(
-            "library.formula.prompt",
+            "database.formula.prompt",
             "Prepare formula drafting request",
             "Build the existing formula drafting prompt with this workspace's language and fields. This only prepares data; it does not contact a model.",
             json!({"description":string}),
@@ -109,7 +109,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             prompt
         ),
         action!(
-            "library.formula.fromAnswer",
+            "database.formula.parseAnswer",
             "Check drafted formula",
             "Read and validate an explicit model answer with the existing formula parser and workspace checks. Does not contact a model or edit sources.",
             json!({"content":string}),

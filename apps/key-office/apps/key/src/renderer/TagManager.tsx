@@ -114,10 +114,10 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   };
   useEffect(() => () => clearTimeout(movingTimer.current), []);
 
-  const loadJournal = useCallback(() => libraryAction("library.history.list", { limit: 100, workspaceId }).then(setJournal, () => {}), [invoke, workspaceId]);
-  const loadProperties = useCallback(() => libraryAction("library.properties.list", { workspaceId }).then(setProperties, () => {}), [invoke, workspaceId]);
+  const loadJournal = useCallback(() => libraryAction("history.list", { limit: 100, workspaceId }).then(setJournal, () => {}), [invoke, workspaceId]);
+  const loadProperties = useCallback(() => libraryAction("library.property.list", { workspaceId }).then(setProperties, () => {}), [invoke, workspaceId]);
   const load = useCallback(async () => {
-    const next = await libraryAction("library.tags.index", { workspaceId });
+    const next = await libraryAction("library.tag.list", { workspaceId });
     setIndex(next);
     setRevision((r) => r + 1);
     void loadProperties();
@@ -125,7 +125,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   }, [invoke, workspaceId, loadJournal, loadProperties]);
   useEffect(() => {
     void load().catch((e) => setError(String(e)));
-    void libraryAction("library.ui.get", { key: DISMISSED_KEY, workspaceId })
+    void libraryAction("workspace.uiState.get", { key: DISMISSED_KEY, workspaceId })
       .then((ids) => setDismissed(new Set(Array.isArray(ids) ? ids : [])))
       .catch(() => setDismissed(new Set()));
   }, [load, invoke, workspaceId]);
@@ -138,7 +138,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     const run = ++analysis.current;
     const timer = setTimeout(() => {
       setAnalysing(true);
-      void libraryAction("library.tags.suggestions", { dismissed: [...dismissed], workspaceId })
+      void libraryAction("library.tag.suggest", { dismissed: [...dismissed], workspaceId })
         .then(
           (list) => run === analysis.current && !applying.current && (setSuggestions(list), setLeaving(new Map()), setTouched(new Set())),
           () => run === analysis.current && setSuggestions((old) => old ?? []),
@@ -184,7 +184,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     if (parents.length) setExpanded((old) => new Set([...old, ...parents]));
     try {
       const sent = performance.now();
-      const result = await libraryAction("library.tags.apply", { operations, label: text, withIndex: true, workspaceId });
+      const result = await libraryAction("library.tag.apply", { operations, label: text, withIndex: true, workspaceId });
       const hostMs = performance.now() - sent;
       if (result.index) setIndex(result.index);
       else if (result.tree) setIndex((current) => current && { ...current, tree: result.tree! });
@@ -220,7 +220,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     exitTo.current = new Map();
     settle();
     try {
-      await libraryAction("library.history.undo", { workspaceId });
+      await libraryAction("history.undo", { workspaceId });
       setDone(undefined);
     } catch (e) {
       setError(message(e));
@@ -234,7 +234,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
     const next = new Set([...(dismissed ?? []), ...ids]);
     setDismissed(next);
     setSuggestions((list) => list?.filter((s) => !next.has(s.id)));
-    void libraryAction("library.ui.set", { key: DISMISSED_KEY, value: [...next].slice(-5000), workspaceId }).catch(() => {});
+    void libraryAction("workspace.uiState.set", { key: DISMISSED_KEY, value: [...next].slice(-5000), workspaceId }).catch(() => {});
   };
   const applySuggestions = async (list: Suggestion[]) => {
     if (!index || applying.current) return;
@@ -1263,7 +1263,7 @@ function ActionPanel({
   useEffect(() => {
     if (panel.mode !== "convert" || !members.length) return;
     let live = true;
-    void libraryAction("library.tags.convertDefaults", { tags: members, workspaceId })
+    void libraryAction("library.tag.previewConversion", { tags: members, workspaceId })
       .then((d) => {
         if (!live) return;
         setName((current) => current || d.name);

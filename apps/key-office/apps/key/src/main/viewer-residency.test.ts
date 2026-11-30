@@ -72,10 +72,10 @@ describe("database residency", () => {
     controller.update([]);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(run.mock.calls).toEqual([
-      ["library.database.residency", { workspaceId: "w", databaseId: "db", state: "shown" }],
-      ["library.database.residency", { workspaceId: "other", databaseId: "db", state: "warm" }],
-      ["library.database.residency", { workspaceId: "w", databaseId: "db", state: "putAway" }],
-      ["library.database.residency", { workspaceId: "other", databaseId: "db", state: "putAway" }],
+      ["scheduler.residency.set", { workspaceId: "w", databaseId: "db", state: "shown" }],
+      ["scheduler.residency.set", { workspaceId: "other", databaseId: "db", state: "warm" }],
+      ["scheduler.residency.set", { workspaceId: "w", databaseId: "db", state: "putAway" }],
+      ["scheduler.residency.set", { workspaceId: "other", databaseId: "db", state: "putAway" }],
     ]);
   });
 });

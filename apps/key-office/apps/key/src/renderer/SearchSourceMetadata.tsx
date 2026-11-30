@@ -32,7 +32,7 @@ export default function SearchSourceMetadata({
     setError("");
     const scope = hit.workspaceId || workspaceId;
     void Promise.all([
-      libraryAction("library.documents.page", { workspaceId: scope ?? "", documentHashes: [hit.documentHash], offset: 0, limit: 1 }),
+      libraryAction("library.document.list", { workspaceId: scope ?? "", documentHashes: [hit.documentHash], offset: 0, limit: 1 }),
       libraryAction("library.source.details", { workspaceId: scope ?? "", hash: hit.documentHash }),
     ])
       .then(([page, meta]) => {

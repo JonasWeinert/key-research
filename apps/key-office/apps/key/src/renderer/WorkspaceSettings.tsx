@@ -409,12 +409,12 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   useEffect(() => setPausing(undefined), [status?.activity?.paused]);
   const setPaused = (value: boolean) => {
     setPausing(value);
-    void libraryAction("library.index.control", { workspaceId, action: value ? "pause" : "resume" });
+    void libraryAction("search.index.control", { workspaceId, action: value ? "pause" : "resume" });
   };
   // PDFs read before the current analysis (or with the other layout setting).
   const [outdated, setOutdated] = useState<number>();
   useEffect(() => {
-    void libraryAction("library.analysis.options", { workspaceId })
+    void libraryAction("search.analysis.options", { workspaceId })
       .then((o) => setOutdated(o.outdated))
       .catch(() => setOutdated(undefined));
   }, [invoke, workspaceId]);
@@ -479,7 +479,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!failed}
             onClick={async () => {
-              const count = await libraryAction("library.index.control", { workspaceId, action: "retry_failed" });
+              const count = await libraryAction("search.index.control", { workspaceId, action: "retry_failed" });
               setMessage(count ? `Queued ${count} ${count === 1 ? "source" : "sources"} again.` : "Nothing to retry.");
             }}
           >
@@ -500,7 +500,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!outdated}
             onClick={async () => {
-              const result = await libraryAction("library.analysis.options", { workspaceId, reanalyzeOutdated: true });
+              const result = await libraryAction("search.analysis.options", { workspaceId, reanalyzeOutdated: true });
               setMessage(`Queued ${outdated?.toLocaleString()} PDFs for analysis.`);
               setOutdated(result.outdated);
             }}
@@ -549,7 +549,7 @@ function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspace
   const [count, setCount] = useState<number>();
   const [open, setOpen] = useState(false);
   const load = useCallback(() => {
-    void libraryAction("library.people.mergeSuggestions", { workspaceId })
+    void libraryAction("library.person.merge.suggestions", { workspaceId })
       .then((list) => setCount(list.length))
       .catch(() => setCount(0));
   }, [invoke, workspaceId]);

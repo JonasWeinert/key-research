@@ -35,7 +35,7 @@ export class OfficeScope implements OfficeAccess {
     const roots = client.grant.fileRoots;
     // Generic commands/batches may contain arbitrary nested paths/actions. Only an explicit
     // full-workspace/full-filesystem grant can authorize that escape hatch.
-    if (["engine.command", "engine.query", "actions.batch"].includes(spec.name) &&
+    if (["office.engine.command", "office.engine.query", "office.batch.run"].includes(spec.name) &&
       (client.grant.workspaceIds !== null || client.grant.actionNames !== null || !roots.includes(sep))) return rejectRequest(403, "scope_denied", "Generic Office operations require all workspaces, all actions and the filesystem root");
     if (typeof params.doc === "number") {
       const owner = this.deps.ownerOf(params.doc) ?? this.opened.get(params.doc);
@@ -45,12 +45,12 @@ export class OfficeScope implements OfficeAccess {
       catch { this.opened.delete(params.doc); return rejectRequest(409, "target_unavailable", "The Office document is unavailable"); }
       if (typeof info.path === "string" && info.path) await confinePath(info.path, roots);
     }
-    if (typeof params.path === "string") await confinePath(params.path, roots, spec.name !== "document.open");
-    if (spec.name === "document.new" && typeof params.template === "string" && /[/\\]/.test(params.template)) await confinePath(params.template, roots);
+    if (typeof params.path === "string") await confinePath(params.path, roots, spec.name !== "office.document.open");
+    if (spec.name === "office.document.new" && typeof params.template === "string" && /[/\\]/.test(params.template)) await confinePath(params.template, roots);
   }
   completed(workspaceId: string, name: string, params: Record<string, unknown>, result: unknown): void {
-    if (name === "document.close" && typeof params.doc === "number") this.opened.delete(params.doc);
-    if (["document.open", "document.new", "actions.batch", "engine.command"].includes(name)) {
+    if (name === "office.document.close" && typeof params.doc === "number") this.opened.delete(params.doc);
+    if (["office.document.open", "office.document.new", "office.batch.run", "office.engine.command"].includes(name)) {
       const doc = (result as { doc?: unknown } | null)?.doc;
       if (typeof doc === "number" && Number.isSafeInteger(doc)) this.opened.set(doc, workspaceId);
     }

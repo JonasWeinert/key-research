@@ -159,7 +159,7 @@ describe("migrated catalogue controls on real views", () => {
     expect(query.params).toMatchObject({ workspaceId: specimenWorkspace, offset: 0, limit: 300, descending: true });
     expect(query.params).not.toHaveProperty("$supersede");
     expect(query.options?.supersede).toMatch(/^list:.*:list$/);
-    expect(fixture.actionCalls.find(call => call.name === "library.facets")?.options?.supersede).toMatch(/^list:.*:facets$/);
+    expect(fixture.actionCalls.find(call => call.name === "library.source.facets")?.options?.supersede).toMatch(/^list:.*:facets$/);
     const original = fixture.invoke;
     fixture.key.invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
       if (command === "store_update") return { ...specimenSources[0], ...(args?.patch as object) } as T;
@@ -193,7 +193,7 @@ describe("migrated catalogue controls on real views", () => {
     expect(writes.map(write => write.title)).toEqual(["First edit", "Newest edit"]);
     expect(writes[0].body).toBe(writes[1].body);
     expect(writes[0].body).toContain("Compare the methods");
-    expect(fixture.actionCalls.filter(call => call.name === "library.note.save").every(call => call.params.workspaceId === specimenWorkspace)).toBe(true);
+    expect(fixture.actionCalls.filter(call => call.name === "note.save").every(call => call.params.workspaceId === specimenWorkspace)).toBe(true);
     expect(fixture.unexpected).toEqual([]);
   });
   it("keeps collection keyboard rename and delete cancellation on the explicit workspace", async () => {

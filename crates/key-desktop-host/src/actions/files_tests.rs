@@ -181,7 +181,7 @@ fn actions_workspace_entries_and_project_folders_match_the_legacy_commands() {
         let stale = reply("library.entries.save", json!({"id":id,"sourceType":"web","title":"Lost","expectedRevision":99}));
         assert_eq!(stale["ok"], false);
         assert_eq!(run("library.entries.get", json!({"id":id}))["title"], "Saved page");
-        let project = run("library.projects.create", json!({"name":"Folders"}));
+        let project = run("library.project.create", json!({"name":"Folders"}));
         let files = outside();
         let link = run("library.projectFolders.link", json!({"projectId":project["id"],"path":files.path()}));
         assert_eq!(run("library.projectFolders.list", json!({})), legacy("workspace_linked_folders", json!({})));

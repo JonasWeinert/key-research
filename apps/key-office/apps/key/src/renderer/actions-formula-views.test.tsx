@@ -29,7 +29,7 @@ function host() {
   };
   (window as unknown as { key: unknown }).key = { invoke, action: <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     actions.push(structuredClone({ name, params })); expect(params.workspaceId).toBe(workspaceId);
-    const routes: Record<string, string> = { "library.formula.catalog": "store_formula_catalog", "library.formula.analyze": "store_formula_analyze", "library.formula.preview": "store_formula_preview", "library.formula.print": "store_formula_print", "library.formula.evaluate": "store_formula_evaluate" };
+    const routes: Record<string, string> = { "database.formula.catalog": "store_formula_catalog", "database.formula.analyze": "store_formula_analyze", "database.formula.preview": "store_formula_preview", "database.formula.format": "store_formula_print", "database.formula.evaluate": "store_formula_evaluate" };
     if (!routes[name]) throw Error(`Unexpected formula action ${name}`);
     const { workspaceId: workspace, ...args } = params; return dispatch<T>(routes[name], args, workspace as string);
   } };

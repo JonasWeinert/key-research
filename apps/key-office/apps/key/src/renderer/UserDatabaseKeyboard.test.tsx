@@ -18,7 +18,7 @@ const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
 // Library history is a typed catalogue call (library-hygiene.ts); route it to each test's host.
 let current: Invoke = async () => { throw Error("No host"); };
-const historyCommands: Record<string, string> = { "library.history.undo": "store_undo", "library.history.redo": "store_redo" };
+const historyCommands: Record<string, string> = { "history.undo": "store_undo", "history.redo": "store_redo" };
 (window as unknown as { key: unknown }).key = { ...((window as unknown as { key?: object }).key ?? {}), action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => current(historyCommands[name] ?? name, args, workspaceId as string) };
 
 it("moves focus between cells and applies typed edits", async () => {

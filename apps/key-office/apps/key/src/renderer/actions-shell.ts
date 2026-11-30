@@ -33,9 +33,9 @@ export const shellUi = {
   openContent: (payload: Record<string, unknown>) => run("ui.content.open", contentParams(payload)),
   openSource: ({ placement, fromViewId, ...source }: Omit<UiActionParams["ui.source.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
     run("ui.source.open", { ...(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined)) as typeof source), ...placementOf(placement, fromViewId) }),
-  title: (viewId: string, title: string, icon?: string) => run("ui.pane.title", { viewId, title, ...(icon ? { icon } : {}) }),
-  sidebarWidth: (width: number | null) => run("ui.sidebar.width", { width }),
-  inspectorWidth: (width: number) => run("ui.inspector.width", { width }),
+  title: (viewId: string, title: string, icon?: string) => run("ui.pane.setTitle", { viewId, title, ...(icon ? { icon } : {}) }),
+  sidebarWidth: (width: number | null) => run("ui.sidebar.setWidth", { width }),
+  inspectorWidth: (width: number) => run("ui.inspector.setWidth", { width }),
   openOverlay: (overlayId: string) => run<"ui.overlay.open", { frames: unknown[] }>("ui.overlay.open", { overlayId }),
   closeOverlay: (overlayId: string) => run("ui.overlay.close", { overlayId }),
   focus: (target: "shell" | "content") => run("ui.window.focus", { target }),

@@ -106,7 +106,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.history.undo",
+                "history.undo",
                 "Undo library edit",
                 "Undo the latest workspace library edit through the existing journal and linked-review synchronization.",
                 true,
@@ -119,7 +119,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.history.redo",
+                "history.redo",
                 "Redo library edit",
                 "Redo the latest undone workspace library edit through the existing journal and linked-review synchronization.",
                 true,
@@ -132,7 +132,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.history.list",
+                "history.list",
                 "Library edit history",
                 "Read the existing workspace journal; limit defaults to 20.",
                 false,
@@ -145,7 +145,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.ui.get",
+                "workspace.uiState.get",
                 "Read workspace presentation state",
                 "Read a named persisted workspace UI value; missing values return null.",
                 false,
@@ -158,7 +158,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.ui.set",
+                "workspace.uiState.set",
                 "Save workspace presentation state",
                 "Persist an explicit JSON value for a named workspace UI key.",
                 true,
@@ -176,7 +176,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.index.status",
+                "search.index.status",
                 "Library indexing status",
                 "Read the workspace's existing model, queue, reference and source indexing activity.",
                 false,
@@ -189,7 +189,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.index.control",
+                "search.index.control",
                 "Control library indexing",
                 "Pause, resume, retry failed work or queue explicit sources for retry/reindex using the existing indexer.",
                 true,
@@ -202,7 +202,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.index.prioritize",
+                "search.index.prioritize",
                 "Prioritize sources for indexing",
                 "Report explicit visible, selected or opened source ids through the existing indexer.",
                 true,

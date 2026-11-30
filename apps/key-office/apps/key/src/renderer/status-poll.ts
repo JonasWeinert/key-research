@@ -44,7 +44,7 @@ async function poll(id: string, poller: Poller) {
   poller.inFlight = true;
   let next: PolledStatus | undefined;
   try {
-    next = await libraryAction("library.index.status", { workspaceId: id });
+    next = await libraryAction("search.index.status", { workspaceId: id });
   } catch {}
   poller.inFlight = false;
   if (pollers.get(id) !== poller) return;

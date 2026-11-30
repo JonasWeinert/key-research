@@ -161,7 +161,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
   const [related, setRelated] = useState<Related>();
   const [dropping, setDropping] = useState(false);
   const load = useCallback(() => {
-    void libraryAction("library.related.list", { id: source.id, workspaceId })
+    void libraryAction("library.relation.list", { id: source.id, workspaceId })
       .then(setRelated)
       .catch(() => {});
   }, [invoke, workspaceId, source.id]);
@@ -169,7 +169,7 @@ export function RelatedSources({ invoke, workspaceId, source }: { invoke: Invoke
   useEffect(() => onLibraryChanged(load), [load]);
   const link = async (other: string, linked = true) => {
     if (other === source.id) return;
-    await libraryAction("library.related.link", { a: source.id, b: other, linked, workspaceId });
+    await libraryAction("library.relation.link", { a: source.id, b: other, linked, workspaceId });
     libraryChanged();
     toast(linked ? "Linked as related" : "No longer related", () => void stepJournal(invoke, workspaceId, true).then(() => libraryChanged()));
   };

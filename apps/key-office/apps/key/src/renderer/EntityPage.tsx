@@ -106,7 +106,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
     void load().then(() => {
       // Cached counts that are old are fetched again (the host decides, and respects Settings).
       if (kind === "person" || kind === "venue")
-        void (libraryAction(kind === "person" ? "library.person.refresh" : "library.venue.refresh", { workspaceId, id }) as Promise<(Data & { refreshing?: boolean }) | null>)
+        void (libraryAction(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id }) as Promise<(Data & { refreshing?: boolean }) | null>)
           .then((page) => {
             if (!page) return;
             setData(page);
@@ -135,7 +135,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
   if (!data) return <div className="kx-entity-page" aria-busy="true" />;
 
   const refresh = () =>
-    void (libraryAction(kind === "person" ? "library.person.refresh" : "library.venue.refresh", { workspaceId, id, force: true }) as Promise<Data & { refreshing?: boolean }>)
+    void (libraryAction(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id, force: true }) as Promise<Data & { refreshing?: boolean }>)
       .then((page) => {
         setData(page);
         if (page.refreshing) setTimeout(() => void load(), 2500);
@@ -143,13 +143,13 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
       .catch((e) => setError(String(e).replace(/^Error: /, "")));
   const showSources = () => showInLibrary(workspaceId, entityFilter({ kind, id, name }));
   const newNote = async () => {
-    const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` });
+    const note = await libraryAction("note.save", { workspaceId, id: null, sourceId: null, title: `On ${name}`, body: `[${name}](${itemHref({ kind, id })})\n\n` });
     window.dispatchEvent(new CustomEvent("key:notes-changed"));
     openItemAt({ kind: "note", id: note.id }, "tab", note.title);
   };
   const askOpenAlex = () => {
     setExtra("loading");
-    void libraryAction("library.openalex.extra", { workspaceId, kind: kind as "person" | "venue", id })
+    void libraryAction("metadata.citationsByYear.get", { workspaceId, kind: kind as "person" | "venue", id })
       .then(setExtra)
       .catch((e) => setExtra(String(e).replace(/^Error: /, "")));
   };

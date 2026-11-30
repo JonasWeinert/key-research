@@ -17,7 +17,7 @@ fn definitions() -> Vec<Definition> {
     let mut result = info_schema();
     result["type"] = json!(["object", "null"]);
     let mut info_spec = spec(
-        "workspace.info",
+        "workspace.get",
         "Get workspace identity",
         "Read the named workspace's stored identity; null when it is not initialized. Does not create or focus a window.",
         false,
@@ -74,6 +74,7 @@ pub fn main_catalogue() -> Catalogue {
     }
 }
 pub fn prepare_main(name: &str, params: Value) -> Result<PreparedCall, ActionError> {
+    let name = crate::resolve_alias(name);
     let definition = definitions()
         .into_iter()
         .find(|d| d.spec.name == name)

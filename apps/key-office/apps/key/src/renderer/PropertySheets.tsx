@@ -26,7 +26,7 @@ export interface PropertyDefinition {
 export function usePropertyDefinitions(invoke: Invoke, workspaceId: string) {
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([]);
   const reload = useCallback(() => {
-    void libraryAction("library.properties.list", { workspaceId }).then(setDefinitions).catch(() => setDefinitions([]));
+    void libraryAction("library.property.list", { workspaceId }).then(setDefinitions).catch(() => setDefinitions([]));
   }, [invoke, workspaceId]);
   useEffect(reload, [reload]);
   return { definitions, reload };
@@ -108,12 +108,12 @@ export function PropertySheet({
     }
     setBusy(true);
     try {
-      if (editing && editing.name !== name) await libraryAction("library.properties.rename", { name: editing.name, newName: name, workspaceId });
+      if (editing && editing.name !== name) await libraryAction("library.property.rename", { name: editing.name, newName: name, workspaceId });
       // A choice edited in place is a rename: every source holding it gets the new text.
       if (editing?.type === "select" && draft.type === "select")
         for (const [from, to] of renamedOptions(editing.options ?? [], (config as { options?: string[] }).options ?? []))
-          await libraryAction("library.properties.renameOption", { name, from, to, workspaceId });
-      await libraryAction("library.properties.save", { name, config, workspaceId });
+          await libraryAction("library.property.option.rename", { name, from, to, workspaceId });
+      await libraryAction("library.property.save", { name, config, workspaceId });
       if (draft.applyValues && state.targets.length) {
         // One journaled edit; a formula is worked out per source by the host.
         const edit = draft.type === "formula" ? { formulas: { [name]: draft.formula } } : { patch: { properties: { [name]: value } } };

@@ -13,15 +13,15 @@ fn analysis_retains_flag_omission_null_false_true_and_explicit_source_ids() {
         json!({"layoutModel":true,"reanalyzeOutdated":true}),
         json!({"layoutModel":false,"reanalyzeOutdated":true}),
     ] {
-        let call = prepare("library.analysis.options", params(args.clone())).unwrap();
+        let call = prepare("search.analysis.options", params(args.clone())).unwrap();
         assert_eq!(call.workspace_id, "one");
         assert_eq!(call.command, "store_analysis_options");
         assert_eq!(call.args, args);
     }
     for (name, command) in [
-        ("library.source.analysis", "store_analysis"),
-        ("library.source.markdown", "store_markdown"),
-        ("library.source.reanalyze", "store_reanalyze"),
+        ("search.analysis.get", "store_analysis"),
+        ("search.analysis.markdown", "store_markdown"),
+        ("search.analysis.rerun", "store_reanalyze"),
     ] {
         let args = json!({"id":"explicit source"});
         let call = prepare(name, params(args.clone())).unwrap();
@@ -40,16 +40,16 @@ fn analysis_rejects_implicit_targets_unknown_flags_and_nonboolean_options() {
         json!({"id":"s"}),
     ] {
         assert_eq!(
-            prepare("library.analysis.options", params(args))
+            prepare("search.analysis.options", params(args))
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidParams
         );
     }
     for name in [
-        "library.source.analysis",
-        "library.source.markdown",
-        "library.source.reanalyze",
+        "search.analysis.get",
+        "search.analysis.markdown",
+        "search.analysis.rerun",
     ] {
         for args in [
             json!({}),
@@ -70,10 +70,10 @@ fn analysis_specs_mark_optional_writes_and_preserve_read_only_reports() {
     let catalogue = key_actions::desktop_catalogue();
     catalogue.validate().unwrap();
     let names = [
-        "library.analysis.options",
-        "library.source.analysis",
-        "library.source.markdown",
-        "library.source.reanalyze",
+        "search.analysis.options",
+        "search.analysis.get",
+        "search.analysis.markdown",
+        "search.analysis.rerun",
     ];
     for name in names {
         let spec = catalogue.actions.iter().find(|s| s.name == name).unwrap();
@@ -83,7 +83,7 @@ fn analysis_specs_mark_optional_writes_and_preserve_read_only_reports() {
             spec.mutates,
             matches!(
                 name,
-                "library.analysis.options" | "library.source.reanalyze"
+                "search.analysis.options" | "search.analysis.rerun"
             )
         );
     }

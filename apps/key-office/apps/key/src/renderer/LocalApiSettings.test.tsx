@@ -32,7 +32,7 @@ describe("Local API Settings controls", () => {
     const { api, input, type, click } = await setup();
     expect(input("Allow writes without asking").disabled).toBe(true);
     await type("Client name", "Agent"); await type("Allowed actions", "library.summary\nlibrary.source.get"); await click("Create token");
-    expect(api.issue).toHaveBeenCalledWith("Agent", { readOnly: true, workspaceIds: ["w1"], actionNames: ["library.summary", "library.source.get"], preapprovedWrites: false, fileRoots: [] });
+    expect(api.issue).toHaveBeenCalledWith("Agent", { readOnly: true, workspaceIds: ["w1"], actionNames: ["library.summary.get", "library.source.get"], preapprovedWrites: false, fileRoots: [] });
     expect(input("New API token").value).toBe("key_once-only-token"); await click("Done"); expect(host.querySelector('[aria-label="New API token"]')).toBeNull();
     await click("Revoke Agent"); expect(api.revoke).toHaveBeenCalledWith("client"); expect(host.textContent).toContain("No clients have access");
   });

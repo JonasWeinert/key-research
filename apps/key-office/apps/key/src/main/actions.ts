@@ -1,6 +1,24 @@
 /** Catalogue federation and transport plumbing. Data schemas/logic remain in Rust. */
 import { ActionRunError, unwrapActionReply, type ActionCatalogue, type ActionReply, type ActionSpec, type ActionTransportOptions, type ActionDispatch } from "../shared/actions";
 import type { OfficeActions } from "./office-actions";
+import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
+
+/** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
+export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
+/** Writes that lose data beyond undo, for every owner (the register's `destructive` fact). */
+export const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set(registerTable.destructive);
+/** The current name for an action: itself unless it is a deprecated alias. */
+export const resolveActionAlias = (name: string): string => ACTION_ALIASES[name] ?? name;
+/** Office's register names (office.*) ↔ the office host's own command names. */
+const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, current]) => current.startsWith("office.")));
+const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
+export const officeRegisterName = (host: string) => OFFICE_REGISTER.get(host) ?? `office.${host}`;
+const officeHostName = (name: string) => OFFICE_HOST.get(name) ?? name.slice("office.".length);
+/** Namespaces the desktop host owns (route by owner, plugins.md §2.4). Main and the UI say
+ *  which names they own; Office owns office.*; everything here goes to the workspace's host. */
+const DESKTOP_NAMESPACES = ["library.", "note.", "database.", "fill.", "metadata.", "search.", "history.", "annotation.", "link.", "scheduler.", "workspace.settings.", "workspace.uiState."];
+const isDesktopName = (name: string) => DESKTOP_NAMESPACES.some(prefix => name.startsWith(prefix));
+const isUiName = (name: string) => name.startsWith("ui.") || name.startsWith("os.");
 
 export interface ActionHosts {
   /** The host's actual validated dispatch, used only for existing main UI notifications. */
@@ -31,13 +49,15 @@ export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], 
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
   if (ui.some(spec => !(spec.name.startsWith("ui.") || spec.name.startsWith("os.")) || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
-  if (main.some(spec => !spec.name.startsWith("workspace.") || spec.target !== "main")) throw Error("Main catalogue returned an action owned by another target");
+  if (main.some(spec => spec.target !== "main" || isUiName(spec.name) || spec.name.startsWith("office.") || isDesktopName(spec.name) && !spec.name.startsWith("fill.driver."))) throw Error("Main catalogue returned an action owned by another target");
   const actions = [...desktop.actions, ...office, ...ui, ...main], names = new Set<string>();
   for (const spec of actions) {
     if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);
+    if (spec.name in ACTION_ALIASES) throw Error(`Deprecated action name listed: ${spec.name}`);
     names.add(spec.name);
   }
-  return structuredClone({ version: 1, actions });
+  // The register's destructive fact covers every owner; Rust's own specs already carry it.
+  return structuredClone({ version: 1, actions: actions.map(spec => DESTRUCTIVE_ACTIONS.has(spec.name) ? { ...spec, destructive: true } : spec) });
 }
 
 export class ActionCatalogueService {
@@ -49,8 +69,8 @@ export class ActionCatalogueService {
   }
   private async office(): Promise<ActionSpec[]> {
     return (await this.hosts.office.list()).map(spec => {
-      if (["library.", "ui.", "os.", "workspace."].some(prefix => spec.name.startsWith(prefix))) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
-      return { ...spec, target: "office" as const, contexts: ["document"] };
+      if (["library.", "ui.", "os.", "workspace.", "office."].some(prefix => spec.name.startsWith(prefix))) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
+      return { ...spec, name: officeRegisterName(spec.name), target: "office" as const, contexts: ["document"] };
     });
   }
   /** Discovery needs an explicitly chosen workspace host, not the focused window. */
@@ -62,11 +82,12 @@ export class ActionCatalogueService {
   /** Metadata for one intent, retaining the same reserved-owner independence as run(). */
   async describe(name: string, workspaceId: string): Promise<ActionSpec | undefined> {
     actionWorkspace("actions.describe", workspaceId);
+    name = resolveActionAlias(name);
     let spec: ActionSpec | undefined;
-    if (name.startsWith("ui.")) spec = this.hosts.ui?.list().find(spec => spec.name === name);
-    else if (name.startsWith("workspace.")) spec = (await this.hosts.main?.list(workspaceId))?.find(spec => spec.name === name);
-    else if (name.startsWith("library.")) spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
-    else spec = (await this.office()).find(spec => spec.name === name) ?? mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
+    if (isUiName(name)) spec = this.hosts.ui?.list().find(spec => spec.name === name);
+    else if (this.hosts.main?.handles(name)) spec = (await this.hosts.main.list(workspaceId)).find(spec => spec.name === name);
+    else if (name.startsWith("office.")) spec = (await this.office()).find(spec => spec.name === name);
+    else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
   async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
@@ -74,27 +95,30 @@ export class ActionCatalogueService {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
       const options = transportOptions(name, transport);
+      name = resolveActionAlias(name);
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
-      if (name.startsWith("ui.") || name.startsWith("os.")) {
+      if (isUiName(name)) {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params) as T;
       }
-      if (name.startsWith("workspace.")) {
-        if (!this.hosts.main?.handles(name)) return fail(name, "unknown_action", "No such workspace action");
-        return await this.hosts.main.run(name, params, options) as T;
-      }
-      // Library edits must not start or depend on the Office engines for discovery.
-      if (name.startsWith("library.")) return await this.runDesktop<T>(name, params, options);
+      if (this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
+      if (name.startsWith("workspace.") && !isDesktopName(name)) return fail(name, "unknown_action", "No such workspace action");
+      // Desktop edits must not start or depend on the Office engines for discovery.
+      if (isDesktopName(name)) return await this.runDesktop<T>(name, params, options);
       // Office keeps its original schemas/implementation and works without inventing a
-      // workspace parameter for engine-only actions (document.new, document.info, …).
-      const office = await this.office();
-      const officeSpec = office.find(spec => spec.name === name);
-      if (officeSpec) {
+      // workspace parameter for engine-only actions (office.document.new, …).
+      if (name.startsWith("office.")) {
+        const officeSpec = (await this.office()).find(spec => spec.name === name);
+        if (!officeSpec) return fail(name, "unknown_action", "No such action");
         if ((officeSpec.params.required as string[] | undefined)?.includes("workspaceId")) actionWorkspace(name, params.workspaceId);
-        return await this.hosts.office.run(name, params) as T;
+        try { return await this.hosts.office.run(officeHostName(name), params) as T; }
+        catch (error) {
+          // The host names its own command; the caller sees the register's name.
+          if (error instanceof ActionRunError && error.failure.action === officeHostName(name)) throw new ActionRunError({ ...error.failure, action: name });
+          throw error;
+        }
       }
-      if (!name.startsWith("library.") && params.workspaceId === undefined) return fail(name, "unknown_action", "No such action");
-      return await this.runDesktop<T>(name, params, options);
+      return fail(name, "unknown_action", "No such action");
     } catch (error) {
       if (error instanceof ActionRunError) throw error;
       return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));

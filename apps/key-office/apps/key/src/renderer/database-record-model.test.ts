@@ -18,7 +18,7 @@ describe("table database records", () => {
     };
     // Membership is the typed project action; the table itself a typed database action.
     (globalThis as unknown as { window: { key: unknown } }).window = { key: { action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => {
-      expect(name).toBe("library.projects.membership");
+      expect(name).toBe("library.project.setMembership");
       return invoke("workspace_set_project_membership", args, workspaceId as string);
     } } };
     withDatabaseActions(invoke);

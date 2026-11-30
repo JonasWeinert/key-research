@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { classifyHostRequest, type InvokeOptions, type PriorityClass } from "./rust-bridge";
-const table = { default: "foreground" as PriorityClass, classes: { store_update: "interactive" as PriorityClass, store_summary: "foreground" as PriorityClass, store_status: "visible" as PriorityClass }, slowPrefixes: ["web_"], quick: [], actionRoutes: { "library.source.update": "store_update", "library.summary": "store_summary", "future.web.lookup": "web_lookup", "future.status": "store_status" } };
+const table = { default: "foreground" as PriorityClass, classes: { store_update: "interactive" as PriorityClass, store_summary: "foreground" as PriorityClass, store_status: "visible" as PriorityClass }, slowPrefixes: ["web_"], quick: [], actionRoutes: { "library.source.update": "store_update", "library.summary.get": "store_summary", "future.web.lookup": "web_lookup", "future.status": "store_status" } };
 it("classifies catalogue calls exactly like their legacy commands for every transport hint", () => {
   for (const [action, command] of Object.entries(table.actionRoutes)) for (const options of [{}, { gesture: true }, { priority: "interactive" }, { priority: "background" }] as InvokeOptions[]) {
     expect(classifyHostRequest("actions_run", { action }, options, table)).toEqual(classifyHostRequest(command, {}, options, table));

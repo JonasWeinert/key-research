@@ -34,7 +34,7 @@ function host() {
     }
     throw Error(`Unexpected ${command}`);
   });
-  const fake = actionHost(answer as unknown as Invoke, { ...ITEM13_ROUTES, "library.links.get": "store_links" });
+  const fake = actionHost(answer as unknown as Invoke, { ...ITEM13_ROUTES, "link.get": "store_links" });
   fake.install();
   return { invoke: fake.invoke, of: (command: string) => calls.filter(c => c.command === command) };
 }

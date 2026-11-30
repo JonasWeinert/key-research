@@ -4,45 +4,45 @@ use serde_json::json;
 #[test]
 fn document_actions_keep_exact_arguments_including_null_and_false() {
     for (name, command, args) in [
-        ("library.documents.page", "semantic_library_page", json!({})),
+        ("library.document.list", "semantic_library_page", json!({})),
         (
-            "library.documents.page",
+            "library.document.list",
             "semantic_library_page",
             json!({"projectId":null,"offset":200,"limit":200,"removed":false,"sort":"added","statuses":null,"documentHashes":["a","b"],"filter":{"tags":["x"]}}),
         ),
         (
-            "library.documents.processing",
+            "library.document.setProcessing",
             "library_processing_control",
             json!({"hash":"h","action":"pause"}),
         ),
         (
-            "library.documents.processing",
+            "library.document.setProcessing",
             "library_processing_control",
             json!({"hash":"h","action":"retry"}),
         ),
-        ("library.source.purge", "library_purge", json!({"hash":"h"})),
+        ("library.document.delete", "library_purge", json!({"hash":"h"})),
         (
-            "library.source.setRemoved",
+            "library.document.setRemoved",
             "library_set_removed",
             json!({"hash":"h","removed":false}),
         ),
         (
-            "library.source.setLabels",
+            "library.document.setLabels",
             "library_set_labels",
             json!({"hash":"h","tags":[],"collections":["Reading"]}),
         ),
         (
-            "library.source.updateMetadata",
+            "library.document.update",
             "library_update_metadata",
             json!({"hash":"h","title":"T","year":null,"authors":["A","B"]}),
         ),
         (
-            "library.source.setProperty",
+            "library.property.setValue",
             "library_set_property",
             json!({"hash":"h","name":"Done","value":false}),
         ),
         (
-            "library.source.setProperty",
+            "library.property.setValue",
             "library_set_property",
             json!({"hash":"h","name":"Score","value":{"nested":[1]}}),
         ),
@@ -58,21 +58,21 @@ fn document_actions_keep_exact_arguments_including_null_and_false() {
 #[test]
 fn document_actions_reject_missing_and_unknown_fields() {
     for (name, mut params) in [
-        ("library.documents.page", json!({"scope":"open"})),
-        ("library.documents.page", json!({"limit":-1})),
-        ("library.documents.processing", json!({"hash":"h"})),
-        ("library.source.purge", json!({})),
+        ("library.document.list", json!({"scope":"open"})),
+        ("library.document.list", json!({"limit":-1})),
+        ("library.document.setProcessing", json!({"hash":"h"})),
+        ("library.document.delete", json!({})),
         (
-            "library.source.setRemoved",
+            "library.document.setRemoved",
             json!({"hash":"h","removed":"yes"}),
         ),
-        ("library.source.setLabels", json!({"hash":"h","tags":["x"]})),
+        ("library.document.setLabels", json!({"hash":"h","tags":["x"]})),
         (
-            "library.source.updateMetadata",
+            "library.document.update",
             json!({"hash":"h","title":"T","authors":"A"}),
         ),
         (
-            "library.source.setProperty",
+            "library.property.setValue",
             json!({"hash":"h","name":"Done"}),
         ),
     ] {

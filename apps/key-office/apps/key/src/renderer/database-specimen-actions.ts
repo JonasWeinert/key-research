@@ -1,4 +1,4 @@
-/** Tests and the database specimen only: serve typed `library.database.*` actions from an
+/** Tests and the database specimen only: serve typed `database.*` actions from an
  * in-memory host that answers the existing `store_database_*` commands. Every call is
  * checked against the schema Rust publishes (crates/key-actions/fixtures/desktop.json), so
  * a control sending a field the catalogue refuses fails here as it would in the app. */
@@ -46,9 +46,12 @@ function problem(schema: Schema, value: unknown, path: string): string | undefin
 }
 
 /** The existing command a database action routes to (the Rust tests pin this naming). */
+const RENAMED: Record<string, string> = { "database.formula.check": "formulaCheck", "database.formula.previewRows": "formulaPreview", "scheduler.residency.set": "residency" };
+/** Whether an action is one the database store commands serve. */
+export const isDatabaseAction = (name: string) => name === "library.item.view" || name in RENAMED || (name.startsWith("database.") && !name.startsWith("database.formula."));
 export function databaseActionCommand(name: string): string {
   if (name === "library.item.view") return "store_item_view";
-  return `store_database_${name.slice("library.database.".length).replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
+  return `store_database_${(RENAMED[name] ?? name.slice("database.".length)).replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
 }
 
 export type ActionCall = { name: string; params: Record<string, unknown>; options?: ActionTransportOptions };
@@ -57,7 +60,7 @@ type Action = <T>(name: string, params: Record<string, unknown>, options?: Actio
 /** An action runner over a legacy-shaped host: validated, JSON-cloned like IPC, recorded. */
 export function databaseActionRunner(invoke: Invoke, calls: ActionCall[] = [], fallback?: Action): Action {
   return async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
-    if (!name.startsWith("library.database.") && name !== "library.item.view") {
+    if (!isDatabaseAction(name)) {
       if (fallback) return fallback<T>(name, params, options);
       throw Error(`No test route for ${name}`);
     }

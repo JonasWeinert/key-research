@@ -407,8 +407,8 @@ export default function App() {
     setRecords([]);
     if (!workspaceId) return;
     void Promise.all([
-      libraryAction("library.projects.list", { workspaceId }),
-      libraryAction("library.records.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 }),
+      libraryAction("library.project.list", { workspaceId }),
+      libraryAction("library.record.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 }),
     ])
       .then(([p, r]) => {
         if (!cancelled) {
@@ -463,7 +463,7 @@ export default function App() {
   const [notes, setNotes] = useState<Note[]>([]);
   useEffect(() => {
     if (!workspaceId) return setNotes([]);
-    const load = () => void libraryAction("library.note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
+    const load = () => void libraryAction("note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
     load();
     window.addEventListener("key:notes-changed", load);
     return () => window.removeEventListener("key:notes-changed", load);
@@ -473,7 +473,7 @@ export default function App() {
   const newNote = async () => {
     setCreateMenu(false);
     if (!workspaceId) throw Error("Choose a workspace to create a note.");
-    const note = await libraryAction("library.note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
+    const note = await libraryAction("note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
     notesChanged();
     openNote(note);
     return note;
@@ -1470,7 +1470,7 @@ export default function App() {
               if (!workspaceId) return;
               void task(async () => {
                 if (dialog === "project") {
-                  const p = await libraryAction("library.projects.create", { workspaceId, name: dialogValue });
+                  const p = await libraryAction("library.project.create", { workspaceId, name: dialogValue });
                   chooseScope(workspaceId, p.id);
                 } else {
                   const folder = await libraryAction("library.projectFolders.link", { workspaceId, projectId: projectId!, path: dialogValue });

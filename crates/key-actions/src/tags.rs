@@ -156,7 +156,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.tags.index",
+                "library.tag.list",
                 "Tag index",
                 "Read the workspace's existing tags, per-source memberships and tag tree.",
                 false,
@@ -169,7 +169,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.tags.suggestions",
+                "library.tag.suggest",
                 "Suggest tag changes",
                 "Read the existing Rust analysis and planned changes; omitted or null dismissed uses stored dismissals and maxThemes retains the host default.",
                 false,
@@ -182,7 +182,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.tags.convertDefaults",
+                "library.tag.previewConversion",
                 "Tag conversion defaults",
                 "Read the existing suggested property name and values for explicit tags.",
                 false,
@@ -195,7 +195,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.tags.plan",
+                "library.tag.plan",
                 "Plan a tag change",
                 "Validate an explicit tag plan against the current index and return its operation, preview and prediction without applying it.",
                 false,
@@ -208,7 +208,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.tags.apply",
+                "library.tag.apply",
                 "Apply tag operations",
                 "Apply explicit tag operations as one existing journal entry; withIndex defaults to false, true includes the changed index or tree.",
                 true,

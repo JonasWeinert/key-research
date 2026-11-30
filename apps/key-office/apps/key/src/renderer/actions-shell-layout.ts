@@ -14,7 +14,7 @@ export function shellLayoutApi(bridge: ShellLayoutBridge, windowId?: number) {
     focusGroup: (groupId: string) => run("ui.group.focus", { groupId }),
     resize: (groupIds: string[], sizes: number[], done: boolean) => run("ui.group.resize", { groupIds, sizes, done }),
     equalize: () => run("ui.group.equalize", {}),
-    history: (viewId: string, step: -1 | 1) => run("ui.pane.history", { viewId, step }),
+    history: (viewId: string, step: -1 | 1) => run("ui.pane.navigate", { viewId, step }),
     reorder: (tabId: string, index: number) => run("ui.tab.reorder", { tabId, index }),
     dropTab: (drop: TabDrop) => drop.kind === "move"
       ? run("ui.tab.move", { tabId: drop.tabId, groupId: drop.groupId, index: drop.index })

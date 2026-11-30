@@ -25,7 +25,7 @@ function legacyOf(name: string, params: Record<string, unknown>): [string, Recor
   switch (name) {
     case "ui.content.open": { const { content, placement, workspaceId } = p as { content: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string }; return ["open-content", { ...content, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }]; }
     case "ui.source.open": { const { placement, ...source } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-source-page", { ...source, ...placementOf(placement) }]; }
-    case "ui.pane.title": return ["content-title", p];
+    case "ui.pane.setTitle": return ["content-title", p];
     case "ui.overlay.open": return ["global-overlay-open", { id: p.overlayId }];
     case "ui.overlay.close": return ["global-overlay-close", { id: p.overlayId }];
     case "ui.window.focus": return [p.target === "shell" ? "focus-shell" : "focus-content", {}];

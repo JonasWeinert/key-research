@@ -67,7 +67,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.related.list",
+                "library.relation.list",
                 "Read related sources",
                 "Read an explicit source's manually linked, citing, cited and version sources through the existing store.",
                 false,
@@ -80,7 +80,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.related.link",
+                "library.relation.link",
                 "Link related sources",
                 "Link two explicit source ids both ways as one journal entry; linked defaults to true, false unlinks them.",
                 true,

@@ -30,7 +30,7 @@ function host(definitions: PropertyDefinition[] = []) {
     invoke, on: (_event: string, callback: (payload: { workspaceId: string }) => void) => { listeners.add(callback); return () => listeners.delete(callback); },
     action: <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
       actions.push(structuredClone({ name, params })); expect(params.workspaceId).toBe(workspaceId);
-      const routes: Record<string, string> = { "library.properties.list": "workspace_attributes", "library.properties.save": "workspace_save_attribute", "library.properties.rename": "workspace_rename_attribute", "library.properties.renameOption": "store_rename_property_option", "library.source.edit": "store_edit" };
+      const routes: Record<string, string> = { "library.property.list": "workspace_attributes", "library.property.save": "workspace_save_attribute", "library.property.rename": "workspace_rename_attribute", "library.property.option.rename": "store_rename_property_option", "library.source.edit": "store_edit" };
       if (!routes[name]) throw Error(`Unexpected property action ${name}`);
       const { workspaceId: workspace, ...args } = params; return dispatch<T>(routes[name], args, workspace as string);
     },

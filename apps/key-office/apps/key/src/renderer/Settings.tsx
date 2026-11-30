@@ -468,7 +468,7 @@ function Workspaces({
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     for (const w of workspaces)
-      void libraryAction("library.index.status", { workspaceId: w.id })
+      void libraryAction("search.index.status", { workspaceId: w.id })
         .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
         .catch(() => {});
   }, [invoke, workspaces]);

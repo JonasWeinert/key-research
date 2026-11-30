@@ -41,10 +41,10 @@ function host() {
   fixture.key.invoke = dispatch;
   const baseAction = fixture.key.action;
   fixture.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
-    const routes: Record<string, string> = { "library.source.graph": "store_source_graph", "library.source.refresh": "store_refresh", "library.source.enrich": "store_enrich" };
+    const routes: Record<string, string> = { "library.source.graph": "store_source_graph", "metadata.metrics.get": "store_refresh", "metadata.enrich": "store_enrich" };
     if (!routes[name]) return baseAction<T>(name, params);
     expect(params.workspaceId).toBe(specimenWorkspace); const { workspaceId, ...args } = params;
-    return dispatch<T>(routes[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
+    return dispatch<T>(routes[name], name === "metadata.metrics.get" ? { ...args, kind: "source" } : args, workspaceId as string);
   };
   (window as unknown as { key: unknown }).key = fixture.key;
   return { ...fixture, invoke, replies, lookupCalls: calls };

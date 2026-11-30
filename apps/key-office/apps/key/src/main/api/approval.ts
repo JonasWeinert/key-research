@@ -2,7 +2,7 @@ import type { ActionSpec } from "../../shared/actions";
 import type { ApiClient } from "../../shared/local-api";
 /** Current Office facts understate two effects: exporting a copy and discarding recovery. */
 export function externalSpec(spec: ActionSpec): ActionSpec {
-  return spec.name === "document.exportFor" || spec.name === "document.close" ? { ...spec, mutates: true } : spec;
+  return spec.name === "office.document.exportFor" || spec.name === "office.document.close" ? { ...spec, mutates: true } : spec;
 }
 /** Bound and serialize native confirmation prompts. The dispatcher rechecks grants afterward. */
 export class ApiWriteApproval {

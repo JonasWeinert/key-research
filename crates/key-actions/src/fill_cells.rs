@@ -14,7 +14,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
     vec![
         definition(
-            "library.fill.autoCandidates",
+            "fill.autoCandidates",
             "Read automatic fill candidates",
             "Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.",
             true,
@@ -25,7 +25,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             auto_candidates,
         ),
         definition(
-            "library.fill.sync",
+            "fill.sync",
             "Synchronise fill provenance",
             "Update edited and out-of-date cell provenance using existing input and recipe hashes.",
             true,
@@ -36,7 +36,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             sync,
         ),
         definition(
-            "library.fill.marks",
+            "fill.marks",
             "Read fill marks",
             "Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.",
             true,
@@ -47,7 +47,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             marks,
         ),
         definition(
-            "library.fill.sourceCells",
+            "fill.sourceCells",
             "Read source fill marks",
             "Synchronise provenance and read fill marks for an explicit source.",
             true,
@@ -58,7 +58,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             source_cells,
         ),
         definition(
-            "library.fill.cell.get",
+            "fill.cell.get",
             "Read filled cell",
             "Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.",
             true,
@@ -69,7 +69,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             cell,
         ),
         definition(
-            "library.fill.cell.useAnswer",
+            "fill.cell.useAnswer",
             "Use fill answer again",
             "Restore the cell's stored answer and clear its user edit in one journaled transaction.",
             true,
@@ -80,7 +80,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             use_answer,
         ),
         definition(
-            "library.fill.cell.keep",
+            "fill.cell.keep",
             "Keep current filled value",
             "Keep the current value and clear its out-of-date mark through the existing journaled handler.",
             true,
@@ -91,7 +91,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             keep,
         ),
         definition(
-            "library.fill.againIds",
+            "fill.againIds",
             "Read refill source ids",
             "Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.",
             true,

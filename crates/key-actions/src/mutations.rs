@@ -285,7 +285,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.collection.membership",
+                "library.collection.setMembership",
                 "File sources in collection",
                 "Change membership for explicit sources; present defaults to true, false removes membership.",
                 true,

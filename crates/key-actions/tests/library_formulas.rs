@@ -5,83 +5,83 @@ use serde_json::json;
 fn formulas_preserve_explicit_data_defaults_and_existing_printer_inputs() {
     for (name, command, args) in [
         (
-            "library.formula.catalog",
+            "database.formula.catalog",
             "store_formula_catalog",
             json!({}),
         ),
-        ("library.formula.status", "store_formula_status", json!({})),
+        ("database.formula.status", "store_formula_status", json!({})),
         (
-            "library.formula.evaluate",
+            "database.formula.evaluate",
             "store_formula_evaluate",
             json!({"formula":"{Score}"}),
         ),
         (
-            "library.formula.evaluate",
+            "database.formula.evaluate",
             "store_formula_evaluate",
             json!({"formula":"{Score}","id":"s","properties":null}),
         ),
         (
-            "library.formula.evaluate",
+            "database.formula.evaluate",
             "store_formula_evaluate",
             json!({"formula":"{Flag}","id":null,"properties":{"Flag":false,"Score":0,"missing":null,"nested":{"future":[true]}}}),
         ),
         (
-            "library.formula.analyze",
+            "database.formula.analyze",
             "store_formula_analyze",
             json!({"formula":"1"}),
         ),
         (
-            "library.formula.analyze",
+            "database.formula.analyze",
             "store_formula_analyze",
             json!({"formula":"1","name":null}),
         ),
         (
-            "library.formula.analyze",
+            "database.formula.analyze",
             "store_formula_analyze",
             json!({"formula":"1","name":"Score"}),
         ),
         (
-            "library.formula.preview",
+            "database.formula.preview",
             "store_formula_preview",
             json!({"formula":"1"}),
         ),
         (
-            "library.formula.preview",
+            "database.formula.preview",
             "store_formula_preview",
             json!({"formula":"1","ids":null,"limit":null}),
         ),
         (
-            "library.formula.preview",
+            "database.formula.preview",
             "store_formula_preview",
             json!({"formula":"1","ids":[],"limit":0}),
         ),
         (
-            "library.formula.preview",
+            "database.formula.preview",
             "store_formula_preview",
             json!({"formula":"1","ids":["b","a","b"],"limit":6}),
         ),
         (
-            "library.formula.print",
+            "database.formula.format",
             "store_formula_print",
             json!({"blocks":{"t":"op","op":"+","args":[{"t":"number","v":0},{"t":"field","name":"Score"}]}}),
         ),
         (
-            "library.formula.print",
+            "database.formula.format",
             "store_formula_print",
             json!({"blocks":null}),
         ),
         (
-            "library.formula.print",
+            "database.formula.format",
             "store_formula_print",
             json!({"blocks":false}),
         ),
         (
-            "library.formula.prompt",
+            "database.formula.prompt",
             "store_formula_prompt",
             json!({"description":"Double the score"}),
         ),
         (
-            "library.formula.fromAnswer",
+            "database.formula.parseAnswer",
             "store_formula_from_answer",
             json!({"content":"{\"formula\":\"{Score} * 2\"}"}),
         ),
@@ -98,31 +98,31 @@ fn formulas_preserve_explicit_data_defaults_and_existing_printer_inputs() {
 #[test]
 fn formula_envelopes_fail_closed_before_any_evaluation() {
     for (name, mut params) in [
-        ("library.formula.catalog", json!({"hiddenState":true})),
-        ("library.formula.evaluate", json!({})),
-        ("library.formula.evaluate", json!({"formula":false})),
-        ("library.formula.evaluate", json!({"formula":"1","id":3})),
+        ("database.formula.catalog", json!({"hiddenState":true})),
+        ("database.formula.evaluate", json!({})),
+        ("database.formula.evaluate", json!({"formula":false})),
+        ("database.formula.evaluate", json!({"formula":"1","id":3})),
         (
-            "library.formula.evaluate",
+            "database.formula.evaluate",
             json!({"formula":"1","properties":[]}),
         ),
         (
-            "library.formula.analyze",
+            "database.formula.analyze",
             json!({"formula":"1","name":false}),
         ),
-        ("library.formula.preview", json!({"formula":"1","ids":[3]})),
-        ("library.formula.preview", json!({"formula":"1","limit":-1})),
+        ("database.formula.preview", json!({"formula":"1","ids":[3]})),
+        ("database.formula.preview", json!({"formula":"1","limit":-1})),
         (
-            "library.formula.preview",
+            "database.formula.preview",
             json!({"formula":"1","limit":1.5}),
         ),
-        ("library.formula.print", json!({})),
+        ("database.formula.format", json!({})),
         (
-            "library.formula.print",
+            "database.formula.format",
             json!({"blocks":null,"formula":"1"}),
         ),
-        ("library.formula.prompt", json!({"description":null})),
-        ("library.formula.fromAnswer", json!({"content":[]})),
+        ("database.formula.prompt", json!({"description":null})),
+        ("database.formula.parseAnswer", json!({"content":[]})),
     ] {
         params["workspaceId"] = json!("one");
         assert_eq!(

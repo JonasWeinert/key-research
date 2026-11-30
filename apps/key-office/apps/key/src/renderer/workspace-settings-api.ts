@@ -15,4 +15,4 @@ export type WorkspaceSettingsPatch = Partial<{ citationStyle: string | null; cit
 export type BatteryMode = "low" | "battery" | "never";
 
 export const workspaceSettings = (workspaceId: string, patch?: WorkspaceSettingsPatch) =>
-  patch ? libraryAction("library.settings.update", { workspaceId, patch }) : libraryAction("library.settings.get", { workspaceId });
+  patch ? libraryAction("workspace.settings.update", { workspaceId, patch }) : libraryAction("workspace.settings.get", { workspaceId });

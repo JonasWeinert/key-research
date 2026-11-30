@@ -29,7 +29,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.enrich",
+                "metadata.enrich",
                 "Look up source metadata",
                 "Request OpenAlex enrichment for ordered explicit source ids and wake the existing worker; the result counts queued source updates, including repeated ids.",
                 true,
@@ -42,7 +42,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.refresh",
+                "metadata.metrics.get",
                 "Refresh cached source metrics",
                 "Read an explicit source and its cached metrics, letting the existing worker refresh stale metrics when allowed. force defaults to false; source kind is explicit in this adapter.",
                 true,

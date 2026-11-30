@@ -33,10 +33,10 @@ export function TagManagerHost({ invoke }: { invoke: Invoke }) {
 
 /** After an import or a first sync: when the tags could use some care, say so with counts. */
 export async function offerTagCleanup(invoke: Invoke, workspaceId: string) {
-  const index = await libraryAction("library.tags.index", { workspaceId });
+  const index = await libraryAction("library.tag.list", { workspaceId });
   if (index.tags.length < 8) return;
   // The host leaves out the suggestions the manager's user dismissed.
-  const suggestions = await libraryAction("library.tags.suggestions", { workspaceId });
+  const suggestions = await libraryAction("library.tag.suggest", { workspaceId });
   if (suggestions.length < 3) return;
   toast(`${plural(index.tags.length, "tag")}, ${plural(suggestions.length, "suggestion")} to tidy them`, undefined, {
     label: "Organise tags…",

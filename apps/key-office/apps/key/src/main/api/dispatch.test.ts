@@ -4,13 +4,13 @@ describe("external action authorization", () => {
   it("uses real B1 discovery and invocation with explicit workspace routing", async () => {
     const { api, desktop, desktopCatalogue } = fixture();
     expect((await api.list("client", "w1")).actions.slice(0, desktopCatalogue.actions.length)).toEqual(desktopCatalogue.actions);
-    expect(await api.run("client", "w1", "library.summary", { workspaceId: "w1" })).toEqual({ ok: true, result: { total: 7 } });
-    expect(desktop).toHaveBeenLastCalledWith("actions_run", { action: "library.summary", params: { workspaceId: "w1" } }, "w1");
+    expect(await api.run("client", "w1", "library.summary.get", { workspaceId: "w1" })).toEqual({ ok: true, result: { total: 7 } });
+    expect(desktop).toHaveBeenLastCalledWith("actions_run", { action: "library.summary.get", params: { workspaceId: "w1" } }, "w1");
   });
   it("refuses write, workspace, action and aggregate scopes without dispatch", async () => {
-    const { api, desktop } = fixture({ readOnly: true, preapprovedWrites: false, workspaceIds: ["w1"], actionNames: ["library.summary", "library.source.update"] });
+    const { api, desktop } = fixture({ readOnly: true, preapprovedWrites: false, workspaceIds: ["w1"], actionNames: ["library.summary.get", "library.source.update"] });
     await expect(api.run("client", "w1", "library.source.update", { workspaceId: "w1", id: "s", patch: { title: "x" } })).rejects.toMatchObject({ status: 403 });
-    await expect(api.run("client", "w1", "library.summary", { workspaceId: "w2" })).rejects.toMatchObject({ status: 403 });
+    await expect(api.run("client", "w1", "library.summary.get", { workspaceId: "w2" })).rejects.toMatchObject({ status: 403 });
     await expect(api.run("client", "w1", "library.source.get", { workspaceId: "w1", id: "s" })).rejects.toMatchObject({ status: 403 });
     await expect(api.list("client", "w2")).rejects.toMatchObject({ status: 403 });
     await expect(api.list("client", "all")).rejects.toMatchObject({ status: 400 });
@@ -47,7 +47,7 @@ describe("external action authorization", () => {
   it("rechecks revocation after catalogue discovery", async () => {
     const { api, credentials, revoke, desktop } = fixture();
     credentials.current.mockImplementationOnce(async () => { revoke(); return { id: "client", name: "old", createdAt: "", grant: { readOnly: false, preapprovedWrites: true, workspaceIds: null, actionNames: null, fileRoots: [] } }; });
-    await expect(api.run("client", "w1", "library.summary", { workspaceId: "w1" })).rejects.toMatchObject({ status: 401 });
+    await expect(api.run("client", "w1", "library.summary.get", { workspaceId: "w1" })).rejects.toMatchObject({ status: 401 });
     expect(desktop.mock.calls.every(([command]) => command === "actions_list")).toBe(true);
   });
 });

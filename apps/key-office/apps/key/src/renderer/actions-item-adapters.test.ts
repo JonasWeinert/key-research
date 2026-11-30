@@ -9,7 +9,7 @@ import { onLibraryChanged } from "./library-nav";
 import { specimenSources, specimenNote } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 const workspaceId = "item-workspace", source = specimenSources[0], note = { ...specimenNote, sourceId: source.id, title: "", body: "# First note\n\nOriginal body.  \n" };
-const routes: Record<string,string> = { "library.source.get":"store_source", "library.note.get":"store_note", "library.note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "library.highlights.list":"library_annotations" };
+const routes: Record<string,string> = { "library.source.get":"store_source", "note.get":"store_note", "note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "annotation.highlight.list":"library_annotations" };
 function host() {
   const calls: { command:string; args:Record<string,unknown>; workspace?:string }[] = [];
   const replies: Record<string,unknown|((args:Record<string,unknown>)=>unknown)> = { store_note:note, store_source:source, store_note_save:note, store_sources:{items:[specimenSources[1],source]}, store_collections:[], store_collection_create:{id:"inbox-created"}, library_annotations:[{id:"highlight-proof",text:"A highlighted passage",comment:"A comment",anchor:{pages:[{page:2}]}}] };

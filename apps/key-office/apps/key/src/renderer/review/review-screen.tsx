@@ -1148,7 +1148,7 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
   const sourceId = view.sourceId;
   useEffect(() => {
     if (!sourceId) return;
-    void libraryAction("library.highlights.list", { workspaceId, hash: sourceId }).then((h) => setHighlights((h ?? []).filter((x) => x.text))).catch(() => setHighlights([]));
+    void libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }).then((h) => setHighlights((h ?? []).filter((x) => x.text))).catch(() => setHighlights([]));
   }, [invoke, workspaceId, sourceId]);
   // An open copy is attached straight away (kept with the review); else the publisher's page
   // opens in the browser here, which keeps watching until the PDF comes or it is closed.
@@ -1596,7 +1596,7 @@ function ExportLabel({ api, summary, viewer, label, notify, workspaceId, stage }
     }
     const linked = await api.linkLibrary(ids, viewer);
     const sources = Object.values(linked);
-    if (collection) await libraryAction("library.collection.membership", { workspaceId, collectionId: collection, ids: sources });
+    if (collection) await libraryAction("library.collection.setMembership", { workspaceId, collectionId: collection, ids: sources });
     notify(`${plural(sources.length, "record")} labelled “${label}” are in the library${collection ? " collection" : ""}`, "ok");
   };
   void summary;

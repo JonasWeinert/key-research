@@ -80,7 +80,7 @@ contributeMenu<ItemMenuContext>("org.key.library", { menu: "item/context", actio
     const notes = items.filter(({ item }) => item.kind === "note").map(({ item }) => item.id);
     if (notes.length && !window.confirm(notes.length === 1 ? "Delete this note? This cannot be undone." : `Delete ${notes.length} notes? This cannot be undone.`)) return;
     if (sources.length) await libraryAction("library.source.trash", { workspaceId, ids: sources, trashed: true });
-    for (const id of notes) await libraryAction("library.note.delete", { workspaceId, id });
+    for (const id of notes) await libraryAction("note.delete", { workspaceId, id });
     window.dispatchEvent(new Event("key:notes-changed"));
     libraryChanged();
     if (sources.length)

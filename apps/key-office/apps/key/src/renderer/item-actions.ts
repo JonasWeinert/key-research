@@ -99,7 +99,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
   const missing = (label: string): ItemInfo => ({ item, title: `This ${label.toLowerCase()} no longer exists`, kindLabel: label, icon: itemIcon(item), exists: false });
   switch (item.kind) {
     case "note": {
-      const note = await libraryAction("library.note.get", { workspaceId, id: item.id });
+      const note = await libraryAction("note.get", { workspaceId, id: item.id });
       if (!note) return missing("Note");
       const title = note.title || markdownToPlainText(note.body).split("\n").find(Boolean) || "Untitled note";
       let subtitle: string | undefined;
@@ -107,7 +107,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title, kindLabel: "Note", icon: "note", subtitle, body: note.body, note, exists: true };
     }
     case "record": {
-      const record = await libraryAction("library.records.get", { workspaceId, id: item.id });
+      const record = await libraryAction("library.record.get", { workspaceId, id: item.id });
       if (!record) return missing("Page");
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }
@@ -196,7 +196,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       const byline = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
       if (item.anchor?.startsWith("highlight:")) {
         const id = item.anchor.slice("highlight:".length);
-        const all = await libraryAction("library.highlights.list", { workspaceId, hash: source.id }).catch(() => []);
+        const all = await libraryAction("annotation.highlight.list", { workspaceId, hash: source.id }).catch(() => []);
         const found = all.find((h) => h.id === id);
         if (!found) return missing("Highlight");
         const page = highlightPage(found);
@@ -443,12 +443,12 @@ export async function sendToNote(invoke: Invoke, workspaceId: string, noteId: st
   const markdown = await itemsMarkdown(invoke, workspaceId, items, mode);
   const live = openNotes.get(noteId);
   if (live) return live(markdown);
-  const note = await libraryAction("library.note.get", { workspaceId, id: noteId });
+  const note = await libraryAction("note.get", { workspaceId, id: noteId });
   if (!note) throw Error("This note no longer exists");
   const body = `${note.body.replace(/\s+$/, "")}\n\n${markdown}\n`;
-  await libraryAction("library.note.save", { workspaceId, id: noteId, title: note.title, body });
+  await libraryAction("note.save", { workspaceId, id: noteId, title: note.title, body });
   window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId }));
-  return () => void libraryAction("library.note.save", { workspaceId, id: noteId, title: note.title, body: note.body }).then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId })));
+  return () => void libraryAction("note.save", { workspaceId, id: noteId, title: note.title, body: note.body }).then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: noteId })));
 }
 
 /** Items in a DOM drag or a key:// address list. */

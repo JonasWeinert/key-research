@@ -9,6 +9,6 @@ export function isTableDatabase(record: { kind: string; properties: Record<strin
 /** A table's workspace identity must exist before the host creates its schema. */
 export async function createTableDatabase(workspaceId: string, projectId?: string): Promise<DatabaseRecord> {
   const record = await databaseCommands(workspaceId).create("Untitled database");
-  if (projectId) await libraryAction("library.projects.membership", { workspaceId, projectId, recordId: record.id, present: true });
+  if (projectId) await libraryAction("library.project.setMembership", { workspaceId, projectId, recordId: record.id, present: true });
   return record;
 }

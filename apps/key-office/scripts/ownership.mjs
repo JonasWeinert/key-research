@@ -68,8 +68,10 @@ export async function inventoried(root = repo) {
   const desktop = JSON.parse(await readFile(resolve(root, 'crates/key-actions/fixtures/desktop.json'), 'utf8'));
   const main = JSON.parse(await readFile(resolve(root, 'crates/key-actions/fixtures/main.json'), 'utf8'));
   const inventory = JSON.parse(await readFile(resolve(root, 'docs/program/b1-inventory.json'), 'utf8'));
+  // Office's host names are listed in the register as office.* (crates/key-actions aliases).
+  const { aliases } = JSON.parse(await readFile(resolve(root, 'crates/key-actions/fixtures/register.json'), 'utf8'));
   return {
-    actions: [...desktop.actions.map((a) => a.name), ...main.actions.map((a) => a.name), ...inventory.officeDefinitions.map((d) => d.name)],
+    actions: [...desktop.actions.map((a) => a.name), ...main.actions.map((a) => a.name), ...inventory.officeDefinitions.map((d) => aliases[d.name] ?? `office.${d.name}`)],
     // Command-registry commands; the other registrations are local action ids (a share
     // section's, an action bar's), owned with the file that declares them.
     commands: inventory.registrations.filter((r) => r.id && r.kind === 'command').map((r) => r.id),

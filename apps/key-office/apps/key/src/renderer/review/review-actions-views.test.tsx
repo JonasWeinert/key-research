@@ -20,7 +20,7 @@ const legacyOnly = new Set(["review_ai_suggest", "review_ai_extract", "review_fu
 // Test-only inverse of the Rust naming (library.review.linkConfirm ↔ review_link_confirm).
 const command = (action: string) => `review_${action.slice("library.review.".length).replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)}`;
 const ws = "review-workspace";
-const library: Record<string, string> = { "library.history.undo": "store_undo", "library.source.get": "store_source" };
+const library: Record<string, string> = { "history.undo": "store_undo", "library.source.get": "store_source" };
 let root: Root, container: HTMLDivElement;
 type Call = { command: string; args: Record<string, unknown>; workspace?: string };
 function host(replies: Record<string, unknown | ((args: Record<string, unknown>) => unknown)>) {

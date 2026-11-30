@@ -51,13 +51,13 @@ checks, shell and renderer adapters.
 
 Office files require explicitly allowed canonical directories. Empty folder grants allow
 no disk files. Existing documents must belong to the requested workspace; documents created
-through the API are tracked until close/host restart. A generic `engine.command`,
-`engine.query` or `actions.batch` can hide arbitrary nested actions/paths, so it requires an
+through the API are tracked until close/host restart. A generic `office.engine.command`,
+`office.engine.query` or `office.batch.run` can hide arbitrary nested actions/paths, so it requires an
 explicit all-workspace/all-action grant plus the filesystem root (`/`). Narrow clients can
 use the specific actions. File checks reject traversal, dangling links and symlinks outside
 the allowed roots. They cannot prevent another local process replacing a file between the
 check and the engine opening it; fully eliminating that race needs a host file-handle API.
-`document.exportFor` and `document.close` are conservatively classified as writes because
+`office.document.exportFor` and `office.document.close` are conservatively classified as writes because
 the original catalogue understates their file/recovery effects.
 
 ## Events

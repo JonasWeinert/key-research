@@ -12,5 +12,5 @@ export interface HighlightUse {
 }
 
 export function highlightUsage(invoke: Invoke, workspaceId: string, sourceId: string, highlight: { id: string; text: string }): Promise<HighlightUse[]> {
-  return libraryAction("library.links.highlightUses", { workspaceId, sourceId, highlightId: highlight.id });
+  return libraryAction("link.highlightUses", { workspaceId, sourceId, highlightId: highlight.id });
 }

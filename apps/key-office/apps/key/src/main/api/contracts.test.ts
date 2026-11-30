@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ActionCatalogueService, type ActionHosts } from "../actions";
+import { ACTION_ALIASES, ActionCatalogueService, type ActionHosts } from "../actions";
 import { WorkspaceActions } from "../actions-workspace";
 import { OfficeActions } from "../office-actions";
 import { uiActionSpecs } from "../../shared/actions-ui";
@@ -23,6 +23,10 @@ import { request, MemoryResponse } from "./http-testing";
 import { inProcessApiFetch, sdkHttpClient } from "./mcp-testing";
 import { toolResult } from "./tools";
 let fixtureDirectory: string | undefined;
+/** The office host's own command name for a register name. */
+const officeHost = (name: string) => !name.startsWith("office.") ? name : Object.entries(ACTION_ALIASES).find(([, current]) => current === name)?.[0] ?? name.slice("office.".length);
+const officeRegister = (host: string) => ACTION_ALIASES[host] ?? `office.${host}`;
+const composed = ["office.citation.cite", "office.citation.refresh"];
 afterEach(async () => { if (fixtureDirectory) await rm(fixtureDirectory, { recursive: true, force: true }); });
 const root = new URL("../../../../../../../", import.meta.url);
 const catalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", root), "utf8"));
@@ -38,9 +42,9 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
   it("rejects a closed input for every exported action with identical Rust/Office/UI errors", async () => {
     const dir = await mkdtemp(join(tmpdir(), "key-api-contract-files-")), path = join(dir, "input.docx"); fixtureDirectory = dir; await writeFile(path, "No engine may open this fixture");
     const cases = new Map(catalogue.actions.map(spec => [spec.name, { $b2_unknown: true, ...minimum(spec.params) as object, ...(spec.params.properties && Object.hasOwn(spec.params.properties as object, "workspaceId") ? { workspaceId: "w1" } : {}), ...(Object.hasOwn((spec.params.properties ?? {}) as object, "path") && (spec.params.required as string[] | undefined)?.includes("path") ? { path } : {}) }]));
-    const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["citations.cite", "citations.refresh"].includes(spec.name));
-    const rust = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))], { input: JSON.stringify(rustNames.map(spec => ({ name: spec.name, target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
-    const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.name.startsWith("workspace.")) };
+    const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["office.citation.cite", "office.citation.refresh"].includes(spec.name));
+    const rust = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))], { input: JSON.stringify(rustNames.map(spec => ({ name: officeHost(spec.name), target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
+    const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "main" && !/^(ui|os)\./.test(spec.name)) };
     const mutate = vi.fn(() => { throw Error("Closed input attempted a mutation"); });
     const transport = async (command: string, args: any): Promise<any> => {
       if (command === "actions_list") return desktop; if (command === "actions_main_list") return main;
@@ -48,8 +52,8 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       expect(args.params).toEqual(cases.get(args.action)); return { ok: false, error: rust[args.action] };
     };
     const office = new OfficeActions({ office: async (command, args) => {
-      if (command === "actions.list") return { result: { actions: catalogue.actions.filter(spec => spec.target === "office" && !["citations.cite", "citations.refresh"].includes(spec.name)) } };
-      expect(command).toBe("actions.run"); expect(args.params).toEqual(cases.get(args.action as string)); throw Error(rust[args.action as string]);
+      if (command === "actions.list") return { result: { actions: catalogue.actions.filter(spec => spec.target === "office" && !composed.includes(spec.name)).map(spec => ({ ...spec, name: officeHost(spec.name) })) } };
+      expect(command).toBe("actions.run"); expect(args.params).toEqual(cases.get(officeRegister(args.action as string))); throw Error(rust[args.action as string]);
     }, library: mutate });
     const windows = fixture();
     const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office,

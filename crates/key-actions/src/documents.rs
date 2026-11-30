@@ -30,7 +30,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.documents.page",
+                "library.document.list",
                 "List library documents",
                 "Read a page of the semantic library's documents with status counts. filter is the existing document filter; projectId, removed, sort, statuses and documentHashes override its fields when given. limit defaults to 100 (1–500), offset to 0; nextOffset is null on the last page.",
                 false,
@@ -43,7 +43,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.documents.processing",
+                "library.document.setProcessing",
                 "Pause, resume or retry a document",
                 "Control processing of the document an explicit hash names: pause, resume, or anything else to retry. A key-store source maps to the indexer's pause, resume or retry for that source.",
                 true,
@@ -56,7 +56,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.purge",
+                "library.document.delete",
                 "Delete a document permanently",
                 "Permanently delete the removed document an explicit hash names, with its stored analysis.",
                 true,
@@ -69,7 +69,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.setRemoved",
+                "library.document.setRemoved",
                 "Remove or restore a document",
                 "Move the document an explicit hash names to Removed (true) or back to the library (false).",
                 true,
@@ -82,7 +82,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.setLabels",
+                "library.document.setLabels",
                 "Set a document's tags and collections",
                 "Replace the tags and collection names of the document an explicit hash names.",
                 true,
@@ -95,7 +95,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.updateMetadata",
+                "library.document.update",
                 "Edit a document's title, year and authors",
                 "Replace the title, year (null clears it) and ordered authors of the document an explicit hash names.",
                 true,
@@ -110,7 +110,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.setProperty",
+                "library.property.setValue",
                 "Set a document property",
                 "Set one named workspace property value on the source or document an explicit source id or hash names. A key-store source saves it as a source edit; other values go to the semantic library.",
                 true,

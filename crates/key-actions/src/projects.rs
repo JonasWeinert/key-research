@@ -12,7 +12,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.projects.list",
+                "library.project.list",
                 "List workspace projects",
                 "Read projects in the existing name/id order for one explicit workspace.",
                 false,
@@ -25,7 +25,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.projects.create",
+                "library.project.create",
                 "Create workspace project",
                 "Create a project and its content folder through the existing workspace validation and transaction. The workspace must already be initialized.",
                 true,
@@ -38,7 +38,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.projects.membership",
+                "library.project.setMembership",
                 "Set project membership",
                 "Explicitly add or remove one workspace record from one project through the existing idempotent membership operation.",
                 true,
