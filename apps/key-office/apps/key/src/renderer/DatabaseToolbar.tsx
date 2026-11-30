@@ -11,7 +11,7 @@ import type { Invoke } from "./library-api";
 import { Icon } from "./icons";
 import { DatabaseAddMenu } from "./DatabaseAddMenu";
 
-export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary }: {
+export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary, customLayout = false }: {
   columns: DatabaseColumn<T>[];
   storedColumns: StoredColumn[];
   viewState: DatabaseViewState;
@@ -25,6 +25,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
   onFilter: (filter: DatabaseFilter | null) => void;
   filterRequest?: { columnId: string; token: number };
   onAddFromLibrary: () => void;
+  customLayout?: boolean;
 }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -51,8 +52,8 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
         onClose={() => setFilterOpen(false)} onSave={next => { onFilter(next); setFilterOpen(false); }} />}
     </div>
     <DatabaseSortMenu sorts={viewState.sorts} fields={fields} allowEmpty onChange={sorts => onViewChange({ sorts })} />
-    {viewState.layout !== "grid" && <DatabaseGroupMenu group={viewState.group} fields={fields} onChange={group => onViewChange({ group })} />}
-    {viewState.layout === "table" && <DatabaseColumnMenu columns={columns} settings={viewState} indicateChanges onChange={onViewChange} />}
+    {!customLayout && viewState.layout !== "grid" && <DatabaseGroupMenu group={viewState.group} fields={fields} onChange={group => onViewChange({ group })} />}
+    {!customLayout && viewState.layout === "table" && <DatabaseColumnMenu columns={columns} settings={viewState} indicateChanges onChange={onViewChange} />}
     <div className="key-db-toolbar-search">
       {searchOpen || search ? <Input autoFocus aria-label="Search database" placeholder="Search" value={search} onChange={event => onSearch(event.target.value)}
         onBlur={() => { if (!search) setSearchOpen(false); }} onKeyDown={event => { if (event.key === "Escape") { onSearch(""); setSearchOpen(false); } }} /> :

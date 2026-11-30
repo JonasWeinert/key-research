@@ -31,7 +31,7 @@ Rules for this half:
       dragging a row onto another makes it a sub-item, dragging between rows places it as
       a sibling at that depth, with a drop indicator showing the depth. The row page lists
       its sub-items with add, check and open, and shows its parent as a breadcrumb.
-- [ ] 6.13 Board layout: columns from a select (or checkbox, or relation) column in option
+- [x] 6.13 Board layout: columns from a select (or checkbox, or relation) column in option
       order with counts and an optional "No value" column; cards show the title and the
       chosen properties; dragging a card to another column sets the cell, dragging within
       a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
@@ -78,10 +78,11 @@ Rules for this half:
 
 ## Contract requests
 
-- Resolve the relation-board "No value" drop when a cell has more than one ref: should it clear all refs, retain the remaining refs and land in their group, or use another behavior? The model currently follows round 2 and removes only the first ref.
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.13: Connected board views to host-supplied groups and independently bounded group windows, with card moves, manual reordering, group-specific row creation, saved hidden/collapsed groups and properties, and nested completion counts. The specimen includes a board. Six focused vitest files passed (20 tests); Electron typecheck and the theme-colour check passed. The board has not yet been visually inspected, and real-host behavior remains unverified.
 
 - This run, 6.16 prerequisite: built an isolated month/week calendar surface that places host-supplied spans, exposes day add and row open actions, and reports drag destinations including the grabbed day and undated rows. Its focused headless vitest passed (1 test), Electron typecheck and the theme-colour check passed. It is not connected to host windows, writes, saved view options or the database page; paging and visual inspection remain open.
 

@@ -21,6 +21,7 @@ import { rangeGroupKey } from "./database-range-model";
 import { DatabaseViewTabs } from "./DatabaseViewTabs";
 import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import { DatabaseLayoutSheet } from "./DatabaseLayoutSheet";
+import { DatabaseBoard } from "./DatabaseBoard";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
 import { useStatusItems } from "./status-bar";
 import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
@@ -190,7 +191,7 @@ export default function UserDatabasePage(
     }
   });
   const manualOrder = !spec.filter && !(spec.sorts?.length) && !spec.group && !spec.search?.trim();
-  const saveViewName = async (name: string, layout: "table" | "list" | "gallery" = "table") => {
+  const saveViewName = async (name: string, layout: "table" | "board" | "list" | "gallery" = "table") => {
     if (!client?.schema) return;
     const id = `v_${crypto.randomUUID()}`;
     const next = {
@@ -200,6 +201,7 @@ export default function UserDatabasePage(
       filter: null,
       sorts: [],
       group: null,
+      ...(layout === "board" ? { options: { board: { groupColumn: client.schema.columns.find(column => ["select", "checkbox", "relation"].includes(column.type))?.id ?? "", hiddenGroups: [], collapsedGroups: [], properties: [] } } } : {}),
       columns: client.schema.columns.map((column) => ({ id: column.id, width: 180, hidden: false, pinned: false })),
     };
     const saved = client.apply([{ type: "addView", view: next }]);
@@ -382,7 +384,7 @@ export default function UserDatabasePage(
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
   type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; childDone?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
-  const layoutOptions = savedView?.options as { list?: { properties?: unknown }; gallery?: { properties?: unknown; size?: unknown } } | undefined;
+  const layoutOptions = savedView?.options as { board?: { groupColumn?: string; hiddenGroups?: string[]; collapsedGroups?: string[]; properties?: string[] }; list?: { properties?: unknown }; gallery?: { properties?: unknown; size?: unknown } } | undefined;
   const properties = viewState.layout === "grid" ? layoutOptions?.gallery?.properties : layoutOptions?.list?.properties;
   const layoutProperties = Array.isArray(properties) ? properties.filter((id): id is string => typeof id === "string") : [];
   const visibleColumns = viewState.layout !== "table"
@@ -586,6 +588,7 @@ export default function UserDatabasePage(
           columns={columns}
           storedColumns={columnList}
           viewState={viewState}
+          customLayout={savedView.layout === "board"}
           filter={(savedView.filter ?? null) as DatabaseFilter | null}
           operators={operators}
           invoke={invoke}
@@ -837,7 +840,11 @@ export default function UserDatabasePage(
           }}
         </ContextMenu>
       )}
-      {total !== undefined && (
+      {total !== undefined && client && savedView?.layout === "board" && <DatabaseBoard client={client} invoke={invoke} workspaceId={workspaceId} spec={spec} nested={!!spec.nested} focused={focused} on={on}
+        options={{ groupColumn: layoutOptions?.board?.groupColumn ?? "", hiddenGroups: layoutOptions?.board?.hiddenGroups ?? [], collapsedGroups: layoutOptions?.board?.collapsedGroups ?? [], properties: layoutOptions?.board?.properties ?? [] }}
+        onOptions={board => saveView({ ...savedView, options: { ...(savedView.options as object ?? {}), board } })}
+        onOpen={row => { void commands.rowPosition(client.databaseId, row.id, spec).then(index => setPeek({ id: row.id, index: index ?? 0 })).catch(() => reportError()); }} onError={() => reportError()} />}
+      {total !== undefined && savedView?.layout !== "board" && (
         <>
           <DatabaseView<IndexedRow>
             ref={view}

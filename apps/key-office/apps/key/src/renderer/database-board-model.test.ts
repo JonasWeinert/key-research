@@ -34,6 +34,7 @@ it("maps checkbox and relation group values without parsing reference ids", () =
   const groups = boardGroups(relation, [{ key: "record:with:colon#row:a", value: ref, count: 1 }, { key: "", value: null, count: 1 }], [{ ...ref, title: "Database", anchorLabel: "Task", exists: true }]);
   expect(groups[0].label).toBe("Database · Task");
   expect(boardCellValue(relation, groups[0], [{ kind: "source", id: "first" }, other])).toEqual([ref, other]);
-  expect(boardCellValue(relation, groups[1], [ref, other])).toEqual([other]);
+  expect(boardCellValue(relation, groups[1], [ref, other])).toEqual([]);
+  expect(boardCellValue(relation, groups[0], [other, ref])).toEqual([ref, other]);
   expect(() => boardCellValue(relation, { key: "bad", value: null, label: "Bad", count: 0 })).toThrow();
 });

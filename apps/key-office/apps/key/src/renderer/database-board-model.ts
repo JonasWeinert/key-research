@@ -22,10 +22,12 @@ export function boardGroups(column: DatabaseColumn, groups: { key: string; value
 export function boardCellValue(column: DatabaseColumn, group: BoardGroup, current?: unknown): unknown {
   if (column.type === "relation") {
     const rest = Array.isArray(current) ? current.slice(1) : [];
-    if (!group.key) return rest;
+    if (!group.key) return [];
     const value = group.value as DatabaseRef | null;
     if (!value || typeof value.kind !== "string" || typeof value.id !== "string") throw Error("Invalid relation group value");
-    return [value, ...rest];
+    const same = (ref: DatabaseRef) => ref.kind === value.kind && ref.id === value.id && (ref.anchor ?? null) === (value.anchor ?? null);
+    const refs = Array.isArray(current) ? current as DatabaseRef[] : [];
+    return refs.some(same) ? [value, ...refs.filter(ref => !same(ref))] : [value, ...rest];
   }
   if (!group.key) return null;
   if (column.type === "select") return group.key;

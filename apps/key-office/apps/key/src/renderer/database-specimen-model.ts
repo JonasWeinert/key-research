@@ -109,6 +109,7 @@ export function createDatabaseSpecimen(): Invoke {
       options: { gallery: { properties: ["status", "date"], size: "medium" } },
       columns: viewColumns(["title", "status", "date"]),
     },
+    { id: "board", name: "Board", layout: "board", nested: true, sorts: [], options: { board: { groupColumn: "status", hiddenGroups: [], collapsedGroups: [], properties: ["date"] } }, columns: viewColumns(["title", "status", "date"]) },
   ];
   // The specimen stands in for the host: date comparisons use civil dates or instants.
   const compareDate = (value: string, bound: string) => value.includes("T")

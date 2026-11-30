@@ -464,3 +464,16 @@
 .key-db-calendar-card { display: block; width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .key-db-calendar-tray { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .key-db-calendar-tray .key-db-calendar-card { width: auto; }
+
+.key-db-board { display: flex; align-items: stretch; gap: 12px; overflow: auto; padding: 16px; min-height: 0; flex: 1; }
+.key-db-board-column { flex: 0 0 260px; display: flex; flex-direction: column; min-height: 240px; border-radius: 8px; background: var(--kx-bg-raised); }
+.key-db-board-column.is-collapsed { flex-basis: 150px; }
+.key-db-board-column header { display: flex; align-items: center; gap: 8px; padding: 8px; }
+.key-db-board-column header strong { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.key-db-board-column header span, .key-db-board-card span, .key-db-board-card small { color: var(--kx-text-2); }
+.key-db-board-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+.key-db-board-card { position: absolute; left: 8px; right: 8px; width: calc(100% - 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden; text-align: left; padding: 10px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); color: var(--kx-text); }
+.key-db-board-card strong, .key-db-board-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-board-add { text-align: left; padding: 8px; }
+.key-db-board-hidden { display: flex; flex-direction: column; gap: 8px; min-width: 140px; }
+.key-db-layout-empty { padding: 24px; color: var(--kx-text-2); }
