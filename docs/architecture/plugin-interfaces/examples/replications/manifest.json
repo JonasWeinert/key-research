@@ -92,7 +92,8 @@
         "type": "object",
         "properties": { "state": { "type": "string" }, "checkedAt": { "type": "string", "format": "date-time" }, "studies": { "type": "array" } }
       },
-      "indexes": [{ "name": "byState", "paths": ["$.state"] }]
+      "indexes": [{ "name": "byState", "paths": ["$.state"] }],
+      "queryable": [{ "field": "state", "label": "Replication", "type": "select", "options": ["replicated", "failed", "pending"] }]
     },
     "collections": [
       {

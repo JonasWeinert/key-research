@@ -57,6 +57,32 @@ Status keys:
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
 
+## Plugin data (K2, `wave/k2-data`)
+
+Built: key-store `plugin_data` (fields, collections, indexes, versions, scopes, bundle export
+and import, CSL-JSON carry, uninstall, queryable fields in filters, search syntax, sorts and
+column values), the `plugin.data.*` actions with a kernel-stamped caller, and the host commands.
+Open:
+- K1: stamp `caller.plugin` from the kernel's caller identity (`ActionCatalogueService.run`'s
+  fourth argument → `$plugin`) and enforce the `pluginData {plugin, write}` grant for a plugin
+  reading another plugin's data or for the target actions (uninstall, export, import).
+- K1/K8: register each loaded plugin's `upgrade` export as the host's `Upgrader`
+  (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
+- K1: call `plugin.data.declare` when a plugin is enabled.
+- K3: run `plugin.data.upgrade.step` (until `remaining` is 0) and `plugin.data.sweep` as idle jobs.
+- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
+  field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
+  sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
+- B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
+  snapshots, not on the library filter SQL).
+- Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
+  does); adding text fields to `sources_fts` needs a declared `searchable` flag.
+- Sync: Key has no sync engine yet; scopes `item` and `plugin` are what it must carry, `cache` never.
+- Library backup: there is no library backup feature; the `key.pluginData` bundle
+  (`plugin.data.export`) is the format it should include.
+- Item kinds other than sources (notes, canvases, files, database rows) lose their plugin data
+  through `plugin.data.sweep`, not at deletion.
+
 ## Structural UI (after B1 item 18)
 
 The 11 TSX items in `docs/design/ui-audit.md`:
