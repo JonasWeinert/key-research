@@ -51,7 +51,7 @@ describe("official SDK streamable HTTP", () => {
   });
   it("enforces scopes, fresh bearer auth and strict Origin on the MCP endpoint", async () => {
     const f = setup({ readOnly: true, preapprovedDestructive: false }); const { client } = await sdkHttpClient(f.handler, f.token);
-    try { expect(await client.callTool({ name: "ui.tab.close", arguments: { windowId: 1, tabId: "t1" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } }); expect(f.close).not.toHaveBeenCalled(); }
+    try { expect(await client.callTool({ name: "ui_tab_close", arguments: { windowId: 1, tabId: "t1" } })).toMatchObject({ isError: true, structuredContent: { error: { code: "scope_denied" } } }); expect(f.close).not.toHaveBeenCalled(); }
     finally { await client.close(); }
     for (const [headers, status] of [[{ authorization: "" }, 401], [{ authorization: `Bearer ${f.token}`, origin: "https://evil.test" }, 403]] as const) {
       const res = new MemoryResponse(); await f.handler.handle(request("{}", headers, "/mcp?workspaceId=w1", "POST"), res.response, 47616); expect(res.statusCode).toBe(status);
