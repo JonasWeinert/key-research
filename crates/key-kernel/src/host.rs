@@ -198,6 +198,8 @@ struct HookBegin {
     hook: String,
     #[serde(default)]
     subject: String,
+    /// Who runs the operation; an `action.run` run takes its decision's caller.
+    #[serde(default = "main_caller")]
     caller: Caller,
     #[serde(default)]
     workspace_id: Option<String>,
@@ -216,6 +218,10 @@ struct HookStep {
     result: crate::hooks::HookResult,
     #[serde(default)]
     elapsed_ms: Option<u64>,
+}
+
+fn main_caller() -> Caller {
+    Caller::Main
 }
 
 /// A notice as main delivers it, with its cursor when journaled.

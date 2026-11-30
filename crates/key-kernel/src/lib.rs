@@ -669,10 +669,12 @@ impl Kernel {
             }
             context.extend(self.action_context(subject));
         }
-        let mut begun = self.hooks.begin(hook, subject, &caller.to_string(), workspace, &context, value, decision, sealed)?;
+        // An approved call's run is audited under that call's caller.
+        let caller = decision.and_then(|d| self.pending.get(&d)).map_or_else(|| caller.to_string(), |p| p.caller.clone());
+        let mut begun = self.hooks.begin(hook, subject, &caller, workspace, &context, value, decision, sealed)?;
         begun.listeners.retain(|l| self.registry.is_on(&l.plugin));
         if sealed {
-            self.audit.append("hook", &caller.to_string(), &format!("{hook} {subject}"), workspace, "sealed", None);
+            self.audit.append("hook", &caller, &format!("{hook} {subject}"), workspace, "sealed", None);
         }
         Ok(begun)
     }
