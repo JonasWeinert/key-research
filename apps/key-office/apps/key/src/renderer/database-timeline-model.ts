@@ -1,5 +1,5 @@
-import type { DatabaseFilter, DatabaseViewSpec } from "./database-client";
-import { calendarViewSpec, dayNumber, localDayNumber, localRangeBounds } from "./database-calendar-model";
+import type { DatabaseFilter, DatabaseOp, DatabaseViewSpec } from "./database-client";
+import { calendarViewSpec, dayNumber, localDayNumber, localRangeBounds, moveCalendarDate } from "./database-calendar-model";
 import { dateParts } from "./database-cell-model";
 
 /** Inclusive bar positions in civil days, clipped to the visible interval. */
@@ -33,4 +33,42 @@ export function timelineViewSpec(
     ] },
   ] };
   return { ...view, utcOffsetMinutes: -new Date().getTimezoneOffset(), filter: view.filter ? { kind: "all", filters: [view.filter, overlap] } : overlap };
+}
+
+/** Prepare a move or resize without changing the row when an endpoint would cross the other. */
+export function timelineDateOps(
+  rowId: string, startColumn: string, endColumn: string | undefined,
+  startValue: unknown, endValue: unknown, action: "move" | "start" | "end", destination: string, sourceDay?: string,
+): DatabaseOp[] {
+  const startParts = dateParts(startValue);
+  const separate = !!endColumn && endColumn !== startColumn;
+  const endParts = separate ? dateParts(endValue) : startParts;
+  const start = startParts.start;
+  const end = (separate ? endParts.start : endParts.end) || start;
+  const startDay = localDayNumber(start), endDay = localDayNumber(end), targetDay = dayNumber(destination);
+  if (startDay === undefined || endDay === undefined || endDay < startDay || targetDay === undefined || !/^\d{4}-\d\d-\d\d$/.test(destination)) return [];
+  if (action === "start" && targetDay > endDay || action === "end" && targetDay < startDay) return [];
+  const grabbed = sourceDay ?? (action === "end" ? new Date(endDay * 86_400_000).toISOString().slice(0, 10) : new Date(startDay * 86_400_000).toISOString().slice(0, 10));
+  if (action === "move") {
+    if (!separate) {
+      const value = moveCalendarDate(startValue, destination, grabbed);
+      return value === startValue ? [] : [{ type: "setCell", rowId, columnId: startColumn, value }];
+    }
+    const source = dayNumber(grabbed);
+    if (source === undefined || source < startDay || source > endDay) return [];
+    const shift = targetDay - source;
+    const destinationFor = (day: number) => new Date((day + shift) * 86_400_000).toISOString().slice(0, 10);
+    const ops: DatabaseOp[] = [{ type: "setCell", rowId, columnId: startColumn, value: moveCalendarDate(startValue, destinationFor(startDay)) }];
+    if (endParts.start) ops.push({ type: "setCell", rowId, columnId: endColumn!, value: moveCalendarDate(endValue, destinationFor(endDay)) });
+    return ops;
+  }
+  const endpoint = action === "start" ? start : end;
+  const moved = moveCalendarDate(endpoint, destination);
+  const nextStart = action === "start" ? moved : start;
+  const nextEnd = action === "end" ? moved : end;
+  if (typeof nextStart !== "string" || typeof nextEnd !== "string") return [];
+  if (nextStart.includes("T") && nextEnd.includes("T") && Date.parse(nextStart) > Date.parse(nextEnd)) return [];
+  if (separate) return [{ type: "setCell", rowId, columnId: action === "start" ? startColumn : endColumn!, value: moved }];
+  const value = { ...(typeof startValue === "object" && startValue !== null ? startValue : {}), start: nextStart, end: nextEnd };
+  return [{ type: "setCell", rowId, columnId: startColumn, value }];
 }

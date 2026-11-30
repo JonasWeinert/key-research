@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.17 prerequisite: added a tested timeline edit model for moving a bar from its grabbed day and resizing either endpoint, with single-range and separate-column dates and checks against inverted spans. The focused timeline model vitest file passed (10 tests). The model is not connected to a timeline UI; the layout, zoom, gestures and visual review remain open.
+
 - This run, 6.16 prerequisite: calendar date moves can place undated rows and preserve the grabbed day when moving a multi-day span. Invalid destinations and inverted spans remain unchanged. The focused calendar model vitest file passed (7 tests); the model is not yet connected to a calendar UI.
 
 - This run, 6.13 prerequisite: the specimen now returns checkbox groups and the empty select group with stable keys, counts and group-relative windows. Its focused vitest file passed (12 tests), and Electron typecheck passed. The board UI and relation drop question remain open.

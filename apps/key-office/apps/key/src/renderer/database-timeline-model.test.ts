@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timelineBar, timelineViewSpec } from "./database-timeline-model";
+import { timelineBar, timelineDateOps, timelineViewSpec } from "./database-timeline-model";
 import { localRangeBounds } from "./database-calendar-model";
 import type { DatabaseFilter } from "./database-client";
 
@@ -49,6 +49,37 @@ describe("timeline host range", () => {
       { start: "2024-01-01", end: "2024-01-31" },
       { start: null, end: "2024-02-10" },
     ].map(row => matches(filter, row))).toEqual([true, true, false, false, false, false]);
+  });
+});
+
+describe("timeline edits", () => {
+  it("moves a single range from the grabbed day", () => {
+    expect(timelineDateOps("r", "date", undefined, { start: "2024-02-28", end: "2024-03-01" }, null, "move", "2024-03-04", "2024-03-01"))
+      .toEqual([{ type: "setCell", rowId: "r", columnId: "date", value: { start: "2024-03-02", end: "2024-03-04" } }]);
+    expect(timelineDateOps("r", "date", undefined, "2024-02-28", null, "move", "2024-03-04", "2024-03-01")).toEqual([]);
+  });
+  it("moves separate endpoints together and keeps an absent end absent", () => {
+    expect(timelineDateOps("r", "start", "end", "2024-02-28", "2024-03-01", "move", "2024-03-04", "2024-03-01")).toEqual([
+      { type: "setCell", rowId: "r", columnId: "start", value: "2024-03-02" },
+      { type: "setCell", rowId: "r", columnId: "end", value: "2024-03-04" },
+    ]);
+    expect(timelineDateOps("r", "start", "end", "2024-02-28", null, "move", "2024-03-01")).toEqual([
+      { type: "setCell", rowId: "r", columnId: "start", value: "2024-03-01" },
+    ]);
+  });
+  it("resizes either endpoint and prevents inverted spans", () => {
+    const span = { start: "2024-02-28", end: "2024-03-01" };
+    expect(timelineDateOps("r", "date", undefined, span, null, "start", "2024-02-29")).toEqual([{ type: "setCell", rowId: "r", columnId: "date", value: { start: "2024-02-29", end: "2024-03-01" } }]);
+    expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-03-02")).toEqual([{ type: "setCell", rowId: "r", columnId: "date", value: { start: "2024-02-28", end: "2024-03-02" } }]);
+    expect(timelineDateOps("r", "start", "end", "2024-02-28", null, "end", "2024-03-02")).toEqual([{ type: "setCell", rowId: "r", columnId: "end", value: "2024-03-02" }]);
+    expect(timelineDateOps("r", "date", undefined, span, null, "start", "2024-03-02")).toEqual([]);
+    expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-02-27")).toEqual([]);
+    expect(timelineDateOps("r", "date", undefined, span, null, "end", "2024-02-30")).toEqual([]);
+  });
+  it("preserves endpoint times and offsets on resize", () => {
+    expect(timelineDateOps("r", "start", "end", "2024-02-28T09:00+01:00", "2024-03-01T17:00+01:00", "end", "2024-03-03"))
+      .toEqual([{ type: "setCell", rowId: "r", columnId: "end", value: "2024-03-03T17:00+01:00" }]);
+    expect(timelineDateOps("r", "start", "end", "2024-02-28T17:00+01:00", "2024-03-01T09:00+01:00", "end", "2024-02-28")).toEqual([]);
   });
 });
 
