@@ -60,6 +60,11 @@ adapt the plan and note it under "Progress and deviations" below.
    Row writes go through host apply or journal undo/redo, which update or drop the snapshot.
    Apply emits `database-changed` with database id and revision; renderers refetch on that
    event and `library-changed`.
+10. **Database formulas.** Formula values are evaluated lazily in the snapshot, not stored
+    in row JSON or the source-formula table. A row scope uses the existing evaluator and
+    function catalog; row revision, external generation and day changes invalidate cached
+    results. Dependencies are evaluated in order, with cycles returned as errors. Cached
+    results count toward the snapshot budget.
 
 ## Storage (key-store, next migration number)
 
@@ -298,6 +303,23 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.0 is complete: the table tracks were already aligned; default button shadows
+  made false dividers inside cells. The shadows were removed, sections share a left edge,
+  timestamps use compact dates or today's time with a full minute-precision tooltip, and
+  library binding is in the New row and toolbar menus. The shared table-record title and
+  appearance now autosave, including edits made during an in-flight save. Light and dark
+  headless screenshots were re-shot and inspected after each change, including a manual
+  view's hover state. Six focused Vitest files (21 tests), Electron typecheck and the
+  theme-colour check passed. Native chrome, real host data and the other interactions
+  listed below remain visually unverified.
+- Phase 6.1 is in progress, not complete. The evaluator already accepts another `Scope`,
+  so the plan's large-rewrite blocker does not apply. Source and row scopes now share the
+  dependency memo and cycle detection; the row scope and a revision/generation/day-keyed
+  result cache have focused tests. These are not wired to snapshots or the host yet:
+  batched subject hydration, lazy window/view evaluation, cache budgeting and invalidation
+  in the lifecycle still need implementation before formula columns can be used. Three
+  row-scope/cache tests and six existing source-scope tests passed; `cargo check -p
+  key-store` passed before the cache addition. No later Phase 6 items have been completed.
 - Phase 5b replaced the database scaffolding with the shared record header, view tabs,
   design-system controls and notices, compact toolbar/filter chips, in-place column and cell
   editors, direct row actions, standard journal undo, and empty states. User databases are
