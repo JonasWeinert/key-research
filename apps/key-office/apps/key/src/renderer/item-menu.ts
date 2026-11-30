@@ -100,7 +100,8 @@ export function itemMenuRows(items: ItemMenuContext["items"], from?: Element | n
   const selection = workspaceId && when["selection.allWholeSources"] && !query
     ? selectionActionsFor({ workspaceId, sourceIds: items.map(({ item }) => item.id) }).map((a) => ({ label: a.label, ...(a.icon ? { icon: a.icon } : {}), run: () => void a.run({ workspaceId, sourceIds: items.map(({ item }) => item.id) }) }))
     : [];
-  return [section("open"), section("copy"), selection, section("send"), section("trash")];
+  // Sandboxed plugins' entries (plugin-ui/register.tsx) sit together above Trash.
+  return [section("open"), section("copy"), selection, section("send"), section("plugins"), section("trash")];
 }
 
 /** The actions every item has; `extra` comes first (a view's own, like Remove from canvas). */

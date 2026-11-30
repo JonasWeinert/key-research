@@ -1,0 +1,7 @@
+{
+  "manifestVersion": 1, "id": "com.test.webview", "name": "Webview probe", "version": "1.0.0",
+  "publisher": { "id": "com.test", "name": "Test" }, "description": "Webview escape probe.", "license": "MIT",
+  "layer": "user", "keyApi": "^0.1", "runtime": { "kind": "jsWorker", "entry": "main.js" },
+  "permissions": [{ "permission": { "kind": "actions", "patterns": ["library.source.get"] }, "reason": "Reads sources." }],
+  "contributes": { "panels": [{ "id": "chart", "title": "Chart", "icon": "activity", "location": "agentSidebar", "ui": { "kind": "webview", "entry": "index.html" } }] }
+}

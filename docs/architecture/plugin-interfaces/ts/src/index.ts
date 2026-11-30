@@ -431,10 +431,22 @@ export interface ItemFields {
   kinds?: string[];
   schema: JsonSchema;
   indexes?: JsonIndex[];
+  /** Fields shown as properties in filters, table columns and search. */
+  queryable?: QueryableField[];
 }
 
-/** `cache`: rebuildable data only; stays on this device. */
-export type DataScope = "item" | "workspace" | "cache";
+export interface QueryableField {
+  field: string;
+  label: string;
+  type: QueryableType;
+  options?: string[];
+}
+
+export type QueryableType = "text" | "number" | "date" | "checkbox" | "select" | "multiselect" | "url";
+
+/** `item`: travels with its item; `plugin`: the plugin's own, synced; `cache`: rebuildable,
+ *  stays on this device. */
+export type DataScope = "item" | "plugin" | "cache";
 
 export interface Collection {
   name: string;

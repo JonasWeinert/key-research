@@ -33,6 +33,37 @@ pub struct ItemFields {
     pub schema: Value,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub indexes: Vec<JsonIndex>,
+    /// Fields shown as properties in Key's filters, table columns and search.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub queryable: Vec<QueryableField>,
+}
+
+/// A per-item field the library can filter, sort, group and show as a column, as it does a
+/// property. Filters name it `<plugin id>#<field>`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QueryableField {
+    #[schemars(regex(pattern = r"^[A-Za-z][A-Za-z0-9_]*$"))]
+    pub field: String,
+    /// What filters, columns and the search bar call it.
+    pub label: String,
+    #[serde(rename = "type")]
+    pub kind: QueryableType,
+    /// Choices for `select` and `multiselect`; stored values are offered too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum QueryableType {
+    Text,
+    Number,
+    Date,
+    Checkbox,
+    Select,
+    Multiselect,
+    Url,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -53,10 +84,12 @@ pub struct Collection {
 pub enum DataScope {
     /// Belongs to one item: exported, synced, trashed and restored with it.
     Item,
-    /// Belongs to the workspace: exported and synced with it.
-    Workspace,
+    /// The plugin's own data in the workspace: exported and synced. (`workspace` in early
+    /// sketches, still read.)
+    #[serde(alias = "workspace")]
+    Plugin,
     /// Rebuildable cache only: stays on this device, never synced or exported, and may be
-    /// dropped at any time. Anything that cannot be rebuilt uses `item` or `workspace`.
+    /// dropped at any time. Anything that cannot be rebuilt uses `item` or `plugin`.
     Cache,
 }
 

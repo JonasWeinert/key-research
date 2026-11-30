@@ -2002,6 +2002,13 @@
           "items": {
             "$ref": "#/$defs/JsonIndex"
           }
+        },
+        "queryable": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryableField"
+          },
+          "description": "Fields shown as properties in Key's filters, table columns and search."
         }
       },
       "required": [
@@ -2031,6 +2038,48 @@
         "paths"
       ],
       "description": "The kernel creates an expression index over `json_extract(data, path)` for each path.\nPaths are restricted to `$.a.b` member chains so they are portable and cheap."
+    },
+    "QueryableField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "label": {
+          "type": "string",
+          "description": "What filters, columns and the search bar call it."
+        },
+        "type": {
+          "$ref": "#/$defs/QueryableType"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Choices for `select` and `multiselect`; stored values are offered too."
+        }
+      },
+      "required": [
+        "field",
+        "label",
+        "type"
+      ],
+      "description": "A per-item field the library can filter, sort, group and show as a column, as it does a\nproperty. Filters name it `<plugin id>#<field>`."
+    },
+    "QueryableType": {
+      "type": "string",
+      "enum": [
+        "text",
+        "number",
+        "date",
+        "checkbox",
+        "select",
+        "multiselect",
+        "url"
+      ]
     },
     "Collection": {
       "type": "object",
@@ -2068,13 +2117,13 @@
         },
         {
           "type": "string",
-          "const": "workspace",
-          "description": "Belongs to the workspace: exported and synced with it."
+          "const": "plugin",
+          "description": "The plugin's own data in the workspace: exported and synced. (`workspace` in early\nsketches, still read.)"
         },
         {
           "type": "string",
           "const": "cache",
-          "description": "Rebuildable cache only: stays on this device, never synced or exported, and may be\ndropped at any time. Anything that cannot be rebuilt uses `item` or `workspace`."
+          "description": "Rebuildable cache only: stays on this device, never synced or exported, and may be\ndropped at any time. Anything that cannot be rebuilt uses `item` or `plugin`."
         }
       ],
       "description": "Where a record lives, and so how it syncs, exports and is deleted."

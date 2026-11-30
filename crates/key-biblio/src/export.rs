@@ -97,6 +97,27 @@ pub fn write(store: &Store, mut sources: Vec<Source>, format: Format, options: &
         Ok(store.notes(&source.id)?.into_iter().map(|n| if n.title.trim().is_empty() || n.body.starts_with(n.title.trim()) { n.body } else { format!("{}\n\n{}", n.title.trim(), n.body) }).filter(|b| !b.trim().is_empty()).collect())
     };
     let items = sources.iter().map(|s| Ok(ExportItem { source: s, notes: notes(s)?, key: key_of(s) })).collect::<Result<Vec<_>, String>>()?;
+    if format == Format::CslJson {
+        // Plugin data of scope `item` travels with its item (plugins.md §2.8), in CSL's
+        // `custom` object, which CSL processors ignore. Cache data never leaves the device.
+        let ids: Vec<String> = sources.iter().map(|s| s.id.clone()).collect();
+        let plugin_data = store.plugin_data_by_item(&ids)?;
+        let list: Vec<Json> = items
+            .iter()
+            .map(|i| {
+                let mut value = csl::item(i, options);
+                if let (Some(data), Some(object)) = (plugin_data.get(&i.source.id), value.as_object_mut()) {
+                    let custom = object.entry("custom").or_insert_with(|| Json::Object(Default::default()));
+                    if !custom.is_object() {
+                        *custom = Json::Object(Default::default());
+                    }
+                    custom[csl::PLUGIN_DATA] = data.clone();
+                }
+                value
+            })
+            .collect();
+        return Ok(serde_json::to_string_pretty(&list).unwrap_or_default() + "\n");
+    }
     Ok(write_items(&items, format, options))
 }
 

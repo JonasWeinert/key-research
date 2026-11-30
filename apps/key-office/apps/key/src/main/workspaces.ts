@@ -111,6 +111,10 @@ export class Registry {
     return this.entries.map((w) => ({ ...w }))
   }
   /** Whether a workspace's host is running now (asking it never starts one). */
+  /** Workspaces whose host is running now. */
+  running(): string[] {
+    return [...this.hosts.entries()].filter(([, host]) => host.isRunning()).map(([id]) => id)
+  }
   isRunning(id: string): boolean {
     return !!this.hosts.get(id)?.isRunning()
   }

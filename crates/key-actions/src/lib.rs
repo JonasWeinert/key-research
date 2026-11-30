@@ -44,9 +44,11 @@ pub mod properties;
 pub mod property_fill;
 pub mod queries;
 pub mod reading;
+// K2: plugin data (plugins.md §2.8).
+pub mod plugin_data;
 pub mod records;
 pub mod scheduler;
 pub mod settings;
 pub mod tags;
-pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, desktop_routes, prepare};
+pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, desktop_routes, prepare, prepare_as};
 pub use main_workspace::{main_catalogue, prepare_main};

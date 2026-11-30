@@ -821,6 +821,8 @@ fn merge_into(db: &Connection, recorder: &mut Recorder, keep: &Source, others: &
         patch.insert("starred".into(), json!(true));
     }
     let now = now_ms();
+    // Plugin data on the merged sources goes with them (plugins.md §2.8, scope `item`).
+    crate::plugin_data::merge_items(db, recorder, &keep.id, &others.iter().map(|o| o.id.clone()).collect::<Vec<_>>())?;
     patch_source_row(db, &keep.id, &patch, now)?;
     sync_graph(db, &keep.id, Some(&patch))?;
     db.execute("UPDATE sources SET edited_fields = ?2 WHERE id = ?1", params![keep.id, serde_json::to_string(&edited).map_err(e)?]).map_err(e)?;
