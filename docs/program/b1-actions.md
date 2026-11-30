@@ -520,11 +520,27 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   - [x] 15b Source details: `library.source.details` (library_metadata_details) and the search
     hit details. LibraryHome's calls stay with item 12 (b1-migrate migrates them after merge).
     Passed with 15a (same commit, tests and gate); an unknown hash keeps the legacy fallback.
-  - [ ] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
-  - [ ] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
+  - [x] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
+  - [x] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
     check/reconcile, highlights read/apply.
-  - [ ] 15e Review bound calls: every `reviewApi` method and the certainty, conduct, reporting
-    and synthesis helpers through typed `review.*` actions.
+  - [x] 15e Review bound calls: every `reviewApi` method and the certainty, conduct, reporting
+    and synthesis helpers through typed `library.review.*` actions.
+    Passed (15c–e together): Rust `reviews.rs`, 145 `library.review.*` actions named after
+    their host commands (closed envelopes, original JSON passed through); portable
+    `library_reviews` (4: naming/routes, exact null/omission, rejections, every schema
+    example) and real-host `actions_reviews_*` (create/import/queue/decide/undo/notes/labels/
+    rename/archive/delete parity and failures). Renderer: every bound review helper
+    (reviewApi, links, certainty, conduct, reporting, synthesis) and the direct calls
+    (stamp, inbox import, lookup, links refresh/changes/for-source, full-text check/reconcile,
+    reader highlights) use them; review's library reads use existing typed actions.
+    `review-actions.test.ts` sweeps all 141 bound calls: the B1_LEGACY=1 file snapshot
+    equals the typed run, which also checks each call against the published closed schema.
+    `review-actions-views` 8 real-control cases pass before and after (send to review,
+    Reviews row, a source's review links confirm/reject, linked changes, undo link, open
+    full text). Kept legacy: AI suggest/extract (main's AI service between two host calls)
+    and full-text bytes (binary). Review errors now read as the host's message
+    (`errorText` unwraps typed failures). Typecheck, 218 main/renderer action/review cases.
+    Gate: /tmp/b1c-shots-2 at 88fbe6c5, 110 images match; source inspector inspected.
   - [ ] 15f Area commands: canvas/review command and selection registrations run catalogue
     functions; final gate and full typecheck.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.

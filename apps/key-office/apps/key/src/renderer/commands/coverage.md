@@ -20,10 +20,17 @@ synthesizes text-editing defaults in a contenteditable field.
 - Rich-text Vim normal/insert modes and text operators in notes, DOCX/PPTX. The office
   input sink owns the queued key/patch path and clipboard fallback; an adapter must use
   that queue and prove ordering, IME, undo granularity and clipboard behavior headlessly.
-- Canvas and review commands, source details/import/metadata actions, database toolbar,
-  schema and cell actions, and remaining application tab/window/file menu verbs need
-  explicit stable specs. Their existing keyboard behavior remains, but those actions
-  are not yet all remappable. Do not claim complete “every action” coverage.
+- Canvas keyboard actions are focused-surface commands (`canvas.*`: undo/redo, select
+  all, group/ungroup, duplicate, zoom, delete, copy cards, unfold a source, add), run by
+  the same functions as the canvas's own key handler, so they are in the palette and
+  remappable. ⌘Y redo, arrows, tool letters, Space, Return and Escape stay local (⌘Y
+  would clash with Quick Look; the rest are gestures and modes). Review screening keys
+  are each review's own (its protocol's shortcuts and label keys) and stay there; review
+  data calls are typed `library.review.*` actions. Source details/import/metadata
+  actions, database toolbar, schema and cell actions, and remaining application
+  tab/window/file menu verbs still need explicit stable specs. Their existing keyboard
+  behavior remains, but those actions are not yet all remappable. Do not claim complete
+  “every action” coverage.
 - Context-menu and toolbar labels still have legacy shortcut strings. Each should use
   the registry's effective binding as it is converted; only the palette, keyboard sheet,
   hints and migrated native menus are currently derived from it.

@@ -13,6 +13,8 @@ import HomeView from "./HomeView";
 import WorkspaceSection, { type WorkspaceEntry } from "./WorkspaceSection";
 import SearchSourceMetadata from "./SearchSourceMetadata";
 import { describeItem, forgetItems, sendToCanvas, setShellContext } from "./item-actions";
+import { commandRegistry } from "./commands/registry";
+import { activeSurface } from "./commands/surface-commands";
 import { specimenInfo, specimenSettings } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 
@@ -197,4 +199,35 @@ it("a search hit's details read the source's tags, collections and properties by
   await flush();
   expect(fixture.of("library_metadata_details")).toEqual([{ args: { hash: "h1" }, workspace: "other" }]);
   expect(fixture.of("semantic_library_page")).toEqual([{ args: { documentHashes: ["h1"], offset: 0, limit: 1 }, workspace: "other" }]);
+});
+
+it("the focused canvas's keyboard actions are commands the palette and remapped keys run", async () => {
+  const stored = doc([card("n1", { kind: "note", id: "note-1" }), card("s", sourceRef)]);
+  const fixture = host({
+    store_canvas: { id: "c4", title: "", doc: stored, createdAt: 1, updatedAt: 1 }, store_note: null, store_source: null,
+    store_canvas_save: (args: Record<string, unknown>) => ({ id: "c4", title: "", doc: args.doc, createdAt: 1, updatedAt: 2 }),
+  });
+  await act(async () => root.render(<CanvasPage invoke={fixture.invoke} workspaceId={ws} canvasId="c4" viewId="view-4" />));
+  await flush();
+  const ids = commandRegistry.list().filter(spec => spec.id.startsWith("canvas.")).map(spec => [spec.id, spec.keys?.mac, spec.when]);
+  expect(ids).toEqual([
+    ["canvas.undo", ["Mod+z"], { surface: "canvas" }], ["canvas.redo", ["Mod+Shift+z"], { surface: "canvas" }], ["canvas.selectAll", ["Mod+a"], { surface: "canvas" }],
+    ["canvas.group", ["Mod+g"], { surface: "canvas" }], ["canvas.ungroup", ["Mod+Shift+g"], { surface: "canvas" }], ["canvas.duplicate", ["Mod+d"], { surface: "canvas" }],
+    ["canvas.zoomIn", ["Mod+=", "Mod+Plus"], { surface: "canvas" }], ["canvas.zoomOut", ["Mod+-"], { surface: "canvas" }], ["canvas.remove", ["Backspace", "Delete"], { surface: "canvas" }],
+    ["canvas.copy", ["Mod+c"], { surface: "canvas" }], ["canvas.unfold", ["u"], { surface: "canvas" }], ["canvas.add", ["/"], { surface: "canvas" }],
+  ]);
+  const surface = container.querySelector("[tabindex='0']") as HTMLElement;
+  await act(async () => { surface.focus(); surface.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); });
+  expect(activeSurface()).toBe("canvas");
+  const context = { surface: "canvas" };
+  expect(commandRegistry.available("canvas.copy", context)).toBe(false);
+  expect(commandRegistry.available("canvas.unfold", context)).toBe(false);
+  await act(async () => { await commandRegistry.execute("canvas.selectAll", context); });
+  expect(commandRegistry.available("canvas.copy", context)).toBe(true);
+  await act(async () => { await commandRegistry.execute("canvas.remove", context); }); await wait(450); await flush();
+  expect(fixture.of("store_canvas_save")).toEqual([{ args: { id: "c4", doc: { ...stored, nodes: [] } }, workspace: ws }]);
+  await act(async () => { await commandRegistry.execute("canvas.undo", context); }); await wait(450); await flush();
+  expect(fixture.of("store_canvas_save").at(-1)).toEqual({ args: { id: "c4", doc: stored }, workspace: ws });
+  await act(async () => root.unmount()); root = createRoot(container);
+  expect(commandRegistry.list().filter(spec => spec.id.startsWith("canvas."))).toEqual([]);
 });
