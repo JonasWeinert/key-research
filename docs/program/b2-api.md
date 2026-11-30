@@ -180,6 +180,15 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   still fails; cloning the cache to a writable temporary directory allowed a normal offline
   install. This resolved the SDK blocker in this same run, and items 10–12 were resumed.
 
+- Run 2: the rename list's `library.database.formulaPreview` and `library.formula.preview`
+  both map to `database.formula.preview` in plugins.md; the row preview became
+  `database.formula.previewRows`. Not renamed (schema merges or behaviour splits, deferred
+  by the doc or not present): `library.source.update`+`.edit`, `fill.marks`/`againIds` split,
+  `ui.tab.splitRight`, `ui.source.open`/`ui.content.open`, `ui.reader.reveal` (no such action),
+  and `library.documents.folder`. Office's host command names stay; only register names change.
+- Run 2: `caller` stamping by a kernel authority (plugins.md M2/M11) does not exist on main yet;
+  B2 enforces grants in its own dispatcher, keyed by client id.
+
 ## Checklist
 
 - [x] 0 Plan written. Test: `node --test scripts/b2-plan.test.mjs` validates scope,
@@ -210,13 +219,25 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/contracts.test.ts` (all names, unknown/closed params, scope/routing parity).
 - [x] 13 Generate API/MCP reference and B3 connection instructions deterministically.
   Test: `scripts/api-reference.test.mjs` and generation drift check.
-- [ ] 14 Build, capture and personally inspect Settings specimens in both themes.
-  Test: static specimen build, headless capture and inspection of light/dark PNGs.
-  BLOCKED: Static specimen build passed, but headless Chromium aborts before any page
-  at Mach-port registration (`bootstrap_check_in … Permission denied (1100)`). No PNGs
-  were captured or inspected. Reviewer commands are in `docs/api/README.md`.
+- [x] 14 Build, capture and personally inspect Settings specimens in both themes.
+  Test: static specimen build and `scripts/local-api-specimen.cjs` under the specimen lock;
+  eight PNGs (off, clients, scopes, token × light/dark) inspected; ui-standards and theme
+  checks pass.
 - [x] 15 Wire opt-in startup, tagged changes and shutdown into Key with no hidden default.
   Test: `main/api/integration.test.ts`, focused API suites, typecheck and main bundle build.
+
+- [x] 16 Merge main (B1 complete) and give B2 an owner. Test: `check:ownership` clean,
+  layer lint 526 = baseline with no new entries, `contributions/settings-behaviour` snapshot.
+- [x] 17 Apply the plugins.md §7 rename list with unlisted deprecated aliases. Test:
+  key-actions `catalogue_fixture` (register fixture, every Rust alias resolves, none listed),
+  `main/actions.test.ts` (alias routing, no alias listed), `api/contracts.test.ts` (570 names,
+  alias invoke and listing over REST and MCP).
+- [x] 18 Follow the plugin permission model: callers with grants, register `destructive`
+  fact, os permission and sealed OS seams. Test: `api/approval.test.ts`,
+  `api/contracts.test.ts`, `api/integration.test.ts`, `LocalApiSettings.test.tsx`.
+- [x] 19 Run the socket tests for real. Test: `KEY_API_SOCKET_TESTS=1 vitest run
+  src/main/api/server.socket.test.ts` (6 cases: HTTP, SSE, MCP streamable HTTP, stdio
+  `key-mcp` child process, revocation and port release).
 
 ## Progress
 
@@ -287,3 +308,30 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   reviewing or capturing a clean checkout; this preserves working files.
 
 New ticks this run: **0–13, 15**. Still open: **14 (capture/inspection blocked)**.
+
+2026-11-30, run 2 (finishing on main):
+
+- Merged main (`e5bd15c3`, all of B1). Conflicts: `Settings.tsx` (kept both imports, then
+  removed B2's), `settings-catalog.ts` (took main's contribution-point pages), `streams.md`
+  (kept both sections) and `THIRD-PARTY-NOTICES.txt` (regenerated with `npm run notices`;
+  it now includes the SDK and its dependencies, so the appended B2 ledger is no longer
+  needed). Regenerated `desktop.json`, `main.json`, the action inventory and the reference.
+- B2 is the app plugin `org.key.api` (`plugins/first-party/org.key.api.json`). Its five new
+  layer violations were removed, not baselined: main activates app plugins through
+  `main/app-plugins.ts` (kernel; globbed `main/*/plugin.ts`, so the kernel imports no plugin),
+  and Settings draws contributed pages (`contributeSettingsPage(…, render)`, globbed
+  `renderer/plugins/*.tsx`). User data moved to `userData/plugins/org.key.api/`.
+- Renames (182 old names) live in `crates/key-actions/src/register.rs` with the destructive
+  list; `fixtures/register.json` feeds TypeScript. Calls resolve aliases in Rust `prepare`/
+  `prepare_main` and in `ActionCatalogueService`; discovery never lists them. Routing now goes
+  by owner (UI names, main's `handles`, `office.*`, the desktop namespaces), not `library.`.
+  Office's host keeps its command names; the register lists them as `office.*`.
+- Permission model: grants are read-only, per-workspace, action patterns, destructive
+  pre-approval, `os` services and file folders. Only destructive writes ask (28 actions);
+  sealed `os.dialog.*`/`os.drag.*` always ask; `os.file.*` paths are confined to the file
+  folders. Discovery and `tools/list` show only granted actions; `destructiveHint` is the
+  register fact.
+- Settings redesigned: server, clients with live connection state, Add Client… form with
+  workspaces, permissions and system access, and a one-time token with Copy.
+- Real sockets bound on 127.0.0.1: 6 socket cases pass, including a stdio `key-mcp` child.
+

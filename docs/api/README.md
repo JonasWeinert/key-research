@@ -4,12 +4,40 @@ Enable **Key Settings → Local API → Allow local connections**, choose a port
 The default port is 47616; the API is off on first launch. This server binds only to
 `127.0.0.1`, independently of the browser-extension bridge on port 47615.
 
-Create a named client in that same section. Choose read-only access, workspace limits,
-optional exact action names and Office file folders. The token is shown once; store it
-in the client's secret storage. Key persists only its digest. Revoking the client closes
-its event streams and rejects future requests. Requests already executing may have effects.
-A write asks in the owning workspace window unless the token explicitly pre-approves writes.
-Keep writes awaiting approval connected; closing a connection should cancel the pending call.
+Add a client in that same section (**Add Client…**). The local API is the app plugin
+`org.key.api` (`plugins/first-party/org.key.api.json`); each client is a caller
+`client:<id>` with grants from the plugin permission model
+(`docs/architecture/plugins.md` §2.7 and §8):
+
+| Grant | Effect |
+|---|---|
+| Read only | no action whose `mutates` fact is true |
+| Workspaces | per-workspace grants, or all workspaces (including later ones) |
+| Actions | the `actions {patterns}` permission: exact names or `namespace.*`; empty allows all |
+| Destructive actions without asking | `destructive` actions (key-actions `register::DESTRUCTIVE`) otherwise ask in Key every time |
+| System access | the `os {services}` permission; an `os.*` action needs its service |
+| File folders | folders that Office and `os.file.*` actions may use; empty allows no files |
+
+Discovery and the MCP tool list show only the actions a client's grants allow. Open and save
+dialogs (`os.dialog.*`) and drag-out (`os.drag.*`) are sealed seams: they need the `os`
+service and ask in Key on every call, whatever the grant. Other writes run without a prompt.
+
+The token is shown once; store it in the client's secret storage. Key persists only its
+digest. Settings shows when each client was last seen and whether it has an open event
+stream. Revoking the client closes its event streams and rejects future requests. Requests
+already executing may have effects. Keep calls awaiting approval connected; closing a
+connection cancels the pending call.
+
+## Names and deprecated aliases
+
+Action names follow the naming review in `docs/architecture/plugins.md` §7: the namespace
+names the owning plugin (`note.*`, `database.*`, `fill.*`, `metadata.*`, `search.*`,
+`office.*`, …). Renamed actions keep their old name as a deprecated alias for one
+deprecation window (two minor releases and at least six months from 2026-11-30). An old
+name is accepted on `POST /v1/actions/<old>` and MCP `tools/call` and runs the current
+action; it is never listed by `GET /v1/actions` or `tools/list`. The table is
+`crates/key-actions/src/register.rs` (generated to `crates/key-actions/fixtures/register.json`);
+[reference.md](reference.md) lists every old name. Use current names in new clients.
 
 ## B3 and other HTTP clients
 
@@ -77,12 +105,12 @@ per client and 64 overall. Untagged legacy notifications are not exposed across 
 
 ## MCP availability
 
-Tool definitions are generated from every catalogue entry, including UI actions, with exact
+Tool definitions are generated from every catalogue entry the client's grants allow, including UI actions, with exact
 input schemas. Results use `structuredContent: {result:<original value>}` because MCP requires
 an object even for scalar, array or null action results. Its output schema describes that
 wrapper and an exclusive error branch; text content contains the original result JSON. Action failures preserve the error
-in structured content and text, with `isError:true`. Read-only/destructive hints use the
-catalogue's write facts, with the two conservative Office corrections above.
+in structured content and text, with `isError:true`. `readOnlyHint` is `!mutates` and
+`destructiveHint` is the register's `destructive` fact.
 
 `POST /mcp?workspaceId=<id>` serves authenticated stateless streamable HTTP using the
 official MIT TypeScript SDK 1.32.2. Send the same bearer header as REST; SDK clients negotiate
@@ -131,14 +159,16 @@ Focused tests, from `apps/key-office/apps/key`:
 ../../node_modules/.bin/vitest run src/main/api src/renderer/LocalApiSettings.test.tsx
 ```
 
-For the reviewer **outside the sandbox**, enable real sockets explicitly:
+Real loopback sockets are opt-in, so sandboxes that cannot bind ports skip them:
 
 ```sh
 KEY_API_SOCKET_TESTS=1 ../../node_modules/.bin/vitest run src/main/api/server.socket.test.ts
 ```
 
-`KEY_API_TEST_PORT` optionally chooses the test port (default 47626). These tests never open
-an app window. Native prompt focus, Electron IPC delivery and UI captures need separate review.
+They run one composed runtime on `127.0.0.1` (`KEY_API_TEST_PORT`, default 47626): REST
+auth, Origin and IPv6 refusal; discovery, alias invocation and scope refusals; ordered SSE;
+MCP streamable HTTP parity with REST; and a stdio round trip through the `key-mcp` launcher
+as a child process. No app window opens.
 
 Settings specimen, from `apps/key-office`, builds without a server:
 
@@ -147,6 +177,6 @@ node node_modules/vite/bin/vite.js build --config apps/key/local-api-specimen.vi
 KEY_SPECIMEN_SHOTS=/tmp/key-b2-shots node scripts/local-api-specimen.cjs
 ```
 
-The second command needs headless Chromium outside this sandbox. Inspect all six PNGs
-(server off/on/new token, light/dark), including the scrolled token state. No captures
-were available inside the sandbox because Mach-port registration was denied.
+Wrap both commands in the machine-wide specimen lock (`/tmp/key-specimen.lock`). They capture
+eight PNGs: server off with no clients, the client list with connection states, the new-client
+form with its grants, and a new token, each light and dark.
