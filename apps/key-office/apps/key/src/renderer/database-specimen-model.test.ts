@@ -108,6 +108,21 @@ it("keeps nested subtrees in their top-level row's group", async () => {
   expect(relation.rows.map(row => row.id)).toEqual(["row-0", "row-1", "row-2", "row-3"]);
 });
 
+it("windows checkbox and empty select groups with stable host keys", async () => {
+  const invoke = createDatabaseSpecimen();
+  await invoke("store_database_apply", { ops: [{ type: "addRow", rowId: "empty", rank: "z", cells: { title: "Empty" } }] });
+  const checkbox = await invoke<{ total: number; groups: { key: string; value: unknown; count: number; offset: number }[]; rows: { id: string }[] }>("store_database_window", { view: { group: "done" }, group: "", offset: 0, limit: 10 });
+  expect(checkbox.groups).toEqual([
+    { key: "false", value: false, count: 100, offset: 0 },
+    { key: "true", value: true, count: 100, offset: 100 },
+    { key: "", value: null, count: 1, offset: 200 },
+  ]);
+  expect(checkbox).toMatchObject({ total: 1, rows: [{ id: "empty" }] });
+  const select = await invoke<{ groups: { key: string; value: unknown; count: number; offset: number }[]; rows: { id: string }[] }>("store_database_window", { view: { group: "status" }, group: "", offset: 0, limit: 10 });
+  expect(select.groups.at(-1)).toEqual({ key: "", value: null, count: 1, offset: 200 });
+  expect(select.rows.map(row => row.id)).toEqual(["empty"]);
+});
+
 it("evaluates visible date ranges and existing filters before paging", async () => {
   const invoke = createDatabaseSpecimen();
   await invoke("store_database_apply", { ops: [

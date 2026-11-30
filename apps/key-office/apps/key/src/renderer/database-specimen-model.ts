@@ -172,10 +172,20 @@ export function createDatabaseSpecimen(): Invoke {
       result = rows.filter(row => included.has(row.id));
     }
     if (view.group === "status") {
+      const optionOrder = (row: DatabaseRow) => {
+        const index = options.findIndex(option => option.id === groupRow(row, view).cells.status);
+        return index < 0 ? options.length : index;
+      };
       result = [...result].sort((a, b) =>
-        options.findIndex((option) => option.id === groupRow(a, view).cells.status) -
-        options.findIndex((option) => option.id === groupRow(b, view).cells.status)
+        optionOrder(a) - optionOrder(b)
       );
+    }
+    if (view.group === "done") {
+      const checkboxOrder = (row: DatabaseRow) => {
+        const value = groupRow(row, view).cells.done;
+        return value === false ? 0 : value === true ? 1 : 2;
+      };
+      result = [...result].sort((a, b) => checkboxOrder(a) - checkboxOrder(b));
     }
     if (view.group === "relation") {
       const order = [...new Set(result.map(row => relationKey(groupRow(row, view))))];
@@ -220,10 +230,17 @@ export function createDatabaseSpecimen(): Invoke {
       const visible = filtered(view);
       let offset = 0;
       const groups = view.group === "status"
-        ? options.flatMap((option) => {
-          const count = visible.filter((row) => groupRow(row, view).cells.status === option.id).length;
+        ? [...options, { id: "", name: "No value", color: "" }].flatMap((option) => {
+          const count = visible.filter((row) => String(groupRow(row, view).cells.status ?? "") === option.id).length;
           if (!count) return [];
-          const group = { key: option.id, value: { id: option.id, name: option.name }, count, offset };
+          const group = { key: option.id, value: option.id ? { id: option.id, name: option.name } : null, count, offset };
+          offset += count;
+          return [group];
+        })
+        : view.group === "done" ? [false, true, null].flatMap(value => {
+          const count = visible.filter(row => (groupRow(row, view).cells.done ?? null) === value).length;
+          if (!count) return [];
+          const group = { key: value === null ? "" : String(value), value, count, offset };
           offset += count;
           return [group];
         })
@@ -234,6 +251,10 @@ export function createDatabaseSpecimen(): Invoke {
           return group;
         }) : [];
       const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(groupRow(row, view).cells.status ?? "") === args.group)
+        : typeof args.group === "string" && view.group === "done" ? visible.filter(row => {
+          const value = groupRow(row, view).cells.done;
+          return (value == null ? "" : String(value)) === args.group;
+        })
         : typeof args.group === "string" && view.group === "relation" ? visible.filter(row => relationKey(groupRow(row, view)) === args.group) : visible;
       return {
         revision,
