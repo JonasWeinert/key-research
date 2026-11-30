@@ -196,14 +196,10 @@ and dispatch contract test passed again; the missing tick was recorded before th
 checklist was removed again. No Phase 7 items remain open. No product code changed in
 that inspection.
 
-The next handoff inspected the retired plan and checklist in Git history: all five
-Phase 7 items were already ticked before the checklist was removed. No product code
-or tests changed in that run; the outside-sandbox reruns and phase 6c.7 remain open
-as described below.
-
-The current handoff rechecked the final retired checklist at `372a80e3`: all five
-Phase 7 items are checked and none are open. No product code changed or test suite
-was rerun; the outstanding work and verification limitations remain those below.
+The latest handoff inspected the full retired plan at `df2b6956^` and checklist at
+`372a80e3`. All five Phase 7 items are checked; there were no open Phase 7 items to
+implement or test in this run. No product code changed or tests were rerun. Phase 6c.7
+and the outside-sandbox test reruns remain open as described here.
 
 **Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
 and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
