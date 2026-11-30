@@ -61,6 +61,7 @@ import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
+import { browserExtensionApi } from "./browser-bridge/sources";
 import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
@@ -3673,6 +3674,17 @@ else
         browserBridge = await new BrowserBridge({
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
+          extension: browserExtensionApi({
+            invoke: (c, a, w) => registry.invoke(c, a, w),
+            workspace: (requested) => {
+              const id = requested || focusedShell()?.workspaceId || windowState.recent.find(id => knownWorkspaces.some(w => w.id === id)) || knownWorkspaces[0]?.id;
+              const workspace = knownWorkspaces.find(w => w.id === id);
+              if (!workspace) throw Error("Open a workspace in Key first");
+              return workspace;
+            },
+            snapshot: (html, url) => browserService.snapshotOf(html, url),
+            changed: () => emit("library-changed"),
+          }),
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
           revealExtension: (kind) => {

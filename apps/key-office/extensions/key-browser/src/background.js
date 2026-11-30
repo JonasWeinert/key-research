@@ -59,7 +59,7 @@ async function captureTab(tabId, intent = {}) {
 async function clipTab(tabId, intent = {}) {
   const capture = await captureTab(tabId, intent);
   if (!capture) throw Error("Could not read this page");
-  const response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(capture) });
+  const response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: intent.workspaceId }) });
   const result = await response.json();
   if (!response.ok) throw Error(result.error ?? "Key could not save this source");
   const { recent } = await api.storage.local.get("recent");
@@ -68,13 +68,13 @@ async function clipTab(tabId, intent = {}) {
   return { ok: true, ...saved };
 }
 async function uiRequest(message) {
-  if (message.keyUi === "clip") return clipTab(message.tabId, message.intent ?? {});
+  if (message.keyUi === "clip") return clipTab(message.tabId, { ...message.intent, workspaceId: message.workspaceId });
   if (message.keyUi === "state") {
     const paired = !!(await token());
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
     const { settings } = await api.storage.local.get("settings");
     const { recent } = await api.storage.local.get("recent");
-    return { paired, connected: !!info, canClip: !!info?.canClip, settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
+    return { paired, connected: !!info, canClip: !!info?.canClip, canCite: !!info?.canCite, workspace: info?.workspace, settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
   }
   if (message.keyUi === "settings") {
     const settings = KeyBrowser.settings(message.settings);

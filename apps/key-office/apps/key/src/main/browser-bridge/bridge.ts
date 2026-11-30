@@ -14,6 +14,8 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
+import { clipInput, searchInput, citeInput, type ExtensionApi } from "./extension-api";
+
 export const BRIDGE_PORT = 47615;
 const POLL_MS = 20_000;
 /** A browser whose extension asked for work this recently is connected. */
@@ -128,6 +130,7 @@ export class BrowserBridge {
       now?: () => number;
       /** Explicit development opt-in; never reload a production browser implicitly. */
       developmentReload?: boolean;
+      extension?: ExtensionApi;
       /** Shows the extension's folder for that kind of browser in the file manager (the
        * connect page's button); false when this build of Key carries no extension. */
       revealExtension?(kind: "chrome" | "firefox"): boolean;
@@ -323,7 +326,23 @@ export class BrowserBridge {
     line.seen = this.now();
 
     if (kind === "info" && request.method === "GET") {
-      return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, canClip: false }));
+      return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
+    }
+
+    if (["clip", "search", "cite"].includes(kind ?? "") && request.method === "POST") {
+      const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
+      const api = this.options.extension;
+      if (!api) return void send(503, { error: "This version of Key does not support browser sources or citations" });
+      const body = await readBody(request, kind === "clip" ? 9 * 1024 * 1024 : 64 * 1024);
+      if (!body) return void send(413, { error: "Request is too large" });
+      try {
+        const input = JSON.parse(body.toString("utf8"));
+        let result: unknown;
+        if (kind === "clip") result = await api.clip(clipInput(input));
+        else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
+        else { const p = citeInput(input); result = await api.cite(p.ids, p.workspaceId); }
+        return void send(200, result);
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
     }
 
     if (kind === "next" && request.method === "GET") {

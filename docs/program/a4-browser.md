@@ -67,7 +67,8 @@ paths must be honest and leave the document untouched.
 - [x] 3 Add options for theme, citation format and recent clips with safe storage — tests: settings.test.mjs.
 - [x] 4 Capture page, selection, PDF, image, video and link intents with bounded raw HTML — tests: capture.test.mjs on academic and media fixtures.
 - [ ] 5 Establish shared Rust metadata extraction and bridge source-save integration — tests: key-store web_meta tests and clip adapter tests.
-- [ ] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
+  BLOCKED: A1 owns and has started the extractor in its sibling worktree; its Rust command is absent here. Page/link bridge adapter contract tests pass, but media/selection import and live Rust integration require A1 reconciliation. No duplicate extractor was written.
+- [x] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
 - [ ] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.
 - [ ] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
 - [ ] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
