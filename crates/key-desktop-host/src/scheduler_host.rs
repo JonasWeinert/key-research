@@ -231,11 +231,12 @@ mod tests {
     fn the_actions_read_and_steer_the_ledger() {
         book("feeds_refresh", None, key_scheduler::Usage { cpu_ms: 12, wall_ms: 20, ..Default::default() }, true);
         tokens("org.key.fill", 900);
-        database_residency("db-1", "shown");
+        // The ledger is the process's: other tests show their databases too.
+        database_residency("scheduler-test-db", "shown");
         let activity = call("scheduler_activity", serde_json::json!({}));
         assert!(row(&activity, "org.key.feeds")["cpuMsTotal"].as_u64().unwrap() >= 12);
         assert!(row(&activity, "org.key.fill")["tokens"].as_u64().unwrap() >= 900);
-        assert_eq!(row(&activity, "org.key.databases")["views"], 1);
+        assert!(row(&activity, "org.key.databases")["views"].as_u64().unwrap() >= 1);
         let paused = call("scheduler_pause", serde_json::json!({"plugin":"org.key.metadata"}));
         assert_eq!(row(&paused, "org.key.metadata")["state"], "paused");
         assert!(holds("org.key.metadata") && !holds("org.key.feeds"));
@@ -245,6 +246,6 @@ mod tests {
         assert!(dispatch("scheduler_limits", &serde_json::json!({"plugin":"org.key.feeds","callMs":10,"memoryMb":1})).unwrap().is_err());
         assert!(dispatch("scheduler_resident", &serde_json::json!({"plugin":"org.key.feeds","granted":true})).unwrap().is_err(), "it did not ask for a slot");
         assert_eq!(background("org.key.feeds", || 7), 7);
-        database_residency("db-1", "putAway");
+        database_residency("scheduler-test-db", "putAway");
     }
 }
