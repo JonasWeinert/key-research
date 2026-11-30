@@ -22,3 +22,5 @@
 
 .kx-shortcut-hints { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; }
 .kx-shortcut-hints kbd { position: absolute; padding: 2px 5px; border: 1px solid var(--kx-line-strong); border-radius: 4px; background: var(--kx-bg-raised); color: var(--kx-text); box-shadow: var(--kx-shadow-sm); font: 11px var(--kx-font); white-space: nowrap; }
+
+[data-vim-mode="normal"]:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }

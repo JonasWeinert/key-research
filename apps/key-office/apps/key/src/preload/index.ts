@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("key", {
   launcher: (action: string, payload?: unknown) => ipcRenderer.invoke("key:launcher", action, payload),
   removeWorkspace: (workspaceId: string) => ipcRenderer.invoke("key:remove-workspace", workspaceId),
   moveWorkspace: (workspaceId: string) => ipcRenderer.invoke("key:move-workspace", workspaceId),
+  runShellCommand: (id: string) => ipcRenderer.send("key:run-shell-command", id),
   syncCommands: (metadata: unknown) => ipcRenderer.send("key:commands", metadata),
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),

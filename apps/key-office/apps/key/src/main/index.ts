@@ -3224,7 +3224,7 @@ function baseMenu() {
     click: onActiveTab(run),
   });
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate(projectCommandMenus([
+    Menu.buildFromTemplate(projectCommandMenus<MenuItemConstructorOptions>([
       {
         label: "Key",
         submenu: [
@@ -4050,6 +4050,11 @@ else
             throw Error(`Unknown spelling action ${action}`);
         }
       });
+      ipcMain.on("key:run-shell-command", (event, id) => {
+        const record = bound(event.sender.id);
+        const owner = record ? shellOfView(record.id) : shellBySender(event.sender.id);
+        if (owner && typeof id === "string" && /^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/.test(id)) emitTo(owner, "command", id);
+      });
       ipcMain.on("key:commands", (event, metadata) => {
         const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
         if (!owner) return;
@@ -4058,7 +4063,7 @@ else
       });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
-        if (!launcher?.owns(event.sender)) shell(event.sender.id);
+        if (!launcher?.owns(event.sender) && !bound(event.sender.id)) shell(event.sender.id);
         const settings = publicSettings(appSettings.get());
         // Automated checks run on fresh profiles; onboarding would cover what they test.
         if (process.env.KEY_SKIP_ONBOARDING) settings.onboarded = true;
@@ -4075,7 +4080,9 @@ else
         if (patch?.webProviders) for (const entry of Object.values(patch.webProviders as Record<string, { apiKey?: string }>)) delete entry.apiKey;
         const next = await appSettings.update(patch ?? {});
         if (JSON.stringify(before.keyboard) !== JSON.stringify(next.keyboard)) {
-          emit("keyboard-settings-changed", next.keyboard); refreshMenu();
+          emit("keyboard-settings-changed", next.keyboard);
+          for (const view of views.values()) if (view.kind !== "web") view.view?.webContents.send("keyboard-settings-changed", next.keyboard);
+          refreshMenu();
         }
         // Every view shows the same tips (explain.tsx keeps a copy).
         if (JSON.stringify(before.tips) !== JSON.stringify(next.tips)) emit("tips-changed", next.tips);

@@ -1,3 +1,7 @@
+import { useNavigation } from "./commands/useNavigation";
+import { readerNavigation } from "./commands/reader-navigation";
+import { installVim, registerNavigation } from "./commands/navigation";
+import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
 // A saved web page, read offline and annotated like a PDF. The page is shown in a sandboxed
 // frame that runs no scripts (none are kept, and the frame may not run any) and makes no
 // requests (its Content-Security-Policy allows only inlined data). The reader reaches into
@@ -164,6 +168,11 @@ export function WebPageReader({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [doc, setDoc] = useState<Document | null>(null);
   const [order, setOrder] = useState<Map<string, number>>(new Map());
+  const navigationRoot = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardPreferences();
+  const keyboardRef = useRef(keyboard); keyboardRef.current = keyboard;
+  const frameKeyboard = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => frameKeyboard.current?.(), []);
   const frame = useRef<HTMLIFrameElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const latest = useRef(annotations);
@@ -756,9 +765,24 @@ export function WebPageReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleReading]);
 
+  const navigation = readerNavigation(() => navigationRoot.current?.querySelector<HTMLElement>("[data-reading-scroll]") ?? frame.current?.contentDocument?.scrollingElement as HTMLElement | null, () => {
+    setFinding(true); requestAnimationFrame(() => findInput.current?.focus());
+  });
+  useNavigation(navigationRoot, navigation);
+  // The saved page has a separate document, so it needs its own input listener.
+  const navigationRef = useRef(navigation); navigationRef.current = navigation;
+  useEffect(() => {
+    const doc = frame.current?.contentDocument;
+    if (!doc?.body) return;
+    frameKeyboard.current?.();
+    const offAdapter = registerNavigation(doc.body, { perform: intent => navigationRef.current.perform(intent) });
+    const offKeys = installVim(doc, () => keyboardRef.current.vim, id => window.dispatchEvent(new CustomEvent("key:command", { detail: id })));
+    frameKeyboard.current = () => { offKeys(); offAdapter(); };
+    return () => { frameKeyboard.current?.(); frameKeyboard.current = undefined; };
+  });
   if (error) return <div className="kx-web-reader"><p className="kx-web-reader-error">{error}</p></div>;
   return (
-    <div className="kx-web-reader">
+    <div ref={navigationRoot} className="kx-web-reader">
       <header className="kx-web-reader-bar">
         <Icon name="globe" size={13} className="kx-web-reader-kind" />
         <div className="kx-web-reader-title">

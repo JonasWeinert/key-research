@@ -1,3 +1,4 @@
+import { installVim } from "./commands/navigation";
 import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
@@ -44,6 +45,9 @@ export default function CommandCenter({
   useEffect(() => installShortcuts(document, commandRegistry, {
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),
+  }), [keyboard, workspaceId]);
+  useEffect(() => installVim(document, () => keyboard?.vim === true, id => {
+    void commandRegistry.execute(id, context()).catch(error => toast(String(error)));
   }), [keyboard, workspaceId]);
   useEffect(() => {
     const send = () => bridge().syncCommands?.(commandRegistry.metadata());

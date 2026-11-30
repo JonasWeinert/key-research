@@ -1,3 +1,6 @@
+import { useNavigation } from "./commands/useNavigation";
+import { sendNavigationKey, boundedIndex } from "./commands/navigation";
+import { isEditable } from "./commands/dispatcher";
 import { Button, Input, Select } from "@key/design-system";
 // A database view over any kind of row (sources now; notes and records later):
 // virtualized grid, list and table layouts, a toolbar to switch between them, and
@@ -546,11 +549,34 @@ function DatabaseViewInner<T>(
   );
   const tableWidth = visible.reduce((sum, r) => sum + r.width, 0) + (tableHeaderEnd ? 34 : 0);
 
-  const rowProps = (row: T) => ({
+  const keyboardRow = useRef(0);
+  const pendingKeyboard = useRef<{ index: number; extend: boolean } | undefined>(undefined);
+  const selectKeyboardRow = (index: number, extend: boolean) => {
+    const row = rowAt(index);
+    keyboardRow.current = index;
+    virtualizer.scrollToIndex(slotOf(index), { align: "auto" });
+    if (!row) { pendingKeyboard.current = { index, extend }; return; }
+    pendingKeyboard.current = undefined;
+    onPointer(row, { shiftKey: extend, metaKey: false, ctrlKey: false, preventDefault() {}, stopPropagation() {} } as React.MouseEvent);
+  };
+  useEffect(() => {
+    const pending = pendingKeyboard.current;
+    if (pending && scrollRef.current?.contains(document.activeElement) && rowAt(pending.index)) selectKeyboardRow(pending.index, pending.extend);
+  });
+  useNavigation(scrollRef, { perform(intent) {
+    const root = scrollRef.current;
+    if (!root) return false;
+    if (intent.type === "move") return sendNavigationKey(root, ({ up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" })[intent.direction], { count: intent.count, shiftKey: intent.extend });
+    if (intent.type === "edge") return sendNavigationKey(root, intent.end ? "End" : "Home", { shiftKey: intent.extend });
+    if (intent.type === "open") { const row = rowAt(keyboardRow.current); if (row) onOpen(row); return true; }
+    return false;
+  } });
+  const rowProps = (row: T, navigationIndex: number) => ({
+    "data-navigation-index": navigationIndex,
     role: "option" as const,
     "aria-selected": isSelected(row),
     "data-focused": isFocused(row),
-    onMouseDown: (e: React.MouseEvent) => onPointer(row, e),
+    onMouseDown: (e: React.MouseEvent) => { keyboardRow.current = navigationIndex; onPointer(row, e); },
     onDoubleClick: () => onOpen(row),
     draggable: !!onDragStart && !dragHandleOnly,
     onContextMenu: onRowContextMenu ? (e: React.MouseEvent) => onRowContextMenu(row, e) : undefined,
@@ -569,6 +595,20 @@ function DatabaseViewInner<T>(
       role="listbox"
       aria-label={label}
       aria-multiselectable
+      onKeyDown={event => {
+        if (event.defaultPrevented || isEditable(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+        const row = (event.target as HTMLElement).closest<HTMLElement>("[data-navigation-index]");
+        const current = row ? Number(row.dataset.navigationIndex) : keyboardRow.current;
+        const count = (event.nativeEvent as KeyboardEvent & { navigationCount?: number }).navigationCount ?? 1;
+        const delta = event.key === "ArrowDown" ? count : event.key === "ArrowUp" ? -count : 0;
+        if (delta || event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? rowCount - 1 : boundedIndex(current, delta, rowCount);
+          if (rowCount) selectKeyboardRow(next, event.shiftKey);
+        } else if (event.key === "Enter" && (event.target === event.currentTarget || event.target === row)) {
+          const value = rowAt(current); if (value) { event.preventDefault(); onOpen(value); }
+        }
+      }}
       data-layout={layout}
     >
       {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
@@ -587,8 +627,8 @@ function DatabaseViewInner<T>(
                     className="kx-db-grid-row"
                     style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, height: cardSize ? size - CARD_GAP : undefined }}
                   >
-                    {slice.map((row) => (
-                      <div key={rowId(row)} className="kx-db-card" {...rowProps(row)}>
+                    {slice.map((row, index) => (
+                      <div key={rowId(row)} className="kx-db-card" {...rowProps(row, item.index * perRow + index)}>
                         {renderCard(row, { selected: isSelected(row), focused: isFocused(row) })}
                       </div>
                     ))}
@@ -606,7 +646,8 @@ function DatabaseViewInner<T>(
                 </div>;
               }
               const slot = slots?.[item.index];
-              const row = rowAt(slot ? slot.row : rangeGroups.length ? rangeRow(item.index) : item.index);
+              const navigationIndex = slot ? slot.row : rangeGroups.length ? rangeRow(item.index) : item.index;
+              const row = rowAt(navigationIndex);
               if (!row) return null;
               if (slot?.header !== undefined)
                 return (
@@ -615,13 +656,13 @@ function DatabaseViewInner<T>(
                   </div>
                 );
               if (layout === "list") return managedListRows
-                ? <div key={rowId(row)} className="kx-table-row key-db-list-row" {...rowProps(row)} style={{ transform: `translateY(${item.start}px)`, height: listRowHeight }}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</div>
+                ? <div key={rowId(row)} className="kx-table-row key-db-list-row" {...rowProps(row, navigationIndex)} style={{ transform: `translateY(${item.start}px)`, height: listRowHeight }}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</div>
                 : <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
               return (
                 <div
                   key={rowId(row)}
                   className="kx-table-row"
-                  {...rowProps(row)}
+                  {...rowProps(row, navigationIndex)}
                   style={{ transform: `translateY(${item.start}px)`, gridTemplateColumns: gridTemplate(visible, !!tableHeaderEnd) }}
                 >
                   {visible.map((r) => (

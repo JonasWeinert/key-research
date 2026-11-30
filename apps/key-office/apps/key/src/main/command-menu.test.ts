@@ -19,7 +19,7 @@ it("rejects malformed metadata and leaves unregistered routes intact", () => {
 });
 it("does not install conflicting native accelerators", () => {
   const commands = menuCommands(["a", "b"].map(id => ({ id, title: id, keys: { mac: ["Mod+k"] } })));
-  const menu = commands.map(c => ({ id: `command:${c.id}` }));
+  const menu: { id: string; accelerator?: string }[] = commands.map(c => ({ id: `command:${c.id}` }));
   const projected = projectCommandMenus(menu, commands, {}, "mac", () => {});
   expect(projected.every(item => item.accelerator === undefined)).toBe(true);
 });

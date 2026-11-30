@@ -15,7 +15,7 @@ export function menuCommands(input: unknown): MenuCommand[] {
     return [{ id: raw.id, title: raw.title, keys, when }];
   });
 }
-interface MenuEntry { id?: string; label?: string; accelerator?: string; click?: (...args: any[]) => void; submenu?: any; registerAccelerator?: boolean; [key: string]: unknown }
+interface MenuEntry { id?: string; label?: string; accelerator?: string; click?: (...args: any[]) => void; submenu?: any; registerAccelerator?: boolean }
 export function projectCommandMenus<T extends MenuEntry>(template: T[], commands: readonly MenuCommand[], keymap: Keymap, platform: KeyPlatform, run: (id: string) => void): T[] {
   const specs = new Map(commands.map(spec => [spec.id, spec]));
   const keysFor = (spec: MenuCommand) => Object.hasOwn(keymap, spec.id) ? keymap[spec.id] : spec.keys?.[platform] ?? [];

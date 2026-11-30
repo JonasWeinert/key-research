@@ -1,3 +1,4 @@
+import { useNavigation } from "./commands/useNavigation";
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
 import { prepareReferences, preparedReferences } from "./cite";
@@ -555,6 +556,17 @@ export default function ReferenceLibrary({
     else listRef.current?.scrollToIndex(index);
   };
 
+  useNavigation(libraryRef, { perform(intent) {
+    if (intent.type === "move" && ["up", "down"].includes(intent.direction)) { move(intent.direction === "down" ? intent.count : -intent.count, intent.extend); return true; }
+    if (intent.type === "edge") { const id = intent.end ? rows.at(-1)?.id : rows[0]?.id; if (id) { const at = rows.findIndex(row => row.id === focusId); move((intent.end ? rows.length - 1 : 0) - at, intent.extend); } return true; }
+    if (intent.type === "search") { searchInput.current?.focus(); return true; }
+    if (intent.type === "open") { const source = rows.find(row => row.id === focusId); if (source) open(source); return true; }
+    if (intent.type === "operator" && intent.operator === "copy") { window.dispatchEvent(new CustomEvent("key:command", { detail: "copy-link" })); return true; }
+    // Existing trash/history paths retain the same journal and undo behavior.
+    if (intent.type === "operator" && intent.operator === "delete") { if (selection.length && scope !== "trashed") void trash(selection); return true; }
+    return false;
+  } });
+
   const trash = async (ids: string[], trashed = true) => {
     await invoke("store_trash", { ids, trashed }, workspaceId);
     // Restoring brings the items back selected, so the inspector reopens where it was.
@@ -587,6 +599,7 @@ export default function ReferenceLibrary({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     // Typing anywhere (fields, the note editor) never triggers list shortcuts.
     if ((e.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

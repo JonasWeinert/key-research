@@ -1,3 +1,8 @@
+import { bridge as appBridge } from "./library-api";
+import { useNavigation } from "./commands/useNavigation";
+import { readerNavigation } from "./commands/reader-navigation";
+import { installVim } from "./commands/navigation";
+import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PdfJsBenchmarkApp, {
   type PdfJsViewState,
@@ -123,6 +128,7 @@ function ReadButton({ hash }: { hash: string }) {
 
 export default function PdfReader() {
   const reader = useRef<PdfReaderHandle>(null);
+  const keyboard = useKeyboardPreferences();
   const [document, setDocument] = useState<{ file: File; initial: Ready }>();
   const [error, setError] = useState("");
   const [chrome, setChrome] = useState<PdfReaderChromeState>();
@@ -459,6 +465,10 @@ export default function PdfReader() {
   const surface = useRef<HTMLElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
   const chromeHidden = useFloatingChrome(surface, chromeRef, showSearch || !!target || !!reading, !!document);
+  useNavigation(surface, readerNavigation(() => surface.current?.querySelector<HTMLElement>("[data-reading-scroll], .pdfjs-scroll") ?? null, () => {
+    setShowSearch(true); requestAnimationFrame(() => window.document.querySelector<HTMLInputElement>('[aria-label="Find in PDF"]')?.focus());
+  }));
+  useEffect(() => installVim(window.document, () => keyboard.vim, id => appBridge().runShellCommand?.(id)), [keyboard]);
   if (error)
     return (
       <main className="key-ui-root key-pdf-error">
