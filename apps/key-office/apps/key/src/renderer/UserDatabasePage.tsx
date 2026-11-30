@@ -852,7 +852,7 @@ export default function UserDatabasePage(
                   saveView(setGroupCollapsed(viewRef.current, spec.group, key, !collapsed.has(key)));
                 }
               },
-              renderGroup: (group) => groupLabel(group.value),
+              renderGroup: (group) => groupLabel(group.value, client?.groupRefs),
               rowAt: (index) => {
                 const result = client?.rowAt(index);
                 return result ? { ...result.row, index, refs: result.refs } : undefined;

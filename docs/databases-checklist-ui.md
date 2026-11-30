@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.20b prerequisite: grouped table/list rows now identify relation groups by kind, id and anchor, and show the host-resolved title and anchor label. Relation groups sharing an id no longer collapse together; previously saved collapsed relation groups use the old key and will reopen. Four focused vitest files passed (35 tests), and Electron typecheck passed. The board and remaining fixture audit are still open.
+
 - This run, 6.17 prerequisite: added a tested timeline edit model for moving a bar from its grabbed day and resizing either endpoint, with single-range and separate-column dates and checks against inverted spans. The focused timeline model vitest file passed (10 tests). The model is not connected to a timeline UI; the layout, zoom, gestures and visual review remain open.
 
 - This run, 6.16 prerequisite: calendar date moves can place undated rows and preserve the grabbed day when moving a multi-day span. Invalid destinations and inverted spans remain unchanged. The focused calendar model vitest file passed (7 tests); the model is not yet connected to a calendar UI.

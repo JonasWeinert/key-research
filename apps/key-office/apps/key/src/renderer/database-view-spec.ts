@@ -14,11 +14,16 @@ export function applyViewPatch(view: Record<string, unknown>, patch: Partial<Dat
     ...(Object.prototype.hasOwnProperty.call(patch, "group") ? { group: patch.group ?? null } : {}),
   };
 }
-export function groupLabel(value: unknown): string {
+export function groupLabel(value: unknown, refs: import("./database-client").ResolvedDatabaseRef[] = []): string {
   if (value == null || value === "" || (Array.isArray(value) && !value.length)) return "Empty";
-  if (Array.isArray(value)) return value.map(groupLabel).join(", ");
+  if (Array.isArray(value)) return value.map(item => groupLabel(item, refs)).join(", ");
   if (typeof value === "object") {
-    const object = value as { name?: unknown; label?: unknown };
+    const object = value as { name?: unknown; label?: unknown; kind?: unknown; id?: unknown; anchor?: unknown };
+    if (typeof object.kind === "string" && typeof object.id === "string") {
+      const ref = refs.find(item => item.kind === object.kind && item.id === object.id && (item.anchor ?? null) === (object.anchor ?? null));
+      if (ref) return [ref.title, ref.anchorLabel].filter(Boolean).join(" · ");
+      return object.id;
+    }
     return String(object.name ?? object.label ?? JSON.stringify(value));
   }
   return String(value);

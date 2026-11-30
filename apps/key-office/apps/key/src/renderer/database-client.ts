@@ -174,6 +174,8 @@ export class DatabaseClient {
     return this.projectedGroups;
   }
   get cachedWindowCount() { return this.windows.size; }
+  /** Group references are supplied alongside each window and follow the bounded cache. */
+  get groupRefs(): ResolvedDatabaseRef[] { return this.windows.values().next().value?.resolvedRefs ?? []; }
   /** Row positions and groups are always those supplied by the host. */
   getWindow(offset: number): DatabaseWindow | undefined {
     const window = this.windows.get(Math.floor(offset / WINDOW) * WINDOW);

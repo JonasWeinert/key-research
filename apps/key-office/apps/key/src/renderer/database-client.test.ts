@@ -84,6 +84,20 @@ describe("database client", () => {
     client.dispose();
   });
 
+  it("keeps group reference labels available from the current bounded window", async () => {
+    const { client, commands } = fixture();
+    const ref = { kind: "record", id: "db", anchor: "row:a", title: "Tasks", anchorLabel: "A", exists: true };
+    vi.spyOn(commands, "window").mockImplementation(async (_id, _view, offset) => ({ revision: 1, total: 50_000, rows: [row(offset)], groups: [{ key: "record:db#row:a", value: { kind: "record", id: "db", anchor: "row:a" }, count: 50_000, offset: 0 }], resolvedRefs: [ref] }));
+    client.setViewport({ group: "relation" }, 0, 1);
+    await client.open(); await settled();
+    expect(client.groupRefs).toEqual([ref]);
+    client.setViewport({ group: "relation" }, 45_000, 1);
+    await settled();
+    expect(client.getWindow(0)).toBeUndefined();
+    expect(client.groupRefs).toEqual([ref]);
+    client.dispose();
+  });
+
   it("resolves adjacent rows across a client window boundary", async () => {
     const { client } = fixture();
     client.setViewport({}, 199, 3);

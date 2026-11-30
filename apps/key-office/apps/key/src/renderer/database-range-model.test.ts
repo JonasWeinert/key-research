@@ -22,3 +22,19 @@ it("compresses collapsed spans and preserves host row positions", async () => {
   expect(layout.slotFor(49_999)).toBe(4);
   expect(rangeGroupKey({ id: "option", name: "Before" })).toBe(rangeGroupKey({ id: "option", name: "After" }));
 });
+
+it("keeps relation groups with the same id independent across kinds and anchors", async () => {
+  const { rangeGroupKey, rangeLayout } = await import("./database-range-model");
+  const groups = [
+    { value: { kind: "record", id: "db", anchor: "row:a" }, offset: 0, count: 1 },
+    { value: { kind: "record", id: "db", anchor: "row:b" }, offset: 1, count: 1 },
+    { value: { kind: "source", id: "db" }, offset: 2, count: 1 },
+  ];
+  const keys = groups.map(group => rangeGroupKey(group.value));
+  expect(new Set(keys).size).toBe(3);
+  const layout = rangeLayout(groups, new Set([keys[0]]));
+  expect(layout.count).toBe(5);
+  expect(layout.slotFor(0)).toBe(0);
+  expect(layout.slotFor(1)).toBe(2);
+  expect(layout.slotFor(2)).toBe(4);
+});

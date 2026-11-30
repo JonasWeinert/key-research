@@ -8,6 +8,15 @@ it("translates saved view controls to host specs without evaluating rows", () =>
   expect(groupLabel(null)).toBe("Empty");
 });
 
+it("labels relation groups using the exact resolved reference", () => {
+  const refs = [
+    { kind: "record", id: "db", anchor: "row:a", title: "Tasks", anchorLabel: "First", exists: true },
+    { kind: "record", id: "db", anchor: "row:b", title: "Tasks", anchorLabel: "Second", exists: true },
+  ];
+  expect(groupLabel({ kind: "record", id: "db", anchor: "row:b" }, refs)).toBe("Tasks · Second");
+  expect(groupLabel({ kind: "record", id: "missing" }, refs)).toBe("missing");
+});
+
 it("sends nested disclosure state to the host without deriving row order", () => {
   const view = { id: "v", nested: true, collapsedRows: ["a", "b"] };
   expect(viewSpec(view, "")).toMatchObject({ nested: true, collapsedRows: ["a", "b"] });
