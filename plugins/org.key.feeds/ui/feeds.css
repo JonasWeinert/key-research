@@ -35,14 +35,20 @@
   outline: 2px solid var(--kx-accent-soft);
   border-color: var(--kx-accent);
 }
+/* Where the row is narrow (the sheet over the Inbox), the controls move under the title and
+   status instead of squeezing them to a word per line. */
 .kx-feeds-row {
+  flex-wrap: wrap;
   gap: 8px;
 }
 .kx-feeds-row > div:nth-child(2) {
   display: grid;
-  flex: 1;
+  flex: 1 1 240px;
   gap: 1px;
   min-width: 0;
+}
+.kx-feeds-row > .kx-feeds-controls {
+  margin-left: auto;
 }
 .kx-feeds-title {
   overflow: hidden;
