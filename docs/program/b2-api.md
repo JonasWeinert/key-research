@@ -198,6 +198,9 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `scripts/api-reference.test.mjs` and generation drift check.
 - [ ] 14 Build, capture and personally inspect Settings specimens in both themes.
   Test: static specimen build, headless capture and inspection of light/dark PNGs.
+  BLOCKED: Static specimen build passed, but headless Chromium aborts before any page
+  at Mach-port registration (`bootstrap_check_in … Permission denied (1100)`). No PNGs
+  were captured or inspected. Reviewer commands are in `docs/api/README.md`.
 - [ ] 15 Wire opt-in startup, tagged changes and shutdown into Key with no hidden default.
   Test: `main/api/integration.test.ts`, focused API suites, typecheck and main bundle build.
 

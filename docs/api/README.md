@@ -123,3 +123,14 @@ KEY_API_SOCKET_TESTS=1 ../../node_modules/.bin/vitest run src/main/api/server.so
 
 `KEY_API_TEST_PORT` optionally chooses the test port (default 47626). These tests never open
 an app window. Native prompt focus, Electron IPC delivery and UI captures need separate review.
+
+Settings specimen, from `apps/key-office`, builds without a server:
+
+```sh
+node node_modules/vite/bin/vite.js build --config apps/key/local-api-specimen.vite.config.ts --outDir /tmp/key-local-api-specimen --emptyOutDir
+KEY_SPECIMEN_SHOTS=/tmp/key-b2-shots node scripts/local-api-specimen.cjs
+```
+
+The second command needs headless Chromium outside this sandbox. Inspect all six PNGs
+(server off/on/new token, light/dark), including the scrolled token state. No captures
+were available inside the sandbox because Mach-port registration was denied.
