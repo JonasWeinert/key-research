@@ -59,6 +59,11 @@ paths must be honest and leave the document untouched.
   directly without bundling the app. Reuse its search protocol and keyboard behavior in a
   small isolated extension page, documenting any remaining mismatch.
 
+- Advanced adapters use exposed transaction APIs only: CM5/CM6, Monaco globals, and
+  Tiptap-backed ProseMirror. Other ProseMirror wrappers are refused without DOM mutation.
+  CM/Monaco tests are API-contract fixtures; ProseMirror uses the installed real EditorView.
+  Compatibility with service-specific wrappers remains a manual/reconciliation check.
+
 ## Checklist
 
 - [x] 0 Plan written — test: inspect starting code, clean git status and disk space; verify this checklist has 10–25 named tests.
@@ -70,7 +75,7 @@ paths must be honest and leave the document untouched.
   BLOCKED: A1 owns and has started the extractor in its sibling worktree; its Rust command is absent here. Page/link bridge adapter contract tests pass, but media/selection import and live Rust integration require A1 reconciliation. No duplicate extractor was written.
 - [x] 6 Add authenticated library search and citation responses without leaking tokens — tests: citation bridge route tests.
 - [x] 7 Insert citations at saved selections in textarea and contenteditable — tests: editor.test.mjs plus headless editor fixture assertions.
-- [ ] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
+- [x] 8 Add CodeMirror, Monaco and ProseMirror page editor adapters — tests: adapter fixture assertions and unsupported-editor preservation.
 - [ ] 9 Add inline triggers, isolated picker, floating button and right-click entry — tests: trigger.test.mjs and headless keyboard/selection tests.
 - [ ] 10 Insert Overleaf cite commands and update the chosen project bibliography through its editor — tests: Overleaf fixture with unsaved files, duplicate entries and cursor preservation.
 - [ ] 11 Insert linked Google Docs citations and refresh a reference list — tests: Google Docs fixture covering cursor and bibliography preservation.
