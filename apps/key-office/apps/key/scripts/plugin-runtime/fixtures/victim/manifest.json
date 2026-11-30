@@ -1,0 +1,10 @@
+{
+  "manifestVersion": 1, "id": "com.test.victim", "name": "Victim", "version": "1.0.0",
+  "publisher": { "id": "com.test", "name": "Test" }, "description": "Escape-suite target.", "license": "MIT",
+  "layer": "user", "keyApi": "^0.1", "runtime": { "kind": "jsWorker", "entry": "main.js" },
+  "permissions": [{ "permission": { "kind": "actions", "patterns": ["library.source.get"] }, "reason": "Reads sources." }],
+  "contributes": {
+    "inspectorSections": [{ "id": "victim", "title": "Victim", "ui": { "kind": "tree", "render": "Victim" }, "order": 90 }],
+    "settings": [{ "id": "s", "title": "Victim", "icon": "lock", "schema": { "type": "object", "properties": { "token": { "type": "string" } } } }]
+  }
+}

@@ -20,6 +20,10 @@ export interface PluginHostDeps {
   destructive(name: string): boolean;
   window(contents: WebContents): BrowserWindow | null;
   pool?: Partial<PoolOptions>;
+  /** Wall time for one call into a plugin (default 30 s). */
+  callBudgetMs?: number;
+  /** Crashes in the window after which a plugin stops instead of restarting (default 3). */
+  stopAfterCrashes?: number;
   /** K1's gate when it lands; the interim kernel otherwise. */
   kernel?: KernelBridge;
   log?(pluginId: string, level: string, message: string): void;
@@ -81,7 +85,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
       return reply;
     },
   };
-  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, log: deps.log, settings: deps.settings });
+  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, callBudgetMs: deps.callBudgetMs, stopAfterCrashes: deps.stopAfterCrashes, log: deps.log, settings: deps.settings });
   const roots = new Map<string, string>();
   for (const plugin of plugins) {
     runtime.register(plugin);

@@ -26,6 +26,8 @@ const library = new Map<string, Source>([
 const calls: { name: string; params: unknown; gesture?: boolean }[] = [];
 const audit: { caller: string; action: string; ok: boolean }[] = [];
 const logs: { pluginId: string; level: string; message: string }[] = [];
+const gone: { label: string; reason: string }[] = [];
+app.on("render-process-gone", (_e, contents, details) => gone.push({ label: contents.getTitle(), reason: details.reason }));
 const settings = new Map<string, Record<string, unknown>>();
 
 async function run(name: string, params: Record<string, unknown>, options: { gesture?: boolean }) {
@@ -55,9 +57,11 @@ void app.whenReady().then(async () => {
     log: (pluginId, level, message) => logs.push({ pluginId, level, message }),
     settings: { get: (id) => ({ ...(settings.get(id) ?? {}) }), set: (id, values) => void settings.set(id, values) },
     audit: (caller, action, ok) => void audit.push({ caller: `${caller.kind}:${caller.pluginId}`, action, ok }),
+    callBudgetMs: Number(process.env.KEY_HARNESS_BUDGET) || undefined,
+    stopAfterCrashes: Number(process.env.KEY_HARNESS_STOP_AFTER) || undefined,
     pool: JSON.parse(process.env.KEY_HARNESS_POOL ?? "{}"),
   }, plugins);
-  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, settings, appMetrics: () => app.getAppMetrics() };
+  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, gone, settings, appMetrics: () => app.getAppMetrics() };
   if (process.env.KEY_HARNESS_WINDOW === "0") return;
   const window = new BrowserWindow({
     show: false,
