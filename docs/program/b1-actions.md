@@ -166,7 +166,7 @@ tests and explicit reviewer integration checks for those.
   Test: portable read tests for valid/invalid inputs and exact legacy command arguments.
 - [x] 6 Add typed source edits/trash/tags and collection actions preserving defaults.
   Test: portable mutation tests for false/null/omitted values and closed input envelopes.
-- [ ] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
+- [x] 7 Add typed note list/get/save/metadata/delete functions, preserving stored bodies.
   Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
 - [ ] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
