@@ -3001,6 +3001,13 @@ mod tests {
         for key in ["revision", "rows", "groups", "total", "resolvedRefs"] { assert!(window.get(key).is_some(), "missing {key}"); }
         assert_eq!(window["rows"][0]["id"], row.id);
         assert!(window["rows"][0].get("body").is_none());
+        let grouped = call("store_database_window", serde_json::json!({"databaseId":id, "view":{"group":"title"}, "group":"row", "offset":0, "limit":1}));
+        assert_eq!(grouped["total"], 1);
+        assert_eq!(grouped["groups"][0]["key"], "row");
+        assert_eq!(grouped["rows"][0]["id"], row.id);
+        let missing_group = call("store_database_window", serde_json::json!({"databaseId":id, "view":{"group":"title"}, "group":"other", "offset":0, "limit":1}));
+        assert_eq!(missing_group["total"], 0);
+        assert!(missing_group["rows"].as_array().unwrap().is_empty());
         let applied = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":opened["revision"], "ops":[{"type":"setCell","rowId":row.id,"columnId":"title","value":"Updated"}]}));
         assert_eq!(applied["rows"][0]["cells"]["title"], "Updated");
         assert_eq!(applied["deletedRowIds"], serde_json::json!([]));
@@ -3229,7 +3236,13 @@ impl Host {
                         let view: key_store::databases::ViewSpec = arg(args, "view")?;
                         let offset: usize = arg(args, "offset")?;
                         let limit: usize = arg(args, "limit")?;
-                        json_output(self.user_databases.window(store, library, &id, &view, offset, limit)?)
+                        let group: Option<String> = arg(args, "group")?;
+                        let window = if let Some(group) = group {
+                            self.user_databases.group_window(store, library, &id, &view, &group, offset, limit)?
+                        } else {
+                            self.user_databases.window(store, library, &id, &view, offset, limit)?
+                        };
+                        json_output(window)
                     }
                     "store_database_apply" => {
                         let id: String = arg(args, "databaseId")?;

@@ -194,7 +194,7 @@ impl ColumnType for Checkbox {
 }
 // ISO calendar date or date-time; offset-bearing times compare in UTC. Date-only and
 // local date-times use the same civil timeline (no implicit machine time zone).
-fn date_number(s: &str) -> Option<f64> {
+pub(super) fn date_number(s: &str) -> Option<f64> {
     let b = s.as_bytes();
     if b.len() < 10 || b[4] != b'-' || b[7] != b'-' {
         return None;

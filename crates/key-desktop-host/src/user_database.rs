@@ -184,6 +184,39 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
+    /// Window within one group while keeping offsets in the group's coordinate space.
+    pub fn group_window(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        view: &ViewSpec,
+        group: &str,
+        offset: usize,
+        limit: usize,
+    ) -> Result<ViewWindow, String> {
+        loop {
+            let generation = crate::events::generation();
+            let mut metadata = self.window(store, library, id, view, 0, 0)?;
+            if crate::events::generation() != generation { continue; }
+            let Some(selected) = metadata.groups.iter().find(|candidate| candidate.key == group) else {
+                metadata.total = 0;
+                return Ok(metadata);
+            };
+            let count = selected.count;
+            let start = selected.offset.saturating_add(offset.min(count));
+            let length = limit.min(count.saturating_sub(offset));
+            if length == 0 {
+                metadata.total = count;
+                return Ok(metadata);
+            }
+            let mut page = self.window(store, library, id, view, start, length)?;
+            if page.revision != metadata.revision || page.groups != metadata.groups
+                || crate::events::generation() != generation { continue; }
+            page.total = count;
+            return Ok(page);
+        }
+    }
     pub fn schedule_sweep(
         &self,
         store: Store,
@@ -1600,6 +1633,51 @@ mod tests {
         assert!(store.find_with_database_rows(&other, &[], &rows, None).unwrap().titles.is_empty());
         library.delete_table_record(&table.id).unwrap();
         assert!(find_rows(&store, &library, "spar", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn group_windows_use_group_local_offsets_and_resolve_group_refs() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Board").unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Target"})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "status".into(), name: "Status".into(), kind: "select".into(), config: json!({"options":[{"id":"red","name":"Red"},{"id":"blue","name":"Blue"}]}) });
+        schema.columns.push(Column { id: "refs".into(), name: "Refs".into(), kind: "relation".into(), config: json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"one","rank":"A","cells":{"status":"red", "refs":[{"kind":"source","id":source.id}]}},
+            {"type":"addRow","rowId":"two","rank":"B","cells":{"status":"blue"}},
+            {"type":"addRow","rowId":"three","rank":"C","cells":{"status":"red"}},
+            {"type":"addRow","rowId":"four","rank":"D","cells":{"status":"red"}},
+            {"type":"addRow","rowId":"empty","rank":"E"}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let view = ViewSpec { group: Some("status".into()), ..Default::default() };
+        let window = lifecycle.group_window(&store, &library, &table.id, &view, "red", 1, 8).unwrap();
+        assert_eq!(window.total, 3);
+        assert_eq!(window.rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["three", "four"]);
+        assert_eq!(window.groups.iter().map(|group| group.key.as_str()).collect::<Vec<_>>(), ["red", "blue", ""]);
+        let blue = lifecycle.group_window(&store, &library, &table.id, &view, "blue", 0, 1).unwrap();
+        assert_eq!(blue.total, 1);
+        assert_eq!(blue.rows[0].id, "two");
+        let empty = lifecycle.group_window(&store, &library, &table.id, &view, "", 0, 2).unwrap();
+        assert_eq!(empty.total, 1);
+        assert_eq!(empty.rows[0].id, "empty");
+        let beyond = lifecycle.group_window(&store, &library, &table.id, &view, "red", usize::MAX, 5).unwrap();
+        assert_eq!(beyond.total, 3);
+        assert!(beyond.rows.is_empty());
+        let missing = lifecycle.group_window(&store, &library, &table.id, &view, "unknown", 0, 1).unwrap();
+        assert_eq!(missing.total, 0);
+        assert!(missing.rows.is_empty());
+        let refs_view = ViewSpec { group: Some("refs".into()), ..Default::default() };
+        let grouped = lifecycle.group_window(&store, &library, &table.id, &refs_view, &format!("source:{}", source.id), 0, 0).unwrap();
+        assert_eq!(grouped.total, 1);
+        assert!(grouped.resolved_refs.iter().any(|end| end.kind == "source" && end.id == source.id && end.exists));
     }
 
     #[test]

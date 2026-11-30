@@ -315,9 +315,12 @@ pub struct ViewSpec {
     pub nested: bool,
     #[serde(default)]
     pub collapsed_rows: Vec<String>,
+    #[serde(default)]
+    pub utc_offset_minutes: Option<i32>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ViewGroup {
+    pub key: String,
     pub value: Json,
     pub count: usize,
     pub offset: usize,
@@ -339,6 +342,70 @@ struct ViewIndex {
     groups: Vec<ViewGroup>,
     resolved_dependent: bool,
     formula_dependent: bool,
+}
+
+// Invert the civil-day numbering used by the date column's parser.
+fn civil_date(day: i64) -> String {
+    let era = day.div_euclid(146_097);
+    let doe = day - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let date = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    if month <= 2 { year += 1; }
+    format!("{year:04}-{month:02}-{date:02}")
+}
+
+fn date_group_day(value: &Json, offset: i32) -> Option<i64> {
+    let date = value.as_str().or_else(|| value.get("start").and_then(Json::as_str))?;
+    let number = super::column_types::date_number(date)?;
+    let seconds = if date.len() == 10 { number } else { number + (offset as f64) * 60.0 };
+    Some((seconds / 86_400.0).floor() as i64)
+}
+
+fn group_sort(column: &Column, ty: &dyn ColumnType, value: &Json, date_type: bool, offset: i32) -> SortKey {
+    if column.kind == "relation" {
+        return value.as_array().and_then(|items| items.first())
+            .and_then(|item| serde_json::from_value::<ItemRef>(item.clone()).ok())
+            .map(|item| SortKey::Text(format!("{}:{}{}", item.kind, item.id,
+                item.anchor.as_deref().map(|anchor| format!("#{anchor}")).unwrap_or_default())))
+            .unwrap_or(SortKey::Null);
+    }
+    if date_type {
+        return date_group_day(value, offset).map(|day| SortKey::Number(day as f64)).unwrap_or(SortKey::Null);
+    }
+    ty.sort_key(value, &column.config)
+}
+
+pub(super) fn group_projection(column: &Column, ty: &dyn ColumnType, value: &Json, date_type: bool, offset: i32) -> (SortKey, Json, String) {
+    if column.kind == "relation" {
+        let item = value.as_array().and_then(|items| items.first());
+        if let Some(item) = item.and_then(|item| serde_json::from_value::<ItemRef>(item.clone()).ok()) {
+            let key = format!("{}:{}{}", item.kind, item.id, item.anchor.as_deref().map(|anchor| format!("#{anchor}")).unwrap_or_default());
+            return (SortKey::Text(key.clone()), serde_json::to_value(item).unwrap(), key);
+        }
+        return (SortKey::Null, Json::Null, String::new());
+    }
+    if date_type {
+        if let Some(day) = date_group_day(value, offset) {
+            let key = civil_date(day);
+            return (SortKey::Number(day as f64), Json::String(key.clone()), key);
+        }
+        return (SortKey::Null, Json::Null, String::new());
+    }
+    let sort = ty.sort_key(value, &column.config);
+    let group = ty.group(value, &column.config);
+    let key = match &sort {
+        SortKey::Null => String::new(),
+        SortKey::Bool(b) => b.to_string(),
+        SortKey::Number(n) => if *n == 0.0 { "0".into() } else { n.to_string() },
+        SortKey::Text(s) => s.clone(),
+        SortKey::List(items) if items.len() == 1 => items[0].1.clone(),
+        SortKey::List(items) => serde_json::to_string(&items.iter().map(|(_, id)| id).collect::<Vec<_>>()).unwrap(),
+    };
+    (sort, group, key)
 }
 /// In-memory rows and cached view indexes. The cache is cleared whenever rows change.
 pub struct TableSnapshot {
@@ -1017,7 +1084,7 @@ impl TableSnapshot {
                         + index
                             .groups
                             .iter()
-                            .map(|group| json_heap_size(&group.value))
+                            .map(|group| group.key.capacity() + json_heap_size(&group.value))
                             .sum::<usize>()
                 })
                 .sum::<usize>()
@@ -1242,6 +1309,8 @@ impl TableSnapshot {
             }
         }
         let types = RowFormulaPlan::result_types(&self.database.schema);
+        let offset = spec.utc_offset_minutes.unwrap_or(0);
+        if !(-1439..=1439).contains(&offset) { return Err("Invalid UTC offset".into()); }
         let filter = spec
             .filter
             .as_ref()
@@ -1305,12 +1374,9 @@ impl TableSnapshot {
             .enumerate()
             .filter(|(i, _)| spec.nested || matches[*i])
             .map(|(i, row)| {
-                let group_key = group.map(|(i, c, t)| {
-                    t.sort_key(
-                        &projected_value(row, i, c, self.formulas.as_ref()),
-                        &c.config,
-                    )
-                });
+                let group_key = group.map(|(i, c, t)| group_sort(c, t,
+                    &projected_value(row, i, c, self.formulas.as_ref()),
+                    c.kind == "date" || types.get(&c.id) == Some(&"date"), offset));
                 let keys = sorts
                     .iter()
                     .map(|(i, c, t, _)| {
@@ -1378,7 +1444,8 @@ impl TableSnapshot {
                     let mut end = start + 1;
                     while end < tree.len() && tree[end].depth != 0 { end += 1; }
                     let row = &self.rows[tree[start].position];
-                    let key = ty.sort_key(&projected_value(row, column_index, col, self.formulas.as_ref()), &col.config);
+                    let key = group_sort(col, ty, &projected_value(row, column_index, col, self.formulas.as_ref()),
+                        col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                     sections.push((start, end, key));
                     start = end;
                 }
@@ -1389,8 +1456,10 @@ impl TableSnapshot {
                         groups.last_mut().unwrap().count += end - start;
                     } else {
                         let row = &self.rows[tree[*start].position];
+                        let (_, value, key) = group_projection(col, ty, &projected_value(row, column_index, col, self.formulas.as_ref()),
+                            col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                         groups.push(ViewGroup {
-                            value: ty.group(&projected_value(row, column_index, col, self.formulas.as_ref()), &col.config),
+                            key, value,
                             count: end - start,
                             offset: positions.len(),
                         });
@@ -1416,23 +1485,19 @@ impl TableSnapshot {
         let mut groups: Vec<ViewGroup> = Vec::new();
         if let Some((column_index, col, ty)) = group {
             let mut previous: Option<&SortKey> = None;
-            for (offset, (i, key, _)) in entries.iter().enumerate() {
+            for (position, (i, key, _)) in entries.iter().enumerate() {
                 let key = key.as_ref().unwrap();
                 if previous.is_some_and(|p| p.compare(key) == Ordering::Equal) {
                     groups.last_mut().unwrap().count += 1;
                 } else {
+                    let (_, value, group_key) = group_projection(col, ty,
+                        &projected_value(&self.rows[*i], column_index, col, self.formulas.as_ref()),
+                        col.kind == "date" || types.get(&col.id) == Some(&"date"), offset);
                     groups.push(ViewGroup {
-                        value: ty.group(
-                            &projected_value(
-                                &self.rows[*i],
-                                column_index,
-                                col,
-                                self.formulas.as_ref(),
-                            ),
-                            &col.config,
-                        ),
+                        key: group_key,
+                        value,
                         count: 1,
-                        offset,
+                        offset: position,
                     });
                 }
                 previous = Some(key);
@@ -1840,6 +1905,7 @@ impl ViewWindow {
         self.rows
             .iter()
             .flat_map(|row| super::relations::refs_in_row(row, schema))
+            .chain(self.groups.iter().filter_map(|group| serde_json::from_value::<ItemRef>(group.value.clone()).ok()))
             .collect::<HashSet<_>>()
             .into_iter()
             .collect()

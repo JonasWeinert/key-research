@@ -377,6 +377,17 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.12 has begun: groups have stable keys and `store_database_window` accepts a
+  group key, returning a page and total relative to that group. Relation groups use the
+  first reference, include its anchor in the key and resolve group references even when
+  the requested page is empty. Date groups use local civil-day buckets with the optional
+  `utcOffsetMinutes`; date-only cells remain civil dates. Group paging retries if the
+  revision, generation or group list changes between its metadata and row reads. Focused store, host, nested-view
+  and command-dispatch tests passed. Calendar/timeline date-range filters, relative-date
+  filters and the remaining layout-window tests are still open, so 6.12 is not ticked.
+  The other round-two requirements, including date-range time-zone comparisons, remain
+  open under 6.19c.
+
 - Phase 6.10 is partially implemented: windows expose `$parent` and `$subitems` as
   ordered, read-only row references, resolve those references in the existing batch,
   and rollups can use either relation. `$subitems` also supports the relation type's
@@ -642,13 +653,14 @@ The implemented host commands and JSON shapes are:
   The default schema is created if a marked workspace record has no schema. `schema` is
   `{columns: [{id, name, type, config, resultType?}], titleColumn, views}`; column ids, names and
   types are strings, config and view entries are JSON values.
-- `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}`
+- `store_database_window`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize, group?: string}`
   → `{revision, rows, groups, total, resolvedRefs}`. Each row is
   `{id, parentId, depth, childCount, context, rank, subject, cells, revision, createdAt, updatedAt}` and omits body; `subject`
   is an `ItemRef` or `null`, `cells` is a JSON object, and each group is
-  `{value, count, offset}`. `ViewSpec` is `{filter?: ViewFilter | null,
+  `{key, value, count, offset}`. When `group` is supplied, offset and total are relative
+  to that group. `ViewSpec` is `{filter?: ViewFilter | null,
   sorts?: [{column: string, descending?: boolean}], group?: string | null,
-  search?: string, nested?: boolean, collapsedRows?: string[]}`; `{}` requests manual order. `ViewFilter` is
+  search?: string, nested?: boolean, collapsedRows?: string[], utcOffsetMinutes?: integer}`; `{}` requests manual order. `ViewFilter` is
   `{kind: "all" | "any", filters: ViewFilter[]}`, `{kind: "not", filter: ViewFilter}`,
   or `{kind: "condition", column: string, op: string, value: JSON}`. Refs are distinct
   and not ordered; each resolved ref is `{kind, id, title, exists, anchor?, detail?,

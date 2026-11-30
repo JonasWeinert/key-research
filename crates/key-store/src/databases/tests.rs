@@ -1172,6 +1172,54 @@ mod view_tests {
         }
     }
     #[test]
+    fn groups_use_stable_keys_first_relation_and_local_date_buckets() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let mut schema = schema();
+        schema.columns.extend([
+            Column { id: "status".into(), name: "Status".into(), kind: "select".into(), config: json!({"options":[{"id":"red","name":"Red"},{"id":"blue","name":"Blue"}]}) },
+            Column { id: "date".into(), name: "Date".into(), kind: "date".into(), config: json!({}) },
+            Column { id: "refs".into(), name: "Refs".into(), kind: "relation".into(), config: json!({}) },
+        ]);
+        store.create_database("groups", &schema).unwrap();
+        let fixtures = [
+            ("a", "A", json!({"status":"red", "done":true, "date":"2026-11-30", "refs":[{"kind":"source","id":"a"},{"kind":"source","id":"b"}]})),
+            ("b", "B", json!({"status":"red", "done":false, "date":"2026-11-29T23:30:00Z", "refs":[{"kind":"source","id":"a"},{"kind":"source","id":"c"}]})),
+            ("c", "C", json!({"status":"blue", "date":"2026-11-30T23:30:00Z", "refs":[{"kind":"source","id":"b","anchor":"page:1"}]})),
+            ("d", "D", json!({})),
+        ];
+        for (id, rank, cells) in fixtures {
+            store.save_database_row("groups", Some(id), rank, None, cells.as_object().unwrap(), "").unwrap();
+        }
+        let mut snapshot = store.database_snapshot("groups").unwrap();
+        let groups = |snapshot: &mut TableSnapshot, column: &str, offset| {
+            snapshot.window(&ViewSpec { group: Some(column.into()), utc_offset_minutes: offset, ..Default::default() }, 0, 0).unwrap().groups
+        };
+        let status = groups(&mut snapshot, "status", None);
+        assert_eq!(status.iter().map(|g| (g.key.as_str(), g.count)).collect::<Vec<_>>(), [("red", 2), ("blue", 1), ("", 1)]);
+        let done = groups(&mut snapshot, "done", None);
+        assert_eq!(done.iter().map(|g| (g.key.as_str(), g.count)).collect::<Vec<_>>(), [("false", 1), ("true", 1), ("", 2)]);
+        let relations = groups(&mut snapshot, "refs", None);
+        assert_eq!(relations.iter().map(|g| (g.key.as_str(), g.count)).collect::<Vec<_>>(), [("source:a", 2), ("source:b#page:1", 1), ("", 1)]);
+        assert_eq!(relations[0].value, json!({"kind":"source","id":"a"}));
+        assert_eq!(relations[2].value, Json::Null);
+        let dates = groups(&mut snapshot, "date", Some(60));
+        assert_eq!(dates.iter().map(|g| (g.key.as_str(), g.count)).collect::<Vec<_>>(), [("2026-11-30", 2), ("2026-12-01", 1), ("", 1)]);
+        let dates = groups(&mut snapshot, "date", Some(0));
+        assert_eq!(dates.iter().map(|g| (g.key.as_str(), g.count)).collect::<Vec<_>>(), [("2026-11-29", 1), ("2026-11-30", 2), ("", 1)]);
+        schema.columns.iter_mut().find(|column| column.id == "status").unwrap().config["options"][0]["name"] = json!("Renamed");
+        store.save_database_schema("groups", &schema).unwrap();
+        let mut snapshot = store.database_snapshot("groups").unwrap();
+        let status = groups(&mut snapshot, "status", None);
+        assert_eq!(status[0].key, "red");
+        assert_eq!(status[0].value["name"], "Renamed");
+        let date = schema.columns.iter().find(|column| column.id == "date").unwrap();
+        let ty = column_type("date").unwrap();
+        assert_eq!(super::super::views::group_projection(date, ty, &json!("2026-01-01T00:30:00Z"), true, -60).2, "2025-12-31");
+        assert_eq!(super::super::views::group_projection(date, ty, &json!("2026-01-01"), true, -60).2, "2026-01-01");
+    }
+
+    #[test]
     fn parent_filter_uses_row_identity_and_validates_operators() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
@@ -1270,6 +1318,7 @@ mod view_tests {
         assert_eq!(
             page.groups,
             vec![ViewGroup {
+                key: "true".into(),
                 value: json!(true),
                 count: 2,
                 offset: 0
