@@ -14,3 +14,12 @@ export interface ActionSpec {
 export interface ActionCatalogue { version: 1; actions: ActionSpec[] }
 export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed";
 export interface ActionFailure { action: string; code: ActionErrorCode; message: string }
+/** Internal host/IPC envelope; public action calls unwrap successes to the existing JSON. */
+export type ActionReply<T = unknown> = { ok: true; result: T } | { ok: false; error: ActionFailure };
+export class ActionRunError extends Error {
+  constructor(readonly failure: ActionFailure) { super(`${failure.action}: ${failure.message}`); this.name = "ActionRunError"; }
+}
+export function unwrapActionReply<T>(reply: ActionReply<T>): T {
+  if (!reply.ok) throw new ActionRunError(reply.error);
+  return reply.result;
+}

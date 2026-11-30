@@ -44,6 +44,8 @@ import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
+import { ActionCatalogueService } from "./actions";
+import { registerActionIpc } from "./actions-ipc";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
 import { coldViewers, databaseResidencies, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
@@ -308,6 +310,7 @@ function residentViewers() {
 let officeHost: OfficeHost;
 /** The office actions (main/office-actions.ts): the host's and Key's, for the UI and the menus. */
 let officeActions: OfficeActions;
+let actionCatalogue: ActionCatalogueService;
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -3596,6 +3599,10 @@ else
         office: (command, args) => officeHost.invoke(command, args),
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
+      actionCatalogue = new ActionCatalogueService({
+        desktop: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
+        office: officeActions,
+      });
       documents = new DocumentFiles({
         host: officeHost,
         documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
@@ -3899,6 +3906,12 @@ else
         if (!w) throw Error("Only the workspace shell can perform this operation");
         return w;
       };
+      registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId) => {
+        const record = bound(sender);
+        if (!record && !shellBySender(sender)) throw Error("Unknown view");
+        if (record && workspaceId && workspaceId !== record.workspaceId) throw Error("Action workspace differs from the owning view");
+        if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
+      });
       ipcMain.handle(
         "key:invoke",
         async (event, command, args, workspaceId, options) => {

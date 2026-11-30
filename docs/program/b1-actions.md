@@ -102,6 +102,9 @@ UI actions require explicit IDs/anchors. Main correlates requests/results, bound
 calls and rejects closed/stale targets. `ui.context` separately reports windows, tabs,
 focus and selection. Commands keep context/enabled/focus checks and resolve explicit
 parameters before catalogue calls. Do not relabel hidden-state closures as typed actions.
+The `library.*` namespace is reserved for desktop actions, so library edits do not need
+to start Office engines for discovery. Full discovery requires a named workspace host;
+engine-only Office actions can run without inventing a workspace parameter.
 
 Migration order: inventory/visual guard, portable contract, small library reads/edits,
 collections/notes, host integration, Office/main federation, window routing/context,
@@ -171,7 +174,7 @@ tests and explicit reviewer integration checks for those.
 - [x] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
   portable catalogue tests and host compile.
-- [ ] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
+- [x] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
   Test: `src/main/actions.test.ts`, Office regression suite and full workspace typecheck.
 - [ ] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
   Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies

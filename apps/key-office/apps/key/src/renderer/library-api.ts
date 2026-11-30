@@ -1,6 +1,7 @@
 // Types and helpers for the workspace library (`store_*` host commands).
 import type { CitableSource, Creator } from "./citation";
 import type { IconName } from "./icons";
+import type { ActionCatalogue } from "../shared/actions";
 
 export type Invoke = <T = unknown>(command: string, args?: Record<string, unknown>, workspaceId?: string) => Promise<T>;
 
@@ -459,6 +460,9 @@ export interface Bridge {
   officeActions(kind?: string): Promise<{ name: string; title: string; description: string; kinds: string[]; mutates: boolean; params: unknown; result: unknown }[]>;
   /** Runs an office action by name (`document.info`, `citations.cite`…). */
   officeAction<T = unknown>(name: string, params?: Record<string, unknown>): Promise<T>;
+  /** Versioned catalogue and explicit-parameter action calls (B1). */
+  actions(workspaceId: string): Promise<ActionCatalogue>;
+  action<T = unknown>(name: string, params: Record<string, unknown>): Promise<T>;
   addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
   importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
   importZotero(options?: ZoteroOptions): Promise<{ workspace: WorkspaceSummary; report: ZoteroReport }>;

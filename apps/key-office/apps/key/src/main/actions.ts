@@ -1,0 +1,79 @@
+/** Catalogue federation and transport plumbing. Data schemas/logic remain in Rust. */
+import { ActionRunError, unwrapActionReply, type ActionCatalogue, type ActionReply, type ActionSpec } from "../shared/actions";
+import type { OfficeActions } from "./office-actions";
+
+export interface ActionHosts {
+  desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string): Promise<T>;
+  office: Pick<OfficeActions, "list" | "run">;
+}
+const fail = (action: string, code: "invalid_params" | "unknown_action" | "execution_failed", message: string): never => { throw new ActionRunError({ action, code, message }); };
+export function actionWorkspace(action: string, value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value === "all") return fail(action, "invalid_params", "workspaceId must name one workspace");
+  return value;
+}
+export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[]): ActionCatalogue {
+  if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
+  if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
+  const actions = [...desktop.actions, ...office], names = new Set<string>();
+  for (const spec of actions) {
+    if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);
+    names.add(spec.name);
+  }
+  return structuredClone({ version: 1, actions });
+}
+
+export class ActionCatalogueService {
+  private desktopCatalogue?: Promise<ActionCatalogue>;
+  constructor(private readonly hosts: ActionHosts) {}
+  private desktop(workspaceId: string): Promise<ActionCatalogue> {
+    const pending = this.desktopCatalogue ??= this.hosts.desktop<ActionCatalogue>("actions_list", {}, workspaceId);
+    return pending.catch(error => { if (this.desktopCatalogue === pending) this.desktopCatalogue = undefined; throw error; });
+  }
+  private async office(): Promise<ActionSpec[]> {
+    return (await this.hosts.office.list()).map(spec => {
+      if (spec.name.startsWith("library.")) throw Error(`Office action uses the reserved library namespace: ${spec.name}`);
+      return { ...spec, target: "office" as const, contexts: ["document"] };
+    });
+  }
+  /** Discovery needs an explicitly chosen workspace host, not the focused window. */
+  async list(workspaceId: string): Promise<ActionCatalogue> {
+    actionWorkspace("actions.list", workspaceId);
+    const [desktop, office] = await Promise.all([this.desktop(workspaceId), this.office()]);
+    return mergeCatalogues(desktop, office);
+  }
+  async run<T = unknown>(name: string, params: Record<string, unknown>): Promise<T> {
+    try {
+      if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
+      if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
+      // Library edits must not start or depend on the Office engines for discovery.
+      if (name.startsWith("library.")) return await this.runDesktop<T>(name, params);
+      // Office keeps its original schemas/implementation and works without inventing a
+      // workspace parameter for engine-only actions (document.new, document.info, …).
+      const office = await this.office();
+      const officeSpec = office.find(spec => spec.name === name);
+      if (officeSpec) {
+        if ((officeSpec.params.required as string[] | undefined)?.includes("workspaceId")) actionWorkspace(name, params.workspaceId);
+        return await this.hosts.office.run(name, params) as T;
+      }
+      if (!name.startsWith("library.") && params.workspaceId === undefined) return fail(name, "unknown_action", "No such action");
+      return await this.runDesktop<T>(name, params);
+    } catch (error) {
+      if (error instanceof ActionRunError) throw error;
+      return fail(name, "execution_failed", error instanceof Error ? error.message : String(error));
+    }
+  }
+  private async runDesktop<T>(name: string, params: Record<string, unknown>): Promise<T> {
+    const workspaceId = actionWorkspace(name, params.workspaceId);
+    const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
+    if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
+    const reply = await this.hosts.desktop<ActionReply<T>>("actions_run", { action: name, params }, workspaceId);
+    return unwrapActionReply(reply);
+  }
+  /** Preserve structured failures across Electron's error serialization boundary. */
+  async reply(name: string, params: Record<string, unknown>): Promise<ActionReply> {
+    try { return { ok: true, result: await this.run(name, params) }; }
+    catch (error) {
+      return { ok: false, error: error instanceof ActionRunError ? error.failure : { action: name, code: "execution_failed", message: String(error) } };
+    }
+  }
+}
