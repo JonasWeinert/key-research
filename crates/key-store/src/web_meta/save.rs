@@ -37,6 +37,12 @@ impl Draft {
                 "publisher",
                 "abstract",
                 "language",
+                "edition",
+                "series",
+                "place",
+                "institution",
+                "genre",
+                "url",
             ]
             .contains(&key.as_str())
                 || value.as_str().is_none_or(|s| {
@@ -47,6 +53,9 @@ impl Draft {
             }
             if key == "title" && value.as_str().is_none_or(|s| s.trim().is_empty()) {
                 return Err("Give this source a title".into());
+            }
+            if key == "url" && value.as_str().is_some_and(|s| !s.is_empty() && !(s.starts_with("https://") || s.starts_with("http://"))) {
+                return Err("A source's address must start with http:// or https://".into());
             }
         }
         if self
@@ -296,7 +305,7 @@ mod tests {
             serde_json::from_value(json!({"title":"Registry","doi":"10.1234/work","year":2024}))
                 .unwrap();
         let draft = Draft {
-            patch: json!({"title":"My title"}).as_object().unwrap().clone(),
+            patch: json!({"title":"My title","edition":"2nd","place":"Berlin","institution":"ETH Zürich","genre":"PhD thesis","url":"https://e.org/work"}).as_object().unwrap().clone(),
             authors: Some(vec!["Jane Doe".into()]),
             tags: vec!["AI".into()],
             note: "Evidence to revisit".into(),
@@ -305,6 +314,11 @@ mod tests {
         };
         let saved = apply(&store, &source.id, &candidate, &draft, "https://e.org/work").unwrap();
         assert_eq!(saved.title, "My title");
+        let stored = store.source(&source.id).unwrap().unwrap();
+        let fields = serde_json::to_value(&stored).unwrap();
+        for (key, value) in [("edition", "2nd"), ("place", "Berlin"), ("institution", "ETH Zürich"), ("genre", "PhD thesis")] {
+            assert_eq!(fields[key], value, "{key}");
+        }
         assert_eq!(
             store.notes(&source.id).unwrap()[0].body,
             "Evidence to revisit"
@@ -332,6 +346,8 @@ mod tests {
                 .clone(),
             ..Default::default()
         };
+        assert!(draft.validate(&store).is_err());
+        let draft = Draft { patch: json!({"url":"javascript:alert(1)"}).as_object().unwrap().clone(), ..Default::default() };
         assert!(draft.validate(&store).is_err());
         assert_eq!(store.summary().unwrap().0, 0);
     }

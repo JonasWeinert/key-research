@@ -71,6 +71,7 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) {
             .unwrap()
             .insert("platform".into(), json!(platform));
     }
+    let mut image = None;
     for id in dom.descendants(ROOT) {
         if dom.tag(id) != "meta" {
             continue;
@@ -81,6 +82,9 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) {
             .unwrap_or("")
             .to_ascii_lowercase();
         let value = clean(dom.attr(id, "content").unwrap_or(""));
+        if matches!(name.as_str(), "og:image" | "og:image:secure_url" | "twitter:image") && image.is_none() {
+            image = super::discovery::resolve(page, &value).filter(|u| u.starts_with("https://"));
+        }
         if name == "og:type" {
             if value.to_ascii_lowercase().starts_with("video") {
                 if b.fields.get("itemType").is_none_or(|(rank, _)| *rank >= 65) {
@@ -124,5 +128,17 @@ pub(super) fn extract(dom: &Dom, page: &Url, b: &mut Builder) {
                 b.put("date", value, 70);
             }
         }
+    }
+    // A video's or image's own picture, for the Save card; an article's social card is not.
+    let media = matches!(b.kind.as_deref(), Some("video" | "image"))
+        || b.fields.get("itemType").and_then(|(_, v)| v.as_str()).is_some_and(|t| ["videoRecording", "artwork", "podcast"].contains(&t));
+    if let (true, Some(image)) = (media, image) {
+        b.properties
+            .entry("mediaMetadata")
+            .or_insert_with(|| json!({}))
+            .as_object_mut()
+            .unwrap()
+            .entry("thumbnailUrl")
+            .or_insert(json!(image));
     }
 }

@@ -94,3 +94,33 @@ test('saved and partially saved states offer Open in Key and Cite and explain a 
     [...f.form.querySelectorAll('button')].find(b => b.textContent === 'Cite').click(); assert.deepEqual(f.calls, ['cite']);
   } finally { f.close(); }
 });
+test('each item type shows its own fields, and Add field reaches the rest', () => {
+  const state = base();
+  state.preview.candidate = { itemType: 'videoRecording', title: 'AlphaFold: the making of a breakthrough', authors: ['Google DeepMind'], containerTitle: 'YouTube', date: '2020-11-30', url: 'https://www.youtube.com/watch?v=x', properties: { publishedAt: '2020-11-30T16:00:12-08:00', mediaMetadata: { duration: 'PT7M54S', thumbnailUrl: 'https://i.ytimg.com/vi/x/hq.jpg' } } };
+  state.preview.hints = [];
+  const f = fixture(state);
+  try {
+    const labels = () => [...f.form.querySelectorAll('.item-card .field-list > .field-row:not(.add-field) > .field-label')].map(l => l.textContent);
+    assert.deepEqual(labels(), ['Platform', 'Date', 'Duration', 'URL']);
+    assert.equal(f.form.querySelector('.field-row.readonly .field-value').textContent, '7:54'); assert.equal(f.form.querySelector('.field-hint').textContent, '16:00 UTC-08:00');
+    assert.equal(f.form.querySelector('.thumbnail img').getAttribute('src'), 'https://i.ytimg.com/vi/x/hq.jpg'); assert.equal(f.form.querySelector('.thumbnail-duration').textContent, '7:54');
+    assert.equal(f.form.elements.volume, undefined); assert.equal(f.form.querySelector('input[aria-label="Creators"]').placeholder, 'Add creator');
+    const add = f.form.querySelector('select[aria-label="Add a field"]'); add.value = 'language'; add.dispatchEvent(new f.dom.window.Event('change'));
+    assert.ok(labels().includes('Language')); assert.equal([...add.options].some(o => o.value === 'language'), false);
+    f.form.elements.language.value = 'en'; f.form.elements.language.dispatchEvent(new f.dom.window.Event('input')); assert.equal(f.changes.at(-1).draft.patch.language, 'en');
+    const type = f.form.querySelector('select[aria-label="Item type"]'); type.value = 'thesis'; type.dispatchEvent(new f.dom.window.Event('change'));
+    assert.deepEqual(labels().slice(0, 4), ['Institution', 'Degree', 'Date', 'Place']);
+  } finally { f.close(); }
+});
+test('a long byline shows six names and a chip that opens the rest', () => {
+  const state = base(); state.preview.candidate.authors = Array.from({ length: 34 }, (_, i) => `Author ${i + 1}`);
+  const f = fixture(state);
+  try {
+    assert.equal(f.form.querySelectorAll('.authors .token').length, 6); const more = f.form.querySelector('.token-more'); assert.equal(more.textContent, '+28 more');
+    more.click(); assert.equal(f.form.querySelectorAll('.authors .token').length, 34); assert.equal(f.form.querySelector('.token-more'), null);
+  } finally { f.close(); }
+});
+test('durations and publication times read naturally', () => {
+  assert.equal(K.duration('PT1120S'), '18:40'); assert.equal(K.duration('PT00H01M02S'), '1:02'); assert.equal(K.duration('PT1H2M3S'), '1:02:03'); assert.equal(K.duration(95), '1:35'); assert.equal(K.duration('soon'), '');
+  assert.equal(K.publishedTime('2026-11-30T06:00:31.000Z'), '06:00 UTC'); assert.equal(K.publishedTime('2026-11-30'), '');
+});

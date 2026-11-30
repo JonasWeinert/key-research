@@ -2,6 +2,38 @@
 (function (root) {
   const K = root.KeyBrowser ??= {};
   const typeLabel = type => (K.itemTypes?.find(t => t[0] === (K.typeAliases?.[type] ?? type)) ?? [])[1];
+  /** The fields each item type shows on the Save card, in order ('vip' = volume, issue, pages). */
+  K.saveLayout = type => ({
+    journalArticle: [['containerTitle', 'Journal'], ['date', 'Date'], 'vip', ['doi', 'DOI'], ['publisher', 'Publisher']],
+    preprint: [['containerTitle', 'Repository'], ['date', 'Date'], ['arxivId', 'arXiv'], ['doi', 'DOI']],
+    conferencePaper: [['containerTitle', 'Proceedings'], ['date', 'Date'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['place', 'Place'], ['doi', 'DOI']],
+    book: [['publisher', 'Publisher'], ['place', 'Place'], ['date', 'Date'], ['edition', 'Edition'], ['isbn', 'ISBN'], ['series', 'Series']],
+    bookSection: [['containerTitle', 'Book'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['date', 'Date'], ['isbn', 'ISBN']],
+    thesis: [['institution', 'Institution'], ['genre', 'Degree'], ['date', 'Date'], ['place', 'Place']],
+    report: [['institution', 'Institution'], ['issue', 'Number'], ['date', 'Date'], ['place', 'Place'], ['url', 'URL']],
+    dataset: [['containerTitle', 'Repository'], ['date', 'Date'], ['doi', 'DOI'], ['url', 'URL']],
+    computerProgram: [['containerTitle', 'Repository'], ['date', 'Date'], ['url', 'URL']],
+    newspaperArticle: [['containerTitle', 'Publication'], ['date', 'Date'], ['url', 'URL']],
+    blogPost: [['containerTitle', 'Blog'], ['date', 'Date'], ['url', 'URL']],
+    encyclopediaArticle: [['containerTitle', 'Encyclopedia'], ['date', 'Date'], ['publisher', 'Publisher'], ['url', 'URL']],
+    videoRecording: [['containerTitle', 'Platform'], ['date', 'Date'], 'duration', ['url', 'URL']],
+    podcast: [['containerTitle', 'Show'], ['date', 'Date'], 'duration', ['url', 'URL']],
+    artwork: [['containerTitle', 'Website'], ['date', 'Date'], ['url', 'URL']],
+    webpage: [['containerTitle', 'Website'], ['date', 'Date'], ['url', 'URL']],
+  })[K.typeAliases?.[type] ?? type] ?? [['containerTitle', 'Container'], ['date', 'Date'], 'vip', ['publisher', 'Publisher'], ['doi', 'DOI'], ['url', 'URL']];
+  /** Every editable Save field and its label, for "Add field". */
+  K.extraFields = [['containerTitle', 'Container'], ['date', 'Date'], ['volume', 'Volume'], ['issue', 'Issue'], ['pages', 'Pages'], ['publisher', 'Publisher'], ['place', 'Place'], ['edition', 'Edition'], ['series', 'Series'], ['institution', 'Institution'], ['genre', 'Genre'], ['doi', 'DOI'], ['isbn', 'ISBN'], ['issn', 'ISSN'], ['pmid', 'PubMed ID'], ['pmcid', 'PMC ID'], ['arxivId', 'arXiv ID'], ['language', 'Language'], ['url', 'URL']];
+  /** ISO 8601 duration ("PT1H2M3S", "PT1120S") or seconds as "1:02:03" / "18:40". */
+  K.duration = raw => {
+    let seconds;
+    if (typeof raw === 'number') seconds = raw;
+    else { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(String(raw ?? '')); if (!m || !m[0].includes('T') && !m[1]) return ''; seconds = (+(m[1] ?? 0)) * 86400 + (+(m[2] ?? 0)) * 3600 + (+(m[3] ?? 0)) * 60 + Math.round(+(m[4] ?? 0)); }
+    if (!Number.isFinite(seconds) || seconds <= 0) return '';
+    const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = seconds % 60, two = n => String(n).padStart(2, '0');
+    return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+  };
+  /** "2026-11-30T06:00:31Z" → "06:00 UTC"; nothing for a date without a time. */
+  K.publishedTime = raw => { const m = /T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/.exec(String(raw ?? '')); return m ? `${m[1]}${m[2] === 'Z' ? ' UTC' : m[2] ? ` UTC${m[2]}` : ''}` : ''; };
   K.createSaveView = function ({ doc, state, send, changed, reload, cite }) {
     const ui = K.panelKit(doc), { el, button, link, chipSelect, disclosure, tokenField, autosize, icon } = ui;
     const sourceHref = id => `key://source/${encodeURIComponent(id)}?w=${encodeURIComponent(state.workspace.id)}`;
@@ -50,47 +82,72 @@
     const types = K.itemTypes.map(([v, label]) => [v, label]);
     if (!types.some(t => t[0] === chosenType)) types.push([chosenType, typeLabel(chosenType) ?? chosenType]);
     const type = chipSelect({ label: 'Item type', icon: K.typeIcon(chosenType), options: types, value: chosenType, className: 'type-chip', onChange: v => {
-      draft.patch.itemType = v; type.querySelector('svg').replaceWith(icon(K.typeIcon(v))); persist();
+      draft.patch.itemType = v; type.querySelector('svg').replaceWith(icon(K.typeIcon(v))); drawFields(v); persist();
     } });
     head.append(type);
     const pdfUrl = preview.hints?.find(h => h.mediaType === 'application/pdf')?.url;
     if (!pdfUrl) draft.savePdf = false;
     if (pdfUrl) { const badge = el('span', 'badge'); badge.append(icon('pdf', 12), el('span', '', 'PDF')); badge.title = 'A PDF was found for this page'; head.append(badge); }
     card.append(head);
+    const thumbnail = candidate.properties?.mediaMetadata?.thumbnailUrl;
+    if (typeof thumbnail === 'string' && /^https:\/\//.test(thumbnail) && ['videoRecording', 'artwork', 'podcast'].includes(chosenType)) {
+      const frame = el('div', `thumbnail ${chosenType === 'videoRecording' ? 'wide' : ''}`.trim()); const img = el('img'); img.alt = ''; img.decoding = 'async'; img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => frame.remove()); img.src = thumbnail; frame.append(img);
+      if (chosenType === 'videoRecording') { const d = K.duration(candidate.properties?.mediaMetadata?.duration); if (d) frame.append(el('span', 'thumbnail-duration', d)); }
+      card.append(frame);
+    }
 
     const title = el('textarea', 'title-input'); title.name = 'title'; title.rows = 1; title.value = value('title'); title.placeholder = 'Title'; title.required = true; title.maxLength = 2000;
     title.setAttribute('aria-label', 'Title'); title.addEventListener('input', () => setValue('title', title.value)); card.append(autosize(title));
 
-    const authors = tokenField({ values: draft.authors ?? K.creatorNames(candidate), label: 'Authors', placeholder: 'Add author', className: 'authors', onChange: list => { draft.authors = list; persist(); } });
-    authors.setAttribute('role', 'group'); authors.setAttribute('aria-label', 'Authors'); card.append(authors);
+    const authorWord = ({ videoRecording: ['Creators', 'Add creator'], podcast: ['Hosts', 'Add host'], computerProgram: ['Authors', 'Add author or owner'] })[chosenType] ?? ['Authors', 'Add author'];
+    const authors = tokenField({ values: draft.authors ?? K.creatorNames(candidate), label: authorWord[0], placeholder: authorWord[1], className: 'authors', collapseAfter: 6, onChange: list => { draft.authors = list; persist(); } });
+    authors.setAttribute('role', 'group'); authors.setAttribute('aria-label', authorWord[0]); card.append(authors);
 
-    const rows = el('div', 'field-list');
-    const row = (label, key, { placeholder = '', parent = rows, wide = false, inputMode } = {}) => {
-      const r = el('label', `field-row${wide ? ' wide' : ''}`); r.append(el('span', 'field-label', label));
-      const input = el('input'); input.name = key; input.value = value(key); input.placeholder = placeholder; input.maxLength = 2000; if (inputMode) input.inputMode = inputMode;
-      input.addEventListener('input', () => setValue(key, input.value)); r.append(input); parent.append(r); return input;
-    };
-    const containerLabel = ({ newspaperArticle: 'Publication', blogPost: 'Blog', webpage: 'Website', videoRecording: 'Platform', podcast: 'Show', computerProgram: 'Platform', bookSection: 'Book', book: 'Series', encyclopediaArticle: 'Encyclopedia', preprint: 'Repository', conferencePaper: 'Proceedings', thesis: 'University', report: 'Institution', dataset: 'Repository', artwork: 'Website' })[chosenType] ?? 'Journal';
-    row(containerLabel, 'containerTitle', { placeholder: 'Add' });
-    row('Date', 'date', { placeholder: 'YYYY-MM-DD' });
-    const triple = el('div', 'field-row triple');
-    for (const [label, key] of [['Volume', 'volume'], ['Issue', 'issue'], ['Pages', 'pages']]) {
-      const cell = el('label', 'mini-field'); cell.append(el('span', 'field-label', label));
-      const input = el('input'); input.name = key; input.value = value(key); input.maxLength = 200; input.placeholder = '—';
-      input.addEventListener('input', () => setValue(key, input.value)); cell.append(input); triple.append(cell);
+    // Each item type shows its own fields (CSL's set for that type, within Key's source fields);
+    // anything else the page gave is shown too, and "Add field" reaches the rest.
+    const fieldsBox = el('div', 'field-list'); card.append(fieldsBox);
+    const media = candidate.properties?.mediaMetadata ?? {};
+    function drawFields(type) {
+      fieldsBox.replaceChildren();
+      const layout = K.saveLayout(type), shown = new Set();
+      const row = (label, key) => {
+        shown.add(key);
+        const r = el('label', 'field-row'); r.append(el('span', 'field-label', label));
+        const input = el('input'); input.name = key; input.value = value(key); input.placeholder = key === 'date' ? 'YYYY-MM-DD' : 'Add'; input.maxLength = 2000;
+        if (key === 'url') { input.type = 'url'; input.inputMode = 'url'; }
+        input.addEventListener('input', () => setValue(key, input.value)); r.append(input);
+        if (key === 'date') { const time = K.publishedTime(candidate.properties?.publishedAt); if (time) { const hint = el('span', 'field-hint', time); hint.title = 'Time of publication'; r.append(hint); r.classList.add('with-hint'); } }
+        fieldsBox.append(r); return input;
+      };
+      for (const entry of layout) {
+        if (entry === 'vip') {
+          const triple = el('div', 'field-row triple');
+          for (const [label, key] of [['Volume', 'volume'], ['Issue', 'issue'], ['Pages', 'pages']]) {
+            shown.add(key);
+            const cell = el('label', 'mini-field'); cell.append(el('span', 'field-label', label));
+            const input = el('input'); input.name = key; input.value = value(key); input.maxLength = 200; input.placeholder = '—';
+            input.addEventListener('input', () => setValue(key, input.value)); cell.append(input); triple.append(cell);
+          }
+          fieldsBox.append(triple);
+        } else if (entry === 'duration') {
+          const duration = K.duration(media.duration ?? candidate.durationSeconds);
+          if (duration) { const r = el('div', 'field-row readonly'); r.append(el('span', 'field-label', 'Duration'), el('span', 'field-value', duration)); fieldsBox.append(r); }
+        } else row(entry[1], entry[0]);
+      }
+      for (const [key, label] of K.extraFields) if (!shown.has(key) && value(key) && key !== 'url') row(label, key);
+      const rest = K.extraFields.filter(([key]) => !shown.has(key));
+      if (rest.length) {
+        const add = el('label', 'field-row add-field'); add.append(icon('plus', 12));
+        const pick = el('select'); pick.setAttribute('aria-label', 'Add a field');
+        const first = el('option', '', 'Add field'); first.value = ''; pick.append(first);
+        for (const [key, label] of rest) { const o = el('option', '', label); o.value = key; pick.append(o); }
+        pick.addEventListener('change', () => { const key = pick.value; if (!key) return; add.remove(); const input = row(K.extraFields.find(f => f[0] === key)[1], key); drawAdd(); input.focus(); });
+        add.append(el('span', 'add-label', 'Add field'), pick); fieldsBox.append(add);
+        function drawAdd() { const left = K.extraFields.filter(([key]) => !shown.has(key)); if (!left.length) return; for (const o of [...pick.options].slice(1)) if (shown.has(o.value)) o.remove(); pick.value = ''; fieldsBox.append(add); }
+      }
     }
-    // Volume, issue, pages and DOI belong to scholarly items; web items show them only when found.
-    const scholarly = !['newspaperArticle', 'blogPost', 'webpage', 'videoRecording', 'podcast', 'artwork', 'computerProgram'].includes(chosenType);
-    if (scholarly || ['volume', 'issue', 'pages'].some(k => value(k))) rows.append(triple);
-    row('Publisher', 'publisher', { placeholder: 'Add' });
-    if (scholarly || value('doi')) row('DOI', 'doi', { placeholder: 'Add' });
-    card.append(rows);
-
-    const ids = ['isbn', 'issn', 'pmid', 'pmcid', 'arxivId', 'language'].filter(k => value(k));
-    const more = disclosure('More identifiers', { meta: ids.length ? ids.map(k => ({ isbn: 'ISBN', issn: 'ISSN', pmid: 'PMID', pmcid: 'PMCID', arxivId: 'arXiv', language: 'Language' })[k]).join(', ') : '' });
-    const moreRows = el('div', 'field-list'); more.append(moreRows);
-    for (const [label, key] of [['ISBN', 'isbn'], ['ISSN', 'issn'], ['PubMed', 'pmid'], ['PMC', 'pmcid'], ['arXiv', 'arxivId'], ['Language', 'language']]) row(label, key, { parent: moreRows, placeholder: 'Add' });
-    card.append(more);
+    drawFields(chosenType);
 
     const abstractText = value('abstract');
     const abstract = disclosure(['newspaperArticle', 'blogPost', 'webpage', 'videoRecording', 'podcast'].includes(chosenType) ? 'Description' : 'Abstract', { className: 'abstract' });

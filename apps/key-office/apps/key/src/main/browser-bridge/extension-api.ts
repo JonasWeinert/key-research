@@ -105,7 +105,7 @@ export function draftInput(raw: unknown): SaveDraft {
   const patch: Record<string, string> = {};
   if (v.patch !== undefined && (!v.patch || typeof v.patch !== "object" || Array.isArray(v.patch))) throw Error("Invalid metadata edits");
   for (const [key, value] of Object.entries((v.patch ?? {}) as Record<string, unknown>)) {
-    if (!["itemType","title","containerTitle","date","volume","issue","pages","doi","isbn","issn","pmid","pmcid","arxivId","publisher","abstract","language"].includes(key)) throw Error(`Unknown metadata field: ${key}`);
+    if (!["itemType","title","containerTitle","date","volume","issue","pages","doi","isbn","issn","pmid","pmcid","arxivId","publisher","abstract","language","edition","series","place","institution","genre","url"].includes(key)) throw Error(`Unknown metadata field: ${key}`);
     patch[key] = text(value, key === "abstract" ? 20000 : 2000, key);
   }
   const list = (value: unknown, label: string, max: number) => {

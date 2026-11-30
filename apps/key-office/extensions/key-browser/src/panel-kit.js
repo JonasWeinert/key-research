@@ -74,15 +74,23 @@
       area.addEventListener('input', fit); win.requestAnimationFrame?.(fit); return area;
     }
     /** Chips with an inline entry: Enter or comma adds, Backspace on empty removes the last. */
-    function tokenField({ values, label, placeholder, onChange, max = 200, className = '' }) {
+    function tokenField({ values, label, placeholder, onChange, max = 200, className = '', collapseAfter = Infinity }) {
       const list = [...values], wrap = el('div', `token-field ${className}`.trim()), input = el('input');
       input.placeholder = placeholder; input.setAttribute('aria-label', label); input.maxLength = 500;
+      let expanded = false;
       const draw = () => {
-        for (const chip of [...wrap.querySelectorAll('.token')]) chip.remove();
+        for (const chip of [...wrap.querySelectorAll('.token, .token-more')]) chip.remove();
+        // A long byline shows its first names and a "+N more" chip that opens the rest.
+        const visible = expanded || list.length <= collapseAfter + 1 ? list.length : collapseAfter;
+        if (visible < list.length) {
+          const more = button(`+${list.length - visible} more`, { kind: 'token-more', onClick: () => { expanded = true; draw(); } });
+          more.setAttribute('aria-label', `Show all ${list.length} ${label.toLowerCase()}`); wrap.insertBefore(more, input);
+        }
         list.forEach((value, i) => {
+          if (i >= visible) return;
           const chip = el('span', 'token'); chip.append(el('span', 'token-text', value));
           const remove = button('', { kind: 'token-remove', icon: 'close', title: `Remove ${value}`, onClick: () => { list.splice(i, 1); draw(); onChange([...list]); input.focus(); } });
-          chip.append(remove); wrap.insertBefore(chip, input);
+          chip.append(remove); wrap.insertBefore(chip, wrap.querySelector('.token-more') ?? input);
         });
       };
       const commit = () => { const v = input.value.replace(/,$/, '').trim(); if (v && !list.includes(v) && list.length < max) { list.push(v); draw(); onChange([...list]); } input.value = ''; };

@@ -590,6 +590,15 @@ mod tests {
         assert_eq!(store.source_origins(&id).unwrap().records.len(), 2);
     }
     #[test]
+    fn media_pages_keep_their_picture_and_articles_do_not() {
+        let video = extract("<meta property=og:type content=video.other><meta property=og:title content=Talk><meta property=og:image content='https://i.example/t.jpg'>", "https://v.example/watch").unwrap().candidate;
+        assert_eq!(video.properties["mediaMetadata"]["thumbnailUrl"], "https://i.example/t.jpg");
+        let article = extract("<meta name=citation_title content=Paper><meta property=og:image content='https://i.example/card.png'>", "https://j.example/a").unwrap().candidate;
+        assert!(article.properties.get("mediaMetadata").is_none());
+        let news = extract("<meta property=og:type content=article><meta property=article:published_time content='2026-11-30T06:00:31.000Z'><meta name=citation_title content=Story>", "https://n.example/s").unwrap().candidate;
+        assert_eq!(news.fields["date"], "2026-11-30");
+    }
+    #[test]
     fn discovery() {
         let html = r#"<base href='/journal/'>
           <span class='Z3988' title='ctx_ver=Z39.88-2004&amp;rft.atitle=COinS+Article&amp;rft.jtitle=Journal&amp;rft.aulast=Doe&amp;rft.aufirst=Jane&amp;rft_id=info%3Adoi%2F10.1234%2Fxyz&amp;rft.date=2021-03-01'></span>

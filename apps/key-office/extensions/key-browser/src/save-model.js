@@ -1,7 +1,7 @@
 /* UI-only draft and destination state. Rust validates and applies source edits. */
 (function(root) {
   const K=root.KeyBrowser ??= {};
-  K.draftFields=['itemType','title','containerTitle','date','volume','issue','pages','doi','isbn','issn','pmid','pmcid','arxivId','publisher','abstract','language'];
+  K.draftFields=['itemType','title','containerTitle','date','volume','issue','pages','doi','isbn','issn','pmid','pmcid','arxivId','publisher','abstract','language','edition','series','place','institution','genre','url'];
   K.saveDraft=function(raw={}) {
     const patch={};
     for(const [key,value]of Object.entries(raw?.patch??{})) {

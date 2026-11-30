@@ -74,8 +74,8 @@ try {
             type: document.querySelector('select[aria-label="Item type"]').value,
             authors: [...document.querySelectorAll('.authors .token-text')].map(t => t.textContent),
             doi: document.querySelector('input[name=doi]')?.value ?? '',
-            container: document.querySelector('input[name=containerTitle]').value,
-            date: document.querySelector('input[name=date]').value,
+            container: document.querySelector('input[name=containerTitle]')?.value,
+            date: document.querySelector('input[name=date]')?.value,
             submit: document.querySelector('[type=submit]').textContent,
             bodyFont: getComputedStyle(document.body).fontSize,
           }));
@@ -83,8 +83,8 @@ try {
           const authors = candidate.authors?.length ? candidate.authors : (candidate.creators ?? []).map(c => c.literal || [c.given, c.family].filter(Boolean).join(' ')).filter(Boolean);
           const expect = (field, actual, wanted) => { if (String(actual) !== String(wanted ?? '')) failures.push(`${name}: ${field} shows “${actual}”, Rust gave “${wanted ?? ''}”`); };
           expect('title', shown.title, candidate.title); expect('type', shown.type, TYPES[candidate.itemType] ?? candidate.itemType ?? 'webpage');
-          expect('authors', shown.authors.join('; '), authors.join('; ')); expect('container', shown.container, candidate.containerTitle);
-          expect('date', shown.date, candidate.date); if (candidate.doi) expect('doi', shown.doi, candidate.doi);
+          expect('authors', shown.authors.join('; '), authors.join('; ')); if (shown.container !== undefined) expect('container', shown.container, candidate.containerTitle);
+          if (shown.date !== undefined) expect('date', shown.date, candidate.date); else if (candidate.date) failures.push(`${name}: date not shown`); if (candidate.doi) expect('doi', shown.doi, candidate.doi);
           if (!/Save to Research/.test(shown.submit)) failures.push(`${name}: submit reads “${shown.submit}”`);
         }
         if (shots) await panel.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
