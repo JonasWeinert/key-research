@@ -213,3 +213,13 @@ it("groups relation rows by the first anchored reference and windows within that
   expect(result.rows.map(row => row.id)).toEqual(["row-1"]);
   expect(result.resolvedRefs).toContainEqual(expect.objectContaining(ref));
 });
+
+it("provides a high-fanout visual fixture with matching cell-ref pages", async () => {
+  const invoke = createDatabaseSpecimen(false, true);
+  const result = await invoke<{ rows: { cells: { relation: { refs: unknown[]; more: number } } }[] }>("store_database_window", { view: {}, offset: 0, limit: 1 });
+  expect(result.rows[0].cells.relation.refs).toHaveLength(8);
+  expect(result.rows[0].cells.relation.more).toBe(122);
+  const page = await invoke<{ refs: { id: string }[]; total: number; resolvedRefs: { title: string }[] }>("store_database_cell_refs", { databaseId: "specimen", rowId: "row-0", columnId: "relation", offset: 120, limit: 50 });
+  expect(page.total).toBe(130); expect(page.refs).toHaveLength(10);
+  expect(page.refs[0].id).toBe("reference-121"); expect(page.resolvedRefs[0].title).toBe("Reference 121");
+});

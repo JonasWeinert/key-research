@@ -13,7 +13,7 @@ import "./shell.css";
 import "./mac-shell.css";
 import "./menu.css";
 
-const invoke = createDatabaseSpecimen();
+const invoke = createDatabaseSpecimen(false, new URLSearchParams(location.search).has("paging"));
 const on = () => () => {};
 const record = {
   id: "specimen",

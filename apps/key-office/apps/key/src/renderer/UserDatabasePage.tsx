@@ -478,6 +478,7 @@ export default function UserDatabasePage(
             </Button> : <span className="key-db-row-disclosure-space" />}
           </>}
           <DatabaseCell
+            databaseId={client?.databaseId}
             column={column}
             row={row}
             position={{ row: row.index, column: index }}

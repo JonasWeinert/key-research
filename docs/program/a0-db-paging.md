@@ -31,6 +31,15 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
 - This run explicitly permits debug builds only. Item 4's release timings cannot be
   verified here; keep that item open with the debug results and a BLOCKED note.
 
+- Headless screenshots are currently blocked by the sandbox: Chrome and the installed
+  headless shell abort on macOS Mach-port registration (`bootstrap_check_in`, permission
+  denied). The static paging specimen builds; no screenshot was produced or inspected.
+- Stored/apply/row cells retain the existing complete-array contract. The relation editor
+  fetches unread pages only when saving a replacement array, preserving unseen refs and
+  stored order; a failed fetch leaves the editor open for retry. Board group moves read
+  the stored relation before replacing its first ref. Sub-item pages use the ref command
+  for labels and a row window for checkbox/title values.
+
 ## Checklist
 
 - [x] 0 Plan written (this file).
@@ -40,7 +49,7 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
       updated; the vitest contract test passes against the new fixtures.
 - [x] 2 `store_database_cell_refs({databaseId, rowId, columnId, offset, limit})` →
       `{refs, resolvedRefs, total}` in the host with tests, in the priority table.
-- [ ] 3 The interface shows "+N more" in relation and sub-item cells and pages through the
+- [x] 3 The interface shows "+N more" in relation and sub-item cells and pages through the
       new command in the relation editor and the row page; vitest.
 - [ ] 4 The 20,000-children and six-level tests run in debug and release, recorded in
       `docs/databases.md`: a 200-row window under 1 MB and under 30 ms in release, collapse

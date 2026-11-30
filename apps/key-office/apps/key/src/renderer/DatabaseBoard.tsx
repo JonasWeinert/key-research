@@ -44,7 +44,11 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
   const updateKeys = (field: "hiddenGroups" | "collapsedGroups", key: string, add: boolean) => onOptions({ ...options, [field]: add ? [...new Set([...options[field], key])] : options[field].filter(item => item !== key) });
   const move = async (moving: Drag, group: BoardGroup, target?: { id: string; offset: number }) => {
     try {
-      if (moving.group !== group.key) await client.apply([{ type: "setCell", rowId: moving.row.id, columnId: column.id, value: boardCellValue(column, group, moving.row.cells[column.id]) }]);
+      if (moving.group !== group.key) {
+        // A group move replaces a stored value, so read beyond the window preview first.
+        const current = column.type === "relation" ? (await commands.row(client.databaseId, moving.row.id))?.cells[column.id] : moving.row.cells[column.id];
+        await client.apply([{ type: "setCell", rowId: moving.row.id, columnId: column.id, value: boardCellValue(column, group, current) }]);
+      }
       else if (!boardSpec.sorts?.length) {
         if (target) { const ops = await prepareBoardReorder(commands, client.databaseId, boardSpec, group.key, moving.row.id, target); if (ops.length) await client.apply(ops); }
         else if (group.count) {

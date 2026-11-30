@@ -92,7 +92,13 @@ it("refreshes sub-items when the workspace changes", async () => {
 
 it("replaces pages instead of retaining all previously viewed children", async () => {
   const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  const pages: number[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_cell_refs") {
+      expect(args?.databaseId).toBe("db"); expect(args?.rowId).toBe("p"); expect(args?.columnId).toBe("$subitems"); expect(args?.limit).toBe(50);
+      pages.push(Number(args?.offset));
+      return { refs: [], resolvedRefs: [], total: 101 } as T;
+    }
     if (command === "store_database_window") {
       const offset = Number(args?.offset);
       return { revision: 1, rows: Array.from({ length: Math.min(50, 101 - offset) }, (_, index) => ({ id: `c${offset + index}`, rank: "A", subject: null, cells: { title: `Child ${offset + index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false })), total: 101, groups: [], resolvedRefs: [] } as T;
@@ -102,15 +108,16 @@ it("replaces pages instead of retaining all previously viewed children", async (
   const client = { databaseId: "db", schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={async () => {}} />); });
   expect(element.textContent).toContain("Child 0");
-  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Next")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "+51 more")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(element.textContent).toContain("Child 50");
   expect(element.textContent).not.toContain("Child 0");
   expect(element.querySelectorAll(".key-db-subitem")).toHaveLength(50);
-  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Next")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "+1 more")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(element.querySelectorAll(".key-db-subitem")).toHaveLength(1);
   expect(element.textContent).toContain("Child 100");
   await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Previous")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(element.textContent).toContain("Child 50");
   expect(element.textContent).not.toContain("Child 100");
+  expect(pages).toEqual([50, 100, 50]);
   await act(async () => root.unmount()); element.remove();
 });

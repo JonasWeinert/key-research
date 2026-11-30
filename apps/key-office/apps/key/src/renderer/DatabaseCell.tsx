@@ -12,7 +12,7 @@ import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
-export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, refs, editOnMount, onEditStarted, onCreateOption, onIndent }: {
+export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, databaseId, refs, editOnMount, onEditStarted, onCreateOption, onIndent }: {
   column: DatabaseColumn;
   row: DatabaseRow;
   position: { row: number; column: number };
@@ -22,6 +22,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   onCommit: (value: unknown) => Promise<unknown>;
   invoke: Invoke;
   workspaceId: string;
+  databaseId?: string;
   refs: ResolvedDatabaseRef[];
   editOnMount?: boolean;
   onEditStarted?: () => void;
@@ -102,7 +103,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   };
   const options = cellOptions(column);
   const progress = column.type === "rollup" && (column.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
-  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
+  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
   if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={{ top: rect.bottom, left: rect.left }}>
     <DatabaseSelectEditor column={column} selected={selected} initialQuery={optionQuery} onCancel={() => { setEditing(false); onReturn(); }} onMove={shift => onMove("Tab", shift)}
@@ -126,7 +127,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     {editable && <Button type="button" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }}><Icon name="pen" size={11} /></Button>}
   </span>;
   if (column.type === "relation" || (column.type === "title" && row.subject)) return <span ref={relation} tabIndex={0} role="gridcell" className="key-db-relation-cell" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key} onDoubleClick={event => { event.stopPropagation(); begin(); }}>
-    <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} />
+    <DatabaseRelationChips value={column.type === "title" ? [row.subject] : value} refs={refs} invoke={invoke} workspaceId={workspaceId} onMore={editable ? () => begin() : undefined} />
     {column.type === "relation" && editable && <Button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</Button>}
   </span>;
   return <Button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}

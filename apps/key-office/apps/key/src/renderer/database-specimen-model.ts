@@ -61,12 +61,13 @@ const refs: ResolvedDatabaseRef[] = [
 ];
 
 /** A deterministic in-memory host: group/filter/window behavior matches the visible fixture. */
-export function createDatabaseSpecimen(seedFromHost = false): Invoke {
+export function createDatabaseSpecimen(seedFromHost = false, pagingFixture = false): Invoke {
   let revision = seedFromHost ? hostFixture.open.revision : 1;
   let columns = structuredClone(seedFromHost ? hostColumns : specimenColumns);
   let doneColumn: string | null = "done";
   let rows: DatabaseRow[] = structuredClone(seedFromHost ? hostFixture.list.rows : specimenRows);
   for (const row of rows) for (const column of columns.filter(column => column.type === "relation")) if (row.cells[column.id] != null) row.cells[column.id] = relationItems(row.cells[column.id]);
+  if (pagingFixture) rows[0].cells.relation = Array.from({ length: 130 }, (_, i) => ({ kind: "record", id: `reference-${i + 1}` }));
   const parents = new Map<string, string>(seedFromHost ? [["child", "parent"]] : [["row-1", "row-0"], ["row-2", "row-0"], ["row-3", "row-2"]]);
   const groupOptions = seedFromHost ? (hostColumns.find(column => column.id === "status")!.config as { options: typeof options }).options : options;
   const filter = { kind: "condition", column: "done", op: "is", value: true };
@@ -350,6 +351,14 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
           Number(args.offset) + Number(args.limit),
         ).map((row) => row.id),
       } as T;
+    }
+    if (command === "store_database_cell_refs") {
+      const row = rows.find(row => row.id === args.rowId);
+      if (!row) throw Error("Unknown database row");
+      const ref = (id: string) => ({ kind: "record", id: seedFromHost ? "fixture-db" : "specimen", anchor: `row:${id}` });
+      const all = args.columnId === "$subitems" ? rows.filter(child => parents.get(child.id) === row.id).map(child => ref(child.id)) : args.columnId === "$parent" ? (parents.has(row.id) ? [ref(parents.get(row.id)!)] : []) : relationItems(row.cells[String(args.columnId)]);
+      const selected = all.slice(Number(args.offset), Number(args.offset) + Math.min(200, Number(args.limit)));
+      return { refs: selected, total: all.length, resolvedRefs: selected.map(item => refs.find(end => end.id === item.id && (end.anchor ?? null) === (item.anchor ?? null)) ?? { ...item, title: item.id.startsWith("reference-") ? item.id.replace("reference-", "Reference ") : "Research projects", anchorLabel: item.anchor ? String(rows.find(row => item.anchor === `row:${row.id}`)?.cells.title ?? "Untitled") : undefined, exists: true }) } as T;
     }
     if (command === "store_database_row") {
       const row = rows.find((row) => row.id === args.rowId);

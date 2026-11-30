@@ -22,3 +22,13 @@ it("renders resolved titles and icons, opens existing refs, and marks missing on
   await act(async () => buttons[1].click());
   expect(open).toHaveBeenCalledTimes(1);
 });
+
+it("shows the omitted sub-item count and opens its paging control", async () => {
+  const more = vi.fn();
+  const refs = [{ kind: "record", id: "db", anchor: "row:c" }];
+  await act(async () => root.render(<DatabaseRelationChips value={{ refs, more: 19992 }} refs={[]} invoke={async <T,>() => null as T} workspaceId="w" onMore={more} />));
+  const button = [...host.querySelectorAll("button")].find(button => button.textContent === "+19992 more");
+  expect(button).toBeDefined();
+  await act(async () => button!.click());
+  expect(more).toHaveBeenCalledOnce();
+});

@@ -22,6 +22,9 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, on, leave
   const commands = useCallback(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
   const load: (offset?: number) => Promise<void> = useCallback(async (offset = 0): Promise<void> => {
     const currentRequest = ++request.current;
+    // Later pages use the cell-ref command for labels; the row window also supplies
+    // checkbox and title-column values needed by this editable child list.
+    const links = offset > 0 ? await commands().cellRefs(client.databaseId, rowId, "$subitems", offset, 50) : undefined;
     const result = await commands().window(client.databaseId, { filter: { kind: "condition", column: "$parent", op: "is", value: rowId } }, offset, 50);
     if (currentRequest !== request.current) return;
     if (offset > 0 && offset >= result.total) return load(result.total ? Math.floor((result.total - 1) / 50) * 50 : 0);
@@ -31,7 +34,7 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, on, leave
       return state && column && state.pending.length ? { ...row, cells: { ...row.cells, [column]: state.pending[state.pending.length - 1].value } } : row;
     });
     pageOffset.current = offset;
-    setPage({ rows, refs: result.resolvedRefs, total: result.total, offset });
+    setPage({ rows, refs: links?.resolvedRefs ?? result.resolvedRefs, total: result.total, offset });
   }, [client, commands, rowId]);
   useEffect(() => { let active = true; pageOffset.current = 0; setPage({ rows: [], refs: [], total: 0, offset: 0 });
     void load().catch(() => { if (active) toast("Could not load sub-items. Try again."); });
@@ -84,7 +87,7 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, on, leave
     {(page.offset > 0 || page.offset + page.rows.length < page.total) && <div className="key-db-layout-pages">
       <span>Sub-items {page.offset + 1}–{page.offset + page.rows.length} of {page.total}</span>
       <Button type="button" disabled={!page.offset} onClick={() => void load(Math.max(0, page.offset - 50)).catch(() => toast("Could not load sub-items. Try again."))}>Previous</Button>
-      <Button type="button" disabled={page.offset + page.rows.length >= page.total} onClick={() => void load(page.offset + page.rows.length).catch(() => toast("Could not load sub-items. Try again."))}>Next</Button>
+      <Button type="button" disabled={page.offset + page.rows.length >= page.total} onClick={() => void load(page.offset + page.rows.length).catch(() => toast("Could not load sub-items. Try again."))}>{page.offset + page.rows.length < page.total ? `+${page.total - page.offset - page.rows.length} more` : "Next"}</Button>
     </div>}
     <form onSubmit={event => { event.preventDefault(); void add(); }}><Input aria-label="New sub-item title" value={title} onChange={event => setTitle(event.target.value)} placeholder="New sub-item" /><Button type="submit" disabled={busy || !title.trim()}>Add</Button></form>
   </section>;

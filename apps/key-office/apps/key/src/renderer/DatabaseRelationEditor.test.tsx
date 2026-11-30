@@ -117,3 +117,60 @@ describe("relation cell picker", () => {
     expect(save).toHaveBeenCalledWith([{ kind: "record", id: "p" }]);
   });
 });
+
+it("pages selected refs and saves removals while preserving unread refs", async () => {
+  search.mockResolvedValue([]);
+  const refs = Array.from({ length: 63 }, (_, i) => ({ kind: "note", id: `r${i}` }));
+  const offsets: number[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command !== "store_database_cell_refs") throw Error(command);
+    expect(args).toEqual({ databaseId: "db", rowId: "row", columnId: "c", offset: expect.any(Number), limit: 50 });
+    const offset = Number(args?.offset); offsets.push(offset);
+    return { refs: refs.slice(offset, offset + 50), resolvedRefs: refs.slice(offset, offset + 50).map(ref => ({ ...ref, title: `Label ${ref.id}`, exists: true })), total: refs.length } as T;
+  };
+  const save = vi.fn();
+  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
+  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+55 more")!.click());
+  expect(host.textContent).toContain("Label r8");
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Remove Label r8"]')!.click());
+  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+  expect(offsets).toEqual([8, 58]);
+  expect(save).toHaveBeenCalledWith(refs.filter(ref => ref.id !== "r8"));
+});
+
+it("retries a failed save without losing refs fetched before the failure", async () => {
+  search.mockResolvedValue([]);
+  const refs = Array.from({ length: 63 }, (_, i) => ({ kind: "note", id: `r${i}` }));
+  const offsets: number[] = [];
+  let fail = true;
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command !== "store_database_cell_refs") throw Error(command);
+    const offset = Number(args?.offset); offsets.push(offset);
+    if (offset === 58 && fail) { fail = false; throw Error("Unavailable"); }
+    return { refs: refs.slice(offset, offset + 50), resolvedRefs: [], total: 63 } as T;
+  };
+  const save = vi.fn();
+  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
+  const done = () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!;
+  await act(async () => done().click());
+  expect(save).not.toHaveBeenCalled();
+  await act(async () => done().click());
+  expect(offsets).toEqual([8, 58, 8, 58]);
+  expect(save).toHaveBeenCalledWith(refs);
+});
+
+it("keeps stored order and avoids duplicates when adding an unread selection", async () => {
+  search.mockResolvedValue([{ kind: "note", id: "r10", title: "Linked later" }, { kind: "note", id: "new", title: "New note" }]);
+  const refs = Array.from({ length: 12 }, (_, i) => ({ kind: "note", id: `r${i}` }));
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_cell_refs") return { refs: refs.slice(Number(args?.offset)), resolvedRefs: [], total: 12 } as T;
+    throw Error(command);
+  };
+  const save = vi.fn();
+  await act(async () => { root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 4 }} invoke={invoke} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  const select = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes(title))!;
+  await act(async () => select("Linked later").click());
+  await act(async () => select("New note").click());
+  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+  expect(save).toHaveBeenCalledWith([...refs, { kind: "note", id: "new" }]);
+});

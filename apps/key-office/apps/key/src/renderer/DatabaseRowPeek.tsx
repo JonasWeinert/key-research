@@ -30,19 +30,29 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
   const alive = useRef(true);
   const cellWrites = useRef(new Map<string, { confirmed: unknown; pending: { value: unknown }[] }>());
+  const preview = (full: DatabasePageRow): DatabasePageRow => {
+    const cells = { ...full.cells };
+    for (const column of client.schema?.columns.filter(column => column.type === "relation") ?? []) {
+      if (!Array.isArray(cells[column.id])) continue;
+      const refs = relationItems(cells[column.id]);
+      cells[column.id] = { refs: refs.slice(0, 8), more: Math.max(0, refs.length - 8) };
+    }
+    return { ...full, cells };
+  };
   useEffect(() => {
     let active = true;
     alive.current = true;
     cellWrites.current.clear();
     void (async () => {
-      const [full, window] = await Promise.all([commands.row(client.databaseId, rowId), commands.window(client.databaseId, spec, index, 1).catch(() => null)]);
+      const [full, window] = await Promise.all([commands.row(client.databaseId, rowId), commands.window(client.databaseId, { ...spec, hiddenColumns: [] }, index, 1).catch(() => null)]);
       if (!full) { if (active) setRow(null); return; }
       const visible = window?.rows[0]?.id === rowId ? window.rows[0] : undefined;
-      const parentId = visible?.parentId;
+      const parentId = visible?.parentId ?? full.parentId;
       const parentRef: DatabaseRef | undefined = parentId ? { kind: "record", id: client.databaseId, anchor: `row:${parentId}` } : undefined;
       const parentEnd = parentRef ? (await commands.resolve([parentRef]))[0] : undefined;
-      const merged = visible ? { ...full, cells: { ...full.cells, ...visible.cells } } : full;
-      const items: DatabaseRef[] = [...(full.subject ? [full.subject] : []), ...(client.schema?.columns.filter(column => column.type === "relation").flatMap(column => relationItems(full.cells[column.id])) ?? [])];
+      const projected = preview(full);
+      const merged = visible ? { ...projected, cells: { ...projected.cells, ...visible.cells } } : projected;
+      const items: DatabaseRef[] = [...(full.subject ? [full.subject] : []), ...(client.schema?.columns.filter(column => column.type === "relation").flatMap(column => relationItems(merged.cells[column.id])) ?? [])];
       const ends = visible && window ? window.resolvedRefs : await commands.resolve(items);
       if (!active) return;
       writer.current = new DatabaseRowBodyWriter(commands, client, rowId, full.body);
@@ -58,7 +68,8 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
       const currentRequest = ++request;
       void (async () => {
         await client.whenSettled();
-        const full = await commands.row(client.databaseId, rowId);
+        const stored = await commands.row(client.databaseId, rowId);
+        const full = stored ? preview(stored) : null;
         if (!full) { if (active && currentRequest === request) setRow(null); return; }
         const parentRef: DatabaseRef | undefined = full.parentId ? { kind: "record", id: client.databaseId, anchor: `row:${full.parentId}` } : undefined;
         const items: DatabaseRef[] = [
@@ -108,7 +119,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
       {row === null && <p>This row no longer exists.</p>}
       {row && <>
         <div className="key-db-row-properties">{columns.map((column, columnIndex) => <div key={column.id}><span>{column.name}</span>
-          <DatabaseCell column={column} row={row} refs={refs} onCreateOption={async (name, selected) => {
+          <DatabaseCell databaseId={client.databaseId} column={column} row={row} refs={refs} onCreateOption={async (name, selected) => {
               const id = await createDatabaseOption(client, column, rowId, name, selected);
               setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: column.type === "multiSelect" ? [...new Set([...selected, id])] : id } } : current);
             }} position={{ row: 0, column: columnIndex }} invoke={invoke} workspaceId={workspaceId} onSelect={() => {}} onMove={() => {}} onReturn={() => {}}
@@ -120,7 +131,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
               }
               const edit = { value };
               writes.pending.push(edit);
-              setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: value } } : current);
+              setRow(current => current ? preview({ ...current, cells: { ...current.cells, [column.id]: value } }) : current);
               try {
                 const result = await client.apply([{ type: "setCell", rowId, columnId: column.id, value }]);
                 const saved = result.rows.find(item => item.id === rowId);
@@ -131,7 +142,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
                 if (cellWrites.current.get(column.id) === writes) {
                   const displayed = writes.pending.length ? writes.pending[writes.pending.length - 1].value : writes.confirmed;
                   if (!writes.pending.length) cellWrites.current.delete(column.id);
-                  setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: displayed } } : current);
+                  setRow(current => current ? preview({ ...current, cells: { ...current.cells, [column.id]: displayed } }) : current);
                 }
               }
             }} />

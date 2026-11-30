@@ -138,3 +138,27 @@ it("refreshes bound titles on background changes without replacing the open body
   expect(host.querySelector(".ProseMirror")?.textContent).toContain("Local body");
   expect(host.querySelector(".ProseMirror")?.textContent).not.toContain("Different remote body");
 });
+
+it("previews and pages full-row relations even when the row is outside the view", async () => {
+  const links = Array.from({ length: 12 }, (_, i) => ({ kind: "note", id: `note-${i}` }));
+  const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row", links }, body: "", revision: 1, createdAt: 0, updatedAt: 0 };
+  const pages: number[] = [];
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_row") return row as T;
+    if (command === "store_database_window") return { revision: 1, rows: [], total: 0, groups: [], resolvedRefs: [] } as T;
+    if (command === "store_database_resolve") { expect((args?.refs as unknown[]).length).toBe(8); return links.slice(0, 8).map(ref => ({ ...ref, title: ref.id, exists: true })) as T; }
+    if (command === "store_database_cell_refs") { pages.push(Number(args?.offset)); return { refs: links.slice(Number(args?.offset)), resolvedRefs: [], total: 12 } as T; }
+    throw Error(command);
+  };
+  const apply = vi.fn(async () => ({ rows: [] }));
+  const client = { databaseId: "db", schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "links", name: "Links", type: "relation", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
+  await act(async () => root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} spec={{ hiddenColumns: ["links"] }} invoke={invoke} workspaceId="w" onClose={() => {}} onNavigate={async () => {}} />));
+  await vi.waitFor(() => expect(host.textContent).toContain("+4 more"));
+  expect(host.textContent).not.toContain("note-8");
+  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+4 more")!.click());
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".key-db-relation-editor button")].find(button => button.textContent === "+4 more")!.click());
+  expect(pages).toEqual([8]);
+  expect(document.querySelector(".key-db-relation-editor")?.textContent).toContain("note-11");
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".key-db-relation-editor button")].find(button => button.textContent === "Done")!.click());
+  expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "r", columnId: "links", value: links }]);
+});
