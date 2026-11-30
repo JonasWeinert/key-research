@@ -36,7 +36,7 @@ import {
   type SourcePage,
   type ZoteroSyncStatus,
 } from "./library-api";
-import { ZoteroMark, isZoteroCollection, isZoteroSource, syncTitle, useZoteroSync } from "./zotero-badge";
+import { ZoteroMark, isZoteroCollection, isZoteroSource, syncTitle, useZoteroSync } from "./zotero-marks";
 import { hasExternalDrop, importDrop, setItemDrag, sourceItem } from "./item-links";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 import type { Creator } from "./citation";

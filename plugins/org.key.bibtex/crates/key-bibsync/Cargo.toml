@@ -1,0 +1,26 @@
+[package]
+name = "key-bibsync"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.bibtex: linked .bib files kept in sync both ways (JabRef, BibDesk) and automatic exports"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+# The library's import and export (formats, parsing, matching, writing).
+key-biblio = { path = "../../../../crates/key-biblio" }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+tempfile = "3"

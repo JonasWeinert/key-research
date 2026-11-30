@@ -1,27 +1,25 @@
 // The Add sheet: every way into the library in one place. On top, identifiers typed or
 // pasted (add-identifiers.tsx). Under it, reference managers on the left as tiles and, on
 // the right, a drop zone for files of any kind; choosing a tile turns the right side into
-// that manager's panel (add-manager-panels.tsx). A file dropped anywhere on the sheet goes
-// where its kind belongs: PDFs and documents become sources (`importPaths`), a bibliography
-// file opens the import preview (BiblioSheets), an EndNote library opens the EndNote panel.
+// that manager's panel (add-manager-panels.tsx; the tiles are contributions, most from the
+// reference managers' plugins). A file dropped anywhere on the sheet goes where its kind
+// belongs: PDFs and documents become sources (`importPaths`), a bibliography file opens the
+// import preview (BiblioSheets), an EndNote library opens the panel that takes it.
 import { Button } from "@key/design-system";
 import { useRef, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { IdentifierField, type IdentifierFieldHandle } from "./add-identifiers";
-import { ManagerPanel, MANAGERS, type ManagerId } from "./add-manager-panels";
+import { ManagerPanel } from "./add-manager-panels";
+import { useAddManagers } from "./contributions/add-managers";
 import { openBibImport } from "./BiblioSheets";
 import { Icon } from "./icons";
 import { toast } from "./item-actions";
 import { bridge, type Bridge, type Invoke, type Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
 import { errorText, fileName } from "./reference-managers-api";
-import type { Mode } from "./zotero-sheet-model";
 import "./reference-library.css";
 import "./add-sheet.css";
 import { shellUi } from "./actions-shell";
-
-/** Opens the Zotero sheet over any tab (the shell listens), on a mode's second step when given. */
-export const openZoteroSheet = (mode?: Mode) => window.dispatchEvent(new CustomEvent("key:open-zotero", { detail: mode ? { mode } : undefined }));
 
 const BIBLIOGRAPHY = /\.(bib|bibtex|ris|enw|nbib|xml|json|csv|tsv)$/i;
 const ENDNOTE_LIBRARY = /\.(enl|enlp)\/?$/i;
@@ -69,7 +67,11 @@ export function AddSheet(props: AddSheetProps) {
 }
 
 export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName, initialText, onClose, onAdded, onChanged, onBlank, onBusy }: AddSheetProps & { onBusy?: (busy: boolean) => void }) {
-  const [manager, setManager] = useState<ManagerId>();
+  const managers = useAddManagers();
+  const [chosen, setManager] = useState<string>();
+  // A tile whose plugin was switched off meanwhile is gone, and so is its panel.
+  const current = managers.find((m) => m.data.id === chosen);
+  const manager = current?.data.id;
   /** A dropped EndNote library or .bib file, for the panel it opened. */
   const [panelPath, setPanelPath] = useState<string>();
   const [dropping, setDropping] = useState(false);
@@ -86,10 +88,6 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
   const importFile = (path?: string) => {
     onClose();
     openBibImport({ workspaceId, collectionId, ...(path ? { paths: [path] } : {}) });
-  };
-  const zotero = (mode?: Mode) => {
-    onClose();
-    openZoteroSheet(mode);
   };
 
   /** Files and folders, dropped or chosen: each kind to the flow that takes it. */
@@ -120,10 +118,12 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
       }
     }
     // With the .bib panel open, a dropped .bib file is the one to link.
-    if (manager === "bib" && !endnote && bibliography.length === 1 && /\.bib(tex)?$/i.test(bibliography[0])) return setPanelPath(bibliography[0]);
-    if (endnote) {
+    if (!endnote && bibliography.length === 1 && current?.native.takes?.(bibliography[0], true)) return setPanelPath(bibliography[0]);
+    // An EndNote library opens the panel that takes it (org.key.endnote's), when its plugin is on.
+    const taker = endnote ? managers.find((m) => m.native.takes?.(endnote, m.data.id === manager)) : undefined;
+    if (endnote && taker) {
       setPanelPath(endnote);
-      setManager("endnote");
+      setManager(taker.data.id);
       if (bibliography.length) setNote({ text: `Drop “${fileName(bibliography[0])}” again once the EndNote library is done.` });
       return;
     }
@@ -147,7 +147,7 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
     if (paths.length) void takePaths(paths);
   };
 
-  const choose = (id: ManagerId | undefined) => {
+  const choose = (id: string | undefined) => {
     setPanelPath(undefined);
     setNote(undefined);
     setManager(id);
@@ -204,10 +204,10 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
         <div className="kx-add-columns">
           <div className="kx-add-tiles" ref={tiles} role="group" aria-labelledby="kx-add-tiles-title">
             <h3 id="kx-add-tiles-title">From a reference manager</h3>
-            {MANAGERS.map((m) => (
+            {managers.map(({ data: m }) => (
               <button key={m.id} type="button" className="kx-add-tile" data-manager={m.id} aria-pressed={manager === m.id} aria-controls="kx-add-side" onClick={() => choose(manager === m.id ? undefined : m.id)}>
                 <span className="kx-add-badge" aria-hidden="true">
-                  {m.id === "zotero" ? <Icon name="zotero" size={16} /> : m.id === "other" ? <Icon name="more" size={16} /> : m.badge}
+                  {m.icon ? <Icon name={m.icon} size={16} /> : m.badge}
                 </span>
                 <span className="kx-add-tile-text">
                   <strong>{m.name}</strong>
@@ -217,15 +217,15 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
               </button>
             ))}
           </div>
-          {manager ? (
+          {current ? (
             <ManagerPanel
-              manager={manager}
+              manager={current}
               invoke={invoke}
               workspaceId={workspaceId}
               collectionId={collectionId}
               path={panelPath}
               onBack={back}
-              onZotero={zotero}
+              onLeave={onClose}
               onImportFile={importFile}
               onBusy={(value) => setBusy("panel", value)}
             />

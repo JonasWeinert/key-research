@@ -199,8 +199,6 @@
     "database.delete",
     "fill.recipe.delete",
     "fill.run.delete",
-    "library.autoExport.remove",
-    "library.bibFile.unlink",
     "library.cite.removeStyle",
     "library.collection.delete",
     "library.document.delete",

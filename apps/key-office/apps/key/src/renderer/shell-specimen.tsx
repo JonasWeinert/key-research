@@ -36,4 +36,6 @@ export const shellSpecimens = {
   "shell-review": shell("review", { entityId: "rv-1", title: "Movement and health" }),
   // Its title-and-abstract screening, opened from the overview (the screening keys' screen).
   "shell-review-screening": shell("review", { entityId: "rv-1", title: "Movement and health" }),
+  // The Zotero sheet over the library (org.key.zotero's gate).
+  "shell-zotero-sheet": shell("sources"),
 } satisfies Record<string, ShellSpecimen>;

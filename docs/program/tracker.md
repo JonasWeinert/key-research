@@ -22,6 +22,8 @@ Status keys:
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes): done. Full harness run against the review's baseline: S2 147→23 unique (the rest are bare inline titles, by design), S5 7→2 (PRISMA SVG text, S1), S3 48→19 unique against the right-edge pass, P0-1, P0-4 and P0-6 fixed. Tests: vitest (renderer suites, anchored-overlay), key-plugin-api themes, test:ui-standards, typecheck, layers, ownership, ui-standards, theme-colors, build | done | `wave/ux-fix-a` |
 | UX fix batch B: S1 pane-sized overflow, remaining P0/P1 view fixes, S6 sheet and button unification, S7 shell state, the gaps (onboarding, quick capture, workspace switcher, launcher) | open | after the first area moves land |
+| Shell composition customisation: a layout model for the shell (sidebar left/right, tabs horizontal/vertical, an activity bar on either side or off, tab style attached/floating with padding and rounding, inspector side, status bar, title bar density). User settings in Appearance › Layout with live preview. Theme plugins can contribute layout presets and modes. Starts after F lands, before UX batch B (which then makes every layout fit narrow panes) | open | next |
+| Review v2: systematic review and meta-analysis rebuilt on Key databases and literature search. Risk-of-bias tools as licensed data packages with citation tokens and signalling questions. Analysis and certainty in Key, R (renv) or Python (uv), with a reproducibility folder in the workspace. PRISMA, tables, figures and wording inserted into DOCX/notes/Overleaf/Docs (SVG default, TikZ option). Engine now; UI after F and UX batch B | active | `wave/review-v2` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
@@ -240,6 +242,22 @@ the 32 review entries removed, none added.
 | The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
 | `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
 
+## Phase 2b: reference managers (wave/p-refsync)
+
+Done: Zotero, EndNote and .bib sync are three app packages. `org.key.zotero` holds `crates/key-zotero` (its instance holds the run lock and progress the host's library held), the Key Sync timer and the plugin installer (`main/`), the Zotero sheet, its status item, its section of Workspace Settings › Zotero, the Add sheet's Zotero tile, and Zotero's marks, which the library draws through the `org.key.zotero.marks` seam (`renderer/zotero-marks.tsx`). `org.key.endnote` holds `crates/key-endnote`, its 30 s sync timer, the EndNote tile and panel (a dropped .enl opens it) and its settings section. `org.key.bibtex` holds the new `crates/key-bibsync`: `bibsync.rs` and `autoexport.rs`, moved out of `key-biblio`. It also holds the 15 s .bib timer, the auto-export watcher (now in its host instance, started by a host prelude), the .bib tile and panel, and its settings section. The 27 `library.zotero.*`, `library.endnote.*`, `library.bibFile.*` and `library.autoExport.*` actions moved from key-actions into the manifests with the same schemas. The host reaches the library through the new `library.import` seam (`attachFile`, `imported`). The Add sheet's tiles are a shell contribution point (`contributions/add-managers.tsx`); Mendeley and the other file-only managers are the library's. Workspace Settings › Zotero is now the library's page, drawn from sections the three plugins add (`contributeSettingsSection`); it hides only when all three are off.
+
+Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-bibsync (2 unit, 18 bibsync, 1 auto-export, 3 action, 2 lifecycle: the watcher writes nothing while off and catches up when on), key-biblio, key-actions, kernel, scheduler and key-plugin pass. After merging main the host passes 261 (1 ignored), with each package's `tests/host.rs` (5). The renderer and main disable tests are `plugins/<id>/tests/disable.test.tsx`: zotero 5 (every surface hidden and restored, the settings page hidden only with all three managers off, no marks while off, the Key Sync timer, focus listener, IPC and seam stopped), endnote 3 and bibtex 3 (tile and section hidden and restored, other managers kept, the timer stopped and restarted, bibtex's host prelude gone). The EndNote and .bib panel and settings tests moved from AddSheet.test.tsx into the packages over a shared harness (`renderer/__tests__/add-sheet-harness.tsx`). Pixels: new specimens for the EndNote and .bib panels, Workspace Settings › Zotero and the Zotero sheet; zero changed on all 46 action and shell specimens against the baseline at e92c2154 (`target/refsync-before`), and after merging main zero changed on all 48 against main c11d1912 with the same specimens. Vitest: everything passes but `src/main/agent/host.test.ts` (needs `key-agent-host` built, as listed under known gaps). Layer baseline 450 → 435 before the merge, 441 → 426 after it (none added).
+
+| Item | Status |
+|---|---|
+| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs | open (K3) |
+| The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts` (workspace registry, app settings `zoteroSync`, the browser's proxies); they run Zotero's actions as the plugin and the timer skips while Zotero is off. Lead's decision: fine for now | decided (for now) |
+| `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | decide |
+| `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | open (citations move) |
+| The auto-export watcher now starts with the bibtex instance, which a host prelude creates (`store_autoexport_targets`); before, it was a host thread started with every host | verify |
+| The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | open |
+| `priority.rs` and `scheduler_host.rs` still name these packages' commands, as with feeds | open |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |
@@ -393,6 +411,14 @@ Open:
   - Agent sessions get their working folder as their only file grant and are listed in Settings › Local API.
 
 ## Parked
+
+- Regression hardening, to add later (the user said current safeguards are enough for now):
+  - a capability ledger (actions, commands, contributions, settings, manifests, API/MCP tools) that fails on removals without a deprecation;
+  - one golden screenshot set on main, after fixing the extension specimen timeout;
+  - a real-app smoke suite of core flows;
+  - zero-tolerance red, with a quarantine list;
+  - one merge gate script, plus a per-merge "Behaviour changes" log;
+  - GitHub CI.
 
 - The plugin directory: public submissions, review and signing (manifest fields are designed for it).
 - Fonts beyond local and bundled files; remote assets in themes (never).

@@ -259,10 +259,6 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.citationKey.pattern` | `library_citationKey_pattern` | desktop | read | The workspace's citation key pattern and the default one. |
 | `library.citationKey.setPattern` | `library_citationKey_setPattern` | desktop | write | Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default. |
 | `library.citationKey.preview` | `library_citationKey_preview` | desktop | read | Example keys an explicit pattern makes for the library's sources. |
-| `library.autoExport.targets` | `library_autoExport_targets` | desktop | read | List the files kept exported automatically, with their state. |
-| `library.autoExport.save` | `library_autoExport_save` | desktop | write | Add or change a file kept exported automatically (its path, format, scope and options). |
-| `library.autoExport.remove` | `library_autoExport_remove` | desktop | write | Stop keeping an explicit file exported. The file stays. |
-| `library.autoExport.run` | `library_autoExport_run` | desktop | write | Write an explicit automatic export (or all) now, and list them all. |
 | `library.cite.render` | `library_cite_render` | desktop | read | Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace. |
 | `library.cite.attribution` | `library_cite_attribution` | desktop | read | Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label. |
 | `library.cite.resolve` | `library_cite_resolve` | desktop | read | What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor. |
@@ -273,29 +269,6 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.cite.removeStyle` | `library_cite_removeStyle` | desktop | write | Remove an explicit installed citation style. |
 | `library.cite.check` | `library_cite_check` | desktop | read | Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues. |
 | `library.cite.citedIn` | `library_cite_citedIn` | desktop | read | The notes and canvases that cite, quote or mention an explicit source, and how often. |
-| `library.zotero.preview` | `library_zotero_preview` | desktop | read | Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored. |
-| `library.zotero.items` | `library_zotero_items` | desktop | read | Every top-level item in the Zotero database, for choosing papers one by one. |
-| `library.zotero.import` | `library_zotero_import` | desktop | write | Import from the Zotero database with the chosen options; its progress is readable while it runs. |
-| `library.zotero.location` | `library_zotero_location` | desktop | read | Zotero's default data folder on this computer, or null. |
-| `library.zotero.status` | `library_zotero_status` | desktop | read | The workspace's last Zotero import or sync, with its options and report. |
-| `library.zotero.progress` | `library_zotero_progress` | desktop | read | The running Zotero import's stage and counts, or null. |
-| `library.zotero.sync` | `library_zotero_sync` | desktop | write | Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library. |
-| `library.zotero.probe` | `library_zotero_probe` | desktop | read | Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom). |
-| `library.zotero.configure` | `library_zotero_configure` | desktop | write | Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is. |
-| `library.zotero.pluginSync` | `library_zotero_pluginSync` | desktop | write | One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask. |
-| `library.zotero.pluginStatus` | `library_zotero_pluginStatus` | desktop | read | The Key Sync plugin's sync: whether it is set up or paused, and its last outcome. |
-| `library.endnote.libraries` | `library_endnote_libraries` | desktop | read | The EndNote libraries found on this computer. |
-| `library.endnote.preview` | `library_endnote_preview` | desktop | read | What an explicit EndNote library holds. Nothing is stored; the library is only read. |
-| `library.endnote.import` | `library_endnote_import` | desktop | write | Import an explicit EndNote library with options. |
-| `library.endnote.configure` | `library_endnote_configure` | desktop | write | Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is. |
-| `library.endnote.status` | `library_endnote_status` | desktop | read | The followed EndNote library, its options and last report. |
-| `library.endnote.progress` | `library_endnote_progress` | desktop | read | The running EndNote import or sync's stage and counts, or null. |
-| `library.endnote.sync` | `library_endnote_sync` | desktop | write | Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs. |
-| `library.bibFile.list` | `library_bibFile_list` | desktop | read | The .bib files kept in sync with the library, with their state. |
-| `library.bibFile.link` | `library_bibFile_link` | desktop | write | Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now. |
-| `library.bibFile.update` | `library_bibFile_update` | desktop | write | Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause. |
-| `library.bibFile.unlink` | `library_bibFile_unlink` | desktop | write | Stop keeping an explicit .bib file in sync. The file and what it brought stay. |
-| `library.bibFile.sync` | `library_bibFile_sync` | desktop | write | Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged). |
 | `library.import.files` | `library_import_files` | desktop | write | Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. |
 | `library.source.attachFile` | `library_source_attachFile` | desktop | write | Make an explicit file an explicit source's file, keeping the previous one as another full text when keepPrevious. |
 | `library.source.addFullText` | `library_source_addFullText` | desktop | write | Keep an explicit file as another full text of an explicit source (its file when it has none, or when primary), and index it. |
@@ -341,11 +314,27 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `plugin.data.columnValues` | `plugin_data_columnValues` | desktop | read | For explicit item ids, the values of explicit plugin column keys they have. |
 | `plugin.data.upgrade.step` | `plugin_data_upgrade_step` | desktop | write | The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining. |
 | `plugin.data.sweep` | `plugin_data_sweep` | desktop | write | Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went. |
+| `library.autoExport.targets` | `library_autoExport_targets` | desktop | read | List the files kept exported automatically, with their state. |
+| `library.autoExport.save` | `library_autoExport_save` | desktop | write | Add or change a file kept exported automatically (its path, format, scope and options). |
+| `library.autoExport.remove` | `library_autoExport_remove` | desktop | write | Stop keeping an explicit file exported. The file stays. |
+| `library.autoExport.run` | `library_autoExport_run` | desktop | write | Write an explicit automatic export (or all) now, and list them all. |
+| `library.bibFile.list` | `library_bibFile_list` | desktop | read | The .bib files kept in sync with the library, with their state. |
+| `library.bibFile.link` | `library_bibFile_link` | desktop | write | Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now. |
+| `library.bibFile.update` | `library_bibFile_update` | desktop | write | Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause. |
+| `library.bibFile.unlink` | `library_bibFile_unlink` | desktop | write | Stop keeping an explicit .bib file in sync. The file and what it brought stay. |
+| `library.bibFile.sync` | `library_bibFile_sync` | desktop | write | Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged). |
 | `library.canvas.list` | `library_canvas_list` | desktop | read | List the workspace's canvases, most recently changed first, without their documents. |
 | `library.canvas.get` | `library_canvas_get` | desktop | read | Read an explicit canvas with its title and document; null when there is none. |
 | `library.canvas.create` | `library_canvas_create` | desktop | write | Create an empty canvas (version 1, no cards or connectors) with the given title, or none. |
 | `library.canvas.save` | `library_canvas_save` | desktop | write | Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make. |
 | `library.canvas.delete` | `library_canvas_delete` | desktop | write | Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back. |
+| `library.endnote.libraries` | `library_endnote_libraries` | desktop | read | The EndNote libraries found on this computer. |
+| `library.endnote.preview` | `library_endnote_preview` | desktop | read | What an explicit EndNote library holds. Nothing is stored; the library is only read. |
+| `library.endnote.import` | `library_endnote_import` | desktop | write | Import an explicit EndNote library with options. |
+| `library.endnote.configure` | `library_endnote_configure` | desktop | write | Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is. |
+| `library.endnote.status` | `library_endnote_status` | desktop | read | The followed EndNote library, its options and last report. |
+| `library.endnote.progress` | `library_endnote_progress` | desktop | read | The running EndNote import or sync's stage and counts, or null. |
+| `library.endnote.sync` | `library_endnote_sync` | desktop | write | Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs. |
 | `feeds.subscription.list` | `feeds_subscription_list` | desktop | read | Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other). |
 | `feeds.subscription.find` | `feeds_subscription_find` | desktop | read | The subscription that already follows this kind and config, or null. |
 | `feeds.subscribe` | `feeds_subscribe` | desktop | write | Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed. |
@@ -509,6 +498,17 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.review.searchPeerReview` | `library_review_searchPeerReview` | desktop | write | Save or delete a search peer-review entry; answers its id. The review is named by its explicit reviewId. |
 | `library.review.searchPrior` | `library_review_searchPrior` | desktop | write | Save or delete a prior-work entry; answers its id. The review is named by its explicit reviewId. |
 | `library.review.reportExport` | `library_review_reportExport` | desktop | read | Export a reporting document of a kind. The review is named by its explicit reviewId. |
+| `library.zotero.preview` | `library_zotero_preview` | desktop | read | Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored. |
+| `library.zotero.items` | `library_zotero_items` | desktop | read | Every top-level item in the Zotero database, for choosing papers one by one. |
+| `library.zotero.import` | `library_zotero_import` | desktop | write | Import from the Zotero database with the chosen options; its progress is readable while it runs. |
+| `library.zotero.location` | `library_zotero_location` | desktop | read | Zotero's default data folder on this computer, or null. |
+| `library.zotero.status` | `library_zotero_status` | desktop | read | The workspace's last Zotero import or sync, with its options and report. |
+| `library.zotero.progress` | `library_zotero_progress` | desktop | read | The running Zotero import's stage and counts, or null. |
+| `library.zotero.sync` | `library_zotero_sync` | desktop | write | Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library. |
+| `library.zotero.probe` | `library_zotero_probe` | desktop | read | Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom). |
+| `library.zotero.configure` | `library_zotero_configure` | desktop | write | Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is. |
+| `library.zotero.pluginSync` | `library_zotero_pluginSync` | desktop | write | One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask. |
+| `library.zotero.pluginStatus` | `library_zotero_pluginStatus` | desktop | read | The Key Sync plugin's sync: whether it is set up or paused, and its last outcome. |
 | `office.host.capabilities` | `office_host_capabilities` | office | read | What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them). |
 | `office.document.open` | `office_document_open` | office | read | Opens a Word document (.docx .dotx .docm .dotm .doc .odt .rtf) or a deck (.pptx .potx .ppsx .pptm .ppt) from a path. Answers its `doc`, which every other action takes. An encrypted file needs `password` (the error starts PASSWORD_REQUIRED: without one). A Word file with Zotero, Mendeley, Word or EndNote citations opens in round-trip mode: they are Key citations while it is open and are saved back in that manager's format (`roundTrip: false` keeps them as they are instead; citations.list says which). |
 | `office.document.new` | `office_document_new` | office | read | Makes a new, unsaved document: a Word document (`kind: docx`, optionally from a template) or a deck (`kind: pptx`, optionally with a theme). Save it with document.save and a path. |

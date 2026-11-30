@@ -31,7 +31,7 @@ describe("app plugins on the kernel's lifecycle", () => {
     const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions"> => ({
       directory, catalogue: f.service as unknown as MainPluginContext["catalogue"], workspaceExists: async () => true,
       officeDocumentOwner: () => undefined, officeDocumentInfo: async () => ({}), confirm: async () => false, appVersion: "1.0.0",
-      workspaces: async () => [{ id: "w1", name: "Thesis" }], ask: async () => undefined,
+      workspaces: async () => [{ id: "w1", name: "Thesis" }], workspaceFolders: async () => [{ id: "w1", root: "/Thesis" }], workspaceParent: () => "/", ask: async () => undefined,
       ipc: { handle: vi.fn(), removeHandler: vi.fn() } as unknown as MainPluginContext["ipc"], requireShell: () => undefined,
       openPage: () => { throw Error("No windows in tests"); },
       broadcast: async () => undefined,

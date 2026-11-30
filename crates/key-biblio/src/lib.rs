@@ -4,8 +4,6 @@
 // (`bibtex.howpublished`, `ris.M3`, `csl.event-place`) so nothing is lost and an export to
 // the same format writes them back. Writers take key-store sources. PubMed's MEDLINE format
 // and MODS XML are read only.
-pub mod autoexport;
-pub mod bibsync;
 pub mod bibtex;
 pub mod bibtex_upsert;
 pub mod csl;

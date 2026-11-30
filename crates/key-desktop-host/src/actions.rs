@@ -17,7 +17,7 @@ mod database_tests;
 // Item 13: files, terminal, media, import and citations.
 #[cfg(test)]
 #[path = "actions/files_tests.rs"]
-mod files_tests;
+pub(crate) mod files_tests;
 // K2: plugin data, run as a stamped plugin caller.
 #[cfg(test)]
 #[path = "actions/plugin_data_tests.rs"]

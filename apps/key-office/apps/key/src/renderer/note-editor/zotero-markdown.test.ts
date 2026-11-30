@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Markdown key-zotero writes for Zotero notes (crates/key-zotero/src/html.rs tests)
+// The Markdown key-zotero writes for Zotero notes (plugins/org.key.zotero/crates/key-zotero/src/html.rs tests)
 // reads as the intended blocks in the note editor and survives a save unchanged in meaning.
 import { afterAll, describe, expect, it } from "vitest";
 import { Editor, type JSONContent } from "@tiptap/core";

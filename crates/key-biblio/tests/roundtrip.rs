@@ -387,45 +387,6 @@ fn quick_copy_formats() {
 }
 
 #[test]
-fn auto_export_rewrites_only_on_change() {
-    let (dir, store) = store();
-    import_all(&store, RIS, Format::Ris);
-    let path = dir.path().join("library.bib");
-    let target = key_biblio::autoexport::upsert(
-        &store,
-        key_biblio::autoexport::Target {
-            id: String::new(),
-            collection_id: None,
-            format: Format::Bibtex,
-            path: path.clone(),
-            options: ExportOptions::default(),
-            last_written: None,
-            last_checked: None,
-            last_error: None,
-            count: None,
-        },
-    )
-    .unwrap();
-    assert!(target.last_error.is_none(), "{target:?}");
-    let first = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(first.matches("\n@").count() + 1, 3);
-    let written = target.last_written;
-    std::thread::sleep(std::time::Duration::from_millis(5));
-    let again = key_biblio::autoexport::run(&store, None).unwrap();
-    assert_eq!(again[0].last_written, written, "unchanged library, unchanged file");
-    let id = export::sources(&store, &Scope::default()).unwrap()[0].id.clone();
-    let mut patch = serde_json::Map::new();
-    patch.insert("volume".into(), json!("99"));
-    store.update_source(&id, &patch).unwrap();
-    key_biblio::autoexport::run(&store, None).unwrap();
-    let second = std::fs::read_to_string(&path).unwrap();
-    assert!(second.contains("volume = {99}"));
-    // Only that entry's lines changed.
-    let changed = first.lines().zip(second.lines()).filter(|(a, b)| a != b).count();
-    assert!(changed <= 2, "{changed} lines changed");
-}
-
-#[test]
 fn large_files_stay_fast() {
     let mut text = String::new();
     for i in 0..12_000 {

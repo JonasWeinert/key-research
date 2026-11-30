@@ -293,3 +293,36 @@ Stayed, on purpose or for a decision:
 - **Main's review browser** (a browser in the review's full-text pane, `index.ts`) and
   `review_reader_follow` stay in main: they are window and browser glue.
 - **The add-to-review selection action** was already a contribution owned by the review.
+
+## 12. The reference managers: org.key.zotero, org.key.endnote, org.key.bibtex
+
+Moved: `crates/key-zotero` and `crates/key-endnote` (their instances hold the run lock and
+progress the host held), and a new `crates/key-bibsync` with `bibsync.rs` and `autoexport.rs`
+from `key-biblio`; their 27 `library.zotero.*`, `library.endnote.*`, `library.bibFile.*` and
+`library.autoExport.*` actions, now the manifests' (schemas unchanged); the Key Sync timer and
+installer, EndNote's and the .bib links' timers (`main/plugin.ts`); the Zotero sheet, status
+item, settings and marks, the EndNote and .bib panels and settings (`ui/`); their tests.
+
+Contributions and seams:
+
+- **The Add sheet's tiles** are a shell point (`contributions/add-managers.tsx`: the tile, its
+  panel and which dropped paths it takes, plus the pieces panels share). Each plugin adds its
+  tile; Mendeley and the other file-only managers are the library's (`add-manager-panels.tsx`).
+- **Workspace Settings › Zotero** is the library's page drawn from sections
+  (`contributeSettingsSection`): Zotero's, EndNote's and the .bib links'. It hides only when all
+  three are off.
+- **Zotero's marks** in the library (rows, collections, a source's Zotero line) come through
+  `org.key.zotero.marks` (`ui/api.ts`); the library's side is `renderer/zotero-marks.tsx`, which
+  draws nothing while Zotero is off. Main's `ui.zotero.plugin` reaches the installer through the
+  main seam `org.key.zotero.plugin`.
+- **The library** is reached from Rust through the host's `library.import` seam (`attachFile`,
+  `imported`, which wakes indexing and lookups).
+- **Auto-export** runs in each host's bibtex instance; a host prelude from `main/plugin.ts`
+  starts it with the host, and turning the plugin off ends it.
+
+Stayed, on purpose or for a decision (see the tracker): the sync timers stay timers (the ledger
+cannot carry Key Sync's pace or a 15-second cadence); the Zotero database timer and the Zotero
+workspace helpers stay in main's `index.ts` (workspace registry, app settings, proxies) but run
+Zotero's actions as the plugin; `key-biblio` and the citation keys stay owned by
+`org.key.bibtex`, as before.
+

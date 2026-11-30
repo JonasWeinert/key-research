@@ -1,0 +1,259 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.endnote",
+  "name": "EndNote",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "EndNote import and change checks.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-endnote"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.endnote.libraries",
+        "title": "Find EndNote libraries",
+        "description": "The EndNote libraries found on this computer.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.endnote.preview",
+        "title": "Preview an EndNote library",
+        "description": "What an explicit EndNote library holds. Nothing is stored; the library is only read.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "path"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.endnote.import",
+        "title": "Import an EndNote library",
+        "description": "Import an explicit EndNote library with options.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "path"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.endnote.configure",
+        "title": "Follow an EndNote library",
+        "description": "Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "remove": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.endnote.status",
+        "title": "EndNote status",
+        "description": "The followed EndNote library, its options and last report.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.endnote.progress",
+        "title": "EndNote progress",
+        "description": "The running EndNote import or sync's stage and counts, or null.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "library.endnote.sync",
+        "title": "Sync from EndNote",
+        "description": "Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "force": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.endnote.*"
+    ],
+    "crates": [
+      "key-endnote"
+    ]
+  }
+}
