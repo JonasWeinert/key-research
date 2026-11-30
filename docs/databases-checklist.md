@@ -241,7 +241,75 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       load, sort on a formula column, filter on a formula column, first window, RSS after
       load and at peak, debug and release. Targets: sort on a formula column under 60 ms
       in release once values are cached, first window unaffected by formulas outside it.
-- [ ] 6.7 "Progress and deviations" updated.
+The items below were added by the user while phase 6 was running. They belong to phase 6.
+
+- [ ] 6.8 Sub-items, storage and engine. A row can have a parent row in the same database
+      (a todo with subtasks, to any depth). Next key-store migration: nullable `parent_id`
+      on `db_rows` referencing `db_rows(id)`, indexed with (database_id, parent_id, rank);
+      rank orders a row among its siblings. The store rejects cycles and parents from
+      another database. Deleting a row deletes its whole subtree as one undoable journal
+      entry (undo restores the subtree with its links). Apply ops: set parent (with rank),
+      indent, outdent; moving a row moves its subtree. Record the design in the plan.
+      Tests: cycle rejected, subtree delete and undo, move keeps the subtree.
+- [ ] 6.9 Sub-items in views (host). A view has a `nested` option. Nested: rows are ordered
+      as a tree (siblings sorted by the view's sorts), each row in a window carries its
+      depth, whether it has children, and its child count; collapsed parents (saved per
+      view, like group collapse) hide their subtree from the index so windows stay dense.
+      A filter or search keeps the ancestors of matching rows, marked as context rows.
+      Not nested: sub-items appear as ordinary rows and can be filtered by a built-in
+      "Parent" condition (is empty, is, is not). Grouping applies to top-level rows when
+      nested. The 50,000-row performance and RSS tests gain a tree case (five children per
+      parent, three levels) with the same budgets.
+- [ ] 6.10 Sub-items built-ins: every database has read-only "Parent" and "Sub-items"
+      pseudo-relation columns that can be shown, filtered on and used by rollups without
+      the user creating a relation column; a rollup over "Sub-items" gives progress
+      (percent of a checkbox column checked, count done of total) shown as a small
+      progress bar cell. Uses the rollup type from 6.3.
+- [ ] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
+      by depth, "New sub-item" in the row menu and by pressing Tab on a new empty row;
+      Tab and Shift-Tab indent and outdent the focused row when its title is not being
+      edited (keep cell-to-cell Tab while editing as it is today, and say what you chose);
+      dragging a row onto another makes it a sub-item, dragging between rows places it as
+      a sibling at that depth, with a drop indicator showing the depth. The row page lists
+      its sub-items with add, check and open, and shows its parent as a breadcrumb.
+- [ ] 6.12 View layouts, model and host. A view's `layout` is one of table, board, list,
+      gallery, calendar, timeline, each with its own saved options (board: group column
+      and optional sub-group; gallery and list: which properties show on a card or row,
+      card size; calendar: date column; timeline: start and end date columns, zoom). All
+      layouts are fed by host windows; none loads the whole database into the renderer.
+      Board columns are the view's groups (each group is a range of the grouped index, so
+      a board column windows independently). Calendar and timeline ask for rows in a date
+      range: add range operators for date columns (on or after, on or before, between,
+      and relative ones: today, this week, this month, next / past N days) to the date
+      column type, usable in ordinary filters too. Tests for each layout's windowing.
+- [ ] 6.13 Board layout: columns from a select (or checkbox, or relation) column in option
+      order with counts and an optional "No value" column; cards show the title and the
+      chosen properties; dragging a card to another column sets the cell, dragging within
+      a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
+      column adds a row with that value; columns can be hidden and collapsed. Sub-items
+      show as a progress line on the parent's card when nested.
+- [ ] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
+      trailing text and pills), sub-items nested with disclosure triangles, the same
+      selection, context menu, keyboard and "New" row as the table.
+- [ ] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
+      properties, three card sizes, virtualized by row of cards.
+- [ ] 6.16 Calendar layout: month and week, rows placed by the view's date column
+      (spanning days when the date has an end), "+" on a day adds a row with that date,
+      dragging a row to another day changes the date, rows without a date listed in a
+      "No date" tray. Only the visible range is requested.
+- [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
+      with day / week / month / quarter zoom, a title column at the left (nested when the
+      view is nested), drag a bar to move it and its ends to resize, today marked. Only
+      the visible range is requested.
+- [ ] 6.18 Layout picker: adding a view offers the six layouts with icons; a view's menu
+      has Layout and the layout's options; switching layout keeps the view's filter, sorts
+      and name. Each layout handles its empty state and a missing required column (a
+      calendar with no date column offers to choose or create one).
+- [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
+      shoot each in light and dark, look at them, fix what is wrong, and list what the
+      screenshots cannot show. vitest for every new `*-model.ts`.
+
+- [ ] 6.20 "Progress and deviations" updated (do this last in phase 6).
 
 ## Phase 7: finish
 
