@@ -91,6 +91,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { browserExtensionApi } from "./browser-bridge/sources";
+import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./browser-bridge/contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
@@ -4019,7 +4020,9 @@ else
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
-      if (wasmHost.available()) void wasmHost.start().then(({ issues }) => { for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
+      let wasmManifests: BrowserManifest[] = [];
+      if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
+        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());
       if (devFolders.length) {
         const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
@@ -4082,7 +4085,7 @@ else
         browserBridge = await new BrowserBridge({
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
-          extension: browserExtensionApi({
+          extension: { ...browserExtensionApi({
             workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
             invoke: (c, a, w) => registry.invoke(c, a, w),
             action: (name, params) => actionCatalogue.run(name, params),
@@ -4093,7 +4096,20 @@ else
               return workspace;
             },
             changed: () => emit("library-changed"),
-          }),
+          }), ...contributionsApi(new BrowserContributions({
+            // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
+            manifests: async () => {
+              const on = new Set((await kernelClient!.plugins()).plugins.filter((p) => p.state !== "disabled" && p.state !== "declared").map((p) => p.id));
+              const workers = pluginHost ? pluginHost.runtime.runningIds().map((id) => pluginHost!.runtime.manifest(id) as unknown as BrowserManifest | undefined).filter((m): m is BrowserManifest => !!m) : [];
+              return [...wasmManifests, ...workers].filter((m) => on.has(m.id));
+            },
+            kernel: kernelClient!, gate: runtimeGate,
+            confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
+              type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
+              message: `Allow “${plugin}” on ${new URL(origin).host}?`,
+              detail: `It can ${capabilityPhrase(capabilities)} on this site. You can withdraw this in Settings › Plugins.`,
+            })).response === 0,
+          })) },
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
           revealExtension: (kind) => {
