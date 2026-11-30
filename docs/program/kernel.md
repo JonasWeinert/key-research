@@ -40,6 +40,8 @@ K1 is the critical path. It builds `crates/key-kernel` (library) and `key-kernel
 - **Secrets:** the Keychain moves into `kernel.secrets`.
 - **Tests:** caller-identity and grant contract tests for every path (UI, REST, MCP, CLI, agent), replaying B2's scope and contract tests unchanged.
 
+K1 status (wave/k1-kernel): built as described in `docs/architecture/kernel-api.md`; what is left is listed under "K1 kernel authority" in `tracker.md`.
+
 ## Phase 2: after K1 lands
 
 | Track | Steps | Scope |
