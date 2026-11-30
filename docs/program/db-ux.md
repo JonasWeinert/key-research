@@ -100,3 +100,11 @@ Screenshots reviewed (light and dark): `/private/tmp/claude-501/-Users-jonas--cl
 - The app-wide UI standards (`wave/ui-standards`) were being written in parallel; this
   branch uses existing tokens and px values on the 4/8 scale where the new `--kx-space-*`
   tokens do not exist yet.
+
+### Final check
+
+key-store lib 321 passed (the 50,000-row tree benchmark fails only under parallel load and
+passes alone, as on the base branch); key-actions all passed; key-desktop-host 238 passed,
+1 ignored; renderer Vitest 230 files, 1,131 tests passed; `npm run typecheck`,
+`check:theme-colors`, the action inventory check and the existing `database-specimen.cjs`
+geometry run pass.
