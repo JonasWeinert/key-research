@@ -3,4 +3,4 @@
 0003-remove-t3-names-from-protocol-clients.patch # From the fork's key branch: no T3 names in the shipped protocol clients.
 0004-add-headless-runtime.patch # From the fork's key branch: packages/key-agent-runtime (Codex, Claude Code CLI, ACP).
 0005-describe-the-runtime-fork.patch # Key-specific: describe what the vendored tree now holds.
-0006-keep-mcp-tokens-out-of-claude-arguments.patch # Key-specific: Claude Code reads MCP headers from a private file, not its arguments.
+0006-keep-mcp-tokens-out-of-claude-arguments.patch # From the fork's key branch (909d357c1e): Claude Code reads MCP headers from a private file, not its arguments.
