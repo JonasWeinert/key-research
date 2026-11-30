@@ -14,6 +14,7 @@ import { shareTargets } from "../share/registry";
 import { installShareProviders } from "../share/providers";
 import { settingsPages } from "../settings-catalog";
 import { sidebar } from "./sidebar";
+import { statusItems } from "./status";
 
 interface Manifest { id: string; layer: string; owns?: Record<string, string[]> }
 
@@ -36,7 +37,7 @@ it("owns every action, command, component and crate exactly once", async () => {
     doubly: { actions: [], commands: [], paths: [], crates: [] },
   });
   const ids = new Set(manifests.map((m) => m.id));
-  const points = [menus, inspectorSections, views, shareTargets, settingsPages, sidebar] as const;
+  const points = [menus, inspectorSections, views, shareTargets, settingsPages, sidebar, statusItems] as const;
   const strangers = points.flatMap((point) => point.all().filter((c) => !ids.has(c.owner)).map((c) => `${point.id}: ${c.owner}`));
   expect(strangers).toEqual([]);
   // Kernel and shell are the two always-on manifests; every other one can be switched off.
