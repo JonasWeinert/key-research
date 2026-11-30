@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import type { Invoke } from "./library-api";
 import { withDatabaseActions } from "./database-specimen-actions";
+import { INBOX_ROUTES, typedHost } from "./test-action-host";
 
 const search = vi.hoisted(() => vi.fn());
 vi.mock("./item-links", () => ({ linkTargets: search, targetRef: (item: { id: string; kind: "note"; title: string }) => ({ id: item.id, itemKind: item.kind, title: item.title }) }));
@@ -67,10 +68,11 @@ describe("relation cell picker", () => {
   });
   it("preserves row anchors from title search and excludes them for subjects", async () => {
     search.mockResolvedValue([]);
-    const invoke: Invoke = async <T,>(command: string) => {
+    // Search everywhere through its typed action (legacy store_find refused unless B1_LEGACY).
+    const invoke: Invoke = typedHost(async <T,>(command: string) => {
       if (command === "store_find") return { titles: [{ id: "db", title: "Task row", detail: "Tasks", anchor: "row:r1" }, { id: "page", title: "Whole page" }] } as T;
       throw Error(command);
-    };
+    }, INBOX_ROUTES);
     const save = vi.fn();
     const props = { column: { ...column, config: { kinds: ["record"] } }, value: [], invoke, workspaceId: "w", onSave: save, onCancel: () => {}, onMove: () => {} };
     await act(async () => {
@@ -102,10 +104,11 @@ describe("relation cell picker", () => {
   });
   it("includes workspace records through the existing title search", async () => {
     search.mockResolvedValue([]);
-    const invoke: Invoke = async <T,>(command: string) => {
+    // Search everywhere through its typed action (legacy store_find refused unless B1_LEGACY).
+    const invoke: Invoke = typedHost(async <T,>(command: string) => {
       if (command === "store_find") return { titles: [{ id: "p", title: "Workspace page" }] } as T;
       throw Error(command);
-    };
+    }, INBOX_ROUTES);
     const save = vi.fn();
     await act(async () => {
       root.render(<DatabaseRelationEditor column={{ ...column, config: { kinds: ["record"] } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" allowAnchors={false} onSave={save} onCancel={() => {}} onMove={() => {}} />);

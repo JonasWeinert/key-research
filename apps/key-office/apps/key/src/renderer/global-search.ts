@@ -68,11 +68,11 @@ export function useFind(invoke: Invoke | undefined, workspaceId: string | undefi
     const args = findArgs(state, limit);
     const timer = setTimeout(async () => {
       // A newer keystroke's search replaces this one on the host (each phase by its own key).
-      const first = await findOnHost(invoke, workspaceId, { ...args, phase: "titles", $supersede: `${supersede.current}:titles` }).catch(() => undefined);
+      const first = await findOnHost(workspaceId, { ...args, phase: "titles" }, `${supersede.current}:titles`).catch(() => undefined);
       if (!current()) return;
       if (first) setResult(asResult(first));
       if (!first?.pending) return;
-      const all = await findOnHost(invoke, workspaceId, { ...args, $supersede: `${supersede.current}:full` }).catch(() => undefined);
+      const all = await findOnHost(workspaceId, args, `${supersede.current}:full`).catch(() => undefined);
       if (current() && all) setResult(asResult(all));
     }, args.text ? 50 : 0);
     return () => clearTimeout(timer);

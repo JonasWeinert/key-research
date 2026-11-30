@@ -124,3 +124,11 @@ export const MANAGER_ROUTES: Record<string, string> = {
   "library.import.files": "store_import_files", "library.source.attachFile": "store_attach_file",
 };
 Object.assign(ITEM13_ROUTES, MANAGER_ROUTES);
+
+/** Item 12: the selection inbox, search everywhere and the scholarly lookup. */
+export const INBOX_ROUTES: Record<string, string> = {
+  "library.inbox.state": "inbox_state", "library.inbox.save": "inbox_save", "library.inbox.overview": "inbox_selection_overview",
+  "library.inbox.add": "inbox_add", "library.inbox.addUndo": "inbox_add_undo", "library.inbox.works": "inbox_works",
+  "library.find": "store_find", "library.scholarly.lookup": "scholarly_lookup_resource",
+};
+Object.assign(ITEM13_ROUTES, INBOX_ROUTES);

@@ -84,6 +84,7 @@ export function useWebReferences({
     () =>
       readerLibraryWorks({
         invoke: <T,>(command: string, args?: Record<string, unknown>) => invoke<T>(command, args, workspaceId),
+        workspaceId,
         open: (id) => void bridge().tabAction("open-source-page", { workspaceId, sourceId: id }),
         collections: () => invoke<Source | null>("store_source", { id: sourceId }, workspaceId).then((s) => s?.collections ?? []),
         addFrom: (work) => addFromSource(invoke, { workspaceId, sourceId }, work),

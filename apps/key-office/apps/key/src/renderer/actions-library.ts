@@ -199,7 +199,20 @@ export interface LibraryActionContract {
   "library.canvas.save": [{ id?: string | null; title?: string | null; doc?: unknown }, StoredCanvas];
   "library.canvas.delete": [Id, null];
   "library.source.details": [{ hash: string }, { tags: string[]; collections: string[]; properties: Record<string, unknown> }];
+  // Item 12: the selection inbox, search everywhere and the scholarly lookup.
+  "library.inbox.state": [{ works: object[] }, InboxState[]];
+  "library.inbox.save": [{ work: object; origin?: object | null }, InboxState & { existed: boolean }];
+  "library.inbox.overview": [Ids, import("./selection-inbox").InboxOverview];
+  "library.inbox.add": [Ids & { collections?: string[] | null }, InboxAdded];
+  "library.inbox.addUndo": [{ added: InboxAdded["added"] }, number];
+  "library.inbox.works": [Ids, unknown[]];
+  "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, import("./unified-search").HostFind];
+  "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
+/** A work's place: in the Inbox (its item), in the library (its source) or neither. */
+export type InboxState = { state: "none" | "inbox" | "library"; itemId?: string; sourceId?: string };
+/** What an Inbox add did: the items that became sources, and the ones it left and why. */
+export type InboxAdded = { added: { itemId: string; sourceId: string }[]; skipped: { itemId: string; sourceId?: string | null; reason: string }[] };
 export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };
 export type StoredCanvas = CanvasSummary & { doc: unknown };
 type Params<K extends keyof LibraryActionContract> = { workspaceId: string } & (LibraryActionContract[K][0] extends Empty ? object : LibraryActionContract[K][0]);

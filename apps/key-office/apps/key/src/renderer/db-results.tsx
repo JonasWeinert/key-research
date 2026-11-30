@@ -207,7 +207,7 @@ export function DbResults({ api, invoke, workspaceId, runId, connectors, label, 
     void (async () => {
       for (let at = 0; at < records.length && live; at += 200) {
         const part = records.slice(at, at + 200);
-        const answer = await inboxStates(invoke, workspaceId, part);
+        const answer = await inboxStates(workspaceId, part);
         if (!live) return;
         setStates((s) => ({ ...s, ...Object.fromEntries(part.map((r, i) => [r.key, answer[i] ?? { state: r.inLibrary ? "library" : "none", sourceId: r.inLibrary }])) }));
       }

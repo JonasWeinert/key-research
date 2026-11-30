@@ -258,6 +258,7 @@ export default function PdfReader() {
     const workspaceId = initial.workspaceId;
     return readerLibraryWorks({
       invoke: <T,>(command: string, args?: Record<string, unknown>) => call<T>(command, args),
+      workspaceId: typedWorkspace(workspaceId),
       open: (sourceId) => void bridge().readerOpenSource?.(sourceId),
       collections: () =>
         call<{ items: { collections?: string[] }[] }>("store_sources", { ids: [initial.source.hash], limit: 1, scope: "all" }).then(

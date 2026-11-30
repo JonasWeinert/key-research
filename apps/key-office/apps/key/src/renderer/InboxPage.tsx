@@ -644,7 +644,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
               <button key="cite" role="menuitem" onClick={run(() => copy(() => copyWorkReferences(invoke, workspaceId, row.ids)))}>
                 <Icon name="quote" size={13} /> {many ? "Copy references" : "Copy reference"}
               </button>,
-              <button key="bib" role="menuitem" onClick={run(() => copy(() => copyWorkBibtex(invoke, workspaceId, row.ids)))}>
+              <button key="bib" role="menuitem" onClick={run(() => copy(() => copyWorkBibtex(workspaceId, row.ids)))}>
                 <Icon name="copy" size={13} /> Copy BibTeX
               </button>,
               ...selectionActionsFor(ctx).map((a) => (

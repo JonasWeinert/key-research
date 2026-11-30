@@ -13,6 +13,7 @@ import { AddToLibraryButton, LibraryWorks, workKey, type CitedWork, type Library
 import { Icon } from "../icons";
 import { showMenu, type MenuEntry } from "../item-ui";
 import { bridge, type Invoke } from "../library-api";
+import { libraryAction } from "../actions-library";
 import { FloatingWorkCard } from "../floating-work-card";
 import { webResultOf } from "../reader-library-works";
 import { useWorkMetadata } from "./work-details";
@@ -134,7 +135,7 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         return id ? "library" : "inbox";
       },
       inInbox: async (list) => {
-        const states = await invoke<{ state: string }[]>("inbox_state", { works: list.map((w) => ({ ...webResultOf(w), landingUrl: w.url ?? null })) }, workspaceId).catch(() => []);
+        const states = await libraryAction("library.inbox.state", { workspaceId, works: list.map((w) => ({ ...webResultOf(w), landingUrl: w.url ?? null })) }).catch(() => []);
         return list.filter((_, i) => states[i]?.state === "inbox").map((w) => w.key);
       },
     });

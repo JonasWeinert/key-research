@@ -100,6 +100,7 @@ function ReaderReferences({ workspaceId, documentHash, onCount }: { workspaceId:
     () =>
       readerLibraryWorks({
         invoke: <T,>(command: string, args?: Record<string, unknown>) => shellApi().invoke<T>(command, args, workspaceId),
+        workspaceId,
         open,
         collections: async () => collectionsRef.current,
         addFrom: (work) => addFromSource((command, args, ws) => shellApi().invoke(command, args, ws ?? workspaceId), { workspaceId, sourceId: sourceIdRef.current ?? null }, work),

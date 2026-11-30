@@ -10,7 +10,17 @@ import { GlobalDrawer, GlobalDialog } from "./GlobalDrawer";
 import { useEffect, useState, useRef } from "react";
 import { openBibImport } from "./BiblioSheets";
 import type { LibraryHomeProps } from "./LibraryHome";
+import "./actions-files";
+import { libraryAction, type LibraryActionContract } from "./actions-library";
 type Invoke = LibraryHomeProps["invoke"];
+type EntryAction = "library.entries.list" | "library.entries.get" | "library.entries.save" | "library.scholarly.lookup";
+/** A typed call in the named workspace. LibraryHome's all-workspaces scope can leave it open:
+ *  then the call keeps its legacy route, where main lists every workspace's entries or picks
+ *  the only workspace. */
+function entryCall<K extends EntryAction>(invoke: Invoke, workspaceId: string | undefined, name: K, command: string, params: LibraryActionContract[K][0]): Promise<LibraryActionContract[K][1]> {
+  if (workspaceId) return libraryAction(name, { ...params, workspaceId } as Parameters<typeof libraryAction<K>>[1]);
+  return invoke(command, params as Record<string, unknown>);
+}
 export interface SourceEntry {
   id: string;
   kind: string;
@@ -183,7 +193,7 @@ export function EntryDetails({
   useEffect(() => {
     if (!entry) return;
     let live = true;
-    void invoke<SourceEntry>("workspace_entry", { id: entry.id }, id)
+    void entryCall(invoke, id, "library.entries.get", "workspace_entry", { id: entry.id })
       .then((r) => {
         if (live) {
           setExtras(
@@ -228,7 +238,10 @@ export function EntryDetails({
     setBusy(true);
     setError("");
     try {
-      const saved = await invoke<SourceEntry>(
+      const saved = await entryCall(
+        invoke,
+        id,
+        "library.entries.save",
         "workspace_save_entry",
         {
           id: entry?.id ?? null,
@@ -262,7 +275,6 @@ export function EntryDetails({
           expectedRevision: loaded?.revision ?? null,
           projectId: projectId ?? null,
         },
-        id,
       );
       baseline.current = fields;
       setLoaded(saved);
@@ -280,7 +292,7 @@ export function EntryDetails({
     setError("");
     try {
       setLookup(
-        await invoke("scholarly_lookup_resource", { resource: url.trim() }, id),
+        await entryCall(invoke, id, "library.scholarly.lookup", "scholarly_lookup_resource", { resource: url.trim() }),
       );
     } catch (e) {
       setError(String(e));
@@ -384,13 +396,16 @@ export function EntryDetails({
                   .then(async (info: any) => {
                     if (!loaded)
                       throw Error("Reload the reference to link this PDF");
-                    const saved = await invoke<SourceEntry>(
+                    const saved = await entryCall(
+                      invoke,
+                      id,
+                      "library.entries.save",
                       "workspace_save_entry",
                       {
                         id: loaded.id,
-                        sourceType: loaded.properties.sourceType,
+                        sourceType: loaded.properties.sourceType as string,
                         title: loaded.title,
-                        url: loaded.properties.url ?? "",
+                        url: (loaded.properties.url as string | undefined) ?? "",
                         content: loaded.body,
                         properties: {
                           ...loaded.properties,
@@ -398,7 +413,6 @@ export function EntryDetails({
                         },
                         expectedRevision: loaded.revision,
                       },
-                      id,
                     );
                     setLoaded(saved);
                     onSaved();
@@ -575,14 +589,12 @@ export function EntriesList({
     const seq = ++request.current;
     setBusy(true);
     try {
-      const p = await invoke<{
-        entries: SourceEntry[];
-        total: number;
-        nextOffset: number | null;
-      }>(
+      const p = await entryCall(
+        invoke,
+        workspaceId,
+        "library.entries.list",
         "workspace_entries",
         { projectId: projectId ?? null, query: submitted, offset, limit: 50 },
-        workspaceId,
       );
       if (seq !== request.current) return;
       setEntries((old) => (offset ? [...old, ...p.entries] : p.entries));

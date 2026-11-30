@@ -6,6 +6,7 @@ import { relationItems, relationLabel } from "./DatabaseRelationChips";
 import { relationMore } from "./database-relation-model";
 import { toast } from "./item-actions";
 import { linkTargets, targetRef } from "./item-links";
+import { findOnHost } from "./unified-search";
 import { SuggestionMenu, type SuggestionMenuHandle } from "./note-editor/SuggestionMenu";
 import type { SourceRef } from "./note-editor/types";
 import type { Invoke } from "./library-api";
@@ -101,7 +102,7 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
       const wantRecords = !config.kinds || config.kinds.includes("record");
       const [targets, pages] = await Promise.all([
         linkTargets(invoke, workspaceId, query.trim(), config.kinds, allowAnchors ? 12 : 60),
-        wantRecords ? invoke<{ titles: { id: string; title: string; detail?: string; anchor?: string | null }[] }>("store_find", { text: query.trim(), kinds: ["record"], phase: "titles", limit: allowAnchors ? 12 : 60 }, workspaceId) : Promise.resolve({ titles: [] }),
+        wantRecords ? findOnHost(workspaceId, { text: query.trim(), kinds: ["record"], phase: "titles", limit: allowAnchors ? 12 : 60 }) : Promise.resolve({ titles: [] }),
       ]);
       const other = targets.filter(target => allowAnchors || !target.anchor).map(targetRef);
       const records: SourceRef[] = pages.titles.filter(page => allowAnchors || !page.anchor).map(page => ({

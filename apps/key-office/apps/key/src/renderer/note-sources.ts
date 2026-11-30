@@ -24,9 +24,9 @@ export function sourceRef(source: Source): SourceRef {
 /** A search entry as the note pickers show and insert it. */
 /** The headings of notes whose title matches `title` that match `heading` (all of them when it is
  *  empty), as link targets `key://note/<id>#heading:<slug>`. */
-export async function noteHeadingRefs(invoke: Invoke, workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
+export async function noteHeadingRefs(workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
   const { searchTitles } = await import("./unified-search");
-  const notes = split.title ? (await searchTitles(invoke, workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
+  const notes = split.title ? (await searchTitles(workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
   const words = split.heading.toLowerCase();
   const out: SourceRef[] = [];
   for (const found of notes) {
@@ -81,12 +81,12 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       const { searchTitles } = await import("./unified-search");
       // "Plan#Methods": a heading of a note, as documents' headings are linked.
       const split = splitHeadingQuery(query);
-      if (split) return noteHeadingRefs(invoke, workspaceId, split);
-      return (await searchTitles(invoke, workspaceId, query, { limit: 6 })).map(foundRef);
+      if (split) return noteHeadingRefs(workspaceId, split);
+      return (await searchTitles(workspaceId, query, { limit: 6 })).map(foundRef);
     },
     searchItemsMore: async (query: string): Promise<SourceRef[]> => {
       const { searchAll } = await import("./unified-search");
-      const merged = await searchAll(invoke, workspaceId, query, { limit: 8 });
+      const merged = await searchAll(workspaceId, query, { limit: 8 });
       return [...merged.titles, ...merged.text, ...merged.meaning].map(foundRef);
     },
     citeLabel: async (ref: SourceRef, page?: number) => {

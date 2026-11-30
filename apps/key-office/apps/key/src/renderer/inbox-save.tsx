@@ -65,7 +65,7 @@ export async function saveToInbox(workspaceId: string, work: InboxWork, origin: 
 // Lists ask for many works at once: one `inbox_state` per moment and workspace.
 const states = new Map<string, StateAnswer>();
 const pending = new Map<string, { work: InboxWork; resolve: (s: StateAnswer) => void }[]>();
-function stateOf(invoke: Invoke, workspaceId: string, work: InboxWork): Promise<StateAnswer> {
+function stateOf(workspaceId: string, work: InboxWork): Promise<StateAnswer> {
   const cached = states.get(`${workspaceId}|${keyOf(work)}`);
   if (cached) return Promise.resolve(cached);
   return new Promise((resolve) => {
@@ -76,7 +76,7 @@ function stateOf(invoke: Invoke, workspaceId: string, work: InboxWork): Promise<
     setTimeout(() => {
       const batch = pending.get(workspaceId) ?? [];
       pending.delete(workspaceId);
-      void invoke<StateAnswer[]>("inbox_state", { works: batch.map((b) => b.work) }, workspaceId)
+      void libraryAction("library.inbox.state", { workspaceId, works: batch.map((b) => b.work) })
         .catch(() => [] as StateAnswer[])
         .then((answers) =>
           batch.forEach((b, i) => {
@@ -96,7 +96,7 @@ export function useInboxState(invoke: Invoke, workspaceId: string | undefined, w
   useEffect(() => {
     if (!work || !workspaceId || !work.title) return;
     let live = true;
-    const read = () => void stateOf(invoke, workspaceId, work).then((s) => live && setState(s));
+    const read = () => void stateOf(workspaceId, work).then((s) => live && setState(s));
     read();
     const off = onFeedsChanged(read);
     return () => {

@@ -46,7 +46,7 @@ it("preserves note picker query defaults and reads headings from the named note"
   const fixture = host(), sources = noteSources(fixture.invoke, "one");
   await sources.searchSources("  Methods  "); expect(fixture.calls.at(-1)?.args).toEqual({ text: "Methods", limit: 8, offset: 0, sort: "title", descending: false });
   await sources.searchSources(" "); expect(fixture.calls.at(-1)?.args).toEqual({ text: null, limit: 8, offset: 0, sort: "added", descending: true });
-  expect(await noteHeadingRefs(fixture.invoke, "one", { title: "Research", heading: "res" })).toEqual([{ id: "n", title: "Results", detail: "Heading in Research", itemKind: "note", anchor: "heading:results" }]);
+  expect(await noteHeadingRefs("one", { title: "Research", heading: "res" })).toEqual([{ id: "n", title: "Results", detail: "Heading in Research", itemKind: "note", anchor: "heading:results" }]);
   expect(fixture.calls.at(-1)).toEqual({ command: "store_note", args: { id: "n" }, workspace: "one" });
 });
 it("shares one status request per workspace and preserves change suppression and queue cadence", async () => {
