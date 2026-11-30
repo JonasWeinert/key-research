@@ -26,7 +26,7 @@ it("reads every first-party manifest, kernel and shell first", () => {
 });
 
 it("hides a switched-off app plugin's tabs, sidebar rows and status items, and brings them back", async () => {
-  expect(ids(sidebar, "org.key.feeds")).toEqual(["inbox"]);
+  expect(ids(sidebar, "org.key.review")).toEqual(["reviews"]);
   expect(ids(statusItems, "org.key.feeds")).toEqual(["inbox"]);
   expect(ids(views, "org.key.review")).toEqual(["review"]);
   const before = { views: views.snapshot(), sidebar: sidebar.snapshot() };
@@ -34,18 +34,22 @@ it("hides a switched-off app plugin's tabs, sidebar rows and status items, and b
   await kernelPlugins.setEnabled({ pluginId: "org.key.feeds", enabled: false });
   await kernelPlugins.setEnabled({ pluginId: "org.key.review", enabled: false });
   expect(isPluginEnabled("org.key.feeds")).toBe(false);
-  expect(ids(sidebar, "org.key.feeds")).toEqual([]);
+  expect(ids(sidebar, "org.key.review")).toEqual([]);
   expect(ids(statusItems, "org.key.feeds")).toEqual([]);
+  // The Inbox's row is the library's: it stays without feeds.
+  expect(ids(sidebar, "org.key.library")).toContain("inbox");
   expect(ids(views, "org.key.review")).toEqual([]);
   expect(sidebar.all().map((c) => c.data.id)).not.toContain("reviews");
   // Subscribers (React's useSyncExternalStore) see a new snapshot, so the shell draws again.
   expect(views.snapshot()).not.toBe(before.views);
   expect(sidebar.snapshot()).not.toBe(before.sidebar);
   // Still registered: Settings › Plugins lists what it would add.
-  expect(sidebar.registered().some((c) => c.owner === "org.key.feeds")).toBe(true);
+  expect(sidebar.registered().some((c) => c.owner === "org.key.review")).toBe(true);
 
   await kernelPlugins.setEnabled({ pluginId: "org.key.feeds", enabled: true });
-  expect(ids(sidebar, "org.key.feeds")).toEqual(["inbox"]);
+  await kernelPlugins.setEnabled({ pluginId: "org.key.review", enabled: true });
+  expect(ids(sidebar, "org.key.review")).toEqual(["reviews"]);
+  expect(ids(statusItems, "org.key.feeds")).toEqual(["inbox"]);
 });
 
 it("turns off what needs a plugin with it, and on what it needs", async () => {
@@ -79,7 +83,7 @@ it("switches a plugin from Settings › Plugins, and its page says what it adds"
   expect(host.querySelector('input[aria-label="Notes on"]')).toBeNull();
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Feeds: details"]')!.click());
   expect(host.textContent).toContain("Adds to Key");
-  expect(host.textContent).toContain("Inbox");
+  expect(host.textContent).toContain("Feeds & alerts");
   await act(async () => root.unmount());
   host.remove();
 });

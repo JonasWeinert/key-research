@@ -1,6 +1,6 @@
 /** Deterministic in-memory host. No filesystem, IPC, engines, network or native windows. */
 import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
-import type { CanvasDoc } from "./canvas/model";
+import type { CanvasDoc } from "../../../../../../plugins/org.key.canvas/ui/api";
 import type { Highlight } from "./item-actions";
 import type { ActionTransportOptions } from "../shared/actions";
 import specimenReview from "./shell-review-specimen.json";
@@ -150,6 +150,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
 /** A whole shell window (App: sidebar, tab strip, content and status bar) on the same
  *  deterministic data. Its one tab shows `section`; every bridge call it makes is answered
  *  here, and anything else is recorded as unexpected, as for the view specimens. */
+const specimenRetention = { unreadDays: 90, readDays: 30, dismissedDays: 7 };
+const specimenArxiv = [{ code: "cs.LG", name: "Machine learning", url: "https://rss.arxiv.org/rss/cs.LG" }, { code: "q-bio.NC", name: "Neurons and cognition", url: "https://rss.arxiv.org/rss/q-bio.NC" }];
 const specimenSubscriptions = [
   { id: "sub-journal", kind: "venue", title: "Journal of Sleep Research", config: { openalexId: "S1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-01T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 2, total: 6, lastItemAt: Date.parse("2026-11-29T08:00:00Z"), problem: null },
   { id: "sub-author", kind: "author", title: "Jan Born", config: { openalexId: "A1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-02T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 1, total: 3, lastItemAt: Date.parse("2026-11-28T08:00:00Z"), problem: null },
@@ -211,13 +213,17 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     // Sheets over the window: native views draw no frames here.
     "ui.overlay.open": { frames: [] },
     "library.tag.suggest": [], "library.property.list": [], "history.list": { undo: null, redo: null, entries: [] },
+    // The Inbox (the library's) and what feeds follows.
+    "library.inbox.counts": { unread: 3, fresh: 0, subscriptions: 2 },
+    "library.inbox.items": specimenInbox,
+    "feeds.subscription.list": specimenSubscriptions,
+    "feeds.retention.get": specimenRetention,
+    "feeds.fromLibrary": [],
+    "feeds.arxivCategories": specimenArxiv,
     "library.review.get": specimenReview.summary, "library.review.prisma": specimenReview.prisma, "library.review.conduct": specimenReview.conduct, "library.review.aiUse": specimenReview.aiUse, "library.review.queue": specimenReview.queue,
     "library.review.stamp": { events: specimenReview.summary.events, last: null },
   };
   const shellCommands: Record<string, unknown> = {
-    feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
-    feeds_subscriptions: specimenSubscriptions,
-    feeds_items: specimenInbox,
     store_match_identifiers: [],
   };
   const action = base.key.action, invoke = base.key.invoke;

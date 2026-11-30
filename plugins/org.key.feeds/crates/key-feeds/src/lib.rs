@@ -1,6 +1,7 @@
 // org.key.feeds (docs/architecture/plugin-packages.md): following feeds and alerts, and the
-// checks that fill the Inbox. What is followed and what it brought live in the workspace store
-// (key-store feeds.rs, shared with the Inbox); this fetches. Subscriptions are RSS/Atom feeds
+// checks that fill the Inbox. What is followed and its fetch state are feeds' own table
+// (subscriptions.rs); what it brings is delivered into the library's Inbox (key-store
+// inbox.rs, `Store::deliver_to_inbox`), which works without feeds. Subscriptions are RSS/Atom feeds
 // (fetched with ETag/Last-Modified, so an unchanged feed costs a 304) or OpenAlex queries: a
 // saved web search with its filters, an author, a journal, a topic, or new works citing the
 // sources of a collection or the library (`cites:`), asked through the `web.openalex` seam
@@ -16,6 +17,7 @@
 // with KEY_WEB_OPENALEX_URL).
 pub mod net;
 pub mod parse;
+pub mod subscriptions;
 pub mod suggest;
 mod text;
 pub mod web;
@@ -24,10 +26,8 @@ use key_plugin::{Host, Instance, arg};
 use key_safe_http::CancellationToken;
 use net::{Base, Response, SendError, Transport};
 pub use web::Web;
-use key_store::{
-    Store,
-    feeds::{Check, Retention, Subscription, SubscriptionInput},
-};
+use key_store::{Store, inbox::Retention};
+use subscriptions::{Check, Subscription, SubscriptionInput, Subscriptions};
 use serde_json::{Map, Value as Json, json};
 use std::{
     collections::HashSet,
@@ -41,8 +41,8 @@ use std::{
 key_plugin::register! {
     id: "org.key.feeds",
     manifest: "../../../manifest.json",
-    // The Inbox's own commands (feeds_items, feeds_set, feeds_added, feeds_mark_read,
-    // feeds_counts, inbox_*) are the library's and stay in the host.
+    // The Inbox's own commands (`inbox_*`, and their old `feeds_items`, `feeds_set`,
+    // `feeds_added`, `feeds_mark_read` and `feeds_counts` names) are the library's, in the host.
     commands: [
         "feeds_subscriptions", "feeds_find", "feeds_subscribe", "feeds_update", "feeds_unsubscribe", "feeds_refresh", "feeds_suggest",
         "feeds_from_library", "feeds_preview", "feeds_arxiv_categories", "feeds_discover", "feeds_opml_export", "feeds_opml_import",
@@ -258,7 +258,7 @@ impl Inner {
         let mut at = self.purged_at.lock().unwrap_or_else(|e| e.into_inner());
         if now - *at > PURGE_EVERY_MS {
             *at = now;
-            let _ = self.store.purge_feed_items(now);
+            let _ = self.store.purge_inbox_items(now);
         }
     }
 
@@ -290,12 +290,12 @@ impl Inner {
         let outcome = self.check(subscription, &cancel);
         let result = match outcome {
             Ok((items, check)) => {
-                let added = self.store.add_feed_items_ids(&subscription.id, &items);
+                let added = self.store.deliver_to_inbox(&subscription.id, &items);
                 self.store.record_feed_check(&subscription.id, &check)?;
                 // "Also add to a collection": new items after the first check, not its backlog.
                 if let (Ok(ids), Some(collection), Some(_)) = (&added, config_text(&subscription.config, "autoCollection"), subscription.checked_at) {
                     if !ids.is_empty() && self.store.collections().is_ok_and(|all| all.iter().any(|c| c.id == collection)) {
-                        let _ = self.store.auto_add_feed_items(ids, &collection);
+                        let _ = self.store.auto_add_inbox_items(ids, &collection);
                     }
                 }
                 added.map(|ids| ids.len())
@@ -481,7 +481,7 @@ impl Inner {
             let added = if existing.is_some() {
                 0
             } else {
-                let added = self.store.add_feed_items(&subscription.id, &feed.items)?;
+                let added = self.store.deliver_to_inbox(&subscription.id, &feed.items)?.len();
                 let check = Check { ok: true, etag: response.header("etag").map(String::from), last_modified: response.header("last-modified").map(String::from), ..Default::default() };
                 self.store.record_feed_check(&subscription.id, &check)?;
                 added
@@ -508,7 +508,7 @@ impl Inner {
             return Err("This file lists no feeds".into());
         }
         for outline in outlines {
-            if !key_store::feeds::KINDS.contains(&outline.kind.as_str()) {
+            if !subscriptions::KINDS.contains(&outline.kind.as_str()) {
                 continue;
             }
             if self.store.find_feed_subscription(&outline.kind, &outline.config)?.is_some() {
@@ -639,10 +639,10 @@ pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Json
             json_output(json!({ "paused": paused }))
         })(),
         "feeds_retention" => (|| match arg::<Option<Retention>>(args, "set")? {
-            Some(r) => json_output(store.set_feed_retention(&r)?),
-            None => json_output(store.feed_retention()?),
+            Some(r) => json_output(store.set_inbox_retention(&r)?),
+            None => json_output(store.inbox_retention()?),
         })(),
-        "feeds_purge" => store.purge_feed_items(key_store::now_ms()).and_then(json_output),
+        "feeds_purge" => store.purge_inbox_items(key_store::now_ms()).and_then(json_output),
         _ => return None,
     };
     Some(result)

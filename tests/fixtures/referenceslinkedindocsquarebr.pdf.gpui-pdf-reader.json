@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "document": {
+    "byte_len": 523524,
+    "modified_unix_seconds": 1784467360,
+    "modified_nanos": 468525675,
+    "page_count": 8,
+    "content_sha256": "146f9295ffdaea22f50360e9bbb608ae19b46cda1069c0a48eac83dcdc464cb9"
+  },
+  "revision": 2,
+  "annotations": [
+    {
+      "id": 2,
+      "start": {
+        "page": 1,
+        "index": 5042
+      },
+      "end": {
+        "page": 1,
+        "index": 5209
+      },
+      "highlight": "purple",
+      "created_revision": 2,
+      "updated_revision": 2
+    },
+    {
+      "id": 1,
+      "start": {
+        "page": 4,
+        "index": 5264
+      },
+      "end": {
+        "page": 4,
+        "index": 5274
+      },
+      "highlight": "blue",
+      "created_revision": 1,
+      "updated_revision": 1
+    }
+  ]
+}

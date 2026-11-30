@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use key_extension_api::{ExtensionManifest, PackagePath};
+use key_plugin_api::Manifest;
 
-use crate::{Sha256Digest, SignatureMetadata, VerifiedSigner};
+use crate::{PackagePath, Sha256Digest, SignatureMetadata, VerifiedSigner};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PackageSourceKind {
@@ -70,7 +70,7 @@ impl VerifiedPackageSignature {
 #[derive(Clone, Debug)]
 pub struct LoadedPackage {
     source: PackageSourceKind,
-    manifest: ExtensionManifest,
+    manifest: Manifest,
     manifest_blob: PackageBlob,
     ui: Option<PackageBlob>,
     component: Option<PackageBlob>,
@@ -84,7 +84,7 @@ impl LoadedPackage {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         source: PackageSourceKind,
-        manifest: ExtensionManifest,
+        manifest: Manifest,
         manifest_blob: PackageBlob,
         ui: Option<PackageBlob>,
         component: Option<PackageBlob>,
@@ -112,7 +112,7 @@ impl LoadedPackage {
     }
 
     #[must_use]
-    pub const fn manifest(&self) -> &ExtensionManifest {
+    pub const fn manifest(&self) -> &Manifest {
         &self.manifest
     }
 

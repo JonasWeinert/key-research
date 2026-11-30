@@ -110,6 +110,14 @@
         "to": "backend/key-kernel-host"
       },
       {
+        "from": "../../../key/src-tauri/target/release/key-plugin-host",
+        "to": "backend/key-plugin-host"
+      },
+      {
+        "from": "../../../../plugins/packages",
+        "to": "plugin-packages"
+      },
+      {
         "from": "../../../../plugins/first-party",
         "to": "plugins/first-party",
         "filter": ["*.json", "*/fonts/**"]

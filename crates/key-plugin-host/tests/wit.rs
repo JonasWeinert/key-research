@@ -1,0 +1,34 @@
+//! `wit/deps/api/catalogue.wit` is generated from the action catalogue (key-actions' desktop
+//! and main catalogues) by key-plugin-api's generator. `KEY_PLUGIN_BLESS=1` rewrites it.
+use serde_json::json;
+use std::path::Path;
+
+fn generated() -> String {
+    let mut actions = serde_json::to_value(key_actions::desktop_catalogue()).unwrap()["actions"].as_array().unwrap().clone();
+    actions.extend(serde_json::to_value(key_actions::main_catalogue()).unwrap()["actions"].as_array().unwrap().iter().cloned());
+    actions.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    let wit = key_plugin_api::wit::catalogue_wit(&json!({"version": 1, "actions": actions}), "key:api@0.1.0").unwrap();
+    format!("// Generated from the action catalogue by key-plugin-api (wit::catalogue_wit). Do not edit:\n// KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit rewrites it.\n{wit}")
+}
+
+#[test]
+fn the_api_wit_is_generated_from_the_catalogue() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("wit/deps/api/catalogue.wit");
+    let wit = generated();
+    if std::env::var_os("KEY_PLUGIN_BLESS").is_some() {
+        std::fs::write(&path, &wit).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), wit, "catalogue.wit is stale: rerun with KEY_PLUGIN_BLESS=1");
+}
+
+#[test]
+fn the_plugin_worlds_resolve_with_the_api_package() {
+    let mut resolve = wit_parser::Resolve::default();
+    let (package, _) = resolve.push_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("wit")).unwrap();
+    for world in ["plugin", "extractor"] {
+        resolve.select_world(&[package], Some(world)).unwrap();
+    }
+    let api = resolve.packages.iter().find(|(_, p)| p.name.namespace == "key" && p.name.name == "api").unwrap().1;
+    assert!(api.interfaces.contains_key("actions"));
+    assert!(api.interfaces.contains_key("library-source"), "typed per-namespace interfaces");
+}

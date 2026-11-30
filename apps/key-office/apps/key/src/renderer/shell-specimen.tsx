@@ -30,6 +30,8 @@ export const shellSpecimens = {
   "shell-onboarding": shell("home", undefined, { onboarded: false }),
   // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
   "shell-inbox": shell("inbox"),
+  // Feeds & alerts over the Inbox: what is followed, by kind, and how long items are kept.
+  "shell-feeds": shell("inbox"),
   // A review's overview in screening: its tab, the sidebar's Reviews row and PRISMA (org.key.review's gate).
   "shell-review": shell("review", { entityId: "rv-1", title: "Movement and health" }),
   // Its title-and-abstract screening, opened from the overview (the screening keys' screen).

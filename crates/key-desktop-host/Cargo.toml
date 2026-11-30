@@ -8,6 +8,7 @@ description = "Key research PDF reader desktop application"
 [workspace]
 [dependencies]
 # BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
+key-canvas = { path = "../../plugins/org.key.canvas/crates/key-canvas" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 # END plugin packages

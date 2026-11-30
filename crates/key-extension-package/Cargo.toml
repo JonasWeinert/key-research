@@ -4,10 +4,10 @@ version.workspace = true
 edition.workspace = true
 rust-version = "1.88"
 license.workspace = true
-description = "Secure .keyext package loading for Key extensions"
+description = "Secure, digest-verified loading of Key plugin packages (.keyext archives and package directories)"
 
 [dependencies]
-key-extension-api = { path = "../key-extension-api" }
+key-plugin-api = { path = "../key-plugin-api" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

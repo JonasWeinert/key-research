@@ -10,7 +10,7 @@ import { setItemDrag } from "./item-links";
 import { itemAttrs, selectItems } from "./item-ui";
 import { bridge, type Invoke, type Source, type SourcePage } from "./library-api";
 import type { DraggedItem } from "./note-editor";
-import { currentTheme, highlightColor } from "./canvas/canvas-colors";
+import { currentTheme, highlightColor } from "./content-colors";
 import "./highlights-page.css";
 import { EmptyState as Guide } from "./explain";
 

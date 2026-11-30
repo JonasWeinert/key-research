@@ -201,7 +201,6 @@
     "fill.run.delete",
     "library.autoExport.remove",
     "library.bibFile.unlink",
-    "library.canvas.delete",
     "library.cite.removeStyle",
     "library.collection.delete",
     "library.document.delete",

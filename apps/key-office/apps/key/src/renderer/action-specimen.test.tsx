@@ -18,6 +18,8 @@ let root: Root | undefined, container: HTMLDivElement;
 beforeAll(async () => {
   // Settings › Plugins loads on first open; load it up front so its specimen draws in one pass.
   await import("./PluginsSettings");
+  // The canvas view (org.key.canvas) loads its page on first open too.
+  await import("../../../../../../plugins/org.key.canvas/ui/CanvasPage");
   vi.stubGlobal("ResizeObserver", class {
     constructor(private callback: ResizeObserverCallback) {}
     observe(element: HTMLElement) { this.callback([{ target: element, contentRect: element.getBoundingClientRect(), borderBoxSize: [{ inlineSize: 1000, blockSize: 700 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver); }

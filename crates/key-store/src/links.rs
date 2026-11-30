@@ -465,9 +465,11 @@ impl Store {
             .map_err(e)
     }
 
-    /// Creates (without an id) or replaces a canvas, and rewrites the links its cards and
-    /// connectors make. `title` or `doc` left out keep what is stored.
-    pub fn save_canvas(&self, id: Option<&str>, title: Option<&str>, doc: Option<&Json>) -> Result<Canvas> {
+    /// Creates (without an id) or replaces a canvas. `title` or `doc` left out keep what is
+    /// stored; a saved `doc` replaces the links the canvas owns with `links(id, doc)`. What a
+    /// canvas's cards and connectors link is the canvas plugin's (org.key.canvas, `links.rs`);
+    /// the table is shared, since links, search and databases read canvases' titles.
+    pub fn save_canvas(&self, id: Option<&str>, title: Option<&str>, doc: Option<&Json>, links: impl FnOnce(&str, &Json) -> Vec<LinkInput>) -> Result<Canvas> {
         let now = now_ms();
         let id = id.map(String::from).unwrap_or_else(new_id);
         let db = self.db()?;
@@ -483,7 +485,7 @@ impl Store {
             .query_row("SELECT id, title, doc, created_at, updated_at FROM canvases WHERE id = ?", [&id], read_canvas)
             .map_err(e)?;
         if doc.is_some() {
-            write_links(&tx, &ItemRef::new(CANVAS, &id, None), &canvas_links(&id, &canvas.doc))?;
+            write_links(&tx, &ItemRef::new(CANVAS, &id, None), &links(&id, &canvas.doc))?;
         }
         // A canvas that was deleted and comes back (undo) mends the links to it.
         mend_links_to(&tx, CANVAS, &id)?;
@@ -498,40 +500,6 @@ impl Store {
         forget_item(&tx, CANVAS, id)?;
         tx.commit().map_err(e)
     }
-}
-
-/// The links a canvas makes: each card that shows an item links the canvas (at that card)
-/// to the item, and each connector between two such cards links the two items.
-pub fn canvas_links(canvas_id: &str, doc: &Json) -> Vec<LinkInput> {
-    let empty = Vec::new();
-    let nodes = doc.get("nodes").and_then(Json::as_array).unwrap_or(&empty);
-    let mut items: HashMap<&str, (ItemRef, Option<String>)> = HashMap::new();
-    let mut links = Vec::new();
-    for node in nodes {
-        let (Some(node_id), Some(item)) = (node.get("id").and_then(Json::as_str), node.get("ref")) else { continue };
-        let Ok(item) = serde_json::from_value::<ItemRef>(item.clone()) else { continue };
-        if item.kind.is_empty() || item.id.is_empty() {
-            continue;
-        }
-        let label = node.get("title").and_then(Json::as_str).map(String::from);
-        links.push(LinkInput {
-            from: ItemRef::new(CANVAS, canvas_id, Some(&format!("node:{node_id}"))),
-            to: item.clone(),
-            label: label.clone(),
-            context: None,
-        });
-        items.insert(node_id, (item, label));
-    }
-    for edge in doc.get("edges").and_then(Json::as_array).unwrap_or(&empty) {
-        let end = |side: &str| edge.get(side).and_then(|s| s.get("node")).and_then(Json::as_str).and_then(|n| items.get(n));
-        let (Some((from, _)), Some((to, to_label))) = (end("from"), end("to")) else { continue };
-        if from == to {
-            continue;
-        }
-        let label = edge.get("label").and_then(Json::as_str).filter(|l| !l.trim().is_empty()).map(String::from);
-        links.push(LinkInput { from: from.clone(), to: to.clone(), label: label.clone().or_else(|| to_label.clone()), context: label });
-    }
-    links
 }
 
 /// Drops the links an item wrote and marks links to it broken. Used by every delete path.

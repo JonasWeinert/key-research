@@ -1,6 +1,7 @@
 //! Shared, offline web metadata extraction. Input HTML is data, never executable code.
 mod dates;
 mod discovery;
+pub mod extractors;
 mod heuristics;
 mod identifiers;
 mod json_ld;
@@ -119,7 +120,14 @@ fn clean(value: &str) -> String {
 }
 
 /// Lower rank wins; ties keep document order. Bibliographic metadata outranks social cards.
+/// Reads a page, with the site extractors plugins provide (`metadata.extractors`).
 pub fn extract(html: &str, url: &str) -> Result<Extracted> {
+    let provider = extractors::current();
+    extract_with(html, url, provider.as_deref())
+}
+
+/// Reads a page with these extractors only (`None`: Key's generic reading alone).
+pub fn extract_with(html: &str, url: &str, provider: Option<&dyn extractors::PageExtractors>) -> Result<Extracted> {
     if html.len() > MAX_HTML_BYTES {
         return Err("Web page HTML exceeds 8 MiB".into());
     }
@@ -153,6 +161,8 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     platforms::extract(&dom, &page, &mut b);
     let hints = discovery::extract(&dom, &page, &mut b);
     let page_state = heuristics::extract(&dom, &page, &mut b);
+    let proposals = provider.map(|p| p.extract(&extractors::snapshot(&dom, url))).unwrap_or_default();
+    let withdrawn = extractors::apply(&mut b, &proposals);
     b.fields.retain(|key, _| !key.starts_with('_'));
     if let Some((rank, Value::String(raw))) = b.fields.get("date").cloned() {
         if let Some(date) = dates::parse(&raw) {
@@ -170,6 +180,9 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
     }
 
     identifiers::extract(&dom, url, &mut b);
+    for key in withdrawn {
+        b.fields.remove(&key);
+    }
     let mut candidate = b.finish();
     candidate.attachments = discovery::attachments(&hints);
     let identifiers = ["doi", "arxivId", "pmid", "pmcid", "isbn", "issn"]
