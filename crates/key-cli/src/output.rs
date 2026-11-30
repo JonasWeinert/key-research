@@ -104,7 +104,7 @@ impl Output {
         let mut out = String::new();
         if !self.tty {
             for row in rows {
-                out.push_str(&row.iter().map(|c| c.replace(['\t', '\n'], " ")).collect::<Vec<_>>().join("\t"));
+                out.push_str(&row.iter().map(|c| strip_ansi(c).replace(['\t', '\n'], " ")).collect::<Vec<_>>().join("\t"));
                 out.push('\n');
             }
             return out;
@@ -134,7 +134,8 @@ impl Output {
                 .map(|i| {
                     let cell = truncate(row.get(i).map(String::as_str).unwrap_or(""), widths[i]);
                     let padded = pad(&cell, widths[i]);
-                    if i == 0 { self.paint(Style::Dim, &padded) } else { padded }
+                    // Ids are for copying, not reading: dim them.
+                    if i == 0 && headers[0] == "ID" { self.paint(Style::Dim, &padded) } else { padded }
                 })
                 .collect();
             out.push_str(cells.join(&" ".repeat(gap)).trim_end());
@@ -148,8 +149,26 @@ pub fn json_text(value: &Value, pretty: bool) -> String {
     if pretty { serde_json::to_string_pretty(value).unwrap() } else { serde_json::to_string(value).unwrap() }
 }
 
+/// Text without ANSI colour codes.
+pub fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            for c in chars.by_ref() {
+                if c.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn width(text: &str) -> usize {
-    text.chars().count()
+    if text.contains('\x1b') { strip_ansi(text).chars().count() } else { text.chars().count() }
 }
 
 pub fn truncate(text: &str, max: usize) -> String {
@@ -157,6 +176,7 @@ pub fn truncate(text: &str, max: usize) -> String {
     if width(&text) <= max {
         return text;
     }
+    let text = strip_ansi(&text);
     let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
     out.push('…');
     out
@@ -202,6 +222,15 @@ mod tests {
     fn tables_are_tab_separated_when_piped() {
         let rows = vec![vec!["s1".into(), "Tab\there".into()]];
         assert_eq!(Output::plain(Mode::Human).render_table(&["ID", "TITLE"], &rows), "s1\tTab here\n");
+    }
+
+    #[test]
+    fn coloured_cells_align() {
+        let mut out = tty(80);
+        out.color = true;
+        let rows = vec![vec!["a".into(), out.paint(Style::Red, "write")], vec!["bb".into(), "read".into()]];
+        let text = strip_ansi(&out.render_table(&["NAME", "ACCESS"], &rows));
+        assert_eq!(text, "NAME  ACCESS\na     write\nbb    read\n");
     }
 
     #[test]

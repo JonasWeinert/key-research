@@ -1,0 +1,8 @@
+{
+  "id": "7",
+  "event": "change",
+  "data": {
+    "workspaceId": "w1",
+    "name": "library.sources"
+  }
+}

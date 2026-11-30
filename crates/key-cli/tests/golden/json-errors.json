@@ -1,0 +1,53 @@
+[
+  {
+    "error": {
+      "class": "not_running",
+      "code": "not_running",
+      "message": "Key isn't running",
+      "exitCode": 3,
+      "hint": "Open Key, or run the command again with --launch."
+    }
+  },
+  {
+    "error": {
+      "class": "unauthorized",
+      "code": "no_token",
+      "message": "This command line isn't paired with Key yet",
+      "exitCode": 4
+    }
+  },
+  {
+    "error": {
+      "class": "forbidden",
+      "code": "scope_denied",
+      "message": "This API client is read-only",
+      "exitCode": 5,
+      "hint": "Change this client's grants in Key Settings → Local API, or run `key login` again."
+    }
+  },
+  {
+    "error": {
+      "class": "validation",
+      "code": "invalid_params",
+      "message": "Unknown field extra",
+      "exitCode": 6
+    }
+  },
+  {
+    "error": {
+      "class": "not_found",
+      "code": "unknown_action",
+      "message": "No such action",
+      "exitCode": 7,
+      "hint": "`key actions` lists the actions this client may use."
+    }
+  },
+  {
+    "error": {
+      "class": "conflict",
+      "code": "target_unavailable",
+      "message": "The specified window is closed",
+      "exitCode": 8
+    }
+  }
+]

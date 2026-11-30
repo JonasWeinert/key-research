@@ -1,0 +1,19 @@
+Export a collection, some sources or the whole library
+
+Usage: key bib export [OPTIONS]
+
+Options:
+  -c, --collection <COLLECTION>  Collection name or id (default: the whole library)
+      --ids <IDS>                Comma-separated source ids instead of a collection
+  -f, --format <FORMAT>          bibtex, biblatex, ris, csl-json, csv, tsv, endnote-xml, endnote-tagged, medline or mods [default: bibtex]
+  -o, --output <FILE>            Write to this file instead of stdout
+  -h, --help                     Print help
+
+Global options:
+      --json                 Print stable JSON instead of tables
+  -q, --quiet                Print nothing but errors
+  -w, --workspace <NAME|ID>  Workspace by name or id (default: the one chosen at login; also KEY_WORKSPACE)
+      --url <URL>            Local API address (default: from Key's connection file; also KEY_API_URL)
+      --launch               Open Key in the background if it isn't running
+  -y, --yes                  Don't ask before destructive actions (only when this client may run them without Key asking)
+      --no-color             No colour, even on a terminal (also NO_COLOR)

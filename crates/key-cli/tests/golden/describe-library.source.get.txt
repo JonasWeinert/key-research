@@ -1,0 +1,14 @@
+library.source.get  read  desktop
+Get source
+
+Read a source by id, following merge aliases; null when absent.
+
+Parameters
+  workspaceId  string  filled in
+  id           string  required
+
+Result
+  object?
+
+Example
+  key run library.source.get --id '<id>'

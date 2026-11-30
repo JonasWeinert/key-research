@@ -1,0 +1,49 @@
+{
+  "action": {
+    "name": "library.source.get",
+    "title": "Get source",
+    "description": "Read a source by id, following merge aliases; null when absent.",
+    "access": "read",
+    "target": "desktop",
+    "mutates": false,
+    "destructive": false
+  },
+  "params": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "workspaceId",
+      "id"
+    ],
+    "properties": {
+      "workspaceId": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "id": {
+        "type": "string"
+      }
+    }
+  },
+  "result": {
+    "type": [
+      "object",
+      "null"
+    ],
+    "required": [
+      "id",
+      "kind"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string"
+      }
+    }
+  },
+  "example": {
+    "id": "<id>"
+  }
+}

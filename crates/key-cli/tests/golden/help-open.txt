@@ -1,0 +1,20 @@
+Open a source in Key by id or search
+
+Usage: key open [OPTIONS] <TARGET>...
+
+Arguments:
+  <TARGET>...  Source id, or words to search for (opens the best match)
+
+Options:
+  -r, --read             Open it in the reader
+      --window <WINDOW>  Key window id (from `key run ui.context`); default: the workspace's front window
+  -h, --help             Print help
+
+Global options:
+      --json                 Print stable JSON instead of tables
+  -q, --quiet                Print nothing but errors
+  -w, --workspace <NAME|ID>  Workspace by name or id (default: the one chosen at login; also KEY_WORKSPACE)
+      --url <URL>            Local API address (default: from Key's connection file; also KEY_API_URL)
+      --launch               Open Key in the background if it isn't running
+  -y, --yes                  Don't ask before destructive actions (only when this client may run them without Key asking)
+      --no-color             No colour, even on a terminal (also NO_COLOR)

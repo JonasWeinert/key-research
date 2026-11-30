@@ -209,7 +209,7 @@ pub fn search_json(query: &str, result: &Value) -> Value {
             let mut record = source_json(&source);
             record["id"] = hit["sourceId"].clone();
             record["score"] = hit["score"].clone();
-            let passage = hit["passages"].as_array().and_then(|p| p.first()).map(|p| json!({"text": p["snippet"].as_str().or(p["text"].as_str()), "page": p["page"]}));
+            let passage = hit["passages"].as_array().and_then(|p| p.first()).map(|p| json!({"text": p["snippet"].as_str().or(p["text"].as_str()).map(|t| t.replace("[[", "").replace("]]", "")), "page": p["page"]}));
             record["passage"] = passage.unwrap_or(Value::Null);
             record
         })
@@ -423,7 +423,7 @@ pub fn add(ctx: &mut Ctx, args: Add) -> Result<()> {
                     let verb = if record["existed"].as_bool().unwrap_or(false) { "Already in the library:" } else if args.inbox { "Kept in the Inbox:" } else { "Added" };
                     let title = record["title"].as_str().unwrap_or(item);
                     let id = record["id"].as_str().map(|id| ctx.out.paint(Style::Dim, &format!("  {id}"))).unwrap_or_default();
-                    ctx.out.success(format!("{verb} {title}{id}"));
+                    ctx.out.success(format!("{verb} “{title}”{id}"));
                 }
                 added.push(record);
             }

@@ -1,0 +1,27 @@
+Search the library
+
+Usage: key search [OPTIONS] <QUERY>...
+
+Arguments:
+  <QUERY>...  What to look for
+
+Options:
+      --type <TYPE>              Item type, such as article, book or chapter
+      --kind <KIND>              Kind of source: reference, pdf, web, video, audio, image or file
+  -c, --collection <COLLECTION>  Only this collection (name or id) and its subcollections
+  -t, --tag <TAG>                Only sources with this tag (or a tag under it)
+      --year <YEAR>              Year or range: 2019, 2015-2020, 2015- or -2010
+  -a, --author <AUTHOR>          Author name, or part of it
+  -n, --limit <LIMIT>            How many results [default: 20]
+      --mode <MODE>              Keyword, semantic or hybrid (default) [possible values: keyword, semantic, hybrid]
+  -p, --passages                 Show the best matching passage under each result
+  -h, --help                     Print help
+
+Global options:
+      --json                 Print stable JSON instead of tables
+  -q, --quiet                Print nothing but errors
+  -w, --workspace <NAME|ID>  Workspace by name or id (default: the one chosen at login; also KEY_WORKSPACE)
+      --url <URL>            Local API address (default: from Key's connection file; also KEY_API_URL)
+      --launch               Open Key in the background if it isn't running
+  -y, --yes                  Don't ask before destructive actions (only when this client may run them without Key asking)
+      --no-color             No colour, even on a terminal (also NO_COLOR)

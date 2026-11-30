@@ -234,6 +234,20 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     expect(replies.find((r) => r.id === 3).result.structuredContent.result[0]).toMatchObject({ id: "c1", name: "Thesis" });
   });
 
+  // KEY_CLI_SHOW=1 prints what people see on a terminal (through script(1)), for review.
+  it.skipIf(!process.env.KEY_CLI_SHOW)("shows terminal output", async () => {
+    for (const args of [["status"], ["search", "sleep"], ["search", "sleep", "--passages"], ["actions", "library.collection"], ["describe", "library.collection.create"], ["collections"], ["tags"], ["db", "query", "Reading log"], ["add", "10.1000/fixture", "10.1000/unknown", "--tags", "sleep"], ["run", "library.nope"]]) {
+      const shown = await new Promise<string>((done) => {
+        const child = spawn("/usr/bin/python3", ["-c", "import os,pty,sys\npid,fd=pty.fork()\nif pid==0: os.execv(sys.argv[1],sys.argv[1:])\nout=b''\nwhile True:\n  try: d=os.read(fd,4096)\n  except OSError: break\n  if not d: break\n  out+=d\nsys.stdout.buffer.write(out)", binary, ...args], { env: { ...env(), NO_COLOR: undefined, COLUMNS: "90", TERM: "xterm-256color" } });
+        let text = "";
+        child.stdout.on("data", (chunk) => { text += chunk; });
+        child.on("close", () => done(text));
+        child.stdin.end();
+      });
+      process.stdout.write(`\n$ key ${args.join(" ")}\n${shown}`);
+    }
+  });
+
   it("logs out, revoking the client in Key", async () => {
     expect((await key(["logout", "--json"])).json()).toEqual({ forgotToken: true, revoked: true });
     expect((await key(["status", "--json"])).code).toBe(4);

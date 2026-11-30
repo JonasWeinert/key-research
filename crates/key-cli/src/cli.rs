@@ -9,7 +9,6 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
     about = "Key from the command line: search, add, cite and open your library, and run any action in Key.",
     long_about = None,
     after_help = "Start with `key login`. Every action in Key is reachable through `key actions`, `key describe` and `key run`.\nDocs: docs/cli.md. Exit codes: 0 ok, 1 failure, 2 usage, 3 Key not running, 4 not paired, 5 not allowed, 6 invalid parameters, 7 not found, 8 conflict.",
-    propagate_version = true,
     disable_help_subcommand = true,
     max_term_width = 100
 )]
@@ -21,6 +20,7 @@ pub struct Cli {
 }
 
 #[derive(Args, Debug, Clone, Default)]
+#[command(next_help_heading = "Global options")]
 pub struct Global {
     /// Print stable JSON instead of tables
     #[arg(long, global = true)]

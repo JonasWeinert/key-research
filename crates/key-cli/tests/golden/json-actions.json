@@ -1,0 +1,12 @@
+{
+  "count": 1,
+  "actions": [
+    {
+      "name": "library.source.get",
+      "title": "Get source",
+      "description": "Read a source by id, following merge aliases; null when absent.",
+      "access": "read",
+      "target": "desktop"
+    }
+  ]
+}
