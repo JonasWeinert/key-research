@@ -213,7 +213,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 2 Add version/checksum records and safe upstream check/update/verify commands;
   test: `node --test tools/key-agent/update.test.mjs` covers reproducibility,
   upstream movement, a clean rebase, conflict preservation and drift rejection.
-- [ ] 3 Audit the retained kernel's licences and branding, publish its notices and
+- [x] 3 Audit the retained kernel's licences and branding, publish its notices and
   add the vendor registry entry; test: `node --test tools/key-agent/audit.test.mjs`
   rejects injected branding/dependencies and verifies verbatim copyright/licence.
 - [ ] 4 Implement pure context-to-tool selection against discovery-shaped fixtures;

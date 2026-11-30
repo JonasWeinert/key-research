@@ -223,6 +223,10 @@ else {
 }
 
 out += section("3. Source code adapted inside Key");
+if (existsSync(join(REPO, "vendor/key-agent/LICENSE")))
+  out += entry("key-agent: MIT") +
+    "key-agent is an unofficial fork based on the T3 Code source code; it is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.\n\n" +
+    readRepo("vendor/key-agent/LICENSE") + "\n";
 out += entry("beUI (motion drawer, table and design-system primitives, adapted by Key): MIT") + "https://beui.dev\n" + read(join(ROOT, "apps/key/src/renderer/motion/BEUI-LICENSE.txt")) + "\n";
 
 if (existsSync(join(REPO, "vendor/key-docx/LICENSE-MIT")))
