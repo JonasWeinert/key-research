@@ -106,6 +106,15 @@
         "to": "backend/key-agent-host"
       },
       {
+        "from": "../../../key/src-tauri/target/release/key-kernel-host",
+        "to": "backend/key-kernel-host"
+      },
+      {
+        "from": "../../../../plugins/first-party",
+        "to": "plugins",
+        "filter": ["*.json"]
+      },
+      {
         "from": "../../../../target/key-agent-runtime",
         "to": "key-agent",
         "filter": [

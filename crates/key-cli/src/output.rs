@@ -239,6 +239,16 @@ fn pad(text: &str, to: usize) -> String {
 }
 
 /// Shows any JSON value readably for people: strings as they are, the rest pretty-printed.
+/// An action result with nothing to show: null, an empty string or an empty object.
+pub fn no_content(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.trim().is_empty(),
+        Value::Object(map) => map.is_empty(),
+        _ => false,
+    }
+}
+
 pub fn human_value(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),

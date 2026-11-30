@@ -329,3 +329,104 @@ function codesignReport(bundle: string) {
     execFile("/usr/bin/codesign", ["-dv", "--verbose=2", bundle], { timeout: 5000 }, (error, stdout, stderr) => (error ? reject(error) : resolve(`${stdout}\n${stderr}`))),
   );
 }
+
+/** What the app uses of a secret store. */
+export type Secrets = Pick<SecretStore, "load" | "unlock" | "status" | "get" | "info" | "names" | "onChange" | "set" | "delete" | "clear">;
+
+/** The kernel's sealed `kernel.secrets` (crates/key-kernel secrets.rs) keeps the secrets and the
+ *  Keychain item; main holds the values only to place them in host requests. The first start
+ *  moves what main's older store kept (this file's SecretStore, read as before, so it asks the
+ *  Keychain no more than it did) into the kernel, then removes the old files. A store the old
+ *  code cannot read without asking stays where it is until Settings unlocks it. */
+export class KernelSecretStore implements Secrets {
+  private values = new Map<string, string>();
+  private infos = new Map<string, SecretStatus>();
+  private state: SecretStoreState;
+  private listeners = new Set<(name: string) => void>();
+  constructor(
+    private readonly kernel: () => {
+      secrets: {
+        status(): Promise<{ backend: SecretBackend; locked: boolean; error?: string }>;
+        list(): Promise<{ name: string; hint: string; updatedAt: number }[]>;
+        values(): Promise<Record<string, string>>;
+        set(name: string, value: string): Promise<void>;
+        delete(name: string): Promise<{ deleted: boolean }>;
+        clear(): Promise<void>;
+        unlock(): Promise<{ backend: SecretBackend; locked: boolean; error?: string }>;
+        import(secrets: Record<string, { value: string; updatedAt?: number }>): Promise<number>;
+      };
+    },
+    private readonly options: { reason: string; legacy?: SecretStore; legacyDir?: string },
+  ) {
+    this.state = { backend: "local", reason: options.reason, locked: false };
+  }
+  private async refresh(): Promise<void> {
+    const k = this.kernel().secrets;
+    const [status, list, values] = await Promise.all([k.status(), k.list(), k.values()]);
+    this.state = { backend: status.backend, reason: this.options.reason, locked: status.locked, ...(status.error ? { error: status.error } : {}) };
+    this.infos = new Map(list.map((s) => [s.name, { set: true, hint: s.hint, updatedAt: s.updatedAt }]));
+    this.values = new Map(Object.entries(values));
+  }
+  /** Moves the older store's readable secrets into the kernel once. */
+  private async migrate(): Promise<void> {
+    const legacy = this.options.legacy;
+    if (!legacy || !this.options.legacyDir) return;
+    const state = await legacy.load();
+    const names = legacy.names();
+    if (!names.length || state.locked) return;
+    const entries = Object.fromEntries(names.flatMap((name) => {
+      const value = legacy.get(name);
+      return value ? [[name, { value, updatedAt: legacy.info(name).updatedAt }]] : [];
+    }));
+    await this.kernel().secrets.import(entries);
+    await this.refresh();
+    // Remove the old copies only once the kernel holds every one of them.
+    if (Object.keys(entries).every((name) => this.values.get(name) !== undefined)) {
+      await rm(join(this.options.legacyDir, "secrets.json"), { force: true });
+      await rm(join(this.options.legacyDir, "secrets.key"), { force: true });
+    }
+  }
+  async load(): Promise<SecretStoreState> {
+    await this.refresh();
+    await this.migrate().catch(() => undefined);
+    return this.status();
+  }
+  async unlock(): Promise<SecretStoreState> {
+    if (this.options.legacy && this.options.legacy.status().locked) {
+      await this.options.legacy.unlock();
+      await this.migrate().catch(() => undefined);
+    }
+    await this.kernel().secrets.unlock();
+    await this.refresh();
+    for (const name of this.values.keys()) this.changed(name);
+    return this.status();
+  }
+  status(): SecretStoreState {
+    const legacyLocked = !!this.options.legacy?.status().locked && this.options.legacy.names().length > 0;
+    return { ...this.state, locked: this.state.locked || legacyLocked };
+  }
+  get(name: string): string | undefined { return this.values.get(name); }
+  info(name: string): SecretStatus { return this.infos.get(name) ?? this.options.legacy?.info(name) ?? { set: false }; }
+  names(): string[] { return [...new Set([...this.infos.keys(), ...(this.options.legacy?.names() ?? [])])]; }
+  onChange(listener: (name: string) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  async set(name: string, value: string): Promise<void> {
+    if (!NAME.test(name)) throw Error("Invalid secret name");
+    await this.kernel().secrets.set(name, value);
+    await this.refresh();
+    this.changed(name);
+  }
+  async delete(name: string): Promise<void> {
+    await this.kernel().secrets.delete(name);
+    if (this.options.legacy?.names().includes(name)) await this.options.legacy.delete(name);
+    await this.refresh();
+    this.changed(name);
+  }
+  async clear(): Promise<void> {
+    const names = this.names();
+    await this.kernel().secrets.clear();
+    await this.options.legacy?.clear();
+    await this.refresh();
+    for (const name of names) this.changed(name);
+  }
+  private changed(name: string) { for (const listener of this.listeners) try { listener(name); } catch {} }
+}

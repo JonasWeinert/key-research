@@ -8,18 +8,11 @@ import { realpath, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { ActionSpec } from "../../shared/actions";
 import type { ApiActions, ApiSession, ApiSessionOptions, ApiSessions } from "../../shared/api-sessions";
-import { SEALED_OS_SERVICES, osService, type ApiClient, type ApiGrant, type ApiSessionInfo } from "../../shared/local-api";
+import type { ApiClient, ApiSessionInfo } from "../../shared/local-api";
+import { kernel as processKernel, type KernelClient } from "../kernel/client";
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
 import { ApiHttpHandler } from "./http";
 import { ApiMcp } from "./mcp";
-
-/** A session caller may use Key's actions in its one workspace. Destructive calls ask the
- *  session's owner; dialogs and drag-out ask in Key; links and other OS services are off. The
- *  folder the user chose, and nothing else, is its file grant (Office and `os.file.*`). */
-export const sessionGrant = (workspaceId: string, folder: string | null = null): ApiGrant => ({
-  readOnly: false, workspaceIds: [workspaceId], actionNames: null, preapprovedDestructive: false,
-  os: folder ? ["dialogs", "dragOut", "openWith"] : ["dialogs", "dragOut"], openExternalUrl: false, fileRoots: folder ? [folder] : [],
-});
 
 /** The chosen folder, canonical; anything but an existing absolute directory grants no files. */
 async function grantedFolder(folder: string | null | undefined): Promise<string | null> {
@@ -37,6 +30,7 @@ export interface ApiSessionDependencies extends Omit<ExternalActionDependencies,
   /** Key's own sheet, for the sealed OS services. */
   confirmInKey(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>): Promise<boolean>;
   createServer?: typeof createServer;
+  kernel?: () => KernelClient;
 }
 
 export class ApiSessionHost implements ApiSessions {
@@ -48,9 +42,11 @@ export class ApiSessionHost implements ApiSessions {
     this.actions = new ExternalActions({
       ...deps,
       credentials: { current: async (id) => structuredClone(this.sessions.get(id)?.client) },
-      confirm: (client, spec, workspaceId, params, signal) => {
-        const service = osService(spec.name);
-        if (service && SEALED_OS_SERVICES.includes(service)) return deps.confirmInKey(client, spec, workspaceId, params);
+      // Each session is the caller `agent:session:<id>`, with the grant the kernel gave it.
+      caller: (client) => ({ kind: "agent", sessionId: client.id }),
+      // The kernel says who asks: Key's sheet (dialogs, drag-out) or the session's owner.
+      confirm: (client, spec, workspaceId, params, signal, by) => {
+        if (by !== "owner") return deps.confirmInKey(client, spec, workspaceId, params);
         const entry = this.sessions.get(client.id);
         return entry ? entry.options.confirm(spec, params, signal).catch(() => false) : Promise.resolve(false);
       },
@@ -83,7 +79,8 @@ export class ApiSessionHost implements ApiSessions {
   async open(options: ApiSessionOptions): Promise<ApiSession> {
     if (!options.workspaceId || options.workspaceId === "all") throw new Error("An API session needs one workspace");
     const id = randomUUID(), token = `key_${randomBytes(32).toString("base64url")}`;
-    const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant: sessionGrant(options.workspaceId, await grantedFolder(options.folder)) };
+    const grant = await (this.deps.kernel ?? processKernel)().openAgent(id, options.workspaceId, await grantedFolder(options.folder));
+    const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant };
     const scoped = options.wrap ? options.wrap(this.actions, id) : this.actions;
     this.sessions.set(id, { client, digest: digest(token), options, mcp: new ApiMcp(scoped) });
     try {
@@ -117,6 +114,7 @@ export class ApiSessionHost implements ApiSessions {
     if (!entry) return;
     this.sessions.delete(id);
     entry.mcp.disconnect();
+    await (this.deps.kernel ?? processKernel)().closeCaller({ kind: "agent", sessionId: id }).catch(() => undefined);
     if (!this.sessions.size) await this.stop();
   }
 

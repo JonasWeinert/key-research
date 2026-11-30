@@ -1,0 +1,18 @@
+// The one door for callers main stamps outside the renderer IPC and B2's dispatcher: plugin
+// worker ports, WASM hosts and webview bridges (K5, K8). It sends (caller, action, params) to
+// the kernel and executes only what it approves (ActionCatalogueService.replyAs).
+import type { ActionReply } from "../../shared/actions";
+import type { Caller } from "../../shared/kernel";
+import type { ActionCatalogueService, ActionHosts } from "../actions";
+
+export class KernelGate {
+  constructor(private readonly catalogue: Pick<ActionCatalogueService, "replyAs" | "useRuntime">) {}
+  /** A call from `caller`; `gesture` marks a click or keystroke, `workspaceId` the workspace it acts in. */
+  reply(caller: Caller, action: string, params: Record<string, unknown>, options: { gesture?: boolean; workspaceId?: string } = {}): Promise<ActionReply> {
+    return this.catalogue.replyAs(caller, action, params, options.gesture === undefined ? undefined : { gesture: options.gesture }, options.workspaceId ? { workspaceId: options.workspaceId } : {});
+  }
+  /** The executor for actions the kernel routes to a plugin's own runtime. */
+  useRuntime(run: NonNullable<ActionHosts["runtime"]>["run"]): void {
+    this.catalogue.useRuntime({ run });
+  }
+}

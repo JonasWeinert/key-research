@@ -55,9 +55,20 @@ export interface UiWindowHost {
 export interface UiHosts {
   windows(): UiWindowHost[];
   renderer<T>(action: string, params: Record<string, unknown>): Promise<T>;
+  /** Whether the library item a tab target names exists; undefined when it can't tell. */
+  exists?(workspaceId: string, kind: UiTargetKind, id: string): Promise<boolean | undefined>;
+}
+/** The targets of ui.tab.open that name one library item, checked before a tab opens. */
+export type UiTargetKind = "source" | "note" | "canvas";
+function namedItem(target: UiActionParams["ui.tab.open"]["target"]): { kind: UiTargetKind; id: string } | null {
+  if (target.section === "source" || target.section === "webpage") return { kind: "source", id: target.sourceId };
+  if (target.section === "note") return { kind: "note", id: target.noteId };
+  if (target.section === "canvas") return { kind: "canvas", id: target.canvasId };
+  return null;
 }
 const unavailable = (action: string, message: string): never => { throw new ActionRunError({ action, code: "target_unavailable", message }); };
 const invalid = (action: string, message: string): never => { throw new ActionRunError({ action, code: "invalid_params", message }); };
+const notFound = (action: string, message: string): never => { throw new ActionRunError({ action, code: "not_found", message }); };
 
 export class UiActions {
   constructor(private readonly hosts: UiHosts) {}
@@ -88,6 +99,9 @@ export class UiActions {
         const { workspaceId, target, groupId, placement } = p as UiActionParams["ui.tab.open"];
         if (groupId !== undefined && placement) return invalid(name, "groupId and placement exclude each other");
         if (!workspaceId && target.section !== "sources") return invalid(name, "workspaceId is required except for the window's own sources");
+        // An id that names nothing is reported as such, before any tab opens.
+        const item = namedItem(target);
+        if (item && workspaceId && (await this.hosts.exists?.(workspaceId, item.kind, item.id)) === false) return notFound(name, `No ${item.kind} \`${item.id}\``);
         // A record named by id opens as the shell's record content.
         const content = (target.section === "record" && "recordId" in target ? { section: "record", record: { id: target.recordId } } : target) as UiShellContent;
         if (groupId !== undefined) {
@@ -97,8 +111,8 @@ export class UiActions {
           const opened = await window.open(groupId, workspaceId, content);
           return { ...window.snapshot(), opened };
         }
-        // A source page that may read its PDF is the source-page verb; plain source content opens as any content does.
-        if (target.section === "source" && (target.read !== undefined || target.pdf !== undefined)) {
+        // A source page, reading its PDF or not, is the source-page verb (the content verb has no source section).
+        if (target.section === "source") {
           const { section: _section, ...source } = target;
           await window.openSource({ workspaceId: workspaceId!, ...source, ...(placement ? { placement } : {}) });
         } else await window.openContent(workspaceId, content, placement);

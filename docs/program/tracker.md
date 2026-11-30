@@ -15,10 +15,43 @@ Status keys:
 
 | Item | Status | Where |
 |---|---|---|
+| K3 scheduler and activity monitor (see below) | active | `wave/k3-sched` |
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
-| CLI and MCP bugs from the live test: dotted MCP tool names rejected by Claude clients; MCP default workspace; hybrid search misses new sources; `key open` not-found code; "null" after a confirmed delete | active | `wave/b3-fixes` |
-| Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
+| CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
+| Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
+
+## K1 kernel authority (wave/k1-kernel)
+
+Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md): lifecycle over the first-party manifests with dependency order and Cordis-style unwinding; the action register as the one authority (owners, routes, facts, aliases with parameter mapping, destructive and confirmation policy, sealed seams); callers stamped by main (`ui`, `main`, `api`, `cli`, `agent`, `plugin`); grants for workspaces, action patterns, read-only, `os` services, `openExternalUrl`, file folders and Office documents; the append-only audit log; the seam registry; `kernel.secrets` (AES-GCM, key in the Keychain or a local file, migrated from main's store); `os.file.open/reveal/openWith/apps` through NSWorkspace; supervision (fail closed with a notice, restart with backoff, agent callers and action facts replayed). Main's `actions.ts`, the IPC, B2's dispatcher, MCP, the CLI and agent sessions are thin clients; `grantRefusal`, `needsConfirmation`, `workspaceAllowed`, `sessionGrant`, `confinePath` and the alias parameter mapping are gone from TypeScript.
+
+| Item | Status |
+|---|---|
+| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | open (K9) |
+| Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
+| `os.services` (Services menu) not built | open |
+| Per-workspace data grants for plugins (Q13): plugin callers see every workspace | open (K7/K9) |
+| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | open (K6) |
+| Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | open (K4) |
+| The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | open |
+| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
+| The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
+| The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
+
+## K3 scheduler and activity (wave/k3-sched)
+
+Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the Mac's HID idle, power, thermal and memory signals, on-demand activation, idle unload, resident grants, scheduled jobs, budgets, limits); `scheduler.*` actions (kernel-owned); host commands, feed polls, metadata lookups, fill tokens, database residency and the indexer hold on the ledger; Settings › Plugin activity.
+
+| Item | Status |
+|---|---|
+| One app-wide ledger: `key-kernel-host` now holds it (registered on enable, unregistered on disable, `invoke` per approved call, idle unload by tick, served as `scheduler.activity.list`). The workspace hosts still keep their own ledgers for in-process permits and CPU metering, and main's monitor (`scheduler-activity.ts`, `PluginActivity.tsx`) still merges the hosts'. Left: hosts report usage to the kernel's ledger and take permits from it (cross-process), then the monitor reads only the kernel | active (K1 part done, wave/k1-kernel) |
+| K1 adapter: the registry calls `register`/`unregister` and `invoke(action)`; `kernel.activity.list` is an alias of `scheduler.activity.list` | done (wave/k1-kernel) |
+| Indexing CPU is not metered (key-index threads); idle borrowing does not yet widen key-index's own concurrency (pause and pressure hold it) | open |
+| Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
+| Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
+| Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
+| Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | open |
+| Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | open (K4, K7) |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
@@ -35,6 +68,11 @@ Status keys:
 | Vim layer on real keyboards and non-US layouts | verify |
 
 ## Known bugs and gaps (not yet assigned)
+
+- Agent: model lists are defaults plus typed or used names (a real list needs a runtime command in the fork). Provider slash commands are not forwarded (only Key's /new /retry /stop /window). Edit-and-resend can't rewind the provider conversation. Per-file revert is impossible after the provider writes (Copy patch instead). "Allow for thread" on a Key action allows that action for the rest of the thread.
+
+- key-index: `a_pdf_without_a_doi_is_looked_up_by_its_title_only_when_its_metadata_is_thin` and `older_pdfs_are_identified_in_the_background_once_and_looked_up_last` fail on `enrichStatus` (already failing on main 336c703d).
+- Re-run the CLI live test after the fixes: the null-result line on a real terminal, and Claude Code with Key tools through MCP.
 
 - `key bib export` for read-only clients falls back to the copy action (bibtex, biblatex, ris and csl-json only).
 - `key add` with an ISBN probably fails the lookup; the ids it reports for URLs and files come from guessed result shapes.

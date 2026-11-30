@@ -1,74 +1,114 @@
+// Setting up an agent: what Key found on this Mac, and for each agent that is missing or
+// signed out, the steps with commands to copy, then "Check again".
 import { useState } from "react";
-import { List, ListRow } from "@key/design-system";
 import { Icon } from "../icons";
-import { ACCESS_LABEL, type Access, type ProviderId, type ProviderStatus } from "./model";
-import { defaultAccess } from "./useAgent";
+import { CopyButton } from "./markdown";
+import type { ProviderId, ProviderStatus } from "./model";
+import { PROVIDER_BLURB } from "./models";
 
-/** Choosing the agent for a new thread: the user's installed tools, how to install the others. */
-export function Setup({ providers, onStart, onHelp, compact }: {
-  providers: ProviderStatus[] | null;
-  onStart: (provider: ProviderId, access: Access, options: { command?: string[] }) => void;
-  onHelp: (url: string) => void;
-  compact?: boolean;
-}) {
-  const [access, setAccess] = useState<Access>(defaultAccess);
-  const [command, setCommand] = useState("");
-  if (!providers) {
-    return <div className="kx-agent-setup" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="kx-agent-skeleton" />)}</div>;
-  }
-  const installed = providers.filter((p) => p.available && p.id !== "acp");
+const ACP_KEY = "key.agent.acp.command";
+/** The ACP agent's command line, as the user gave it (Setup's ACP card). */
+export function acpCommand(): string[] {
+  try { return (localStorage.getItem(ACP_KEY) ?? "").trim().split(/\s+/).filter(Boolean); } catch { return []; }
+}
+
+function AcpCommand() {
+  const [value, setValue] = useState(() => { try { return localStorage.getItem(ACP_KEY) ?? ""; } catch { return ""; } });
   return (
-    <div className={`kx-agent-setup${compact ? " is-compact" : ""}`}>
+    <label className="kx-agent-field-row">
+      <span>Command</span>
+      <input className="kx-agent-field" value={value} placeholder="gemini --experimental-acp" spellCheck={false}
+        onChange={(e) => { setValue(e.target.value); try { localStorage.setItem(ACP_KEY, e.target.value); } catch { /* private mode */ } }} />
+    </label>
+  );
+}
+
+const SIGN_IN: Partial<Record<ProviderId, { command: string; text: string }>> = {
+  codex: { command: "codex login", text: "Sign in with your ChatGPT account or an API key" },
+  claude: { command: "claude", text: "Run it once and sign in with your Claude account (type /login if it doesn’t ask)" },
+};
+
+function Command({ command }: { command: string }) {
+  return (
+    <div className="kx-agent-command">
+      <code>{command}</code>
+      <CopyButton text={command} label="Copy command" />
+    </div>
+  );
+}
+
+function ProviderCard({ provider, onHelp, focus }: { provider: ProviderStatus; onHelp: (url: string) => void; focus?: boolean }) {
+  const signIn = SIGN_IN[provider.id];
+  const installed = provider.available;
+  const signedOut = installed && provider.problem;
+  return (
+    <section className={`kx-agent-provider-card${focus ? " is-focus" : ""}`} aria-label={provider.label}>
+      <header>
+        <span className="kx-agent-provider-name">{provider.label}</span>
+        <span className="kx-agent-provider-blurb">{PROVIDER_BLURB[provider.id]}</span>
+        <span className="kx-agent-spring" />
+        <span className={`kx-agent-badge${installed && !signedOut ? " is-ok" : ""}`}>
+          {installed ? (signedOut ? "Needs sign-in" : provider.version ? `Ready · v${provider.version}` : "Ready") : provider.id === "acp" ? "Any agent" : "Not installed"}
+        </span>
+      </header>
+      {provider.id === "acp" ? (
+        <>
+          <p className="kx-agent-provider-note">Agents that speak the Agent Client Protocol (Gemini CLI, Goose and others) run with the command you give here.</p>
+          <AcpCommand />
+        </>
+      ) : !installed || signedOut ? (
+        <ol className="kx-agent-steps">
+          {!installed && (
+            <li>
+              <span>Install {provider.label} in Terminal</span>
+              {provider.install?.command && <Command command={provider.install.command} />}
+            </li>
+          )}
+          {signIn && (
+            <li>
+              <span>{signIn.text}</span>
+              <Command command={signIn.command} />
+            </li>
+          )}
+          <li><span>Come back here and choose Check again</span></li>
+        </ol>
+      ) : (
+        <p className="kx-agent-provider-note">{provider.path ? `Found at ${provider.path.replace(/^\/Users\/[^/]+/, "~")}` : "Installed"}</p>
+      )}
+      {signedOut && <p className="kx-agent-provider-problem"><Icon name="warning" size={12} />{provider.problem}</p>}
+      {provider.install?.url && (!installed || provider.id === "acp") && (
+        <button type="button" className="kx-agent-link" onClick={() => onHelp(provider.install!.url)}>
+          {provider.id === "acp" ? "Agents that work with Key" : "Setup guide"} <Icon name="external" size={12} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function Setup({ providers, onHelp, onCheck, focus, onClose }: {
+  providers: ProviderStatus[] | null; onHelp: (url: string) => void; onCheck: () => Promise<unknown>; focus?: ProviderId | null; onClose?: () => void;
+}) {
+  const [checking, setChecking] = useState(false);
+  if (!providers) return <div className="kx-agent-setup" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="kx-agent-skeleton" />)}</div>;
+  const ready = providers.some((p) => p.available && p.id !== "acp" && !p.problem);
+  const shown = focus ? providers.filter((p) => p.id === focus) : providers;
+  return (
+    <div className="kx-agent-setup">
       <div className="kx-agent-empty">
         <span className="kx-agent-empty-tile"><Icon name="sparkle" size={20} /></span>
-        <h2>Start a thread</h2>
-        <p>{installed.length ? "The agent runs with your own sign-in and sees what this window shows." : "Key runs the coding agents you have installed. Install one to begin."}</p>
+        <h2>{focus ? `Set up ${providers.find((p) => p.id === focus)?.label}` : ready ? "Your agents" : "Set up an agent"}</h2>
+        <p>Key runs the coding agents installed on this Mac, with your own sign-in. Nothing is sent anywhere until you write in a thread.</p>
       </div>
-      <List separators className="kx-agent-group" role="list" aria-label="Agents">
-        {providers.map((provider) => (
-          <ListRow
-            key={provider.id}
-            className="kx-agent-provider"
-            role="listitem"
-            detail={
-              <>
-                <span className="kx-agent-provider-meta">
-                  {provider.id === "acp" ? "Any Agent Client Protocol agent" : provider.available ? `Version ${provider.version}` : provider.problem ?? "Not installed"}
-                </span>
-                {provider.install && provider.id !== "acp" && (
-                  <span className="kx-agent-provider-install">
-                    {provider.install.command && <code>{provider.install.command}</code>}
-                    <button className="kx-agent-link" onClick={() => onHelp(provider.install!.url)}>Setup guide</button>
-                  </span>
-                )}
-                {provider.id === "acp" && (
-                  <input className="kx-agent-field" aria-label="ACP agent command" placeholder="Command, e.g. gemini --experimental-acp" value={command} onChange={(e) => setCommand(e.target.value)} />
-                )}
-              </>
-            }
-            trailing={
-              <button
-                className={`kx-agent-button${provider.id !== "acp" && provider.available ? " is-primary" : ""}`}
-                disabled={!provider.available || (provider.id === "acp" && !command.trim())}
-                onClick={() => onStart(provider.id, access, provider.id === "acp" ? { command: command.trim().split(/\s+/) } : {})}
-              >
-                New thread
-              </button>
-            }
-          >
-            <span className="kx-agent-provider-name">{provider.label}</span>
-          </ListRow>
-        ))}
-      </List>
-      <fieldset className="kx-agent-access">
-        <legend>Permissions</legend>
-        <div className="kx-agent-segmented" role="radiogroup" aria-label="Permissions">
-          {(Object.keys(ACCESS_LABEL) as Access[]).map((key) => (
-            <button key={key} role="radio" aria-checked={access === key} className={access === key ? "is-on" : ""} onClick={() => setAccess(key)}>{ACCESS_LABEL[key].title}</button>
-          ))}
-        </div>
-        <p>{ACCESS_LABEL[access].detail}</p>
-      </fieldset>
+      <div className="kx-agent-provider-cards">
+        {shown.map((provider) => <ProviderCard key={provider.id} provider={provider} onHelp={onHelp} focus={provider.id === focus} />)}
+      </div>
+      <div className="kx-agent-setup-actions">
+        {onClose && <button type="button" className="kx-agent-button" onClick={onClose}>Done</button>}
+        <button type="button" className="kx-agent-button is-primary" disabled={checking}
+          onClick={() => { setChecking(true); void onCheck().finally(() => setChecking(false)); }}>
+          {checking ? <><span className="kx-agent-spinner is-inline" aria-hidden="true" />Checking…</> : "Check again"}
+        </button>
+      </div>
     </div>
   );
 }

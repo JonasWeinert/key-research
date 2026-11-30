@@ -149,7 +149,7 @@ impl From<std::io::Error> for CliError {
 pub fn from_api(status: u16, code: &str, message: &str) -> CliError {
     let class = match (status, code) {
         (_, "invalid_params") => Class::Validation,
-        (_, "unknown_action") => Class::NotFound,
+        (_, "unknown_action") | (_, "not_found") => Class::NotFound,
         (_, "target_unavailable") | (_, "replay_unavailable") | (_, "pairing_pending") => {
             Class::Conflict
         }

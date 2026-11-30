@@ -1,133 +1,142 @@
 import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/actions";
-import { SEALED_OS_SERVICES, actionPatternMatches, opensExternalUrl, osService, type ApiClient } from "../../shared/local-api";
+import type { ApiClient } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
+import type { Caller, DocumentFacts, KernelDecision, SpecFacts, WindowFacts } from "../../shared/kernel";
 import type { ActionCatalogueService } from "../actions";
+import { kernel as processKernel, type KernelClient } from "../kernel/client";
 import type { ApiCredentials } from "./credentials";
 import { externalSpec } from "./approval";
 import { rejectRequest } from "./request";
-import { confinePath } from "./office-scope";
-import { resolveActionCall } from "../actions";
 export interface OfficeAccess {
-  authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void>;
+  /** What main knows about the Office document a call names, for the kernel's decision. */
+  facts(workspaceId: string, params: Record<string, unknown>): Promise<DocumentFacts | undefined>;
   completed?(workspaceId: string, name: string, params: Record<string, unknown>, result: unknown): void;
 }
 export interface ExternalActionDependencies {
-  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe">>;
+  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe" | "decide">>;
   credentials: Pick<ApiCredentials, "current">;
   workspaceExists?(workspaceId: string): Promise<boolean>;
-  confirm?(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<boolean>;
+  /** Asks the person (or, `by: "owner"`, whoever runs the caller) to approve one call. */
+  confirm?(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>, signal?: AbortSignal, by?: "key" | "owner"): Promise<boolean>;
   changed?(workspaceId: string, name: string): void;
   office?: OfficeAccess;
   completed?(clientId: string, workspaceId: string, action: string, reply: ActionReply): void;
-}
-export const workspaceAllowed = (client: ApiClient, id: string) => client.grant.workspaceIds === null || client.grant.workspaceIds.includes(id);
-/** Why the client's grant refuses an action, or undefined when it allows it. */
-export function grantRefusal(client: ApiClient, spec: Pick<ActionSpec, "name" | "mutates">): string | undefined {
-  const { grant } = client;
-  if (grant.actionNames !== null && !grant.actionNames.some(pattern => actionPatternMatches(pattern, spec.name))) return "Action is outside this client's grant";
-  if (grant.readOnly && spec.mutates) return "This API client is read-only";
-  const service = osService(spec.name);
-  if (service && !grant.os.includes(service)) return `This action needs the os [${service}] permission`;
-  if (opensExternalUrl(spec.name) && !grant.openExternalUrl) return "This action needs the openExternalUrl permission";
-}
-/** A call Key asks the person about: a destructive write without pre-approval, or any use of a
- *  sealed OS service (file dialogs, drag-out), which no grant pre-approves. */
-export function needsConfirmation(client: ApiClient, spec: Pick<ActionSpec, "name" | "destructive">): boolean {
-  const service = osService(spec.name);
-  return !!service && SEALED_OS_SERVICES.includes(service) || !!spec.destructive && !client.grant.preapprovedDestructive;
+  /** The caller a client is: an API client by default; agent sessions say so. */
+  caller?(client: ApiClient): Caller;
+  kernel?: () => KernelClient;
 }
 const record = (params: unknown): params is Record<string, unknown> => !!params && typeof params === "object" && !Array.isArray(params);
-/** Authorization and window plumbing around B1; action schemas and execution stay in B1.
- *  TODO(plugins.md M2, M11): once main stamps every call with its caller and the kernel
- *  authority checks grants before routing, these checks move there and this class only maps
- *  a token to its `client:<id>` caller. */
+const windowFacts = (window: UiWindow): WindowFacts => ({ windowId: window.windowId, workspaceId: window.workspaceId, viewWorkspaceIds: window.tabs.flatMap(tab => tab.views.map(view => view.workspaceId ?? null)) });
+const specFacts = (spec: ActionSpec): SpecFacts => ({ name: spec.name, mutates: spec.mutates, destructive: !!spec.destructive, target: spec.target });
+/** A thin client of the kernel (docs/architecture/kernel-api.md): this class authenticates the
+ *  token's client, stamps it as the caller, gathers what the kernel cannot see (the named
+ *  window, an Office document) and executes only what the kernel approves. Grants, the
+ *  confirmation policy and file confinement are the kernel's alone. */
 export class ExternalActions {
   constructor(private readonly deps: ExternalActionDependencies) {}
+  private kernel(): KernelClient { return (this.deps.kernel ?? processKernel)(); }
+  private caller(client: ApiClient): Caller { return this.deps.caller?.(client) ?? { kind: "api", clientId: client.id }; }
+  /** Authentication: a named, registered workspace and a live client. */
   private async client(id: string, workspaceId: string): Promise<ApiClient> {
     if (typeof workspaceId !== "string" || !workspaceId.trim() || workspaceId === "all") return rejectRequest(400, "invalid_request", "Name one workspaceId in the request query");
     if (this.deps.workspaceExists && !await this.deps.workspaceExists(workspaceId)) return rejectRequest(403, "scope_denied", "Workspace is not registered");
     const client = await this.deps.credentials.current(id);
     if (!client) return rejectRequest(401, "unauthorized", "API client has been revoked");
-    if (!workspaceAllowed(client, workspaceId)) return rejectRequest(403, "scope_denied", "Workspace is outside this client's grant");
+    return client;
+  }
+  /** The kernel's answer on the workspace grant. */
+  private async granted(client: ApiClient, workspaceId: string): Promise<ApiClient> {
+    const verdict = await this.kernel().scopeWorkspace(this.caller(client), workspaceId, client.grant).catch(error => ({ verdict: "refuse" as const, status: 503, code: "kernel_unavailable", message: error instanceof Error ? error.message : String(error) }));
+    if (verdict.verdict === "refuse") return rejectRequest(verdict.status, verdict.code, verdict.message);
     return client;
   }
   async list(clientId: string, workspaceId: string): Promise<ActionCatalogue> {
-    await this.client(clientId, workspaceId);
+    await this.granted(await this.client(clientId, workspaceId), workspaceId);
     const catalogue = await this.deps.catalogue.list(workspaceId);
     const client = await this.client(clientId, workspaceId);
-    // Discovery shows the actions visible to the caller's grants (plugins.md §8).
-    return { ...catalogue, actions: catalogue.actions.map(externalSpec).filter(spec => grantRefusal(client, spec) === undefined) };
+    // Discovery shows the actions the kernel lets this caller run (plugins.md §8).
+    const visible = new Map((await this.kernel().visible(this.caller(client), catalogue.actions.map(specFacts), client.grant)).map(entry => [entry.name, entry.mutates]));
+    return { ...catalogue, actions: catalogue.actions.filter(spec => visible.has(spec.name)).map(spec => visible.get(spec.name) === spec.mutates ? spec : { ...spec, mutates: !!visible.get(spec.name) }) };
   }
-  private windowAllowed(client: ApiClient, window: UiWindow): boolean {
-    return workspaceAllowed(client, window.workspaceId) && window.tabs.every(tab => tab.views.every(view => client.grant.workspaceIds === null || view.workspaceId !== null && workspaceAllowed(client, view.workspaceId)));
+  /** The window a ui./os. call names, as the shell reports it now. */
+  private async window(name: string, params: Record<string, unknown>): Promise<UiWindow | undefined> {
+    if (!(name.startsWith("ui.") || name.startsWith("os.")) || params.windowId === undefined) return undefined;
+    const reply = await this.deps.catalogue.reply("ui.context", {});
+    if (!reply.ok) return rejectRequest(503, "target_unavailable", "Cannot resolve the UI window owner");
+    // Closed/malformed targets reach B1's validator/router for its original error.
+    return (reply.result as { windows: UiWindow[] }).windows.find(window => window.windowId === params.windowId);
   }
-  private async authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void> {
-    const refusal = grantRefusal(client, spec);
-    if (refusal) return rejectRequest(403, "scope_denied", refusal);
-    if (typeof params.workspaceId === "string" && params.workspaceId !== workspaceId) return rejectRequest(403, "scope_denied", "Action workspace differs from the request workspace");
-    if ((spec.name.startsWith("ui.") || spec.name.startsWith("os.")) && params.windowId !== undefined) {
-      const reply = await this.deps.catalogue.reply("ui.context", {});
-      if (!reply.ok) return rejectRequest(503, "target_unavailable", "Cannot resolve the UI window owner");
-      const window = (reply.result as { windows: UiWindow[] }).windows.find(window => window.windowId === params.windowId);
-      // Closed/malformed targets reach B1's validator/router for its original error.
-      if (window && (window.workspaceId !== workspaceId || !this.windowAllowed(client, window))) return rejectRequest(403, "scope_denied", "Window is outside this client's workspace grant");
-    }
-    // Files handed to the OS (open, open with, reveal) stay inside the grant's folders.
-    if (spec.name.startsWith("os.file.") && typeof params.path === "string") await confinePath(params.path, client.grant.fileRoots);
-    if (spec.target === "office") {
+  private async decide(client: ApiClient, workspaceId: string, name: string, params: Record<string, unknown>, spec: ActionSpec | undefined, confirmed: boolean): Promise<KernelDecision> {
+    const window = await this.window(name, params);
+    let document: DocumentFacts | undefined;
+    if (spec?.target === "office") {
       if (!this.deps.office) return rejectRequest(403, "scope_denied", "Office access requires a configured confinement adapter");
-      await this.deps.office.authorize(client, workspaceId, spec, params);
+      document = await this.deps.office.facts(workspaceId, params);
     }
+    const extra = {
+      grant: client.grant, workspaceId, confirmed, ...(spec ? { spec: specFacts(spec) } : {}),
+      facts: { ...(window ? { window: windowFacts(window) } : {}), ...(document ? { document } : {}) },
+    };
+    const decision: KernelDecision = this.deps.catalogue.decide
+      ? await this.deps.catalogue.decide(this.caller(client), name, params, extra)
+      : await this.kernel().decide({ caller: this.caller(client), action: name, params, ...extra }).catch(error => rejectRequest(503, "kernel_unavailable", error instanceof Error ? error.message : String(error)));
+    if (decision.verdict === "refuse") return rejectRequest(decision.status, decision.code, decision.message);
+    return decision;
   }
-  private scopeResult(client: ApiClient, workspaceId: string, name: string, params: unknown, reply: ActionReply): ActionReply {
+  /** Windows in a ui.* result the caller may see; a window that moved out of the grant refuses. */
+  private async scopeResult(client: ApiClient, workspaceId: string, name: string, params: unknown, reply: ActionReply): Promise<ActionReply> {
     if (!reply.ok || !name.startsWith("ui.") || !record(reply.result)) return reply;
     const result = reply.result;
     if (Array.isArray(result.windows)) {
       const windows = result.windows as UiWindow[];
+      const allowed = await this.kernel().scopeWindows(this.caller(client), windows.map(windowFacts), client.grant);
       if (result.renderer && record(params) && params.windowId !== undefined) {
         const owner = windows.find(window => window.windowId === params.windowId);
-        if (!owner || owner.workspaceId !== workspaceId || !this.windowAllowed(client, owner)) return rejectRequest(403, "scope_denied", "Window ownership changed while reading renderer context");
+        if (!owner || owner.workspaceId !== workspaceId || !allowed.has(owner.windowId)) return rejectRequest(403, "scope_denied", "Window ownership changed while reading renderer context");
       }
-      return { ok: true, result: { ...result, windows: windows.filter(window => this.windowAllowed(client, window)) } };
+      return { ok: true, result: { ...result, windows: windows.filter(window => allowed.has(window.windowId)) } };
     }
-    if (typeof result.windowId === "number" && !this.windowAllowed(client, result as unknown as UiWindow)) return rejectRequest(403, "scope_denied", "Window ownership changed while the action ran");
+    if (typeof result.windowId === "number" && Array.isArray(result.tabs)) {
+      const allowed = await this.kernel().scopeWindows(this.caller(client), [windowFacts(result as unknown as UiWindow)], client.grant);
+      if (!allowed.has(result.windowId)) return rejectRequest(403, "scope_denied", "Window ownership changed while the action ran");
+    }
     return reply;
   }
   async run(clientId: string, workspaceId: string, name: string, input: unknown, signal?: AbortSignal): Promise<ActionReply> {
     const checkCancellation = () => { if (signal?.aborted) return rejectRequest(409, "request_cancelled", "The client disconnected before action dispatch"); };
     checkCancellation();
-    // A deprecated alias runs (and is authorized) as its current action, with mapped parameters.
-    if (record(input)) ({ name, params: input } = resolveActionCall(name, input));
     const params = record(input) ? structuredClone(input) : input;
-    await this.client(clientId, workspaceId);
+    await this.granted(await this.client(clientId, workspaceId), workspaceId);
     const described = this.deps.catalogue.describe
       ? await this.deps.catalogue.describe(name, workspaceId)
       : (await this.list(clientId, workspaceId)).actions.find(spec => spec.name === name);
     const spec = described && externalSpec(described);
     let client = await this.client(clientId, workspaceId);
-    // Unknown names and malformed parameter objects go through the original action adapter.
-    if (spec && record(params)) {
-      await this.authorize(client, workspaceId, spec, params);
-      checkCancellation();
-      if (needsConfirmation(client, spec)) {
-        if (!this.deps.confirm || !await this.deps.confirm(client, spec, workspaceId, params, signal)) return rejectRequest(403, "confirmation_required", "The person using Key did not approve this action");
-      }
-      client = await this.client(clientId, workspaceId);
-      await this.authorize(client, workspaceId, spec, params);
-      // No await between the final live credential check and starting B1 invocation.
-      client = await this.client(clientId, workspaceId);
-    }
+    // Malformed parameter objects go through the original action adapter for its error.
+    if (!record(params)) return this.deps.catalogue.reply(name, params as Record<string, unknown>);
+    let decision = await this.decide(client, workspaceId, name, params, spec, false);
     checkCancellation();
-    const reply = await this.deps.catalogue.reply(name, params as Record<string, unknown>);
+    if (decision.verdict === "confirm") {
+      const shown = spec ?? { name: decision.action, title: decision.action, description: "", kinds: [], mutates: decision.mutates, params: {}, result: {}, contexts: [], target: "desktop" } as ActionSpec;
+      if (!this.deps.confirm || !await this.deps.confirm(client, shown, workspaceId, params, signal, decision.by)) return rejectRequest(403, "confirmation_required", "The person using Key did not approve this action");
+      // The grant and the window are checked again after waiting for the person.
+      client = await this.client(clientId, workspaceId);
+      decision = await this.decide(client, workspaceId, name, params, spec, true);
+    }
+    // No await between the final live credential check and starting B1 invocation.
     client = await this.client(clientId, workspaceId);
-    if (reply.ok && spec?.name.startsWith("ui.") && record(params)) {
-      await this.authorize(client, workspaceId, spec, params);
+    checkCancellation();
+    const reply = await this.deps.catalogue.reply(decision.action, decision.params as Record<string, unknown>, undefined, decision);
+    client = await this.client(clientId, workspaceId);
+    if (reply.ok && decision.action.startsWith("ui.")) {
+      const window = await this.window(decision.action, params);
+      if (window && (window.workspaceId !== workspaceId || !(await this.kernel().scopeWindows(this.caller(client), [windowFacts(window)], client.grant)).has(window.windowId))) return rejectRequest(403, "scope_denied", "Window is outside this client's workspace grant");
       client = await this.client(clientId, workspaceId);
     }
-    const scoped = this.scopeResult(client, workspaceId, name, params, reply);
-    if (scoped.ok && spec?.target === "office" && record(params)) this.deps.office?.completed?.(workspaceId, name, params, scoped.result);
-    if (scoped.ok && spec?.mutates) this.deps.changed?.(workspaceId, "action-changed");
-    this.deps.completed?.(clientId, workspaceId, name, scoped);
+    const scoped = await this.scopeResult(client, workspaceId, decision.action, params, reply);
+    if (scoped.ok && spec?.target === "office") this.deps.office?.completed?.(workspaceId, decision.action, params, scoped.result);
+    if (scoped.ok && (spec?.mutates || decision.mutates)) this.deps.changed?.(workspaceId, "action-changed");
+    this.deps.completed?.(clientId, workspaceId, decision.action, scoped);
     return scoped;
   }
 }

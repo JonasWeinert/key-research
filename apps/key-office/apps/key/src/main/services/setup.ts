@@ -7,7 +7,8 @@ import { app, safeStorage, shell } from "electron";
 import { join, resolve } from "node:path";
 import type { AppSettingsStore } from "../app-settings";
 import type { HostRequest } from "../rust-bridge";
-import { SecretStore, preferredBackend } from "../secrets";
+import { KernelSecretStore, SecretStore, preferredBackend, type Secrets } from "../secrets";
+import { kernel } from "../kernel/client";
 import type { Registry } from "../workspaces";
 import { webOptions } from "../web-search";
 import { KeyedServices, migratePlaintextKeys, type HostKeyUsage } from "./index";
@@ -15,7 +16,7 @@ import { SERVICES } from "./registry";
 import { UsageStore } from "./usage";
 
 let services: KeyedServices | undefined;
-let secretStore: SecretStore | undefined;
+let secretStore: Secrets | undefined;
 /** The secret store, once loaded (the AI assistant keeps its keys there too). */
 export const secrets = () => secretStore;
 let settingsStore: AppSettingsStore | undefined;
@@ -55,7 +56,9 @@ export async function startKeyedServices(options: { registry: () => Registry; ap
     isPackaged: app.isPackaged,
     bundlePath: process.platform === "darwin" ? resolve(app.getPath("exe"), "../../..") : undefined,
   });
-  const secrets = new SecretStore({ dir: userData, backend: choice.backend, reason: choice.reason, safeStorage: choice.backend === "keychain" ? safeStorage : undefined });
+  // kernel.secrets keeps them (crates/key-kernel); the older store here is read once to move them.
+  const legacy = new SecretStore({ dir: userData, backend: choice.backend, reason: choice.reason, safeStorage: choice.backend === "keychain" ? safeStorage : undefined });
+  const secrets = new KernelSecretStore(kernel, { reason: choice.reason, legacy, legacyDir: userData });
   await secrets.load().catch(() => undefined);
   secretStore = secrets;
   const usage = new UsageStore(join(userData, "service-usage.json"));

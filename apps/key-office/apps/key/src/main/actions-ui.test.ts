@@ -49,6 +49,19 @@ describe("main UI actions", () => {
     for (const wrong of [{ ...input, groupId: second.snapshot().groups[0].groupId }, { ...input, workspaceId: "workspace-2" }, { ...input, workspaceId: "all" }]) await expect(actions.run("ui.tab.open", wrong)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
     expect(first.open).toHaveBeenCalledTimes(1);
   });
+  it("opens a plain source target as its source page and reports an id that names nothing", async () => {
+    const first = windowHost(1), exists = vi.fn(async (_workspace: string, _kind: string, id: string) => id === "s1");
+    const actions = new UiActions({ windows: () => [first], renderer: vi.fn() as UiHosts["renderer"], exists });
+    await actions.run("ui.tab.open", { windowId: 1, workspaceId: "workspace-1", target: { section: "source", sourceId: "s1", title: "Attention" } });
+    expect(first.openSource).toHaveBeenCalledWith({ workspaceId: "workspace-1", sourceId: "s1", title: "Attention" }); expect(first.openContent).not.toHaveBeenCalled();
+    for (const target of [{ section: "source", sourceId: "nope" }, { section: "note", noteId: "nope" }, { section: "canvas", canvasId: "nope" }])
+      await expect(actions.run("ui.tab.open", { windowId: 1, workspaceId: "workspace-1", target })).rejects.toMatchObject({ failure: { code: "not_found", message: expect.stringContaining("`nope`") } });
+    expect(first.openSource).toHaveBeenCalledTimes(1);
+    // A host that can't tell (no reader, or the read failed) doesn't block opening.
+    exists.mockResolvedValueOnce(undefined as never);
+    await actions.run("ui.tab.open", { windowId: 1, workspaceId: "workspace-1", target: { section: "note", noteId: "n2" } });
+    expect(first.openContent).toHaveBeenCalledOnce();
+  });
   it("activates, focuses a docked pane and closes through existing save checks", async () => {
     const { actions, first, second } = fixture();
     await actions.run("ui.tab.activate", { windowId: 1, tabId: "hidden-1" });
