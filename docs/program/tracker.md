@@ -276,7 +276,7 @@ UI: DatabaseSearchPage, the query builder, picker, translations, results, report
 sample data and Settings' connectors group moved to `ui/`, calling typed actions only
 (`ui/actions.ts`); seams `org.key.literature.entry` (Search page pill, search picker button),
 `.settings` (Settings › Services group) and `.search` (a review's Searches tab). Consumed seams
-added additively by their owners: `org.key.review.searchRuns`, `org.key.library.works`,
+added additively by their owners: `org.key.review.send` (review's, after the merge with main), `org.key.library.works`,
 `org.key.pdf.find`, `org.key.files.sourceMove`. Main: `main/plugin.ts` re-sends `db_options` when
 the plugin is turned back on. `db-ui.tsx` (Popover, downloadText …, used by review and user
 databases) stays in the renderer, now owned by the shell. Tests: key-connectors 45 unit, 2
@@ -292,12 +292,12 @@ vs `target/lit-after3` in the p-literature worktree. Layer baseline 450 → 414 
 
 | Item | Status |
 |---|---|
-| `connectors/` (specs, fixtures, schema, trust root) stays at the repository root for tools/connectors and CI; move it into the package? | decide |
-| Review's Searches tab is built from literature's components via `org.key.literature.search`; with literature off it says so and keeps the searches. Coordinate with the review move (p-review touched `review-search.tsx`, `review-sources.tsx`, `review-entry.tsx`, `plugins/review.tsx` here) | merge |
+| `connectors/` (specs, fixtures, schema, trust root) moved into the package (`plugins/org.key.literature/connectors`); the crate, `tools/connectors`, the three workflows and the smokes read it there | done |
+| Review's Searches tab: after the merge with main, review (its own package) draws nothing there while literature is off (review's seam usage kept); review's host reads runs through the `literature.runs` seam, which the host now serves through its packages, so refused while literature is off | done |
 | `db_options` stays in main's host key requests (`services/setup.ts`, keys are the shell's); the package's main half only re-sends it | open |
 | The host's class tables still name `db_*` commands (`priority.rs`, `scheduler_host.rs`, `events.rs`), and `db_search_cancel`/`db_estimate_cancel` are still answered "at once" by name in `backend.rs` (now through `Plugins`) | open |
 | The update check runs in the host's dispatch thread (was its own background-class thread) and first runs when the ledger wakes it rather than 60 s after start | verify |
-| Action names outside the verb list: `literature.search.resume` (fetch more), `literature.term.suggest`, `literature.problem.report`, `literature.query.parse/import` | decide |
+| Renamed to the verb list, old names kept as hidden aliases (key-actions' register; the host resolves them before its packages): `literature.search.resume` → `literature.search.run`, `literature.term.suggest` → `literature.term.list`, `literature.problem.report` → `literature.problem.create`, `literature.query.parse` → `literature.query.check`; `literature.query.import` kept (import is a list verb). Test: `plugins/org.key.literature/tests/host.rs` | done |
 | Bare `@tanstack/react-virtual` from a package needed tsconfig `paths` and Vite `dedupe` entries | open (convention) |
 
 ## Phase 2b plugin packages: org.key.fill (wave/p-fill)
@@ -334,8 +334,8 @@ baseline 414 → 403 (11 fill violations removed, none added).
 
 | Item | Status |
 |---|---|
-| The fill driver (`fill.driver.*`, main's `ai/service.ts`: provider calls, pause/resume, restart resume) stays in main with its five actions in key-actions (`main_fill.rs`, target main). Manifest actions are desktop-only (`key_plugin` specs, `declare_native`), so a package cannot yet declare main-target actions; moving the driver to `main/plugin.ts` also needs an AI seam (`complete`, the endpoint) from main's AI service, which is not a main plugin | decide (main-target package actions) |
-| Automatic recipes still run on the driver's 45 s timer in main. A manifest job must run one of the plugin's own manifest actions, which are desktop-only, and automatic runs need the driver; it becomes the `auto` job once package actions can target main | open (with the row above) |
+| The fill driver moved into the package's main part (`main/driver.ts`, `main/plugin.ts`) with its actions in the manifest (`"target": "main"`); it asks main's AI service through `org.key.ai.completion` (the seam gained `ready`, `cost`, and `local`/`reason` in `status`, additively). Tests: `tests/driver.test.ts` (11, moved from main's fill-driver tests), `crates/key-fill/tests/driver_actions.rs` (4, moved from key-actions' `main_fill`) | done |
+| Automatic recipes are the manifest job `auto` (45 s, background class, `fill.driver.auto`); the ledger wakes it per running workspace, and the lifecycle test checks it is dropped while fill is off. `KEY_FILL_AUTO_MS` (used by `smoke-agent-fill.cjs`) no longer applies | done |
 | `fill.property.*` (the legacy per-property primitives: agent recipe get/save, context, guarded apply, copy known) stay in key-actions and the library's compat commands (`workspace_*`), with the key-library fallback; the kernel still refuses them while fill is off (`owns.actions: fill.*`) | open |
 | key-store's journal still lists `fill_cells` among its journaled row tables (`journal.rs` ROW_TABLES), so undo of a review covers its cells | open |
 | The host's class tables still name `store_fill_*` (`priority.rs`, `scheduler_host.rs`) | open |

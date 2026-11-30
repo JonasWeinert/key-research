@@ -328,14 +328,15 @@ Zotero's actions as the plugin; `key-biblio` and the citation keys stay owned by
 
 ## 13. org.key.literature
 
-Moved whole: `crates/key-connectors` (with the host's database search as `search.rs`), 28
+Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust root (`connectors/`) (with the host's database search as `search.rs`), 28
 `literature.*` actions, the update check as the `checkUpdates` job, the Database search tab and
 everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
 main half that re-sends `db_options` on enable. It reaches the library through the host's
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
 `org.key.files.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
-React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`); vitest
+React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
+`@key/design-system`); vitest
 compiles package JSX with the automatic runtime (`esbuild.jsx`).
 
 ## 14. org.key.fill
@@ -346,5 +347,6 @@ whose tables live in the workspace database and whose edits change sources uses 
 `plugin_store` (writer, readers, journaled edits, source writes, formulas) and makes its tables
 on first use; a library event it must follow while off is recorded by a trigger it owns
 (`fill_renames`). A consumer that wraps children in a provider's component uses
-`useSeam(…)?.X ?? Passthrough`. Stayed: the driver and its `fill.driver.*` actions in main and
-`fill.property.*` (see the tracker): packages cannot declare main-target actions yet.
+`useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
+`fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
+AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).

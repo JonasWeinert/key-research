@@ -438,7 +438,7 @@
         }
       },
       {
-        "name": "literature.search.resume",
+        "name": "literature.search.run",
         "title": "Fetch more search results",
         "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
         "mutates": true,
@@ -946,7 +946,7 @@
         }
       },
       {
-        "name": "literature.query.parse",
+        "name": "literature.query.check",
         "title": "Parse search text",
         "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
         "mutates": false,
@@ -1046,7 +1046,7 @@
         }
       },
       {
-        "name": "literature.term.suggest",
+        "name": "literature.term.list",
         "title": "Suggest search terms",
         "description": "Subject headings for the words, where a database offers them; empty otherwise.",
         "mutates": false,
@@ -1083,7 +1083,7 @@
         }
       },
       {
-        "name": "literature.problem.report",
+        "name": "literature.problem.create",
         "title": "Report connector problem",
         "description": "An address for reporting a database's problem, with its last error.",
         "mutates": false,

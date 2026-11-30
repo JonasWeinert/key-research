@@ -17,7 +17,7 @@ export interface LiteratureActionContract {
   "literature.estimate.cancel": { requestId: string };
   "literature.search.start": Search & { label?: string; savedId?: string; allow?: string[] };
   "literature.search.cancel": RunId;
-  "literature.search.resume": RunId & { connector?: string; limit?: number };
+  "literature.search.run": RunId & { connector?: string; limit?: number };
   "literature.result.list": RunId & { dedupe?: boolean; offset?: number; limit?: number; connector?: string };
   "literature.record.get": RunId & { key: string };
   "literature.result.add": RunId & { keys: string[]; collectionId?: string; tag?: string };
@@ -29,11 +29,11 @@ export interface LiteratureActionContract {
   "literature.strategy.get": Partial<RunId> & Search & { label?: string; format?: string };
   "literature.run.get": RunId;
   "literature.run.list": { limit?: number };
-  "literature.query.parse": { text: string; defaultField?: string };
+  "literature.query.check": { text: string; defaultField?: string };
   "literature.query.format": { tree: unknown; defaultField?: string };
   "literature.query.import": { text: string; dialect?: string };
-  "literature.term.suggest": { text: string; connectors?: string[] };
-  "literature.problem.report": { connector: string; error?: string };
+  "literature.term.list": { text: string; connectors?: string[] };
+  "literature.problem.create": { connector: string; error?: string };
   "literature.recall.check": RunId & { seeds: { doi?: string | null; title?: string | null }[] };
 }
 

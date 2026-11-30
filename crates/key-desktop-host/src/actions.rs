@@ -112,8 +112,9 @@ pub fn normalize(envelope: &mut Envelope, binary: &[u8], plugins: &key_plugin::P
         .map(key_actions::plugin_data::PluginCaller::new)
         .transpose()
         .map_err(|message| ActionError::new(name, ErrorCode::InvalidParams, message))?;
-    // A plugin package's action (its manifest's spec, its own host command).
-    match plugins.prepare(&request.action, request.params.clone()) {
+    // A plugin package's action (its manifest's spec, its own host command), also by a
+    // deprecated name (key-actions' alias register).
+    match plugins.prepare(key_actions::resolve_alias(&request.action), request.params.clone()) {
         Some(Ok(call)) => {
             envelope.command = call.command.into();
             envelope.args = call.args;

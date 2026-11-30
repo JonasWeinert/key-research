@@ -20572,7 +20572,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -20640,7 +20640,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -20767,7 +20767,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -20837,7 +20837,7 @@
         "library"
       ],
       "mutates": true,
-      "name": "literature.search.resume",
+      "name": "literature.search.run",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -21112,7 +21112,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -21331,7 +21331,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -21440,7 +21440,7 @@
         "library"
       ],
       "mutates": false,
-      "name": "literature.query.parse",
+      "name": "literature.query.check",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -21564,7 +21564,7 @@
         "library"
       ],
       "mutates": false,
-      "name": "literature.term.suggest",
+      "name": "literature.term.list",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -21609,7 +21609,7 @@
         "library"
       ],
       "mutates": false,
-      "name": "literature.problem.report",
+      "name": "literature.problem.create",
       "params": {
         "additionalProperties": false,
         "properties": {

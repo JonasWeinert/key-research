@@ -363,7 +363,7 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `literature.estimate.cancel` | `literature_estimate_cancel` | desktop | write | Stop the estimate with this request id. |
 | `literature.search.start` | `literature_search_start` | desktop | write | Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list. |
 | `literature.search.cancel` | `literature_search_cancel` | desktop | write | Stop a running search; what came in so far stays. |
-| `literature.search.resume` | `literature_search_resume` | desktop | write | Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all. |
+| `literature.search.run` | `literature_search_run` | desktop | write | Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all. |
 | `literature.result.list` | `literature_result_list` | desktop | read | A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database. |
 | `literature.record.get` | `literature_record_get` | desktop | read | One merged work of a run with every database's version of it. |
 | `literature.result.add` | `literature_result_add` | desktop | write | Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI. |
@@ -375,11 +375,11 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `literature.strategy.get` | `literature_strategy_get` | desktop | read | The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV. |
 | `literature.run.get` | `literature_run_get` | desktop | read | The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers). |
 | `literature.run.list` | `literature_run_list` | desktop | read | The workspace's recent searches, newest first. |
-| `literature.query.parse` | `literature_query_parse` | desktop | read | Key's Boolean search syntax into a tree, or the problem and where it is. |
+| `literature.query.check` | `literature_query_check` | desktop | read | Key's Boolean search syntax into a tree, or the problem and where it is. |
 | `literature.query.format` | `literature_query_format` | desktop | read | A search tree as Key's Boolean search syntax. |
 | `literature.query.import` | `literature_query_import` | desktop | read | A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search. |
-| `literature.term.suggest` | `literature_term_suggest` | desktop | read | Subject headings for the words, where a database offers them; empty otherwise. |
-| `literature.problem.report` | `literature_problem_report` | desktop | read | An address for reporting a database's problem, with its last error. |
+| `literature.term.list` | `literature_term_list` | desktop | read | Subject headings for the words, where a database offers them; empty otherwise. |
+| `literature.problem.create` | `literature_problem_create` | desktop | read | An address for reporting a database's problem, with its last error. |
 | `literature.recall.check` | `literature_recall_check` | desktop | read | Which known works (by DOI or title) a run found, overall and per database. |
 | `library.review.list` | `library_review_list` | desktop | read | List the workspace's reviews with their record and screening counts. |
 | `library.review.create` | `library_review_create` | desktop | write | Create a review owned by the named person, optionally from a protocol template; answers its id and the owner's actor id. |
@@ -837,6 +837,10 @@ Renamed actions still accept their old name on invoke (`POST /v1/actions/<old>`,
 | `library.venue.refresh` | `metadata.venue.refresh` |
 | `library.versions.link` | `library.version.link` |
 | `library.versions.list` | `library.version.list` |
+| `literature.problem.report` | `literature.problem.create` |
+| `literature.query.parse` | `literature.query.check` |
+| `literature.search.resume` | `literature.search.run` |
+| `literature.term.suggest` | `literature.term.list` |
 | `slides.add` | `office.slide.add` |
 | `slides.delete` | `office.slide.delete` |
 | `slides.duplicate` | `office.slide.duplicate` |

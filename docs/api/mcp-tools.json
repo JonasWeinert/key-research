@@ -31411,7 +31411,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -31509,7 +31509,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -31698,7 +31698,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -31828,7 +31828,7 @@
       }
     },
     {
-      "name": "literature_search_resume",
+      "name": "literature_search_run",
       "title": "Fetch more search results",
       "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
       "inputSchema": {
@@ -32263,7 +32263,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -32610,7 +32610,7 @@
             ]
           },
           "query": {
-            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
             "type": [
               "object",
               "null"
@@ -32809,7 +32809,7 @@
       }
     },
     {
-      "name": "literature_query_parse",
+      "name": "literature_query_check",
       "title": "Parse search text",
       "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
       "inputSchema": {
@@ -33029,7 +33029,7 @@
       }
     },
     {
-      "name": "literature_term_suggest",
+      "name": "literature_term_list",
       "title": "Suggest search terms",
       "description": "Subject headings for the words, where a database offers them; empty otherwise.",
       "inputSchema": {
@@ -33106,7 +33106,7 @@
       }
     },
     {
-      "name": "literature_problem_report",
+      "name": "literature_problem_create",
       "title": "Report connector problem",
       "description": "An address for reporting a database's problem, with its last error.",
       "inputSchema": {

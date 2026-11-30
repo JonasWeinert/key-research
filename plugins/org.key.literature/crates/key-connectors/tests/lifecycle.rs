@@ -88,7 +88,7 @@ fn typed_actions_are_checked_against_the_manifest() {
     let plugins = Plugins::new(vec![key_connectors::plugin()], Host::new(Store::open(dir.path()).unwrap()));
     assert!(matches!(plugins.prepare("literature.result.list", json!({"workspaceId": "w1"})), Some(Err(_))), "runId is required");
     assert!(matches!(plugins.prepare("literature.result.list", json!({"workspaceId": "w1", "runId": "r", "extra": 1})), Some(Err(_))));
-    let parsed = plugins.prepare("literature.query.parse", json!({"workspaceId": "w1", "text": "sleep AND memory"})).unwrap().unwrap();
+    let parsed = plugins.prepare("literature.query.check", json!({"workspaceId": "w1", "text": "sleep AND memory"})).unwrap().unwrap();
     let tree = plugins.dispatch(parsed.command, &parsed.args).unwrap().unwrap();
     assert_eq!(tree["ok"], true);
     // Every manifest action names a command the instance answers.

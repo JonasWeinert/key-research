@@ -100,6 +100,11 @@ pub const ALIASES: &[(&str, &str)] = &[
         "library.propertyFill.recipe.save",
         "fill.property.recipe.save",
     ),
+    // org.key.literature's first names (renamed to the verb list before release).
+    ("literature.search.resume", "literature.search.run"),
+    ("literature.term.suggest", "literature.term.list"),
+    ("literature.problem.report", "literature.problem.create"),
+    ("literature.query.parse", "literature.query.check"),
     ("workspace.fill.start", "fill.driver.start"),
     ("workspace.fill.pause", "fill.driver.pause"),
     ("workspace.fill.resume", "fill.driver.resume"),

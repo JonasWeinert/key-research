@@ -569,7 +569,7 @@ export function mockDbSearchApi(invoke: Invoke, workspaceId: string): DbSearchAp
     },
     parse: async (text) => parseBoolean(text),
     // Reading the text syntax is the host's even with sample data (no network involved).
-    parseText: (text) => literatureAction("literature.query.parse", workspaceId, { text, defaultField: "title_abstract" }),
+    parseText: (text) => literatureAction("literature.query.check", workspaceId, { text, defaultField: "title_abstract" }),
     formatTree: (tree) => literatureAction<{ text: string }>("literature.query.format", workspaceId, { tree, defaultField: "title_abstract" }).then((r) => r.text),
     strategy: async (from, format) => {
       const run = "runId" in from ? runs.get(from.runId) : undefined;

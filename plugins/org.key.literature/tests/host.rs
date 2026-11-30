@@ -51,4 +51,26 @@ mod tests {
         assert_eq!(seam("add", &json!({"work": work})).unwrap()["existed"], true, "a work the library has is never duplicated");
         assert!(seam("add", &json!({"work": 3})).is_err());
     }
+
+    #[test]
+    fn renamed_actions_answer_to_their_first_names_as_hidden_aliases() {
+        let root = tempfile::tempdir().unwrap();
+        let host = Host::new(root.path().to_path_buf()).unwrap();
+        for (old, new, command) in [
+            ("literature.search.resume", "literature.search.run", "db_search_more"),
+            ("literature.term.suggest", "literature.term.list", "db_suggest_terms"),
+            ("literature.problem.report", "literature.problem.create", "db_report_problem"),
+            ("literature.query.parse", "literature.query.check", "db_query_parse"),
+        ] {
+            assert_eq!(key_actions::resolve_alias(old), new);
+            let specs = host.plugins().specs();
+            assert!(specs.iter().any(|s| s["name"] == new) && !specs.iter().any(|s| s["name"] == old), "{old} is hidden");
+            let mut envelope = crate::ipc::Envelope { id: 1, command: "actions_run".into(), args: json!({"action": old, "params": {"workspaceId": "w1"}}), binary_length: 0, headers: Default::default() };
+            // Parameters are checked against the new name's schema; a missing one is invalid, not unknown.
+            match crate::actions::normalize(&mut envelope, &[], host.plugins()) {
+                Ok(_) => assert_eq!(envelope.command, command),
+                Err(error) => assert_eq!(error.code, key_actions::ErrorCode::InvalidParams, "{old}: {}", error.message),
+            }
+        }
+    }
 }
