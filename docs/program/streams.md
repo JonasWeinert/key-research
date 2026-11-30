@@ -127,3 +127,7 @@ Key's browser bridge on 127.0.0.1:47615).
 The databases work is in `docs/databases.md`; its one open item is high-fan-out relation
 paging ("Open: phase 6c.7"). This stream's checklist is written already (no item 0 needed
 beyond confirming it): see `docs/program/a0-db-paging.md`.
+
+## A10. The browser extension, done properly
+
+The whole brief is at the top of `docs/program/a10-extension.md` (sections "What to build", "Testing on real pages", "Boundaries"). Item 0 appends the plan and `## Checklist` below the brief in that same file; keep the brief.
