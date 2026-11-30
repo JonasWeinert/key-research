@@ -388,6 +388,23 @@ impl Store {
                 });
             }
         }
+        // Tags and collections only when asked for by kind (the pickers that link to them).
+        if kinds.iter().any(|k| k == "tag") {
+            let mut statement = db.prepare("SELECT t.value, count(*) FROM sources s, json_each(s.tags) t WHERE s.trashed_at IS NULL AND t.type='text' AND t.value LIKE ?1 ESCAPE '\\' GROUP BY t.value ORDER BY count(*) DESC, t.value LIMIT ?2").map_err(e)?;
+            let rows = statement.query_map(params![pattern, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).map_err(e)?;
+            for row in rows {
+                let (tag, count) = row.map_err(e)?;
+                out.push(LinkTarget { item: ItemRef::new("tag", &tag, None), title: tag, detail: Some(format!("{count} {}", if count == 1 { "source" } else { "sources" })), context: None, color: None, page: None, updated_at: 0 });
+            }
+        }
+        if kinds.iter().any(|k| k == "collection") {
+            let mut statement = db.prepare("SELECT c.id, c.name, (SELECT count(*) FROM source_collections sc WHERE sc.collection_id=c.id) FROM collections c WHERE c.name LIKE ?1 ESCAPE '\\' ORDER BY c.position, c.name LIMIT ?2").map_err(e)?;
+            let rows = statement.query_map(params![pattern, limit], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))).map_err(e)?;
+            for row in rows {
+                let (id, name, count) = row.map_err(e)?;
+                out.push(LinkTarget { item: ItemRef::new("collection", &id, None), title: name, detail: Some(format!("{count} {}", if count == 1 { "source" } else { "sources" })), context: None, color: None, page: None, updated_at: 0 });
+            }
+        }
         // People, journals and topics by name; without text only when asked for by kind.
         for kind in [super::graph::PERSON, super::graph::VENUE, super::graph::TOPIC] {
             if !wants(kind) || (text.trim().is_empty() && !kinds.iter().any(|k| k == kind)) {
@@ -783,11 +800,8 @@ fn query_link_records(
                 active_column = None;
             } else {
                 let mut candidates = Vec::new();
-                for column in schema
-                    .columns
-                    .iter()
-                    .filter(|column| column.kind == "relation")
-                {
+                // Relation values, and links attached to any column (`$links`).
+                for column in schema.columns.iter() {
                     if column_id
                         .as_ref()
                         .is_some_and(|part| part != &format!("{}/{}", from.id, column.id))
@@ -795,8 +809,10 @@ fn query_link_records(
                         continue;
                     }
                     let mut matches = 0;
-                    if let Some(values) = cells.get(&column.id).and_then(Json::as_array) {
-                        for value in values {
+                    let own = if column.kind == "relation" { cells.get(&column.id).and_then(Json::as_array) } else { None };
+                    let attached = cells.get(crate::databases::CELL_LINKS).and_then(|l| l.get(&column.id)).and_then(Json::as_array);
+                    if own.is_some() || attached.is_some() {
+                        for value in own.into_iter().flatten().chain(attached.into_iter().flatten()) {
                             let Ok(mut item) = serde_json::from_value::<ItemRef>(value.clone())
                             else {
                                 continue;
@@ -1065,8 +1081,11 @@ pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<
         "SELECT j.value, s.title, s.kind, n.title, n.body, c.title, p.name, v.name, v.type, t.name, t.level, f.name,
                 r.cells, d.schema, a.payload,
                 CASE WHEN json_extract(j.value,'$.kind')='source' THEN (SELECT text FROM chunks WHERE source_id=s.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1)
-                     WHEN json_extract(j.value,'$.kind')='file' THEN (SELECT text FROM chunks WHERE file_id=f.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1) END
+                     WHEN json_extract(j.value,'$.kind')='file' THEN (SELECT text FROM chunks WHERE file_id=f.id AND kind='heading' AND section=json_extract(j.value,'$.anchor') LIMIT 1) END,
+                co.name,
+                CASE WHEN json_extract(j.value,'$.kind')='tag' THEN (SELECT count(*) FROM sources ts, json_each(ts.tags) tt WHERE ts.trashed_at IS NULL AND tt.value=json_extract(j.value,'$.id')) END
          FROM json_each(?1) j
+         LEFT JOIN collections co ON json_extract(j.value,'$.kind')='collection' AND co.id=json_extract(j.value,'$.id')
          LEFT JOIN sources s ON json_extract(j.value,'$.kind')='source' AND s.id=json_extract(j.value,'$.id') AND s.trashed_at IS NULL
          LEFT JOIN notes n ON json_extract(j.value,'$.kind')='note' AND n.id=json_extract(j.value,'$.id')
          LEFT JOIN canvases c ON json_extract(j.value,'$.kind')='canvas' AND c.id=json_extract(j.value,'$.id')
@@ -1101,6 +1120,8 @@ pub(crate) fn resolve_item_refs_in(db: &Connection, refs: &[ItemRef]) -> Result<
             super::graph::PERSON => person.map(|s| (s, Some("person".into()))),
             super::graph::VENUE => venue.map(|s| (s, venue_type)),
             super::graph::TOPIC => topic.map(|s| (s, topic_level)),
+            "collection" => get(16)?.map(|s| (s, Some("collection".into()))),
+            "tag" => r.get::<_, Option<i64>>(17).map_err(e)?.filter(|n| *n > 0).map(|_| (item.id.clone(), Some("tag".into()))),
             super::linked::FILE => file.map(|s| {
                 let detail = Some(super::linked::file_kind(&s).to_string());
                 (s, detail)
