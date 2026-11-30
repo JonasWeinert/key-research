@@ -3,6 +3,7 @@
 import type { DragEvent, MouseEvent, ReactNode } from "react";
 import { kindOf, type FindKind } from "./global-search";
 import { Icon } from "./icons";
+import { SourceIcon } from "./source-icon";
 import { itemAttrs } from "./item-ui";
 import { Highlight, Snippet } from "./search-highlight";
 import { foundIcon } from "./search-sections";
@@ -81,9 +82,7 @@ export function FoundHit({
       onDragStart={onDragStart}
       onMouseMove={() => !selected && onActive(index)}
     >
-      <span className="kx-row-kind" data-kind={item.sourceKind ?? kind}>
-        <Icon name={foundIcon(item)} size={compact ? 14 : 15} data-color={item.color} />
-      </span>
+      <SourceIcon source={{ kind: item.sourceKind ?? kind, siteIcon: item.anchor ? undefined : item.siteIcon }} size={compact ? 14 : 15} typeIcon={<Icon name={foundIcon(item)} size={compact ? 14 : 15} data-color={item.color} />} />
       <div className="kx-hit-body">
         <button type="button" className="kx-found-open" title={titleHint} tabIndex={compact ? -1 : undefined} onClick={(e) => onPick(item, e)}>
           <strong className="kx-hit-title">
