@@ -80,6 +80,8 @@ import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
 import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
+import { workspaceSheet } from "./kernel/workspace-sheet";
+import { WasmPluginHost, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
@@ -92,6 +94,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { browserExtensionApi } from "./browser-bridge/sources";
+import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
@@ -554,6 +557,7 @@ function dismissSearchPreview(sourceViewId: string) {
 }
 const preload = join(__dirname, "../preload/index.js");
 let pluginHost: ReturnType<typeof startPluginHost> | undefined;
+let wasmHost: WasmPluginHost | undefined;
 const renderer = join(__dirname, "../renderer");
 /** The icon kind a view's tab shows. */
 function viewKind(v: OwnedView | undefined) {
@@ -3351,7 +3355,8 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       if (!record) return undefined;
     }
     if (section === "note" && !(await registry.invoke("store_note", { id: saved.noteId }, workspaceId))) return undefined;
-    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId))) return undefined;
+    // A canvas tab comes back only while org.key.canvas is on (its host command is refused while it is off).
+    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId).catch(() => null))) return undefined;
     if ((section === "source" || section === "webpage") && !(await registry.invoke("store_source", { id: saved.sourceId }, workspaceId))) return undefined;
     if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
@@ -3881,7 +3886,13 @@ else
       // The kernel authority (crates/key-kernel): every action call is decided there; while it
       // is down nothing runs, a notice says so, and it restarts by itself.
       const secretsChoice = await preferredBackend({ env: process.env, platform: process.platform, isPackaged: app.isPackaged, bundlePath: process.platform === "darwin" ? resolve(app.getPath("exe"), "../../..") : undefined });
+      // Key's own WASM plugins (plugins/packages, K8): declared to the kernel, run by key-plugin-host.
+      const wasmPackages = app.isPackaged ? join(process.resourcesPath, "plugin-packages") : join(root, "plugins/packages");
+      const wasmHostExecutable = process.env.KEY_PLUGIN_HOST_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-plugin-host") : join(root, "apps/key/src-tauri/target/debug/key-plugin-host"));
+      // Workspace hosts reach the `metadata.extractors` seam on the plugin host's socket.
+      if (existsSync(wasmHostExecutable)) process.env.KEY_PLUGIN_HOST_SOCKET ??= join(app.getPath("userData"), "plugin-host", "extract.sock");
       kernelClient = new KernelClient({
+        firstPartyPackages: packageFolders(wasmPackages),
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
         // The first-party manifests; the packages' (plugins/org.key.*/manifest.json) sit beside them.
@@ -4054,13 +4065,31 @@ else
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
       // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
       const devFolders = devPluginFolders();
+      // One gate for every sandboxed runtime: each takes the `<pluginId>.*` route for its own plugins.
+      let wasmManifests: BrowserManifest[] = [];
+      // A plugin's first call in a workspace asks the person in Key's sheet (Q13, K9).
+      const runtimeGate = new KernelGate(actionCatalogue, workspaceSheet({
+        window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+        pluginName: (id) => wasmManifests.find((m) => m.id === id)?.name ?? (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id,
+        workspaceName: (id) => knownWorkspaces.find((w) => w.id === id)?.name ?? id,
+      }));
+      // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
+      wasmHost = new WasmPluginHost({
+        executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
+        packages: [wasmPackages], socket: process.env.KEY_PLUGIN_HOST_SOCKET,
+        log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+        crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
+      });
+      if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
+        wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
+      app.on("will-quit", () => void wasmHost?.stop());
       if (devFolders.length) {
         const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
         for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
         const catalogue = actionCatalogue;
         const ledger = kernelClient;
         // Every call from a plugin's worker or webview goes through the kernel's decide.
-        const gate = new KernelGate(catalogue);
+        const gate = runtimeGate;
         const plugins = loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
         pluginHost = startPluginHost({
           preloadDir: dirname(preload),
@@ -4114,7 +4143,7 @@ else
         browserBridge = await new BrowserBridge({
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
-          extension: browserExtensionApi({
+          extension: { ...browserExtensionApi({
             workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
             invoke: (c, a, w) => registry.invoke(c, a, w),
             action: (name, params) => actionCatalogue.run(name, params),
@@ -4126,7 +4155,20 @@ else
             },
             changed: () => emit("library-changed"),
             theme: () => themes.extensionTheme(),
-          }),
+          }), ...contributionsApi(new BrowserContributions({
+            // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
+            manifests: async () => {
+              const on = new Set((await kernelClient!.plugins()).plugins.filter((p) => p.state !== "disabled" && p.state !== "declared").map((p) => p.id));
+              const workers = pluginHost ? pluginHost.runtime.runningIds().map((id) => pluginHost!.runtime.manifest(id) as unknown as BrowserManifest | undefined).filter((m): m is BrowserManifest => !!m) : [];
+              return [...wasmManifests, ...workers].filter((m) => on.has(m.id));
+            },
+            kernel: kernelClient!, gate: runtimeGate,
+            confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
+              type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
+              message: `Allow “${plugin}” on ${new URL(origin).host}?`,
+              detail: `It can ${capabilityPhrase(capabilities)} on this site. Key remembers your answer for this site.`,
+            })).response === 0,
+          })) },
           developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
           // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
           revealExtension: (kind) => {

@@ -14,7 +14,7 @@ import { bridge } from "./library-api";
 import { chooseCollections } from "./add-from-source";
 import { cancelFindPdfs, findPdfs, useFindPdfRun } from "./find-pdf";
 import { inboxChanged as feedsChanged } from "./inbox-events";
-import type { FeedItem } from "../../../../../../plugins/org.key.feeds/ui/api";
+import type { InboxItem } from "./inbox-events";
 import { libraryChanged } from "./library-nav";
 import { renderCitations, writeRichClipboard } from "./cite";
 import { workspaceSettings } from "./workspace-settings-api";
@@ -23,28 +23,8 @@ import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, 
 import { ITEM_TYPES } from "./library-api";
 import { shellUi } from "./actions-shell";
 
-export interface InboxOverview {
-  total: number;
-  itemTypes: Count[];
-  years: OverviewYears;
-  authors: Count[];
-  authorCount: number;
-  journals: Count[];
-  journalCount: number;
-  feeds: { id: string; title: string; kind: string; count: number }[];
-  savedByYou: number;
-  inLibrary: number;
-  possiblyInLibrary: number;
-  openAccess: number;
-  withPdfLink: number;
-  retracted: number;
-  missingDoi: number;
-  missingAbstract: number;
-  unread: number;
-  saved: number;
-  inLibraryIds: string[];
-  possibleIds: string[];
-}
+export type { InboxOverview } from "./actions-library";
+import type { InboxOverview } from "./actions-library";
 type Added = { itemId: string; sourceId: string };
 type AddAnswer = { added: Added[]; skipped: { itemId: string; sourceId?: string | null; reason: "added" | "library" | "gone" }[] };
 export type Triage = { read?: boolean; saved?: boolean; dismissed?: boolean };
@@ -56,14 +36,14 @@ export interface InboxSelectionProps {
   /** Every selected item's id. */
   ids: string[];
   /** The selected items the list has loaded. */
-  loaded: FeedItem[];
+  loaded: InboxItem[];
   /** Changes read, saved or dismissed, keeping the Inbox's list in step. */
   onTriage: (ids: string[], change: Triage) => Promise<unknown>;
   /** Dismisses them (the Inbox hides them and offers Undo). */
-  onDismiss: (items: FeedItem[]) => void;
+  onDismiss: (items: InboxItem[]) => void;
   /** Items became sources (or stopped being, after Undo: `sourceId` null). */
   onAdded: (changes: { itemId: string; sourceId: string | null }[]) => void;
-  onOpen: (items: FeedItem[]) => void;
+  onOpen: (items: InboxItem[]) => void;
   onClear: () => void;
   /** Filled with the panel's Add to library, for the list's context menu. */
   actions?: MutableRefObject<{ add?: () => void } | undefined>;
@@ -407,7 +387,7 @@ async function addBatch(workspaceId: string, ids: string[], collections: string[
 }
 
 /** Opens works' pages (their landing page, else their DOI) in the in-app browser. */
-export function openWorkPages(items: FeedItem[], viewId?: string) {
+export function openWorkPages(items: InboxItem[], viewId?: string) {
   for (const item of items) {
     const url = item.work.landingUrl || (item.work.doi ? `https://doi.org/${item.work.doi}` : "");
     if (url) void shellUi.openUrl({ url, placement: "tab", fromViewId: viewId });

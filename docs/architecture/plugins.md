@@ -99,7 +99,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Reading list | `key-store/src/reading.rs`, `reading-ui.tsx` | app | `org.key.reading` |
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |
 | Systematic review | `key-review`, `renderer/review/` | app | `org.key.review` |
-| Canvas | `renderer/canvas/`, `store_canvas*` | app | `org.key.canvas` |
+| Canvas | `plugins/org.key.canvas` (package: `crates/key-canvas`, `ui/`), `store_canvas*` | app | `org.key.canvas` |
 | key-agent | wave/c-key-agent [C] | app | `org.key.agent` |
 | Local API and MCP | wave/b2-api [B2] | app | `org.key.api` |
 | CLI | B3 | app | `org.key.cli` |
@@ -566,7 +566,7 @@ checks, same monitor rows as third parties; only the runtime is trusted.
 | Engine | Wasmtime with the component model | typed WIT interfaces; already in the repo (`crates/key-extension-wasm`, wasmtime `=45.0.1`, fuel 2M/call, epoch 2 ms ×5, 32 MB) [CM] |
 | Not Extism | rejected | its ABI is untyped bytes over core modules; we would hand-maintain a second schema beside the catalogue's [Ext] |
 | WASI | 0.2 now, linking only `wasi:random` and `wasi:clocks/monotonic-clock`; no filesystem, sockets or environment. Move to 0.3 for streaming plugins once its async `future`/`stream` are stable in wasmtime and the guest toolchains [CM] | least authority |
-| Contract | [`key-plugin.wit`](plugin-interfaces/wit/key-plugin.wit): worlds `plugin` and `extractor`; imports `actions`, `data`, `secrets`, `net`, `log`; exports `lifecycle`, `handlers` or `extract` | — |
+| Contract | as built: [`crates/key-plugin-host/wit`](../../crates/key-plugin-host/wit/plugin.wit) (worlds `plugin`, `listener`, `extractor`; `key:api` actions); the sketch [`key-plugin.wit`](plugin-interfaces/wit/key-plugin.wit) records the planned `data` and `render` additions | — |
 | Typed actions | WIT generated from the catalogue's JSON Schemas ([`wit.rs`](../../crates/key-plugin-api/src/wit.rs)): one interface per namespace, closed scalar params become record fields, open shapes stay `json`. A test generates WIT for all 164 B1 desktop+main actions and resolves it with `wit-parser` | one source of truth [B1] |
 | Trust boundary | the linker instantiates a component only with the host interfaces its grants allow; each host function re-checks the grant and stamps `caller`; data crosses as copies, never shared memory | [CM] capability model |
 | Packages | `.keyext` from `crates/key-extension-package` (digest, signature metadata) | reuse |

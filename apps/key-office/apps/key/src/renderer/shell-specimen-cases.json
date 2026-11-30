@@ -61,6 +61,21 @@
     "selector": "[data-content-view=\"v1\"]",
     "text": "Sleep spindles and overnight memory consolidation"
   },
+  "shell-feeds": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Sleep spindles and overnight memory consolidation",
+    "steps": [
+      {
+        "click": "Feeds & alerts…"
+      },
+      {
+        "wait": ".kx-feeds-row"
+      },
+      {
+        "settle": 500
+      }
+    ]
+  },
   "shell-zotero-sheet": {
     "selector": "body",
     "text": "Memory, sleep and learning",

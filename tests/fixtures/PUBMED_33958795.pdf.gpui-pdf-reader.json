@@ -1,0 +1,27 @@
+{
+  "schema_version": 2,
+  "document": {
+    "byte_len": 4125957,
+    "modified_unix_seconds": 1784467360,
+    "modified_nanos": 447116986,
+    "page_count": 14,
+    "content_sha256": "f2f4ea2bb42d3882d6f6394385aaeedbc58e6dccb4da23ac8721844547e3b6fd"
+  },
+  "revision": 1,
+  "annotations": [
+    {
+      "id": 1,
+      "start": {
+        "page": 0,
+        "index": 5093
+      },
+      "end": {
+        "page": 0,
+        "index": 5484
+      },
+      "comment_markdown": "wewew\n",
+      "created_revision": 1,
+      "updated_revision": 1
+    }
+  ]
+}

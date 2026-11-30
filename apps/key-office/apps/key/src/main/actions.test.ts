@@ -184,14 +184,14 @@ describe("main action catalogue", () => {
     const listed = (await list({ sender: { id: 7 } }, "one")) as { actions: { name: string }[] };
     expect(listed.actions.some((a) => a.name === "library.summary.get")).toBe(true);
     // A switched-off plugin's actions leave the window's list (the kernel's actions.visible).
-    expect(listed.actions.some((a) => a.name.startsWith("library.canvas."))).toBe(true);
-    await kernel().disable("org.key.canvas");
+    expect(listed.actions.some((a) => a.name.startsWith("library.review."))).toBe(true);
+    await kernel().disable("org.key.review");
     try {
       const after = (await list({ sender: { id: 7 } }, "one")) as { actions: { name: string }[] };
-      expect(after.actions.filter((a) => a.name.startsWith("library.canvas."))).toEqual([]);
+      expect(after.actions.filter((a) => a.name.startsWith("library.review."))).toEqual([]);
       expect(after.actions.some((a) => a.name === "library.summary.get")).toBe(true);
     } finally {
-      await kernel().enable("org.key.canvas");
+      await kernel().enable("org.key.review");
     }
     expect(() => run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "hidden" })).toThrow(/Unknown/);
     expect(await run({ sender: { id: 7 } }, "library.summary.get", { workspaceId: "two" })).toMatchObject({ ok: true });

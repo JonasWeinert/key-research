@@ -7,13 +7,18 @@
 
 /// Every first-party Rust plugin package this host links.
 pub fn first_party() -> Vec<key_plugin::NativePlugin> {
-    vec![key_bibsync::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_zotero::plugin()]
+    vec![key_bibsync::plugin(), key_canvas::plugin(), key_endnote::plugin(), key_feeds::plugin(), key_zotero::plugin()]
 }
 
 /// org.key.bibtex over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.bibtex/tests/host.rs"]
 mod org_key_bibtex_host_tests;
+
+/// org.key.canvas over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.canvas/tests/host.rs"]
+mod org_key_canvas_host_tests;
 
 /// org.key.endnote over this host's real seams.
 #[cfg(test)]

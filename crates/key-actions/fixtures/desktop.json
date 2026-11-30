@@ -15026,296 +15026,6 @@
       "target": "desktop"
     },
     {
-      "name": "library.canvas.list",
-      "title": "List canvases",
-      "description": "List the workspace's canvases, most recently changed first, without their documents.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "properties": {
-            "createdAt": {
-              "type": "integer"
-            },
-            "id": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
-            },
-            "updatedAt": {
-              "type": "integer"
-            }
-          },
-          "required": [
-            "id",
-            "title",
-            "createdAt",
-            "updatedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
-      "name": "library.canvas.get",
-      "title": "Read a canvas",
-      "description": "Read an explicit canvas with its title and document; null when there is none.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
-      "name": "library.canvas.create",
-      "title": "Create a canvas",
-      "description": "Create an empty canvas (version 1, no cards or connectors) with the given title, or none.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
-      "name": "library.canvas.save",
-      "title": "Save a canvas",
-      "description": "Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "doc": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "createdAt": {
-            "type": "integer"
-          },
-          "doc": {},
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "doc",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
-      "name": "library.canvas.delete",
-      "title": "Delete a canvas",
-      "description": "Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "destructive": true,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
       "name": "library.source.details",
       "title": "Read a source's details",
       "description": "Read the tags, collection names and properties of the source an explicit file content hash names. A hash no source has falls back to the existing legacy-library details.",
@@ -22088,6 +21798,324 @@
           "type": "object"
         },
         "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.inbox.items",
+      "title": "List Inbox items",
+      "description": "A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "keep": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 500,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "savedByYou": {
+            "type": "boolean"
+          },
+          "subscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "view": {
+            "enum": [
+              "unread",
+              "all",
+              "saved",
+              "dismissed"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextOffset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saved": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "unread",
+          "saved"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.inbox.set",
+      "title": "Triage Inbox items",
+      "description": "Mark explicit Inbox items read or unread, saved for later or not, dismissed or back. Dismissing reads an item too. Returns how many changed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "dismissed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "read": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "saved": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.inbox.added",
+      "title": "Record an Inbox item added to the library",
+      "description": "An explicit Inbox item became an explicit library source: the item is read and remembers it, and the source goes on the reading list unless the user already gave it a status.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "sourceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.inbox.markRead",
+      "title": "Mark the Inbox read",
+      "description": "Mark every unread Inbox item read, or those of one sender, one sender's kind or what the user saved. Returns how many.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "savedByYou": {
+            "type": "boolean"
+          },
+          "subscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.inbox.counts",
+      "title": "Count the Inbox's unread items",
+      "description": "The Inbox's unread items, those found since a time (milliseconds; the new ones since it was last looked at), how many senders deliver into it and when the latest item came.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "fresh": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "latest": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subscriptions": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "fresh"
+        ],
+        "type": "object"
       },
       "contexts": [
         "workspace"

@@ -277,7 +277,6 @@ pub const DESTRUCTIVE: &[&str] = &[
     "library.folder.unlink",
     "library.fileNames.renameApply",
     "library.cite.removeStyle",
-    "library.canvas.delete",
     "library.review.delete",
     "library.review.batchRemove",
     "library.review.recordsRemove",

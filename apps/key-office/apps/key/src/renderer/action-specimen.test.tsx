@@ -20,6 +20,8 @@ let root: Root | undefined, container: HTMLDivElement;
 beforeAll(async () => {
   // Settings › Plugins loads on first open; load it up front so its specimen draws in one pass.
   await import("./PluginsSettings");
+  // The canvas view (org.key.canvas) loads its page on first open too.
+  await import("../../../../../../plugins/org.key.canvas/ui/CanvasPage");
   // As the specimen page does (shell-specimen.tsx): the plugins' contributions, the reference
   // managers' sections of Workspace Settings › Zotero among them.
   await import("./plugin-index");

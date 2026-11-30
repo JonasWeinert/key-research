@@ -268,6 +268,9 @@
     }
     drawSwitches(chosenType);
     typeChanged = drawSwitches;
+    // Plugins' Save-card fields (contributions.js); their values go to the plugin after the save.
+    const pluginValues = {}, pluginFields = K.contributions?.createSaveFields({ doc, state, values: pluginValues });
+    if (pluginFields) form.append(pluginFields);
     form.append(destination, errorBox);
 
     const footer = el('div', 'action-bar');
@@ -290,6 +293,10 @@
       try {
         const result = await send({ keyUi: 'save', tabId: state.tab.id, url: state.tab.url, workspaceId: state.workspace.id, intent: state.intent, draft: sent, itemType, ...(value('doi') ? { doi: value('doi') } : {}), ...(pdfUrl ? { pdfUrl } : {}) });
         await send({ keyUi: 'rememberTarget', tabId: state.tab.id, target: { workspaceId: state.workspace.id, ...(draft.collectionId ? { collectionId: draft.collectionId } : {}) } }).catch(() => {});
+        for (const f of pluginFields?.fields ?? []) {
+          const v = pluginValues[`${f.pluginId}/${f.id}`];
+          if (v !== undefined && v !== '') void send({ keyUi: 'contribute', tabId: state.tab.id, pluginId: f.pluginId, kind: 'saveField', id: f.id, value: v, sourceId: result?.id, workspaceId: state.workspace.id }).catch(() => {});
+        }
         changed(sent, { ...result, ...(draft.updateId ? { updated: true } : {}) });
       } catch (error) {
         if (follows.fullText || follows.transcript) { changed(sent, null, `${error.message} Your edits are kept.`); return; }

@@ -24,6 +24,14 @@ execFileSync(
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
 );
 
+// The WASM plugin host (crates/key-plugin-host, K8): main supervises it; it runs the plugin
+// packages under plugins/packages (built by tools/build-wasm-plugins.mjs, committed).
+execFileSync(
+  "cargo",
+  ["build", ...(release ? ["--release"] : []), "-p", "key-plugin-host", "--bin", "key-plugin-host"],
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+);
+
 // The `key` command-line tool (crates/key-cli, its own workspace): Key.app ships it as
 // Resources/bin/key, and Settings › Command Line links it onto the shell's PATH.
 execFileSync(

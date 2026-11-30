@@ -6,7 +6,7 @@
 use super::{Failure, Inner, Response, address, civil, config_text, parse, short};
 use crate::text::fold;
 use key_safe_http::CancellationToken;
-use key_store::feeds::Subscription;
+use crate::subscriptions::{Subscription, Subscriptions};
 use serde_json::{Map, Value as Json, json};
 use url::Url;
 

@@ -314,7 +314,7 @@ impl Candidate {
             })
             .collect();
         if list.is_empty() {
-            list = self.authors.iter().filter(|a| !a.trim().is_empty()).take(500).map(|a| CandidateCreator { creator: crate::feeds::creator_of(a), orcid: None }).collect();
+            list = self.authors.iter().filter(|a| !a.trim().is_empty()).take(500).map(|a| CandidateCreator { creator: crate::inbox::creator_of(a), orcid: None }).collect();
         }
         list
     }

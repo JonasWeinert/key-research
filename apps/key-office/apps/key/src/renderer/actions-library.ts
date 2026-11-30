@@ -207,15 +207,93 @@ export interface LibraryActionContract {
   // Item 12: the selection inbox, search everywhere and the scholarly lookup.
   "library.inbox.state": [{ works: object[] }, InboxState[]];
   "library.inbox.save": [{ work: object; origin?: object | null }, InboxState & { existed: boolean }];
-  "library.inbox.overview": [Ids, import("./selection-inbox").InboxOverview];
+  "library.inbox.overview": [Ids, InboxOverview];
   "library.inbox.add": [Ids & { collections?: string[] | null }, InboxAdded];
   "library.inbox.addUndo": [{ added: InboxAdded["added"] }, number];
   "library.inbox.works": [Ids, unknown[]];
+  "library.inbox.items": [InboxQuery & { view?: "unread" | "all" | "saved" | "dismissed"; offset?: number; limit?: number | null; keep?: string[] }, InboxItemPage];
+  "library.inbox.set": [Ids & { read?: boolean | null; saved?: boolean | null; dismissed?: boolean | null }, number];
+  "library.inbox.added": [{ id: string; sourceId: string }, boolean];
+  "library.inbox.markRead": [InboxQuery, number];
+  "library.inbox.counts": [{ since?: number | null }, InboxCounts];
   "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, import("./unified-search").HostFind];
   "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
 /** A work's place: in the Inbox (its item), in the library (its source) or neither. */
 export type InboxState = { state: "none" | "inbox" | "library"; itemId?: string; sourceId?: string };
+/** A work in the Inbox: saved by the user (origin) or delivered by a sender (a feed or alert). */
+export interface InboxWork {
+  title: string;
+  authors?: string[];
+  year?: number | null;
+  venue?: string | null;
+  abstract?: string | null;
+  doi?: string | null;
+  ids?: { openalex?: string; arxiv?: string; pmid?: string };
+  landingUrl?: string | null;
+  pdfUrl?: string | null;
+  type?: string | null;
+  published?: string | null;
+}
+export interface InboxItem {
+  id: string;
+  work: InboxWork;
+  published?: string | null;
+  foundAt: number;
+  read: boolean;
+  saved: boolean;
+  dismissed: boolean;
+  sourceId?: string | null;
+  added: boolean;
+  inLibrary?: string | null;
+  /** The titles and ids of the senders (feeds, alerts) that delivered it. */
+  subscriptions: string[];
+  subscriptionIds: string[];
+  /** Saved by the user from somewhere (not delivered). */
+  origin?: { kind: string; label?: string | null; query?: string | null; sourceId?: string | null; url?: string | null; at?: number } | null;
+}
+export interface InboxItemPage {
+  items: InboxItem[];
+  total: number;
+  nextOffset: number | null;
+  unread: number;
+  saved: number;
+}
+export interface InboxCounts {
+  unread: number;
+  /** Unread and found since the Inbox was last looked at. */
+  fresh: number;
+  /** How many senders deliver into it. */
+  subscriptions: number;
+  latest?: number | null;
+}
+/** An Inbox selection's overview (the selection panel, selection-inbox.tsx); its counts and years in
+ *  the selection frame's shapes. */
+type OverviewCount = { value: string; count: number };
+export interface InboxOverview {
+  total: number;
+  itemTypes: OverviewCount[];
+  years: { min: number | null; max: number | null; histogram: { from: number; to: number; count: number }[]; without: number };
+  authors: OverviewCount[];
+  authorCount: number;
+  journals: OverviewCount[];
+  journalCount: number;
+  feeds: { id: string; title: string; kind: string; count: number }[];
+  savedByYou: number;
+  inLibrary: number;
+  possiblyInLibrary: number;
+  openAccess: number;
+  withPdfLink: number;
+  retracted: number;
+  missingDoi: number;
+  missingAbstract: number;
+  unread: number;
+  saved: number;
+  inLibraryIds: string[];
+  possibleIds: string[];
+}
+/** Which Inbox items: one sender's (a feed or alert), one kind of sender's, or what the user saved. */
+type InboxQuery = { subscriptionId?: string | null; kind?: string | null; savedByYou?: boolean };
 /** What an Inbox add did: the items that became sources, and the ones it left and why. */
 export type InboxAdded = { added: { itemId: string; sourceId: string }[]; skipped: { itemId: string; sourceId?: string | null; reason: string }[] };
 export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };

@@ -372,3 +372,15 @@ fn ts_sealed_seams_match_rust() {
     from_rust.sort();
     assert_eq!(from_ts, from_rust);
 }
+
+#[test]
+fn hosts_mount_in_the_shells_slots_with_the_same_ui_rules() {
+    let mut value = example("attach-email");
+    value["contributes"]["hosts"] = json!([{ "id": "sheet", "slot": "app.end", "order": 10, "ui": { "kind": "tree", "render": "org.example.attach-email.sheet" } }]);
+    let m: Manifest = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(m.contributes.hosts[0].slot, key_plugin_api::HostSlot::AppEnd);
+    value["contributes"]["hosts"][0]["ui"] = json!({ "kind": "native", "component": "Sheet" });
+    assert!(issues(value.clone()).iter().any(|i| i.contains("native UI is first-party")));
+    value["contributes"]["hosts"][0]["slot"] = json!("window.title");
+    assert!(serde_json::from_value::<Manifest>(value).is_err(), "only the shell's slots");
+}

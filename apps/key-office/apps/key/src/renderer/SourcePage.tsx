@@ -796,7 +796,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
               <button onClick={() => void enrich()}>Look up in OpenAlex</button>
               {source.openalexId && feeds && (
-                <button onClick={() => void feeds.follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
+                <button onClick={() => void feeds.follow(workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
               )}
               <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
               {source.doi && (

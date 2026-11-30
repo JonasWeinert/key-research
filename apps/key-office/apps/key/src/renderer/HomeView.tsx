@@ -3,6 +3,8 @@ import { onLibraryChanged } from "./library-nav";
 import { useEffect, useState } from "react";
 import type { LibrarySource } from "./LibraryHome";
 import { notesChanged } from "./note-events";
+import { useSeam } from "./contributions/seams";
+import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { ActivityBanner, useLibraryStatus } from "./index-activity";
 import { ModelProgressCard, useModelProgress } from "./model-progress";
 import { Icon, type IconName } from "./icons";
@@ -121,7 +123,9 @@ export default function HomeView({
   const model = useModelProgress(invoke, workspace?.id, active);
   const total = summary?.total ?? 0,
     searchable = summary?.counts?.searchable ?? recent.filter((d) => d.status === "indexed").length;
-  const actions: { label: string; hint: string; icon: IconName; tone: string; run: () => void; disabled?: boolean }[] = [
+  // New canvas is org.key.canvas's (its seam); not offered while it is off.
+  const canvases = useSeam<CanvasItems>("org.key.canvas.items");
+  const actions: ({ label: string; hint: string; icon: IconName; tone: string; run: () => void; disabled?: boolean } | false)[] = [
     {
       label: "Import PDFs",
       hint: "Add papers from your Mac",
@@ -130,7 +134,7 @@ export default function HomeView({
       disabled: !workspace,
       run: () => workspace && importSources(workspace.id),
     },
-    {
+    !!canvases && {
       label: "New canvas",
       hint: "Map sources and ideas",
       icon: "canvas",
@@ -138,8 +142,7 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const canvas = await libraryAction("library.canvas.create", { workspaceId: workspace.id });
-        window.dispatchEvent(new Event("key:canvases-changed"));
+        const canvas = await canvases.create(workspace.id);
         openContent({ section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
     },
@@ -202,7 +205,7 @@ export default function HomeView({
           )}
         </header>
         <div className="kx-home-actions">
-          {actions.map((a) => (
+          {actions.filter((a) => a !== false).map((a) => (
             <button key={a.label} disabled={a.disabled} onClick={a.run} data-tone={a.tone}>
               <span className="kx-tile-icon">
                 <Icon name={a.icon} size={17} />

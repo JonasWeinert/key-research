@@ -17,6 +17,7 @@ pub mod permissions;
 pub mod policy;
 pub mod register;
 pub mod registry;
+pub mod runtime;
 pub mod seams;
 pub mod secrets;
 pub mod workspaces;
@@ -140,6 +141,8 @@ pub struct Kernel {
     /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
     /// is registered, every approved call activates its owner, idle plugins unload.
     pub scheduler: key_scheduler::Scheduler,
+    /// Per-site page-capability grants when the kernel has no data folder (tests).
+    memory_site_grants: BTreeMap<String, std::collections::BTreeSet<String>>,
     /// Which workspaces each third-party plugin may use (Q13).
     pub workspace_grants: workspaces::WorkspaceGrants,
     /// The hosts' background permits, waiting or running in [`Kernel::scheduler`].
@@ -219,6 +222,7 @@ impl Kernel {
             pending: BTreeMap::new(),
             events: Vec::new(),
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
+            memory_site_grants: BTreeMap::new(),
             workspace_grants,
             permits: ledger::Permits::default(),
             bus,
