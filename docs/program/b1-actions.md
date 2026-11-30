@@ -220,37 +220,32 @@ tests and explicit reviewer integration checks for those.
 - [x] 11c Add renderer request/reply lifecycle and view adapters, without changing views.
   Test: `src/renderer/actions.test.ts` (correlation, explicit views, lifecycle, concurrent
   calls, hidden targets, structured failures), full typecheck.
-- [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
+**Reviewer rule (2026-11-30, overrides the notes above):** waiting for the reviewer's pixel
+diff or for an earlier item in this list is never BLOCKED. Work the items in order. When an
+item's implementation and tests are done, commit it and add an `AWAITING DIFF:` line under it
+(not BLOCKED), then go straight on to the next item. At the start of each run, tick every
+AWAITING DIFF item whose commits the diff at the top of your prompt covers with zero changed
+images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero changed.
+
+- [x] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
-  BLOCKED: implementation and focused checks are committed this run; the required reviewer
-  capture/diff including these commits has not arrived. Chrome cannot run in this sandbox.
-  Keep this unticked until that diff reports zero changed images.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-  BLOCKED: item 11's real-view integration still requires its reviewer zero-image diff.
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
-  BLOCKED: depends on the verified renderer targets in 11; area migration follows 12.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
-  BLOCKED: depends on 11's verified view ownership and the preceding area migrations.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
-  BLOCKED: depends on 11's verified view ownership and the preceding area migrations.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
-  BLOCKED: requires the notes action migration in 12.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
-  BLOCKED: requires 11's verified renderer routing; Office engine operations remain intact.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
-  BLOCKED: consolidate the migrated controls after 12–17, as the design's migration order
-  specifies; their action/command ownership has not yet been migrated.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
-  BLOCKED: 11–18 remain open; catalogue completeness cannot yet be claimed.
 
 ## Progress
 
