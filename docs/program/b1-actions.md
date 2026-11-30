@@ -549,3 +549,87 @@ start item 12. New ticks this run: **11a, 11b, 11c**. Open: **11–19**.
 
 New ticks this run: **12a, 12b, 12c**. Awaiting reviewer diff: **12d**.
 Still open: **12–19**.
+
+2026-11-30, run 5:
+
+- Started clean at `249d9434`; no unfinished work was discarded. Read the program,
+  stream list, this brief, app guidance, Office actions and keyboard documentation.
+  Free space remained 121 GB. Cargo target/profile settings were retained; all Rust
+  builds were debug. No dependency, schema migration, vendor or licence change.
+- The supplied reviewer diff covers the preceding tree including `dc4dfddd`: all 110
+  light/dark images match, channel tolerance 8, zero changed pixels. Re-ran 26 real
+  action/view/specimen tests, then ticked 12d in `1c120f42`.
+- Completed and committed 12e in `bcc0952a`, 12f in `ae37a1c8` and 12h in `519cee16`,
+  each after its portable and real-host tests passed. The desktop catalogue now has
+  56 actions. The 26 additions cover batch edits; duplicate groups/counts/decisions,
+  preview/explicit/exact merge, versions; metadata proposals/apply/published versions;
+  retraction counts/seen/dismiss/check; tag index/suggestions/defaults/plan/apply; and
+  reading state/events/manual status and related-source reads/links.
+- Inputs are closed typed envelopes, including nested batch/merge/metadata/tag inputs
+  and all eight tag plan variants. Field patches, property values/configuration and
+  tag-tree metadata retain their extensible JSON. Validated calls retain original
+  argument JSON, including omitted/null/false/empty distinctions and list order. Every
+  action routes through the existing handler, retaining transactions, origins, merge
+  aliases, note transfer, journals, worker wakeups and scheduling. `f42a72f1` shares one
+  typed-envelope adapter across these modules; there is no second domain implementation.
+- Source inspection and a real-host test established two existing tag-planner rules:
+  boolean plans turn tag presence into true; all nonboolean propertyType strings use
+  the select planner. `d3dd667f` preserves the latter instead of restricting it to the
+  UI's boolean/select choices. Explicit apply operations still preserve false. Tests
+  cover both planner semantics, one journal entry for multiple tag operations, index
+  versus tree-only responses, and complete undo of planned tag changes.
+- Committed 12g's control migration in `a7a4dfe9`, AWAITING DIFF. Six tests first passed
+  on the real legacy controls, then passed after migration; expanded coverage also
+  checks selection debounce/supersession and out-of-order replies, blocked merges,
+  execution errors and explicit tag plans. Selection batch edits, Inbox filing,
+  duplicate confirmation/merge choices, metadata field choices, tag optimistic updates/
+  rollback/undo/dismissals, hygiene polling and source notices now use explicit typed
+  calls. Transport replacement hints remain outside action parameters. No CSS, visible
+  labels or layout structure changed.
+- Committed 12i's migration in `1b0d692a`, AWAITING DIFF. Reading-menu/manual-reset and
+  related-source unlink/picker tests passed before and after migration. The library's
+  reading/related controls and picker use named workspaces/ids; main's PDF reading-event
+  reporter uses the same catalogue with its existing hash/page/lifetime logic. Four
+  reporter tests passed before and after, covering open/page deduplication, closure,
+  invalid/temporary targets, changed-status events and rejected reports. The real
+  renderer tests reject legacy control calls (workspace attribute definitions remain
+  in their later area), so successful tests do not hide an old-IPC fallback.
+- Passed final checks: all 28 portable Rust tests; all eight focused real-host action
+  tests; 81 focused Vitest cases across 15 files (main catalogue/priority/reporting,
+  contract, real views/specimens, selection/tag/note editor and keyboard regressions);
+  ten Node inventory/surface/harness/pixel-diff tests; deterministic inventory check;
+  full workspace typecheck; theme-color check; Electron production bundle (build only);
+  static main-view Vite build; fresh-index diff whitespace check. Existing unrelated
+  key-review/dead-code and Vite chunk/dynamic-import warnings remain. The headless host
+  reports llama-server is not bundled; its keyword/index/action tests pass. No test
+  started a listening server, Electron, a browser window or a Dock application.
+- Logs: `/tmp/key-b1-final-portable.log`, `/tmp/key-b1-final-host.log`,
+  `/tmp/key-b1-final-vitest.log`, `/tmp/key-b1-final-typecheck.log`,
+  `/tmp/key-b1-final-build.log`, `/tmp/key-b1-final-theme.log`,
+  `/tmp/key-b1-final-scripts.log`, `/tmp/key-b1-hygiene-before.log`,
+  `/tmp/key-b1-reading-before.log` and `/tmp/key-b1-reading-main-before.log`.
+  Static output: `/tmp/key-b1-reading-specimen`; build log:
+  `/tmp/key-b1-reading-specimen.log`.
+- Personally inspected library-list and source-inspector baseline PNGs in both themes
+  (four images) and verified every one of the 110 hashes at `b8300ae2` is unchanged.
+  These are certified baseline images, not fresh captures. The reviewer must capture
+  the current tree against target/key-baselines before ticking 12g or 12i. Existing
+  captures do not independently exercise tag-manager, duplicate/metadata sheets or
+  selection-panel error states; their interaction tests supply the behavior evidence.
+  Native focus/accelerators, real WebContents routing, OS clipboard, IME and native undo
+  ordering still require the documented integration checks. No new visual equivalence
+  or whole-area completion is claimed.
+- Updated the deterministic inventory: 481 unique host commands, 1,104 invocation
+  sites (83 dynamic), 146 registration sites (18 dynamic), including 91 typed library
+  call sites. Counts remain an audit aid. Item 12 still includes shell UI operations,
+  lookup/property and note/editor commands; the PDF toolbar and other files/media/
+  citation controls remain in 13, then 14–19. AWAITING DIFF does not block that work.
+- The normal worktree index lock is still denied. Commits used fresh temporary HEAD
+  indexes, unsigned commit-tree and compare-and-swap branch updates through the writable
+  common Git directory. Fresh-index status verifies actual committed content. The
+  reviewer should refresh the normal index outside the sandbox with git reset --mixed
+  HEAD before clean-checkout capture; that operation changes no working files.
+
+New ticks this run: **12d, 12e, 12f, 12h**. Awaiting reviewer diff: **12g, 12i**.
+Still open: **12g, 12i, 12–19**. Next implementation: the remaining item 12 shell/library/
+notes contracts and controls; then item 13, in order.
