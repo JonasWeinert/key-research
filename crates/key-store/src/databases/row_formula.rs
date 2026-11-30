@@ -1,6 +1,6 @@
 //! Formula evaluation over one row, using the source evaluator and dependency memo.
 use super::{Json, Map, Schema, SnapshotRow};
-use crate::formula::{Scope, Value, from_json, parse_date};
+use crate::formula::{Scope, Value, dependencies, from_json, parse_date};
 use crate::formula_catalog::normalize;
 use crate::formula_scope::{Env, FormulaMemo};
 
@@ -9,6 +9,7 @@ pub struct RowFormulaPlan {
     env: Env,
     columns: Vec<usize>,
     schema: Schema,
+    volatile: bool,
 }
 
 impl RowFormulaPlan {
@@ -33,6 +34,9 @@ impl RowFormulaPlan {
                 )
             })
             .collect();
+        let volatile = formulas
+            .iter()
+            .any(|(_, (_, text))| dependencies(text).is_some_and(|(_, day)| day));
         Self {
             env: Env::new(
                 formulas
@@ -42,6 +46,7 @@ impl RowFormulaPlan {
             ),
             columns: formulas.into_iter().map(|(index, _)| index).collect(),
             schema: schema.clone(),
+            volatile,
         }
     }
 
@@ -72,6 +77,104 @@ impl RowFormulaPlan {
             .position(|i| self.schema.columns[*i].id == column_id)
             .ok_or("Unknown formula column")?;
         self.scope(row, subject).formula(index)
+    }
+}
+
+struct CachedRow {
+    revision: i64,
+    generation: u64,
+    day: i64,
+    values: Vec<std::result::Result<Value, String>>,
+}
+
+/// Cached row results belong to one formula plan and are invalidated on revision,
+/// external generation, or (for date-sensitive formulas) UTC day changes.
+pub struct RowFormulaCache {
+    plan: RowFormulaPlan,
+    rows: std::collections::HashMap<String, CachedRow>,
+}
+
+impl RowFormulaCache {
+    pub fn new(plan: RowFormulaPlan) -> Self {
+        Self {
+            plan,
+            rows: Default::default(),
+        }
+    }
+
+    pub fn column_ids(&self) -> impl Iterator<Item = &str> {
+        self.plan
+            .columns
+            .iter()
+            .map(|i| self.plan.schema.columns[*i].id.as_str())
+    }
+
+    pub fn remove(&mut self, row_id: &str) {
+        self.rows.remove(row_id);
+    }
+
+    pub fn values<'a>(
+        &'a mut self,
+        row: &SnapshotRow,
+        subject: &Map<String, Json>,
+        generation: u64,
+        day: i64,
+    ) -> &'a [std::result::Result<Value, String>] {
+        let valid = self.rows.get(&row.id).is_some_and(|cached| {
+            cached.revision == row.revision
+                && cached.generation == generation
+                && (!self.plan.volatile || cached.day == day)
+        });
+        if !valid {
+            let scope = self.plan.scope(row, subject);
+            let values = (0..self.plan.columns.len())
+                .map(|i| scope.formula(i))
+                .collect();
+            self.rows.insert(
+                row.id.clone(),
+                CachedRow {
+                    revision: row.revision,
+                    generation,
+                    day,
+                    values,
+                },
+            );
+        }
+        &self.rows[&row.id].values
+    }
+
+    /// Conservative heap estimate for the host's snapshot budget.
+    pub fn estimated_size(&self) -> usize {
+        fn value_size(value: &Value) -> usize {
+            match value {
+                Value::Str(text) => text.capacity(),
+                Value::List(items) => {
+                    items.capacity() * std::mem::size_of::<Value>()
+                        + items.iter().map(value_size).sum::<usize>()
+                }
+                _ => 0,
+            }
+        }
+        std::mem::size_of::<Self>()
+            + serde_json::to_vec(&self.plan.schema).map_or(0, |schema| schema.len() * 4)
+            + self.rows.capacity() * (std::mem::size_of::<(String, CachedRow)>() + 1)
+            + self
+                .rows
+                .iter()
+                .map(|(id, row)| {
+                    id.capacity()
+                        + row.values.capacity()
+                            * std::mem::size_of::<std::result::Result<Value, String>>()
+                        + row
+                            .values
+                            .iter()
+                            .map(|value| match value {
+                                Ok(value) => value_size(value),
+                                Err(error) => error.capacity(),
+                            })
+                            .sum::<usize>()
+                })
+                .sum::<usize>()
     }
 }
 
@@ -224,5 +327,45 @@ mod tests {
                 .unwrap_err()
                 .contains("refers back to itself")
         );
+    }
+
+    #[test]
+    fn cache_follows_row_revision_generation_and_day() {
+        let schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("n", "Score", "number", json!({})),
+                column(
+                    "a",
+                    "Total",
+                    "formula",
+                    json!({"formula": "{Score} + {Year} + year(today())"}),
+                ),
+            ],
+        };
+        let mut row = SnapshotRow {
+            id: "r".into(),
+            rank: "a".into(),
+            subject: None,
+            cells: json!({"n": 3}).as_object().unwrap().clone(),
+            revision: 1,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let mut subject = json!({"year": 2020}).as_object().unwrap().clone();
+        let mut cache = RowFormulaCache::new(RowFormulaPlan::new(&schema));
+        let first = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
+        assert!(cache.estimated_size() > 0);
+        row.cells.insert("n".into(), json!(5));
+        assert_eq!(cache.values(&row, &subject, 1, 10)[0], Ok(first.clone()));
+        row.revision += 1;
+        let next = cache.values(&row, &subject, 1, 10)[0].clone().unwrap();
+        assert_ne!(next, first);
+        subject.insert("year".into(), json!(2021));
+        assert_ne!(cache.values(&row, &subject, 2, 10)[0], Ok(next));
+        cache.values(&row, &subject, 2, 11);
+        assert_eq!(cache.rows["r"].day, 11);
     }
 }
