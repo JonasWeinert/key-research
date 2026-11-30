@@ -1,5 +1,7 @@
 /** UI-only contracts. Store/document logic and their schemas remain in Rust. */
 import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
+import type { OsOpenDialog, OsSaveDialog } from "./actions-os";
+export type { OsOpenDialog, OsSaveDialog } from "./actions-os";
 
 export interface UiView { viewId: string; kind: string; title: string; workspaceId: string | null; item?: { kind: string; id: string } }
 export interface UiWindow {
@@ -35,7 +37,7 @@ export interface UiActionParams {
   "ui.tab.close": { windowId: number; tabId: string };
   "ui.tab.move": { windowId: number; tabId: string; groupId: string; index?: number };
   "ui.tab.split": { windowId: number; tabId: string; groupId: string; side: "left" | "right" };
-  "ui.tab.splitRight": { windowId: number; tabId: string };
+  "ui.tab.splitRight": { windowId: number; tabId?: string };
   "ui.tab.reorder": { windowId: number; tabId: string; index: number };
   "ui.tab.pin": { windowId: number; tabId: string; pinned: boolean };
   "ui.group.focus": { windowId: number; groupId: string; keyboard?: boolean };
@@ -65,16 +67,49 @@ export interface UiActionParams {
   "ui.search.preview": { windowId: number; sourceViewId: string; hit: Record<string, unknown>; results?: Record<string, unknown>[]; query?: string; beside?: boolean; source?: Record<string, unknown> | null };
   "ui.reader.focus": { windowId: number; workspaceId: string; documentHash: string; page?: number; top?: number; annotationId?: string; text?: string };
   "ui.command.run": { windowId: number; viewId: string; commandId: string };
-  "ui.files.add": { windowId: number; workspaceId: string; collectionId?: string };
-  "ui.paths.import": { windowId: number; workspaceId: string; paths: string[]; collectionId?: string };
-  "ui.path.choose": { windowId: number; mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean };
-  "ui.paths.choose": { windowId: number; title?: string; allowFolders?: boolean };
   "ui.zotero.plugin": { windowId: number; op?: "wake" | "status" | "install" | "restart" | "open" };
-  "ui.file.openIn": { windowId: number; path: string; application?: string };
-  "ui.file.open": { windowId: number; path: string };
-  "ui.file.reveal": { windowId: number; path: string };
-  "ui.folder.link": { windowId: number; workspaceId: string };
-  "ui.url.open": { windowId: number; url: string; external?: boolean; background?: boolean; pdfFor?: { workspaceId?: string; sourceId: string; title?: string }; placement?: UiPlacement };
+  "ui.panel.tab": { windowId: number; viewId: string; tab: string };
+  "ui.panel.popOut": { windowId: number; viewId: string };
+  "ui.panel.close": { windowId: number; viewId: string };
+  "ui.panel.resize": { windowId: number; viewId: string; ratio: number; done?: boolean };
+  "ui.web.panel": { windowId: number; viewId: string; tab: string };
+  "ui.web.page": { windowId: number; viewId: string; op: string; url?: string };
+  "ui.web.findPdf": { windowId: number; viewId: string; op: string; url?: string; x?: number; y?: number };
+  "ui.browser.open": { windowId: number; url: string; review: { workspaceId: string; reviewId: string; recordId: string; title?: string } };
+  "ui.browser.bounds": { windowId: number; id: string; rect: { x: number; y: number; width: number; height: number } | null };
+  "ui.browser.close": { windowId: number; id: string };
+  "ui.browser.navigate": { windowId: number; id: string; url: string };
+  "ui.browser.reject": { windowId: number; id: string; why?: string };
+  "ui.browser.history": { windowId: number; id: string; step: -1 | 1 };
+  "ui.pane.split": { windowId: number; viewId: string; edge?: "left" | "right" };
+  "ui.pane.close": { windowId: number; viewId: string };
+  "ui.document.open": { windowId: number; workspaceId?: string; path?: string; template?: string; title?: string; recovered?: string; hostDoc?: number; format?: "pptx"; anchor?: string; text?: string; placement?: UiPlacement };
+  "ui.document.choose": { windowId: number };
+  "ui.document.save": { windowId: number; viewId: string; saveAs?: boolean };
+  "ui.document.autosave": { windowId: number; viewId: string; force?: boolean };
+  "ui.document.recovery": { windowId: number; viewId: string; action?: "discard" | "restore"; id?: string };
+  "ui.document.print": { windowId: number; viewId: string; pages?: string; range?: string; layout?: "slides" | "notes" | "handouts"; perPage?: number };
+  "ui.document.export": { windowId: number; viewId: string; format?: string; x?: number; y?: number };
+  "ui.slideShow.start": { windowId: number; viewId: string; from?: number; rehearse?: boolean; presenter?: boolean };
+  "ui.project.linkFolder": { windowId: number; workspaceId: string; projectId: string };
+  "ui.workspace.addFiles": { windowId: number; workspaceId?: string; paths: string[]; folderId?: string; dir?: string; tracked?: "ask" | "copy" | "keep"; open?: boolean };
+  "ui.clipboard.readFiles": { windowId: number };
+  "ui.clipboard.writeFiles": { windowId: number; paths: string[] };
+  "ui.file.rename": { windowId: number; workspaceId?: string; path: string; name: string };
+  "ui.file.duplicate": { windowId: number; workspaceId?: string; paths: string[] };
+  "ui.file.trash": { windowId: number; workspaceId?: string; paths: string[] };
+  "ui.share.info": { windowId: number; viewId: string };
+  "ui.share.save": { windowId: number; text: string; name?: string; extension?: string; filterName?: string };
+  "ui.share.print": { windowId: number; path: string; title?: string };
+  "ui.share.officeExport": { windowId: number; viewId: string; action: string; option: string; label?: string };
+  "ui.window.fullScreen": { windowId: number };
+  "os.dialog.open": { windowId: number } & OsOpenDialog;
+  "os.dialog.save": { windowId: number } & OsSaveDialog;
+  "os.file.open": { windowId: number; path: string };
+  "os.file.reveal": { windowId: number; path: string };
+  "os.file.openWith": { windowId: number; path: string; app?: string };
+  "os.url.open": { windowId: number; url: string; external?: boolean; background?: boolean; pdfFor?: { workspaceId?: string; sourceId: string; title?: string }; placement?: UiPlacement };
+  "os.share.show": { windowId: number; document?: { viewId: string; format?: string }; textFile?: { text: string; name?: string; extension?: string }; paths?: string[]; urls?: string[]; texts?: string[]; x?: number; y?: number };
 }
 /** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
 export interface UiPlacement { mode: "split" | "here"; fromViewId: string }
@@ -87,6 +122,7 @@ export type UiShellContent =
   | { section: "file"; fileId: string; title?: string }
   | { section: "terminal"; folderId: string; dir?: string; title?: string }
   | { section: "webpage"; sourceId: string; title?: string }
+  | { section: "source"; sourceId: string; title?: string }
   | { section: "person" | "venue" | "topic" | "tag"; entityId: string; title?: string }
   | { section: "review"; entityId: string; title?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string };
 export type UiActionName = keyof UiActionParams;
@@ -116,6 +152,9 @@ const placement = object({ mode: literal("split", "here"), fromViewId: id });
 /** A file path or link as the system takes it: any nonblank string. */
 const path: Schema = { type: "string", pattern: "\\S" };
 const bool: Schema = { enum: [true, false] };
+/** Any JSON value (a main reply whose shape main's own code owns). */
+const any: Schema = {};
+const kind = object({ name: text, extensions: array(id) }, ["extensions"]);
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 export const rendererUiContextSchema = object({
@@ -134,7 +173,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
   "ui.tab.move": { title: "Move a tab", description: "Moves the named tab to an explicit group in the same window, activating it there. An optional index reorders it among pinned or unpinned peers through the existing tab model.", params: object({ windowId, tabId: id, groupId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }, ["windowId", "tabId", "groupId"]), result: windowState, target: "main" },
   "ui.tab.split": { title: "Split a tab into a group", description: "Uses the existing drag split on the left or right of the named group. A lone tab cannot split its own group; the six-group limit is retained. Does not create a launcher.", params: object({ windowId, tabId: id, groupId: id, side: literal("left", "right") }), result: windowState, target: "main" },
-  "ui.tab.splitRight": { title: "Split right", description: "Uses the existing Split Right control for the named tab. A group's only tab stays and a Home launcher opens to its right; with multiple tabs the named tab moves. The six-group limit is retained.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
+  "ui.tab.splitRight": { title: "Split right", description: "Uses the existing Split Right control for the named tab (omitted: the focused one, and with no tab at all a Home launcher opens to the right). A group's only tab stays and a Home launcher opens to its right; with multiple tabs the named tab moves. The six-group limit is retained.", params: object({ windowId, tabId: id }, ["windowId"]), result: windowState, target: "main" },
   "ui.tab.reorder": { title: "Reorder a tab", description: "Reorders the named tab within its own group, retaining pinned boundaries and the existing active tab. Signed indices are clamped by the existing tab model.", params: object({ windowId, tabId: id, index: { type: "integer", minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER } }), result: windowState, target: "main" },
   "ui.tab.pin": { title: "Set tab pin", description: "Pins or unpins the named tab through the existing shell persistence path. Pin state is explicit; no toggle or focus fallback.", params: object({ windowId, tabId: id, pinned: { enum: [true, false] } }), result: windowState, target: "main" },
   "ui.group.focus": { title: "Focus an editor group", description: "Focuses an explicitly named group through the existing shell layout. keyboard true also transfers native content focus; false or omitted retains the mouse path.", params: object({ windowId, groupId: id, keyboard: { enum: [true, false] } }, ["windowId", "groupId"]), result: windowState, target: "main" },
@@ -148,7 +187,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ kind: literal("text"), text: { ...id, maxLength: 4000 } }),
     object({ kind: literal("heading"), anchor: { ...id, pattern: "^heading:.+" } }),
   ] } }), result: { oneOf: [object({ queued: { enum: [true] } }), object({ found: { enum: [true, false] } })] }, target: "renderer" },
-  "ui.content.open": { title: "Open content", description: "Opens library, note, canvas, record, file, terminal, web page, entity or review content in the named window, as the shell's own links do: content already open is focused where it is, otherwise it opens as a tab in the window's focused group, or beside (split) or in place of (here) placement.fromViewId. A note may reveal a passage or heading, a record a row, a review a record. workspaceId may be omitted only for sources, meaning the window's own workspace.", params: object({ windowId, workspaceId: id, content: { oneOf: [
+  "ui.content.open": { title: "Open content", description: "Opens library, note, canvas, record, file, terminal, web page, source page, entity or review content in the named window, as the shell's own links do: content already open is focused where it is, otherwise it opens as a tab in the window's focused group, or beside (split) or in place of (here) placement.fromViewId. A note may reveal a passage or heading, a record a row, a review a record. workspaceId may be omitted only for sources, meaning the window's own workspace.", params: object({ windowId, workspaceId: id, content: { oneOf: [
     object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: nullableId }, ["section"]),
     object({ section: literal("note"), noteId: id, title: text, reveal: text }, ["section", "noteId"]),
     object({ section: literal("canvas"), canvasId: id, title: text }, ["section", "canvasId"]),
@@ -156,6 +195,7 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ section: literal("file"), fileId: id, title: text }, ["section", "fileId"]),
     object({ section: literal("terminal"), folderId: id, dir: text, title: text }, ["section", "folderId"]),
     object({ section: literal("webpage"), sourceId: id, title: text }, ["section", "sourceId"]),
+    object({ section: literal("source"), sourceId: id, title: text }, ["section", "sourceId"]),
     object({ section: literal("person", "venue", "topic", "tag"), entityId: id, title: text }, ["section", "entityId"]),
     object({ section: literal("review"), entityId: id, title: text, recordId: id, stage: text, page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, quote: text, markId: id }, ["section", "entityId"]),
   ] }, placement }, ["windowId", "content"]), result: windowState, target: "main" },
@@ -178,16 +218,49 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.search.preview": { title: "Preview a search result", description: "Opens a search hit (and its neighbours from results, for stepping) in the preview beside the named search view.", params: object({ windowId, sourceViewId: id, hit: {}, results: array({}), query: text, beside: { enum: [true, false] }, source: {} }, ["windowId", "sourceViewId", "hit"]), result: windowState, target: "main" },
   "ui.reader.focus": { title: "Focus a place in an open PDF", description: "Queues a page, position, highlight or passage in the workspace's open reader of the document (Show in PDF). The reader must already be open.", params: object({ windowId, workspaceId: id, documentHash: id, page: { type: "number" }, top: { type: "number" }, annotationId: text, text }, ["windowId", "workspaceId", "documentHash"]), result: windowState, target: "main" },
   "ui.command.run": { title: "Run a view's command", description: "Runs a command a pane registered (its palette entries) in that pane, when the pane belongs to the named window.", params: object({ windowId, viewId: id, commandId: id }), result: windowState, target: "main" },
-  "ui.files.add": { title: "Add files as sources", description: "Asks for files (PDFs, web pages, text, media and images) in a dialog over the named window and imports the chosen ones into the workspace, in a collection when given. Returns the new sources (none when cancelled).", params: object({ windowId, workspaceId: id, collectionId: id }, ["windowId", "workspaceId"]), result: object({ sources: array({}) }), target: "main" },
-  "ui.paths.import": { title: "Import files as sources", description: "Imports explicit file paths (dropped or chosen) into the workspace, in a collection when given, and returns the new sources.", params: object({ windowId, workspaceId: id, paths: array(path), collectionId: id }, ["windowId", "workspaceId", "paths"]), result: object({ sources: array({}) }), target: "main" },
-  "ui.path.choose": { title: "Choose a file or folder", description: "Asks in a dialog over the named window for one file to open (allowFolders: or a folder), a file to save, or a folder; extensions filter the files (filterName labels them). Returns the path, or null when cancelled.", params: object({ windowId, mode: literal("open", "save", "folder"), title: text, defaultPath: text, extensions: array(text), filterName: text, allowFolders: bool }, ["windowId", "mode"]), result: object({ path: { anyOf: [text, { type: "null" }] } }), target: "main" },
-  "ui.paths.choose": { title: "Choose files", description: "Asks in a dialog over the named window for several files (allowFolders: and folders). Returns their paths, none when cancelled.", params: object({ windowId, title: text, allowFolders: bool }, ["windowId"]), result: object({ paths: array(text) }), target: "main" },
   "ui.zotero.plugin": { title: "Key Sync in Zotero", description: "The Key Sync plugin for Zotero: wake (sync now; plugin is null), status, install, restart or open Zotero; without op, only the plugin file. Returns the plugin file, its install state and any error.", params: object({ windowId, op: literal("wake", "status", "install", "restart", "open") }, ["windowId"]), result: object({ plugin: { anyOf: [object({ file: { anyOf: [text, { type: "null" }] }, install: {}, error: text }, ["file"]), { type: "null" }] } }), target: "main" },
-  "ui.file.openIn": { title: "Open a file in an application", description: "Without application, lists the applications that can open the file and the one last chosen for its type (menu). With an application id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, application: id }, ["windowId", "path"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
-  "ui.file.open": { title: "Open a file in its default app", description: "Opens an explicit file or folder path in the system's default application for it.", params: object({ windowId, path }), result: windowState, target: "main" },
-  "ui.file.reveal": { title: "Show a file in Finder", description: "Shows an explicit file or folder path selected in a Finder window.", params: object({ windowId, path }), result: windowState, target: "main" },
-  "ui.folder.link": { title: "Link a folder", description: "Asks for a folder in a dialog over the named window and links it to the workspace, listing its files; the window's watcher follows it. Returns the linked folder, or null when cancelled.", params: object({ windowId, workspaceId: id }), result: object({ folder: {} }), target: "main" },
-  "ui.url.open": { title: "Open a link", description: "Opens a web link in the named window's browser tab (in the background, or beside or in place of placement.fromViewId), or in the system browser (external). pdfFor opens a source's landing page set to attach the PDF captured there. Zotero item links select the item in Zotero; other system links open in their app.", params: object({ windowId, url: path, external: bool, background: bool, pdfFor: object({ workspaceId: id, sourceId: id, title: text }, ["sourceId"]), placement }, ["windowId", "url"]), result: windowState, target: "main" },
+  "ui.panel.tab": { title: "Switch a reader panel's tab", description: "Shows a tab (details, notes, highlights, …) in the panel docked beside the named reader.", params: object({ windowId, viewId: id, tab: id }), result: windowState, target: "main" },
+  "ui.panel.popOut": { title: "Pop out a reader panel", description: "Moves the panel docked beside the named reader into a tab of its own.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
+  "ui.panel.close": { title: "Close a reader panel", description: "Closes the panel docked beside the named reader.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
+  "ui.panel.resize": { title: "Resize a reader panel", description: "Sets the share (clamped to 0.2–0.8) of the panel docked beside the named reader. done false places the views while dragging; done true also saves the tabs.", params: object({ windowId, viewId: id, ratio: { type: "number" }, done: bool }, ["windowId", "viewId", "ratio"]), result: windowState, target: "main" },
+  "ui.web.panel": { title: "Toggle a saved page's panel", description: "Shows the named tab of a saved web page's panel (its source page), switches to it, or closes the panel when that tab already shows. Returns the tab shown, or false when closed.", params: object({ windowId, viewId: id, tab: id }), result: object({ panel: { anyOf: [text, { enum: [false] }] } }), target: "main" },
+  "ui.web.page": { title: "Act on a browser tab's page", description: "A browser tab's bar: reload, add-article, open-article, or a proxy-/signin- operation (url for sign-in).", params: object({ windowId, viewId: id, op: id, url: text }, ["windowId", "viewId", "op"]), result: windowState, target: "main" },
+  "ui.web.findPdf": { title: "Act on the Find PDF banner", description: "An operation of the Find PDF banner over a browser tab (a publisher's page), at a point in the page when given.", params: object({ windowId, viewId: id, op: id, url: text, x: { type: "number" }, y: { type: "number" } }, ["windowId", "viewId", "op"]), result: windowState, target: "main" },
+  "ui.browser.open": { title: "Open an embedded browser", description: "Opens a review record's embedded browser on a page, set to attach the full text it captures to the record. Returns its id and state.", params: object({ windowId, url: id, review: object({ workspaceId: id, reviewId: id, recordId: id, title: text }, ["workspaceId", "reviewId", "recordId"]) }), result: object({ id: text, state: any, closed: bool }, []), target: "main" },
+  "ui.browser.bounds": { title: "Place an embedded browser", description: "Places an embedded browser over a rectangle of the window's page, or hides it (null).", params: object({ windowId, id, rect: { anyOf: [object({ x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }), { type: "null" }] } }), result: object({ id: text, state: any, closed: bool }, []), target: "main" },
+  "ui.browser.close": { title: "Close an embedded browser", description: "Closes an embedded browser, ending its attempt.", params: object({ windowId, id }), result: object({ id: text, state: any, closed: bool }, []), target: "main" },
+  "ui.browser.navigate": { title: "Navigate an embedded browser", description: "Loads a typed address (https:// assumed) in an embedded browser.", params: object({ windowId, id, url: text }), result: object({ id: text, state: any, closed: bool }, []), target: "main" },
+  "ui.browser.reject": { title: "Reject an embedded browser's file", description: "Lets go of the file an embedded browser captured, saying why.", params: object({ windowId, id, why: text }, ["windowId", "id"]), result: object({ id: text, state: any, closed: bool }, []), target: "main" },
+  "ui.browser.history": { title: "Step an embedded browser's history", description: "Goes back (-1) or forward (1) in an embedded browser.", params: object({ windowId, id, step: { type: "integer", enum: [-1, 1] } }), result: windowState, target: "main" },
+  "ui.pane.split": { title: "Split a pane beside", description: "Moves the tab showing the named view into a group of its own on the edge (default right) of the focused group.", params: object({ windowId, viewId: id, edge: literal("left", "right") }, ["windowId", "viewId"]), result: windowState, target: "main" },
+  "ui.pane.close": { title: "Close a pane", description: "Closes the tab showing the named view, or the panel when it is one, through the tab's save checks.", params: object({ windowId, viewId: id }), result: windowState, target: "main" },
+  "ui.document.open": { title: "Open a document", description: "Opens a Word or PowerPoint document in a tab: a file (path, at an anchor or passage), a new one (template, format pptx), a recovered copy, or one the engine already has (hostDoc). Placement applies.", params: object({ windowId, workspaceId: text, path: id, template: id, title: text, recovered: id, hostDoc: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, format: literal("pptx"), anchor: text, text, placement }, ["windowId"]), result: windowState, target: "main" },
+  "ui.document.choose": { title: "Choose a document to open", description: "Asks in a dialog over the named window for documents and opens them in tabs.", params: object({ windowId }), result: windowState, target: "main" },
+  "ui.document.save": { title: "Save a document", description: "Saves the named document tab (saveAs: under a name chosen in a dialog). Returns whether it saved and its path.", params: object({ windowId, viewId: id, saveAs: bool }, ["windowId", "viewId"]), result: object({ saved: bool, path: any }, ["saved"]), target: "main" },
+  "ui.document.autosave": { title: "Autosave a document", description: "A document tab's own save after a pause (force: over another app's changes). Returns whether it saved, why not, and any conflict.", params: object({ windowId, viewId: id, force: bool }, ["windowId", "viewId"]), result: object({ saved: bool, reason: any, conflict: any, error: any, path: any }, ["saved"]), target: "main" },
+  "ui.document.recovery": { title: "Recover a document's changes", description: "Lists the unsaved copies the engine kept for the named document tab, or restores (into the file) or discards one by id.", params: object({ windowId, viewId: id, action: literal("discard", "restore"), id }, ["windowId", "viewId"]), result: object({ copies: array(any), restored: bool }, ["copies"]), target: "main" },
+  "ui.document.print": { title: "Print a document", description: "Prints the named document tab through the system's print panel: pages, the current page or selection (range), and a deck's layout.", params: object({ windowId, viewId: id, pages: text, range: text, layout: literal("slides", "notes", "handouts"), perPage: { type: "integer", minimum: 1, maximum: 9 } }, ["windowId", "viewId"]), result: object({ printed: bool }), target: "main" },
+  "ui.document.export": { title: "Export a document", description: "Exports the named document tab in a format (asking where to save), or without one shows the menu of formats at a point.", params: object({ windowId, viewId: id, format: id, x: { type: "number" }, y: { type: "number" } }, ["windowId", "viewId"]), result: windowState, target: "main" },
+  "ui.slideShow.start": { title: "Start a slide show", description: "Starts the named deck tab's slide show from a slide (0-based), rehearsing timings or with the presenter view when asked.", params: object({ windowId, viewId: id, from: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, rehearse: bool, presenter: bool }, ["windowId", "viewId"]), result: windowState, target: "main" },
+  "ui.project.linkFolder": { title: "Link a folder to a project", description: "Asks for a folder in a dialog over the named window, links it to the workspace project and scans it.", params: object({ windowId, workspaceId: id, projectId: id }), result: windowState, target: "main" },
+  "ui.workspace.addFiles": { title: "Add documents to the workspace", description: "Copies documents (dropped or pasted) into a linked folder of the workspace, or keeps tracked ones where they are (tracked ask returns the question). One document opens unless open is false.", params: object({ windowId, workspaceId: text, paths: array(path), folderId: id, dir: text, tracked: literal("ask", "copy", "keep"), open: bool }, ["windowId", "paths"]), result: object({ ask: array(any), added: array(any), unsupported: array(text), failed: array(any), folder: any }, []), target: "main" },
+  "ui.clipboard.readFiles": { title: "Read files on the clipboard", description: "Returns the file paths (a Copy in Finder) and the text on the clipboard.", params: object({ windowId }), result: object({ files: array(text), text }), target: "main" },
+  "ui.clipboard.writeFiles": { title: "Copy files to the clipboard", description: "Puts files on the clipboard as Finder does, for pasting elsewhere.", params: object({ windowId, paths: array(path) }), result: windowState, target: "main" },
+  "ui.file.rename": { title: "Rename a file", description: "Renames a file of a linked folder (refused while it is open in a tab). Returns its new path.", params: object({ windowId, workspaceId: text, path, name: text }, ["windowId", "path", "name"]), result: object({ path: text }), target: "main" },
+  "ui.file.duplicate": { title: "Duplicate files", description: "Copies files of a linked folder beside themselves. Returns the copies' paths.", params: object({ windowId, workspaceId: text, paths: array(path) }, ["windowId", "paths"]), result: object({ paths: array(text) }), target: "main" },
+  "ui.file.trash": { title: "Move files to the Trash", description: "Moves files of a linked folder to the system Trash. Returns the paths trashed.", params: object({ windowId, workspaceId: text, paths: array(path) }, ["windowId", "paths"]), result: object({ paths: array(text) }), target: "main" },
+  "ui.share.info": { title: "Read a pane's share details", description: "What Share needs of the named view: its kind, title, file, link, export formats and prints. null when the view is gone.", params: object({ windowId, viewId: id }), result: object({ info: any }), target: "main" },
+  "ui.share.save": { title: "Save text as a file", description: "Asks where to save (a save dialog over the named window) and writes the text there, as a file named name.extension. Returns its path, none when cancelled.", params: object({ windowId, text, name: text, extension: text, filterName: text }, ["windowId", "text"]), result: object({ path: any }), target: "main" },
+  "ui.share.print": { title: "Print a PDF", description: "Prints a PDF file on this Mac through the system's print panel.", params: object({ windowId, path, title: text }, ["windowId", "path"]), result: object({ printed: bool }), target: "main" },
+  "ui.share.officeExport": { title: "Export a document for another app", description: "Runs an office export action (document.exportFor) with an option into a Word copy saved where chosen. Returns its path, none when cancelled.", params: object({ windowId, viewId: id, action: id, option: id, label: text }, ["windowId", "viewId", "action", "option"]), result: object({ path: any }), target: "main" },
+  "ui.window.fullScreen": { title: "Is the window full screen", description: "Whether the named window is full screen.", params: object({ windowId }), result: object({ fullScreen: bool }), target: "main" },
+  "os.dialog.open": { title: "Choose files or folders", description: "The system's open panel as a sheet over the named window: files (kinds filter them, with All files after), files and folders (folders true) or folders only (folders \"only\", which may create one); several when multiple. Returns the chosen paths, none when cancelled.", params: object({ windowId, title: text, defaultPath: text, buttonLabel: text, kinds: array(kind), multiple: bool, folders: { enum: [true, false, "only"] } }, ["windowId"]), result: object({ paths: array(text) }), target: "main" },
+  "os.dialog.save": { title: "Choose where to save", description: "The system's save panel as a sheet over the named window (kinds filter the name, with All files after; overwriting asks). Returns the path, or null when cancelled.", params: object({ windowId, title: text, defaultPath: text, kinds: array(kind) }, ["windowId"]), result: object({ path: { anyOf: [text, { type: "null" }] } }), target: "main" },
+  "os.file.open": { title: "Open a file in its default app", description: "Opens an explicit file or folder path in the system's default application for it.", params: object({ windowId, path }), result: windowState, target: "main" },
+  "os.file.reveal": { title: "Show a file in Finder", description: "Shows an explicit file or folder path selected in a Finder window.", params: object({ windowId, path }), result: windowState, target: "main" },
+  "os.file.openWith": { title: "Open a file with an application", description: "Without app, lists the applications that can open the file and the one last chosen for its type (menu). With an app id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, app: id }, ["windowId", "path"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
+  "os.url.open": { title: "Open a link", description: "Opens a web link in a browser tab of the named window (in the background, or beside or in place of placement.fromViewId), or in the system browser (external). pdfFor opens a source's landing page set to attach the PDF captured there. Zotero item links select the item in Zotero; mail and other system links open in their app.", params: object({ windowId, url: path, external: bool, background: bool, pdfFor: object({ workspaceId: id, sourceId: id, title: text }, ["sourceId"]), placement }, ["windowId", "url"]), result: windowState, target: "main" },
+  "os.share.show": { title: "Show the share sheet", description: "The system's share sheet over the named window (at a point) with a document's file or a copy in a format, a text file made for it, files, links or text. Returns whether it showed and the files shared.", params: object({ windowId, document: object({ viewId: id, format: id }, ["viewId"]), textFile: object({ text, name: text, extension: text }, ["text"]), paths: array(path), urls: array(text), texts: array(text), x: { type: "number" }, y: { type: "number" } }, ["windowId"]), result: object({ shared: bool, filePaths: array(text) }), target: "main" },
 };
 
 /** The small schema vocabulary above is validated from the published schema itself. */
@@ -227,8 +300,10 @@ function check(schema: Schema, value: unknown, path: string): void {
     for (let index = 0; index < values.length; index++) check(schema.items!, values[index], `${path}[${index}]`);
   }
 }
+/** Actions that only read. */
+const READS = new Set(["ui.context", "ui.share.info", "ui.clipboard.readFiles", "ui.window.fullScreen"]);
 export function uiActionSpecs(): ActionSpec[] {
-  return Object.entries(specs).map(([name, spec]) => structuredClone({ ...spec, params: spec.params as Record<string, unknown>, result: spec.result as Record<string, unknown>, name, kinds: [], contexts: ["workspace"], mutates: name !== "ui.context" }));
+  return Object.entries(specs).map(([name, spec]) => structuredClone({ ...spec, params: spec.params as Record<string, unknown>, result: spec.result as Record<string, unknown>, name, kinds: [], contexts: ["workspace"], mutates: !READS.has(name) }));
 }
 export function validateUiAction<K extends UiActionName>(name: K, params: unknown): UiActionParams[K] {
   const spec = Object.hasOwn(specs, name) ? specs[name] : undefined;

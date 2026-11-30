@@ -100,7 +100,7 @@ describe("shell tab layout actions", () => {
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
     for (const [action, params] of [
       ["ui.tab.move", { tabId: "a", groupId: "g", index: -1 }], ["ui.tab.move", { tabId: "a", groupId: "g", index: null }],
-      ["ui.tab.split", { tabId: "a", groupId: "g", side: "down" }], ["ui.tab.splitRight", {}],
+      ["ui.tab.split", { tabId: "a", groupId: "g", side: "down" }], ["ui.tab.splitRight", { tabId: "" }],
       ["ui.tab.reorder", { tabId: "a", index: NaN }], ["ui.tab.reorder", { tabId: "a", index: 0.5 }],
       ["ui.tab.pin", { tabId: "a", pinned: "false" }], ["ui.tab.pin", { tabId: "a", pinned: true, force: true }],
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });

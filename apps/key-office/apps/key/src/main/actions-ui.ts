@@ -1,5 +1,7 @@
 /** UI routing only. Window adapters reuse the shell's existing tab/save/reader paths. */
 import { ActionRunError } from "../shared/actions";
+import { uiVerbRequest } from "../shared/actions-ui-verbs";
+import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
 import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiPlacement, type UiRevealAnchor, type UiShellContent, type UiWindow } from "../shared/actions-ui";
 
 export interface UiWindowHost {
@@ -9,7 +11,7 @@ export interface UiWindowHost {
   close(tabId: string): Promise<boolean>;
   move(tabId: string, groupId: string, index?: number): void;
   split(tabId: string, groupId: string, side: "left" | "right"): void;
-  splitRight(tabId: string): void;
+  splitRight(tabId?: string): void;
   reorder(tabId: string, index: number): void;
   pin(tabId: string, pinned: boolean): void;
   groupFocus(groupId: string, keyboard?: boolean): void;
@@ -39,17 +41,16 @@ export interface UiWindowHost {
   searchPreview(preview: Omit<UiActionParams["ui.search.preview"], "windowId">): Promise<void>;
   readerFocus(target: Omit<UiActionParams["ui.reader.focus"], "windowId">): void;
   runCommand(viewId: string, commandId: string): void;
-  /** Dialogs and other apps the shell's controls open, each shared with its legacy IPC. */
-  addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
-  importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
-  choosePath(request: Omit<UiActionParams["ui.path.choose"], "windowId">): Promise<string | null>;
-  choosePaths(request: Omit<UiActionParams["ui.paths.choose"], "windowId">): Promise<string[]>;
-  zoteroPlugin(op?: UiActionParams["ui.zotero.plugin"]["op"]): Promise<unknown>;
-  fileOpenIn(path: string, application?: string): Promise<unknown>;
+  /** Main's single implementation of a tab verb (shared/actions-ui-verbs.ts), as the legacy
+   *  key:tab-action handler runs it for this window. */
+  verb(verb: string, payload: Record<string, unknown>): Promise<unknown>;
+  /** Native OS services (os.*), each shared with its legacy preload call. */
+  openDialog(request: OsOpenDialog): Promise<string[]>;
+  saveDialog(request: OsSaveDialog): Promise<string | null>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): void;
-  linkFolder(workspaceId: string): Promise<unknown>;
-  openUrl(request: Omit<UiActionParams["ui.url.open"], "windowId">): Promise<void>;
+  openWith(path: string, app?: string): Promise<unknown>;
+  zoteroPlugin(op?: UiActionParams["ui.zotero.plugin"]["op"]): Promise<unknown>;
 }
 export interface UiHosts {
   windows(): UiWindowHost[];
@@ -71,6 +72,11 @@ export class UiActions {
     const window = windows.find(window => window.snapshot().windowId === p.windowId);
     if (!window) return unavailable(name, "The specified window is unavailable");
     const state = window.snapshot();
+    const verb = uiVerbRequest(name, p as Record<string, unknown>);
+    if (verb) {
+      const reply = verb.reply(await window.verb(verb.verb, verb.payload));
+      return reply === undefined ? window.snapshot() : reply;
+    }
     switch (name) {
       case "ui.context": {
         const renderer = await this.hosts.renderer<RendererUiContext>(name, p);
@@ -97,7 +103,8 @@ export class UiActions {
       case "ui.tab.reorder":
       case "ui.tab.pin": {
         const input = p as UiActionParams["ui.tab.move"];
-        if (!state.tabs.some(tab => tab.tabId === input.tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        // Split Right without a tab is the palette's: the focused tab, or Home with none.
+        if (!(name === "ui.tab.splitRight" && input.tabId === undefined) && !state.tabs.some(tab => tab.tabId === input.tabId)) return unavailable(name, "The specified tab does not belong to this window");
         if ((name === "ui.tab.move" || name === "ui.tab.split") && !state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
         if (name === "ui.tab.move") window.move(input.tabId, input.groupId, input.index);
         else if (name === "ui.tab.split") window.split(input.tabId, input.groupId, (p as UiActionParams["ui.tab.split"]).side);
@@ -181,37 +188,23 @@ export class UiActions {
         const input = p as UiActionParams["ui.command.run"];
         window.runCommand(input.viewId, input.commandId); return window.snapshot();
       }
-      case "ui.files.add": {
-        const input = p as UiActionParams["ui.files.add"];
-        return { sources: await window.addFiles(input.workspaceId, input.collectionId) };
-      }
-      case "ui.paths.import": {
-        const input = p as UiActionParams["ui.paths.import"];
-        return { sources: await window.importPaths(input.workspaceId, input.paths, input.collectionId) };
-      }
-      case "ui.path.choose": {
-        const { windowId: _, ...request } = p as UiActionParams["ui.path.choose"];
-        return { path: await window.choosePath(request) };
-      }
-      case "ui.paths.choose": {
-        const { windowId: _, ...request } = p as UiActionParams["ui.paths.choose"];
-        return { paths: await window.choosePaths(request) };
-      }
       case "ui.zotero.plugin":
         return { plugin: (await window.zoteroPlugin((p as UiActionParams["ui.zotero.plugin"]).op)) ?? null };
-      case "ui.file.openIn": {
-        const input = p as UiActionParams["ui.file.openIn"];
-        return { menu: (await window.fileOpenIn(input.path, input.application)) ?? null };
+      case "os.dialog.open": {
+        const { windowId: _, ...request } = p as UiActionParams["os.dialog.open"];
+        return { paths: await window.openDialog(request) };
       }
-      case "ui.file.open":
-        await window.openPath((p as UiActionParams["ui.file.open"]).path); return window.snapshot();
-      case "ui.file.reveal":
-        window.revealPath((p as UiActionParams["ui.file.reveal"]).path); return window.snapshot();
-      case "ui.folder.link":
-        return { folder: (await window.linkFolder((p as UiActionParams["ui.folder.link"]).workspaceId)) ?? null };
-      case "ui.url.open": {
-        const { windowId: _, ...request } = p as UiActionParams["ui.url.open"];
-        await window.openUrl(request); return window.snapshot();
+      case "os.dialog.save": {
+        const { windowId: _, ...request } = p as UiActionParams["os.dialog.save"];
+        return { path: await window.saveDialog(request) };
+      }
+      case "os.file.open":
+        await window.openPath((p as UiActionParams["os.file.open"]).path); return window.snapshot();
+      case "os.file.reveal":
+        window.revealPath((p as UiActionParams["os.file.reveal"]).path); return window.snapshot();
+      case "os.file.openWith": {
+        const input = p as UiActionParams["os.file.openWith"];
+        return { menu: (await window.openWith(input.path, input.app)) ?? null };
       }
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;
