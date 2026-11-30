@@ -106,9 +106,11 @@ async function contentRequest(message, sender) {
     if (!probe?.result) await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js", "document-scan.js"] });
   }
   const execute = async (operation, args) => {
-    const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [operation, args ?? {}] });
-    if (!answer?.result) throw Error("The page editor did not answer");
-    return answer.result;
+    // An exception thrown in the page is not passed back by executeScript: carry it as data.
+    const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => Promise.resolve().then(() => globalThis.KeyBrowser.adapterOperation(operation, args)).then(result => ({ result }), error => ({ error: String(error?.message ?? error) })), args: [operation, args ?? {}] });
+    if (answer?.result?.error) throw Error(answer.result.error);
+    if (!answer?.result?.result) throw Error("The page editor did not answer");
+    return answer.result.result;
   };
   let answer = await execute(message.operation, message.args);
   if (answer.pendingBibliography) {

@@ -41,7 +41,7 @@
   const topEditable = el => {
     let host = el?.closest?.('[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]');
     while (host?.parentElement?.closest?.('[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]')) host = host.parentElement.closest('[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]');
-    return host && host.isContentEditable ? host : null;
+    return host && host.isContentEditable !== false ? host : null;
   };
   const selectionOf = node => (node.getRootNode?.().getSelection?.() ?? node.ownerDocument.getSelection());
 
@@ -243,8 +243,8 @@
       const found = adapter.find(active, doc);
       if (found) return { ...found, adapter, kind: found.plain ? "plaintext" : adapter.kind, framework: !!adapter.framework, label: adapter.label ?? "This editor" };
     }
-    if (active.closest?.(".monaco-editor")) throw Error("This Monaco editor does not expose its API to extensions. Its document was left unchanged.");
-    throw Error("This editor does not expose a supported insertion API. Its document was left unchanged.");
+    if (active.closest?.(".monaco-editor")) throw Error("This code editor does not let extensions write into it, so nothing was changed.");
+    throw Error("Key cannot write into this editor, so nothing was changed.");
   }
   K.detectEditor = doc => { try { const f = find(doc); return { kind: f.kind }; } catch (error) { return { kind: "unsupported", reason: error.message }; } };
 

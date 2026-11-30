@@ -29,14 +29,14 @@
     document.documentElement.append(host); return { host, shadow };
   }
   const SURFACE_CSS = `
-    :host { all: initial; }
+    :host { all: initial; display: block; }
     .trigger { box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--kx-line); border-radius: 7px;
       background: var(--kx-bg-raised); color: var(--kx-text-2); box-shadow: var(--kx-shadow-sm); cursor: pointer; opacity: 0; transform: scale(.92);
       transition: opacity 140ms ease, transform 140ms ease, color 120ms ease, border-color 120ms ease; }
     .trigger[data-shown] { opacity: .92; transform: none; }
     .trigger:hover { opacity: 1; color: var(--kx-accent); border-color: var(--kx-line-strong); }
     .trigger:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; opacity: 1; }
-    .trigger svg { width: 14px; height: 14px; }
+    .trigger svg { width: 16px; height: 16px; }
     .toast { box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: start; max-width: 340px; padding: 12px 12px 12px 14px;
       border: 1px solid var(--kx-line); border-radius: 10px; background: var(--kx-bg-raised); color: var(--kx-text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       box-shadow: var(--kx-shadow-pop); animation: in 160ms ease; }
@@ -150,10 +150,12 @@
   function placeButton() {
     if (!button || !buttonTarget?.isConnected) return removeButton();
     const box = (docs() ? document.querySelector('.kix-appview-editor') ?? buttonTarget : buttonTarget.closest?.('.cm-editor,.CodeMirror,.monaco-editor,.ace_editor,.ck-editor') ?? buttonTarget).getBoundingClientRect();
-    const bottom = Math.min(box.bottom, innerHeight), right = Math.min(box.right, innerWidth);
-    if (bottom - Math.max(box.top, 0) < 32 || right - Math.max(box.left, 0) < 48) { button.style.visibility = 'hidden'; return; }
+    const top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight), right = Math.min(box.right, innerWidth);
+    if (bottom - top < 8 || right < 32 || box.left > innerWidth) { button.style.visibility = 'hidden'; return; }
     button.style.visibility = 'visible';
-    button.style.top = `${Math.round(bottom - 24 - 8)}px`; button.style.left = `${Math.round(right - 24 - (docs() ? 24 : 8))}px`;
+    // Tall editors: inside the bottom-right corner. Single-line fields: just outside, centred.
+    if (bottom - top >= 56) { button.style.top = `${Math.round(bottom - 32)}px`; button.style.left = `${Math.round(right - 24 - (docs() ? 24 : 8))}px`; }
+    else { button.style.top = `${Math.round(top + (bottom - top) / 2 - 12)}px`; button.style.left = `${Math.round(Math.min(right + 6, innerWidth - 28))}px`; }
   }
   function removeButton() { button?.remove(); button = buttonControl = buttonTarget = undefined; }
   function showButton() {
@@ -201,7 +203,8 @@
     insert,
     copy,
     viaWorker: async url => (await send({ action: 'docsExport', url })).html,
-    docsApi: args => send({ action: 'docsApi', ...args }).catch(error => ({ ok: false, error: error.message })),
+    // Answers such as notConfigured or needsAuthorization arrive with ok: false; keep them whole.
+    docsApi: args => api.runtime.sendMessage({ keyContent: true, action: 'docsApi', ...args }).then(r => r ?? { ok: false, error: 'Key did not answer' }, error => ({ ok: false, error: error.message })),
     event: message => void send({ action: 'documentEvent', ...message }).catch(() => {}),
     unconfirmed: op => notice(op === 'insertCitation' ? 'Google Docs has not shown the citation yet. If it is missing, insert it again from Key.' : 'Google Docs has not shown the reference list yet. If it is missing, insert it again from Key.'),
   });

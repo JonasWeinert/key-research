@@ -142,7 +142,7 @@ test('stale cursors, read-only editors and editors without an API are refused, n
   t = await open('monaco', '?noglobal');
   try {
     await t.page.click('.monaco-editor'); await settle(t.page);
-    await assert.rejects(save(t.page), /does not expose its API/);
+    await assert.rejects(save(t.page), /does not let extensions write into it/);
   } finally { await t.close(); }
   t = await open('lexical');
   try {

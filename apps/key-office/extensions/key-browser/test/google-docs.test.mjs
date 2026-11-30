@@ -29,7 +29,7 @@ test('bibliography paste preserves formatted reference text, strips active HTML 
   const f = fixture();
   try {
     const saved = K.adapterOperation('save', {}, f.doc); K.adapterOperation('insert', { handle: saved.handle, mode: 'bibliography', bibliography: citation.bibliography, settings: {} }, f.doc);
-    assert.equal(f.received[0].text, `References\n${citation.bibliography.entries.map(e => e.text).join('\n')}`); assert.match(f.received[0].html, /^<h2>References<\/h2>/); assert.match(f.received[0].html, /<i>Evidence<\/i>/); assert.doesNotMatch(f.received[0].html, /script|onclick|javascript:/);
+    assert.equal(f.received[0].text, `\nReferences\n${citation.bibliography.entries.map(e => e.text).join('\n')}`); assert.match(f.received[0].html, /^<p><\/p><h2>References<\/h2>/); assert.match(f.received[0].html, /<i>Evidence<\/i>/); assert.doesNotMatch(f.received[0].html, /script|onclick|javascript:/);
     assert.equal(f.doc.querySelector('.kix-reference-list').textContent, 'Existing reference list'); assert.equal(f.doc.querySelector('.kix-appview-editor').innerHTML, f.before);
   } finally { f.dom.window.close(); }
 });

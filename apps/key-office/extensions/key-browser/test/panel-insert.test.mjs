@@ -6,6 +6,14 @@ test('panel insertion routes only to the frame that saved the cursor and refuses
  const result=await send(w,{keyUi:'panelInsert',tabId:1,url:sender.url,citation:{text:'Citation'},settings:{}});assert.equal(result.ok,true);assert.equal(calls[0][0],1);assert.equal(calls[0][2].frameId,9);assert.equal(JSON.stringify(w.session).includes('secret'),false);
  w.chrome.tabs.get=async()=>({...sender.tab,url:'https://editor.test/new'});assert.equal((await send(w,{keyUi:'panelInsert',tabId:1,url:sender.url,citation:{text:'Wrong'}})).ok,false);assert.equal(calls.length,1);
 });
-test('MAIN-world adapters are initialized once so saving another cursor does not discard existing handles',async()=>{let ready=false,loads=0;const w=worker({setup(api){api.scripting={executeScript:async request=>{if(request.files){loads++;ready=true;return[];}if(!request.args)return[{result:ready}];return[{result:{handle:'saved-handle',prefix:'Text',kind:'cm6'}}];}};}});
+test('MAIN-world adapters are initialized once so saving another cursor does not discard existing handles',async()=>{let ready=false,loads=0;const w=worker({setup(api){api.scripting={executeScript:async request=>{if(request.files){loads++;ready=true;return[];}if(!request.args)return[{result:ready}];return[{result:{result:{handle:'saved-handle',prefix:'Text',kind:'cm6'}}}];}};}});
  const request={keyContent:true,action:'editor',operation:'save'};assert.equal((await send(w,request,sender)).handle,'saved-handle');assert.equal((await send(w,request,sender)).handle,'saved-handle');assert.equal(loads,1);
+});
+test('the worker reads only the sending document\'s own Docs export and keeps Docs API answers whole',async()=>{const fetched=[];const w=worker({fetch:async url=>{fetched.push(url);return new Response('<html><body><p>x</p></body></html>',{status:200});}});
+ const docs={id:'key-test',url:'https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/edit',tab:{id:2,url:'https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/edit'},frameId:0};
+ assert.match((await send(w,{keyContent:true,action:'docsExport',url:'https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/export?format=html'},docs)).html,/<p>x/);
+ for(const url of['https://docs.google.com/document/d/1OtherDocumentIdXyz/export?format=html','https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/export?format=pdf','https://evil.test/document/d/1aBcDeFgHiJkLmNoPqRs/export?format=html'])assert.equal((await send(w,{keyContent:true,action:'docsExport',url},docs)).ok,false,url);
+ assert.equal((await send(w,{keyContent:true,action:'docsExport',url:'https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRs/export?format=html'},sender)).ok,false);
+ assert.equal(fetched.length,1);
+ assert.equal((await send(w,{keyContent:true,action:'docsApi',bibliography:{entries:['x']}},docs)).notConfigured,true);
 });

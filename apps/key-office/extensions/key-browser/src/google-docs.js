@@ -35,7 +35,9 @@
   }
   K.cleanReferenceHtml = clean;
   // A reference list: its heading marks it as Key's in the document, its entries link back.
-  K.docsBibliographyPayload = (args, doc) => K.adapterInternals.payload({ ...args, mode: 'bibliography' }, true, doc);
+  // Docs joins the first pasted paragraph to the one at the cursor: lead with an empty one so
+  // the heading stays a heading of its own.
+  K.docsBibliographyPayload = (args, doc) => { const p = K.adapterInternals.payload({ ...args, mode: 'bibliography' }, true, doc); return { ...p, text: `\n${p.text}`, html: `<p></p>${p.html}` }; };
   K.docsPaste = function (saved, args, doc) {
     const target = saved.target;
     if (!target.isConnected || sink(doc) !== target) throw Error('Google Docs replaced its input while choosing the citation. Choose again.');
