@@ -20,7 +20,7 @@ export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | 
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; context: boolean }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
-export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[] }
+export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[]; utcOffsetMinutes?: number }
 export interface DatabaseWindow { revision: number; rows: DatabaseWindowRow[]; groups: { key: string; value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
 export interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
 export interface DatabaseRecord { id: string; kind: string; documentHash: string | null; title: string; properties: Record<string, unknown>; body: string; revision: number; updatedAt: number }

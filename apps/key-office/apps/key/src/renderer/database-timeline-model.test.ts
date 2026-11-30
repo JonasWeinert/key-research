@@ -1,31 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { timelineBar, timelineViewSpec } from "./database-timeline-model";
+import { localRangeBounds } from "./database-calendar-model";
 import type { DatabaseFilter } from "./database-client";
 
 describe("timeline host range", () => {
   const range = { start: "2024-02-01", end: "2024-02-29" };
+  const bounds = localRangeBounds(range);
+  const utcOffsetMinutes = -new Date().getTimezoneOffset();
   it("uses the host overlap operator for a single date column", () => {
     expect(timelineViewSpec({ search: "task" }, "date", undefined, range)).toEqual({
-      search: "task", filter: { kind: "condition", column: "date", op: "between", value: range },
+      search: "task", utcOffsetMinutes, filter: { kind: "condition", column: "date", op: "between", value: bounds },
     });
   });
   it("requests overlapping separate endpoints and treats a missing end as a point", () => {
     const existing = { kind: "condition" as const, column: "status", op: "is", value: "open" };
     expect(timelineViewSpec({ filter: existing, sorts: [{ column: "title" }] }, "start", "end", range)).toEqual({
-      sorts: [{ column: "title" }], filter: { kind: "all", filters: [existing, { kind: "all", filters: [
-        { kind: "condition", column: "start", op: "onOrBefore", value: range.end },
+      sorts: [{ column: "title" }], utcOffsetMinutes, filter: { kind: "all", filters: [existing, { kind: "all", filters: [
+        { kind: "condition", column: "start", op: "onOrBefore", value: bounds.end },
         { kind: "any", filters: [
-          { kind: "condition", column: "end", op: "onOrAfter", value: range.start },
+          { kind: "condition", column: "end", op: "onOrAfter", value: bounds.start },
           { kind: "all", filters: [
             { kind: "condition", column: "end", op: "empty", value: null },
-            { kind: "condition", column: "start", op: "onOrAfter", value: range.start },
+            { kind: "condition", column: "start", op: "onOrAfter", value: bounds.start },
           ] },
         ] },
       ] }] },
     });
   });
   it("treats the same start and end column as a single date range", () => {
-    expect(timelineViewSpec({}, "date", "date", range).filter).toEqual({ kind: "condition", column: "date", op: "between", value: range });
+    expect(timelineViewSpec({}, "date", "date", range).filter).toEqual({ kind: "condition", column: "date", op: "between", value: bounds });
   });
   it("includes overlapping and boundary points but excludes points outside the range", () => {
     const matches = (filter: DatabaseFilter, row: Record<string, string | null>): boolean => {
@@ -35,7 +38,7 @@ describe("timeline host range", () => {
       const value = row[filter.column];
       if (filter.op === "empty") return !value;
       if (!value || typeof filter.value !== "string") return false;
-      return filter.op === "onOrBefore" ? value <= filter.value : filter.op === "onOrAfter" && value >= filter.value;
+      return filter.op === "onOrBefore" ? value <= filter.value.slice(0, 10) : filter.op === "onOrAfter" && value >= filter.value.slice(0, 10);
     };
     const filter = timelineViewSpec({}, "start", "end", range).filter!;
     expect([

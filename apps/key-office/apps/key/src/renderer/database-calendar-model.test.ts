@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDays, calendarRange, calendarViewSpec, moveCalendarDate } from "./database-calendar-model";
+import { calendarDays, calendarRange, calendarViewSpec, localRangeBounds, moveCalendarDate } from "./database-calendar-model";
 
 describe("calendar dates and host views", () => {
   it("covers complete Monday-first weeks across month and year boundaries", () => {
@@ -9,8 +9,19 @@ describe("calendar dates and host views", () => {
   });
   it("adds host date conditions without replacing the saved filter", () => {
     const filter = { kind: "condition" as const, column: "status", op: "is", value: "open" };
-    expect(calendarViewSpec({ filter, search: "work" }, "date", { start: "2024-01-01", end: "2024-01-31" })).toEqual({ search: "work", filter: { kind: "all", filters: [filter, { kind: "condition", column: "date", op: "between", value: { start: "2024-01-01", end: "2024-01-31" } }] } });
+    const range = { start: "2024-01-01", end: "2024-01-31" };
+    expect(calendarViewSpec({ filter, search: "work" }, "date", range)).toEqual({ search: "work", utcOffsetMinutes: -new Date().getTimezoneOffset(), filter: { kind: "all", filters: [filter, { kind: "condition", column: "date", op: "between", value: localRangeBounds(range) }] } });
     expect(calendarViewSpec({}, "date", null).filter).toEqual({ kind: "condition", column: "date", op: "empty", value: null });
+  });
+  it("uses local day boundaries and places and moves instants across a daylight-saving change", () => {
+    const original = process.env.TZ;
+    process.env.TZ = "Europe/London";
+    try {
+      expect(localRangeBounds({ start: "2024-03-30", end: "2024-04-01" })).toEqual({ start: "2024-03-30T00:00:00.000+00:00", end: "2024-04-01T23:59:59.999+01:00" });
+      expect(calendarDays("2024-03-31T23:30:00Z", { start: "2024-03-31", end: "2024-04-01" })).toEqual(["2024-04-01"]);
+      expect(moveCalendarDate("2024-03-30T09:00:00Z", "2024-04-01")).toBe("2024-04-01T08:00:00Z");
+      expect(moveCalendarDate("2024-03-30T04:00:00.123456-05:00", "2024-04-01")).toBe("2024-04-01T03:00:00.123456-05:00");
+    } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
   });
   it("moves a range across leap day without losing times or offsets", () => {
     expect(moveCalendarDate({ start: "2024-02-28T09:00+01:00", end: "2024-03-01T17:00+01:00" }, "2024-03-01")).toEqual({ start: "2024-03-01T09:00+01:00", end: "2024-03-03T17:00+01:00" });

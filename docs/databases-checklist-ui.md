@@ -76,7 +76,7 @@ Rules for this half:
 ## Contract requests
 
 - Resolve the relation-board "No value" drop when a cell has more than one ref: should it clear all refs, retain the remaining refs and land in their group, or use another behavior? The model currently follows round 2 and removes only the first ref.
-- Specify the calendar and timeline time zone for offset-bearing date-times and how visible civil-day bounds map to the host's offset-aware range comparisons. The unconnected calendar model currently uses the date prefix for placement and preserves the original offset when moving values.
+- For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 - For board sub-item progress, expose completed and total direct-child counts without requiring users to add a rollup column; meanwhile no progress line is rendered.
 - Specify the relation group's `value` shape, including how anchors are retained, so a card drop can write an exact relation reference. The board model currently assumes the value is an ItemRef or an array of ItemRefs; it is not yet wired into the UI.
 
@@ -87,6 +87,7 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.16/6.17 prerequisites: calendar and timeline models now place offset-bearing date-times in local civil days, send full local-day bounds and `utcOffsetMinutes`, and preserve local time and the original offset when moving dates, including across a daylight-saving boundary. Three focused vitest files passed (36 tests) and Electron typecheck passed. The layouts and their interactions are still unconnected and visually unverified; daylight-saving gaps and folds need the decision requested above.
 - This run, 6.13: corrected relation group labels and drops to preserve anchored refs and the remaining relation values; added host-window-based rank preparation for unsorted group reordering and a bounded per-group window cache with stale-request protection. Five focused tests passed. These pieces are not connected to a board UI, so 6.13 remains open; the relation "No value" conflict above also needs a decision.
 - This run: extended the specimen with a nested task list and a gallery, inspected both in light and dark, and verified disclosure in the headless browser. The screenshots exposed table column controls on list/gallery and a group control on gallery that did not affect those layouts; those controls are now limited to layouts where they work. Two focused vitest files passed (6 tests), workspace typecheck and the theme-colour check passed, and the headless specimen passed. Screenshots do not establish real-host behavior, drag and keyboard interaction, responsiveness at other widths, or accessibility. Board, calendar and timeline remain unbuilt, and their visual review remains open. Repeat 6.21's checks after subsequent changes.
 

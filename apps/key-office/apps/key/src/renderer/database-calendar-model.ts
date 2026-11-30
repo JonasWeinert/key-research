@@ -14,6 +14,31 @@ export function dayNumber(value: string): number | undefined {
 }
 function dayString(day: number): string { return new Date(day * DAY).toISOString().slice(0, 10); }
 
+/** Civil dates stay civil; offset-bearing date-times are placed in local time. */
+export function localDayNumber(value: string): number | undefined {
+  if (!value.includes("T")) return dayNumber(value);
+  if (!/(?:Z|[+-]\d\d:\d\d)$/i.test(value)) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const local = `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return dayNumber(local);
+}
+
+function localBound(day: string, end: boolean): string {
+  if (dayNumber(day) === undefined || !/^\d{4}-\d\d-\d\d$/.test(day)) throw Error("Invalid calendar date");
+  const [year, month, date] = day.split("-").map(Number);
+  const local = new Date(0);
+  local.setFullYear(year, month - 1, date);
+  local.setHours(end ? 23 : 0, end ? 59 : 0, end ? 59 : 0, end ? 999 : 0);
+  const offset = -local.getTimezoneOffset();
+  const sign = offset < 0 ? "-" : "+", absolute = Math.abs(offset);
+  return `${day}T${end ? "23:59:59.999" : "00:00:00.000"}${sign}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
+}
+
+export function localRangeBounds(range: { start: string; end: string }) {
+  return { start: localBound(range.start, false), end: localBound(range.end, true) };
+}
+
 /** Monday-first visible week or full weeks covering a month. */
 export function calendarRange(anchor: string, mode: "month" | "week"): { start: string; end: string } {
   const day = dayNumber(anchor);
@@ -33,27 +58,39 @@ export function calendarRange(anchor: string, mode: "month" | "week"): { start: 
 /** Combine a visible date range with the saved view's filter for host evaluation. */
 export function calendarViewSpec(view: DatabaseViewSpec, column: string, range: { start: string; end: string } | null): DatabaseViewSpec {
   const condition: DatabaseFilter = range
-    ? { kind: "condition", column, op: "between", value: range }
+    ? { kind: "condition", column, op: "between", value: localRangeBounds(range) }
     : { kind: "condition", column, op: "empty", value: null };
-  return { ...view, filter: view.filter ? { kind: "all", filters: [view.filter, condition] } : condition };
+  return { ...view, utcOffsetMinutes: -new Date().getTimezoneOffset(), filter: view.filter ? { kind: "all", filters: [view.filter, condition] } : condition };
 }
 
 /** Days occupied by one host-returned value, clipped to the displayed range. */
 export function calendarDays(value: unknown, range: { start: string; end: string }): string[] {
   const parts = dateParts(value);
-  const start = dayNumber(parts.start), end = parts.end ? dayNumber(parts.end) : start;
+  const start = localDayNumber(parts.start), end = parts.end ? localDayNumber(parts.end) : start;
   const visibleStart = dayNumber(range.start), visibleEnd = dayNumber(range.end);
   if (start === undefined || end === undefined || visibleStart === undefined || visibleEnd === undefined || end < start || visibleEnd < visibleStart) return [];
   const first = Math.max(start, visibleStart), last = Math.min(end, visibleEnd);
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => dayString(first + index));
 }
 
-/** Move both endpoints by civil days, preserving their time and offset suffixes. */
+/** Move both endpoints by local calendar days, preserving local time and each original offset. */
 export function moveCalendarDate(value: unknown, destination: string): unknown {
   const { start, end } = dateParts(value);
-  const from = dayNumber(start), to = dayNumber(destination), endDay = end ? dayNumber(end) : undefined;
+  const from = localDayNumber(start), to = dayNumber(destination), endDay = end ? localDayNumber(end) : undefined;
   if (from === undefined || to === undefined || (end && endDay === undefined)) return value;
-  const shiftedStart = dayString(to) + start.slice(10);
+  const shift = (dateValue: string, days: number) => {
+    if (!dateValue.includes("T")) return dayString(dayNumber(dateValue)! + days);
+    const suffix = /(?:Z|[+-]\d\d:\d\d)$/i.exec(dateValue)?.[0];
+    if (!suffix) return dateValue;
+    const date = new Date(dateValue);
+    date.setDate(date.getDate() + days);
+    const offset = suffix.toUpperCase() === "Z" ? 0 : (suffix[0] === "-" ? -1 : 1) * (Number(suffix.slice(1, 3)) * 60 + Number(suffix.slice(4, 6)));
+    const atOffset = new Date(date.getTime() + offset * 60_000).toISOString();
+    const fraction = /\.\d+(?=Z|[+-]\d\d:\d\d$)/i.exec(dateValue)?.[0];
+    const seconds = /T\d\d:\d\d:\d\d/.test(dateValue);
+    return atOffset.slice(0, seconds ? 19 : 16) + (fraction ?? "") + suffix;
+  };
+  const shiftedStart = shift(start, to - from);
   if (typeof value === "string") return shiftedStart;
-  return { ...(value as Record<string, unknown>), start: shiftedStart, ...(end ? { end: dayString(endDay! + to - from) + end.slice(10) } : {}) };
+  return { ...(value as Record<string, unknown>), start: shiftedStart, ...(end ? { end: shift(end, to - from) } : {}) };
 }
