@@ -228,6 +228,13 @@ the database tests (2.10 s versus 7.03 s); one unindexed missing-name lookup use
 steps. All 77 focused store database/graph tests passed with four test threads. This checks
 linking work under load; it does not benchmark total import or suggestion latency.
 
+A0 verification passed 77 focused store database/graph tests with four threads, 59 host
+database tests with one thread, and 248 renderer tests across 63 database files. Renderer
+typecheck, theme-colour validation and the static specimen build passed. Follow-up checks
+cover bounded snapshot copies, filtering on hidden complete relations, full rollup inputs
+(including hidden relations), draft formula previews, active-layout field requirements,
+and group refs outside the row preview. No release build or unrelated socket test was run.
+
 The new paging specimen is selected with `?paging=1`. Its static build passes, but
 headless Chrome and Chromium headless shell both fail in this sandbox before opening a
 page: macOS `bootstrap_check_in` for the Mach-port rendezvous server returns permission
