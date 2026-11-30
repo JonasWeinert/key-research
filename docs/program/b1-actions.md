@@ -546,14 +546,17 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   request equals each old call site's legacy payload), test-action-host maps ui.* back to legacy
   verbs for fixtures; full vitest 244 files/1217 tests, typecheck, Electron build, theme check;
   gate /tmp/b1m-shots-12 at 2fcc982e, 110 images match.
+- [x] 12ay Dialogs, file opens and links as main-target ui actions (wave/b1-lib12, merged bcf3760a):
+  ui.files.add, ui.paths.import, ui.path.choose, ui.paths.choose, ui.zotero.plugin, ui.file.openIn,
+  ui.file.open, ui.file.reveal, ui.folder.link (Link a folder's chooser) and ui.url.open, each
+  sharing one main function with its legacy IPC; about 34 renderer callers moved and the preload
+  methods left without callers removed (importPaths stays for smoke scripts, zoteroPlugin as a
+  capability check). Passed: main actions-shell-dialogs (2), renderer actions-shell-dialogs (2),
+  full vitest 246 files/1221 tests, typecheck, Electron build; gate /tmp/b1l-shots-2 at 96b48685.
+  The merged head has not had its own gate yet (see run 13).
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-  REMAINING (after 12aw/12ax, at 7b0cda70):
-  - Dialogs and other apps (b1-files leftovers), as main-target ui actions with one shared
-    implementation: preload key:add-files, key:import-paths, key:choose-path(s), key:zotero-plugin
-    (install/wake), key:file-open-in, key:reveal-path, key:open-path, the `linked_folder_choose`
-    chooser, and the `open-url` verb (9 callers: web-search, explain, find-pdf, InboxPage,
-    selection-inbox, zotero-badge, EntryTools, review-screen, office/integration).
+  REMAINING (after 12aw–12ay, at bcf3760a):
   - Other legacy tab verbs still sent by renderer controls: panel-tab/pop-out/close/resize,
     web-panel, web-page, find-pdf-banner, split (review full text), close-view (ReviewPage),
     split-right (one App path), open-document/choose-document/save-document/autosave-document/
@@ -1761,4 +1764,8 @@ Still open: **12al, 12am, 12an, 12–19**.
 - 12aw (via the b1-lib12 helper branch) and 12ax ticked; scholarly lookups finished in 7b0cda70.
   Fixed a leaking Inbox-state batch in actions-inbox-views' fixture (unhandled rejection).
 - Item 12 stays open: the dialog/other-app actions and the remaining tab verbs listed under 12.
+- Merged wave/b1-lib12's dialog/link actions (12ay) as bcf3760a. At that point another session was
+  writing in this worktree (untracked shared/actions-os.ts, shared/actions-ui-verbs.ts,
+  renderer/actions-shell-tail.test.tsx and unstaged edits to actions-ui.ts in shared/ and main/);
+  they were left untouched and uncommitted, so no gate could run on a clean tree at bcf3760a.
 
