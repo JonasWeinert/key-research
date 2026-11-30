@@ -328,7 +328,7 @@ signed-in service checks are recorded separately, never called passing tests.
 - [x] 0 Plan written. Test: `node --test apps/key-office/extensions/key-browser/test/a10-plan.test.mjs` validates scope, verification sections and ordered checklist.
 - [x] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
 - [x] 2 Route toolbar, shortcut, context-menu and content gestures to per-tab native panels before asynchronous work. Test: `node --test apps/key-office/extensions/key-browser/test/panel-routing.test.mjs` checks gesture ordering, Firefox, failures and navigation isolation; extension build checks both manifests.
-- [ ] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
+- [x] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
   REVIEW (Claude, 10:58): Claude captured all 36 shell shots outside the sandbox
   (`/tmp/key-a10-panel/*.png`) and looked at them. The structure is clean and on-token. Fix
   these, then tick item 3:
@@ -351,39 +351,76 @@ signed-in service checks are recorded separately, never called passing tests.
   specimen, run it with `--build-only`, and put an "AWAITING CAPTURE:" line under the item
   instead of BLOCKED. Claude captures, reviews and ticks it. Never stop on that: go on to
   the next item.
-  AWAITING CAPTURE: Review fixes (a)–(g) implemented. Save reads automatically;
-  footer removed; original SVG line icons, status colors, one-primary states,
-  stronger dark segment and site favicon/destination picker added. DOM tests pass.
-  Rebuilt 52-shot matrix: `/tmp/key-a10-panel/manifest.json`; existing PNGs are the
-  earlier 36-shot shell reviewed at 10:58, not the new implementation.
+  Done (Claude, a10-panel): all REVIEW fixes (a)–(g) applied in a rebuilt panel. (a) Save reads
+  the page on open (skeleton, then the card); (b) no footer; (c) original 16px line icons
+  (`panel-icons.js`), sliders icon for settings, no text glyphs; (d) green only for Connected,
+  amber Connecting/Not paired, grey Offline; (e) one primary per state; (f) dark segmented
+  control on a sunken track with a lifted, outlined thumb; (g) site favicon + host left, library
+  picker chip right. Also fixed in real Chrome: extension pages get `body { font-size: 75% }`,
+  so the panel sets its own size (caught by `corpus-headless.mjs`). Tests: `panel.test.mjs`
+  (7) pass; specimens captured and reviewed (item 22).
 - [x] 4 Read every corpus page and commit trimmed fixtures plus independent expected metadata, including failed captures. Test: corpus fixture integrity tests and an audit report mapping each expectation to page evidence.
 - [x] 5 Expand Highwire, DC/DCTERMS, PRISM, BE Press, eprints, COinS and identifier extraction. Test: `cargo test -p key-store web_meta::tests` plus vocabulary and identifier regressions.
 - [x] 6 Add ranked schema.org JSON-LD/microdata types, OpenGraph media and software/video platform facts. Test: focused Rust structured-metadata fixtures and corpus type/creator expectations.
 - [x] 7 Add news bylines/dates, abstract precedence, boilerplate rejection, readable fallbacks and check/paywall detection. Test: focused Rust heuristics and complete offline corpus expectations.
 - [x] 8 Add bounded preview, match and registry enrichment through the existing Rust ingestion rules. Test: socket-free bridge preview tests and focused Rust resolver merge tests.
 - [x] 9 Add workspace/collection targets, per-site recent destinations and edited Save drafts, tags/notes and PDF selection. Test: bridge validation/target tests and panel draft persistence tests.
-- [ ] 10 Complete Save preview, duplicate Open/Update and saved Open/Cite states with safe PDF upload. Test: panel Save interaction tests and bounded PDF regression tests.
-  AWAITING CAPTURE: Save card, duplicate/update, success and partial PDF states
-  are implemented; panel/controller, worker, bridge, PDF-stream and Rust save
-  tests pass. The four Save states at both widths/themes are in the 52-shot
-  matrix. Item 10 remains unticked for Claude's capture and visual review.
+- [x] 10 Complete Save preview, duplicate Open/Update and saved Open/Cite states with safe PDF upload. Test: panel Save interaction tests and bounded PDF regression tests.
+  Done (Claude, a10-panel): editable card (type chip, title, author chips, type-aware fields,
+  identifiers and abstract disclosures), certain/possible match banner with Open and Update
+  (Update switches the primary to “Update in Key”), searchable collection tree + recents, tags,
+  note, Save PDF switch (on by default when a PDF is found), Mod+Enter from anywhere, Saved /
+  Updated / PDF-not-attached states with Open in Key and Cite. Tests: `panel-save.test.mjs` (7),
+  `save.test.mjs`, `pdf-clip.test.mjs`, `save-model.test.mjs` pass.
 - [x] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
-- [ ] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
-  AWAITING CAPTURE: Cite search, collection labels, keyboard multi-select,
-  per-item options, Rust preview, full-catalogue style search and locale picker
-  pass five focused DOM tests (including stale search and refused insertion).
-  Cite states are added to the 64-shot specimen matrix. Saved-cursor wiring is
-  the next item; no real-editor success is claimed by these UI tests.
+- [x] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
+  Done (Claude, a10-panel): editor strip (where it inserts, Overleaf command), search with
+  keyboard listbox (↑↓, Enter toggles, Mod+Enter inserts), recently added when empty, results
+  with title/authors/year/collection, citation group with per-item locator type + locator,
+  prefix, suffix, omit author, Rust-formatted preview, pinned + full-catalogue style picker and
+  locale chip, Copy, honest outcomes (inserted / copied fallback / Docs pending→confirmed).
+  Insertion goes through `src/panel-protocol.js` (worker `keyUi: "page"` → content
+  `{ keyPanel: op }`); a10-insert implements the content side. Tests: `panel-cite.test.mjs` (8),
+  `panel-insert.test.mjs` (6), `panel-protocol.test.mjs` (3) pass.
 - [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
 - [ ] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.
 - [ ] 15 Read Docs export HTML and paste linked citations/bibliographies through its real iframe structure. Test: Docs export/parser fixtures and headless MIME/selection/failure tests; record signed-in limits.
 - [ ] 16 Add opt-in Docs OAuth/API bibliography refresh and guided replacement without OAuth. Test: OAuth state/token scope and mocked Docs API range/refresh/failure tests.
 - [ ] 17 Preserve native undo in text fields/contenteditable and integrate available rich-editor transactions. Test: headless text field, ProseMirror/Tiptap, Lexical, Slate, Quill, CKEditor and Draft adapter checks.
 - [ ] 18 Integrate CM5/CM6/Monaco/Ace APIs and honest Notion/Word/Gmail detection with clipboard fallback. Test: adapter capability, stale-selection, refused-edit and clipboard failure tests.
-- [ ] 19 Build Document citation groups in order, missing-item resolution, reveal and per-document settings. Test: document model/parser and panel Document interaction tests.
-- [ ] 20 Refresh document citations and show bibliography change counts through typed requests. Test: style-change/update/bibliography ordering and partial-failure tests.
-- [ ] 21 Run the real extension against every corpus fixture and verify the Save panel's output. Test: `test/corpus-headless.mjs` with routed fixtures and actual Rust extraction responses.
-- [ ] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
+- [x] 19 Build Document citation groups in order, missing-item resolution, reveal and per-document settings. Test: document model/parser and panel Document interaction tests.
+  Done (Claude, a10-panel): `panel-document.js` scans through the contract, resolves every item
+  via the new bridge `/document` (Rust `store_citation_key_sources` for cite keys, `store_sources`,
+  `store_cite_render`), lists citations in order with each part's source or “Not in your
+  library — Add” (opens Cite with the key), reveals on click, and keeps per-document style,
+  locale, \cite command and .bib file (`keyUi: documentSettings`, bounded, by page URL).
+  Tests: `panel-document.test.mjs` (9), bridge `document.test.ts` (3), `cargo test -p key-store
+  --lib citation_keys` (4) pass; `cargo check` of key-desktop-host.
+- [x] 20 Refresh document citations and show bibliography change counts through typed requests. Test: style-change/update/bibliography ordering and partial-failure tests.
+  Done (Claude, a10-panel): bridge counts changed citations and bibliography differences;
+  panel shows Insert bibliography / Update bibliography (N changes) / Up to date, Refresh N
+  citations (changed ones only), Overleaf “Add N entries” to the .bib, partial refresh
+  (“Updated X of Y”) and refused writes (“The document was not changed”), and the guided
+  Docs replace (needsSelection → select the old list → Replace selection). Tests: as item 19.
+- [x] 21 Run the real extension against every corpus fixture and verify the Save panel's output. Test: `test/corpus-headless.mjs` with routed fixtures and actual Rust extraction responses.
+  Done (Claude, a10-panel): `test/corpus-headless.mjs` builds Rust previews of all 59 fixtures
+  (`cargo run -p key-store --example web_meta_previews`), loads the real built extension in
+  new-headless Chrome for Testing, serves each fixture at its real URL (no network), lets
+  capture.js read it, answers `/preview` with Rust's preview and checks the Save panel's title,
+  type, authors, container, date, DOI, button and font size, or the check/paywall state. All 59
+  pass; `--shots` writes `/tmp/key-a10-panel/corpus/<name>.png` (sampled and reviewed).
+  Extraction quality seen there (Rust, not panel): dates keep their time (`2017-10-05T08:11…`),
+  some author names stay “Family, Given”, Wikipedia's fixture yields “Citation”/Purdue OWL.
+- [x] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
+  Done (Claude, a10-panel): 39 states × light/dark × 360/480 = 156 shots in
+  `/tmp/key-a10-panel/*.png` (manifest `/tmp/key-a10-panel/manifest.json`, status captured, no
+  overflow). Shell: connecting, unpaired, offline, error, restricted. Save: loading, ready,
+  collections open, details open, duplicate, possible match, news, video, error, bot check,
+  paywall, saved, updated, PDF not attached. Cite: loading, results, selected, style picker,
+  inserted, Docs confirming, copied fallback, error, no editor, Overleaf, empty. Document:
+  loading, Docs, Overleaf, settings, insert bibliography, partial refresh, guided replace, empty,
+  no editor. Every state reviewed by Claude as 4-up contact sheets (`sheet-*.png`,
+  `review-*.png`) and fixed until clean.
 - [ ] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
 - [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
 

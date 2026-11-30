@@ -57,6 +57,18 @@ real CM6 Overleaf transactions, Docs paste payloads, shared D1 links and authent
 The second builds every Wave A specimen, checks capture scripts and writes the planned
 light/dark paths to `/tmp/key-specimens/manifest.json`, without starting Chrome.
 
+The side panel has its own specimens and an end-to-end corpus run (from this directory, after
+`node build.mjs`):
+
+```sh
+node test/panel-specimen.mjs            # every panel state, light/dark × 360/480, in /tmp/key-a10-panel
+node test/corpus-headless.mjs --shots   # the real extension on all corpus fixtures with Rust's previews
+```
+
+The panel talks to pages only through `src/panel-protocol.js` (worker `keyUi: "page"` →
+content `{ keyPanel: op }`); the Document view resolves citations through the bridge's
+`/document` endpoint.
+
 Outside this sandbox the reviewer runs the specimen command without `--build-only`.
 Page-side fixtures load the actual extension in new headless Chromium using a disposable
 profile and intercepted local resources; popup/options use mocked API state. No local
