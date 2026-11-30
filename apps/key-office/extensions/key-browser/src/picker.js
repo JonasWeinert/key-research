@@ -1,5 +1,6 @@
 (async function () {
   const api = globalThis.browser ?? globalThis.chrome;
+  const K = globalThis.KeyBrowser;
   const $ = id => document.getElementById(id);
   const parameters = new URLSearchParams(location.hash.slice(1));
   const nonce = parameters.get("nonce");

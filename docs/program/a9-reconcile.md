@@ -217,3 +217,8 @@ Observed passes: 43 extension tests, including byte-for-byte D1 fixtures through
 and both packaged ports; ten socket-free bridge tests; five actual Rust media-command
 integration tests; strict TypeScript for the outside-Key adapter and capture-runner syntax.
 No browser, user profile or network service was used. Logs: /tmp/a9-extension-*.log.
+
+Item 5 follow-up: source inspection caught an undefined picker-local K alias introduced
+with D1 validation. Fixed it and added a jsdom test that loads the actual picker HTML/
+scripts, selects a source and clicks Insert; the posted citation is D1 validated. That
+DOM submission test passed (1/1), covering the wiring missing from the earlier port tests.
