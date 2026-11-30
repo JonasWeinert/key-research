@@ -5,22 +5,22 @@
 // connector between two cards is a link, so the items show it under "Linked from".
 // Anything dragged in (library rows, sidebar items, files, web links) lands as cards where
 // it is dropped, and notes and pages show their whole text, rendered.
-import { shellUi } from "../actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
-import { coverBackground, readAppearance } from "../page-appearance";
+import { coverBackground, readAppearance } from "../../../apps/key-office/apps/key/src/renderer/page-appearance";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
-import { Icon, type IconName } from "../icons";
-import { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag, type DraggedItem, type LinkEnd } from "../item-links";
-import { libraryAction } from "../actions-library";
-import { registerSurfaceCommands, type SurfaceCommand } from "../commands/surface-commands";
-import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type Source } from "../library-api";
-import NoteEditor, { itemHref, markdownToPlainText } from "../note-editor";
-import { noteSources } from "../note-sources";
-import Palette from "../Palette";
-import { CanvasMinimap, HighlightQuote, itemMenuEntries, lookEntry, quickLookOpen, selectItems, showMenu, toggleQuickLook, type MenuEntry } from "../item-ui";
-import { copyItemLink, describeCount, describeItem, itemsFromHrefs, openItemAt, registerCanvasTarget, toast, type Highlight, type ItemInfo } from "../item-actions";
-import { CHROME, CONTENT_COLORS, contentColor, currentTheme, highlightColor, type Theme } from "./canvas-colors";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { DraggedItem, LinkEnd } from "../../../apps/key-office/apps/key/src/renderer/item-links";
+import { NoteEditor, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, noteSources, readItemDrag, setItemDrag } from "./seams";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { registerSurfaceCommands, type SurfaceCommand } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
+import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import Palette from "../../../apps/key-office/apps/key/src/renderer/Palette";
+import { CanvasMinimap, HighlightQuote, itemMenuEntries, lookEntry, quickLookOpen, selectItems, showMenu, toggleQuickLook, type MenuEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { copyItemLink, describeCount, describeItem, itemsFromHrefs, openItemAt, toast, type Highlight, type ItemInfo } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { registerCanvasTarget } from "./canvases";
+import { CHROME, CONTENT_COLORS, contentColor, currentTheme, highlightColor, type Theme } from "../../../apps/key-office/apps/key/src/renderer/content-colors";
 import {
   EMPTY_DOC,
   History,

@@ -153,6 +153,42 @@ Layer baseline 487 → 476 (the 11 feeds violations; none added).
 | `inbox.css` (the library's) is imported by feeds' UI for shared Inbox classes; split the classes when the Inbox decision is made | open |
 | The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
 
+## Phase 2b: org.key.canvas (wave/p-canvas)
+
+Done: `plugins/org.key.canvas` (docs/architecture/plugin-packages.md §10). `crates/key-canvas`
+registers the canvas's host commands (plus `store_canvas_create`) and owns what a canvas document
+links (`links.rs`); key-store keeps the shared `canvases` table and `save_canvas` takes the links
+from its caller. The five `library.canvas.*` actions are the manifest's (removed from key-actions;
+fixtures and API reference regenerated, `delete` still destructive). The UI (page, cards, toolbar,
+`canvas.*` commands, chrome and content CSS, model, New canvas, Send to canvas) is in `ui/`; other
+areas reach it through `org.key.canvas.items` (Workspace sidebar, Home's New canvas, Send to,
+previews); the canvas reaches the library through `org.key.library.items` and notes through
+`org.key.notes.editing` (both added). No renderer code calls `store_canvas*` any more.
+Tests: key-canvas 3 action, 1 links (moved from key-store), 2 lifecycle (kernel refuses all five
+actions while off, `library.*`, notes and links still allowed; host stops, refuses its commands,
+canvases kept and found as link targets, restored); host 2 (`plugins/org.key.canvas/tests/host.rs`:
+the moved canvas half of item 15 over the real host, and plugins_state off/on);
+`tests/disable.test.tsx` 3 (every surface and seam hidden and restored; Home without New canvas
+and previews reading "turned off" without asking the host); the canvas views and model tests moved
+to `tests/`. Full check: key-canvas, key-feeds, key-plugin, key-actions, key-kernel pass; key-store
+370 of 371 (`smart_query::is_fast` fails only under load, passes alone); host 252 of 255 with 3
+load-timing failures that pass alone (feeds' OpenAlex follow, two user-database sweeps); vitest 1493
+of 1494 (the known `src/main/agent/host.test.ts`); typecheck, ownership, layers, package entry,
+UI standards and build pass. Layer baseline 450 → 442 (8 canvas entries; none added).
+Pixels: 38 main-view and shell specimens captured at 534196e8 (`target/key-baselines-canvas-534196e8`)
+and after the move: 36 identical; `pdf-toolbar-dark` differs by noise (two captures of the same build
+differ the same way); `canvas` light/dark differ in 67/6 pixels by at most 15 under the toolbar's
+shadow, because the specimen now loads the canvas page lazily as the app always has (importing it
+eagerly in the specimen gives zero changed pixels).
+
+| Item | Status |
+|---|---|
+| The canvas specimen's CSS now loads lazily (like the app); accept its recaptured baseline, or keep an eager import in the specimen builders (one layer entry) | decide |
+| `new-canvas`'s default ⌘⌥C stays in the shell's `commands/catalog.ts`: contributions cannot declare keys yet | open |
+| `tests/canvas-views.test.tsx` still holds item 15's search-details test (`SearchSourceMetadata`) beside the canvas ones; move it back to the app when that file is next touched | open |
+| Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | open |
+| `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

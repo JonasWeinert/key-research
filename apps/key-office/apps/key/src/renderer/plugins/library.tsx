@@ -23,6 +23,7 @@ import { contributeHost } from "../contributions/hosts";
 import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
 import type { Invoke } from "../library-api";
+import { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag } from "../item-links";
 
 const OWNER = "org.key.library";
 // Pages that load with their first tab (the entity pages are large).
@@ -163,3 +164,15 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: 
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "quote", group: PALETTE_LEAD, order: 80 }, {
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
+
+// `org.key.library.items`: dragging items, importing what is dropped from outside, and an item's
+// links, for other plugins' UI (a canvas's cards and drops), through a renderer seam.
+export interface LibraryItems {
+  hasExternalDrop: typeof hasExternalDrop;
+  hasItemDrag: typeof hasItemDrag;
+  importDrop: typeof importDrop;
+  itemLinks: typeof itemLinks;
+  readItemDrag: typeof readItemDrag;
+  setItemDrag: typeof setItemDrag;
+}
+provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });

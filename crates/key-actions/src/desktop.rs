@@ -131,8 +131,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::biblio::definitions());
     definitions.extend(crate::cite::definitions());
     definitions.extend(crate::managers::definitions());
-    // Item 15: canvases, source details and reviews.
-    definitions.extend(crate::canvases::definitions());
+    // Item 15: source details and reviews (canvases are org.key.canvas's manifest actions).
     definitions.extend(crate::source_details::definitions());
     definitions.extend(crate::reviews::definitions());
     // Item 12: the selection inbox, search everywhere and scholarly lookups.

@@ -7,8 +7,13 @@
 
 /// Every first-party Rust plugin package this host links.
 pub fn first_party() -> Vec<key_plugin::NativePlugin> {
-    vec![key_feeds::plugin()]
+    vec![key_canvas::plugin(), key_feeds::plugin()]
 }
+
+/// org.key.canvas over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.canvas/tests/host.rs"]
+mod org_key_canvas_host_tests;
 
 /// org.key.feeds over this host's real seams.
 #[cfg(test)]

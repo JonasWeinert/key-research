@@ -299,11 +299,6 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.import.files` | `library_import_files` | desktop | write | Add explicit files (PDFs, documents, media) to the library, into an optional collection, and index them. |
 | `library.source.attachFile` | `library_source_attachFile` | desktop | write | Make an explicit file an explicit source's file, keeping the previous one as another full text when keepPrevious. |
 | `library.source.addFullText` | `library_source_addFullText` | desktop | write | Keep an explicit file as another full text of an explicit source (its file when it has none, or when primary), and index it. |
-| `library.canvas.list` | `library_canvas_list` | desktop | read | List the workspace's canvases, most recently changed first, without their documents. |
-| `library.canvas.get` | `library_canvas_get` | desktop | read | Read an explicit canvas with its title and document; null when there is none. |
-| `library.canvas.create` | `library_canvas_create` | desktop | write | Create an empty canvas (version 1, no cards or connectors) with the given title, or none. |
-| `library.canvas.save` | `library_canvas_save` | desktop | write | Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make. |
-| `library.canvas.delete` | `library_canvas_delete` | desktop | write | Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back. |
 | `library.source.details` | `library_source_details` | desktop | read | Read the tags, collection names and properties of the source an explicit file content hash names. A hash no source has falls back to the existing legacy-library details. |
 | `library.review.list` | `library_review_list` | desktop | read | List the workspace's reviews with their record and screening counts. |
 | `library.review.create` | `library_review_create` | desktop | write | Create a review owned by the named person, optionally from a protocol template; answers its id and the owner's actor id. |
@@ -486,6 +481,11 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `plugin.data.columnValues` | `plugin_data_columnValues` | desktop | read | For explicit item ids, the values of explicit plugin column keys they have. |
 | `plugin.data.upgrade.step` | `plugin_data_upgrade_step` | desktop | write | The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining. |
 | `plugin.data.sweep` | `plugin_data_sweep` | desktop | write | Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went. |
+| `library.canvas.list` | `library_canvas_list` | desktop | read | List the workspace's canvases, most recently changed first, without their documents. |
+| `library.canvas.get` | `library_canvas_get` | desktop | read | Read an explicit canvas with its title and document; null when there is none. |
+| `library.canvas.create` | `library_canvas_create` | desktop | write | Create an empty canvas (version 1, no cards or connectors) with the given title, or none. |
+| `library.canvas.save` | `library_canvas_save` | desktop | write | Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make. |
+| `library.canvas.delete` | `library_canvas_delete` | desktop | write | Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back. |
 | `feeds.subscription.list` | `feeds_subscription_list` | desktop | read | Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other). |
 | `feeds.subscription.find` | `feeds_subscription_find` | desktop | read | The subscription that already follows this kind and config, or null. |
 | `feeds.subscribe` | `feeds_subscribe` | desktop | write | Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed. |

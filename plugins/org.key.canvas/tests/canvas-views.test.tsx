@@ -1,23 +1,27 @@
 // @vitest-environment jsdom
-// Item 15: canvas and source-details surfaces on the typed catalogue. The same fake host answers
+// Item 15: canvas surfaces (its page, Home, the sidebar, previews and Send to, through the
+// org.key.canvas.items seam) and source details on the typed catalogue. The same fake host answers
 // both paths; with B1_LEGACY unset the migrated legacy commands are rejected, so a passing run
 // cannot hide a legacy fallback. B1_LEGACY=1 runs the same interactions on the legacy path.
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const toasts = vi.hoisted(() => [] as { message: string; undo?: () => void }[]);
-vi.mock("./item-actions", async original => ({ ...(await original<typeof import("./item-actions")>()), toast: (message: string, undo?: () => void) => { toasts.push({ message, undo }); } }));
-vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children, GlobalDialog: ({ children }: { children: React.ReactNode }) => children }));
-import CanvasPage from "./canvas/CanvasPage";
-import HomeView from "./HomeView";
-import WorkspaceSection, { type WorkspaceEntry } from "./WorkspaceSection";
-import SearchSourceMetadata from "./SearchSourceMetadata";
-import { describeItem, forgetItems, sendToCanvas, setShellContext } from "./item-actions";
-import { commandRegistry } from "./commands/registry";
-import { activeSurface } from "./commands/surface-commands";
-import { specimenInfo, specimenSettings } from "./action-specimen-model";
-import type { Invoke } from "./library-api";
-import { TEST_WINDOW_ID, viaTabAction } from "./test-action-host";
+vi.mock("../../../apps/key-office/apps/key/src/renderer/item-actions", async original => ({ ...(await original<typeof import("../../../apps/key-office/apps/key/src/renderer/item-actions")>()), toast: (message: string, undo?: () => void) => { toasts.push({ message, undo }); } }));
+vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children, GlobalDialog: ({ children }: { children: React.ReactNode }) => children }));
+import CanvasPage from "../ui/CanvasPage";
+import { sendToCanvas } from "../ui/canvases";
+// Every plugin's contributions and seams (the canvas's, the library's and the notes'), as the shell loads them.
+import "../../../apps/key-office/apps/key/src/renderer/plugin-index";
+import HomeView from "../../../apps/key-office/apps/key/src/renderer/HomeView";
+import WorkspaceSection, { type WorkspaceEntry } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceSection";
+import SearchSourceMetadata from "../../../apps/key-office/apps/key/src/renderer/SearchSourceMetadata";
+import { describeItem, forgetItems, setShellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { commandRegistry } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
+import { activeSurface } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
+import { specimenInfo, specimenSettings } from "../../../apps/key-office/apps/key/src/renderer/action-specimen-model";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { TEST_WINDOW_ID, viaTabAction } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;
@@ -188,14 +192,14 @@ it("item previews and Send to canvas read and save the explicit canvas, with an 
   });
   expect(await describeItem(fixture.invoke, ws, { kind: "canvas", id: "c1" })).toMatchObject({ title: "Untitled canvas", kindLabel: "Canvas", subtitle: "1 cards · 1 objects", exists: true });
   expect(await describeItem(fixture.invoke, ws, { kind: "canvas", id: "gone" })).toMatchObject({ exists: false });
-  const undo = await sendToCanvas(fixture.invoke, ws, "c1", [{ kind: "note", id: "note-1", title: "Idea" }]);
+  const undo = await sendToCanvas(ws, "c1", [{ kind: "note", id: "note-1", title: "Idea" }]);
   expect((current as { nodes: { ref: unknown }[] }).nodes.map(node => node.ref)).toEqual([sourceRef, { kind: "note", id: "note-1" }]);
   undo(); await flush();
   expect((current as { nodes: { ref: unknown }[] }).nodes.map(node => node.ref)).toEqual([sourceRef]);
   expect(fixture.calls.map(call => [call.command, call.workspace])).toEqual([
     ["store_canvas", ws], ["store_canvas", ws], ["store_canvas", ws], ["store_canvas_save", ws], ["store_canvas", ws], ["store_canvas_save", ws],
   ]);
-  await expect(sendToCanvas(fixture.invoke, ws, "gone", [])).rejects.toThrow("This canvas no longer exists");
+  await expect(sendToCanvas(ws, "gone", [])).rejects.toThrow("This canvas no longer exists");
 });
 
 it("a search hit's details read the source's tags, collections and properties by hash", async () => {

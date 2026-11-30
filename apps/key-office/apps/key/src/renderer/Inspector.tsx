@@ -13,7 +13,7 @@ import { ItemBody, ItemHeader, itemAttrs, sendTo, useItemInfo } from "./item-ui"
 import LinkedFrom from "./LinkedFrom";
 import { bridge, creatorName, type Invoke, type Note } from "./library-api";
 import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
-import { currentTheme, highlightColor } from "./canvas/canvas-colors";
+import { currentTheme, highlightColor } from "./content-colors";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
 import { contributeInspectorSection, InspectorSections, inspectorWhenContext, type InspectorContext } from "./contributions/inspector";

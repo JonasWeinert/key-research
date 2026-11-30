@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { History, alignNodes, belowContent, drawOrder, duplicate, edgeEnds, fitView, frameAround, group, inkNode, intersects, layoutCards, normalizeDoc, removeAll, snapRect, tidyNodes, ungroup, unfoldPositions, withFrameContents, withGroups, zoomAt, type CanvasDoc, type CanvasNode } from "./model";
+import { History, alignNodes, belowContent, drawOrder, duplicate, edgeEnds, fitView, frameAround, group, inkNode, intersects, layoutCards, normalizeDoc, removeAll, snapRect, tidyNodes, ungroup, unfoldPositions, withFrameContents, withGroups, zoomAt, type CanvasDoc, type CanvasNode } from "../ui/model";
 
 const doc = (): CanvasDoc => ({
   version: 1,

@@ -1,6 +1,6 @@
 /** Deterministic in-memory host. No filesystem, IPC, engines, network or native windows. */
 import type { AppInfo, AppSettings, Invoke, Note, Source } from "./library-api";
-import type { CanvasDoc } from "./canvas/model";
+import type { CanvasDoc } from "../../../../../../plugins/org.key.canvas/ui/api";
 import type { Highlight } from "./item-actions";
 import type { ActionTransportOptions } from "../shared/actions";
 

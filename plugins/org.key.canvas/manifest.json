@@ -1,0 +1,264 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.canvas",
+  "name": "Canvas",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Canvases of items and notes.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-canvas"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.canvas.list",
+        "title": "List canvases",
+        "description": "List the workspace's canvases, most recently changed first, without their documents.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "integer"
+              },
+              "updatedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "createdAt",
+              "updatedAt"
+            ]
+          }
+        }
+      },
+      {
+        "name": "library.canvas.get",
+        "title": "Read a canvas",
+        "description": "Read an explicit canvas with its title and document; null when there is none.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "doc": {},
+            "createdAt": {
+              "type": "integer"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "doc",
+            "createdAt",
+            "updatedAt"
+          ]
+        }
+      },
+      {
+        "name": "library.canvas.create",
+        "title": "Create a canvas",
+        "description": "Create an empty canvas (version 1, no cards or connectors) with the given title, or none.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "doc": {},
+            "createdAt": {
+              "type": "integer"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "doc",
+            "createdAt",
+            "updatedAt"
+          ]
+        }
+      },
+      {
+        "name": "library.canvas.save",
+        "title": "Save a canvas",
+        "description": "Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "doc": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "doc": {},
+            "createdAt": {
+              "type": "integer"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "doc",
+            "createdAt",
+            "updatedAt"
+          ]
+        }
+      },
+      {
+        "name": "library.canvas.delete",
+        "title": "Delete a canvas",
+        "description": "Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.canvas.*"
+    ],
+    "commands": [
+      "new-canvas",
+      "canvas.*"
+    ],
+    "crates": [
+      "key-canvas"
+    ]
+  }
+}

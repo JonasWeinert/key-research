@@ -171,7 +171,7 @@ pub fn finish_with_dispatch(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     fn envelope(action: &str, params: Value) -> Envelope {
         Envelope {
@@ -277,7 +277,7 @@ mod tests {
         let run = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
+            let name = normalize(&mut request, &[], host.plugins()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
@@ -385,7 +385,9 @@ mod tests {
 
     // Project folders must live in a real initialized workspace, with its library in .key.
     // The run closure returns the public reply so tests can inspect execution failures too.
-    pub(super) fn with_workspace_action_host(
+    /// A workspace host with its plugin packages, answering typed actions as a client would
+    /// (also for packages' host tests, plugins/<id>/tests/host.rs).
+    pub(crate) fn with_workspace_action_host(
         initialized: bool,
         test: impl FnOnce(
             &std::path::Path,
@@ -420,7 +422,7 @@ mod tests {
         let reply = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
+            let name = normalize(&mut request, &[], host.plugins()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
@@ -2191,9 +2193,9 @@ mod tests {
             }
         });
     }
-    // Item 15: canvases and source details.
+    // Item 15: source details (canvases: plugins/org.key.canvas/tests/host.rs).
     #[test]
-    fn actions_canvases_and_details_keep_links_mending_and_legacy_results_on_the_real_store() {
+    fn actions_source_details_keep_legacy_results_on_the_real_store() {
         with_workspace_action_host(false, |_, legacy, reply| {
             let run = |action: &str, params: Value| {
                 let result = reply(action, params);
@@ -2206,33 +2208,6 @@ mod tests {
             )["id"].as_str().unwrap().to_string();
             let collection = run("library.collection.create", json!({"name":"Reading"}))["id"].as_str().unwrap().to_string();
             run("library.collection.setMembership", json!({"ids":[source],"collectionId":collection,"present":true}));
-            // Create: the blank document, with or without a title.
-            let blank = run("library.canvas.create", json!({}));
-            assert_eq!(blank["title"], "");
-            assert_eq!(blank["doc"], json!({"version":1,"nodes":[],"edges":[]}));
-            let canvas = run("library.canvas.create", json!({"title":"Plan"}));
-            let id = canvas["id"].as_str().unwrap().to_string();
-            assert_eq!(canvas["title"], "Plan");
-            assert_eq!(run("library.canvas.list", json!({})), legacy("store_canvases", json!({})));
-            assert_eq!(run("library.canvas.list", json!({})).as_array().unwrap().len(), 2);
-            // Save: a title alone keeps the document; a document rewrites the canvas's links.
-            let doc = json!({"version":1,"nodes":[{"id":"n1","ref":{"kind":"source","id":source},"title":"Card"}],"edges":[]});
-            run("library.canvas.save", json!({"id":id,"doc":doc}));
-            let renamed = run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":null}));
-            assert_eq!(renamed["doc"], doc);
-            assert_eq!(renamed["title"], "Plan B");
-            assert_eq!(run("library.canvas.get", json!({"id":id})), legacy("store_canvas", json!({"id":id})));
-            assert_eq!(run("library.canvas.get", json!({"id":"missing"})), Value::Null);
-            let links = |kind: &str, item: &str| legacy("store_links", json!({"kind":kind,"id":item}));
-            let backlinks = links("source", &source);
-            assert!(backlinks.to_string().contains(&id), "{backlinks}");
-            // Delete, then save it back under the same id (undo): the document and links return.
-            assert_eq!(run("library.canvas.delete", json!({"id":id})), Value::Null);
-            assert_eq!(run("library.canvas.get", json!({"id":id})), Value::Null);
-            assert!(!links("source", &source).to_string().contains(&format!("\"{id}\"")));
-            run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":doc}));
-            assert_eq!(run("library.canvas.get", json!({"id":id}))["doc"], doc);
-            assert!(links("source", &source).to_string().contains(&id));
             // Source details: by id or hash, exactly the legacy result.
             let details = run("library.source.details", json!({"hash":source}));
             assert_eq!(details, legacy("library_metadata_details", json!({"hash":source})));
