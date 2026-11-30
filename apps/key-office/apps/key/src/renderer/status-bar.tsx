@@ -1,7 +1,7 @@
 import { useOverlayFrames } from "./overlay-frames";
-import { libraryAction } from "./actions-library";
-// The window's status bar (contract in shared/status-items.ts). Left: Zotero sync, background
-// work and the workspace, plus the latest error notice (main/app-notices.ts). Right: the
+// The window's status bar (contract in shared/status-items.ts). Left: the workspace and what
+// plugins contribute (Zotero sync, background work, exports; contributions/status.tsx), plus the
+// latest error notice (main/app-notices.ts). Right: the
 // focused view's items, from native views over IPC or from DOM views via useStatusItems.
 // A document tab's editor puts its own items in too (useStatusSlot): the document's after the
 // workspace and Zotero, the view's (view buttons, zoom) at the right end.
@@ -10,11 +10,9 @@ import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import "./status-bar.css";
 import { Icon, isIconName, type IconName } from "./icons";
-import { ActivityPanel, activityLabel, isActive, olderSources, ProgressRing, referencesProgress, useLibraryStatus } from "./index-activity";
-import type { Invoke, LibraryStatus, ZoteroSyncStatus } from "./library-api";
-import { ago } from "./zotero-sheet-model";
-import { modelsWorkItem } from "./models-ui";
-import { statusItems, statusWhenContext, type ContributedStatus } from "./contributions/status";
+import { ProgressRing } from "./progress-ring";
+import type { Invoke } from "./library-api";
+import { statusItems, statusWhenContext, type ContributedStatus, type StatusContext } from "./contributions/status";
 import { useContributionPoint } from "./contributions/registry";
 import { accepts } from "./contributions/when";
 import { VimModeIndicator } from "./vim/VimModeIndicator";
@@ -195,74 +193,6 @@ function StatusPopover({ anchor, label, onClose, children }: { anchor: HTMLEleme
   );
 }
 
-/** The Zotero library's sync status: polled gently, again after each sync, and whether a
- * sync is running now (main/zotero-sync.ts says so; only one that lasts shows). */
-function useZoteroSync(invoke: Invoke, workspaceId: string | undefined) {
-  const [sync, setSync] = useState<ZoteroSyncStatus>();
-  const [syncing, setSyncing] = useState(false);
-  useEffect(() => {
-    if (!workspaceId) return setSync(undefined);
-    let stopped = false;
-    let shown: ReturnType<typeof setTimeout> | undefined;
-    const load = () =>
-      void (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>)
-        .then((s) => !stopped && setSync(s))
-        .catch(() => {});
-    load();
-    const timer = setInterval(load, 30_000);
-    const off = bridge().on("zotero-syncing", (running) => {
-      clearTimeout(shown);
-      if (running) shown = setTimeout(() => !stopped && setSyncing(true), 600);
-      else {
-        setSyncing(false);
-        load();
-      }
-    });
-    const reload = () => load();
-    window.addEventListener("key:zotero-changed", reload);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-      clearTimeout(shown);
-      off();
-      window.removeEventListener("key:zotero-changed", reload);
-    };
-  }, [invoke, workspaceId]);
-  return { sync, syncing };
-}
-
-/** The Zotero item: a quiet light for how sync stands, the details in its tooltip. */
-export function zoteroItem(sync: ZoteroSyncStatus | undefined, syncing: boolean, now: number): StatusItem {
-  const base = { id: "zotero", icon: "sync" };
-  if (!sync?.configured)
-    return { ...base, label: "Set up Zotero", tone: "off", title: "Zotero sync is not set up. Click to import from Zotero or keep a workspace in sync with it." };
-  const synced = sync.syncedAt ?? null;
-  const details = [
-    sync.libraryName && `Library: ${sync.libraryName}`,
-    `${sync.items.toLocaleString()} ${sync.items === 1 ? "item" : "items"} synced`,
-    synced ? `Last synced ${ago(synced, now)} (${new Date(synced).toLocaleString()})` : "Not synced yet",
-    sync.checkedAt && sync.checkedAt !== synced ? `Last checked ${ago(sync.checkedAt, now)}` : "",
-    [sync.zoteroVersion && `Zotero ${sync.zoteroVersion}`, sync.pluginVersion && `Key Sync ${sync.pluginVersion}`].filter(Boolean).join(" · "),
-  ].filter(Boolean);
-  const title = (head: string, extra?: string | null) => [head, extra, ...details, "Click to see or change what syncs."].filter(Boolean).join("\n");
-  if (syncing) return { ...base, label: "Syncing Zotero…", busy: true, title: title("Syncing with Zotero now") };
-  if (sync.paused) return { ...base, label: "Zotero paused", icon: "pause", tone: "off", title: title("Zotero sync is paused") };
-  switch (sync.connection) {
-    case "not-running":
-      return { ...base, label: "Zotero closed", tone: "idle", title: title("Zotero is not running. Key catches up on changes the next time Zotero is open.") };
-    case "plugin-missing":
-      return { ...base, label: "Zotero needs Key Sync", tone: "warning", title: title("Key Sync, the small plugin that tells Key what changes in Zotero, is missing. Click to install it.", sync.message) };
-    case "unpaired":
-      return { ...base, label: "Zotero not connected", tone: "warning", title: title("Key Sync in Zotero needs to be paired with Key again: copy the pairing code from Zotero › Settings › Key Sync.", sync.message) };
-    case "error":
-      return { ...base, label: "Zotero sync failed", tone: "error", title: title("The last sync did not finish. Key tries again on its own; nothing in Zotero was changed.", sync.message) };
-    case "off":
-      return { ...base, label: "Zotero sync off", tone: "off", title: title("Zotero sync is turned off") };
-    default:
-      return { ...base, label: synced ? `Zotero · ${ago(synced, now)}` : "Zotero", tone: "ready", title: title(synced ? "In sync with Zotero" : "Waiting for the first sync") };
-  }
-}
-
 type StatusBarProps = Parameters<typeof StatusBarBody>[0];
 /** The bar, drawn again from scratch when a plugin's items come or go (their hooks change). */
 export function StatusBar(props: StatusBarProps) {
@@ -274,32 +204,19 @@ function StatusBarBody({
   invoke,
   workspaceId,
   workspaceName,
-  zoteroWorkspaceId,
+  workspaces,
   activeViewId,
-  onOpenZotero,
   onOpenWorkspace,
   onOpenLibrary,
 }: {
   invoke: Invoke;
   workspaceId?: string;
   workspaceName?: string;
-  /** The dedicated Zotero workspace, if any (the window's own workspace shows first when it syncs too). */
-  zoteroWorkspaceId?: string;
+  workspaces: StatusContext["workspaces"];
   activeViewId?: string | null;
-  onOpenZotero: () => void;
   onOpenWorkspace: () => void;
   onOpenLibrary: () => void;
 }) {
-  const status = useLibraryStatus(invoke, workspaceId);
-  // The window's own workspace when it syncs with Zotero, else the Zotero workspace.
-  const own = useZoteroSync(invoke, workspaceId !== zoteroWorkspaceId ? workspaceId : undefined);
-  const dedicated = useZoteroSync(invoke, zoteroWorkspaceId);
-  const { sync, syncing } = own.sync?.configured ? own : dedicated;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Native views' items.
   const [native, setNative] = useState<Record<string, StatusItem[]>>({});
@@ -331,15 +248,17 @@ function StatusBarBody({
   }, []);
   const notice = notices.at(-1);
 
-  const work = workItem(status);
-  // Plugins' items (exports, the Inbox, fills): every hook runs, then their when-conditions pick.
-  const statusCx = { invoke, workspaceId };
+  // Plugins' items (Zotero, background work, exports, the Inbox, fills): every hook runs, then
+  // their when-conditions pick. Of two items with one id, the first in order shows.
+  const statusCx: StatusContext = { invoke, workspaceId, workspaces, openLibrary: onOpenLibrary };
   const contributed = statusItems
     .all()
     .map((entry) => ({ entry, shown: entry.native.use(statusCx) }))
-    .filter((c): c is { entry: typeof c.entry; shown: ContributedStatus } => !!c.shown && accepts(c.entry.data.when, statusWhenContext(statusCx)));
-  const pauseIndexing = (paused: boolean) => { if (workspaceId) void libraryAction("search.index.control", { workspaceId, action: paused ? "pause" : "resume" }).catch(() => {}); };
-  const continueOnBattery = () => void invoke("store_power_continue", {}, workspaceId).catch(() => {});
+    .filter((c): c is { entry: typeof c.entry; shown: ContributedStatus } => !!c.shown && accepts(c.entry.data.when, statusWhenContext(statusCx)))
+    .filter((c, i, all) => !c.shown.item || all.findIndex((o) => o.shown.item?.id === c.shown.item!.id) === i);
+  const leading = contributed.filter((c) => c.entry.data.leading);
+  const trailing = contributed.filter((c) => !c.entry.data.leading);
+  const byItem = (id: string) => contributed.find((c) => c.shown.item?.id === id)?.shown;
 
   const dom = activeViewId ? domItems.get(activeViewId) : undefined;
   const slot = activeViewId ? slots.get(activeViewId) : undefined;
@@ -349,10 +268,7 @@ function StatusBarBody({
   const [popover, setPopover] = useState<{ key: string; anchor: HTMLElement; label: string }>();
   const toggle = (key: string, anchor: HTMLElement, label: string) => setPopover((open) => (open?.key === key ? undefined : { key, anchor, label }));
   useEffect(() => setPopover((open) => (open?.key.startsWith("view:") ? undefined : open)), [activeViewId]);
-  const workPanel = status?.activity ? (
-    <ActivityPanel activity={status.activity} modelReady={status.model.state === "ready"} onPause={pauseIndexing} onContinue={continueOnBattery} power={status.power} backfill={status.backfill} references={status.references} />
-  ) : undefined;
-  const popoverContent = popover?.key === "work" ? workPanel : popover?.key.startsWith("view:") ? dom?.popover?.(popover.key.slice(5)) : undefined;
+  const popoverContent = popover?.key.startsWith("item:") ? byItem(popover.key.slice(5))?.popover?.content : popover?.key.startsWith("view:") ? dom?.popover?.(popover.key.slice(5)) : undefined;
   const invokeView = (item: StatusItem, anchor: HTMLElement) => {
     if (!activeViewId) return;
     if (dom?.popover?.(item.id)) return toggle(`view:${item.id}`, anchor, item.title ?? item.label);
@@ -364,12 +280,11 @@ function StatusBarBody({
   // Fixed items first, so they do not move when work comes and goes.
   const fixed: StatusItem[] = [
     ...(workspaceName ? [{ id: "workspace", label: workspaceName, icon: "folder", title: "Switch workspace", priority: 70 }] : []),
-    { ...zoteroItem(sync, syncing, now), priority: 40 },
+    ...leading.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
   ];
   const left: StatusItem[] = [
     ...fixed,
-    ...(work ? [work] : []),
-    ...contributed.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
+    ...trailing.flatMap((c) => (c.shown.item ? [c.shown.item] : [])),
   ];
   const bar = useRef<HTMLElement>(null);
   const widths = useRef(new Map<string, number>());
@@ -447,26 +362,21 @@ function StatusBarBody({
     };
   }, [slot]);
 
-  const shellItem = (item: StatusItem) => (
-    <Item
-      key={item.id}
-      item={item}
-      hidden={hidden.has(item.id)}
-      className={item.id === "work" ? "kx-status-work" : ""}
-      expanded={item.id === "work" && workPanel ? popover?.key === "work" : undefined}
-      onClick={(anchor) =>
-        item.id === "zotero"
-          ? onOpenZotero()
-          : contributed.some((c) => c.shown.item?.id === item.id)
-            ? contributed.find((c) => c.shown.item?.id === item.id)!.shown.onClick?.(anchor)
-          : item.id === "workspace"
-            ? onOpenWorkspace()
-            : workPanel
-              ? toggle("work", anchor, "Indexing activity")
-              : onOpenLibrary()
-      }
-    />
-  );
+  const shellItem = (item: StatusItem) => {
+    const shown = byItem(item.id);
+    return (
+      <Item
+        key={item.id}
+        item={item}
+        hidden={hidden.has(item.id)}
+        className={shown?.className ?? ""}
+        expanded={shown?.popover ? popover?.key === `item:${item.id}` : undefined}
+        onClick={(anchor) =>
+          !shown ? onOpenWorkspace() : shown.popover ? toggle(`item:${item.id}`, anchor, shown.popover.label) : shown.onClick?.(anchor)
+        }
+      />
+    );
+  };
   return (
     <footer ref={bar} className="kx-status-bar" role="contentinfo" aria-label="Status" style={{ height: STATUS_BAR_HEIGHT }}>
       <div className="kx-status-side">
@@ -516,46 +426,3 @@ function StatusBarBody({
 
 /** A view's own cell, as the bar ranks it. */
 const cellOf = (node: HTMLElement) => ({ id: node.dataset.statusItem!, priority: Number(node.dataset.priority) || undefined });
-
-/** Background work in the library: indexing (with its progress), a pause, or OpenAlex lookups. */
-function workItem(status: LibraryStatus | undefined): StatusItem | undefined {
-  const activity = status?.activity;
-  if (!status) return undefined;
-  // A model downloading (on first need, or the user asked) is the work going on.
-  const download = modelsWorkItem(status.models);
-  if (download && !(activity && isActive(activity))) return download;
-  if (activity && (isActive(activity) || (activity.paused && olderSources(status.backfill) > 0))) {
-    const { label, fraction } = activityLabel(activity, status.power);
-    const held = activity.held && !activity.paused && !activity.reading && !activity.embedding;
-    return {
-      id: "work",
-      label,
-      ...(activity.paused || held ? { icon: "pause" } : fraction === undefined ? { busy: true } : { progress: fraction }),
-      title: held
-        ? "Key waits to index the rest to save power; sources you open are still indexed. Click for Continue anyway."
-        : activity.paused
-        ? "Indexing is paused. Search works on what is already indexed. Resume in Settings › Search & indexing."
-        : `Reading ${activity.reading?.title ?? activity.embedding?.title ?? "your sources"} so search can find it. This runs on this Mac.`,
-      priority: 90,
-    };
-  }
-  // A PDF's references being found or looked up, once indexing is quiet.
-  const references = referencesProgress(status.references);
-  if (references)
-    return {
-      id: "work",
-      label: references.label,
-      ...(references.fraction === undefined ? { busy: true } : { progress: references.fraction }),
-      title: `Finding the reference list${status.references?.title ? ` of ${status.references.title}` : ""} and linking each entry to the work it names`,
-      priority: 90,
-    };
-  if (status.enrichment)
-    return {
-      id: "work",
-      label: `Looking up ${status.enrichment.toLocaleString()}`,
-      icon: "globe",
-      title: `${status.enrichment.toLocaleString()} sources waiting to have their details filled in from OpenAlex, a free catalogue of scholarly works. Only identifiers and titles are sent.`,
-      priority: 90,
-    };
-  return undefined;
-}

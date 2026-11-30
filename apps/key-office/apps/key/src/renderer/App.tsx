@@ -4,61 +4,42 @@ import { groupTabsApi, shellLayoutApi } from "./actions-shell-layout";
 import { libraryAction } from "./actions-library";
 import { Button, Input } from "@key/design-system";
 import { Icon, type IconName } from "./icons";
-import { ModelProgressPill, useModelProgress } from "./model-progress";
 import { lazyComponent } from "./lazy";
-import { notesChanged } from "./note-events";
 import { settingsTarget, type SettingsSection, type SettingsTarget, type WorkspaceSettingsSection } from "./settings-catalog";
 import { bridge, type AppInfo, type AppSettings, type Note } from "./library-api";
 import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
-import { AddFromSourceHost } from "./add-from-source";
 import type { SearchPreviewState } from "./search-preview";
 import { TabSwitcher } from "./TabSwitcher";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type LibrarySource, type LibraryHit } from "./LibraryHome";
+import type { LibrarySource, LibraryHit } from "./LibraryHome";
 import "./shell.css";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { dismissAll } from "@key-reader/ui/dismiss";
-import { hasExternalDrop, importDrop, inboxCollection, setItemDrag } from "./item-links";
 import { endToast, setShellContext, stayingToast, toast } from "./item-actions";
 import { ContributedSidebar } from "./contributions/sidebar";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
 import { EdgePanels, usePanels } from "./contributions/panels";
-import { contributedMenu, entryBinding, entryLabel, runEntry, type PaletteContext } from "./contributions/menus";
+import { entryBinding, entryLabel, menus, PALETTE_LEAD, runEntry, type PaletteContext } from "./contributions/menus";
+import { ContributedHosts, DockedPanel, WebChrome, windowDropFor, type AppHostContext } from "./contributions/hosts";
 import CommandCenter from "./CommandCenter";
 import type { DraggedItem } from "./note-editor";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
 import { useRendererActions } from "./actions-react";
-// Documents opened at a heading or passage: announced before their (lazy) editor loads.
-import "./office/open";
-import { SHOW_DOCUMENT_INFO } from "./office/editors";
-import { ReaderPanel, type ReaderPanelTab } from "./ReaderPanel";
-import { WebReaderPanel, type WebPanelTab } from "./WebReaderPanel";
-import { BrowserBar, type WebBarState } from "./BrowserBar";
-import { SignInCard } from "./SignInCard";
-import { FindPdfBanner } from "./FindPdfBanner";
-import { FIND_PDF_BANNER_HEIGHT, WEB_BAR_HEIGHT } from "../shared/browser-layout";
-import { BiblioSheets } from "./BiblioSheets";
+import { SHOW_DOCUMENT_INFO } from "./shell-events";
+import type { ReaderPanelTab } from "./ReaderPanel";
+import type { WebBarState } from "./BrowserBar";
 import { ShareButton, ShareHost } from "./share/SharePopover";
-import { MarkdownExportHost } from "./markdown-export";
-import { FileRenameHost } from "./file-names";
-import { offerTagCleanup, openTagManager, TagManagerHost } from "./tag-manager-open";
-import { newReview, openReviewFile, ReviewSheetsHost } from "./review/review-entry";
-import { openDatabaseSearch } from "./db-search-entry";
-import { libraryChanged, selectLibrary } from "./library-nav";
 import { GROUP_GAP, MAX_GROUPS, TAB_STRIP_HEIGHT, dragGroupSash, groupBody, layoutGroups, layoutPanel, type Rect } from "../shared/tab-model";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { StatusBar } from "./status-bar";
-import { zoteroWorkspaceOf } from "./zotero-workspace";
-import TrackedFileSheetHost from "./TrackedFileSheet";
-import { dragDocumentKind, dragPassedOn, dropFiles, onDragEnded } from "./workspace-files";
+import { dragPassedOn, onDragEnded } from "./drag-tracking";
 import { withShortcut } from "./contributions/shortcuts";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));
 const Onboarding = lazyComponent(() => import("./Onboarding").then((m) => m.default));
-const ZoteroImportSheet = lazyComponent(() => import("./ZoteroImport").then((m) => m.ZoteroImportSheet));
 interface Workspace {
   id: string;
   name: string;
@@ -411,25 +392,6 @@ export default function App() {
       projectId: project,
     });
   };
-  const openNote = (note: Pick<Note, "id" | "title">) =>
-    openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
-  const createNote = () =>
-    void task(async () => {
-      if (!workspaceId) throw Error("Choose a workspace to create a note.");
-      const note = await libraryAction("note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
-      notesChanged();
-      openNote(note);
-    });
-  const createCanvas = () =>
-    void task(async () => {
-      if (!workspaceId) throw Error("Choose a workspace to create a canvas.");
-      const canvas = await libraryAction("library.canvas.create", { workspaceId });
-      window.dispatchEvent(new Event("key:canvases-changed"));
-      openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
-    });
-
-  // The model is shared by every workspace, so any host can report it.
-  const model = useModelProgress(invoke, workspaceId || workspaces[0]?.id);
   const selectedWorkspace = workspaces.find((w) => w.id === workspaceId),
     selectedProject = projects.find((p) => p.id === projectId);
   // Once main has the sizes a sash was dragged to, its snapshot takes over again.
@@ -458,6 +420,8 @@ export default function App() {
       setSection("");
     }
   }, [activeView?.id, activeView?.content?.record?.id, tabs.workspaceId]);
+  // What plugins mount at the app level (contributions/hosts.tsx) see of the window.
+  const hostCx: AppHostContext = { invoke, workspaceId, workspaces };
   const [inboxDrop, setInboxDrop] = useState<false | "inbox" | "documents">(false);
   // The window's drop overlay goes when the drag ends anywhere (a sidebar row stops the drop it
   // takes, so the window's own onDrop never hears of it), and while a target inside takes the drag.
@@ -522,14 +486,6 @@ export default function App() {
   const switchWorkspace = (id: string, newWindow = false) =>
     task(async () => { await shellUi.switchWorkspace(id, newWindow); });
   const [switcherRequest, setSwitcherRequest] = useState(0);
-  // The Zotero sheet, from the status bar or the library's Add menu, over any tab.
-  const [zoteroSheet, setZoteroSheet] = useState<boolean | "import" | "sync">(false);
-  useEffect(() => {
-    // The Add sheet opens it on a mode's second step (`detail.mode`); otherwise at the start.
-    const open = (e: Event) => setZoteroSheet((e as CustomEvent<{ mode?: "import" | "sync" } | undefined>).detail?.mode ?? true);
-    window.addEventListener("key:open-zotero", open);
-    return () => window.removeEventListener("key:open-zotero", open);
-  }, []);
   useEffect(() => api().on("open-workspace-switcher", () => setSwitcherRequest((n) => n + 1)), []);
   // Cmd-Option-arrows into a DOM pane: focus lands inside it.
   useEffect(
@@ -667,37 +623,50 @@ export default function App() {
       <span>{label}</span>
     </button>
   );
+  // Rows plugins contribute to the palette: their lead group before the window's own rows.
+  const paletteRows = (() => {
+    const cx: PaletteContext = { workspaceId, projectId, invoke, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
+    const when = { view: String(activeView?.content?.section ?? "home"), "workspace.open": !!workspaceId };
+    const rows = menus.visible(when, (d) => d.menu === "palette").map((entry) => ({
+      lead: entry.data.group === PALETTE_LEAD,
+      row: {
+        id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "info") as "info",
+        ...(entryBinding(entry).keywords ? { keywords: entryBinding(entry).keywords } : {}),
+        run: () => void Promise.resolve().then(() => runEntry(entry, cx)).catch((e) => setError(String(e))),
+      },
+    }));
+    return { lead: rows.filter((r) => r.lead).map((r) => r.row), rest: rows.filter((r) => !r.lead).map((r) => r.row) };
+  })();
   return (
     <div
       className="key-shell"
       data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
       data-inbox-drop={inboxDrop || undefined}
-      // Files and links dropped where nothing else takes them go to the library's Inbox; Word,
-      // OpenDocument, RTF and PowerPoint files are copied into the workspace's Documents
-      // folder instead (workspace-files.ts), and one of them opens.
+      // Files and links dropped where nothing else takes them go where a plugin's window drop
+      // target says (the files plugin: the library's Inbox, or the workspace's Documents folder
+      // for Word, OpenDocument, RTF and PowerPoint files).
       onDragOverCapture={inboxPassed.capture}
       onDragOver={(e) => {
         inboxPassed.took(e);
-        if (e.defaultPrevented || !workspaceId || !hasExternalDrop(e.dataTransfer)) return setInboxDrop(false);
+        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
+        if (!target) return setInboxDrop(false);
         e.preventDefault();
         e.dataTransfer.dropEffect = "copy";
-        setInboxDrop(dragDocumentKind(e.dataTransfer) === "all" ? "documents" : "inbox");
+        setInboxDrop(target.kind);
       }}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setInboxDrop(false)}
       onDrop={(e) => {
         setInboxDrop(false);
-        if (e.defaultPrevented || !workspaceId || !hasExternalDrop(e.dataTransfer)) return;
+        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
+        if (!target || !workspaceId) return;
         e.preventDefault();
-        void dropFiles(invoke, workspaceId, e.dataTransfer, {}, { alwaysAsk: e.altKey });
+        target.binding.drop({ ...hostCx, workspaceId }, e.dataTransfer, { alwaysAsk: e.altKey });
       }}
     >
-      <TrackedFileSheetHost />
       <GlobalDrawerHost />
       <TabSwitcher tabs={tabs.tabs} groups={tabs.groups.map((g) => g.id)} />
-      <AddFromSourceHost invoke={invoke} />
       <ItemLayer />
-      <TagManagerHost invoke={invoke} />
-      <ReviewSheetsHost invoke={invoke} />
+      <ContributedHosts slot="app.start" cx={hostCx} />
       <CommandCenter
         viewId={activeView?.id}
         keyboard={prefs?.settings.keyboard}
@@ -705,16 +674,8 @@ export default function App() {
         workspaceId={workspaceId}
         section={section}
         commands={[
-          { id: "new-note", label: "New note", icon: "note", run: createNote },
-          { id: "new-canvas", label: "New canvas", icon: "canvas", run: createCanvas },
-          { id: "library", label: "Show library", icon: "books", run: () => openContent({ section: "sources", workspaceId }) },
-          ...(workspaceId ? [{ id: "tags", label: "Organise tags…", icon: "tag" as const, run: () => openTagManager(workspaceId) }] : []),
-          ...(workspaceId ? [{ id: "databases", label: "Search databases…", icon: "database" as const, keywords: "pubmed scopus web of science openalex systematic review query builder", run: () => openDatabaseSearch(workspaceId) }] : []),
-          ...(workspaceId ? [
-            { id: "review-new", label: "New systematic review…", icon: "checklist" as const, keywords: "systematic review screening prisma meta-analysis cochrane covidence rayyan", run: () => newReview(workspaceId) },
-            { id: "review-open", label: "Open review file…", icon: "checklist" as const, keywords: "systematic review import merge", run: () => openReviewFile(invoke, workspaceId) },
-          ] : []),
-          { id: "highlights", label: "All highlights", icon: "quote", run: () => openContent({ section: "highlights", workspaceId }) },
+          // Plugins' rows that lead the list (new note, the library, reviews), then the window's own.
+          ...paletteRows.lead,
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
           { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
@@ -723,15 +684,8 @@ export default function App() {
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
           { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
           { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
-          // Rows plugins contribute to the palette (contributions/menus.ts).
-          ...(() => {
-            const cx: PaletteContext = { workspaceId, projectId, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
-            return contributedMenu("palette", { view: String(activeView?.content?.section ?? "home") }).map((entry) => ({
-              id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "info") as "info",
-              ...(entryBinding(entry).keywords ? { keywords: entryBinding(entry).keywords } : {}),
-              run: () => void runEntry(entry, cx),
-            }));
-          })(),
+          // The rest of the rows plugins contribute to the palette (contributions/menus.ts).
+          ...paletteRows.rest,
         ]}
       />
       {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
@@ -861,7 +815,7 @@ export default function App() {
             />
           </div>
           <div className="key-sidebar-footer">
-            <ModelProgressPill progress={model} />
+            <ContributedHosts slot="sidebar.footer" cx={hostCx} />
             {projectId && (
               <button
                 className="kx-nav-item"
@@ -1004,70 +958,44 @@ export default function App() {
                       />
                     );
                     if (!docked) return content;
+                    // A reader's panel, framed by the plugin that reads it (a web page's or a PDF's).
                     const host = tabs.tabs.find((t) => t.views[0]?.id === docked)?.views[0]?.content;
-                    if (host?.section === "webpage" && host.workspaceId && host.sourceId)
-                      return (
-                        <WebReaderPanel
-                          invoke={api().invoke}
-                          viewId={v.id}
-                          readerId={docked}
-                          workspaceId={host.workspaceId}
-                          sourceId={host.sourceId}
-                          tab={((v as { tab?: WebPanelTab }).tab as WebPanelTab) ?? "details"}
-                          details={content}
-                          onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
-                          onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
-                          onClose={() => layoutTask(() => shellUi.panelClose(docked))}
-                        />
-                      );
-                    // A reader's panel: the source's details and note, or the PDF's references.
                     return (
-                      <ReaderPanel
-                        readerId={docked}
-                        tab={(v as { tab?: ReaderPanelTab }).tab ?? "details"}
-                        details={content}
-                        onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
-                        onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
-                        onClose={() => layoutTask(() => shellUi.panelClose(docked))}
+                      <DockedPanel
+                        cx={{
+                          viewId: v.id,
+                          readerId: docked,
+                          host,
+                          tab: (v as { tab?: string }).tab,
+                          details: content,
+                          invoke: api().invoke,
+                          onTab: (tab) => layoutTask(() => shellUi.panelTab(docked, tab as ReaderPanelTab)),
+                          onPopOut: () => layoutTask(() => shellUi.panelPopOut(docked)),
+                          onClose: () => layoutTask(() => shellUi.panelClose(docked)),
+                        }}
                       />
                     );
                   })()}
                 </div>
               );
             })}
-          {/* Browser tabs: the bar above the page (the page is a native view below it). */}
+          {/* Browser tabs: what plugins draw over the page (its bar, the Find PDF banner, a
+              sign-in card); the page is a native view below. */}
           {tabs.tabs.map((t) => {
             const v = t.views[0];
             const rect = v?.web && placed.get(v.id);
             if (!v?.web || !rect) return null;
-            const card = v.web.signin?.card?.stage.startsWith("passkey") ? undefined : v.web.signin?.card;
-            const banner = v.web.findPdf ? FIND_PDF_BANNER_HEIGHT : 0;
             return (
-              <Fragment key={v.id}>
-                <BrowserBar
-                  state={v.web}
-                  viewId={v.id}
-                  style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width }}
-                  onStep={(step) => layoutTask(() => shellLayout.history(v.id, step as -1 | 1))}
-                  onPage={(op) => layoutTask(() => shellUi.webPage(v.id, op))}
-                />
-                {/* Find PDF on a publisher's page: what happened and the ways on, above the page. */}
-                {v.web.findPdf && (
-                  <FindPdfBanner
-                    state={v.web.findPdf}
-                    style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT, width: rect.width }}
-                    onOp={(op, url, at) => layoutTask(() => shellUi.findPdfBanner(v.id, op, url, at))}
-                  />
-                )}
-                {/* A passkey the page cannot get: the card stands in for the (hidden) page. */}
-                {card && (
-                  <SignInCard
-                    card={card}
-                    style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT + banner, width: rect.width, height: Math.max(0, rect.height - WEB_BAR_HEIGHT - banner) }}
-                    onPage={(op, url) => layoutTask(() => shellUi.webPage(v.id, op, url))}
-                  />
-                )}
-              </Fragment>
+              <WebChrome
+                key={v.id}
+                cx={{
+                  viewId: v.id,
+                  web: v.web as unknown as Record<string, unknown>,
+                  rect: { left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width, height: rect.height },
+                  task: layoutTask,
+                  history: (step) => shellLayout.history(v.id, step),
+                }}
+              />
             );
           })}
           {error && (
@@ -1207,33 +1135,13 @@ export default function App() {
         invoke={invoke}
         workspaceId={workspaceId}
         workspaceName={selectedWorkspace?.name}
-        zoteroWorkspaceId={zoteroWorkspaceOf(workspaces)?.id}
+        workspaces={workspaces}
         activeViewId={tabs.activeViewId}
-        onOpenZotero={() => setZoteroSheet(true)}
         onOpenWorkspace={() => setSwitcherRequest((n) => n + 1)}
         onOpenLibrary={() => openContent({ section: "sources", workspaceId })}
       />
-      <BiblioSheets invoke={invoke} workspaceId={workspaceId} />
       <ShareHost invoke={invoke} views={() => tabs.tabs.flatMap((t) => [t.views[0], ...(t.panel ? [t.panel as ViewState] : [])])} activeViewId={tabs.activeViewId} />
-      <MarkdownExportHost invoke={invoke} workspaceId={workspaceId} />
-      <FileRenameHost invoke={invoke} workspaceId={workspaceId} />
-      {zoteroSheet && (
-        <ZoteroImportSheet
-          invoke={invoke}
-          workspaceId={workspaceId}
-          // The window's own workspace: another one syncing already is not this one's setup.
-          target={workspaceId ?? undefined}
-          initialMode={zoteroSheet === true ? undefined : zoteroSheet}
-          onClose={() => setZoteroSheet(false)}
-          onDone={(workspace, report, mode) => {
-            toast(mode === "sync" ? `“${workspace.name}” is now in sync with Zotero` : `Imported ${report.items.toLocaleString()} items from Zotero into “${workspace.name}”`);
-            selectLibrary({ workspaceId: workspace.id });
-            libraryChanged();
-            // Zotero libraries arrive with many, often messy tags: offer to organise them.
-            setTimeout(() => void offerTagCleanup(invoke, workspace.id).catch(() => {}), 2800);
-          }}
-        />
-      )}
+      <ContributedHosts slot="app.end" cx={hostCx} />
       {dialog && (
         <GlobalDialog label={dialog === "project" ? "New project" : "Link a folder"} onClose={()=>setDialog(null)}>
           <form

@@ -34,25 +34,8 @@ function timeLeft(seconds?: number) {
 }
 export const isActive = (a?: IndexActivity) => !!a && (a.batchTotal > a.batchDone || !!a.reading || !!a.embedding);
 
-/** A small determinate ring; spins softly while the fraction is unknown. */
-export function ProgressRing({ fraction, size = 16 }: { fraction?: number; size?: number }) {
-  const r = (size - 3) / 2;
-  const c = 2 * Math.PI * r;
-  const known = fraction !== undefined;
-  return (
-    <svg className="kx-ring" data-indeterminate={!known} width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} className="kx-ring-track" />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        className="kx-ring-value"
-        strokeDasharray={c}
-        strokeDashoffset={known ? c * (1 - Math.max(0.04, fraction)) : c * 0.7}
-      />
-    </svg>
-  );
-}
+export { ProgressRing } from "./progress-ring";
+import { ProgressRing } from "./progress-ring";
 
 function JobRow({ job, activity }: { job: IndexJob; activity: IndexActivity }) {
   const progress = jobProgress(activity, job.id);
