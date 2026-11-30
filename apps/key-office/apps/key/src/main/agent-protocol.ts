@@ -47,6 +47,8 @@ export interface AgentArgs {
   "approvals.request": AgentApprovalCall;
   "approvals.resolve": { sessionId: string; approvalId: string; contextRevision: number; decision: "allowOnce" | "deny" };
   "approvals.consume": AgentApprovalCall;
+  "transcript.append": { sessionId: string; entries: AgentTranscriptEntry[] };
+  "transcript.read": { sessionId: string };
 }
 export interface AgentResults {
   "agent.capabilities": AgentCapabilities;
@@ -59,4 +61,8 @@ export interface AgentResults {
   "approvals.request": AgentApproval;
   "approvals.resolve": AgentApproval;
   "approvals.consume": AgentApproval;
+  "transcript.append": { bytes: number };
+  "transcript.read": AgentTranscriptEntry[];
 }
+/** One line of a thread's stored conversation (see crates/key-agent-core/src/transcripts.rs). */
+export type AgentTranscriptEntry = { type: string; [key: string]: unknown };

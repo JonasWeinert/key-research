@@ -32,7 +32,7 @@ impl Host {
     pub fn dispatch(&mut self, command: Command) -> Answer {
         match command {
             Command::Capabilities => answer(
-                json!({"protocolVersion":protocol::VERSION,"engineAvailable":false,"providers":[],"features":["sessionMetadata","contextToolSelection","oneShotApprovals"]}),
+                json!({"protocolVersion":protocol::VERSION,"engineAvailable":false,"providers":[],"features":["sessionMetadata","contextToolSelection","oneShotApprovals","transcripts"]}),
                 None,
             ),
             Command::PriorityTable => answer(
@@ -106,6 +106,15 @@ impl Host {
                 // This is an authorization receipt only. No catalogue dispatch is
                 // wired until B2 provides its authoritative scope/schema validation.
                 answer(self.store.consume_approval(args, &discovery)?, None)
+            }
+            Command::TranscriptAppend(args) => {
+                let bytes = self
+                    .store
+                    .transcript_append(&args.session_id, &args.entries)?;
+                answer(json!({"bytes":bytes}), None)
+            }
+            Command::TranscriptRead(args) => {
+                answer(self.store.transcript_read(&args.session_id)?, None)
             }
         }
     }

@@ -44,7 +44,7 @@ pub(crate) struct State {
 
 pub struct Store {
     pub(crate) state: State,
-    directory: PathBuf,
+    pub(crate) directory: PathBuf,
     // File locking releases on process exit; no stale PID file prevents recovery.
     _lock: File,
 }
@@ -60,7 +60,7 @@ pub fn validate_id(id: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn no_symlink(path: &Path) -> Result<(), String> {
+pub(crate) fn no_symlink(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() => Err("Agent state cannot be a symlink".into()),
         Ok(_) => Ok(()),
@@ -77,7 +77,7 @@ fn regular_if_present(path: &Path) -> Result<(), String> {
         Err(error) => Err(error.to_string()),
     }
 }
-fn private_file(path: &Path, create_new: bool) -> Result<File, String> {
+pub(crate) fn private_file(path: &Path, create_new: bool) -> Result<File, String> {
     regular_if_present(path)?;
     let mut options = OpenOptions::new();
     options.read(true).write(true);
@@ -313,7 +313,7 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::tools::View;
     use tempfile::tempdir;

@@ -34,6 +34,12 @@ pub struct OpenSession {
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AppendTranscript {
+    pub session_id: String,
+    pub entries: Vec<Value>,
+}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SessionId {
     pub session_id: String,
 }
@@ -86,6 +92,8 @@ pub enum Command {
     ApprovalRequest(ApprovalCall),
     ApprovalResolve(ApprovalDecision),
     ApprovalConsume(ApprovalCall),
+    TranscriptAppend(AppendTranscript),
+    TranscriptRead(SessionId),
 }
 
 impl Envelope {
@@ -120,6 +128,8 @@ impl Envelope {
             "approvals.request" => Ok(Command::ApprovalRequest(args(self.args)?)),
             "approvals.resolve" => Ok(Command::ApprovalResolve(args(self.args)?)),
             "approvals.consume" => Ok(Command::ApprovalConsume(args(self.args)?)),
+            "transcript.append" => Ok(Command::TranscriptAppend(args(self.args)?)),
+            "transcript.read" => Ok(Command::TranscriptRead(args(self.args)?)),
             _ => Err(format!("Unknown agent command: {}", self.command)),
         }
     }
