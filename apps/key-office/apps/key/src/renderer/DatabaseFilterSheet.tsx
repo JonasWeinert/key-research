@@ -5,9 +5,11 @@ import { cellOptions, dateParts } from "./database-cell-model";
 import type { DatabaseColumn, DatabaseFilter } from "./database-client";
 import type { Invoke } from "./library-api";
 
-const OP_LABELS: Record<string, string> = { is: "is", isNot: "is not", empty: "is empty", notEmpty: "is not empty", contains: "contains", greater: "is greater than", less: "is less than" };
+const OP_LABELS: Record<string, string> = { is: "is", isNot: "is not", empty: "is empty", notEmpty: "is not empty", contains: "contains", greater: "is greater than", less: "is less than", onOrAfter: "is on or after", onOrBefore: "is on or before", between: "is between", relative: "is in" };
 function initialValue(column: DatabaseColumn, op: string): unknown {
   if (op === "empty" || op === "notEmpty") return null;
+  if (column.type === "date" && op === "relative") return "today";
+  if (column.type === "date" && op === "between") return { start: "", end: "" };
   if (["number", "createdAt", "updatedAt"].includes(column.type)) return 0;
   if (column.type === "checkbox") return false;
   if (column.type === "relation" || (column.type === "multiSelect" && op !== "contains")) return [];
@@ -45,13 +47,26 @@ export function DatabaseFilterSheet({ initial, columns, operators, invoke, works
       else if (column.type === "select" || (column.type === "multiSelect" && node.op === "contains")) editor = <Select aria-label="Filter value" value={String(node.value ?? "")} onChange={event => change(event.target.value || null)}><option value="">Choose…</option>{options.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>;
       else if (column.type === "multiSelect") editor = <div>{options.map(item => <label key={item.id}><Input type="checkbox" checked={Array.isArray(node.value) && node.value.includes(item.id)} onChange={event => { const current = Array.isArray(node.value) ? node.value as string[] : []; change(event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id)); }} />{item.name}</label>)}</div>;
       else if (column.type === "relation") editor = <DatabaseRelationEditor column={column} value={node.value} invoke={invoke} workspaceId={workspaceId} commitOnTab={false} onSave={change} onCancel={() => {}} onMove={() => {}} />;
+      else if (column.type === "date" && node.op === "relative") {
+        const value = typeof node.value === "string" ? node.value : "today";
+        const [rawKind, rawCount] = value.split(":");
+        const kind = ["today", "thisWeek", "thisMonth", "nextDays", "pastDays"].includes(rawKind) ? rawKind : "today";
+        const count = /^\d+$/.test(rawCount ?? "") && Number(rawCount) > 0 ? rawCount : "1";
+        editor = <span className="key-db-filter-date">
+          <Select aria-label="Relative date range" value={kind} onChange={event => change(["nextDays", "pastDays"].includes(event.target.value) ? `${event.target.value}:${count}` : event.target.value)}>
+            <option value="today">Today</option><option value="thisWeek">This week</option><option value="thisMonth">This month</option><option value="nextDays">Next days</option><option value="pastDays">Past days</option>
+          </Select>
+          {(kind === "nextDays" || kind === "pastDays") && <Input aria-label="Number of days" type="number" min="1" step="1" value={count} onChange={event => { const next = Number(event.target.value); if (Number.isSafeInteger(next) && next > 0) change(`${kind}:${next}`); }} />}
+        </span>;
+      }
       else if (column.type === "date") {
         const parts = dateParts(node.value);
-        const setDate = (start: string, end: string) => change(start ? (end ? { start, end } : start) : null);
+        const setDate = (start: string, end: string) => change(node.op === "between" ? { start, end } : start ? (end ? { start, end } : start) : null);
+        const showEnd = ["is", "isNot", "between"].includes(node.op);
         editor = <span className="key-db-filter-date">
           <Input aria-label="Filter date" placeholder="Date or date-time" value={parts.start} onChange={event => setDate(event.target.value, parts.end)} />
           <Input type="date" aria-label="Filter date picker" value={/^\d{4}-\d{2}-\d{2}/.test(parts.start) ? parts.start.slice(0, 10) : ""} onChange={event => setDate(event.target.value ? event.target.value + parts.start.slice(10) : "", parts.end)} />
-          <Input aria-label="Filter end date" placeholder="End (optional)" value={parts.end} disabled={!parts.start} onChange={event => setDate(parts.start, event.target.value)} />
+          {showEnd && <Input aria-label="Filter end date" placeholder={node.op === "between" ? "End" : "End (optional)"} value={parts.end} disabled={!parts.start} onChange={event => setDate(parts.start, event.target.value)} />}
         </span>;
       }
       else if (column.type === "lookup") editor = <>

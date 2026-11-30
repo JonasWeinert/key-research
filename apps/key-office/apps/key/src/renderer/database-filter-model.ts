@@ -31,7 +31,7 @@ export function replaceFilterAtPath(filter: DatabaseFilter | null, path: FilterP
   return filter;
 }
 
-const LABELS: Record<string, string> = { is: "is", isNot: "is not", empty: "is empty", notEmpty: "is not empty", contains: "contains", greater: "is greater than", less: "is less than" };
+const LABELS: Record<string, string> = { is: "is", isNot: "is not", empty: "is empty", notEmpty: "is not empty", contains: "contains", greater: "is greater than", less: "is less than", onOrAfter: "is on or after", onOrBefore: "is on or before", between: "is between", relative: "is in" };
 export function filterChipLabel(chip: FilterChip, columns: DatabaseColumn[]): string {
   const { condition } = chip;
   const column = columns.find(item => item.id === condition.column);
@@ -39,6 +39,11 @@ export function filterChipLabel(chip: FilterChip, columns: DatabaseColumn[]): st
   const op = LABELS[condition.op] ?? condition.op;
   if (["empty", "notEmpty"].includes(condition.op)) return `${name} ${op}`;
   const value = condition.value;
+  if (condition.op === "relative" && typeof value === "string") {
+    const [kind, count] = value.split(":");
+    const relative: Record<string, string> = { today: "today", thisWeek: "this week", thisMonth: "this month", nextDays: `the next ${count} days`, pastDays: `the past ${count} days` };
+    return `${name} ${op} ${relative[kind] ?? value}`;
+  }
   if (column?.type === "date" && value && typeof value === "object" && !Array.isArray(value)) {
     const parts = dateParts(value);
     return `${name} ${op} ${formatDatabaseDate(parts.start)}${parts.end ? ` – ${formatDatabaseDate(parts.end)}` : ""}`;

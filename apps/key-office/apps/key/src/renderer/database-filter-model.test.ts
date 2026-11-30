@@ -21,3 +21,9 @@ it("labels select values and empty operators for a person", () => {
   expect(filterChipLabel(chip, columns)).toBe("Status is Ready");
   expect(filterChipLabel({ ...chip, condition: { ...chip.condition, op: "empty", value: null } }, columns)).toBe("Status is empty");
 });
+
+it("labels relative date filters without exposing their wire encoding", () => {
+  const columns = [{ id: "d", name: "Due", type: "date", config: {} }];
+  const [chip] = filterChips({ kind: "condition", column: "d", op: "relative", value: "pastDays:7" });
+  expect(filterChipLabel(chip, columns)).toBe("Due is in the past 7 days");
+});

@@ -390,6 +390,10 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 fixes the ordinary date filter editor: relative ranges now use the host's
+  named range values, and between and single-bound operators send their required shapes.
+  Four focused files (10 tests) and Electron typecheck passed. The review remains open.
+
 - The earlier 6c.7 release-host restriction no longer applies: the current instructions
   allow release tests. Its bounded cell-reference contract and measurements remain open.
 
