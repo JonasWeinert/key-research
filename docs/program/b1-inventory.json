@@ -386,201 +386,216 @@
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 27,
-      "name": "store_database_open"
+      "name": "store_item_view"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 28,
-      "name": "store_database_window"
+      "name": "store_database_add_choices"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 29,
-      "name": "store_database_row_position"
+      "name": "store_database_auto_add_rules"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 30,
-      "name": "store_database_row_ids"
+      "name": "store_database_open"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 31,
-      "name": "store_database_row"
+      "name": "store_database_window"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 32,
-      "name": "store_database_resolve"
+      "name": "store_database_row_position"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 33,
-      "name": "store_database_residency"
+      "name": "store_database_row_ids"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 34,
-      "name": "store_database_rank_between"
+      "name": "store_database_row"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 35,
-      "name": "store_database_operators"
+      "name": "store_database_resolve"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 36,
-      "name": "store_database_formula_check"
+      "name": "store_database_residency"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 37,
-      "name": "store_database_formula_preview"
+      "name": "store_database_rank_between"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 38,
-      "name": "store_database_rollup_fields"
+      "name": "store_database_operators"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 39,
-      "name": "store_source"
+      "name": "store_database_formula_check"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 40,
-      "name": "store_sources"
+      "name": "store_database_formula_preview"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 41,
-      "name": "store_search"
+      "name": "store_database_rollup_fields"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 42,
-      "name": "store_suggest"
+      "name": "store_source"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 43,
-      "name": "store_find"
+      "name": "store_sources"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 44,
-      "name": "store_parse_query"
+      "name": "store_search"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 45,
-      "name": "store_filter_fields"
+      "name": "store_suggest"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 46,
-      "name": "store_facets"
+      "name": "store_find"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 47,
-      "name": "store_tag_index"
+      "name": "store_parse_query"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 48,
-      "name": "store_collections"
+      "name": "store_filter_fields"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 49,
-      "name": "store_notes"
+      "name": "store_facets"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 50,
-      "name": "store_note"
+      "name": "store_tag_index"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 51,
-      "name": "store_canvas"
+      "name": "store_collections"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 52,
-      "name": "store_canvases"
+      "name": "store_notes"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 53,
-      "name": "store_links"
+      "name": "store_note"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 54,
-      "name": "store_link_targets"
+      "name": "store_canvas"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 55,
-      "name": "store_highlight_uses"
+      "name": "store_canvases"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 56,
-      "name": "store_journal"
+      "name": "store_links"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 57,
-      "name": "store_property_options"
+      "name": "store_link_targets"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 58,
-      "name": "store_page_chunk"
+      "name": "store_highlight_uses"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 59,
-      "name": "workspace_records"
+      "name": "store_journal"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 60,
-      "name": "workspace_record"
+      "name": "store_property_options"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 61,
-      "name": "library_source_info"
+      "name": "store_page_chunk"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
       "line": 62,
+      "name": "workspace_records"
+    },
+    {
+      "path": "crates/key-desktop-host/src/events.rs",
+      "line": 63,
+      "name": "workspace_record"
+    },
+    {
+      "path": "crates/key-desktop-host/src/events.rs",
+      "line": 64,
+      "name": "library_source_info"
+    },
+    {
+      "path": "crates/key-desktop-host/src/events.rs",
+      "line": 65,
       "name": "library_source_range"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
-      "line": 70,
+      "line": 73,
       "name": "store_ui_get"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
-      "line": 74,
+      "line": 77,
       "name": "web_search_cancel"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
-      "line": 75,
+      "line": 78,
       "name": "db_search_cancel"
     },
     {
       "path": "crates/key-desktop-host/src/events.rs",
-      "line": 76,
+      "line": 79,
       "name": "db_estimate_cancel"
     },
     {
@@ -5421,6 +5436,13 @@
       "dynamic": false
     },
     {
+      "path": "apps/key-office/apps/key/src/renderer/DatabaseBoundSheet.tsx",
+      "line": 85,
+      "method": "libraryAction",
+      "name": "library.source.list",
+      "dynamic": false
+    },
+    {
       "path": "apps/key-office/apps/key/src/renderer/DatabaseConnectorsSettings.tsx",
       "line": 30,
       "method": "invoke",
@@ -5435,15 +5457,15 @@
       "dynamic": false
     },
     {
-      "path": "apps/key-office/apps/key/src/renderer/DatabaseRelationEditor.tsx",
-      "line": 104,
-      "method": "invoke",
-      "name": "store_find",
+      "path": "apps/key-office/apps/key/src/renderer/DatabaseItemView.tsx",
+      "line": 39,
+      "method": "tabAction",
+      "name": "open-content",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/DatabaseRowPeek.tsx",
-      "line": 101,
+      "line": 110,
       "method": "action",
       "name": null,
       "dynamic": true
@@ -7046,14 +7068,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/UserDatabasePage.tsx",
-      "line": 344,
+      "line": 353,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/UserDatabasePage.tsx",
-      "line": 747,
+      "line": 763,
       "method": "action",
       "name": null,
       "dynamic": true
@@ -7662,14 +7684,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 191,
+      "line": 196,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 196,
+      "line": 201,
       "method": "libraryAction",
       "name": null,
       "dynamic": true
@@ -8040,133 +8062,168 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 42,
+      "line": 60,
       "method": "databaseAction",
       "name": "library.database.create",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 43,
+      "line": 61,
       "method": "databaseAction",
       "name": "library.database.formulaCheck",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 44,
+      "line": 62,
       "method": "databaseAction",
       "name": "library.database.formulaPreview",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 45,
+      "line": 63,
       "method": "databaseAction",
       "name": "library.database.rollupFields",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 46,
+      "line": 64,
       "method": "databaseAction",
       "name": "library.database.suggestions",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 47,
+      "line": 65,
       "method": "databaseAction",
       "name": "library.database.open",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 49,
+      "line": 67,
       "method": "databaseAction",
       "name": "library.database.window",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 50,
+      "line": 68,
       "method": "databaseAction",
       "name": "library.database.apply",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 51,
+      "line": 69,
       "method": "databaseAction",
       "name": "library.database.rowIds",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 52,
+      "line": 70,
       "method": "databaseAction",
       "name": "library.database.rowPosition",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 53,
+      "line": 71,
       "method": "databaseAction",
       "name": "library.database.cellRefs",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 54,
+      "line": 72,
       "method": "databaseAction",
       "name": "library.database.row",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 55,
+      "line": 73,
       "method": "databaseAction",
       "name": "library.database.resolve",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 56,
+      "line": 74,
       "method": "databaseAction",
       "name": "library.database.rankBetween",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 57,
+      "line": 75,
       "method": "databaseAction",
       "name": "library.database.operators",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 58,
+      "line": 76,
       "method": "databaseAction",
       "name": "library.database.residency",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 59,
+      "line": 77,
       "method": "databaseAction",
       "name": "library.database.delete",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 379,
+      "line": 78,
+      "method": "databaseAction",
+      "name": "library.database.addChoices",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "line": 80,
+      "method": "databaseAction",
+      "name": "library.database.addMatching",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "line": 81,
+      "method": "databaseAction",
+      "name": "library.database.autoAddRules",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "line": 82,
+      "method": "databaseAction",
+      "name": "library.database.removeAutoAdd",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "line": 83,
+      "method": "databaseAction",
+      "name": "library.item.view",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
+      "line": 416,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/database-client.ts",
-      "line": 382,
+      "line": 419,
       "method": "action",
       "name": null,
       "dynamic": true
@@ -11500,10 +11557,10 @@
     }
   ],
   "counts": {
-    "hostDispatchArms": 508,
-    "uniqueHostCommands": 481,
+    "hostDispatchArms": 511,
+    "uniqueHostCommands": 484,
     "officeDefinitions": 36,
-    "invocationSites": 1106,
+    "invocationSites": 1112,
     "dynamicInvocations": 84,
     "registrationSites": 146,
     "dynamicRegistrations": 18
