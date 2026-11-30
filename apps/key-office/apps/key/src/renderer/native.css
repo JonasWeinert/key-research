@@ -81,6 +81,10 @@
   --kx-title-ink: #1d1d1f;
   --kx-header-bg: #ffffff;
   --kx-sidebar-selected-ink: #1d1d1f;
+  /* The focused list selection and menu highlight: the accent in light, a deeper accent in dark
+     so a selected band reads as selection, not as a button. Its ink holds 4.5:1. */
+  --kx-selection: #3e7d2c;
+  --kx-selection-ink: #ffffff;
   /* Unfocused list selection; hover edge of a field; search fields; disabled controls (fill, ink and edge together). */
   --kx-selection-inactive: rgb(62 125 44 / 0.13);
   --kx-field-border-hover: rgb(0 0 0 / 0.56);
@@ -241,6 +245,8 @@
   --kx-title-ink: #f2f2f4;
   --kx-header-bg: #1e1e20;
   --kx-sidebar-selected-ink: #f2f2f4;
+  --kx-selection: #58803e;
+  --kx-selection-ink: #ffffff;
   --kx-selection-inactive: rgb(127 184 90 / 0.22);
   --kx-field-border-hover: rgb(255 255 255 / 0.48);
   --kx-search-bg: rgb(255 255 255 / 0.055);
@@ -396,6 +402,8 @@
     --kx-title-ink: #f2f2f4;
     --kx-header-bg: #1e1e20;
     --kx-sidebar-selected-ink: #f2f2f4;
+    --kx-selection: #58803e;
+    --kx-selection-ink: #ffffff;
     --kx-selection-inactive: rgb(127 184 90 / 0.22);
     --kx-field-border-hover: rgb(255 255 255 / 0.48);
     --kx-search-bg: rgb(255 255 255 / 0.055);

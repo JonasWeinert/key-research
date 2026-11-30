@@ -2,12 +2,12 @@
   {
     "id": "default",
     "name": "Default",
-    "description": "Native macOS proportions with Key green for selection and actions."
+    "description": "Native proportions; Key green for selection and actions."
   },
   {
     "id": "dense",
     "name": "Dense",
-    "description": "Smaller rows and controls, Key’s keycap shell and filled marks for large libraries.",
+    "description": "Smaller rows, the keycap shell and filled marks, for large libraries.",
     "light": {
       "kx-bg-sunken": "#f4f3ec",
       "kx-sidebar-solid": "#e9e7da",

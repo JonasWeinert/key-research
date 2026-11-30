@@ -87,6 +87,8 @@ pub const THEME_TOKENS: &[(&str, TokenKind)] = &[
     ("kx-title-ink", Color),
     ("kx-header-bg", Color),
     ("kx-sidebar-selected-ink", Color),
+    ("kx-selection", Color),
+    ("kx-selection-ink", Color),
     ("kx-selection-inactive", Color),
     ("kx-field-border-hover", Color),
     ("kx-search-bg", Color),
@@ -546,6 +548,8 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-field-focus", "#3e7d2c"),
         ("kx-sidebar-selected", "rgb(0 0 0 / 0.09)"),
         ("kx-sidebar-selected-ink", "#1d1d1f"),
+        ("kx-selection", "#3e7d2c"),
+        ("kx-selection-ink", "#ffffff"),
         ("kx-red-text", "#c0342a"),
         ("kx-green-text", "#187b43"),
         ("kx-amber-text", "#9b5d00"),
@@ -572,6 +576,8 @@ pub fn key_default(appearance: Appearance, token: &str) -> Option<&'static str> 
         ("kx-field-focus", "#7fb85a"),
         ("kx-sidebar-selected", "rgb(255 255 255 / 0.11)"),
         ("kx-sidebar-selected-ink", "#f2f2f4"),
+        ("kx-selection", "#58803e"),
+        ("kx-selection-ink", "#ffffff"),
         ("kx-red-text", "#ff6961"),
         ("kx-green-text", "#3bd17f"),
         ("kx-amber-text", "#ffb340"),
@@ -616,6 +622,7 @@ pub fn contrast_checks(theme: &Theme, strict: bool) -> Vec<ContrastCheck> {
     pairs.push(("kx-text", "kx-header-bg", 4.5));
     pairs.push(("kx-text-2", "kx-header-bg", 4.5));
     pairs.push(("kx-sidebar-selected-ink", "kx-sidebar-selected", 4.5));
+    pairs.push(("kx-selection-ink", "kx-selection", 4.5));
     for fg in ["kx-red-text", "kx-green-text", "kx-amber-text"] {
         for bg in ["kx-bg", "kx-bg-raised"] {
             pairs.push((fg, bg, 4.5));
@@ -905,6 +912,20 @@ pub fn accent(id: &str) -> Option<&'static Accent> {
     KEY_ACCENTS.iter().find(|a| a.id == id)
 }
 
+/// The accent deepened until white holds 4.6:1 on it: the focused selection in dark, where a
+/// light accent band would read as a button.
+fn deepen(hex: &str) -> String {
+    let mut c = parse_color(hex).unwrap_or(Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
+    let white = Rgba { r: 1.0, g: 1.0, b: 1.0, a: 1.0 };
+    for _ in 0..60 {
+        if contrast_ratio(white, c) >= 4.6 {
+            break;
+        }
+        c = Rgba { r: c.r * 0.97, g: c.g * 0.97, b: c.b * 0.97, a: 1.0 };
+    }
+    format!("#{:02x}{:02x}{:02x}", (c.r * 255.0).round() as u8, (c.g * 255.0).round() as u8, (c.b * 255.0).round() as u8)
+}
+
 fn alpha(hex: &str, a: f64) -> String {
     let c = parse_color(hex).unwrap_or(Rgba { r: 0.0, g: 0.0, b: 0.0, a: 1.0 });
     format!("rgb({} {} {} / {a})", (c.r * 255.0).round(), (c.g * 255.0).round(), (c.b * 255.0).round())
@@ -924,6 +945,8 @@ pub fn accent_tokens(accent: &Accent, appearance: Appearance, flags: ModeFlags) 
         ("kx-accent-soft", alpha(fill, if dark { 0.2 } else { 0.11 })),
         ("kx-selection-inactive", alpha(fill, if dark { 0.22 } else { 0.13 })),
         ("kx-field-focus", fill.to_string()),
+        ("kx-selection", if dark { deepen(fill) } else { fill.to_string() }),
+        ("kx-selection-ink", if dark { "#ffffff".to_string() } else { ink.to_string() }),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))

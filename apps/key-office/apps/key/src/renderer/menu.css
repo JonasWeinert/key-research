@@ -25,8 +25,8 @@
   --kx-menu-faint: var(--kx-text-3, var(--key-ui-muted));
   --kx-menu-line: var(--kx-line-strong, var(--key-ui-border));
   /* A step deeper than the accent, so white text and hints on it keep 4.5:1 in both themes. */
-  --kx-menu-highlight: color-mix(in srgb, var(--kx-accent, var(--key-ui-primary)) 82%, black);
-  --kx-menu-highlight-ink: var(--kx-accent-ink, var(--key-ui-primary-ink));
+  --kx-menu-highlight: var(--kx-selection, var(--key-ui-primary));
+  --kx-menu-highlight-ink: var(--kx-selection-ink, var(--key-ui-primary-ink));
   --kx-menu-danger: var(--kx-red, var(--key-ui-danger));
   border: 0;
   border-radius: var(--kx-radius-md);

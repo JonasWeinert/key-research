@@ -41,12 +41,12 @@
   box-shadow: none;
 }
 /* The source list's selection filled with the accent: its icon takes the selection's ink. */
-:root[data-kx-selection="filled"] .kx-nav-item[aria-current="page"] > svg {
+:root[data-kx-selection="filled"] .kx-nav-item[aria-current="page"] svg {
   color: inherit;
 }
 /* Heavier list titles. */
 :root[data-kx-titles="heavy"] .kx-row-text > strong {
-  font-weight: var(--kx-weight-title);
+  font-weight: var(--kx-weight-semibold);
 }
 
 /* ── Fonts: reading mode's serif follows the theme's serif face ── */
@@ -114,10 +114,10 @@
 
 /* ── Lists: the focused selection ── */
 :root[data-kx-slots~="list.row.selected.background"] .kx-list:focus-within .kx-row[aria-selected="true"] {
-  background: var(--kx-slot-list-row-selected-background, var(--kx-accent));
+  background: var(--kx-slot-list-row-selected-background, var(--kx-selection));
 }
 :root[data-kx-slots~="list.row.selected.foreground"] .kx-list:focus-within .kx-row[aria-selected="true"] {
-  color: var(--kx-slot-list-row-selected-foreground, var(--kx-accent-ink));
+  color: var(--kx-slot-list-row-selected-foreground, var(--kx-selection-ink));
 }
 
 /* ── Menus ── */

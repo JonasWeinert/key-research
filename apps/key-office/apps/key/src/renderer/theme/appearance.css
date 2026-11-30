@@ -159,3 +159,10 @@
 .kx-appearance-accent:focus-visible {
   box-shadow: 0 0 0 2px var(--kx-bg), 0 0 0 4px var(--p);
 }
+/* A mode's description is a sentence: two lines, then an ellipsis (the tile's tooltip has it all). */
+.kx-appearance-modes .kx-appearance-tile > small {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

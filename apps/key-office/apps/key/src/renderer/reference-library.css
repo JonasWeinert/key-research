@@ -406,18 +406,19 @@
   background: var(--kx-selection-inactive);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] {
-  background: var(--kx-accent);
-  color: var(--kx-accent-ink);
+  background: var(--kx-selection);
+  color: var(--kx-selection-ink);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-text > span,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-date,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-badge,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-star {
-  color: color-mix(in srgb, var(--kx-accent-ink) 78%, transparent);
+  color: color-mix(in srgb, var(--kx-selection-ink) 78%, transparent);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-kind {
-  background: var(--kx-on-accent);
-  color: var(--kx-accent-ink);
+  background: color-mix(in srgb, var(--kx-selection-ink) 20%, transparent);
+  box-shadow: none;
+  color: var(--kx-selection-ink);
 }
 .kx-row[data-trashed="true"] {
   opacity: 0.6;
