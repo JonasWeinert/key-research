@@ -135,3 +135,7 @@ The whole brief is at the top of `docs/program/a10-extension.md` (sections "What
 ## B2. Local API and MCP server
 
 The whole brief is in `docs/program/b2-api.md`.
+
+## C. key-agent
+
+The whole brief is in `docs/program/c-key-agent.md`.

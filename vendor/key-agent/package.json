@@ -1,0 +1,6 @@
+{
+  "name": "@key-agent/kernel",
+  "private": true,
+  "type": "module",
+  "license": "MIT"
+}

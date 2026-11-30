@@ -34,10 +34,14 @@ export interface ApiClient { id: string; name: string; createdAt: string; grant:
 /** Live use since Key started; nothing here is stored. */
 export interface ApiClientActivity { lastSeenAt?: string; streams: number }
 export interface ApiConfiguration { enabled: boolean; port: number }
-export interface LocalApiStatus { configuration: ApiConfiguration; listening: boolean; error?: string; clients: ApiClient[]; activity: Record<string, ApiClientActivity> }
+/** A caller another plugin opened for a process it runs (an agent thread): read-only here. */
+export interface ApiSessionInfo { id: string; name: string; workspaceId: string; startedAt: string; fileRoots: string[] }
+export interface LocalApiStatus { configuration: ApiConfiguration; listening: boolean; error?: string; clients: ApiClient[]; activity: Record<string, ApiClientActivity>; sessions?: ApiSessionInfo[] }
 export interface LocalApiSettingsBridge {
   status(): Promise<LocalApiStatus>;
   configure(configuration: ApiConfiguration): Promise<LocalApiStatus>;
   issue(name: string, grant: ApiGrant): Promise<{ client: ApiClient; token: string }>;
   revoke(id: string): Promise<void>;
+  /** Revokes a session caller and stops what runs it. */
+  stopSession?(id: string): Promise<void>;
 }

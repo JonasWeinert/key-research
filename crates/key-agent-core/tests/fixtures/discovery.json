@@ -1,0 +1,8 @@
+{"version":1,"actions":[
+  {"name":"document.outline","title":"Document outline","description":"List headings and bookmarks","kinds":["docx","pptx"],"mutates":false,"params":{"type":"object","properties":{"doc":{"type":"integer"}},"required":["doc"],"additionalProperties":false},"result":{"type":"object","properties":{"headings":{"type":"array"}}}},
+  {"name":"text.insert","title":"Insert text","description":"Insert at an explicit document anchor","kinds":["docx","pptx"],"mutates":true,"params":{"type":"object","properties":{"doc":{"type":"integer"},"text":{"type":"string"}},"required":["doc","text"],"additionalProperties":false},"result":{"type":"object"}},
+  {"name":"library.list","title":"List sources","description":"List workspace sources","kinds":[],"mutates":false,"contexts":["library","source"],"params":{"type":"object"},"result":{"type":"object"}},
+  {"name":"annotation.delete","title":"Delete selected annotation","description":"Delete the selected annotation","kinds":[],"mutates":true,"contexts":["source"],"requiresSelection":true,"params":{"type":"object"},"result":{"type":"object"}},
+  {"name":"workspace.info","title":"Workspace information","description":"Describe the current workspace","kinds":[],"mutates":false,"contexts":["home","database","note","files","terminal","agent"],"params":{"type":"object"},"result":{"type":"object"}},
+  {"name":"unclassified.run","title":"Unclassified","description":"No relevance metadata yet","kinds":[],"mutates":false,"params":{"type":"object"},"result":{"type":"object"}}
+]}

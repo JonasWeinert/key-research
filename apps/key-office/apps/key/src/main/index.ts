@@ -4245,6 +4245,13 @@ else
         },
         ipc: ipcMain,
         requireShell: (sender) => { if (!shellBySender(sender)) throw Error("Only a workspace shell can do this"); },
+        openPage: (hash, options) => {
+          const window = new BrowserWindow({ ...options, show: false, titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 14 }, webPreferences: WINDOW_OPTIONS.webPreferences });
+          window.once("ready-to-show", () => window.show());
+          if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+          else void window.loadFile(join(renderer, "index.html"), { hash });
+          return window;
+        },
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });

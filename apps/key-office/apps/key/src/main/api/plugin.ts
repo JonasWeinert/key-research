@@ -3,6 +3,8 @@ import type { MainPlugin } from "../app-plugins";
 import { approvalDetails } from "./approval";
 import { LocalApiRuntime } from "./runtime";
 import { registerApiSettingsIpc } from "./settings";
+import { ApiSessionHost } from "./sessions";
+import { API_SESSIONS_SEAM } from "../../shared/api-sessions";
 
 const plugin: MainPlugin = {
   id: "org.key.api",
@@ -21,13 +23,26 @@ const plugin: MainPlugin = {
         });
       },
     });
+    // Callers for processes other plugins run (agent sessions), with their own loopback MCP.
+    const sessions = new ApiSessionHost({
+      catalogue: context.catalogue, workspaceExists: context.workspaceExists, office: runtime.office,
+      changed: (workspaceId, name) => runtime?.changed(workspaceId, name),
+      confirmInKey: (client, spec, workspaceId, params) => context.confirm(workspaceId, {
+        message: `Allow “${client.name}” to run “${spec.title}”?`,
+        detail: `Workspace: ${workspaceId}\nAction: ${spec.name}\n\n${approvalDetails(params)}`,
+        allow: "Allow once",
+      }),
+    });
+    const stopSessions = context.provide(API_SESSIONS_SEAM, sessions);
+    runtime.settings.useSessions(sessions);
     const stopSettings = registerApiSettingsIpc(context.ipc, runtime.settings, (sender) => context.requireShell(sender));
     const stopChanges = context.onWorkspaceChange((workspaceId, name) => runtime?.changed(workspaceId, name));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());
     await runtime.start().catch(() => console.warn("Local API could not start; check Local API Settings"));
     return {
       async stop() {
-        stopSettings(); stopChanges(); stopStarts();
+        stopSessions(); stopSettings(); stopChanges(); stopStarts();
+        await sessions.stop();
         await runtime?.stop(); runtime = undefined;
       },
     };

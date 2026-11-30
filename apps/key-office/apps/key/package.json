@@ -102,6 +102,18 @@
         "to": "backend/key-office-host"
       },
       {
+        "from": "../../../key/src-tauri/target/release/key-agent-host",
+        "to": "backend/key-agent-host"
+      },
+      {
+        "from": "../../../../target/key-agent-runtime",
+        "to": "key-agent",
+        "filter": [
+          "key-agent-runtime.mjs",
+          "LICENSE*"
+        ]
+      },
+      {
         "from": "../../extensions/key-browser/dist",
         "to": "browser-extension"
       },

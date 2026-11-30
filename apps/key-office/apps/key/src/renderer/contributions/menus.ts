@@ -28,6 +28,8 @@ export interface MenuBinding<C> {
   label?: (cx: C) => string;
   /** Hover text (panel buttons). */
   hint?: string;
+  /** Extra words the command palette matches. */
+  keywords?: string;
   run: (cx: C) => unknown;
   disabled?: (cx: C) => boolean;
   /** Its shortcut: a command whose effective binding labels it (the default is the entry's
@@ -36,6 +38,13 @@ export interface MenuBinding<C> {
 }
 
 type AnyBinding = MenuBinding<never>;
+
+/** What the command palette gives the rows contributed to `palette`. */
+export interface PaletteContext {
+  workspaceId?: string;
+  panelOpen(id: string): boolean;
+  togglePanel(id: string): void;
+}
 export const menus = new ContributionPoint<MenuItem, AnyBinding>("menus", (d) => `${d.menu} ${d.action}`, (d) => d.order ?? 0);
 
 /** Adds a menu entry owned by `owner`; returns the function that takes it away again. */

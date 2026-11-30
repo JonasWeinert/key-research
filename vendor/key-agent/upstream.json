@@ -1,0 +1,96 @@
+{
+  "repository": "https://github.com/pingdotgg/t3code",
+  "commit": "452355aa87990bd78d99dcedb2d61d1a75128fa5",
+  "path": "vendor/key-agent",
+  "patches": "vendor/patches/key-agent",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43"
+    },
+    {
+      "path": "packages/provider-core/src/server/selectionTransition.ts",
+      "sha256": "814e141d0fe5d60b4feff3e9c9d04cc0d660dac7382602f7bdb546dcffce78ae"
+    },
+    {
+      "path": "packages/provider-core/src/server/pathExpansion.ts",
+      "sha256": "c7da06dac84d8127733d0d26246072b58b2eab499897e891699c70a874abd2d2"
+    },
+    {
+      "path": "packages/provider-core/src/server/processGroup.ts",
+      "sha256": "3b4e33cd93ac877658cfc6b02582e649372a391d0da8523e44d76cecf1936793"
+    },
+    {
+      "path": "packages/effect-acp/src/_generated/meta.gen.ts",
+      "sha256": "e788cfd829cba507507a9c8f4d0a4f0e7af933e28bae2940fcdfa5526798e877"
+    },
+    {
+      "path": "packages/effect-acp/src/_generated/schema-v1.gen.ts",
+      "sha256": "db1d63be39c4b72d105f33d37f5de5f8afec0e9b95bd5e43d85c639e671a1f43"
+    },
+    {
+      "path": "packages/effect-acp/src/_generated/schema.gen.ts",
+      "sha256": "6e3e75b380dd61b6ae954eedb0af9dbf0d700e9e3befd921394dde23de40dd0f"
+    },
+    {
+      "path": "packages/effect-acp/src/_internal/shared.ts",
+      "sha256": "8146392596919ed952c473dd0876808ce77dbf1ee3aa7b74a717b19b21660e78"
+    },
+    {
+      "path": "packages/effect-acp/src/_internal/stdio.ts",
+      "sha256": "f6b1857ccef30eda5cd21be6aa334410e6c23c038f58ffbcf231088d819858f4"
+    },
+    {
+      "path": "packages/effect-acp/src/client.ts",
+      "sha256": "80f92428bfa03786fe4bbbc02a1d9ec869e34bb199f8c5142e461fb0f46ff2cf"
+    },
+    {
+      "path": "packages/effect-acp/src/compat.ts",
+      "sha256": "0564cce04f88b515d6379bd2c916334278a0593f0bb30ae003200b4cf2834c1d"
+    },
+    {
+      "path": "packages/effect-acp/src/errors.ts",
+      "sha256": "4f1e0f5c5a0f1f24e243fcfd659a7f79a7c418d4f23188d74198186e0f7429fb"
+    },
+    {
+      "path": "packages/effect-acp/src/protocol.ts",
+      "sha256": "da3474c1177ffe8d391927c281a7d44147e02578cda94ff5f54bb85b68f4ab79"
+    },
+    {
+      "path": "packages/effect-acp/src/rpc.ts",
+      "sha256": "b3c84b0a37523f0e1dd4bc1be44a8633095afc622addb5cbe1c3af20b03a78fd"
+    },
+    {
+      "path": "packages/effect-acp/src/schema.ts",
+      "sha256": "fe6c190332bd152e9c0c35b22d589fbcf1a9752a213fb125a6dbd9f5000f91c6"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/_generated/meta.gen.ts",
+      "sha256": "b0d5f6fe0a1365ae360ba1dea7d452fbe639d0e688e6fb5066cb80b18a983246"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/_generated/schema.gen.ts",
+      "sha256": "2e9ec3c2acb7eba8dbcf79494a81627deac4215d5f8d06375615312b2509db9a"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/_internal/shared.ts",
+      "sha256": "19f2415cc7ed54ae94481e70ae6fcb374c3d9770d47265ec960153d33a578ec4"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/_internal/stdio.ts",
+      "sha256": "da1d54ede4f4fe65ba7a1c12f7ac70f8b7fe566cdb8402117b1843ea62d6db35"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/client.ts",
+      "sha256": "6b12e01008b6a0082f17de2e77c901b564927e5e077c660d45c153b347266a5d"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/errors.ts",
+      "sha256": "c30a27829c41b6daa212b190e9c9946c01a005edd7f9ab99a432ce4377c359de"
+    },
+    {
+      "path": "packages/effect-codex-app-server/src/protocol.ts",
+      "sha256": "1b215b2a2c3c7db3b399f0b5e55e0e45a4603faa6cca39f315635de6b1341bdf"
+    }
+  ]
+}

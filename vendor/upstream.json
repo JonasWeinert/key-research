@@ -175,5 +175,16 @@
       "node",
       "apps/key-office/apps/key/scripts/smoke-docx-language.cjs"
     ]
+  },
+  "key-agent": {
+    "kind": "source",
+    "path": "vendor/key-agent",
+    "repository": "https://github.com/pingdotgg/t3code",
+    "record": "vendor/key-agent/upstream.json",
+    "patches": "vendor/patches/key-agent",
+    "workflow": "tools/key-agent/update.mjs",
+    "verify": "node tools/key-agent/update.mjs verify",
+    "check": "node tools/key-agent/update.mjs check",
+    "license": "MIT"
   }
 }

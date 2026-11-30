@@ -1,0 +1,1920 @@
+diff --git a/packages/key-agent-runtime/README.md b/packages/key-agent-runtime/README.md
+new file mode 100644
+index 0000000000..bd53fcf873
+--- /dev/null
++++ b/packages/key-agent-runtime/README.md
+@@ -0,0 +1,23 @@
++# @key-agent/runtime
++
++key-agent is an unofficial fork based on the T3 Code source code; it is not
++affiliated with, endorsed by, or maintained by T3 Tools, Inc.
++
++The headless provider runtime Key starts and supervises. It speaks Key's framed
++stdio protocol (four-byte little-endian length, JSON control frame) and runs the
++user's own agent tools:
++
++- Codex through `codex app-server`, using `packages/effect-codex-app-server`.
++- Claude Code through the installed `claude` CLI in stream-json mode. Permission
++  prompts arrive as `can_use_tool` control requests and go to Key's approvals.
++  No Anthropic SDK is bundled.
++- Any Agent Client Protocol agent, using `packages/effect-acp`.
++
++`node build.mjs <outdir>` bundles `src/main.ts` and `src/index.ts`; `effect`
++(MIT) is the only third-party package in the bundle. Dependencies install
++standalone: `pnpm install --frozen-lockfile` in this directory.
++
++Commands: `runtime.capabilities`, `providers.detect`, `session.start`,
++`turn.send`, `turn.interrupt`, `approval.respond`, `session.stop`. Events arrive
++as `agent.event` (see `src/types.ts`). `KEY_AGENT_PATH` replaces the directories
++searched for agent tools.
+diff --git a/packages/key-agent-runtime/build.mjs b/packages/key-agent-runtime/build.mjs
+new file mode 100644
+index 0000000000..9e8f4cafc7
+--- /dev/null
++++ b/packages/key-agent-runtime/build.mjs
+@@ -0,0 +1,37 @@
++// Bundles the runtime and the upstream protocol sources it imports into two
++// self-contained ES modules. `effect` is the only third-party package inside.
++import { createRequire } from "node:module";
++import { dirname, join, resolve } from "node:path";
++import { fileURLToPath } from "node:url";
++
++const here = dirname(fileURLToPath(import.meta.url));
++const outdir = resolve(process.argv[2] ?? join(here, "dist"));
++// Key installs the locked dependencies outside its vendored source tree.
++const modules = process.env.KEY_AGENT_RUNTIME_MODULES ?? join(here, "node_modules");
++const { build } = createRequire(join(modules, "..", "package.json"))("esbuild");
++
++const result = await build({
++  entryPoints: { "key-agent-runtime": join(here, "src/main.ts"), "key-agent-runtime-lib": join(here, "src/index.ts") },
++  outdir,
++  outExtension: { ".js": ".mjs" },
++  bundle: true,
++  platform: "node",
++  format: "esm",
++  target: "node20",
++  splitting: false,
++  sourcemap: false,
++  minify: true,
++  keepNames: true,
++  legalComments: "eof",
++  metafile: true,
++  nodePaths: [modules],
++  banner: { js: "// key-agent runtime. MIT licence; see LICENSE and THIRD_PARTY_NOTICES." },
++  logLevel: "warning",
++});
++
++const packages = new Set();
++for (const input of Object.keys(result.metafile.inputs)) {
++  const match = input.match(/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)\//);
++  if (match) packages.add(match[1]);
++}
++process.stdout.write(`${JSON.stringify({ outdir, packages: [...packages].sort() })}\n`);
+diff --git a/packages/key-agent-runtime/package.json b/packages/key-agent-runtime/package.json
+new file mode 100644
+index 0000000000..bb7288acf2
+--- /dev/null
++++ b/packages/key-agent-runtime/package.json
+@@ -0,0 +1,20 @@
++{
++  "name": "@key-agent/runtime",
++  "version": "0.1.0",
++  "private": true,
++  "type": "module",
++  "license": "MIT",
++  "description": "Headless provider runtime for Key, built on the upstream protocol packages.",
++  "scripts": {
++    "build": "node build.mjs",
++    "typecheck": "tsc --noEmit -p tsconfig.json"
++  },
++  "dependencies": {
++    "effect": "4.1.6"
++  },
++  "devDependencies": {
++    "@types/node": "24.12.4",
++    "esbuild": "0.25.12",
++    "typescript": "5.9.3"
++  }
++}
+diff --git a/packages/key-agent-runtime/pnpm-lock.yaml b/packages/key-agent-runtime/pnpm-lock.yaml
+new file mode 100644
+index 0000000000..90500ee4f0
+--- /dev/null
++++ b/packages/key-agent-runtime/pnpm-lock.yaml
+@@ -0,0 +1,319 @@
++lockfileVersion: '9.0'
++
++settings:
++  autoInstallPeers: true
++  excludeLinksFromLockfile: false
++
++importers:
++
++  .:
++    dependencies:
++      effect:
++        specifier: 4.1.6
++        version: 4.1.6
++    devDependencies:
++      '@types/node':
++        specifier: 24.12.4
++        version: 24.12.4
++      esbuild:
++        specifier: 0.25.12
++        version: 0.25.12
++      typescript:
++        specifier: 5.9.3
++        version: 5.9.3
++
++packages:
++
++  '@esbuild/aix-ppc64@0.25.12':
++    resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
++    engines: {node: '>=18'}
++    cpu: [ppc64]
++    os: [aix]
++
++  '@esbuild/android-arm64@0.25.12':
++    resolution: {integrity: sha512-6AAmLG7zwD1Z159jCKPvAxZd4y/VTO0VkprYy+3N2FtJ8+BQWFXU+OxARIwA46c5tdD9SsKGZ/1ocqBS/gAKHg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [android]
++
++  '@esbuild/android-arm@0.25.12':
++    resolution: {integrity: sha512-VJ+sKvNA/GE7Ccacc9Cha7bpS8nyzVv0jdVgwNDaR4gDMC/2TTRc33Ip8qrNYUcpkOHUT5OZ0bUcNNVZQ9RLlg==}
++    engines: {node: '>=18'}
++    cpu: [arm]
++    os: [android]
++
++  '@esbuild/android-x64@0.25.12':
++    resolution: {integrity: sha512-5jbb+2hhDHx5phYR2By8GTWEzn6I9UqR11Kwf22iKbNpYrsmRB18aX/9ivc5cabcUiAT/wM+YIZ6SG9QO6a8kg==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [android]
++
++  '@esbuild/darwin-arm64@0.25.12':
++    resolution: {integrity: sha512-N3zl+lxHCifgIlcMUP5016ESkeQjLj/959RxxNYIthIg+CQHInujFuXeWbWMgnTo4cp5XVHqFPmpyu9J65C1Yg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [darwin]
++
++  '@esbuild/darwin-x64@0.25.12':
++    resolution: {integrity: sha512-HQ9ka4Kx21qHXwtlTUVbKJOAnmG1ipXhdWTmNXiPzPfWKpXqASVcWdnf2bnL73wgjNrFXAa3yYvBSd9pzfEIpA==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [darwin]
++
++  '@esbuild/freebsd-arm64@0.25.12':
++    resolution: {integrity: sha512-gA0Bx759+7Jve03K1S0vkOu5Lg/85dou3EseOGUes8flVOGxbhDDh/iZaoek11Y8mtyKPGF3vP8XhnkDEAmzeg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [freebsd]
++
++  '@esbuild/freebsd-x64@0.25.12':
++    resolution: {integrity: sha512-TGbO26Yw2xsHzxtbVFGEXBFH0FRAP7gtcPE7P5yP7wGy7cXK2oO7RyOhL5NLiqTlBh47XhmIUXuGciXEqYFfBQ==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [freebsd]
++
++  '@esbuild/linux-arm64@0.25.12':
++    resolution: {integrity: sha512-8bwX7a8FghIgrupcxb4aUmYDLp8pX06rGh5HqDT7bB+8Rdells6mHvrFHHW2JAOPZUbnjUpKTLg6ECyzvas2AQ==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [linux]
++
++  '@esbuild/linux-arm@0.25.12':
++    resolution: {integrity: sha512-lPDGyC1JPDou8kGcywY0YILzWlhhnRjdof3UlcoqYmS9El818LLfJJc3PXXgZHrHCAKs/Z2SeZtDJr5MrkxtOw==}
++    engines: {node: '>=18'}
++    cpu: [arm]
++    os: [linux]
++
++  '@esbuild/linux-ia32@0.25.12':
++    resolution: {integrity: sha512-0y9KrdVnbMM2/vG8KfU0byhUN+EFCny9+8g202gYqSSVMonbsCfLjUO+rCci7pM0WBEtz+oK/PIwHkzxkyharA==}
++    engines: {node: '>=18'}
++    cpu: [ia32]
++    os: [linux]
++
++  '@esbuild/linux-loong64@0.25.12':
++    resolution: {integrity: sha512-h///Lr5a9rib/v1GGqXVGzjL4TMvVTv+s1DPoxQdz7l/AYv6LDSxdIwzxkrPW438oUXiDtwM10o9PmwS/6Z0Ng==}
++    engines: {node: '>=18'}
++    cpu: [loong64]
++    os: [linux]
++
++  '@esbuild/linux-mips64el@0.25.12':
++    resolution: {integrity: sha512-iyRrM1Pzy9GFMDLsXn1iHUm18nhKnNMWscjmp4+hpafcZjrr2WbT//d20xaGljXDBYHqRcl8HnxbX6uaA/eGVw==}
++    engines: {node: '>=18'}
++    cpu: [mips64el]
++    os: [linux]
++
++  '@esbuild/linux-ppc64@0.25.12':
++    resolution: {integrity: sha512-9meM/lRXxMi5PSUqEXRCtVjEZBGwB7P/D4yT8UG/mwIdze2aV4Vo6U5gD3+RsoHXKkHCfSxZKzmDssVlRj1QQA==}
++    engines: {node: '>=18'}
++    cpu: [ppc64]
++    os: [linux]
++
++  '@esbuild/linux-riscv64@0.25.12':
++    resolution: {integrity: sha512-Zr7KR4hgKUpWAwb1f3o5ygT04MzqVrGEGXGLnj15YQDJErYu/BGg+wmFlIDOdJp0PmB0lLvxFIOXZgFRrdjR0w==}
++    engines: {node: '>=18'}
++    cpu: [riscv64]
++    os: [linux]
++
++  '@esbuild/linux-s390x@0.25.12':
++    resolution: {integrity: sha512-MsKncOcgTNvdtiISc/jZs/Zf8d0cl/t3gYWX8J9ubBnVOwlk65UIEEvgBORTiljloIWnBzLs4qhzPkJcitIzIg==}
++    engines: {node: '>=18'}
++    cpu: [s390x]
++    os: [linux]
++
++  '@esbuild/linux-x64@0.25.12':
++    resolution: {integrity: sha512-uqZMTLr/zR/ed4jIGnwSLkaHmPjOjJvnm6TVVitAa08SLS9Z0VM8wIRx7gWbJB5/J54YuIMInDquWyYvQLZkgw==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [linux]
++
++  '@esbuild/netbsd-arm64@0.25.12':
++    resolution: {integrity: sha512-xXwcTq4GhRM7J9A8Gv5boanHhRa/Q9KLVmcyXHCTaM4wKfIpWkdXiMog/KsnxzJ0A1+nD+zoecuzqPmCRyBGjg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [netbsd]
++
++  '@esbuild/netbsd-x64@0.25.12':
++    resolution: {integrity: sha512-Ld5pTlzPy3YwGec4OuHh1aCVCRvOXdH8DgRjfDy/oumVovmuSzWfnSJg+VtakB9Cm0gxNO9BzWkj6mtO1FMXkQ==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [netbsd]
++
++  '@esbuild/openbsd-arm64@0.25.12':
++    resolution: {integrity: sha512-fF96T6KsBo/pkQI950FARU9apGNTSlZGsv1jZBAlcLL1MLjLNIWPBkj5NlSz8aAzYKg+eNqknrUJ24QBybeR5A==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [openbsd]
++
++  '@esbuild/openbsd-x64@0.25.12':
++    resolution: {integrity: sha512-MZyXUkZHjQxUvzK7rN8DJ3SRmrVrke8ZyRusHlP+kuwqTcfWLyqMOE3sScPPyeIXN/mDJIfGXvcMqCgYKekoQw==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [openbsd]
++
++  '@esbuild/openharmony-arm64@0.25.12':
++    resolution: {integrity: sha512-rm0YWsqUSRrjncSXGA7Zv78Nbnw4XL6/dzr20cyrQf7ZmRcsovpcRBdhD43Nuk3y7XIoW2OxMVvwuRvk9XdASg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [openharmony]
++
++  '@esbuild/sunos-x64@0.25.12':
++    resolution: {integrity: sha512-3wGSCDyuTHQUzt0nV7bocDy72r2lI33QL3gkDNGkod22EsYl04sMf0qLb8luNKTOmgF/eDEDP5BFNwoBKH441w==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [sunos]
++
++  '@esbuild/win32-arm64@0.25.12':
++    resolution: {integrity: sha512-rMmLrur64A7+DKlnSuwqUdRKyd3UE7oPJZmnljqEptesKM8wx9J8gx5u0+9Pq0fQQW8vqeKebwNXdfOyP+8Bsg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [win32]
++
++  '@esbuild/win32-ia32@0.25.12':
++    resolution: {integrity: sha512-HkqnmmBoCbCwxUKKNPBixiWDGCpQGVsrQfJoVGYLPT41XWF8lHuE5N6WhVia2n4o5QK5M4tYr21827fNhi4byQ==}
++    engines: {node: '>=18'}
++    cpu: [ia32]
++    os: [win32]
++
++  '@esbuild/win32-x64@0.25.12':
++    resolution: {integrity: sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [win32]
++
++  '@types/node@24.12.4':
++    resolution: {integrity: sha512-GUUEShf+PBCGW2KaXwcIt3Yk+e3pkKwWKb9GSyM9WQVE+ep2jzmHdGsHzu4wgcZy5fN9FBdVzjpBQsYlpfpgLA==}
++
++  effect@4.1.6:
++    resolution: {integrity: sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A==}
++
++  esbuild@0.25.12:
++    resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
++    engines: {node: '>=18'}
++    hasBin: true
++
++  typescript@5.9.3:
++    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
++    engines: {node: '>=14.17'}
++    hasBin: true
++
++  undici-types@7.16.0:
++    resolution: {integrity: sha512-Zz+aZWSj8LE6zoxD+xrjh4VfkIG8Ya6LvYkZqtUQGJPZjYl53ypCaUwWqo7eI0x66KBGeRo+mlBEkMSeSZ38Nw==}
++
++snapshots:
++
++  '@esbuild/aix-ppc64@0.25.12':
++    optional: true
++
++  '@esbuild/android-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/android-arm@0.25.12':
++    optional: true
++
++  '@esbuild/android-x64@0.25.12':
++    optional: true
++
++  '@esbuild/darwin-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/darwin-x64@0.25.12':
++    optional: true
++
++  '@esbuild/freebsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/freebsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-arm@0.25.12':
++    optional: true
++
++  '@esbuild/linux-ia32@0.25.12':
++    optional: true
++
++  '@esbuild/linux-loong64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-mips64el@0.25.12':
++    optional: true
++
++  '@esbuild/linux-ppc64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-riscv64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-s390x@0.25.12':
++    optional: true
++
++  '@esbuild/linux-x64@0.25.12':
++    optional: true
++
++  '@esbuild/netbsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/netbsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/openbsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/openbsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/openharmony-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/sunos-x64@0.25.12':
++    optional: true
++
++  '@esbuild/win32-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/win32-ia32@0.25.12':
++    optional: true
++
++  '@esbuild/win32-x64@0.25.12':
++    optional: true
++
++  '@types/node@24.12.4':
++    dependencies:
++      undici-types: 7.16.0
++
++  effect@4.1.6: {}
++
++  esbuild@0.25.12:
++    optionalDependencies:
++      '@esbuild/aix-ppc64': 0.25.12
++      '@esbuild/android-arm': 0.25.12
++      '@esbuild/android-arm64': 0.25.12
++      '@esbuild/android-x64': 0.25.12
++      '@esbuild/darwin-arm64': 0.25.12
++      '@esbuild/darwin-x64': 0.25.12
++      '@esbuild/freebsd-arm64': 0.25.12
++      '@esbuild/freebsd-x64': 0.25.12
++      '@esbuild/linux-arm': 0.25.12
++      '@esbuild/linux-arm64': 0.25.12
++      '@esbuild/linux-ia32': 0.25.12
++      '@esbuild/linux-loong64': 0.25.12
++      '@esbuild/linux-mips64el': 0.25.12
++      '@esbuild/linux-ppc64': 0.25.12
++      '@esbuild/linux-riscv64': 0.25.12
++      '@esbuild/linux-s390x': 0.25.12
++      '@esbuild/linux-x64': 0.25.12
++      '@esbuild/netbsd-arm64': 0.25.12
++      '@esbuild/netbsd-x64': 0.25.12
++      '@esbuild/openbsd-arm64': 0.25.12
++      '@esbuild/openbsd-x64': 0.25.12
++      '@esbuild/openharmony-arm64': 0.25.12
++      '@esbuild/sunos-x64': 0.25.12
++      '@esbuild/win32-arm64': 0.25.12
++      '@esbuild/win32-ia32': 0.25.12
++      '@esbuild/win32-x64': 0.25.12
++
++  typescript@5.9.3: {}
++
++  undici-types@7.16.0: {}
+diff --git a/packages/key-agent-runtime/pnpm-workspace.yaml b/packages/key-agent-runtime/pnpm-workspace.yaml
+new file mode 100644
+index 0000000000..783d80f647
+--- /dev/null
++++ b/packages/key-agent-runtime/pnpm-workspace.yaml
+@@ -0,0 +1,3 @@
++packages: []
++allowBuilds:
++  esbuild: false
+diff --git a/packages/key-agent-runtime/src/discovery.ts b/packages/key-agent-runtime/src/discovery.ts
+new file mode 100644
+index 0000000000..1e46055ddf
+--- /dev/null
++++ b/packages/key-agent-runtime/src/discovery.ts
+@@ -0,0 +1,83 @@
++// Finds the user's own agent tools. Key bundles none of them: each provider runs
++// as the program the user installed and signed in to.
++import { execFile } from "node:child_process";
++import { accessSync, constants, readdirSync } from "node:fs";
++import { homedir } from "node:os";
++import { delimiter, dirname, join } from "node:path";
++
++/** Apps opened from the Finder get a minimal PATH; these are where installers put agent CLIs. */
++export function searchPath(env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
++  // Key passes the user's own choice here; it replaces the guesses below.
++  if (env.KEY_AGENT_PATH) return env.KEY_AGENT_PATH.split(delimiter).filter(Boolean);
++  const dirs = (env.PATH ?? "").split(delimiter).filter(Boolean);
++  const extra = [
++    join(home, ".local/bin"),
++    join(home, ".claude/local"),
++    join(home, ".npm-global/bin"),
++    join(home, ".bun/bin"),
++    join(home, ".volta/bin"),
++    join(home, ".cargo/bin"),
++    "/opt/homebrew/bin",
++    "/usr/local/bin",
++  ];
++  try {
++    const nvm = join(home, ".nvm/versions/node");
++    const versions = readdirSync(nvm).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
++    extra.push(...versions.map((version) => join(nvm, version, "bin")));
++  } catch {}
++  return [...new Set([...dirs, ...extra])];
++}
++
++export function findExecutable(name: string, env: NodeJS.ProcessEnv = process.env, home = homedir()): string | null {
++  for (const dir of searchPath(env, home)) {
++    const candidate = join(dir, name);
++    try {
++      accessSync(candidate, constants.X_OK);
++      return candidate;
++    } catch {}
++  }
++  return null;
++}
++
++/** The environment a provider runs in: the tool's own directory first, so `#!/usr/bin/env node` finds its node. */
++export function childEnv(executable: string, env: NodeJS.ProcessEnv = process.env, home = homedir()): NodeJS.ProcessEnv {
++  const inherited = (env.PATH ?? "").split(delimiter).filter(Boolean);
++  const path = [...new Set([dirname(executable), ...searchPath(env, home), ...inherited])].join(delimiter);
++  const next: NodeJS.ProcessEnv = { ...env, PATH: path };
++  delete next.ELECTRON_RUN_AS_NODE;
++  return next;
++}
++
++export function readVersion(executable: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
++  return new Promise((resolve) => {
++    execFile(
++      executable,
++      ["--version"],
++      { env: childEnv(executable, env), timeout: 10_000, maxBuffer: 64 * 1024 },
++      (error, stdout) => {
++        if (error) return resolve(null);
++        const line = stdout.trim().split(/\r?\n/)[0] ?? "";
++        const match = line.match(/\d+\.\d+\.\d+(?:[-+][\w.]+)?/);
++        resolve(match ? match[0] : line || null);
++      },
++    );
++  });
++}
++
++export const INSTALL = {
++  codex: {
++    summary: "Install the Codex CLI, then run `codex login` once in Terminal.",
++    command: "npm install -g @openai/codex",
++    url: "https://developers.openai.com/codex/cli",
++  },
++  claude: {
++    summary: "Install Claude Code, then run `claude` once in Terminal to sign in.",
++    command: "curl -fsSL https://claude.ai/install.sh | bash",
++    url: "https://docs.anthropic.com/en/docs/claude-code/setup",
++  },
++  acp: {
++    summary: "Add the command of any agent that speaks the Agent Client Protocol.",
++    command: null,
++    url: "https://agentclientprotocol.com/overview/agents",
++  },
++} as const;
+diff --git a/packages/key-agent-runtime/src/effect.ts b/packages/key-agent-runtime/src/effect.ts
+new file mode 100644
+index 0000000000..5aeef46eb6
+--- /dev/null
++++ b/packages/key-agent-runtime/src/effect.ts
+@@ -0,0 +1,22 @@
++import * as Effect from "effect/Effect";
++import * as Exit from "effect/Exit";
++import * as Scope from "effect/Scope";
++
++/** A scope the drivers own for one provider connection; closing it ends every fiber in it. */
++export function makeScope() {
++  const scope = Scope.makeUnsafe();
++  return {
++    run<A, E>(effect: Effect.Effect<A, E, Scope.Scope>): Promise<A> {
++      return Effect.runPromise(Scope.provide(scope)(effect) as Effect.Effect<A, E, never>);
++    },
++    close(): Promise<void> {
++      return Effect.runPromise(Scope.close(scope, Exit.succeed(undefined)));
++    },
++  };
++}
++
++export function errorText(error: unknown): string {
++  if (error instanceof Error) return error.message;
++  if (error && typeof error === "object" && "message" in error) return String((error as { message: unknown }).message);
++  return String(error);
++}
+diff --git a/packages/key-agent-runtime/src/frames.ts b/packages/key-agent-runtime/src/frames.ts
+new file mode 100644
+index 0000000000..bd78de7c01
+--- /dev/null
++++ b/packages/key-agent-runtime/src/frames.ts
+@@ -0,0 +1,104 @@
++// Key's host framing: a four-byte little-endian length, then a JSON control frame.
++// Requests are {id, command, args, binaryLength: 0}; replies {id, ok, result|error,
++// binaryLength: 0}; events are id 0 with an `event` name. No binary payloads.
++import type { Readable, Writable } from "node:stream";
++
++export const MAX_FRAME = 1024 * 1024;
++
++export interface HostRequest {
++  readonly id: number;
++  readonly command: string;
++  readonly args: Record<string, unknown>;
++}
++
++export type RequestHandler = (command: string, args: Record<string, unknown>) => Promise<unknown>;
++
++export function encodeFrame(value: unknown): Buffer {
++  const body = Buffer.from(JSON.stringify(value));
++  if (body.length === 0 || body.length > MAX_FRAME) throw new Error("Control frame exceeds 1 MiB");
++  const prefix = Buffer.alloc(4);
++  prefix.writeUInt32LE(body.length);
++  return Buffer.concat([prefix, body]);
++}
++
++/** Splits a byte stream into control frames. Throws on a malformed or oversized frame. */
++export class FrameDecoder {
++  private buffer: Buffer<ArrayBufferLike> = Buffer.alloc(0);
++  push(chunk: Buffer): unknown[] {
++    this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk;
++    const frames: unknown[] = [];
++    while (this.buffer.length >= 4) {
++      const size = this.buffer.readUInt32LE(0);
++      if (size === 0 || size > MAX_FRAME) throw new Error("Invalid control frame length");
++      if (this.buffer.length < 4 + size) break;
++      frames.push(JSON.parse(this.buffer.subarray(4, 4 + size).toString("utf8")));
++      this.buffer = this.buffer.subarray(4 + size);
++    }
++    return frames;
++  }
++}
++
++function parseRequest(value: unknown): HostRequest {
++  if (typeof value !== "object" || value === null) throw new Error("Request must be an object");
++  const frame = value as Record<string, unknown>;
++  for (const key of Object.keys(frame)) {
++    if (!["id", "command", "args", "headers", "binaryLength"].includes(key)) {
++      throw new Error(`Unknown request field: ${key}`);
++    }
++  }
++  if (!Number.isSafeInteger(frame.id) || (frame.id as number) <= 0) throw new Error("Invalid request id");
++  if (typeof frame.command !== "string" || !frame.command) throw new Error("Invalid command");
++  if (frame.binaryLength !== undefined && frame.binaryLength !== 0) {
++    throw new Error("Binary payloads are not supported");
++  }
++  const args = frame.args ?? {};
++  if (typeof args !== "object" || args === null || Array.isArray(args)) throw new Error("Invalid args");
++  return { id: frame.id as number, command: frame.command, args: args as Record<string, unknown> };
++}
++
++/** Serves framed requests on a pair of streams until input ends. */
++export function serveFrames(input: Readable, output: Writable, handler: RequestHandler) {
++  const decoder = new FrameDecoder();
++  const write = (value: unknown) => {
++    if (!output.writableEnded) output.write(encodeFrame(value));
++  };
++  const emit = (event: string, result: unknown) => write({ id: 0, event, result, binaryLength: 0 });
++  let closed!: () => void;
++  const done = new Promise<void>((resolve) => (closed = resolve));
++  input.on("data", (chunk: Buffer) => {
++    let frames: unknown[];
++    try {
++      frames = decoder.push(chunk);
++    } catch (error) {
++      process.stderr.write(`key-agent: ${(error as Error).message}\n`);
++      input.destroy();
++      closed();
++      return;
++    }
++    for (const frame of frames) {
++      let request: HostRequest;
++      try {
++        request = parseRequest(frame);
++      } catch (error) {
++        const id = (frame as { id?: unknown })?.id;
++        if (Number.isSafeInteger(id) && (id as number) > 0) {
++          write({ id, ok: false, error: (error as Error).message, binaryLength: 0 });
++        }
++        continue;
++      }
++      handler(request.command, request.args).then(
++        (result) => write({ id: request.id, ok: true, result: result ?? null, binaryLength: 0 }),
++        (error: unknown) =>
++          write({
++            id: request.id,
++            ok: false,
++            error: error instanceof Error ? error.message : String(error),
++            binaryLength: 0,
++          }),
++      );
++    }
++  });
++  input.on("end", () => closed());
++  input.on("close", () => closed());
++  return { emit, done };
++}
+diff --git a/packages/key-agent-runtime/src/index.ts b/packages/key-agent-runtime/src/index.ts
+new file mode 100644
+index 0000000000..a8287a9dd8
+--- /dev/null
++++ b/packages/key-agent-runtime/src/index.ts
+@@ -0,0 +1,8 @@
++export { encodeFrame, FrameDecoder, serveFrames } from "./frames.ts";
++export { AgentRuntime, PROTOCOL_VERSION } from "./runtime.ts";
++export { codexDriver, codexPolicy } from "./providers/codex.ts";
++export { claudeArgs, claudeDriver, toolPatch } from "./providers/claude.ts";
++export { acpDriver } from "./providers/acp.ts";
++export { findExecutable, searchPath } from "./discovery.ts";
++export { RUNTIME_VERSION } from "./version.ts";
++export type * from "./types.ts";
+diff --git a/packages/key-agent-runtime/src/main.ts b/packages/key-agent-runtime/src/main.ts
+new file mode 100644
+index 0000000000..d52e09a33f
+--- /dev/null
++++ b/packages/key-agent-runtime/src/main.ts
+@@ -0,0 +1,24 @@
++// Headless entry Key starts and supervises: framed commands on stdin, replies and
++// `agent.event` events on stdout. No sockets, no UI.
++import { serveFrames } from "./frames.ts";
++import { acpDriver } from "./providers/acp.ts";
++import { claudeDriver } from "./providers/claude.ts";
++import { codexDriver } from "./providers/codex.ts";
++import { AgentRuntime } from "./runtime.ts";
++
++const stdout = process.stdout;
++// Anything else that writes to stdout would corrupt the frames.
++console.log = console.info = console.debug = (...parts: unknown[]) => process.stderr.write(`${parts.join(" ")}\n`);
++
++let emit: (event: string, result: unknown) => void = () => {};
++const runtime = new AgentRuntime([codexDriver(), claudeDriver(), acpDriver()], (event) => emit("agent.event", event));
++const server = serveFrames(process.stdin, stdout, (command, args) => runtime.handle(command, args));
++emit = server.emit;
++
++const exit = async () => {
++  await runtime.shutdown();
++  process.exit(0);
++};
++process.on("SIGTERM", exit);
++process.on("SIGINT", exit);
++void server.done.then(exit);
+diff --git a/packages/key-agent-runtime/src/process.ts b/packages/key-agent-runtime/src/process.ts
+new file mode 100644
+index 0000000000..b1797d7e74
+--- /dev/null
++++ b/packages/key-agent-runtime/src/process.ts
+@@ -0,0 +1,114 @@
++import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
++
++import * as Effect from "effect/Effect";
++import * as Sink from "effect/Sink";
++import * as Stdio from "effect/Stdio";
++import * as Stream from "effect/Stream";
++
++import { signalProcessGroup } from "../../provider-core/src/server/processGroup.ts";
++import { childEnv } from "./discovery.ts";
++
++const STDERR_TAIL = 8192;
++
++export interface AgentProcess {
++  readonly child: ChildProcessWithoutNullStreams;
++  /** Resolves with the exit description once the process has ended. */
++  readonly exited: Promise<string | null>;
++  stderrTail(): string;
++  stop(): Promise<void>;
++}
++
++/** Starts an agent CLI in its own process group, so stopping it also stops what it ran. */
++export function startProcess(executable: string, args: readonly string[], cwd: string): AgentProcess {
++  const child = spawn(executable, [...args], {
++    cwd,
++    env: childEnv(executable),
++    stdio: ["pipe", "pipe", "pipe"],
++    detached: process.platform !== "win32",
++  });
++  let tail = "";
++  child.stderr.setEncoding("utf8");
++  child.stderr.on("data", (chunk: string) => {
++    tail = (tail + chunk).slice(-STDERR_TAIL);
++  });
++  child.stdin.on("error", () => {});
++  const exited = new Promise<string | null>((resolve) => {
++    child.once("error", (error) => resolve(error.message));
++    child.once("exit", (code, signal) =>
++      resolve(code === 0 ? null : signal ? `stopped by ${signal}` : `exited with status ${code}`),
++    );
++  });
++  const signal = (name: NodeJS.Signals) => {
++    try {
++      if (child.pid && process.platform !== "win32") signalProcessGroup(child.pid, name);
++      else child.kill(name);
++    } catch {}
++  };
++  return {
++    child,
++    exited,
++    stderrTail: () => tail,
++    stop: async () => {
++      if (child.exitCode !== null || child.signalCode !== null) return;
++      child.stdin.end();
++      signal("SIGTERM");
++      const timer = setTimeout(() => signal("SIGKILL"), 3000);
++      await exited;
++      clearTimeout(timer);
++    },
++  };
++}
++
++const encoder = new TextEncoder();
++
++/** The child's pipes as an Effect `Stdio`, the shape the upstream protocol clients take. */
++export function processStdio(agent: AgentProcess): Stdio.Stdio {
++  const stdout = agent.child.stdout as AsyncIterable<Uint8Array>;
++  return Stdio.make({
++    args: Effect.succeed([]),
++    stdin: Stream.fromAsyncIterable(stdout, (cause) => cause as never),
++    stdout: () =>
++      Sink.forEach((chunk: string | Uint8Array) =>
++        Effect.sync(() => {
++          if (!agent.child.stdin.writableEnded) {
++            agent.child.stdin.write(typeof chunk === "string" ? encoder.encode(chunk) : chunk);
++          }
++        }),
++      ),
++    stderr: () => Sink.drain,
++  });
++}
++
++/** Splits newline-delimited JSON from a stream; lines that are not JSON go to `onNoise`. */
++export function readJsonLines(
++  stream: NodeJS.ReadableStream,
++  onFrame: (frame: Record<string, unknown>) => void,
++  onNoise: (line: string) => void = () => {},
++) {
++  let rest = "";
++  stream.setEncoding("utf8");
++  stream.on("data", (chunk: string) => {
++    rest += chunk;
++    let index: number;
++    while ((index = rest.indexOf("\n")) >= 0) {
++      const line = rest.slice(0, index).trim();
++      rest = rest.slice(index + 1);
++      if (!line) continue;
++      let frame: unknown;
++      try {
++        frame = JSON.parse(line);
++      } catch {
++        onNoise(line);
++        continue;
++      }
++      if (frame && typeof frame === "object" && !Array.isArray(frame)) onFrame(frame as Record<string, unknown>);
++      else onNoise(line);
++    }
++  });
++}
++
++export function failureMessage(agent: AgentProcess, fallback: string | null): string | null {
++  const lines = agent.stderrTail().trim().split(/\r?\n/).filter(Boolean);
++  const last = lines.findLast((line) => /error|fatal|not logged in|login|auth/i.test(line)) ?? lines.at(-1);
++  return last ? last.slice(0, 500) : fallback;
++}
+diff --git a/packages/key-agent-runtime/src/providers/acp.ts b/packages/key-agent-runtime/src/providers/acp.ts
+new file mode 100644
+index 0000000000..e984d98834
+--- /dev/null
++++ b/packages/key-agent-runtime/src/providers/acp.ts
+@@ -0,0 +1,222 @@
++// Any Agent Client Protocol agent the user configures, spoken with the upstream
++// effect-acp client (it negotiates ACP v1 or v2).
++import * as Effect from "effect/Effect";
++
++import * as AcpClient from "../../../effect-acp/src/client.ts";
++import { findExecutable, INSTALL } from "../discovery.ts";
++import { errorText, makeScope } from "../effect.ts";
++import { failureMessage, processStdio, startProcess } from "../process.ts";
++import type {
++  ApprovalDecision,
++  ApprovalKind,
++  EmitEvent,
++  ProviderDriver,
++  ProviderSession,
++  ProviderStatus,
++  SessionStart,
++} from "../types.ts";
++import { RUNTIME_VERSION } from "../version.ts";
++
++type Payload = Record<string, any>;
++
++const kindOf = (kind: unknown): ApprovalKind =>
++  kind === "execute" ? "command" : kind === "edit" || kind === "delete" || kind === "move" ? "fileChange" : "tool";
++
++function contentText(content: unknown): string | null {
++  if (!Array.isArray(content)) return null;
++  const text = content
++    .map((part: Payload) => (part?.type === "content" && part.content?.type === "text" ? part.content.text : ""))
++    .join("");
++  return text || null;
++}
++
++function diffPatch(path: string, oldText: string | null | undefined, newText: string): string {
++  const before = oldText ? oldText.replace(/\n$/, "").split("\n") : [];
++  const after = newText.replace(/\n$/, "").split("\n");
++  return `--- ${oldText == null ? "/dev/null" : `a/${path}`}\n+++ b/${path}\n@@ -1,${before.length} +1,${after.length} @@\n${[
++    ...before.map((line) => `-${line}`),
++    ...after.map((line) => `+${line}`),
++  ].join("\n")}\n`;
++}
++
++export function acpMcpServers(start: SessionStart) {
++  return (start.mcp ?? []).map((endpoint) => ({
++    type: "http",
++    name: endpoint.name,
++    url: endpoint.url,
++    headers: Object.entries(endpoint.headers ?? {}).map(([name, value]) => ({ name, value })),
++  }));
++}
++
++export function acpDriver(): ProviderDriver {
++  return {
++    id: "acp",
++    label: "ACP agent",
++    async detect(): Promise<ProviderStatus> {
++      return { id: "acp", label: "ACP agent", available: true, path: null, version: null, install: INSTALL.acp, problem: null };
++    },
++    async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
++      const [command, ...args] = start.command ?? [];
++      if (!command) throw new Error("Choose the command that starts the ACP agent");
++      const executable = command.includes("/") ? command : findExecutable(command);
++      if (!executable) throw new Error(`${command} is not installed`);
++      const agent = startProcess(executable, args, start.cwd);
++      const scope = makeScope();
++      const { sessionId } = start;
++      const approvals = new Map<string, (decision: ApprovalDecision) => void>();
++      let nativeId = "";
++      let turn: { id: string; cancelled: boolean } | null = null;
++      let turns = 0;
++      let ended = false;
++      const fail = (error: unknown): never => {
++        throw new Error(failureMessage(agent, null) ?? errorText(error));
++      };
++
++      const acp = await scope.run(AcpClient.make(processStdio(agent) as never)).catch(fail);
++      const run = <A>(effect: Effect.Effect<A, unknown, any>) => scope.run(effect as Effect.Effect<A, unknown>);
++
++      const messages = new Map<string, string>();
++      await run(
++        acp.handleSessionUpdate((notification: Payload) =>
++          Effect.sync(() => {
++            if (notification.sessionId !== nativeId || !turn) return;
++            const update = notification.update ?? {};
++            const turnId = turn.id;
++            switch (update.sessionUpdate) {
++              case "agent_message_chunk":
++              case "agent_thought_chunk": {
++                const text = update.content?.type === "text" ? update.content.text : "";
++                if (!text) return;
++                const itemId = update.messageId ?? `${turnId}:${update.sessionUpdate === "agent_message_chunk" ? "message" : "thought"}`;
++                if (update.sessionUpdate === "agent_thought_chunk") {
++                  emit({ type: "reasoning.delta", sessionId, turnId, itemId, text });
++                  return;
++                }
++                messages.set(itemId, (messages.get(itemId) ?? "") + text);
++                emit({ type: "message.delta", sessionId, turnId, itemId, text });
++                return;
++              }
++              case "tool_call": {
++                emit({ type: "tool.started", sessionId, turnId, itemId: update.toolCallId, kind: kindOf(update.kind), title: update.title ?? "Tool", detail: contentText(update.content) });
++                for (const part of update.content ?? []) {
++                  if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
++                }
++                return;
++              }
++              case "tool_call_update": {
++                for (const part of update.content ?? []) {
++                  if (part?.type === "diff") emit({ type: "diff", sessionId, itemId: update.toolCallId, path: part.path, patch: diffPatch(part.path, part.oldText, part.newText) });
++                }
++                if (update.status === "completed" || update.status === "failed") {
++                  const raw = update.rawOutput;
++                  const output = contentText(update.content) ?? (typeof raw === "string" ? raw : raw?.stdout ?? null);
++                  emit({ type: "tool.completed", sessionId, itemId: update.toolCallId, status: update.status, output });
++                }
++                return;
++              }
++            }
++          }),
++        ),
++      );
++      await run(
++        acp.handleRequestPermission((request: Payload) =>
++          Effect.callback<Payload>((resume) => {
++            const tool = request.toolCall ?? {};
++            const requestId = `permission:${tool.toolCallId ?? approvals.size}`;
++            const options: Payload[] = request.options ?? [];
++            const pick = (kinds: string[]) => kinds.map((kind) => options.find((o) => o.kind === kind)).find(Boolean);
++            approvals.set(requestId, (decision) => {
++              approvals.delete(requestId);
++              emit({ type: "approval.resolved", sessionId, requestId, decision });
++              const option = decision === "allow" ? pick(["allow_once", "allow_always"]) : pick(["reject_once", "reject_always"]);
++              resume(Effect.succeed({ outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } }));
++            });
++            emit({ type: "approval.requested", sessionId, requestId, kind: kindOf(tool.kind), title: tool.title ?? "Allow this action?", detail: contentText(tool.content), cwd: start.cwd });
++          }) as never,
++        ),
++      );
++
++      void agent.exited.then((exit) => {
++        if (ended) return;
++        ended = true;
++        for (const resolve of approvals.values()) resolve("deny");
++        const error = failureMessage(agent, exit);
++        if (turn) emit({ type: "turn.completed", sessionId, turnId: turn.id, status: "failed", error });
++        turn = null;
++        emit({ type: "session.exited", sessionId, error });
++        void scope.close();
++      });
++
++      try {
++        const init = await run<Payload>(
++          acp.agent.initialize({
++            protocolVersion: 2,
++            clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
++            clientInfo: { name: "key-agent", title: "Key", version: RUNTIME_VERSION },
++          } as never),
++        );
++        const mcpServers = acpMcpServers(start);
++        if (start.resume && init.agentCapabilities?.loadSession) {
++          await run(acp.agent.loadSession({ sessionId: start.resume, cwd: start.cwd, mcpServers } as never));
++          nativeId = start.resume;
++        } else {
++          const created = await run<Payload>(acp.agent.createSession({ cwd: start.cwd, mcpServers } as never));
++          nativeId = created.sessionId;
++        }
++        emit({ type: "session.ready", sessionId, provider: "acp", nativeId, model: start.model ?? null });
++      } catch (error) {
++        ended = true;
++        await agent.stop();
++        await scope.close();
++        fail(error);
++      }
++
++      return {
++        get nativeId() {
++          return nativeId;
++        },
++        async send(text) {
++          if (turn) throw new Error("A turn is already running");
++          turns += 1;
++          const current = { id: `${nativeId}:${turns}`, cancelled: false };
++          turn = current;
++          messages.clear();
++          emit({ type: "turn.started", sessionId, turnId: current.id });
++          run<Payload>(acp.agent.prompt({ sessionId: nativeId, prompt: [{ type: "text", text }] } as never)).then(
++            (response) => {
++              if (turn !== current) return;
++              turn = null;
++              for (const [itemId, message] of messages) emit({ type: "message.completed", sessionId, turnId: current.id, itemId, text: message });
++              const cancelled = current.cancelled || response.stopReason === "cancelled";
++              const refused = response.stopReason === "refusal";
++              emit({ type: "turn.completed", sessionId, turnId: current.id, status: cancelled ? "interrupted" : refused ? "failed" : "completed", error: refused ? "The agent declined to continue." : null });
++            },
++            (error) => {
++              if (turn !== current) return;
++              turn = null;
++              emit({ type: "turn.completed", sessionId, turnId: current.id, status: current.cancelled ? "interrupted" : "failed", error: current.cancelled ? null : failureMessage(agent, errorText(error)) });
++            },
++          );
++          return { turnId: current.id };
++        },
++        async interrupt() {
++          if (!turn) return;
++          turn.cancelled = true;
++          for (const resolve of [...approvals.values()]) resolve("deny");
++          await run(acp.agent.cancel({ sessionId: nativeId } as never)).catch(fail);
++        },
++        async respond(requestId, decision) {
++          const resolve = approvals.get(requestId);
++          if (!resolve) throw new Error("That approval is no longer pending");
++          resolve(decision);
++        },
++        async stop() {
++          ended = true;
++          for (const resolve of [...approvals.values()]) resolve("deny");
++          await agent.stop();
++          await scope.close();
++        },
++      };
++    },
++  };
++}
+diff --git a/packages/key-agent-runtime/src/providers/claude.ts b/packages/key-agent-runtime/src/providers/claude.ts
+new file mode 100644
+index 0000000000..fa5822a557
+--- /dev/null
++++ b/packages/key-agent-runtime/src/providers/claude.ts
+@@ -0,0 +1,319 @@
++// Claude Code through the user's installed `claude` CLI in its streaming JSON
++// mode. Key bundles no Anthropic SDK: it writes user messages and control
++// requests to the CLI's stdin and reads its stream-json events. Permission
++// prompts arrive as `can_use_tool` control requests and go to Key's approvals.
++import { randomUUID } from "node:crypto";
++
++import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
++import { failureMessage, readJsonLines, startProcess } from "../process.ts";
++import type {
++  AccessMode,
++  ApprovalDecision,
++  ApprovalKind,
++  EmitEvent,
++  ProviderDriver,
++  ProviderSession,
++  ProviderStatus,
++  SessionStart,
++} from "../types.ts";
++
++type Frame = Record<string, any>;
++
++export const DENY_MESSAGE = "The user declined this action in Key.";
++
++export function claudeArgs(start: SessionStart, nativeId: string): string[] {
++  const args = [
++    "-p",
++    "--output-format",
++    "stream-json",
++    "--input-format",
++    "stream-json",
++    "--verbose",
++    "--include-partial-messages",
++    "--permission-prompt-tool",
++    "stdio",
++  ];
++  args.push(...(start.resume ? ["--resume", start.resume] : ["--session-id", nativeId]));
++  if (start.model) args.push("--model", start.model);
++  args.push(...accessArgs(start.access));
++  if (start.mcp?.length) {
++    const mcpServers = Object.fromEntries(
++      start.mcp.map((endpoint) => [
++        endpoint.name,
++        { type: "http", url: endpoint.url, ...(endpoint.headers ? { headers: endpoint.headers } : {}) },
++      ]),
++    );
++    args.push("--mcp-config", JSON.stringify({ mcpServers }));
++  }
++  return args;
++}
++
++function accessArgs(access: AccessMode): string[] {
++  if (access === "auto") return ["--permission-mode", "acceptEdits"];
++  if (access === "full") return ["--dangerously-skip-permissions"];
++  return [];
++}
++
++const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
++export function toolKind(name: string): ApprovalKind {
++  if (name === "Bash") return "command";
++  return EDIT_TOOLS.has(name) ? "fileChange" : "tool";
++}
++
++function toolTitle(name: string, input: Frame | undefined): string {
++  if (name === "Bash" && typeof input?.command === "string") return input.command;
++  if (typeof input?.file_path === "string") return `${name} ${input.file_path}`;
++  return name;
++}
++
++const lines = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
++/** A small unified diff for the diff pane, from the edit the tool proposes. */
++export function toolPatch(name: string, input: Frame | undefined): { path: string; patch: string } | null {
++  const path = input?.file_path;
++  if (typeof path !== "string") return null;
++  const header = `--- a/${path}\n+++ b/${path}\n`;
++  if (name === "Write" && typeof input?.content === "string") {
++    const added = lines(input.content);
++    return { path, patch: `--- /dev/null\n+++ b/${path}\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}`).join("\n")}\n` };
++  }
++  const edits: Frame[] = name === "MultiEdit" ? (input?.edits ?? []) : name === "Edit" ? [input ?? {}] : [];
++  const hunks = edits
++    .filter((edit) => typeof edit.old_string === "string" && typeof edit.new_string === "string")
++    .map((edit) => {
++      const before = lines(edit.old_string);
++      const after = lines(edit.new_string);
++      return `@@ -1,${before.length} +1,${after.length} @@\n${[...before.map((l) => `-${l}`), ...after.map((l) => `+${l}`)].join("\n")}\n`;
++    });
++  return hunks.length ? { path, patch: header + hunks.join("") } : null;
++}
++
++function resultText(content: unknown): string | null {
++  if (typeof content === "string") return content;
++  if (Array.isArray(content)) {
++    return content.map((part) => (typeof part?.text === "string" ? part.text : "")).join("") || null;
++  }
++  return null;
++}
++
++export function claudeDriver(options: { executable?: () => string | null } = {}): ProviderDriver {
++  const locate = options.executable ?? (() => findExecutable("claude"));
++  return {
++    id: "claude",
++    label: "Claude Code",
++    async detect(): Promise<ProviderStatus> {
++      const path = locate();
++      const version = path ? await readVersion(path) : null;
++      return {
++        id: "claude",
++        label: "Claude Code",
++        available: Boolean(path && version),
++        path,
++        version,
++        install: path ? null : INSTALL.claude,
++        problem: path && !version ? "claude did not report a version" : null,
++      };
++    },
++    async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
++      const executable = locate();
++      if (!executable) throw new Error("Claude Code is not installed");
++      const { sessionId } = start;
++      const nativeId = start.resume ?? randomUUID();
++      const agent = startProcess(executable, claudeArgs(start, nativeId), start.cwd);
++      const controls = new Map<string, { resolve: (value: Frame) => void; reject: (error: Error) => void }>();
++      const approvals = new Map<string, (decision: ApprovalDecision) => void>();
++      const declined = new Set<string>();
++      const completed = new Map<string, string>();
++      let turn: { id: string; interrupted: boolean } | null = null;
++      let turns = 0;
++      let ended = false;
++
++      const write = (frame: Frame) => {
++        if (!agent.child.stdin.writableEnded) agent.child.stdin.write(`${JSON.stringify(frame)}\n`);
++      };
++      const control = (request: Frame) =>
++        new Promise<Frame>((resolve, reject) => {
++          const requestId = randomUUID();
++          controls.set(requestId, { resolve, reject });
++          write({ type: "control_request", request_id: requestId, request });
++        });
++      const finishTurn = (status: "completed" | "interrupted" | "failed", error: string | null) => {
++        if (!turn) return;
++        const { id } = turn;
++        turn = null;
++        emit({ type: "turn.completed", sessionId, turnId: id, status, error });
++      };
++
++      const onControlRequest = (frame: Frame) => {
++        const requestId = String(frame.request_id);
++        const request = frame.request ?? {};
++        if (request.subtype !== "can_use_tool") {
++          write({ type: "control_response", response: { subtype: "error", request_id: requestId, error: `Key does not handle ${request.subtype}` } });
++          return;
++        }
++        const name = String(request.tool_name ?? "tool");
++        const input = request.input as Frame | undefined;
++        const toolUseId = typeof request.tool_use_id === "string" ? request.tool_use_id : null;
++        approvals.set(requestId, (decision) => {
++          approvals.delete(requestId);
++          if (decision === "deny" && toolUseId) declined.add(toolUseId);
++          emit({ type: "approval.resolved", sessionId, requestId, decision });
++          write({
++            type: "control_response",
++            response: {
++              subtype: "success",
++              request_id: requestId,
++              response:
++                decision === "allow"
++                  ? { behavior: "allow", updatedInput: input ?? {} }
++                  : { behavior: "deny", message: DENY_MESSAGE },
++            },
++          });
++        });
++        emit({
++          type: "approval.requested",
++          sessionId,
++          requestId,
++          kind: toolKind(name),
++          title: toolTitle(name, input),
++          detail: typeof request.description === "string" ? request.description : null,
++          cwd: start.cwd,
++        });
++      };
++
++      const onAssistant = (frame: Frame) => {
++        if (frame.parent_tool_use_id) return;
++        const message = frame.message ?? {};
++        const turnId = turn?.id ?? "";
++        for (const block of message.content ?? []) {
++          if (block.type === "text" && block.text) {
++            const text = (completed.get(message.id) ?? "") + block.text;
++            completed.set(message.id, text);
++            emit({ type: "message.completed", sessionId, turnId, itemId: message.id, text });
++          } else if (block.type === "tool_use") {
++            emit({ type: "tool.started", sessionId, turnId, itemId: block.id, kind: toolKind(block.name), title: toolTitle(block.name, block.input), detail: null });
++            const patch = toolPatch(block.name, block.input);
++            if (patch) emit({ type: "diff", sessionId, itemId: block.id, ...patch });
++          }
++        }
++      };
++
++      const onUser = (frame: Frame) => {
++        if (frame.parent_tool_use_id) return;
++        for (const block of frame.message?.content ?? []) {
++          if (block?.type !== "tool_result") continue;
++          const status = declined.has(block.tool_use_id) ? "declined" : block.is_error ? "failed" : "completed";
++          emit({ type: "tool.completed", sessionId, itemId: block.tool_use_id, status, output: resultText(block.content) });
++        }
++      };
++
++      const streamItems = new Map<number, string>();
++      const onStreamEvent = (frame: Frame) => {
++        if (frame.parent_tool_use_id || !turn) return;
++        const event = frame.event ?? {};
++        if (event.type === "message_start") streamItems.set(-1, event.message?.id ?? "");
++        if (event.type !== "content_block_delta") return;
++        const itemId = streamItems.get(-1) ?? "";
++        if (event.delta?.type === "text_delta") {
++          emit({ type: "message.delta", sessionId, turnId: turn.id, itemId, text: event.delta.text });
++        } else if (event.delta?.type === "thinking_delta" && event.delta.thinking) {
++          emit({ type: "reasoning.delta", sessionId, turnId: turn.id, itemId: `${itemId}:thinking`, text: event.delta.thinking });
++        }
++      };
++
++      readJsonLines(agent.child.stdout, (frame) => {
++        switch (frame.type) {
++          case "control_response": {
++            const response: Frame = frame.response ?? {};
++            const pending = controls.get(String(response.request_id));
++            if (!pending) return;
++            controls.delete(String(response.request_id));
++            if (response.subtype === "success") pending.resolve(response.response ?? {});
++            else pending.reject(new Error(String(response.error ?? "Claude Code refused the request")));
++            return;
++          }
++          case "control_request":
++            return onControlRequest(frame);
++          case "control_cancel_request": {
++            const resolve = approvals.get(String(frame.request_id));
++            if (resolve) {
++              approvals.delete(String(frame.request_id));
++              emit({ type: "approval.resolved", sessionId, requestId: String(frame.request_id), decision: "deny" });
++            }
++            return;
++          }
++          case "stream_event":
++            return onStreamEvent(frame);
++          case "assistant":
++            return onAssistant(frame);
++          case "user":
++            return onUser(frame);
++          case "result": {
++            if (turn?.interrupted) return finishTurn("interrupted", null);
++            const failed = frame.is_error === true || frame.subtype !== "success";
++            const error = failed ? (resultText(frame.result) ?? ((frame.errors ?? []) as string[]).join("\n") ?? String(frame.subtype)) : null;
++            return finishTurn(failed ? "failed" : "completed", error || null);
++          }
++        }
++      });
++
++      void agent.exited.then((exit) => {
++        if (ended) return;
++        ended = true;
++        const error = failureMessage(agent, exit);
++        for (const pending of controls.values()) pending.reject(new Error(error ?? "Claude Code stopped"));
++        controls.clear();
++        approvals.clear();
++        finishTurn("failed", error);
++        emit({ type: "session.exited", sessionId, error });
++      });
++
++      try {
++        await Promise.race([
++          control({ subtype: "initialize", hooks: null }),
++          agent.exited.then((exit) => {
++            throw new Error(failureMessage(agent, exit) ?? "Claude Code stopped before it was ready");
++          }),
++        ]);
++      } catch (error) {
++        ended = true;
++        await agent.stop();
++        throw error;
++      }
++      emit({ type: "session.ready", sessionId, provider: "claude", nativeId, model: start.model ?? null });
++
++      return {
++        nativeId,
++        async send(text) {
++          if (turn) throw new Error("A turn is already running");
++          if (ended) throw new Error("Claude Code has stopped");
++          turns += 1;
++          turn = { id: `${nativeId}:${turns}`, interrupted: false };
++          completed.clear();
++          emit({ type: "turn.started", sessionId, turnId: turn.id });
++          write({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null });
++          return { turnId: turn.id };
++        },
++        async interrupt() {
++          if (!turn) return;
++          turn.interrupted = true;
++          for (const [requestId, resolve] of approvals) {
++            approvals.delete(requestId);
++            resolve("deny");
++          }
++          await control({ subtype: "interrupt" });
++          finishTurn("interrupted", null);
++        },
++        async respond(requestId, decision) {
++          const resolve = approvals.get(requestId);
++          if (!resolve) throw new Error("That approval is no longer pending");
++          resolve(decision);
++        },
++        async stop() {
++          ended = true;
++          for (const resolve of approvals.values()) resolve("deny");
++          await agent.stop();
++        },
++      };
++    },
++  };
++}
+diff --git a/packages/key-agent-runtime/src/providers/codex.ts b/packages/key-agent-runtime/src/providers/codex.ts
+new file mode 100644
+index 0000000000..cbc1a97332
+--- /dev/null
++++ b/packages/key-agent-runtime/src/providers/codex.ts
+@@ -0,0 +1,241 @@
++// Codex through the user's `codex app-server`, spoken with the upstream
++// effect-codex-app-server client and its generated schemas.
++import * as Effect from "effect/Effect";
++
++import * as CodexClient from "../../../effect-codex-app-server/src/client.ts";
++import * as CodexError from "../../../effect-codex-app-server/src/errors.ts";
++import { findExecutable, INSTALL, readVersion } from "../discovery.ts";
++import { errorText, makeScope } from "../effect.ts";
++import { failureMessage, processStdio, startProcess } from "../process.ts";
++import type {
++  AccessMode,
++  ApprovalDecision,
++  EmitEvent,
++  ProviderDriver,
++  ProviderSession,
++  ProviderStatus,
++  SessionStart,
++  TurnStatus,
++} from "../types.ts";
++import { RUNTIME_VERSION } from "../version.ts";
++
++type Payload = Record<string, any>;
++
++export function codexPolicy(access: AccessMode) {
++  switch (access) {
++    case "ask":
++      return { approvalPolicy: "on-request", sandboxPolicy: { type: "readOnly", networkAccess: false } };
++    case "auto":
++      return {
++        approvalPolicy: "on-request",
++        sandboxPolicy: { type: "workspaceWrite", writableRoots: [], networkAccess: false },
++      };
++    case "full":
++      return { approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } };
++  }
++}
++
++export function codexMcpConfig(start: SessionStart): Payload | undefined {
++  if (!start.mcp?.length) return undefined;
++  const config: Payload = {};
++  for (const endpoint of start.mcp) {
++    config[`mcp_servers.${endpoint.name}`] = {
++      url: endpoint.url,
++      ...(endpoint.headers ? { http_headers: endpoint.headers } : {}),
++    };
++  }
++  return config;
++}
++
++const turnStatus = (status: unknown): TurnStatus =>
++  status === "completed" ? "completed" : status === "interrupted" ? "interrupted" : "failed";
++
++export function codexDriver(options: { executable?: () => string | null } = {}): ProviderDriver {
++  const locate = options.executable ?? (() => findExecutable("codex"));
++  return {
++    id: "codex",
++    label: "Codex",
++    async detect(): Promise<ProviderStatus> {
++      const path = locate();
++      const version = path ? await readVersion(path) : null;
++      return {
++        id: "codex",
++        label: "Codex",
++        available: Boolean(path && version),
++        path,
++        version,
++        install: path ? null : INSTALL.codex,
++        problem: path && !version ? "codex did not report a version" : null,
++      };
++    },
++    async start(start: SessionStart, emit: EmitEvent): Promise<ProviderSession> {
++      const executable = locate();
++      if (!executable) throw new Error("Codex is not installed");
++      const agent = startProcess(executable, ["app-server"], start.cwd);
++      const scope = makeScope();
++      const { sessionId } = start;
++      const approvals = new Map<string, (decision: ApprovalDecision) => void>();
++      let threadId = "";
++      let activeTurn: string | null = null;
++      let lastError: string | null = null;
++      let ended = false;
++      const fail = (error: unknown): never => {
++        throw new Error(failureMessage(agent, null) ?? errorText(error));
++      };
++
++      const client = await scope.run(CodexClient.make(processStdio(agent))).catch(fail);
++      const request = <A>(method: string, params: unknown) =>
++        scope.run(client.request(method as never, params as never) as Effect.Effect<A, unknown>);
++
++      const on = (method: string, handler: (payload: Payload) => void) =>
++        scope.run(
++          client.handleServerNotification(method as never, ((payload: Payload) =>
++            Effect.sync(() => {
++              if (!payload.threadId || payload.threadId === threadId) handler(payload);
++            })) as never),
++        );
++      const approval = (method: string, kind: "command" | "fileChange") =>
++        scope.run(
++          client.handleServerRequest(method as never, ((payload: Payload) =>
++            Effect.callback<Payload>((resume) => {
++              const requestId = `${kind}:${payload.itemId}`;
++              approvals.set(requestId, (decision) => {
++                approvals.delete(requestId);
++                emit({ type: "approval.resolved", sessionId, requestId, decision });
++                resume(Effect.succeed({ decision: decision === "allow" ? "accept" : "decline" }));
++              });
++              emit({
++                type: "approval.requested",
++                sessionId,
++                requestId,
++                kind,
++                title: kind === "command" ? String(payload.command ?? "Run a command") : "Edit files",
++                detail: typeof payload.reason === "string" ? payload.reason : null,
++                cwd: typeof payload.cwd === "string" ? payload.cwd : null,
++              });
++            })) as never),
++        );
++
++      await Promise.all([
++        on("turn/started", (p) => {
++          activeTurn = p.turn.id;
++          emit({ type: "turn.started", sessionId, turnId: p.turn.id });
++        }),
++        on("item/agentMessage/delta", (p) =>
++          emit({ type: "message.delta", sessionId, turnId: p.turnId, itemId: p.itemId, text: p.delta }),
++        ),
++        on("item/reasoning/summaryTextDelta", (p) =>
++          emit({ type: "reasoning.delta", sessionId, turnId: p.turnId, itemId: p.itemId, text: p.delta }),
++        ),
++        on("item/commandExecution/outputDelta", (p) =>
++          emit({ type: "tool.output", sessionId, itemId: p.itemId, text: p.delta }),
++        ),
++        on("item/started", (p) => {
++          const item = p.item;
++          if (item.type === "commandExecution") {
++            emit({ type: "tool.started", sessionId, turnId: p.turnId, itemId: item.id, kind: "command", title: item.command, detail: item.cwd ?? null });
++          } else if (item.type === "fileChange") {
++            const paths = (item.changes ?? []).map((change: Payload) => change.path).join(", ");
++            emit({ type: "tool.started", sessionId, turnId: p.turnId, itemId: item.id, kind: "fileChange", title: "Edit files", detail: paths || null });
++          } else if (item.type === "mcpToolCall") {
++            emit({ type: "tool.started", sessionId, turnId: p.turnId, itemId: item.id, kind: "tool", title: `${item.server}.${item.tool}`, detail: null });
++          }
++        }),
++        on("item/completed", (p) => {
++          const item = p.item;
++          if (item.type === "agentMessage") {
++            emit({ type: "message.completed", sessionId, turnId: p.turnId, itemId: item.id, text: item.text });
++          } else if (item.type === "commandExecution" || item.type === "fileChange" || item.type === "mcpToolCall") {
++            if (item.type === "fileChange") {
++              for (const change of item.changes ?? []) {
++                emit({ type: "diff", sessionId, itemId: item.id, path: change.path, patch: change.diff });
++              }
++            }
++            const status = item.status === "completed" ? "completed" : item.status === "declined" ? "declined" : "failed";
++            emit({ type: "tool.completed", sessionId, itemId: item.id, status, output: item.aggregatedOutput ?? null });
++          }
++        }),
++        on("error", (p) => {
++          lastError = p.error?.message ?? "Codex reported an error";
++        }),
++        on("turn/completed", (p) => {
++          activeTurn = null;
++          const status = turnStatus(p.turn.status);
++          const error = p.turn.error?.message ?? (status === "failed" ? lastError : null);
++          lastError = null;
++          emit({ type: "turn.completed", sessionId, turnId: p.turn.id, status, error });
++        }),
++        approval("item/commandExecution/requestApproval", "command"),
++        approval("item/fileChange/requestApproval", "fileChange"),
++        scope.run(
++          client.handleUnknownServerRequest((method) =>
++            Effect.fail(CodexError.CodexAppServerRequestError.methodNotFound(method) as never),
++          ),
++        ),
++      ]);
++
++      void agent.exited.then((exit) => {
++        if (ended) return;
++        ended = true;
++        for (const resolve of approvals.values()) resolve("deny");
++        emit({ type: "session.exited", sessionId, error: failureMessage(agent, exit) });
++        void scope.close();
++      });
++
++      try {
++        await request("initialize", {
++          clientInfo: { name: "key-agent", title: "Key", version: RUNTIME_VERSION },
++          capabilities: { experimentalApi: true },
++        });
++        await scope.run(client.notify("initialized" as never, undefined as never));
++        const config = codexMcpConfig(start);
++        const opened = await request<Payload>(start.resume ? "thread/resume" : "thread/start", {
++          ...(start.resume ? { threadId: start.resume, excludeTurns: true } : {}),
++          cwd: start.cwd,
++          ...(start.model ? { model: start.model } : {}),
++          ...(config ? { config } : {}),
++        });
++        threadId = opened.thread.id;
++        emit({ type: "session.ready", sessionId, provider: "codex", nativeId: threadId, model: opened.model ?? start.model ?? null });
++      } catch (error) {
++        ended = true;
++        await agent.stop();
++        await scope.close();
++        fail(error);
++      }
++
++      return {
++        nativeId: threadId,
++        async send(text) {
++          if (activeTurn) throw new Error("A turn is already running");
++          const result = await request<Payload>("turn/start", {
++            threadId,
++            input: [{ type: "text", text }],
++            cwd: start.cwd,
++            ...codexPolicy(start.access),
++            approvalsReviewer: "user",
++            summary: "auto",
++            ...(start.model ? { model: start.model, collaborationMode: { mode: "default", settings: { model: start.model } } } : {}),
++          }).catch(fail);
++          activeTurn = result.turn.id;
++          return { turnId: result.turn.id };
++        },
++        async interrupt() {
++          if (!activeTurn) return;
++          await request("turn/interrupt", { threadId, turnId: activeTurn }).catch(fail);
++        },
++        async respond(requestId, decision) {
++          const resolve = approvals.get(requestId);
++          if (!resolve) throw new Error("That approval is no longer pending");
++          resolve(decision);
++        },
++        async stop() {
++          ended = true;
++          for (const resolve of approvals.values()) resolve("deny");
++          await agent.stop();
++          await scope.close();
++        },
++      };
++    },
++  };
++}
+diff --git a/packages/key-agent-runtime/src/runtime.ts b/packages/key-agent-runtime/src/runtime.ts
+new file mode 100644
+index 0000000000..1082ceda4f
+--- /dev/null
++++ b/packages/key-agent-runtime/src/runtime.ts
+@@ -0,0 +1,157 @@
++import { isAbsolute } from "node:path";
++
++import type {
++  AccessMode,
++  ApprovalDecision,
++  McpEndpoint,
++  ProviderDriver,
++  ProviderId,
++  ProviderSession,
++  RuntimeEvent,
++  SessionStart,
++} from "./types.ts";
++import { RUNTIME_VERSION } from "./version.ts";
++
++export const PROTOCOL_VERSION = 1;
++const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
++const ACCESS: readonly AccessMode[] = ["ask", "auto", "full"];
++
++function text(args: Record<string, unknown>, key: string, optional = false): string | undefined {
++  const value = args[key];
++  if (value === undefined && optional) return undefined;
++  if (typeof value !== "string" || !value) throw new Error(`${key} must be a non-empty string`);
++  return value;
++}
++
++function only(args: Record<string, unknown>, keys: readonly string[]) {
++  for (const key of Object.keys(args)) if (!keys.includes(key)) throw new Error(`Unknown argument: ${key}`);
++}
++
++function sessionId(args: Record<string, unknown>): string {
++  const id = text(args, "sessionId")!;
++  if (!ID.test(id)) throw new Error("Invalid session id");
++  return id;
++}
++
++function parseMcp(value: unknown): McpEndpoint[] | undefined {
++  if (value === undefined) return undefined;
++  if (!Array.isArray(value)) throw new Error("mcp must be a list");
++  return value.map((entry) => {
++    const { name, url, headers } = (entry ?? {}) as Record<string, unknown>;
++    if (typeof name !== "string" || !/^[a-z][a-z0-9_-]{0,63}$/.test(name)) throw new Error("Invalid MCP server name");
++    if (typeof url !== "string" || !/^https?:\/\//.test(url)) throw new Error("MCP servers must be HTTP endpoints");
++    if (headers !== undefined && (typeof headers !== "object" || headers === null)) throw new Error("Invalid MCP headers");
++    return { name, url, ...(headers ? { headers: headers as Record<string, string> } : {}) };
++  });
++}
++
++/** Provider sessions behind Key's typed commands. Session metadata and Key action
++ *  approvals stay in key-agent-core; this process only runs the user's agents. */
++export class AgentRuntime {
++  private readonly drivers = new Map<ProviderId, ProviderDriver>();
++  private readonly sessions = new Map<string, ProviderSession>();
++  private readonly starting = new Set<string>();
++
++  constructor(drivers: readonly ProviderDriver[], private readonly emit: (event: RuntimeEvent) => void) {
++    for (const driver of drivers) this.drivers.set(driver.id, driver);
++  }
++
++  async handle(command: string, args: Record<string, unknown>): Promise<unknown> {
++    switch (command) {
++      case "runtime.capabilities":
++        only(args, []);
++        return {
++          protocolVersion: PROTOCOL_VERSION,
++          version: RUNTIME_VERSION,
++          providers: await this.detect(),
++          sessions: [...this.sessions.keys()],
++        };
++      case "providers.detect":
++        only(args, []);
++        return this.detect();
++      case "session.start":
++        return this.start(args);
++      case "turn.send": {
++        only(args, ["sessionId", "text"]);
++        const message = text(args, "text")!;
++        if (message.length > 200_000) throw new Error("The message is too long");
++        return this.session(args).send(message);
++      }
++      case "turn.interrupt":
++        only(args, ["sessionId"]);
++        await this.session(args).interrupt();
++        return { interrupted: true };
++      case "approval.respond": {
++        only(args, ["sessionId", "requestId", "decision"]);
++        const decision = args.decision as ApprovalDecision;
++        if (decision !== "allow" && decision !== "deny") throw new Error("decision must be allow or deny");
++        await this.session(args).respond(text(args, "requestId")!, decision);
++        return { decision };
++      }
++      case "session.stop": {
++        only(args, ["sessionId"]);
++        const id = sessionId(args);
++        const session = this.sessions.get(id);
++        this.sessions.delete(id);
++        await session?.stop();
++        return { stopped: Boolean(session) };
++      }
++      default:
++        throw new Error(`Unknown command: ${command}`);
++    }
++  }
++
++  async shutdown() {
++    const sessions = [...this.sessions.values()];
++    this.sessions.clear();
++    await Promise.allSettled(sessions.map((session) => session.stop()));
++  }
++
++  private detect() {
++    return Promise.all([...this.drivers.values()].map((driver) => driver.detect()));
++  }
++
++  private session(args: Record<string, unknown>): ProviderSession {
++    const session = this.sessions.get(sessionId(args));
++    if (!session) throw new Error("No running agent session with that id");
++    return session;
++  }
++
++  private async start(args: Record<string, unknown>) {
++    only(args, ["sessionId", "provider", "cwd", "title", "model", "access", "resume", "command", "mcp"]);
++    const id = sessionId(args);
++    const driver = this.drivers.get(args.provider as ProviderId);
++    if (!driver) throw new Error("Unknown provider");
++    const cwd = text(args, "cwd")!;
++    if (!isAbsolute(cwd)) throw new Error("cwd must be absolute");
++    const access = (args.access ?? "ask") as AccessMode;
++    if (!ACCESS.includes(access)) throw new Error("Unknown access mode");
++    const command = args.command;
++    if (command !== undefined && (!Array.isArray(command) || !command.every((part) => typeof part === "string" && part))) {
++      throw new Error("command must be a list of strings");
++    }
++    if (this.sessions.has(id) || this.starting.has(id)) throw new Error("That session is already running");
++    const options: SessionStart = {
++      sessionId: id,
++      provider: driver.id,
++      cwd,
++      title: text(args, "title")!,
++      access,
++      ...(args.model !== undefined ? { model: text(args, "model")! } : {}),
++      ...(args.resume !== undefined ? { resume: text(args, "resume")! } : {}),
++      ...(command ? { command: command as string[] } : {}),
++      ...(args.mcp !== undefined ? { mcp: parseMcp(args.mcp) } : {}),
++    };
++    this.starting.add(id);
++    try {
++      const session = await driver.start(options, (event) => {
++        if (event.type === "session.exited") this.sessions.delete(id);
++        this.emit(event);
++      });
++      this.sessions.set(id, session);
++      return { sessionId: id, provider: driver.id, nativeId: session.nativeId };
++    } finally {
++      this.starting.delete(id);
++    }
++  }
++}
+diff --git a/packages/key-agent-runtime/src/types.ts b/packages/key-agent-runtime/src/types.ts
+new file mode 100644
+index 0000000000..1e20f04af4
+--- /dev/null
++++ b/packages/key-agent-runtime/src/types.ts
+@@ -0,0 +1,97 @@
++// The runtime's typed boundary with Key. Provider-native frames never cross it.
++
++export type ProviderId = "codex" | "claude" | "acp";
++
++/** How much the agent may do before it asks. */
++export type AccessMode = "ask" | "auto" | "full";
++
++export interface ProviderStatus {
++  readonly id: ProviderId;
++  readonly label: string;
++  readonly available: boolean;
++  readonly path: string | null;
++  readonly version: string | null;
++  /** How to install the tool when it is missing; null when it is installed. */
++  readonly install: { readonly summary: string; readonly command: string | null; readonly url: string } | null;
++  readonly problem: string | null;
++}
++
++/** An MCP endpoint the provider should connect to, supplied by Key's API (B2). */
++export interface McpEndpoint {
++  readonly name: string;
++  readonly url: string;
++  readonly headers?: Readonly<Record<string, string>>;
++}
++
++export interface SessionStart {
++  readonly sessionId: string;
++  readonly provider: ProviderId;
++  readonly cwd: string;
++  readonly title: string;
++  readonly model?: string;
++  readonly access: AccessMode;
++  /** The provider's own thread/session id from an earlier run. */
++  readonly resume?: string;
++  /** For ACP: the agent command line, e.g. ["gemini", "--experimental-acp"]. */
++  readonly command?: readonly string[];
++  readonly mcp?: readonly McpEndpoint[];
++}
++
++export type ApprovalKind = "command" | "fileChange" | "tool";
++export type ApprovalDecision = "allow" | "deny";
++export type TurnStatus = "completed" | "interrupted" | "failed";
++
++export type RuntimeEvent =
++  | { type: "session.ready"; sessionId: string; provider: ProviderId; nativeId: string; model: string | null }
++  | { type: "session.exited"; sessionId: string; error: string | null }
++  | { type: "turn.started"; sessionId: string; turnId: string }
++  | { type: "message.delta"; sessionId: string; turnId: string; itemId: string; text: string }
++  | { type: "message.completed"; sessionId: string; turnId: string; itemId: string; text: string }
++  | { type: "reasoning.delta"; sessionId: string; turnId: string; itemId: string; text: string }
++  | {
++      type: "tool.started";
++      sessionId: string;
++      turnId: string;
++      itemId: string;
++      kind: ApprovalKind;
++      title: string;
++      detail: string | null;
++    }
++  | { type: "tool.output"; sessionId: string; itemId: string; text: string }
++  | {
++      type: "tool.completed";
++      sessionId: string;
++      itemId: string;
++      status: "completed" | "failed" | "declined";
++      output: string | null;
++    }
++  | { type: "diff"; sessionId: string; itemId: string; path: string; patch: string }
++  | {
++      type: "approval.requested";
++      sessionId: string;
++      requestId: string;
++      kind: ApprovalKind;
++      title: string;
++      detail: string | null;
++      cwd: string | null;
++    }
++  | { type: "approval.resolved"; sessionId: string; requestId: string; decision: ApprovalDecision }
++  | { type: "turn.completed"; sessionId: string; turnId: string; status: TurnStatus; error: string | null };
++
++export type EmitEvent = (event: RuntimeEvent) => void;
++
++/** One live provider conversation. Drivers own all native protocol detail. */
++export interface ProviderSession {
++  readonly nativeId: string;
++  send(text: string): Promise<{ turnId: string }>;
++  interrupt(): Promise<void>;
++  respond(requestId: string, decision: ApprovalDecision): Promise<void>;
++  stop(): Promise<void>;
++}
++
++export interface ProviderDriver {
++  readonly id: ProviderId;
++  readonly label: string;
++  detect(): Promise<ProviderStatus>;
++  start(options: SessionStart, emit: EmitEvent): Promise<ProviderSession>;
++}
+diff --git a/packages/key-agent-runtime/src/version.ts b/packages/key-agent-runtime/src/version.ts
+new file mode 100644
+index 0000000000..fe3724988b
+--- /dev/null
++++ b/packages/key-agent-runtime/src/version.ts
+@@ -0,0 +1 @@
++export const RUNTIME_VERSION = "0.1.0";
+diff --git a/packages/key-agent-runtime/tsconfig.json b/packages/key-agent-runtime/tsconfig.json
+new file mode 100644
+index 0000000000..0a72b5f771
+--- /dev/null
++++ b/packages/key-agent-runtime/tsconfig.json
+@@ -0,0 +1,18 @@
++{
++  "compilerOptions": {
++    "target": "ES2023",
++    "lib": ["ES2023"],
++    "module": "ESNext",
++    "moduleResolution": "Bundler",
++    "allowImportingTsExtensions": true,
++    "noEmit": true,
++    "strict": true,
++    "exactOptionalPropertyTypes": false,
++    "skipLibCheck": true,
++    "types": ["node"],
++    "typeRoots": ["./node_modules/@types"],
++    "baseUrl": ".",
++    "paths": { "effect": ["./node_modules/effect/dist/index.d.ts"], "effect/*": ["./node_modules/effect/dist/*"] }
++  },
++  "include": ["src/**/*.ts"]
++}

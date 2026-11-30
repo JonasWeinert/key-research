@@ -1,7 +1,7 @@
 // Main-process app plugins (docs/architecture/plugins.md §8). The kernel activates them through
 // this context and never imports them: each plugin is a `main/<dir>/plugin.ts` whose default
 // export is a MainPlugin, found by the bundler's glob, so the layer lint's direction holds.
-import type { IpcMain } from "electron";
+import type { BrowserWindow, IpcMain } from "electron";
 import type { ActionCatalogueService } from "./actions";
 
 /** What the kernel lends an app plugin in main. Nothing here names a plugin. */
@@ -27,7 +27,15 @@ export interface MainPluginContext {
   requireShell(sender: number): void;
   onWorkspaceChange(listener: (workspaceId: string, name: string) => void): () => void;
   onOfficeHostStart(listener: () => void): () => void;
+  /** A renderer page in a window of its own (index.html#<hash>) with the shell's preload. */
+  openPage(hash: string, options: PageWindowOptions): BrowserWindow;
+  /** Seams a plugin defines under its own id (plugins.md §2.3): the provider registers the
+   *  service; a consumer asks for it by seam name when it needs it, never by provider. */
+  provide(seam: string, service: object): () => void;
+  service<T extends object>(seam: string): T | undefined;
 }
+export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
+type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -40,18 +48,27 @@ const modules = import.meta.glob<{ default: MainPlugin }>("./*/plugin.ts", { eag
 export class MainPlugins {
   private changes = new Set<(workspaceId: string, name: string) => void>();
   private starts = new Set<() => void>();
+  private seams = new Map<string, { owner: string; service: object }>();
   private active: { id: string; handle: MainPluginHandle }[] = [];
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
   workspaceChanged(workspaceId: string, name: string): void { for (const listener of this.changes) listener(workspaceId, name); }
   officeHostStarted(): void { for (const listener of this.starts) listener(); }
   /** Activates every plugin; one failing plugin is reported and the others still start. */
-  async activate(context: (id: string) => Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart">): Promise<void> {
+  async activate(context: (id: string) => Omit<MainPluginContext, KernelSupplied>): Promise<void> {
     for (const plugin of this.plugins) {
       try {
         const handle = await plugin.activate({
           ...context(plugin.id),
           onWorkspaceChange: (listener) => { this.changes.add(listener); return () => this.changes.delete(listener); },
           onOfficeHostStart: (listener) => { this.starts.add(listener); return () => this.starts.delete(listener); },
+          provide: (seam, service) => {
+            if (!seam.startsWith(`${plugin.id}.`)) throw new Error(`${plugin.id} can only provide seams under its own id`);
+            if (this.seams.has(seam)) throw new Error(`${seam} already has a provider`);
+            const entry = { owner: plugin.id, service };
+            this.seams.set(seam, entry);
+            return () => { if (this.seams.get(seam) === entry) this.seams.delete(seam); };
+          },
+          service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
         });
         this.active.push({ id: plugin.id, handle });
       } catch (error) {
@@ -63,6 +80,6 @@ export class MainPlugins {
   async stop(): Promise<void> {
     const active = this.active.splice(0);
     await Promise.allSettled(active.map(({ handle }) => handle.stop()));
-    this.changes.clear(); this.starts.clear();
+    this.changes.clear(); this.starts.clear(); this.seams.clear();
   }
 }

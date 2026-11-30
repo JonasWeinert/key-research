@@ -223,6 +223,21 @@ else {
 }
 
 out += section("3. Source code adapted inside Key");
+if (existsSync(join(REPO, "vendor/key-agent/LICENSE")))
+  out += entry("key-agent: MIT") +
+    "key-agent is an unofficial fork based on the T3 Code source code; it is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.\n\n" +
+    readRepo("vendor/key-agent/LICENSE") + "\n";
+if (existsSync(join(REPO, "vendor/key-agent/packages/key-agent-runtime/package.json"))) {
+  // The agent runtime bundle (key-agent-runtime.mjs) carries its own dependency closure.
+  const { ensureInstalled } = await import("../../../tools/key-agent/runtime-build.mjs");
+  const { auditLicences, runtimeClosure } = await import("../../../tools/key-agent/audit.mjs");
+  const modules = ensureInstalled();
+  auditLicences(modules);
+  for (const pkg of runtimeClosure(modules)) {
+    out += entry(`${pkg.name} ${pkg.version} (in the key-agent runtime): ${pkg.license}`) + read(join(pkg.directory, pkg.licenseFile)) + "\n";
+    if (pkg.notices) out += "\n" + read(join(pkg.directory, pkg.notices)) + "\n";
+  }
+}
 out += entry("beUI (motion drawer, table and design-system primitives, adapted by Key): MIT") + "https://beui.dev\n" + read(join(ROOT, "apps/key/src/renderer/motion/BEUI-LICENSE.txt")) + "\n";
 
 if (existsSync(join(REPO, "vendor/key-docx/LICENSE-MIT")))

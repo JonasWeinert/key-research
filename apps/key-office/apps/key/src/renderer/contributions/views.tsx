@@ -41,3 +41,11 @@ export function ContributedView({ section, cx }: { section: string; cx: ViewCont
   const view = views.all().find((v) => v.data.id === section);
   return view ? <Fragment>{view.native.render(cx as ViewContext<never>)}</Fragment> : null;
 }
+
+/** A contributed view in a window of its own (`index.html#view/<id>/<workspace>/…`, opened by
+ *  main's `openPage`). It has no tab and no library connection of its own. */
+export function ContributedPage({ hash }: { hash: string }) {
+  const [, section = "", workspaceId = ""] = hash.split("/").map(decodeURIComponent);
+  const noLibrary = (() => Promise.reject(new Error("This window has no library connection"))) as unknown as Invoke;
+  return <ContributedView section={section} cx={{ invoke: noLibrary, workspaceId, viewId: `page:${section}`, spec: {}, visible: true, active: true, suspended: false }} />;
+}

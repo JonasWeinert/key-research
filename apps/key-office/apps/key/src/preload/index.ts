@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { actionCaller, rendererActionBridge } from "./actions";
+import { agentApi } from "./agent";
+contextBridge.exposeInMainWorld("keyAgent", agentApi);
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",
@@ -29,6 +31,7 @@ contextBridge.exposeInMainWorld("key", {
     configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),
     issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
     revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
+    stopSession: (id: string) => ipcRenderer.invoke("key:local-api-stop-session", id),
   },
   cliInstall: {
     status: () => ipcRenderer.invoke("key:cli-status"),

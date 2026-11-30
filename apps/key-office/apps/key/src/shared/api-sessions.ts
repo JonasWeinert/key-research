@@ -1,0 +1,42 @@
+// The `org.key.api.sessions` seam (docs/architecture/plugins.md §2.3, §8): short-lived API
+// callers that another app plugin opens for a process it runs, such as an agent session
+// (org.key.agent). Each is a caller with its own grant, served over a private loopback MCP
+// endpoint that exists only while a session is open. Nothing here is stored.
+import type { ActionCatalogue, ActionReply, ActionSpec } from "./actions";
+
+export const API_SESSIONS_SEAM = "org.key.api.sessions";
+
+/** B2's dispatcher as a caller sees it: discovery and calls under that caller's grant. */
+export interface ApiActions {
+  list(clientId: string, workspaceId: string): Promise<ActionCatalogue>;
+  run(clientId: string, workspaceId: string, name: string, input: unknown, signal?: AbortSignal): Promise<ActionReply>;
+}
+
+export interface ApiSessionOptions {
+  /** Shown in Key's confirmations, e.g. "Agent: Summarise chapter 2". */
+  name: string;
+  /** The one workspace the caller's grant covers. */
+  workspaceId: string;
+  /** The folder the user chose for the process (an agent thread's working folder): the only
+   *  files Office and `os.file.*` actions may use. None grants no files. */
+  folder?: string | null;
+  /** Ends the process when the person stops the session in Settings › Local API. */
+  stop(): Promise<void>;
+  /** Narrows what the caller's MCP server lists and runs (the agent's view filter). */
+  wrap?(actions: ApiActions, clientId: string): ApiActions;
+  /** A destructive call to approve. Sealed OS services (dialogs, drag-out) never come here:
+   *  they always ask in Key's own sheet. */
+  confirm(spec: ActionSpec, params: Record<string, unknown>, signal?: AbortSignal): Promise<boolean>;
+}
+
+export interface ApiSession {
+  /** The caller, `client:<clientId>` in the permission model. */
+  clientId: string;
+  /** Streamable HTTP on 127.0.0.1; send `headers` with every request. */
+  mcp: { url: string; headers: Record<string, string> };
+  close(): Promise<void>;
+}
+
+export interface ApiSessions {
+  open(options: ApiSessionOptions): Promise<ApiSession>;
+}

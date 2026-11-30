@@ -60,4 +60,13 @@ if (!missing.length) {
   );
 } else console.warn(`${missing.join(" and ")} not checked out (git submodule update --init ${missing.join(" ")}); documents will not open.`);
 
+// The agent (docs/program/c-key-agent.md): key-agent-core's state host beside the other hosts,
+// and the headless provider runtime bundled from the vendored fork (vendor/key-agent).
+execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-agent-core/Cargo.toml"], {
+  cwd: root,
+  stdio: "inherit",
+  env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" },
+});
+execFileSync(process.execPath, [`${root}tools/key-agent/runtime-build.mjs`, `${root}target/key-agent-runtime`], { cwd: root, stdio: "inherit" });
+
 await fetchLlama(`${root}apps/key/src-tauri/target/${release ? "release" : "debug"}`);
