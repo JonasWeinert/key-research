@@ -31,39 +31,27 @@ fn prepare(action: &str, params: Value) -> Value {
 }
 
 #[test]
-fn actions_main_fill_intents_are_pure_and_cannot_bypass_the_provider_driver() {
+fn actions_fill_driver_runs_in_its_package_main_part_and_never_in_a_host() {
+    // org.key.fill's driver actions are `"target": "main"` in its manifest: neither main's
+    // preparation here nor the host's own packages know them, and their old commands are gone.
+    let dir = tempfile::tempdir().unwrap();
+    let plugins = key_plugin::Plugins::new(vec![key_fill::plugin()], key_plugin::Host::new(key_store::Store::open(dir.path()).unwrap()));
     for (name, command, fields) in [
-        (
-            "fill.driver.start",
-            "fill_start",
-            json!({"recipe":{"method":"rule"},"ids":["b","a"],"sample":false}),
-        ),
+        ("fill.driver.start", "fill_start", json!({"recipe":{"method":"rule"},"ids":["b","a"],"sample":false})),
         ("fill.driver.active", "fill_active", json!({})),
         ("fill.driver.pause", "fill_pause", json!({"runId":"run"})),
-        (
-            "fill.driver.resume",
-            "fill_resume",
-            json!({"runId":"run"}),
-        ),
-        (
-            "fill.driver.cancel",
-            "fill_cancel",
-            json!({"runId":"run"}),
-        ),
+        ("fill.driver.resume", "fill_resume", json!({"runId":"run"})),
+        ("fill.driver.cancel", "fill_cancel", json!({"runId":"run"})),
+        ("fill.driver.auto", "fill_auto", json!({})),
     ] {
         let mut params = fields.clone();
         params["workspaceId"] = json!("two");
-        assert_eq!(
-            prepare(name, params.clone()),
-            json!({"ok":true,"result":{"workspaceId":"two","command":command,"args":fields}})
-        );
+        assert_eq!(prepare(name, params.clone())["ok"], false, "{name}");
         let mut desktop = request("actions_run", json!({"action":name,"params":params}));
-        assert_eq!(
-            normalize(&mut desktop, &[], &key_plugin::Plugins::none()).unwrap_err().code,
-            key_actions::ErrorCode::UnknownAction
-        );
+        assert_eq!(normalize(&mut desktop, &[], &plugins).unwrap_err().code, key_actions::ErrorCode::UnknownAction, "{name}");
         assert_eq!(desktop.command, "actions_run");
-        assert!(main_request(&request(command, fields), &[]).is_none());
+        assert!(main_request(&request(command, fields.clone()), &[]).is_none());
+        assert!(plugins.dispatch(command, &fields).is_none(), "{command} is no host command");
     }
 }
 #[test]
