@@ -1,0 +1,92 @@
+# A1: web, video and image sources
+
+## Plan and investigation
+
+The initial worktree was clean at d055a8ae. Read the program brief, streams,
+apps/key-office/CLAUDE.md and docs/office/actions.md. Existing `web_pages.rs`
+finds web sources and applies browser-supplied PageMeta; `html_dom.rs` already
+parses HTML without executing it. `ingest.rs` supplies matching, field origins,
+conflicts and ordinary source creation. `Store::apply_annotations` stores JSON
+payloads, with web text quote/position anchors already used by WebPageReader.
+`chunks.start_seconds` supports timed search hits. Renderer WebPageReader,
+web-anchors, source-web-page and web-page-open remain the web reader path.
+
+Build the shared extraction and media primitives first, then host operations,
+then import/view/annotation UI and integration. A4 calls `store_web_meta_extract`
+with HTML and the page URL; the result is an ingest Candidate, hints and lookup
+identifiers. No registry HTTP work runs inside key-store. The host's existing
+lookup/ingest machinery enriches extracted identifiers. All media stays in
+ordinary sources, existing attachments/properties, annotations and chunks.
+
+## Design and owned paths
+
+- New `crates/key-store/src/web_meta/` implements ranked embedded metadata:
+  Highwire/DC, JSON-LD, COinS, OG and link/unAPI hints; identifiers are fallback
+  evidence, never a reference list's identifier replacing explicit page metadata.
+- New `crates/key-store/src/media/` defines validated time and normalized image
+  region anchors, Key source links, caption parsing, persistence and import data.
+- New `crates/key-desktop-host/src/media_commands.rs` handles typed media commands;
+  small dispatch/module lines in library_store.rs/backend.rs only as necessary.
+- New renderer `media-*`/`Media*` files implement viewers and import controls;
+  small routing lines in WorkspaceContent/SourcePage only as necessary. Existing
+  web reader files receive focused changes only where their behavior needs it.
+- This plan and `docs/program/web-meta.md` are owned coordination documents.
+  No numbered migrations, new parallel source/annotation tables, or main-process
+  business logic. The D2 command shim is replaced by A5's registry on merge.
+
+## Dependencies and licences
+
+Reuse serde/serde_json (MIT OR Apache-2.0), regex (MIT OR Apache-2.0), rusqlite
+(MIT), the repository HTML parser (MIT), React (MIT), Vitest (MIT) and existing
+headless Chrome tooling. Add workspace `url` (MIT OR Apache-2.0) to key-store for
+correct URL resolution and host validation; it is already in the dependency
+graph. No translator code, downloading tools, native Node modules or vendored
+code. No new player/editor dependency: browser image/video controls and
+allowlisted host embeds suffice.
+
+## Headless verification
+
+Run only filtered key-store tests, filtered host tests and media/web renderer
+Vitest tests. Keep supplied CARGO_TARGET_DIR/profile variables; debug only.
+Tests use temporary stores/files and saved HTML/caption fixtures, never live
+services. UI verification uses a static mocked-host specimen with headless
+Chrome and light/dark screenshots under /tmp, inspected directly. Document
+what screenshots cannot prove. Never start Electron, use a user profile or open
+a window. Socket-bound tests that the sandbox disallows are recorded separately.
+Check free disk space before builds; stop below 25 GB.
+
+## Deviations
+
+- Existing saved web pages use kind `web` (not `webpage`); preserve it. CSL
+  itemType is `webpage` and is distinct from the source kind.
+- Existing annotations are flexible JSON rather than a Rust anchor enum; add
+  typed validated media payloads through that store without changing web/PDF
+  payloads. Existing snapshots are captured by Electron; extraction moves to
+  Rust while capture stays shell plumbing.
+- unAPI/link discovery produces hints; fetching arbitrary hint endpoints belongs
+  to the host's safe HTTP layer, never the parser.
+
+## Checklist
+
+- [x] 0 Plan written — test: inspect required sections, numbered checklist, owned paths and clean initial status.
+- [ ] 1 Extract Highwire, Dublin Core and Open Graph metadata with deterministic precedence — test: `web_meta::tests::meta_tags`.
+- [ ] 2 Extract schema.org JSON-LD articles, images and videos with structured creators — test: `web_meta::tests::json_ld`.
+- [ ] 3 Read COinS, canonical/alternate and unAPI hints with safe URL resolution — test: `web_meta::tests::discovery`.
+- [ ] 4 Find fallback DOI/arXiv/PMID/ISBN identifiers without overriding explicit metadata; prove ingest preserves edits — test: `web_meta::tests::identifiers` and `web_meta::tests::ingest`.
+- [ ] 5 Validate time/region anchors and round-trip source links — test: `media::anchors::tests`.
+- [ ] 6 Parse WebVTT/SRT captions into safe ordered transcript cues — test: `media::captions::tests`.
+- [ ] 7 Persist media, validated annotations and indexed transcript text through ordinary sources — test: `media::tests`.
+- [ ] 8 Expose shared extractor and media operations through host dispatch — test: `media_commands::tests`.
+- [ ] 9 Import local images/videos and URL media with stored copies, matching and provenance — test: `media::import::tests`.
+- [ ] 10 Add image zoom/pan/fit/rotate and normalized region selection — test: `media-image.test.ts` and `MediaImageViewer.test.tsx`.
+- [ ] 11 Add local video and allowlisted host playback, speed and keyboard controls — test: `media-video.test.ts` and `MediaVideoViewer.test.tsx`.
+- [ ] 12 Follow and seek captions, create/edit/delete time and transcript annotations — test: `media-transcript.test.ts`.
+- [ ] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
+- [ ] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
+- [ ] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
+- [ ] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.
+- [ ] 17 Inspect static media specimens in light and dark and fix observed issues — test: headless screenshot/DOM assertions; record paths and limitations.
+
+## Progress
+
+2026-11-30: Initial inspection complete. Plan committed before implementation.
