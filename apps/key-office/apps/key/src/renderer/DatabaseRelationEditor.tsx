@@ -35,15 +35,14 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
       if (config.targetDatabase) {
         if (config.kinds && !config.kinds.includes("record")) return [];
         const commands = databaseCommands(invoke, workspaceId);
-        const opened = await commands.open(config.targetDatabase);
-        const page = await commands.window(config.targetDatabase, { search: query }, 0, 30);
+        const { titleColumn, window: page } = await commands.suggestions(config.targetDatabase, query);
         return page.rows.map(row => {
           const item = row.subject;
           const subject = item && page.resolvedRefs.find(ref =>
             ref.kind === item.kind && ref.id === item.id && (ref.anchor ?? null) === (item.anchor ?? null));
           return {
             id: config.targetDatabase!, itemKind: "record" as const, anchor: `row:${row.id}`,
-            title: subject?.exists ? subject.title : String(row.cells[opened.schema.titleColumn] ?? "Untitled"),
+            title: subject?.exists ? subject.title : String(row.cells[titleColumn] ?? "Untitled"),
           };
         });
       }

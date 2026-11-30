@@ -34,10 +34,10 @@ describe("relation cell picker", () => {
   });
   it("offers row anchors from a configured target database", async () => {
     const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-      if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { titleColumn: "title", columns: [], views: [] } } as T;
-      if (command === "store_database_window") {
+      if (command === "store_database_suggestions") {
         expect(args?.databaseId).toBe("target");
-        return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "A row" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
+        expect(args?.search).toBe("");
+        return { titleColumn: "title", window: { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "A row" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } } as T;
       }
       throw new Error(command);
     };
@@ -54,8 +54,7 @@ describe("relation cell picker", () => {
   });
   it("uses the subject title for a bound row in a target database", async () => {
     const invoke: Invoke = async <T,>(command: string) => {
-      if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { titleColumn: "title", columns: [], views: [] } } as T;
-      if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", subject: { kind: "source", id: "s" }, cells: { title: "Old title" } }], total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Current title", exists: true }] } as T;
+      if (command === "store_database_suggestions") return { titleColumn: "title", window: { revision: 1, rows: [{ id: "row", subject: { kind: "source", id: "s" }, cells: { title: "Old title" } }], total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Current title", exists: true }] } } as T;
       throw Error(command);
     };
     await act(async () => {

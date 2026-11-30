@@ -235,7 +235,7 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
     }
     return result;
   };
-  return async <T>(command: string, args: Record<string, unknown> = {}) => {
+  const invoke: Invoke = async <T>(command: string, args: Record<string, unknown> = {}) => {
     if (command === "store_formula_catalog") return { fields: [], properties: [], functions: [], templates: [], blocks: [], operators: [] } as T;
     if (command === "ai_status") return { configured: false } as T;
     if (command === "store_database_formula_check") {
@@ -257,6 +257,10 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
     }
     if (command === "store_database_open") {
       return { revision, rowCount: rows.length, schema: { titleColumn: "title", doneColumn, columns, views } } as T;
+    }
+    if (command === "store_database_suggestions") {
+      const window = await invoke("store_database_window", { view: { search: String(args.search ?? "") }, offset: 0, limit: 30 });
+      return { titleColumn: "title", window } as T;
     }
     if (command === "store_database_operators") {
       const basic = ["is", "isNot", "empty", "notEmpty"];
@@ -413,4 +417,5 @@ export function createDatabaseSpecimen(seedFromHost = false): Invoke {
     }
     throw new Error(`Specimen command not implemented: ${command}`);
   };
+  return invoke;
 }

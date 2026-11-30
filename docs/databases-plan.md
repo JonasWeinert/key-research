@@ -390,6 +390,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 gives the target-database relation picker a temporary suggestion request.
+  Concurrent requests share the target snapshot and release it when the last request
+  finishes unless a pane is shown or warm. Three lifecycle tests, dispatch and priority
+  tests, four focused renderer files (53 tests), and Electron typecheck passed. This
+  adds the command documented below; the broader review remains open.
+
 - Phase 7.4 changes rollup field discovery to read a related database's schema without
   opening its row snapshot. A put-away target stays out of the cache; two rollup-field
   tests and the host contract fixture passed. The broader review remains open.
@@ -905,6 +911,10 @@ The implemented host commands and JSON shapes are:
   the row's zero-based position in that evaluated view, or `null` if absent.
 - `store_database_row_ids`: `{databaseId: string, view: ViewSpec, offset: usize, limit: usize}` →
   `{revision: integer, ids: string[]}` in evaluated order, without loading cells into the renderer.
+- `store_database_suggestions`: `{databaseId: string, search: string}` →
+  `{titleColumn, window}`, where the window contains up to 30 matching rows and their
+  resolved references. A target without a shown or warm pane is kept only while its
+  concurrent suggestion requests run.
 - `store_database_apply`: `{databaseId: string, baseRevision: integer, ops: DatabaseOp[]}`
   → `{revision, rows, deletedRowIds, entry}`. `rows` contains the final `DatabaseRow`
   values for rows explicitly added or edited by the batch; schema-only conversions can

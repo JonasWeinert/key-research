@@ -42,6 +42,7 @@ describe("database client", () => {
     await commands.open("db");
     await commands.window("db", {}, 200, 100, "visible");
     await commands.window("db", { group: "status" }, 0, 30, "visible", "ready");
+    await commands.suggestions("db", "task");
     await commands.apply("db", 4, [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }]);
     await commands.rowIds("db", {}, 10, 20);
     await commands.row("db", "row");
@@ -55,6 +56,7 @@ describe("database client", () => {
       ["store_database_open", { databaseId: "db" }, "workspace"],
       ["store_database_window", { databaseId: "db", view: {}, offset: 200, limit: 100, $priority: "visible" }, "workspace"],
       ["store_database_window", { databaseId: "db", view: { group: "status" }, offset: 0, limit: 30, $priority: "visible", group: "ready" }, "workspace"],
+      ["store_database_suggestions", { databaseId: "db", search: "task" }, "workspace"],
       ["store_database_apply", { databaseId: "db", baseRevision: 4, ops: [{ type: "setCell", rowId: "row", columnId: "title", value: "New" }] }, "workspace"],
       ["store_database_row_ids", { databaseId: "db", view: {}, offset: 10, limit: 20 }, "workspace"],
       ["store_database_row", { databaseId: "db", rowId: "row" }, "workspace"],

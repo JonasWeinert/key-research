@@ -10,6 +10,12 @@ it("uses the host's filter operator names in the specimen", async () => {
   });
 });
 import { calendarViewSpec } from "./database-calendar-model";
+it("offers target-table suggestions in the same bounded shape as the host", async () => {
+  const invoke = createDatabaseSpecimen();
+  const result = await invoke<{ titleColumn: string; window: { rows: { id: string }[]; total: number } }>("store_database_suggestions", { databaseId: "specimen", search: "Research project 001" });
+  expect(result.titleColumn).toBe("title");
+  expect(result.window.rows.map(row => row.id)).toEqual(["row-0"]);
+});
 it("provides every database column type, a broken relation and grouped filtered windows", async () => {
   expect(specimenRows).toHaveLength(200);
   expect(specimenColumns.map((column) => column.type)).toEqual([

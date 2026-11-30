@@ -39,6 +39,7 @@ export function databaseCommands(invoke: Invoke, workspaceId: string) {
     create: (title: string) => invoke<DatabaseRecord>("store_database_create", { title }, workspaceId),
     formulaCheck: (databaseId: string, formula: string, columnId?: string) => invoke<DatabaseFormulaCheck>("store_database_formula_check", { databaseId, formula, ...(columnId ? { columnId } : {}) }, workspaceId),
     rollupFields: (databaseId: string, relation: string) => invoke<{ fields: DatabaseRollupField[] }>("store_database_rollup_fields", { databaseId, relation }, workspaceId),
+    suggestions: (databaseId: string, search: string) => invoke<{ titleColumn: string; window: DatabaseWindow }>("store_database_suggestions", { databaseId, search }, workspaceId),
     open: (databaseId: string) => invoke<DatabaseOpen>("store_database_open", { databaseId }, workspaceId),
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
       invoke<DatabaseWindow>("store_database_window", { databaseId, view, offset, limit, $priority: priority, ...(group !== undefined ? { group } : {}) }, workspaceId),

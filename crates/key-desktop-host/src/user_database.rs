@@ -40,6 +40,7 @@ struct Cache {
     residency: HashMap<String, Residency>,
     discard_versions: HashMap<String, u64>,
     pending: std::collections::HashSet<String>,
+    temporary_users: HashMap<String, usize>,
     evaluating_bytes: HashMap<String, usize>,
     budget: usize,
     sequence: u64,
@@ -121,6 +122,7 @@ impl Default for Lifecycle {
                 residency: HashMap::new(),
                 discard_versions: HashMap::new(),
                 pending: Default::default(),
+                temporary_users: Default::default(),
                 evaluating_bytes: Default::default(),
                 budget: SNAPSHOT_BUDGET,
                 sequence: 0,
@@ -185,6 +187,44 @@ fn default_schema() -> Schema {
 }
 
 impl Lifecycle {
+    /// Query another table for a picker without keeping its snapshot after the last
+    /// temporary request, unless a pane has made that table shown or warm meanwhile.
+    pub fn suggestions(
+        &self, store: &Store, library: &key_library::Library, id: &str, search: &str,
+    ) -> Result<serde_json::Value, String> {
+        struct Lease<'a> { lifecycle: &'a Lifecycle, id: &'a str }
+        impl Drop for Lease<'_> {
+            fn drop(&mut self) {
+                if let Ok(mut cache) = self.lifecycle.0.cache.lock() {
+                    if let Some(count) = cache.temporary_users.get_mut(self.id) {
+                        *count -= 1;
+                        if *count == 0 {
+                            cache.temporary_users.remove(self.id);
+                            if !cache.residency.contains_key(self.id) {
+                                cache.entries.remove(self.id);
+                            }
+                        }
+                    }
+                    self.lifecycle.0.changed.notify_all();
+                }
+            }
+        }
+        {
+            let mut cache = self.0.cache.lock().map_err(|_| "Database cache lock poisoned")?;
+            *cache.temporary_users.entry(id.to_string()).or_default() += 1;
+            self.0.changed.notify_all();
+        }
+        let _lease = Lease { lifecycle: self, id };
+        let view = ViewSpec { search: search.to_string(), ..Default::default() };
+        loop {
+            let opened = self.open(store, library, id)?;
+            let window = self.window(store, library, id, &view, 0, 30)?;
+            if opened.revision == window.revision {
+                return Ok(serde_json::json!({"titleColumn":opened.schema.title_column,"window":window}));
+            }
+        }
+    }
+
     pub fn rollup_fields(
         &self,
         store: &Store,
@@ -2022,6 +2062,86 @@ mod tests {
         let fields = lifecycle.rollup_fields(&store, &library, &source.id, "refs").unwrap();
         assert!(fields["fields"].as_array().unwrap().iter().any(|field| field["id"] == "score"));
         assert!(!lifecycle.0.cache.lock().unwrap().entries.contains_key(&target.id));
+    }
+
+    #[test]
+    fn suggestions_release_unresident_targets_but_preserve_resident_ones() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Target").unwrap();
+        store.save_database_row(&table.id, Some("row"), "A", None, json!({"title":"Sparrow"}).as_object().unwrap(), "").unwrap();
+        lifecycle.set_residency(&library, &table.id, Residency::PutAway).unwrap();
+        let result = lifecycle.suggestions(&store, &library, &table.id, "Spar").unwrap();
+        assert_eq!(result["titleColumn"], "title");
+        assert_eq!(result["window"]["rows"][0]["id"], "row");
+        assert!(!lifecycle.0.cache.lock().unwrap().entries.contains_key(&table.id));
+        for residency in [Residency::Shown, Residency::Warm] {
+            lifecycle.set_residency(&library, &table.id, residency).unwrap();
+            lifecycle.suggestions(&store, &library, &table.id, "").unwrap();
+            assert!(lifecycle.0.cache.lock().unwrap().entries.contains_key(&table.id));
+        }
+        assert!(lifecycle.suggestions(&store, &library, "missing", "").is_err());
+        assert!(!lifecycle.0.cache.lock().unwrap().temporary_users.contains_key("missing"));
+    }
+
+    #[test]
+    fn overlapping_suggestions_release_after_both_requests_finish() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Target").unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_after_read = Some(table.id.clone());
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| lifecycle.suggestions(&store, &library, &table.id, ""));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.read_paused { cache = lifecycle.0.changed.wait(cache).unwrap(); }
+            }
+            let second = scope.spawn(|| lifecycle.suggestions(&store, &library, &table.id, ""));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while cache.temporary_users.get(&table.id) != Some(&2) {
+                    let (next, timeout) = lifecycle.0.changed.wait_timeout(cache, Duration::from_secs(5)).unwrap();
+                    assert!(!timeout.timed_out(), "second suggestion did not start");
+                    cache = next;
+                }
+                cache.pause_after_read = None;
+                lifecycle.0.changed.notify_all();
+            }
+            first.join().unwrap().unwrap();
+            second.join().unwrap().unwrap();
+        });
+        let cache = lifecycle.0.cache.lock().unwrap();
+        assert!(!cache.entries.contains_key(&table.id));
+        assert!(!cache.temporary_users.contains_key(&table.id));
+    }
+
+    #[test]
+    fn suggestions_keep_a_target_shown_while_loading() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Target").unwrap();
+        lifecycle.0.cache.lock().unwrap().pause_after_read = Some(table.id.clone());
+        std::thread::scope(|scope| {
+            let request = scope.spawn(|| lifecycle.suggestions(&store, &library, &table.id, ""));
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                while !cache.read_paused { cache = lifecycle.0.changed.wait(cache).unwrap(); }
+            }
+            lifecycle.set_residency(&library, &table.id, Residency::Shown).unwrap();
+            {
+                let mut cache = lifecycle.0.cache.lock().unwrap();
+                cache.pause_after_read = None;
+                lifecycle.0.changed.notify_all();
+            }
+            request.join().unwrap().unwrap();
+        });
+        assert!(lifecycle.0.cache.lock().unwrap().entries[&table.id].shown);
     }
 
     #[test]
