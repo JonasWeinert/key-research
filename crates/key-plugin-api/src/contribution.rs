@@ -48,6 +48,42 @@ pub struct Contributions {
     pub context_keys: Vec<ContextKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser: Option<BrowserContributions>,
+    /// What the plugin mounts at the app level, outside any one view (the shell's `hosts` point).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hosts: Vec<HostContribution>,
+}
+
+/// The places the shell offers for `hosts` contributions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum HostSlot {
+    // Sheets, dialogs and overlays that open on an event, under the shell's own sheets.
+    #[serde(rename = "app.start")]
+    AppStart,
+    // The same, above the shell's own sheets.
+    #[serde(rename = "app.end")]
+    AppEnd,
+    // A quiet line above the sidebar's Settings row.
+    #[serde(rename = "sidebar.footer")]
+    SidebarFooter,
+    // The frame around a reader's docked panel; the first host that accepts the reader draws it.
+    #[serde(rename = "pane.dock")]
+    PaneDock,
+    // What sits over a browser tab's native page, in order.
+    #[serde(rename = "web.chrome")]
+    WebChrome,
+}
+
+/// A host: its id, the slot it mounts in and its order there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HostContribution {
+    pub id: String,
+    pub slot: HostSlot,
+    #[serde(default)]
+    pub order: i32,
+    pub ui: UiSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
 }
 
 /// A catalogue entry (B1's `Spec`), owned by this plugin. Its name starts with the plugin id;
@@ -438,6 +474,9 @@ pub struct BrowserContributions {
     pub page_actions: Vec<PageAction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panel_sections: Vec<PanelSection>,
+    /// Extra fields on the add-on's Save card.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub save_fields: Vec<SaveField>,
 }
 
 /// On matching pages, run these capabilities and send the results to `extractor` in Key.
@@ -456,6 +495,8 @@ pub enum PagePlacement {
     Panel,
     ContextMenu,
     Toolbar,
+    // The floating pill on the page.
+    Pill,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -467,6 +508,43 @@ pub struct PageAction {
     /// The Key action run with the capability results the rule allows on this site.
     pub action: String,
     pub matches: Vec<String>,
+    /// The page capabilities whose results go with the call (each needs its grant on the site).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<crate::PageCapability>,
+    /// A symbol from the add-on's fixed icon set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SaveFieldInput {
+    Text,
+    Choice,
+    Toggle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveFieldOption {
+    pub value: String,
+    pub label: String,
+}
+
+/// A field on the add-on's Save card, drawn with its fixed controls. On save, `action` runs
+/// in Key with `{sourceId, url, value}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveField {
+    pub id: String,
+    pub label: String,
+    pub input: SaveFieldInput,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SaveFieldOption>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    pub matches: Vec<String>,
+    pub action: String,
 }
 
 /// A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer.

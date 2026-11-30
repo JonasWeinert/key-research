@@ -10,11 +10,13 @@
 mod digest;
 mod loader;
 mod package;
+mod path;
 mod signature;
 
 pub use digest::*;
 pub use loader::*;
 pub use package::*;
+pub use path::*;
 pub use signature::*;
 
 #[cfg(test)]

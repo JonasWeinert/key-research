@@ -61,8 +61,16 @@
       if (s.view === 'save' && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();
       if (s.view === 'document' && K.createDocumentView) return K.createDocumentView({ doc, state: s, send, cite: query => void changeView('cite', query ? { citeDraft: { ...(s.citeDraft ?? {}), query } } : {}), changed: patch => { state = { ...state, ...patch }; } });
       if (s.view === 'cite' && K.createCiteView) return K.createCiteView({ doc, state: s, send, notice, changed: citeDraft => { state = { ...state, citeDraft }; } });
-      if (s.view === 'save' && (s.preview || s.saved) && K.createSaveView) return K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged });
+      if (s.view === 'save' && (s.preview || s.saved) && K.createSaveView) return withPlugins(K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged }));
       return loadingView();
+    }
+    /** Plugins' panel sections and actions under the Save view (contributions.js). */
+    function withPlugins(view) {
+      const area = K.contributions?.createPluginArea({ doc, state, send, notice });
+      if (!area) return view;
+      const wrap = el('div', 'with-plugins'); wrap.append(view, area);
+      wrap.dispose = () => view.dispose?.(); if (view.captureChanged) wrap.captureChanged = c => view.captureChanged(c);
+      return wrap;
     }
     function checkState() {
       const kind = state.preview?.pageState;
@@ -122,9 +130,9 @@
         if (!draft.collectionId && remembered?.collectionId && remembered.workspaceId === targets.workspace.id) draft.collectionId = remembered.collectionId;
         if (draft.collectionId && !targets.collections.some(c => c.id === draft.collectionId)) delete draft.collectionId;
         if (workspaceId && workspaceId !== state.workspace?.id) delete draft.updateId;
-        const preview = await send({ keyUi: 'preview', tabId: tab.id, intent: state.intent, workspaceId: targets.workspace.id });
+        const [preview, contributions] = await Promise.all([send({ keyUi: 'preview', tabId: tab.id, intent: state.intent, workspaceId: targets.workspace.id }), send({ keyUi: 'contributions', tabId: tab.id }).catch(() => ({ plugins: [] }))]);
         if (disposed || request !== sequence) return;
-        render({ ...state, preview, targets, workspace: targets.workspace, draft, phase: CHECK_STATES.includes(preview.pageState) ? 'check' : 'ready' });
+        render({ ...state, preview, contributions, targets, workspace: targets.workspace, draft, phase: CHECK_STATES.includes(preview.pageState) ? 'check' : 'ready' });
       } catch (error) { if (!disposed && request === sequence) render({ ...state, phase: 'error', error: error.message }); }
     }
     async function changeView(view, patch = {}) {

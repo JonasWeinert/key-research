@@ -90,11 +90,14 @@
         if (action.href) el.href = action.href; else { el.type = 'button'; keepFocus(el); el.addEventListener('click', () => void run(action.op)); }
         body.append(el);
       }
+      if (state.pluginNote && !model.status) { const s = doc.createElement('span'); s.className = 'status'; s.setAttribute('role', 'status'); s.textContent = state.pluginNote; body.append(s); }
       if (model.status) { const s = doc.createElement('span'); s.className = 'status'; s.setAttribute('role', 'status'); s.textContent = model.status; body.append(s); }
       badge.hidden = !model.tone; if (model.tone) badge.dataset.tone = model.tone;
       menu.replaceChildren();
       const item = (label, onClick) => { const b = doc.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = label; b.addEventListener('click', () => { closeMenu(); onClick(); }); menu.append(b); };
       if (model.readingList && !model.busy) item('Add to reading list', () => void run('readingList'));
+      // Plugins' pill actions (data from Key; the action runs in Key).
+      for (const a of (state.pluginActions ?? []).slice(0, 6)) item(String(a.title), () => void runPlugin(a));
       item('Open Key’s panel', () => void openPanel());
       menu.append(doc.createElement('hr'));
       item('Hide on this site', () => void hide('site'));
@@ -105,6 +108,11 @@
       for (const b of body.querySelectorAll('button')) b.disabled = true;
       try { const next = await send({ action: 'pillDo', op }); if (next?.state) state = { ...state, ...next.state }; }
       catch (error) { state = { ...state, capture: { ...(state.capture ?? {}), fullText: { state: 'failed', detail: error.message } } }; }
+      draw(); expand();
+    }
+    async function runPlugin(a) {
+      try { const r = await send({ action: 'pillContribute', pluginId: a.pluginId, id: a.id }); state = { ...state, pluginNote: r?.result?.message ?? `${a.title}: done` }; }
+      catch (error) { state = { ...state, pluginNote: error.message }; }
       draw(); expand();
     }
     function openPanel() { return send({ action: 'panel', view: 'save' }).catch(() => {}); }

@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.springer",
+  "name": "Springer Link",
+  "version": "0.1.0",
+  "publisher": { "id": "org.key", "name": "Key" },
+  "description": "Reads books, chapters and articles on Springer Link with their real container, ISBN and publisher.",
+  "license": "MIT",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "wasm", "component": "springer.wasm", "world": "key:plugin/extractor@0.1.0" },
+  "provides": [
+    { "seam": "metadata.extractors", "version": "1.0.0", "priority": 50 }
+  ],
+  "permissions": [
+    { "permission": { "kind": "provide", "seams": ["metadata.extractors"] }, "reason": "Adds a metadata reader for Springer Link." },
+    {
+      "permission": { "kind": "browserPage", "capabilities": ["readMetadata", "detectIdentifiers"], "sites": ["https://link.springer.com/*"] },
+      "reason": "Reads the page you save from Springer Link."
+    }
+  ],
+  "contributes": {
+    "extractors": [{ "id": "springer", "kind": "metadata", "matches": ["https://link.springer.com/*"], "export": "extract", "priority": 50 }],
+    "browser": {
+      "sites": [{ "matches": ["https://link.springer.com/*"], "capabilities": ["readMetadata", "detectIdentifiers"], "extractor": "springer" }]
+    }
+  },
+  "scheduling": { "share": 10, "idleUnloadSecs": 30, "memoryMb": 16 }
+}

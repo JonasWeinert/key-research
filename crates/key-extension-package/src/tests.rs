@@ -3,15 +3,9 @@ use std::{
     fs::{self, File},
     io::Write,
     path::{Path, PathBuf},
-    str::FromStr,
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use key_extension_api::{
-    CURRENT_MANIFEST_SCHEMA, CapabilityRequirements, CompatibleVersion, ContributionSet,
-    ExtensionEntrypoint, ExtensionId, ExtensionManifest, ExtensionVersion, HostCompatibility,
-    PackagePath, Publisher, SettingsSchema, StorageRequirements,
-};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
@@ -46,52 +40,25 @@ impl Drop for TempDirectory {
     }
 }
 
-fn version(value: &str) -> ExtensionVersion {
-    ExtensionVersion::from_str(value).unwrap()
-}
-
-fn requirement(value: &str) -> CompatibleVersion {
-    CompatibleVersion::from_str(value).unwrap()
-}
-
-fn wasm_manifest() -> ExtensionManifest {
-    ExtensionManifest {
-        schema_version: CURRENT_MANIFEST_SCHEMA,
-        id: ExtensionId::parse("org.example.package-test").unwrap(),
-        name: "Package Test".into(),
-        version: version("1.0.0"),
-        publisher: Publisher {
-            id: "org.example".into(),
-            name: "Example".into(),
-        },
-        description: "Package loader fixture".into(),
-        license: "MIT".into(),
-        compatibility: HostCompatibility {
-            extension_api: requirement("^0.1"),
-            minimum_host: None,
-            platforms: Vec::new(),
-        },
-        entrypoint: ExtensionEntrypoint::WasmComponent {
-            component: PackagePath::parse("component.wasm").unwrap(),
-            world: "key:extension/test@0.1.0".into(),
-            ui: Some(PackagePath::parse("ui.json").unwrap()),
-        },
-        dependencies: Vec::new(),
-        capabilities: CapabilityRequirements::default(),
-        permissions: Vec::new(),
-        contributions: ContributionSet::default(),
-        settings: SettingsSchema::default(),
-        storage: StorageRequirements::default(),
-    }
+fn wasm_manifest() -> Vec<u8> {
+    serde_json::to_vec_pretty(&serde_json::json!({
+        "manifestVersion": 1,
+        "id": "org.example.package-test",
+        "name": "Package Test",
+        "version": "1.0.0",
+        "publisher": { "id": "org.example", "name": "Example" },
+        "description": "Package loader fixture",
+        "license": "MIT",
+        "layer": "user",
+        "keyApi": "^0.1",
+        "runtime": { "kind": "wasm", "component": "component.wasm", "world": "key:plugin/plugin@0.1.0" }
+    }))
+    .unwrap()
 }
 
 fn valid_files() -> BTreeMap<String, Vec<u8>> {
     BTreeMap::from([
-        (
-            "manifest.toml".into(),
-            toml::to_string(&wasm_manifest()).unwrap().into_bytes(),
-        ),
-        ("ui.json".into(), br#"{"kind":"panel"}"#.to_vec()),
+        ("manifest.json".into(), wasm_manifest()),
         (
             "component.wasm".into(),
             b"\0asm\x0d\0\x01\0fixture".to_vec(),
@@ -173,11 +140,14 @@ fn archive_and_directory_produce_same_immutable_content() {
     assert!(archived.archive_sha256().is_some());
     assert!(unpacked.archive_sha256().is_none());
     assert_eq!(archived.assets().len(), 1);
-    assert!(archived.ui().is_some());
+    assert!(archived.ui().is_none());
     assert!(archived.component().is_some());
 
-    fs::write(development.join("ui.json"), b"changed").unwrap();
-    assert_eq!(unpacked.ui().unwrap().bytes(), br#"{"kind":"panel"}"#);
+    fs::write(development.join("component.wasm"), b"changed").unwrap();
+    assert_eq!(
+        unpacked.component().unwrap().bytes(),
+        b"\0asm\x0d\0\x01\0fixture"
+    );
 }
 
 #[test]
@@ -210,7 +180,7 @@ fn traversal_and_duplicate_paths_are_rejected_before_manifest_use() {
     write_zip(
         &traversal,
         &[(
-            "../manifest.toml".into(),
+            "../manifest.json".into(),
             b"bad".to_vec(),
             CompressionMethod::Stored,
         )],
@@ -222,12 +192,12 @@ fn traversal_and_duplicate_paths_are_rejected_before_manifest_use() {
     ));
 
     let duplicate = temp.path().join("duplicate.keyext");
-    let manifest = toml::to_string(&wasm_manifest()).unwrap().into_bytes();
+    let manifest = wasm_manifest();
     write_zip(
         &duplicate,
         &[
             (
-                "manifest.toml".into(),
+                "manifest.json".into(),
                 manifest.clone(),
                 CompressionMethod::Stored,
             ),
@@ -241,8 +211,8 @@ fn traversal_and_duplicate_paths_are_rejected_before_manifest_use() {
     let mut replacements = 0;
     for offset in 0..=duplicate_bytes.len() - b"manifesx.toml".len() {
         if &duplicate_bytes[offset..offset + b"manifesx.toml".len()] == b"manifesx.toml" {
-            duplicate_bytes[offset..offset + b"manifest.toml".len()]
-                .copy_from_slice(b"manifest.toml");
+            duplicate_bytes[offset..offset + b"manifest.json".len()]
+                .copy_from_slice(b"manifest.json");
             replacements += 1;
         }
     }
@@ -252,7 +222,7 @@ fn traversal_and_duplicate_paths_are_rejected_before_manifest_use() {
     assert!(
         matches!(
             duplicate_result,
-            Err(PackageError::DuplicatePath(ref path)) if path == "manifest.toml"
+            Err(PackageError::DuplicatePath(ref path)) if path == "manifest.json"
         ),
         "unexpected duplicate-name result: {duplicate_result:?}"
     );
@@ -265,13 +235,13 @@ fn zip_symlinks_are_rejected() {
     let file = File::create(&archive).unwrap();
     let mut writer = ZipWriter::new(file);
     writer
-        .add_symlink("manifest.toml", "elsewhere", SimpleFileOptions::default())
+        .add_symlink("manifest.json", "elsewhere", SimpleFileOptions::default())
         .unwrap();
     writer.finish().unwrap();
     assert!(matches!(
         loader_with(PackageLimits::default())
             .load_keyext(archive, &DenyAllSignatureVerifier),
-        Err(PackageError::SymlinkEntry(path)) if path == "manifest.toml"
+        Err(PackageError::SymlinkEntry(path)) if path == "manifest.json"
     ));
 }
 
@@ -283,11 +253,11 @@ fn development_directory_symlinks_are_never_followed() {
     let temp = TempDirectory::new();
     let development = temp.path().join("development");
     fs::create_dir(&development).unwrap();
-    symlink("outside", development.join("manifest.toml")).unwrap();
+    symlink("outside", development.join("manifest.json")).unwrap();
     assert!(matches!(
         loader_with(PackageLimits::default())
             .load_development_directory(development, &DenyAllSignatureVerifier),
-        Err(PackageError::SymlinkEntry(path)) if path == "manifest.toml"
+        Err(PackageError::SymlinkEntry(path)) if path == "manifest.json"
     ));
 }
 
@@ -375,17 +345,23 @@ fn highly_compressed_entry_is_rejected_without_expansion() {
 #[test]
 fn malformed_manifest_ui_component_and_assets_are_rejected() {
     let mut invalid_manifest = valid_files();
-    invalid_manifest.insert("manifest.toml".into(), b"not = [toml".to_vec());
+    invalid_manifest.insert("manifest.json".into(), b"{ not json".to_vec());
     assert!(matches!(
         load_result(invalid_manifest),
         Err(PackageError::InvalidManifest(_))
     ));
 
-    let mut invalid_ui = valid_files();
-    invalid_ui.insert("ui.json".into(), b"{".to_vec());
+    let mut invalid_plugin = valid_files();
+    invalid_plugin.insert(
+        "manifest.json".into(),
+        String::from_utf8(wasm_manifest())
+            .unwrap()
+            .replace("org.example.package-test", "Not An Id")
+            .into_bytes(),
+    );
     assert!(matches!(
-        load_result(invalid_ui),
-        Err(PackageError::InvalidUi(_))
+        load_result(invalid_plugin),
+        Err(PackageError::ManifestValidation(_))
     ));
 
     let mut invalid_component = valid_files();

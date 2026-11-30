@@ -67,6 +67,8 @@ const scenarios = {
   'shell-restricted': { tab: { id: 9, title: 'Settings', url: 'chrome://settings/' } },
   'save-loading': { preview: 'hang' },
   'save-ready': { preview: preview() },
+  'save-plugins': { preview: preview(), contributions: { plugins: [{ id: 'org.example.wordcount', name: 'Word Count', pageActions: [{ id: 'count', title: 'Count words', placement: 'panel', icon: 'list', capabilities: ['readSelection'] }, { id: 'outline', title: 'Outline sections', placement: 'panel', icon: 'article', capabilities: ['readMetadata'] }], panelSections: [{ id: 'count', title: 'Word count' }], saveFields: [{ id: 'length', label: 'Length', input: 'choice', options: [{ value: 'short', label: 'Short read' }, { value: 'long', label: 'Long read' }] }] }] },
+    pluginTree: { component: 'Section', props: { title: 'Word count' }, children: [{ component: 'Stack', props: { direction: 'horizontal', gap: 'small' }, children: [{ component: 'Badge', props: { text: '4,812 words', tone: 'info' } }, { component: 'Badge', props: { text: '21 min read', tone: 'neutral' } }] }, { component: 'Text', props: { text: '27,402 characters without spaces', style: 'caption', tone: 'secondary' } }] } },
   'save-collections': { preview: preview(), steps: [['click', '.collection-current']] },
   'save-details-open': { preview: preview(), steps: [['click', '.abstract summary'], ['click', '.item-card .disclosure summary']] },
   'save-duplicate': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true, title: 'Jumper et al. (2021) · Protein structure' }] }) },
@@ -151,6 +153,8 @@ function mock({ scenario, theme, data }) {
       return { ok: true };
     },
     document: () => s.resolved ?? resolvedDocs,
+    contributions: () => s.contributions ?? { plugins: [] },
+    contribute: m => m.kind === 'panelSection' ? { tree: s.pluginTree } : { result: {} },
   };
   const sendMessage = async m => { const answer = await (answers[m.keyUi]?.(m) ?? hang()); return answer; };
   globalThis.KeyBrowser.citationHref = c => c.href;

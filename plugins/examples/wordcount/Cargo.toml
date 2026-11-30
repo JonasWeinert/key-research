@@ -1,0 +1,24 @@
+# Word Count, an example third-party WASM plugin (world key:plugin/plugin, written in Rust).
+# Any language with a component toolchain works the same way: the contract is the WIT in
+# crates/key-plugin-host/wit. tools/build-wasm-plugins.mjs builds it into ../packages.
+[package]
+name = "key-example-wordcount"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1"
+wit-bindgen = { version = "0.60.0", default-features = false, features = ["macros", "realloc"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

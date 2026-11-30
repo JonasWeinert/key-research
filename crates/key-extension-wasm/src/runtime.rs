@@ -1,17 +1,21 @@
+//! The sandbox every Key WASM plugin runs in: one wasmtime engine with the component model,
+//! fuel and epoch interruption, per-instance memory limits and an empty linker. Hosts add
+//! only the interfaces a plugin's grants allow (`key-plugin-host`); nothing ambient
+//! (filesystem, sockets, environment, clocks) is ever linked here.
 use std::{
     fmt,
     sync::{Arc, Condvar, Mutex},
     thread::{self, JoinHandle},
 };
 
-use key_extension_api::{EffectRequest, EventEnvelope, ExtensionUpdate, LifecycleState};
 use wasmtime::{
-    Config, Engine, Store, StoreLimits, StoreLimitsBuilder, Trap,
-    component::{Component, Instance, Linker},
+    Config, Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, Trap,
+    component::{Component, Linker},
 };
 
 use crate::{WasmDiagnostic, WasmDiagnosticCode, WasmRuntimeLimits, WasmStage};
 
+/// A shared engine and its epoch ticker. Cheap to clone.
 #[derive(Clone)]
 pub struct WasmRuntime {
     inner: Arc<RuntimeInner>,
@@ -19,19 +23,31 @@ pub struct WasmRuntime {
 
 struct RuntimeInner {
     engine: Engine,
-    limits: WasmRuntimeLimits,
     ticker: EpochTicker,
 }
 
+impl fmt::Debug for WasmRuntime {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("WasmRuntime").finish_non_exhaustive()
+    }
+}
+
 impl WasmRuntime {
-    pub fn new(limits: WasmRuntimeLimits) -> Result<Self, WasmDiagnostic> {
-        limits.validate()?;
+    /// `tick` is the epoch interval; per-call deadlines are counted in ticks.
+    pub fn new(tick: std::time::Duration, maximum_wasm_stack_bytes: usize) -> Result<Self, WasmDiagnostic> {
+        if tick.is_zero() || maximum_wasm_stack_bytes == 0 {
+            return Err(WasmDiagnostic::new(
+                WasmDiagnosticCode::InvalidConfiguration,
+                WasmStage::Configuration,
+                "epoch tick and stack size must be greater than zero",
+            ));
+        }
         let mut config = Config::new();
         config
             .wasm_component_model(true)
             .consume_fuel(true)
             .epoch_interruption(true)
-            .max_wasm_stack(limits.maximum_wasm_stack_bytes);
+            .max_wasm_stack(maximum_wasm_stack_bytes);
         let engine = Engine::new(&config).map_err(|error| {
             WasmDiagnostic::new(
                 WasmDiagnosticCode::InvalidConfiguration,
@@ -39,77 +55,35 @@ impl WasmRuntime {
                 error.to_string(),
             )
         })?;
-        let ticker = EpochTicker::new(engine.clone(), limits.epoch_tick_interval)?;
-        Ok(Self {
-            inner: Arc::new(RuntimeInner {
-                engine,
-                limits,
-                ticker,
-            }),
-        })
+        let ticker = EpochTicker::new(engine.clone(), tick)?;
+        Ok(Self { inner: Arc::new(RuntimeInner { engine, ticker }) })
     }
 
     #[must_use]
-    pub fn limits(&self) -> &WasmRuntimeLimits {
-        &self.inner.limits
+    pub fn engine(&self) -> &Engine {
+        &self.inner.engine
     }
 
-    pub fn compile(&self, bytes: &[u8]) -> Result<CompiledExtensionComponent, WasmDiagnostic> {
-        if bytes.len() > self.inner.limits.maximum_component_bytes {
+    /// Compiles a component's bytes. Nothing runs.
+    pub fn compile(&self, bytes: &[u8], limits: &WasmRuntimeLimits) -> Result<Component, WasmDiagnostic> {
+        if bytes.len() > limits.maximum_component_bytes {
             return Err(WasmDiagnostic::new(
                 WasmDiagnosticCode::ComponentTooLarge,
                 WasmStage::Validation,
-                format!(
-                    "component is {} bytes; limit is {} bytes",
-                    bytes.len(),
-                    self.inner.limits.maximum_component_bytes
-                ),
+                format!("component is {} bytes; limit is {} bytes", bytes.len(), limits.maximum_component_bytes),
             ));
         }
-        let component = Component::new(&self.inner.engine, bytes)
-            .map_err(|error| map_wasmtime_error(error, WasmStage::Compilation))?;
-        Ok(CompiledExtensionComponent {
-            runtime: Arc::clone(&self.inner),
-            component,
-            source_bytes: bytes.len(),
-        })
+        Component::new(&self.inner.engine, bytes).map_err(|error| map_wasmtime_error(error, WasmStage::Compilation))
     }
 
-    pub fn instantiate(&self, bytes: &[u8]) -> Result<WasmExtensionInstance, WasmDiagnostic> {
-        self.compile(bytes)?.instantiate()
-    }
-
-    /// Advance the engine epoch manually. The runtime also advances it from a
-    /// sleeping ticker while calls are active, but this hook makes deterministic
-    /// host scheduling and tests possible.
-    pub fn increment_epoch(&self) {
-        self.inner.engine.increment_epoch();
-    }
-}
-
-pub struct CompiledExtensionComponent {
-    runtime: Arc<RuntimeInner>,
-    component: Component,
-    source_bytes: usize,
-}
-
-impl fmt::Debug for CompiledExtensionComponent {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("CompiledExtensionComponent")
-            .field("source_bytes", &self.source_bytes)
-            .finish_non_exhaustive()
-    }
-}
-
-impl CompiledExtensionComponent {
+    /// A linker with nothing in it.
     #[must_use]
-    pub fn source_bytes(&self) -> usize {
-        self.source_bytes
+    pub fn linker<T: 'static>(&self) -> Linker<Sandboxed<T>> {
+        Linker::new(&self.inner.engine)
     }
 
-    pub fn instantiate(&self) -> Result<WasmExtensionInstance, WasmDiagnostic> {
-        let limits = &self.runtime.limits;
+    /// A store for one instance, bounded by `limits`. `host` is the host's own per-instance state.
+    pub fn store<T: 'static>(&self, limits: &WasmRuntimeLimits, host: T) -> Store<Sandboxed<T>> {
         let store_limits = StoreLimitsBuilder::new()
             .memory_size(limits.maximum_memory_bytes)
             .table_elements(limits.maximum_table_elements)
@@ -119,284 +93,85 @@ impl CompiledExtensionComponent {
             .trap_on_grow_failure(true)
             .build();
         let mut store = Store::new(
-            &self.runtime.engine,
-            WasmStoreData {
-                store_limits,
-                budget: InvocationBudget::new(limits),
-            },
+            &self.inner.engine,
+            Sandboxed { store_limits: Metered { inner: store_limits, memory_bytes: 0 }, budget: InvocationBudget::new(limits), limits: limits.clone(), host },
         );
         store.limiter(|state| &mut state.store_limits);
-        prepare_store(&mut store, limits)?;
-        let _active_call = self.runtime.ticker.enter();
-        // The linker is intentionally empty. WASI, filesystem, sockets,
-        // clocks, randomness, and host capabilities are absent unless a later
-        // permissioned adapter explicitly adds a narrow interface.
-        let linker = Linker::<WasmStoreData>::new(&self.runtime.engine);
-        let instance = linker
-            .instantiate(&mut store, &self.component)
-            .map_err(|error| map_wasmtime_error(error, WasmStage::Instantiation))?;
-        Ok(WasmExtensionInstance {
-            runtime: Arc::clone(&self.runtime),
-            store: Some(store),
-            instance: Some(instance),
-            state: LifecycleState::Validated,
-        })
-    }
-}
-
-pub struct WasmExtensionInstance {
-    runtime: Arc<RuntimeInner>,
-    store: Option<Store<WasmStoreData>>,
-    instance: Option<Instance>,
-    state: LifecycleState,
-}
-
-impl fmt::Debug for WasmExtensionInstance {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("WasmExtensionInstance")
-            .field("state", &self.state)
-            .field("loaded", &self.is_loaded())
-            .finish_non_exhaustive()
-    }
-}
-
-impl WasmExtensionInstance {
-    #[must_use]
-    pub const fn state(&self) -> LifecycleState {
-        self.state
+        store
     }
 
-    #[must_use]
-    pub fn is_loaded(&self) -> bool {
-        self.store.is_some() && self.instance.is_some()
-    }
-
-    pub fn activate(&mut self) -> Result<(), WasmDiagnostic> {
-        if self.state != LifecycleState::Validated {
-            return Err(
-                self.lifecycle_error(WasmStage::Activation, "activation requires validated state")
-            );
-        }
-        self.call_unit_raw("activate", WasmStage::Activation)?;
-        self.state = LifecycleState::Active;
-        Ok(())
-    }
-
-    pub fn suspend(&mut self) -> Result<(), WasmDiagnostic> {
-        if self.state != LifecycleState::Active {
-            return Err(self.lifecycle_error(
-                WasmStage::Invocation,
-                "only an active extension can be suspended",
-            ));
-        }
-        self.state = LifecycleState::Suspended;
-        Ok(())
-    }
-
-    pub fn resume(&mut self) -> Result<(), WasmDiagnostic> {
-        if self.state != LifecycleState::Suspended {
-            return Err(self.lifecycle_error(
-                WasmStage::Invocation,
-                "only a suspended extension can be resumed",
-            ));
-        }
-        self.state = LifecycleState::Active;
-        Ok(())
-    }
-
-    /// Invoke a unit-typed diagnostic or extension export. Normal extension
-    /// traffic should use [`Self::dispatch`].
-    pub fn call_unit(&mut self, export: &str) -> Result<(), WasmDiagnostic> {
-        self.require_active()?;
-        self.call_unit_raw(export, WasmStage::Invocation)
-    }
-
-    /// Call the byte transport defined by `wit/extension.wit`.
-    pub fn call_bytes(&mut self, export: &str, input: &[u8]) -> Result<Vec<u8>, WasmDiagnostic> {
-        self.require_active()?;
-        if input.len() > self.runtime.limits.maximum_input_bytes {
-            return Err(WasmDiagnostic::new(
-                WasmDiagnosticCode::InputLimitExceeded,
-                WasmStage::Invocation,
-                format!(
-                    "input is {} bytes; limit is {} bytes",
-                    input.len(),
-                    self.runtime.limits.maximum_input_bytes
-                ),
-            ));
-        }
-        let runtime = Arc::clone(&self.runtime);
-        let (store, instance) = self.loaded_parts_mut(WasmStage::Invocation)?;
-        prepare_store(store, &runtime.limits)?;
-        let _active_call = runtime.ticker.enter();
-        let function = instance
-            .get_typed_func::<(Vec<u8>,), (Vec<u8>,)>(&mut *store, export)
-            .map_err(|error| map_export_error(error, WasmStage::Invocation))?;
-        let result = function
-            .call(&mut *store, (input.to_vec(),))
-            .map_err(|error| map_wasmtime_error(error, WasmStage::Invocation));
-        let output = match result {
-            Ok((output,)) => output,
-            Err(error) => {
-                self.mark_failed(&error);
-                return Err(error);
-            }
-        };
-        if output.len() > runtime.limits.maximum_output_bytes {
-            return Err(WasmDiagnostic::new(
-                WasmDiagnosticCode::OutputLimitExceeded,
-                WasmStage::Invocation,
-                format!(
-                    "output is {} bytes; limit is {} bytes",
-                    output.len(),
-                    runtime.limits.maximum_output_bytes
-                ),
-            ));
-        }
-        Ok(output)
-    }
-
-    /// Serialize one typed host event and deserialize the bounded state/effect
-    /// update returned by the component.
-    pub fn dispatch(&mut self, event: &EventEnvelope) -> Result<ExtensionUpdate, WasmDiagnostic> {
-        let input = serde_json::to_vec(event).map_err(|error| {
-            WasmDiagnostic::new(
-                WasmDiagnosticCode::Serialization,
-                WasmStage::Invocation,
-                error.to_string(),
-            )
+    /// Starts one guest call: fresh fuel, a fresh wall-clock deadline and host-call budget.
+    /// Keep the returned guard alive for the whole call.
+    pub fn begin_call<T>(&self, store: &mut Store<Sandboxed<T>>) -> Result<ActiveEpochCall, WasmDiagnostic> {
+        let limits = store.data().limits.clone();
+        store.data_mut().budget.begin_invocation();
+        store.set_fuel(limits.fuel_per_invocation).map_err(|error| {
+            WasmDiagnostic::new(WasmDiagnosticCode::InvalidConfiguration, WasmStage::Configuration, error.to_string())
         })?;
-        let output = self.call_bytes("handle-event", &input)?;
-        #[derive(serde::Deserialize)]
-        #[serde(untagged)]
-        enum GuestUpdate {
-            Current(ExtensionUpdate),
-            Legacy(Vec<EffectRequest>),
-        }
-        let update: GuestUpdate = serde_json::from_slice(&output).map_err(|error| {
-            WasmDiagnostic::new(
-                WasmDiagnosticCode::Serialization,
-                WasmStage::Invocation,
-                error.to_string(),
-            )
-        })?;
-        let update = match update {
-            GuestUpdate::Current(update) => update,
-            GuestUpdate::Legacy(effects) => ExtensionUpdate::with_effects(effects),
-        };
-        if update.effects.len() > self.runtime.limits.maximum_effects_per_event {
-            return Err(WasmDiagnostic::new(
-                WasmDiagnosticCode::TooManyEffects,
-                WasmStage::Invocation,
-                format!(
-                    "component returned {} effects; limit is {}",
-                    update.effects.len(),
-                    self.runtime.limits.maximum_effects_per_event
-                ),
-            ));
-        }
-        Ok(update)
+        store.set_epoch_deadline(limits.epoch_ticks_per_invocation);
+        store.epoch_deadline_trap();
+        Ok(self.inner.ticker.enter())
     }
 
-    /// Deactivate and drop the entire Store. All component memories, tables,
-    /// instances, and host resource accounting are released here.
-    pub fn unload(&mut self) -> Result<(), WasmDiagnostic> {
-        if !self.is_loaded() {
-            return Ok(());
-        }
-        let result = if matches!(
-            self.state,
-            LifecycleState::Active | LifecycleState::Suspended
-        ) {
-            self.state = LifecycleState::Unloading;
-            self.call_unit_raw("deactivate", WasmStage::Deactivation)
-        } else {
-            Ok(())
-        };
-        self.instance.take();
-        self.store.take();
-        self.state = LifecycleState::Disabled;
-        result
-    }
-
-    fn call_unit_raw(&mut self, export: &str, stage: WasmStage) -> Result<(), WasmDiagnostic> {
-        let runtime = Arc::clone(&self.runtime);
-        let (store, instance) = self.loaded_parts_mut(stage)?;
-        prepare_store(store, &runtime.limits)?;
-        let _active_call = runtime.ticker.enter();
-        let function = instance
-            .get_typed_func::<(), ()>(&mut *store, export)
-            .map_err(|error| map_export_error(error, stage))?;
-        if let Err(error) = function.call(&mut *store, ()) {
-            let diagnostic = map_wasmtime_error(error, stage);
-            self.mark_failed(&diagnostic);
-            return Err(diagnostic);
-        }
-        Ok(())
-    }
-
-    fn loaded_parts_mut(
-        &mut self,
-        stage: WasmStage,
-    ) -> Result<(&mut Store<WasmStoreData>, Instance), WasmDiagnostic> {
-        let Some(store) = self.store.as_mut() else {
-            return Err(WasmDiagnostic::new(
-                WasmDiagnosticCode::Unloaded,
-                stage,
-                "extension store has been unloaded",
-            ));
-        };
-        let Some(instance) = self.instance else {
-            return Err(WasmDiagnostic::new(
-                WasmDiagnosticCode::Unloaded,
-                stage,
-                "extension instance has been unloaded",
-            ));
-        };
-        Ok((store, instance))
-    }
-
-    fn require_active(&self) -> Result<(), WasmDiagnostic> {
-        if self.state == LifecycleState::Active {
-            Ok(())
-        } else {
-            Err(self.lifecycle_error(WasmStage::Invocation, "extension is not active"))
-        }
-    }
-
-    fn lifecycle_error(&self, stage: WasmStage, message: &str) -> WasmDiagnostic {
-        WasmDiagnostic::new(
-            WasmDiagnosticCode::InvalidLifecycle,
-            stage,
-            format!("{message}; current state is {:?}", self.state),
-        )
-    }
-
-    fn mark_failed(&mut self, diagnostic: &WasmDiagnostic) {
-        if matches!(
-            diagnostic.code,
-            WasmDiagnosticCode::FuelExhausted
-                | WasmDiagnosticCode::DeadlineExceeded
-                | WasmDiagnosticCode::Trap
-                | WasmDiagnosticCode::MemoryLimitExceeded
-                | WasmDiagnosticCode::TableLimitExceeded
-        ) {
-            self.state = LifecycleState::Failed;
-        }
+    /// Advances the epoch by hand (deterministic tests).
+    pub fn increment_epoch(&self) {
+        self.inner.engine.increment_epoch();
     }
 }
 
-impl Drop for WasmExtensionInstance {
-    fn drop(&mut self) {
-        self.instance.take();
-        self.store.take();
+/// A store's data: the sandbox's own limits and budget, and the host's state.
+pub struct Sandboxed<T> {
+    store_limits: Metered,
+    pub budget: InvocationBudget,
+    pub limits: WasmRuntimeLimits,
+    pub host: T,
+}
+
+impl<T> Sandboxed<T> {
+    #[must_use]
+    pub fn limits(&self) -> &WasmRuntimeLimits {
+        &self.limits
+    }
+
+    /// Linear memory the instance holds now (every memory it grew), for the activity ledger.
+    #[must_use]
+    pub fn memory_bytes(&self) -> usize {
+        self.store_limits.memory_bytes
     }
 }
 
-struct WasmStoreData {
-    store_limits: StoreLimits,
-    budget: InvocationBudget,
+/// wasmtime's store limits, counting the memory they allowed.
+struct Metered {
+    inner: StoreLimits,
+    memory_bytes: usize,
+}
+
+impl ResourceLimiter for Metered {
+    fn memory_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> wasmtime::Result<bool> {
+        let allowed = self.inner.memory_growing(current, desired, maximum)?;
+        if allowed {
+            self.memory_bytes = self.memory_bytes.saturating_add(desired.saturating_sub(current));
+        }
+        Ok(allowed)
+    }
+    fn memory_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.memory_grow_failed(error)
+    }
+    fn table_growing(&mut self, current: usize, desired: usize, maximum: Option<usize>) -> wasmtime::Result<bool> {
+        self.inner.table_growing(current, desired, maximum)
+    }
+    fn table_grow_failed(&mut self, error: wasmtime::Error) -> wasmtime::Result<()> {
+        self.inner.table_grow_failed(error)
+    }
+    fn instances(&self) -> usize {
+        self.inner.instances()
+    }
+    fn tables(&self) -> usize {
+        self.inner.tables()
+    }
+    fn memories(&self) -> usize {
+        self.inner.memories()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -461,38 +236,7 @@ impl InvocationBudget {
     }
 }
 
-fn prepare_store(
-    store: &mut Store<WasmStoreData>,
-    limits: &WasmRuntimeLimits,
-) -> Result<(), WasmDiagnostic> {
-    store.data_mut().budget.begin_invocation();
-    store
-        .set_fuel(limits.fuel_per_invocation)
-        .map_err(|error| {
-            WasmDiagnostic::new(
-                WasmDiagnosticCode::InvalidConfiguration,
-                WasmStage::Configuration,
-                error.to_string(),
-            )
-        })?;
-    store.set_epoch_deadline(limits.epoch_ticks_per_invocation);
-    store.epoch_deadline_trap();
-    Ok(())
-}
-
-fn map_export_error(error: wasmtime::Error, stage: WasmStage) -> WasmDiagnostic {
-    let message = format!("{error:#}");
-    let code = if message.contains("failed to find function export") {
-        WasmDiagnosticCode::MissingExport
-    } else if message.contains("failed to convert function") {
-        WasmDiagnosticCode::SignatureMismatch
-    } else {
-        WasmDiagnosticCode::InvalidComponent
-    };
-    WasmDiagnostic::new(code, stage, message)
-}
-
-fn map_wasmtime_error(error: wasmtime::Error, stage: WasmStage) -> WasmDiagnostic {
+pub fn map_wasmtime_error(error: wasmtime::Error, stage: WasmStage) -> WasmDiagnostic {
     let message = format!("{error:#}");
     let code = match error.downcast_ref::<Trap>() {
         Some(Trap::OutOfFuel) => WasmDiagnosticCode::FuelExhausted,
@@ -522,7 +266,7 @@ fn map_wasmtime_error(error: wasmtime::Error, stage: WasmStage) -> WasmDiagnosti
     WasmDiagnostic::new(code, stage, message)
 }
 
-struct EpochTicker {
+pub(crate) struct EpochTicker {
     state: Arc<(Mutex<EpochState>, Condvar)>,
     thread: Mutex<Option<JoinHandle<()>>>,
 }
@@ -587,7 +331,8 @@ impl Drop for EpochTicker {
     }
 }
 
-struct ActiveEpochCall {
+/// While held, the engine's epoch advances (the wall-clock deadline runs).
+pub struct ActiveEpochCall {
     state: Arc<(Mutex<EpochState>, Condvar)>,
 }
 
