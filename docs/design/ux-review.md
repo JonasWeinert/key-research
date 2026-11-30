@@ -97,7 +97,8 @@ gitignored and rebuilt by the harness.
 ## Systemic causes
 
 Each cause has the fix that removes it as a class and an estimate of how many findings it
-resolves. Counts are unique findings (an element failing the same check at five widths counts
+resolves. The counts overlap, because one finding can have two causes (the filter builder is
+S2, S3 and S4). Counts are unique findings (an element failing the same check at five widths counts
 once). The P-numbers point into the [findings](#findings).
 
 ### S1. No pane-aware overflow strategy for headers, toolbars, tabs and chip rows (186)
