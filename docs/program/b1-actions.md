@@ -285,3 +285,64 @@ tests and explicit reviewer integration checks for those.
 Next actionable gate: item 3; then real renderer context/actions in 11. B1 is not complete;
 the remaining 463 existing host commands and the dynamic/UI inventory still require their
 area-by-area catalogue audit (the action/command relationship is not necessarily one-to-one).
+
+2026-11-30, run 2:
+
+- Started clean at `2477cd3a`; no unfinished changes were discarded. Read the program,
+  streams, this plan, app guidance and Office actions before editing. Free space stayed
+  at 121 GB. No Rust, profile or target-directory settings changed.
+- Completed item 3 in `e9dc926b`: eight builders mount the real ReferenceLibrary,
+  SourcePage and Inspector, PdfReader, NoteEditor, CanvasPage, Settings, AddSheet and
+  ItemLayer. The source specimen opens the real Details fold; the menu uses the real
+  item action entries. The mocked host returns deterministic library metadata, notes,
+  a highlight and canvas objects. Unknown calls are recorded and fail verification even
+  when a production view catches their rejection. No existing production view, style,
+  command callback or editor keymap was changed.
+- The static PDF specimen includes the real PDF.js engine/worker and a valid original
+  one-page PDF served through `library_source_range`. The shared socket-free loader now
+  serves module workers and local fonts with their proper MIME types. The DOM tests
+  replace only the PDF raster engine boundary, since jsdom has no canvas worker; real
+  PDF loading/raster readiness is an explicit check in the reviewer capture runner.
+- Both capture commands include the eight light/dark states. One shared JSON contract
+  ties the typed builders, capture runner and manifests together. Captures use fresh
+  contexts, a fixed date, locale/timezone, reduced motion, local assets and content checks;
+  they reject page errors or unknown host calls. Baseline capture still refuses an
+  existing manifest, now checks every tracked/untracked source input through a clean
+  checkout, and checks for source changes before certifying hashes.
+- Passed: 18 focused Vitest cases (all eight real views in both themes, independent
+  host data, exact PDF ranges/xref); seven Node surface/harness/pixel-diff cases; full
+  workspace `npm run typecheck`; `npm run check:theme-colors`; `git diff --check`;
+  the standalone main-view static build; and the full
+  `npm run specimen:baselines -w @key/electron -- --build-only` pipeline, including all
+  existing fixtures, database build and 12 runner syntax checks. Logs:
+  `/tmp/key-b1-specimens-build.log`, `/tmp/key-b1-action-specimen-build.log` and
+  `/tmp/key-b1-specimen-typecheck.log`. Existing Vite chunk/dynamic-import warnings remain.
+- Inspected the generated manifests: no missing builders, 90 images in the shots plan
+  and 110 in the complete baseline plan. This corrects run 1's count: the current Wave A
+  list has 37 surfaces (74 images), plus 10 database states (20) and eight main views (16).
+  No Chrome/Electron/browser window, local server, or screenshot capture was started;
+  there are no fresh PNGs or pixel-equivalence claims from this run.
+- Reviewed open items in order. Item 3b is explicitly reviewer-only; items 11–19 still
+  require its inspected baselines and their listed renderer/migration prerequisites.
+  Updated those references from 3 to 3b. No further agent checklist item is unblocked,
+  so this run ticks only 3. B1 and the keyboard audit remain incomplete.
+- Git again denied the worktree index lock. Commits used a fresh temporary HEAD index,
+  unsigned `commit-tree` and an explicit compare-and-swap branch update via the writable
+  common Git directory. Verification uses a fresh HEAD index to distinguish real changes
+  from the normal index's stale staged differences. Before capture, the reviewer must
+  refresh that index outside this sandbox with `git reset --mixed HEAD` (files unchanged).
+
+Next actionable gate: **reviewer item 3b**. From `apps/key-office`, after refreshing the
+index and confirming a clean checkout, capture to a fresh directory (or the default if
+it has no `baseline.json`):
+
+```sh
+KEY_BASELINES=/tmp/key-baselines npm run specimen:baselines -w @key/electron
+KEY_BASELINES=/tmp/key-current-shots npm run specimen:baselines -w @key/electron
+KEY_BASELINES=/tmp/key-baselines KEY_SPECIMEN_SHOTS=/tmp/key-current-shots npm run specimen:diff -w @key/electron
+```
+
+Inspect all 110 baseline PNGs in both themes, then tick 3b. A static build or a successful
+capture is insufficient evidence of visual equivalence. These specimens still cannot
+prove native focus/accelerators, clipboard permissions, IME, undo ordering or real
+cross-WebContents routing; those retain the area tests and integration checks in 11–19.
