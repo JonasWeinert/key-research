@@ -377,6 +377,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run added batched rollup hydration and target-field projection for source
+  fields and database-row cells, including row formulas, source-bound lookup fields,
+  and timestamps. Missing targets are excluded from aggregates. Seven focused
+  rollup tests passed in debug. Phase 6.3 is still open: the registry, host and
+  snapshot integration, generation invalidation, other subject kinds and end-to-end
+  view tests remain. `$subitems` depends on the later sub-item work. No checklist
+  item was completed in this run; later Phase 6 items remain open.
+
 - This run added a mixed rollup-target batch that preserves full target snapshots for
   subsequent computed-field evaluation and distinguishes missing targets from empty fields.
   All five focused rollup tests passed in debug. Phase 6.3 remains open: target computed

@@ -61,6 +61,139 @@ pub enum RollupTarget {
 }
 
 impl super::Store {
+    /// Fill rollup values for a batch of rows. One target projection is made per
+    /// rollup column, rather than per row or relation cell.
+    pub fn hydrate_database_rollups(
+        &self,
+        schema: &super::Schema,
+        rows: &mut [super::SnapshotRow],
+    ) -> super::Result<()> {
+        for column in schema.columns.iter().filter(|c| c.kind == "rollup") {
+            let relation = column
+                .config
+                .get("relation")
+                .and_then(Json::as_str)
+                .ok_or("Rollup needs a relation column")?;
+            let function = column
+                .config
+                .get("fn")
+                .and_then(Json::as_str)
+                .ok_or("Rollup needs a function")?;
+            let field = column.config.get("field").and_then(Json::as_str);
+            let mut refs = Vec::new();
+            let mut ranges = Vec::with_capacity(rows.len());
+            for row in rows.iter() {
+                let start = refs.len();
+                if let Some(items) = row.cells.get(relation).and_then(Json::as_array) {
+                    for item in items {
+                        refs.push(
+                            serde_json::from_value::<crate::ItemRef>(item.clone())
+                                .map_err(super::e)?,
+                        );
+                    }
+                }
+                ranges.push(start..refs.len());
+            }
+            let values = self.database_rollup_target_values(&refs, field)?;
+            for (row, range) in rows.iter_mut().zip(ranges) {
+                let present = values[range]
+                    .iter()
+                    .filter_map(Clone::clone)
+                    .collect::<Vec<_>>();
+                row.cells
+                    .insert(column.id.clone(), aggregate_rollup(function, &present)?);
+            }
+        }
+        Ok(())
+    }
+    /// Resolve one field for a mixed batch, preserving missing targets separately
+    /// from existing targets whose field is empty. Target schemas and source fields
+    /// are fetched in batches; row formulas share the normal row evaluator.
+    pub fn database_rollup_target_values(
+        &self,
+        refs: &[crate::ItemRef],
+        field: Option<&str>,
+    ) -> super::Result<Vec<Option<Json>>> {
+        use std::collections::HashMap;
+        let fields = field.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        let targets = self.database_rollup_targets(refs, &fields)?;
+        let ids = refs
+            .iter()
+            .zip(&targets)
+            .filter_map(|(item, target)| {
+                matches!(target, Some(RollupTarget::Row(_))).then_some(item.id.clone())
+            })
+            .collect::<std::collections::HashSet<_>>();
+        let schemas: HashMap<String, super::Schema> = if ids.is_empty() {
+            HashMap::new()
+        } else {
+            let db = self.read()?;
+            let mut statement = db.prepare("SELECT id, schema FROM db_databases WHERE id IN (SELECT value FROM json_each(?1))").map_err(super::e)?;
+            let entries = statement
+                .query_map([serde_json::to_string(&ids).map_err(super::e)?], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })
+                .map_err(super::e)?
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(super::e)?;
+            entries
+                .into_iter()
+                .map(|(id, json)| Ok((id, serde_json::from_str(&json).map_err(super::e)?)))
+                .collect::<super::Result<_>>()?
+        };
+        let mut output = vec![None; refs.len()];
+        let mut grouped: HashMap<&str, Vec<(usize, super::SnapshotRow)>> = HashMap::new();
+        for (index, (item, target)) in refs.iter().zip(targets).enumerate() {
+            match target {
+                Some(RollupTarget::Source(values)) => {
+                    output[index] = Some(
+                        field
+                            .and_then(|name| values.get(name).cloned())
+                            .unwrap_or(Json::Null),
+                    );
+                }
+                Some(RollupTarget::Row(row)) => {
+                    grouped.entry(&item.id).or_default().push((index, row))
+                }
+                None => {}
+            }
+        }
+        for (database_id, entries) in grouped {
+            let Some(schema) = schemas.get(database_id) else {
+                continue;
+            };
+            let (indices, mut rows): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
+            self.hydrate_database_lookups(schema, &mut rows)?;
+            let plan = super::RowFormulaPlan::new(schema);
+            let subjects = self.database_formula_source_fields(&plan, &rows)?;
+            let column = field.and_then(|name| schema.columns.iter().find(|c| c.id == name));
+            for (index, row) in indices.into_iter().zip(rows) {
+                let value = match column {
+                    Some(c) if c.kind == "formula" => {
+                        let subject = row
+                            .subject
+                            .as_ref()
+                            .filter(|s| s.kind == "source")
+                            .and_then(|s| subjects.get(&s.id))
+                            .cloned()
+                            .unwrap_or_default();
+                        match plan.evaluate(&row, &subject, &c.id) {
+                            Ok(crate::formula::Value::List(_)) => {
+                                serde_json::json!({"error": "Formula must return a scalar value"})
+                            }
+                            result => crate::formula_scope::json_result(result),
+                        }
+                    }
+                    Some(c) => super::column_type(&c.kind)
+                        .map(|t| t.value(&row, c).into_owned())
+                        .unwrap_or(Json::Null),
+                    None => Json::Null,
+                };
+                output[index] = Some(value);
+            }
+        }
+        Ok(output)
+    }
     /// Fetch rows and source lookup fields for a mixed batch of targets.
     /// Each result is aligned with the corresponding reference; a missing target is
     /// distinct from an existing target with no value for a requested field. Computed
@@ -99,7 +232,7 @@ impl super::Store {
             return Ok(vec![None; refs.len()]);
         }
         let db = self.read()?;
-        let mut statement = db.prepare("SELECT id FROM sources WHERE id IN (SELECT value FROM json_each(?1)) AND trashed_at IS NULL").map_err(super::e)?;
+        let mut statement = db.prepare("SELECT id FROM sources WHERE id IN (SELECT value FROM json_each(?1)) AND trashed_at IS NULL AND merged_into IS NULL").map_err(super::e)?;
         let present = statement
             .query_map([serde_json::to_string(&ids).map_err(super::e)?], |row| {
                 row.get::<_, String>(0)
@@ -319,6 +452,148 @@ mod tests {
             panic!("expected source")
         };
         assert_eq!(fields, repeated);
+    }
+
+    #[test]
+    fn projects_computed_fields_for_mixed_targets_in_batches() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        let schema = super::super::Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                super::super::Column {
+                    id: "title".into(),
+                    name: "Title".into(),
+                    kind: "title".into(),
+                    config: json!({}),
+                },
+                super::super::Column {
+                    id: "score".into(),
+                    name: "Score".into(),
+                    kind: "number".into(),
+                    config: json!({}),
+                },
+                super::super::Column {
+                    id: "result".into(),
+                    name: "Result".into(),
+                    kind: "formula".into(),
+                    config: json!({"formula":"{Score} + {Year}"}),
+                },
+                super::super::Column {
+                    id: "year".into(),
+                    name: "Year lookup".into(),
+                    kind: "lookup".into(),
+                    config: json!({"field":"year"}),
+                },
+                super::super::Column {
+                    id: "created".into(),
+                    name: "Created".into(),
+                    kind: "createdAt".into(),
+                    config: json!({}),
+                },
+            ],
+        };
+        store.create_database("db", &schema).unwrap();
+        let source = store
+            .insert_source(
+                serde_json::from_value(json!({"kind":"reference","title":"Paper","year":2020}))
+                    .unwrap(),
+            )
+            .unwrap();
+        store
+            .save_database_row(
+                "db",
+                Some("r"),
+                "A",
+                Some(&crate::ItemRef::new("source", &source.id, None)),
+                json!({"score": 3}).as_object().unwrap(),
+                "",
+            )
+            .unwrap();
+        let refs = vec![
+            crate::ItemRef::new("record", "db", Some("row:r")),
+            crate::ItemRef::new("source", &source.id, None),
+            crate::ItemRef::new("record", "db", Some("row:missing")),
+        ];
+        assert_eq!(
+            store
+                .database_rollup_target_values(&refs, Some("result"))
+                .unwrap(),
+            vec![Some(json!(2023)), Some(Json::Null), None]
+        );
+        assert_eq!(
+            store
+                .database_rollup_target_values(&refs, Some("year"))
+                .unwrap(),
+            vec![Some(json!(2020)), Some(json!(2020)), None]
+        );
+        assert!(
+            store
+                .database_rollup_target_values(&refs, Some("created"))
+                .unwrap()[0]
+                .as_ref()
+                .unwrap()
+                .is_number()
+        );
+        assert_eq!(
+            store.database_rollup_target_values(&refs, None).unwrap(),
+            vec![Some(Json::Null), Some(Json::Null), None]
+        );
+    }
+
+    #[test]
+    fn hydrates_rollups_across_rows_and_excludes_missing_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        let source = |year| {
+            store
+                .insert_source(
+                    serde_json::from_value(json!({"kind":"reference","title":"Paper","year":year}))
+                        .unwrap(),
+                )
+                .unwrap()
+                .id
+        };
+        let a = source(2020);
+        let b = source(2024);
+        let columns = [
+            ("count", "count", Json::Null),
+            ("average", "average", json!("year")),
+        ]
+        .into_iter()
+        .map(|(id, function, field)| super::super::Column {
+            id: id.into(),
+            name: id.into(),
+            kind: "rollup".into(),
+            config: json!({"relation":"refs", "field":field, "fn":function}),
+        })
+        .collect();
+        let schema = super::super::Schema {
+            columns,
+            ..Default::default()
+        };
+        let row = |id: &str, refs: Json| super::super::SnapshotRow {
+            id: id.into(),
+            rank: "A".into(),
+            subject: None,
+            cells: json!({"refs":refs}).as_object().unwrap().clone(),
+            revision: 1,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let mut rows = vec![
+            row(
+                "one",
+                json!([{"kind":"source","id":a}, {"kind":"source","id":"missing"}, {"kind":"source","id":b}]),
+            ),
+            row("two", json!([])),
+        ];
+        store.hydrate_database_rollups(&schema, &mut rows).unwrap();
+        assert_eq!(rows[0].cells["count"], json!(2));
+        assert_eq!(rows[0].cells["average"], json!(2022.0));
+        assert_eq!(rows[1].cells["count"], json!(0));
+        assert_eq!(rows[1].cells["average"], Json::Null);
     }
 
     #[test]
