@@ -4,11 +4,14 @@
 //   Key Settings (⌘,)          — Key on this Mac: every workspace, stored in app-settings.json,
 //                                 the secret store or the browser profile.
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
+import type { ReactNode } from "react";
 import type { IconName } from "./icons";
+import type { WorkspaceSummary } from "./library-api";
 import type { SettingsPage } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "./contributions/registry";
 
-export type SettingsSection = "local-api" | "keyboard" | "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about";
+/** Key Settings' own pages; a plugin's contributed page adds its own id. */
+export type SettingsSection = "keyboard" | "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about" | (string & {});
 export type WorkspaceSettingsSection = "workspace" | "zotero" | "indexing" | "citations" | "markdown" | "files" | "feeds";
 
 export interface SectionInfo<Id extends string = string> {
@@ -27,12 +30,16 @@ export interface SettingsPageBinding {
   /** The sidebar group it sits in. */
   group: number;
   keywords: string;
+  /** Draws the page; the shell's own pages are drawn by Settings itself. */
+  render?: (cx: SettingsPageContext) => ReactNode;
 }
+/** What a contributed settings page is given. */
+export interface SettingsPageContext { workspaces: WorkspaceSummary[] }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
 /** Adds a page to a settings window; the returned function takes it away. */
-export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo) {
-  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords });
+export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo, render?: SettingsPageBinding["render"]) {
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render });
 }
 const page = contributeSettingsPage;
 page("org.key.shell", "app", 0, { id: "general", label: "General", icon: "gear", keywords: "appearance theme light dark automatic welcome tour keyboard shortcuts startup when key opens launch reopen windows" });
@@ -44,7 +51,6 @@ page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", ico
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
 page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" });
 page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
-page("org.key.api", "app", 2, { id: "local-api", label: "Local API", icon: "key", keywords: "local api mcp agents clients tokens permissions port automation" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
@@ -64,6 +70,10 @@ export function settingsGroups<Id extends string>(window: SettingsPageBinding["w
     (groups[native.group] ??= []).push({ id: native.section as Id, label: data.title, icon: data.icon as IconName, keywords: native.keywords });
   }
   return groups.filter(Boolean);
+}
+/** The contributed page drawn for a section, if a plugin draws it. */
+export function contributedSettingsPage(window: SettingsPageBinding["window"], section: string) {
+  return settingsPages.all().find(({ native }) => native.window === window && native.section === section)?.native.render;
 }
 export const settingsSections = <Id extends string>(window: SettingsPageBinding["window"]) => settingsGroups<Id>(window).flat();
 const appSections = () => settingsSections<SettingsSection>("app");

@@ -1,4 +1,5 @@
 // Types and helpers for the workspace library (`store_*` host commands).
+import type { LocalApiSettingsBridge } from "../shared/local-api";
 import type { CitableSource, Creator } from "./citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";
@@ -447,7 +448,7 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge extends Partial<RendererActionBridge> {
-  localApi?: import("../shared/local-api").LocalApiSettingsBridge;
+  localApi?: LocalApiSettingsBridge;
   keyboardRecording?(recording: boolean): void;
   viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
   runViewCommand?(viewId: string, id: string): Promise<unknown>;

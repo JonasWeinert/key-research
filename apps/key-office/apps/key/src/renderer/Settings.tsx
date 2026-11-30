@@ -1,4 +1,3 @@
-import LocalApiSettings from "./LocalApiSettings";
 import { libraryAction } from "./actions-library";
 import KeyboardSettings from "./commands/KeyboardSettings";
 // Key Settings: a window-sized sheet with a sidebar of sections in groups, like macOS System
@@ -21,10 +20,13 @@ import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
-import { settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
 import { shellUi } from "./actions-shell";
+// App plugins' renderer entries (renderer/plugins/*.tsx) contribute their pages; the shell
+// finds them by convention and never imports a plugin by name.
+import.meta.glob("./plugins/*.tsx", { eager: true });
 
 export type { SettingsSection } from "./settings-catalog";
 
@@ -234,7 +236,7 @@ export default function Settings({
       elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
-      {section === "local-api" && <LocalApiSettings workspaces={workspaces} />}
+      {contributedSettingsPage("app", section)?.({ workspaces })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}

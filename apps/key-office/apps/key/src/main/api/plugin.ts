@@ -1,0 +1,35 @@
+// org.key.api in main: the local HTTP API and MCP server, activated by the kernel (app-plugins.ts).
+import type { MainPlugin } from "../app-plugins";
+import { approvalDetails } from "./approval";
+import { LocalApiRuntime } from "./runtime";
+import { registerApiSettingsIpc } from "./settings";
+
+const plugin: MainPlugin = {
+  id: "org.key.api",
+  async activate(context) {
+    let runtime: LocalApiRuntime | undefined;
+    runtime = new LocalApiRuntime({
+      directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
+      officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
+      confirm: async (client, spec, workspaceId, params) => {
+        if (!await runtime?.credentials.current(client.id)) return false;
+        return context.confirm(workspaceId, {
+          message: `Allow “${client.name}” to run “${spec.title}”?`,
+          detail: `Workspace: ${workspaceId}\nAction: ${spec.name}\n\n${approvalDetails(params)}`,
+          allow: "Allow once",
+        });
+      },
+    });
+    const stopSettings = registerApiSettingsIpc(context.ipc, runtime.settings, (sender) => context.requireShell(sender));
+    const stopChanges = context.onWorkspaceChange((workspaceId, name) => runtime?.changed(workspaceId, name));
+    const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());
+    await runtime.start().catch(() => console.warn("Local API could not start; check Local API Settings"));
+    return {
+      async stop() {
+        stopSettings(); stopChanges(); stopStarts();
+        await runtime?.stop(); runtime = undefined;
+      },
+    };
+  },
+};
+export default plugin;
