@@ -1,5 +1,5 @@
 // Static request fulfilment: no server, socket, Electron, user profile or visible browser.
-const { launchBrowser, serveStatic } = require('./specimen-harness.cjs');
+const { launchBrowser, serveStatic, shot } = require('./specimen-harness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,7 +15,7 @@ async function main() {
       await page.evaluate(() => localStorage.clear()); await page.reload();
       await page.getByRole('button', { name: 'Remap Search everything', exact: true }).waitFor();
       await page.evaluate(() => document.fonts.ready);
-      await page.screenshot({ path: `/tmp/keyboard-specimen-${theme}-settings.png` });
+      await page.screenshot({ path: shot("keyboard-settings", theme) });
       const search = page.getByRole('searchbox', { name: 'Search shortcuts' });
       await search.fill('Search everything');
       assert.equal(await page.locator('.kx-keyboard-row').count(), 1);
@@ -31,7 +31,7 @@ async function main() {
       await page.getByRole('button', { name: 'Apply keymap' }).click();
       await page.getByText('Conflicting shortcuts', { exact: true }).waitFor();
       await page.getByRole('searchbox', { name: 'Search shortcuts' }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `/tmp/keyboard-specimen-${theme}-conflicts.png` });
+      await page.screenshot({ path: shot("keyboard-conflicts", theme) });
       await page.getByRole('button', { name: 'Reset all shortcuts' }).click();
       assert.equal(await page.getByText('Conflicting shortcuts', { exact: true }).count(), 0);
       await page.getByRole('button', { name: 'Disable Search everything', exact: true }).click();
@@ -51,7 +51,7 @@ async function main() {
       await page.keyboard.press('G'); assert.equal(await page.getByLabel('Selected row').textContent(), 'row-100');
       await page.getByRole('option').filter({ hasText: 'Research project 100' }).waitFor();
       const outline = await table.evaluate(el => getComputedStyle(el).outlineStyle); assert.notEqual(outline, 'none');
-      await page.screenshot({ path: `/tmp/keyboard-specimen-${theme}-navigation.png` });
+      await page.screenshot({ path: shot("keyboard-navigation", theme) });
       await page.getByRole('textbox', { name: 'Protected text input' }).fill('jj');
       assert.equal(await page.getByLabel('Selected row').textContent(), 'row-100');
       await table.focus();
@@ -61,13 +61,13 @@ async function main() {
       await page.keyboard.down('Meta'); await page.waitForTimeout(600);
       assert.ok(await page.locator('.kx-shortcut-hints kbd').count());
       assert.deepEqual(await page.locator('header').boundingBox(), before);
-      await page.screenshot({ path: `/tmp/keyboard-specimen-${theme}-hints.png` });
+      await page.screenshot({ path: shot("command-hints", theme) });
       await page.keyboard.up('Meta'); assert.equal(await page.locator('.kx-shortcut-hints').count(), 0);
       await page.keyboard.press('Meta+k');
       await page.getByRole('dialog', { name: 'Commands', exact: true }).waitFor();
       assert.ok((await page.locator('.kx-palette-kbd').allTextContents()).includes('⌘⌥F'));
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.key-global-drawer')).opacity) > .99);
-      await page.screenshot({ path: `/tmp/keyboard-specimen-${theme}-palette.png` });
+      await page.screenshot({ path: shot("command-palette", theme) });
       await page.keyboard.press('Escape');
       console.log(`${theme}: remap, disable, reset, JSON errors/conflicts, persisted settings, Vim/focus, hints and palette passed`);
     }

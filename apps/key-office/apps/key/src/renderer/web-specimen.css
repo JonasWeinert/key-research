@@ -1,0 +1,2 @@
+body { margin: 0; background: var(--kx-bg-sunken); color: var(--kx-text); font: 13px var(--kx-font); }
+.web-specimen { width: 1120px; height: 800px; margin: 30px auto; background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 10px; overflow: hidden; }

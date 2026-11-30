@@ -29,4 +29,16 @@ async function launchBrowser() {
   const cached = path.join(process.env.HOME, 'Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell');
   return chromium.launch({ headless: true, executablePath: process.env.KEY_CHROMIUM_EXECUTABLE || process.env.KEY_HEADLESS_CHROME || (fs.existsSync(cached) ? cached : undefined), args: ['--disable-background-networking', '--no-proxy-server'] });
 }
-module.exports = { staticResponse, serveStatic, launchBrowser };
+function shot(name, theme) {
+  if (!/^[a-z0-9-]+$/.test(name) || !['light', 'dark'].includes(theme)) throw Error('Invalid specimen shot name/theme');
+  const directory = process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-specimens'; fs.mkdirSync(directory, { recursive: true });
+  return path.join(directory, `${name}-${theme}.png`);
+}
+// Run in a specimen page before site JS: observe deep-link intent without invoking an app.
+function blockAppActivation() {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src'), attempts = new WeakMap();
+  Object.defineProperty(HTMLIFrameElement.prototype, 'src', { configurable: true, get() { return attempts.get(this) ?? descriptor.get.call(this); }, set(value) { if (/^key:/i.test(String(value))) attempts.set(this, String(value)); else descriptor.set.call(this, value); } });
+  document.addEventListener('click', event => { if (event.target?.closest?.('a[href^="key:"]')) event.preventDefault(); }, true);
+  const open = window.open; window.open = function (url, ...rest) { return /^key:/i.test(String(url)) ? null : open.call(window, url, ...rest); };
+}
+module.exports = { staticResponse, serveStatic, launchBrowser, shot, blockAppActivation };

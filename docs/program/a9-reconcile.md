@@ -96,7 +96,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
 - [x] 8 A0 item 4: the 20,000-children and six-level measurements in release, recorded
       in `docs/databases.md`, meeting the budgets there or fixed until they do; then A0
       item 6.
-- [ ] 9 Screenshot script and specimens for every new surface: web reader with
+- [x] 9 Screenshot script and specimens for every new surface: web reader with
       highlights, image viewer with regions, video player with transcript and
       timestamps, file editor for five languages, CSV table, terminal, run chooser,
       citation site pages (reference, no-JS fallback, explainer), extension popup and
@@ -292,3 +292,28 @@ results and leaves only visual verification as open product work. A0 items 4 and
 checked. Under A9's explicit rule, socket-binding reruns remain listed as unverified
 environment exceptions, not falsely marked passed. Logs: /tmp/a9-{fanout-*,delete-*,
 database-docs}.log. Supplied Cargo settings retained; disk free 84 GB.
+
+### Item 9 — unified specimen capture contract
+
+Added npm run specimen:shots -w @key/electron. --build-only builds five real app
+specimens, the citation site, both extension packages and generic/Overleaf/Docs fixtures,
+checks all ten capture scripts and writes /tmp/key-specimens/manifest.json. The contract
+lists 37 surfaces/74 unique PNGs: every requested reader, language, table, terminal/run,
+citation page, extension UI/editor picker, keyboard sheet and Cmd-hold hint in both themes.
+Default execution captures and validates PNG signatures/dimensions, then leaves visual
+review pending. It deletes only its own planned old PNGs before capture, preventing stale
+files from satisfying the contract.
+
+The saved web-page specimen mounts the real reader with a quote/position highlight and
+comment. Existing media/file/keyboard/site/offer runners share static loading/output paths.
+New page-side runners load the actual extension in new-headless Chromium with a disposable
+profile and a mocked library; no server or user profile is used. Popup/options use mocked
+API state. Citation-site deep-link attempts are intercepted in the fixture before they can
+activate Key, with a DOM test proving no iframe key:// navigation or window.open occurs.
+
+Observed passes: the complete npm build-only command (all assets, ten runner syntax checks,
+74-path manifest), three loader/activation/coverage contract tests, 53 extension tests,
+app typecheck, theme and whitespace checks. No Chrome process was launched, and no new
+PNG was captured or inspected. The A9 rule explicitly delegates capture/inspection to
+the reviewer. Native focus, real-service DOM/paste acceptance, installed-app activation,
+fonts/layout and user keyboard/IME behavior remain unverified. Logs: /tmp/a9-specimens-*.log.

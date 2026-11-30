@@ -85,9 +85,8 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
 - [x] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
 - [x] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation. Terminal/run specs remain disabled in file views until their surface is available.
-- [ ] 14 Inspect light/dark static specimens and complete targeted integration checks — test: headless Chromium screenshots personally inspected, focused build/theme checks and all touched-module tests.
-
-  BLOCKED: Static specimen builds, but headless Chromium exits before loading it: macOS bootstrap_check_in returns Permission denied (1100) for MachPortRendezvousServer. No screenshots were produced or visually inspected. The normal Electron build bundles main/preload, then its existing sibling PDF reader cannot resolve pdfjs-dist; the app typecheck reports sibling reader dependency/type errors. No visible browser or Electron fallback was launched.
+- [x] 14 Prepare light/dark static specimens and complete targeted integration checks (A9 capture rule).
+  Test: `npm run specimen:shots -w @key/electron -- --build-only` and capture-contract tests; reviewer runs capture/inspection outside the sandbox.
 
 ## Progress
 
@@ -144,3 +143,9 @@ host file dispatch, typecheck, full app build and extended specimen build passed
 and file terminal entry points, environment choice/refresh, save-before-run and exit status
 are implemented. A9's visual rule defers screenshot capture/inspection to the reviewer;
 item 14 remains associated with that external visual verification.
+
+2026-11-30 A9 visual handoff: item 14 is complete under the explicit A9 rule to build the
+specimen and capture script here and let the reviewer run Chrome outside the sandbox.
+The unified build-only command passes and lists all light/dark outputs under
+/tmp/key-specimens/manifest.json. No integrated screenshot or extension-loading run was
+performed here; those remain documented visual/live integration checks.

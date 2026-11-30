@@ -86,8 +86,9 @@ paths must be honest and leave the document untouched.
 - [x] 11 Insert linked Google Docs citations and paste a reference list (A9 decision; refresh requires the Docs API) — tests: Google Docs fixture covering cursor and bibliography preservation.
 - [x] 12 Use A3's D1 link port and common fixtures for every linked citation — test: shared D1 fixtures through extension port.
 - [x] 13 Register named extension commands and keyboard shortcuts — tests: commands.test.mjs, manifest parity and command dispatch.
-- [ ] 14 Inspect light/dark popup, options and editor specimens and load extension in new headless Chrome — tests: specimen.mjs, screenshot inspection and disposable-profile extension smoke.
-  BLOCKED: light/dark popup, options and editor specimens pass and all six screenshots were personally inspected. The disposable full new-headless Chromium process aborts with SIGABRT before startup in this sandbox (also with Playwright’s disable-extensions default removed); headless shell passes but does not prove extension loading. No user profile was accessed.
+- [x] 14 Prepare light/dark popup/options/editor specimens and new-headless extension capture (A9 rule).
+  Test: `npm run specimen:shots -w @key/electron -- --build-only` and capture-contract tests; reviewer runs capture/inspection outside the sandbox.
+
 - [x] 15 Document reload, packaging, privacy, limitations and reconciliation — tests: full touched extension suite, bridge unit tests and build output inspection.
 
 ## Progress
@@ -161,3 +162,9 @@ or a chosen-works bibliography through Docs' own hidden text event target. Refre
 existing list is out of scope without the Docs API and is stated in the picker. Fifty-three
 extension tests and the full bundle/fixture builds passed. The fixture records payloads
 and focus; live signed-in Docs acceptance/internal caret state remain unverified.
+
+2026-11-30 A9 visual handoff: item 14 is complete under the explicit A9 rule to build the
+specimen and capture script here and let the reviewer run Chrome outside the sandbox.
+The unified build-only command passes and lists all light/dark outputs under
+/tmp/key-specimens/manifest.json. No integrated screenshot or extension-loading run was
+performed here; those remain documented visual/live integration checks.

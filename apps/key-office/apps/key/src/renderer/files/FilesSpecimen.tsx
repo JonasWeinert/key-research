@@ -13,7 +13,7 @@ let currentLanguage = "code"; let polls = new Map<number, number>(); let nextSes
 let text=original; let disk=1; let conflict=false; const saved:string[]=[];
 const revision=()=>({size:text.length,modified:String(disk),identity:"fixture",changed:String(disk),hash:`hash-${disk}`});
 const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) => {
-  if(command==="file_run_plan") return { supported: !["csv","large"].includes(String(args.id)), plan: { environment: { id: "venv", title: "Project .venv" }, argv: ["python", "analysis.py"] }, environments: [{ id: "venv", title: "Project .venv" }, { id: "system", title: "System interpreter" }], refreshing: false } as T;
+  if(command==="file_run_plan") return { supported: !["csv","large","source-yaml"].includes(String(args.id)), plan: { environment: { id: "venv", title: "Project .venv" }, argv: ["python", "analysis.py"] }, environments: [{ id: "venv", title: "Project .venv" }, { id: "system", title: "System interpreter" }], refreshing: false } as T;
   if(command==="file_run") return { session: ++nextSession, plan: { environment: { id: args.environmentId, title: args.environmentId === "venv" ? "Project .venv" : "System interpreter" }, argv: ["python", "analysis.py"] } } as T;
   if(command==="file_terminal_open") return { session: ++nextSession } as T;
   if(command==="file_terminal_poll") { const session=Number(args.session), count=polls.get(session)??0; polls.set(session,count+1); return { data: Array.from(new TextEncoder().encode(count===0 ? "Key · Research\r\n$ python analysis.py\r\nIndexed 128 records\r\nAll checks passed.\r\n" : "")), dropped: 0, exitCode: count>0 ? 0 : null, eof: count>0 } as T; }

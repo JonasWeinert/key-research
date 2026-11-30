@@ -1,6 +1,6 @@
 // From apps/key-office: node apps/key/src/renderer/media-specimen.cjs
 // Static files are served through Playwright interception; no listening socket.
-const { launchBrowser, serveStatic } = require('../../../../scripts/specimen-harness.cjs');
+const { launchBrowser, serveStatic, shot } = require('../../../../scripts/specimen-harness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +17,6 @@ const path = require('node:path');
             const image = page.getByTestId('image'), video = page.getByTestId('video');
             await image.locator('img').evaluate(el => el.decode());
             await video.locator('video').evaluate(v => v.readyState ? v.readyState : new Promise(r => v.addEventListener('loadedmetadata', r, { once: true })));
-            await page.screenshot({ fullPage: true, path: `/tmp/media-specimen-${theme}.png` });
             await image.getByRole('button', { name: 'Zoom in', exact: true }).click();
             assert.equal(await image.getByLabel('Image zoom').textContent(), '125%');
             await image.getByRole('button', { name: 'Rotate', exact: true }).click();
@@ -53,7 +52,8 @@ const path = require('node:path');
             await page.keyboard.press('Shift+Tab');
             assert.notEqual(await image.getByLabel('Image canvas').evaluate(el => getComputedStyle(el).outlineStyle), 'none');
             await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-            await page.screenshot({ fullPage: true, path: `/tmp/media-specimen-${theme}-annotations.png` });
+            await image.screenshot({ path: shot("image-viewer", theme) });
+            await video.screenshot({ path: shot("video-player", theme) });
         }
         assert.deepEqual(errors, []);
         console.log('Light/dark media screenshots and image selection, video seeking, speed, transcript following, comments and focus assertions passed.');

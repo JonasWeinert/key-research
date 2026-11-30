@@ -19,3 +19,15 @@ test('static specimens confine paths, refuse network and support media ranges', 
     assert.equal(staticResponse(root, request('https://specimen.test/movie.webm', 'bytes=99-')).status, 416);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('citation specimens observe a key:// attempt without setting an iframe navigation or opening Key', () => {
+  const { JSDOM } = require('jsdom'), { blockAppActivation } = require('./specimen-harness.cjs');
+  const dom = new JSDOM('<a href="key://cite/-">Open Key</a>', { url: 'https://cite.test', runScripts: 'outside-only' });
+  try {
+    dom.window.eval(`(${blockAppActivation.toString()})()`);
+    const iframe = dom.window.document.createElement('iframe'); iframe.src = 'key://cite/-?k=s&w=w'; dom.window.document.body.append(iframe);
+    assert.equal(iframe.src, 'key://cite/-?k=s&w=w'); assert.equal(iframe.getAttribute('src'), null);
+    const event = new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }); dom.window.document.querySelector('a').dispatchEvent(event); assert.equal(event.defaultPrevented, true);
+    assert.equal(dom.window.open('key://cite/-'), null);
+  } finally { dom.window.close(); }
+});

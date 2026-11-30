@@ -17,7 +17,8 @@
     "build:backend:release": "node scripts/build-backend.mjs --release",
     "smoke": "node scripts/run-smokes.cjs",
     "bench": "node scripts/bench-electron.cjs",
-    "perf-budget": "node scripts/perf-budget.cjs"
+    "perf-budget": "node scripts/perf-budget.cjs",
+    "specimen:shots": "node ../../scripts/specimen-shots.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.3",

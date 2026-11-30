@@ -8,3 +8,5 @@ body { margin: 0; padding: 48px; background: var(--kx-bg-sunken); color: var(--k
 .kix-appview-editor:focus-visible { outline: 2px solid var(--kx-accent); }
 .docs-texteventtarget-iframe { position: absolute; width: 1px; height: 1px; opacity: 0; border: 0; }
 #received-paste { margin-top: 30px; }
+body > section { margin: 28px 0; }
+body > section textarea, body > section [contenteditable] { display: block; width: 700px; min-height: 140px; background: var(--kx-bg); color: var(--kx-text); padding: 20px; border: 1px solid var(--kx-line-strong); border-radius: 8px; font: 16px/1.7 var(--kx-font); }
