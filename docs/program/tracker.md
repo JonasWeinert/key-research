@@ -31,7 +31,7 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
 | `os.services` (Services menu) not built | open |
 | Per-workspace data grants for plugins (Q13): plugin callers see every workspace | kernel done (K9: `grants.plugin.*`, per workspace and per action); the install sheet that asks and an editor in Settings › Plugins are open (K7) |
-| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | open (K6) |
+| `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
 | Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
@@ -44,9 +44,24 @@ Done: `kernel.permissions` (`crates/key-kernel/src/permissions.rs`): API and CLI
 
 | Item | Status |
 |---|---|
-| A workspace refusal that happens before an action is decided (`scope.workspace`, e.g. while the CLI is off or for an ungranted workspace) is not an audited decision, so it does not appear in Recent activity | open |
-| The agent tool gate (`main/agent/tools.ts`) keeps its own same-workspace pre-check and key-agent-core its view filter; the kernel decides the grant, these only narrow (view, approval cards) | open (decide whether to drop the pre-check) |
+| Refusals before a decision (`scope.workspace`: plugin off, workspace outside the grant) are audited as that call's decision and show in Recent activity | done |
+| The agent tool gate's own same-workspace pre-check is dropped; the kernel alone decides (key-agent-core keeps its view filter, which only narrows) | done |
+| `client.revoked` reaches the API's streams as a live event on main's `EventBus`; a client's write (`action.changed`) carries `{caller, via}` | done |
 | No Settings editor yet for an existing client's grant (`clients.update` exists) | open |
+
+## K6 events and hooks (wave/k6-events)
+
+Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.jsonl`, consumer cursors persisted, each fact once per consumer per process, replay from the acknowledged cursor after a restart, `replay_unavailable` past the 4,096-fact window; manifest filters with `when` and `batchMs` evaluated by the kernel, waking only matching plugins; lifecycle changes are facts; live events never journaled), `hooks.rs` (waterfall and serial by priority then install order, budgets, fail-closed vetoes, before-only out-of-process listeners, first-party Rust around listeners, sealed seams never intercepted, every step and outcome audited), `facts.rs` (what was `actions-events.ts`, and the host-event mapping). Main's `EventBus` (`main/kernel/bus.ts`) carries command facts, host events (held while the kernel is down), every `emit`, app plugins' changes (`onWorkspaceChange`, `context.events`), B2's `/v1/events` (client writes are the fact `action.changed`) and the agent's thread events and context changes. `actions.decide` lists `interceptors`; `ActionCatalogueService` runs `action.run` before executing (`useHooks`), the kernel decides rewritten params again, a veto is the `vetoed` error (403). Tests: `cargo test` in `crates/key-kernel` (`tests/events.rs`, 12), `main/kernel/bus.test.ts`, `actions-events.test.ts`, B2's events and socket suites and the CLI watch test (`KEY_API_SOCKET_TESTS=1`).
+
+| Item | Status |
+|---|---|
+| Facts come from host commands and host events as main sees them; the store journal and `source_input_changes` (`changes.rs`) do not publish to the bus themselves yet, so item-level facts (`item.created` with `item.kind`, `file.attached`, …) have no producer. Move the producers into `key-desktop-host` (after commit) | open |
+| B2's SSE keeps its own 256-event replay window and ids (its contract); it is fed from the bus. Resuming `/v1/events` from kernel cursors across app restarts would change the contract | open |
+| Private `action-result` events stay on the API's own stream (they are replies to one client, not events) | decided |
+| Plugin runtimes have no event delivery or hook runner yet: `events.wake` reaches main but nothing hands facts to K5 workers or K8 WASM; `KernelGate.useHooks` has no runtime behind it, so a sandboxed `action.run` listener answers `error` and is skipped (fail-open) | open (K5, K8) |
+| Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move | open |
+| Scheduled jobs' `when` conditions (K3) are still not evaluated | open |
+| `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | open (K5) |
 
 ## K3 scheduler and activity (wave/k3-sched)
 

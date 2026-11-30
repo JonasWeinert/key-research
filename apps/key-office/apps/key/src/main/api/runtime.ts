@@ -22,6 +22,12 @@ export interface LocalApiRuntimeOptions {
   officeInfo(doc: number): Promise<{ path?: string | null }>;
   confirm(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>): Promise<boolean>;
   createServer?: typeof createServer;
+  /** Where a client's write is announced: the event bus in the app (the stream hears it back
+   *  as a change); without it, straight to this runtime's stream. */
+  publish?(workspaceId: string, name: string, detail?: { caller: string; via?: string }): void;
+  /** Where revocations are heard (the bus's `client.revoked` live event in the app); without
+   *  it, the kernel's own event. */
+  onRevoked?(listener: (id: string) => void): () => void;
   /** Key's version, shown by `GET /v1/info` and the connection file. */
   version?: string;
   /** The registered, visible workspaces (pairing and `GET /v1/session`). */
@@ -42,14 +48,14 @@ export class LocalApiRuntime {
   private stopMcpRevocations: () => void;
   private lastSeen = new Map<string, string>();
   constructor(options: LocalApiRuntimeOptions) {
-    this.credentials = new ApiCredentials(join(options.directory, "clients.json"));
+    this.credentials = new ApiCredentials(join(options.directory, "clients.json"), undefined, options.onRevoked);
     this.events = new ApiEvents(this.credentials, 256, 64 * 1024, options.workspaceExists);
     this.office = new OfficeScope({ ownerOf: options.officeOwner, info: options.officeInfo });
     const approval = new ApiWriteApproval(options.confirm);
     this.actions = new ExternalActions({
       catalogue: options.catalogue, credentials: this.credentials, workspaceExists: options.workspaceExists, office: this.office,
       confirm: (client, spec, workspaceId, params, signal) => approval.request(client, spec, workspaceId, params, signal),
-      changed: (workspaceId, name) => this.events.change(workspaceId, name),
+      changed: (workspaceId, name, detail) => options.publish ? options.publish(workspaceId, name, detail) : this.events.change(workspaceId, name),
       completed: (clientId, workspaceId, action, reply) => this.events.completed(clientId, workspaceId, action, reply),
     });
     this.mcp = new ApiMcp(this.actions);

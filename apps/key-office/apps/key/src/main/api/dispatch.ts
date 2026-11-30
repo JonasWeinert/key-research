@@ -1,7 +1,7 @@
 import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/actions";
 import type { ApiClient } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
-import type { CallChannel, Caller, DocumentFacts, KernelDecision, SpecFacts, WindowFacts } from "../../shared/kernel";
+import { callerText, type CallChannel, type Caller, DocumentFacts, KernelDecision, SpecFacts, WindowFacts } from "../../shared/kernel";
 import type { ActionCatalogueService } from "../actions";
 import { kernel as processKernel, type KernelClient } from "../kernel/client";
 import type { ApiCredentials } from "./credentials";
@@ -20,7 +20,8 @@ export interface ExternalActionDependencies {
   workspaceExists?(workspaceId: string): Promise<boolean>;
   /** Asks the person (or, `by: "owner"`, whoever runs the caller) to approve one call. */
   confirm?(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>, signal?: AbortSignal, by?: "key" | "owner"): Promise<boolean>;
-  changed?(workspaceId: string, name: string): void;
+  /** A write ran: announced on the bus (`action.changed`) with who made it and how it arrived. */
+  changed?(workspaceId: string, name: string, detail?: { caller: string; via?: CallChannel }): void;
   office?: OfficeAccess;
   completed?(clientId: string, workspaceId: string, action: string, reply: ActionReply): void;
   /** The caller a client is: an API client by default; agent sessions say so. */
@@ -51,8 +52,8 @@ export class ExternalActions {
     return client;
   }
   /** The kernel's answer on the workspace grant. */
-  private async granted(client: ApiClient, workspaceId: string): Promise<ApiClient> {
-    const verdict = await this.kernel().scopeWorkspace(this.caller(client), workspaceId, this.grant(client)).catch(error => ({ verdict: "refuse" as const, status: 503, code: "kernel_unavailable", message: error instanceof Error ? error.message : String(error) }));
+  private async granted(client: ApiClient, workspaceId: string, call?: { action: string; via?: CallChannel }): Promise<ApiClient> {
+    const verdict = await this.kernel().scopeWorkspace(this.caller(client), workspaceId, this.grant(client), call).catch(error => ({ verdict: "refuse" as const, status: 503, code: "kernel_unavailable", message: error instanceof Error ? error.message : String(error) }));
     if (verdict.verdict === "refuse") return rejectRequest(verdict.status, verdict.code, verdict.message);
     return client;
   }
@@ -113,7 +114,7 @@ export class ExternalActions {
     const checkCancellation = () => { if (signal?.aborted) return rejectRequest(409, "request_cancelled", "The client disconnected before action dispatch"); };
     checkCancellation();
     const params = record(input) ? structuredClone(input) : input;
-    await this.granted(await this.client(clientId, workspaceId), workspaceId);
+    await this.granted(await this.client(clientId, workspaceId), workspaceId, { action: name, via: via ?? this.deps.via });
     const described = this.deps.catalogue.describe
       ? await this.deps.catalogue.describe(name, workspaceId)
       : (await this.list(clientId, workspaceId)).actions.find(spec => spec.name === name);
@@ -142,7 +143,7 @@ export class ExternalActions {
     }
     const scoped = await this.scopeResult(client, workspaceId, decision.action, params, reply);
     if (scoped.ok && spec?.target === "office") this.deps.office?.completed?.(workspaceId, decision.action, params, scoped.result);
-    if (scoped.ok && (spec?.mutates || decision.mutates)) this.deps.changed?.(workspaceId, "action-changed");
+    if (scoped.ok && (spec?.mutates || decision.mutates)) this.deps.changed?.(workspaceId, "action-changed", { caller: callerText(this.caller(client)), ...(via ?? this.deps.via ? { via: via ?? this.deps.via } : {}) });
     this.deps.completed?.(clientId, workspaceId, decision.action, scoped);
     return scoped;
   }

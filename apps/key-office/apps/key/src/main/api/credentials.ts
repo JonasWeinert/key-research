@@ -9,11 +9,14 @@ import { kernel as processKernel, type KernelClient, type LegacyApiClient } from
 export class ApiCredentials {
   /** Grants come from the kernel: callers of these clients attach none. */
   readonly kernelOwned = true;
+  private readonly kernel: () => KernelClient;
   private readonly ready: Promise<void>;
   private revoked = new Set<(id: string) => void>();
   private stopEvents?: () => void;
   /** `legacyFile`: B2's old store, imported into the kernel and removed on first use. */
-  constructor(private readonly legacyFile?: string, private readonly kernel: () => KernelClient = processKernel) {
+  /** `revocations`: where `client.revoked` is heard (main's event bus); the kernel's own event otherwise. */
+  constructor(private readonly legacyFile?: string, kernel?: () => KernelClient, private readonly revocations?: (listener: (id: string) => void) => () => void) {
+    this.kernel = kernel ?? processKernel;
     this.ready = this.migrate();
   }
 
@@ -35,6 +38,7 @@ export class ApiCredentials {
 
   private listen(): void {
     // Revocations from any path (Settings, `DELETE /v1/session`) close this runtime's streams.
+    if (this.revocations) { this.stopEvents ??= this.revocations((id) => this.notify(id)); return; }
     this.stopEvents ??= this.kernel().onEvent((name, result) => {
       if (name !== "client.revoked") return;
       const id = (result as { id?: unknown } | undefined)?.id;

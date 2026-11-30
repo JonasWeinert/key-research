@@ -5,7 +5,10 @@
 //! `key-kernel-host` serves it to main over the hosts' framed stdio protocol; main stamps
 //! every call with its caller and executes only what [`Kernel::decide`] approves.
 pub mod audit;
+pub mod bus;
 pub mod caller;
+pub mod facts;
+pub mod hooks;
 pub mod host;
 pub mod os;
 pub mod permissions;
@@ -16,6 +19,8 @@ pub mod seams;
 pub mod secrets;
 
 pub use audit::{Activity, Audit, AuditEntry};
+pub use bus::{Bus, Draft, Fact, Filter};
+pub use hooks::{HookResult, Hooks, LocalListener, Outcome};
 pub use caller::{Caller, Grant, pattern_matches};
 pub use policy::{Asker, Call, CallFacts, Decision, DocumentFacts, Verdict, WindowFacts};
 pub use register::{Register, Route, SpecFacts};
@@ -55,6 +60,8 @@ struct Pending {
     caller: String,
     action: String,
     workspace: Option<String>,
+    /// The call as decided, so params an `action.run` interceptor rewrites are decided again.
+    call: Call,
     via: Option<String>,
 }
 
@@ -126,10 +133,26 @@ pub struct Kernel {
     /// The app-wide `kernel.scheduler` ledger (crates/key-scheduler): every plugin that is on
     /// is registered, every approved call activates its owner, idle plugins unload.
     pub scheduler: key_scheduler::Scheduler,
+    /// The event bus: the fact journal, consumers and their cursors (K6).
+    pub bus: Bus,
+    /// Hook listeners and the runs main is stepping through (K6).
+    pub hooks: Hooks,
+    /// Lifecycle changes become facts once start-up is over.
+    started: bool,
 }
 
 pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// A WASM or worker runtime: its hook listeners act before an operation only (Q5).
+fn is_sandboxed(m: &key_plugin_api::Manifest) -> bool {
+    matches!(m.runtime, key_plugin_api::Runtime::Wasm { .. } | key_plugin_api::Runtime::JsWorker { .. })
+}
+
+/// First-party Rust compiled into Key: the only listeners that may wrap an operation.
+fn may_wrap(m: &key_plugin_api::Manifest) -> bool {
+    m.publisher.id == "org.key" && matches!(m.runtime, key_plugin_api::Runtime::Rust { .. })
 }
 
 /// The ledger's registration for a plugin, from its manifest.
@@ -153,7 +176,7 @@ fn registration(m: &key_plugin_api::Manifest) -> key_scheduler::Registration {
     }
     r.actions = declared_actions(m);
     r.events = m.events.iter().map(|e| e.event.clone()).collect();
-    r.sandboxed = matches!(m.runtime, key_plugin_api::Runtime::Wasm { .. } | key_plugin_api::Runtime::JsWorker { .. });
+    r.sandboxed = is_sandboxed(m);
     r
 }
 
@@ -161,6 +184,11 @@ impl Kernel {
     /// Starts the kernel over declared plugins: every first-party plugin the person has not
     /// turned off, every third-party plugin they turned on, dependencies first.
     pub fn new(registry: Registry, audit: Audit, choices_path: Option<PathBuf>) -> Self {
+        Kernel::open(registry, audit, choices_path, Bus::memory())
+    }
+
+    /// As [`Kernel::new`], over a bus with its journal on disk.
+    pub fn open(registry: Registry, audit: Audit, choices_path: Option<PathBuf>, bus: Bus) -> Self {
         let choices = choices_path
             .as_ref()
             .and_then(|p| std::fs::read_to_string(p).ok())
@@ -179,6 +207,9 @@ impl Kernel {
             pending: BTreeMap::new(),
             events: Vec::new(),
             scheduler: key_scheduler::Scheduler::new(key_scheduler::Policy::for_machine()),
+            bus,
+            hooks: Hooks::new(),
+            started: false,
         };
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
@@ -191,6 +222,7 @@ impl Kernel {
         }
         kernel.scheduler.register(kernel_jobs(), now_ms());
         kernel.events.clear();
+        kernel.started = true;
         kernel
     }
 
@@ -247,7 +279,13 @@ impl Kernel {
 
     fn changed(&mut self, id: &str) {
         let state = self.registry.state(id);
-        self.events.push(KernelEvent { name: "plugin.stateChanged".into(), payload: json!({"id": id, "state": state}) });
+        let payload = json!({"id": id, "state": state});
+        self.events.push(KernelEvent { name: "plugin.stateChanged".into(), payload: payload.clone() });
+        if self.started {
+            let mut draft = Draft::new("plugin.stateChanged", None, payload);
+            draft.context = bus::context_of(&draft.data);
+            self.publish(draft, "kernel");
+        }
     }
 
     /// Enables one plugin whose requirements are on: its manifest's registrations become effects.
@@ -270,8 +308,15 @@ impl Kernel {
             self.seams.consume(id, &u.seam);
             self.registry.push_effect(id, Effect::Consumer { seam: u.seam.clone() })?;
         }
+        let sandboxed = is_sandboxed(&m);
         for h in &m.hooks {
-            self.registry.push_effect(id, Effect::Hook { hook: h.hook.clone() })?;
+            match self.hooks.listen(id, &h.hook, h.priority, sandboxed, h.when.clone()) {
+                Ok(()) => self.registry.push_effect(id, Effect::Hook { hook: h.hook.clone() })?,
+                Err(e) => failures.push(e),
+            }
+        }
+        if !m.events.is_empty() {
+            self.bus.subscribe(id, m.events.iter().map(Filter::from).collect(), true, None);
         }
         if !registry::always_on(m.layer) {
             self.scheduler.register(registration(&m), now_ms());
@@ -287,6 +332,7 @@ impl Kernel {
             self.undo(id, &effect);
         }
         self.registry.set_state(id, PluginState::Disabled);
+        self.bus.unsubscribe(id);
         self.scheduler.unregister(id);
         self.callers.remove(&Caller::Plugin { plugin_id: id.into() }.to_string());
         // Its external callers stop: agent sessions end, attached client grants are dropped.
@@ -307,7 +353,8 @@ impl Kernel {
             Effect::Actions { .. } => self.register.release(id),
             Effect::Seam { seam } => self.seams.withdraw(id, seam),
             Effect::Consumer { seam } => self.seams.withdraw_consumer(id, seam),
-            Effect::Hook { .. } | Effect::External { .. } => {}
+            Effect::Hook { hook } => self.hooks.forget(id, Some(hook)),
+            Effect::External { .. } => {}
         }
     }
 
@@ -406,6 +453,7 @@ impl Kernel {
                 if !first_party && !granted {
                     return Err(format!("{id} has no intercept permission for {hook}"));
                 }
+                self.hooks.listen(id, hook, 0, is_sandboxed(&m), None)?;
             }
             Effect::Actions { patterns } => {
                 for p in patterns {
@@ -429,12 +477,17 @@ impl Kernel {
         if register::sealed_seam(action).is_some() {
             return Vec::new();
         }
-        self.registry
-            .order()
-            .iter()
-            .filter(|id| self.registry.is_on(id) && self.registry.effects(id).iter().any(|e| matches!(e, Effect::Hook { hook } if hook == "action.run")))
-            .cloned()
-            .collect()
+        self.hooks.order_of("action.run", &self.action_context(action)).into_iter().filter(|id| self.registry.is_on(id)).collect()
+    }
+
+    /// The context keys `action.run` listeners' when-conditions see.
+    fn action_context(&self, action: &str) -> BTreeMap<String, Value> {
+        let mut cx = BTreeMap::new();
+        cx.insert("action".into(), Value::String(action.into()));
+        if let Some(owner) = self.register.owner(action) {
+            cx.insert("owner".into(), Value::String(owner.into()));
+        }
+        cx
     }
 
     /// Refuses an external caller whose app plugin (`org.key.api`, `.cli`, `.agent`) is off.
@@ -614,9 +667,13 @@ impl Kernel {
             {
                 self.pending.remove(&first);
             }
-            self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), via: call.via.clone() });
+            let mut decided = call.clone();
+            decided.action = action.clone();
+            decided.params = params.clone();
+            self.pending.insert(id, Pending { caller, action: action.clone(), workspace: call.workspace_id.clone(), via: call.via.clone(), call: decided });
         }
-        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict }
+        let interceptors = if matches!(verdict, Verdict::Allow) { self.interceptors(&action) } else { Vec::new() };
+        Decision { id, action, params, owner, route, known: facts.is_some(), mutates: facts.is_some_and(|f| f.mutates), verdict, interceptors }
     }
 
     fn verdict(&mut self, call: &Call, action: &str, params: &Value, owner: Option<&str>, facts: Option<&register::Facts>, route: Option<Route>) -> Verdict {
@@ -689,6 +746,18 @@ impl Kernel {
         }
     }
 
+    /// `scope_workspace` before a named call: a refusal is audited as that call's decision, so
+    /// calls refused before they are decided (plugin off, workspace outside the grant) appear
+    /// in the caller's activity.
+    pub fn scope_workspace_for(&mut self, caller: &Caller, grant: Option<Grant>, workspace_id: &str, action: Option<&str>, via: Option<&str>) -> Verdict {
+        let verdict = self.scope_workspace(caller, grant, workspace_id);
+        if let (Verdict::Refuse { code, .. }, Some(action)) = (&verdict, action) {
+            let (action, _) = register::resolve_call(action, Value::Null);
+            self.audit.append_via("decision", &caller.to_string(), &action, Some(workspace_id), "refuse", Some(code.clone()), via);
+        }
+        verdict
+    }
+
     /// Which of these actions a caller may see (discovery: REST, MCP `tools/list`, agents).
     /// Actions of turned-off plugins are hidden from everyone. Returns `(name, mutates)`.
     pub fn visible(&mut self, caller: &Caller, grant: Option<Grant>, specs: &[SpecFacts]) -> Result<Vec<(String, bool)>, Verdict> {
@@ -720,12 +789,171 @@ impl Kernel {
         tick
     }
 
+    /// Whether `name` is a fact the journal takes.
+    pub fn is_fact(&self, name: &str) -> bool {
+        bus::is_fact(name, &|n| self.registry.order().iter().any(|id| n.len() > id.len() && n.starts_with(id.as_str()) && n.as_bytes()[id.len()] == b'.'))
+    }
+
+    /// Journals facts and wakes the plugins whose declared filters take them. `source` is
+    /// `kernel`, `main`, `host` or a plugin caller (which may only publish its own facts).
+    pub fn publish(&mut self, draft: Draft, source: &str) -> Fact {
+        let (fact, wake) = self.bus.append(draft, source);
+        let now = now_ms();
+        for plugin in wake {
+            if !self.registry.is_on(&plugin) || !self.bus.should_wake(&plugin, now) {
+                continue;
+            }
+            let _ = self.scheduler.activate(&plugin, key_scheduler::Trigger::Event(fact.name.clone()), now);
+            if matches!(self.registry.state(&plugin), Some(PluginState::Enabled | PluginState::Idle)) {
+                self.registry.set_state(&plugin, PluginState::Active);
+                self.changed(&plugin);
+            }
+            self.events.push(KernelEvent { name: "events.wake".into(), payload: json!({"plugin": plugin, "event": fact.name, "cursor": fact.seq}) });
+        }
+        fact
+    }
+
+    /// Checks a publisher's facts: known names; a plugin only its own `<id>.*`.
+    pub fn check_fact(&self, name: &str, source: &Caller) -> Result<(), String> {
+        match source {
+            Caller::Plugin { plugin_id } if !name.starts_with(&format!("{plugin_id}.")) => Err(format!("{plugin_id} can only publish events under its own id")),
+            Caller::Plugin { plugin_id } if !self.registry.is_on(plugin_id) => Err(format!("{plugin_id} is turned off")),
+            Caller::Main | Caller::Plugin { .. } if self.is_fact(name) => Ok(()),
+            Caller::Main | Caller::Plugin { .. } => Err(format!("{name} is not a fact the journal takes")),
+            _ => Err("Only main and plugins publish facts".into()),
+        }
+    }
+
+    /// Facts of a host command that succeeded, journaled, with how main delivers each.
+    pub fn command_facts(&mut self, command: &str, args: &Value, result: &Value, workspace: &str) -> (Vec<(Option<Fact>, facts::Notice)>, bool) {
+        let notices = facts::command_notices(command, args, result, workspace);
+        let follow = notices.follow_shared_files;
+        (self.journal_notices(notices.notices, "main"), follow)
+    }
+
+    /// A desktop host's own event, journaled when it is a fact.
+    pub fn host_facts(&mut self, workspace: &str, name: &str, result: &Value) -> Vec<(Option<Fact>, facts::Notice)> {
+        let notices = facts::host_notices(workspace, name, result);
+        self.journal_notices(notices, "host")
+    }
+
+    fn journal_notices(&mut self, notices: Vec<facts::Notice>, source: &str) -> Vec<(Option<Fact>, facts::Notice)> {
+        notices
+            .into_iter()
+            .map(|n| {
+                let fact = self.is_fact(&n.name).then(|| {
+                    let mut draft = Draft::new(&n.name, n.workspace_id.as_deref(), n.payload.clone());
+                    draft.context = bus::context_of(&n.payload);
+                    self.publish(draft, source)
+                });
+                (fact, n)
+            })
+            .collect()
+    }
+
+    /// Attaches an in-process listener for a plugin that is on. Wrapping (around) is for
+    /// first-party Rust only; sandboxed plugins act before the operation.
+    pub fn listen_local(&mut self, plugin: &str, hook: &str, priority: i32, listener: LocalListener) -> Result<(), String> {
+        let m = self.registry.manifest(plugin).cloned().ok_or_else(|| format!("No plugin {plugin}"))?;
+        if !self.registry.is_on(plugin) {
+            return Err(format!("{} is turned off", m.name));
+        }
+        let granted = m.publisher.id == "org.key" || m.permissions.iter().any(|p| matches!(&p.permission, Permission::Intercept { hooks } if hooks.iter().any(|h| h == hook)));
+        if !granted {
+            return Err(format!("{plugin} has no intercept permission for {hook}"));
+        }
+        let fresh = !self.hooks.list().iter().any(|l| l.plugin == plugin && l.hook == hook);
+        if let Err(e) = self.hooks.listen_local(plugin, hook, priority, listener, may_wrap(&m), is_sandboxed(&m)) {
+            self.audit.append("hook", &Caller::Plugin { plugin_id: plugin.into() }.to_string(), hook, None, "rejected", Some(e.clone()));
+            return Err(e);
+        }
+        if fresh {
+            self.registry.push_effect(plugin, Effect::Hook { hook: hook.into() })?;
+        }
+        Ok(())
+    }
+
+    /// Runs a hook in this process (kernel-dispatched hooks; first-party Rust may wrap).
+    /// `remote` answers for listeners outside the process. Every decision is audited.
+    pub fn run_hook(&mut self, hook: &str, subject: &str, caller: &Caller, context: &BTreeMap<String, Value>, value: Value, remote: &mut dyn FnMut(&str, &Value) -> HookResult) -> Result<Outcome, String> {
+        if hook == "action.run" && register::sealed_seam(subject).is_some() {
+            self.audit.append("hook", &caller.to_string(), &format!("{hook} {subject}"), None, "sealed", None);
+            return Ok(Outcome::Continue { value });
+        }
+        let (outcome, steps) = self.hooks.run_local(hook, context, value, remote)?;
+        let label = if subject.is_empty() { hook.to_string() } else { format!("{hook} {subject}") };
+        for step in steps {
+            self.audit.append("hook", &Caller::Plugin { plugin_id: step.plugin.clone() }.to_string(), &label, None, step.outcome, step.detail);
+        }
+        self.audit_outcome(&caller.to_string(), &label, None, &outcome);
+        Ok(outcome)
+    }
+
+    fn audit_outcome(&mut self, caller: &str, label: &str, workspace: Option<&str>, outcome: &Outcome) {
+        let (o, detail) = match outcome {
+            Outcome::Continue { .. } => ("continue", None),
+            Outcome::Answered { by, .. } => ("answered", Some(format!("by {by}"))),
+            Outcome::Vetoed { reason, by } => ("vetoed", Some(format!("by {by}: {reason}"))),
+        };
+        self.audit.append("hook", caller, label, workspace, o, detail);
+    }
+
+    /// Starts a hook run main steps through (its out-of-process listeners). For `action.run`,
+    /// `decision` names the approved call; the value is `{action, params}`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn hook_begin(&mut self, hook: &str, subject: &str, caller: &Caller, workspace: Option<&str>, mut context: BTreeMap<String, Value>, value: Value, decision: Option<u64>) -> Result<hooks::Begun, String> {
+        let sealed = hook == "action.run" && register::sealed_seam(subject).is_some();
+        if hook == "action.run" {
+            if decision.is_none_or(|d| !self.pending.contains_key(&d)) {
+                return Err("action.run runs for an approved decision".into());
+            }
+            context.extend(self.action_context(subject));
+        }
+        // An approved call's run is audited under that call's caller.
+        let caller = decision.and_then(|d| self.pending.get(&d)).map_or_else(|| caller.to_string(), |p| p.caller.clone());
+        let mut begun = self.hooks.begin(hook, subject, &caller, workspace, &context, value, decision, sealed)?;
+        begun.listeners.retain(|l| self.registry.is_on(&l.plugin));
+        if sealed {
+            self.audit.append("hook", &caller, &format!("{hook} {subject}"), workspace, "sealed", None);
+        }
+        Ok(begun)
+    }
+
+    /// One out-of-process listener's answer. A sandboxed listener that answers after the
+    /// operation is refused; rewritten `action.run` params are decided again.
+    pub fn hook_step(&mut self, run: u64, plugin: &str, result: HookResult, elapsed_ms: Option<u64>) -> Result<hooks::Stepped, String> {
+        let (step, mut stepped, info) = self.hooks.step(run, plugin, result, elapsed_ms)?;
+        let label = if info.subject.is_empty() { info.hook.to_string() } else { format!("{} {}", info.hook, info.subject) };
+        self.audit.append("hook", &Caller::Plugin { plugin_id: plugin.into() }.to_string(), &label, info.workspace.as_deref(), step.outcome, step.detail);
+        if let (Some(Outcome::Continue { value }), Some(decision)) = (&stepped.done, info.decision)
+            && let Some(pending) = self.pending.get(&decision)
+            && value.get("params") != Some(&pending.call.params)
+        {
+            let mut call = pending.call.clone();
+            call.params = value.get("params").cloned().unwrap_or_else(bus::object);
+            let action = call.action.clone();
+            let owner = self.register.owner(&action).map(str::to_string);
+            let facts = self.register.facts(&action, call.spec.as_ref());
+            let route = self.register.route(&action);
+            if !matches!(self.verdict(&call, &action, &call.params, owner.as_deref(), facts.as_ref(), route), Verdict::Allow) {
+                stepped.done = Some(Outcome::Vetoed { reason: "The rewritten parameters need the caller's approval again or are outside its grant".into(), by: plugin.into() });
+            } else if let Some(p) = self.pending.get_mut(&decision) {
+                p.call.params = call.params;
+            }
+        }
+        if let Some(done) = stepped.done.clone() {
+            self.audit_outcome(&info.caller, &label, info.workspace.as_deref(), &done);
+        }
+        Ok(stepped)
+    }
+
     pub fn status(&self) -> Value {
         json!({
             "protocolVersion": PROTOCOL_VERSION,
             "plugins": self.registry.list().len(),
             "issues": self.registry.issues,
             "auditSeq": self.audit.last_seq(),
+            "eventSeq": self.bus.last_seq(),
         })
     }
 }

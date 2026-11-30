@@ -10,6 +10,7 @@ import type { ApiClient, ApiGrant } from "../../shared/local-api";
 import {
   KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
   type PluginGrant, type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type BusEvent, type EventFilter, type FactBatch, type HookBegun, type HookResult, type HookStepped, type KernelFact,
 } from "../../shared/kernel";
 
 /** A record of main's old credential store (B2's `<userData>/api/clients.json`), for migration. */
@@ -150,7 +151,10 @@ export class KernelClient {
     if (!reply.windowIds) throw Object.assign(new Error((reply as { message?: string }).message ?? "Refused"), reply);
     return new Set(reply.windowIds);
   }
-  scopeWorkspace(caller: Caller, workspaceId: string, grant?: ApiGrant): Promise<Verdict> { return this.invoke("scope.workspace", { caller, workspaceId, ...(grant ? { grant } : {}) }); }
+  /** With `call`, a refusal is audited as that call's decision (it shows in the caller's activity). */
+  scopeWorkspace(caller: Caller, workspaceId: string, grant?: ApiGrant, call?: { action: string; via?: string }): Promise<Verdict> {
+    return this.invoke("scope.workspace", { caller, workspaceId, ...(grant ? { grant } : {}), ...(call ? { action: call.action, ...(call.via ? { via: call.via } : {}) } : {}) });
+  }
   /** Opens an agent session caller: the kernel canonicalises the folder and defines the grant. */
   async openAgent(sessionId: string, workspaceId: string, folder: string | null, name?: string): Promise<ApiGrant> {
     const entry = { sessionId, workspaceId, folder, ...(name ? { name } : {}) };
@@ -199,6 +203,26 @@ export class KernelClient {
   seams(): Promise<{ seams: { seam: string; sealed: boolean; providers: { plugin: string }[]; consumers: string[] }[] }> { return this.invoke("seams.list"); }
   chooseProvider(seam: string, plugin: string): Promise<void> { return this.invoke("seams.choose", { seam, plugin }); }
   audit(after?: number, limit = 100): Promise<{ entries: AuditEntry[]; last: number }> { return this.invoke("audit.read", { ...(after === undefined ? {} : { after }), limit }); }
+  /** The event bus (K6): facts journaled with cursors, read and acknowledged by consumers. */
+  readonly events = {
+    /** A host command that succeeded: its facts, journaled, and how main delivers each. */
+    command: (command: string, args: unknown, result: unknown, workspaceId: string) =>
+      this.invoke<{ notices: BusEvent[]; followSharedFiles: boolean }>("events.command", { command, args: projected(args), result: projected(result), workspaceId }),
+    /** A desktop host's own event (`library-changed`, `database-changed`). */
+    host: (workspaceId: string, name: string, result: unknown) => this.invoke<{ notices: BusEvent[] }>("events.host", { workspaceId, name, result: projected(result) }),
+    publish: async (events: { name: string; workspaceId?: string; context?: Record<string, unknown>; data?: unknown }[]) => (await this.invoke<{ events: KernelFact[] }>("events.publish", { events })).events,
+    subscribe: (consumer: string, filters: EventFilter[] = [], from?: number) => this.invoke<{ cursor: number; last: number }>("events.subscribe", { consumer, filters, ...(from === undefined ? {} : { from }) }),
+    read: (consumer: string, limit = 100, redeliver = false) => this.invoke<FactBatch>("events.read", { consumer, limit, redeliver }),
+    replay: (after: number, filters: EventFilter[] = [], limit = 100) => this.invoke<FactBatch>("events.replay", { after, filters, limit }),
+    ack: async (consumer: string, cursor: number) => (await this.invoke<{ cursor: number }>("events.ack", { consumer, cursor })).cursor,
+    live: (name: string) => this.invoke<void>("events.live", { name }),
+  };
+  /** Hooks (K6): main steps through out-of-process listeners; the kernel decides each answer. */
+  readonly hooks = {
+    begin: (args: { hook: string; subject?: string; caller?: Caller; workspaceId?: string; context?: Record<string, unknown>; value: unknown; decision?: number }) => this.invoke<HookBegun>("hooks.begin", args as unknown as Record<string, unknown>),
+    step: (run: number, plugin: string, result: HookResult, elapsedMs?: number) => this.invoke<HookStepped>("hooks.step", { run, plugin, result, ...(elapsedMs === undefined ? {} : { elapsedMs }) }),
+    list: async () => (await this.invoke<{ listeners: { plugin: string; hook: string; priority: number; order: number; sandboxed: boolean; when?: string }[] }>("hooks.list")).listeners,
+  };
   readonly secrets = {
     status: () => this.invoke<SecretsStatus>("secrets.status"),
     list: async () => (await this.invoke<{ secrets: SecretInfo[] }>("secrets.list")).secrets,
@@ -224,6 +248,18 @@ export class KernelClient {
     const host = this.host; this.host = undefined;
     await host?.shutdown(2000);
   }
+}
+
+/** A bounded copy of a command's arguments or result for the kernel's facts table: plain
+ *  values, a few levels deep, long strings and lists cut (frames stay small). */
+export function projected(value: unknown, depth = 4): unknown {
+  if (value === null || typeof value === "boolean" || typeof value === "number") return value;
+  if (typeof value === "string") return value.length > 1024 ? value.slice(0, 1024) : value;
+  if (depth === 0 || typeof value !== "object") return undefined;
+  if (Array.isArray(value)) return value.slice(0, 64).map((v) => projected(v, depth - 1) ?? null);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value).slice(0, 64)) { const p = projected(v, depth - 1); if (p !== undefined) out[k] = p; }
+  return out;
 }
 
 let current: KernelClient | undefined;

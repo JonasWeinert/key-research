@@ -28,7 +28,7 @@ describe("app plugins on the kernel's lifecycle", () => {
     const directory = await folder(), port = 47680 + Math.floor(Math.random() * 40);
     await writeFile(join(directory, "settings.json"), JSON.stringify({ enabled: true, port }));
     const f = fixture();
-    const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service"> => ({
+    const context = (): Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events"> => ({
       directory, catalogue: f.service as unknown as MainPluginContext["catalogue"], workspaceExists: async () => true,
       officeDocumentOwner: () => undefined, officeDocumentInfo: async () => ({}), confirm: async () => false, appVersion: "1.0.0",
       workspaces: async () => [{ id: "w1", name: "Thesis" }], ask: async () => undefined,
@@ -87,10 +87,12 @@ describe("app plugins on the kernel's lifecycle", () => {
       await kernel().enable("org.key.cli");
       expect((await call(cli.token)).statusCode).toBe(200);
       expect((await send("/v1/pair", { name: "again", code: "123-456" })).statusCode).toBe(200);
-      // One audit trail: the CLI client's calls, with how they arrived (while the plugin was off,
-      // the workspace check refused it before any action was decided).
+      // One audit trail: the CLI client's calls with how they arrived, including the one refused
+      // before any action was decided while the plugin was off.
       const activity = await runtime.credentials.activity(cli.client.id);
-      expect(activity.map((a) => [a.action, a.via, a.outcome])).toEqual([["library.summary.get", "rest", "ok"], ["library.summary.get", "rest", "ok"]]);
+      expect(activity.map((a) => [a.action, a.via, a.outcome, a.code ?? null])).toEqual([
+        ["library.summary.get", "rest", "ok", null], ["library.summary.get", "rest", "refused", "plugin_disabled"], ["library.summary.get", "rest", "ok", null],
+      ]);
       expect(activity[0].caller).toBe(`cli:${cli.client.id}`);
     } finally { await runtime.stop(); }
   });

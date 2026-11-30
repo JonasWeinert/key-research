@@ -68,6 +68,18 @@ describe("API credentials in the kernel", () => {
     credentials.close();
   });
 
+  it("hears revocations from the event bus when it is given one", async () => {
+    const { EventBus } = await import("../kernel/bus");
+    const bus = new EventBus(() => own);
+    const off = own.onEvent((name, result) => { if (name === "client.revoked") bus.live("client.revoked", result); });
+    const credentials = new ApiCredentials(undefined, () => own, (listener) => bus.on((event) => listener((event.payload as { id: string }).id), (event) => event.name === "client.revoked"));
+    const { client } = await credentials.issue("bus", grant());
+    const heard: string[] = []; credentials.onRevoked((id) => heard.push(id));
+    await own.clients.revoke(client.id);
+    await expect.poll(() => heard).toEqual([client.id]);
+    off(); credentials.close();
+  });
+
   it("refuses invalid grants in the kernel", async () => {
     const credentials = new ApiCredentials(undefined, () => own);
     for (const invalid of [grant({ workspaceIds: ["all"] }), grant({ workspaceIds: ["w", "w"] }), grant({ fileRoots: ["relative"] }), grant({ readOnly: true, preapprovedDestructive: true, os: [...OS_SERVICES] }), { ...grant(), extra: true }]) {

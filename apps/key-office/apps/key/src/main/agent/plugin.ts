@@ -29,9 +29,8 @@ const plugin: MainPlugin = {
       if (parts) return parts.service;
       const core = new AgentHost(app.isPackaged ? join(process.resourcesPath, "backend/key-agent-host") : join(repo, "apps/key/src-tauri/target/debug/key-agent-host"), context.directory);
       const runtime = new AgentRuntime(runtimeScript(app.isPackaged, process.resourcesPath, repo), { onEvent: (event) => void parts?.service.onRuntimeEvent(event) });
-      const service = new AgentService(core, runtime, (message) => {
-        for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send("agent-event", message);
-      });
+      // Thread events reach every window (the agent window too) as a live event on the bus.
+      const service = new AgentService(core, runtime, (message) => context.events.emit("agent-event", message, "all"));
       service.openTools = toolsOpener(() => context.service<ApiSessions>(API_SESSIONS_SEAM), core, service);
       parts = { core, runtime, service };
       return service;
@@ -81,7 +80,12 @@ const plugin: MainPlugin = {
         if (typeof url !== "string" || !/^key:\/\/[a-z]+\//.test(url)) throw new Error("Unknown link");
         app.emit("open-url", { preventDefault() {} }, url);
       },
-      "agent:context": (_e, id, revision, ctx) => agent().setContext(text(id, "id"), Number(revision), ctx as AgentContext),
+      // A window's view or selection changed: the session takes it, and the bus tells listeners.
+      "agent:context": async (_e, id, revision, ctx) => {
+        const session = await agent().setContext(text(id, "id"), Number(revision), ctx as AgentContext);
+        context.events.live("agent.contextChanged", { sessionId: id, revision: session.contextRevision, view: (ctx as { view?: unknown } | null)?.view ?? null });
+        return session;
+      },
       "agent:install-help": (_e, url) => {
         if (typeof url !== "string" || !/^https:\/\/(developers\.openai\.com|docs\.anthropic\.com|agentclientprotocol\.com)\//.test(url)) throw new Error("Unknown link");
         return shell.openExternal(url);

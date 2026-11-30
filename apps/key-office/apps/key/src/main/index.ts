@@ -29,7 +29,8 @@ import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, write
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
-import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
+import { EventBus } from "./kernel/bus";
 import { PluginDataLifecycle } from "./kernel/plugin-data";
 import { registerKernelIpc } from "./kernel/ipc";
 import { preferredBackend } from "./secrets";
@@ -337,6 +338,17 @@ let officeHost: OfficeHost;
 let officeActions: OfficeActions;
 let actionCatalogue: ActionCatalogueService;
 const appPlugins = new MainPlugins();
+/** Main's event bus (main/kernel/bus.ts): facts the kernel journals and live events, delivered
+ *  to app plugins (scoped changes) and to windows (renderer channels). */
+const bus = new EventBus(() => (hasKernel() ? kernel() : undefined));
+appPlugins.useBus(bus);
+bus.on((event) => {
+  if (!event.renderer) return;
+  const windows = event.windows === "all" ? BrowserWindow.getAllWindows() : liveShells().map((w) => w.window);
+  for (const window of windows) if (!window.isDestroyed()) window.webContents.send(event.renderer, event.payload);
+});
+// Background lookups filled sources in: library readers take their new titles.
+bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event.name === "library.sources.changed" && !!event.workspaceId);
 /** Documents' files: autosave, another app's changes, new documents' place (main/document-files.ts). */
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
@@ -935,11 +947,10 @@ async function followSharedFiles(workspaceId: string) {
     tabsChanged(w);
   }
 }
-/** Library-wide events reach every window. */
+/** Library-wide events reach every window: a live event on the bus (app plugins hear it when
+ *  it names a workspace). */
 function emit(event: string, value?: unknown) {
-  const workspaceId = (value as { workspaceId?: unknown } | undefined)?.workspaceId;
-  if (typeof workspaceId === "string") appPlugins.workspaceChanged(workspaceId, event);
-  for (const w of liveShells()) w.window.webContents.send(event, value);
+  bus.emit(event, value);
 }
 function emitTo(w: ShellWindow, event: string, value?: unknown) {
   if (!w.window.isDestroyed()) w.window.webContents.send(event, value);
@@ -3857,8 +3868,10 @@ else
         secretsDir: join(app.getPath("userData"), "kernel"),
         secretsBackend: secretsChoice.backend,
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
-        onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
+        onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
+          // A revoked API client: a live event, so the local API closes its streams.
+          if (name === "client.revoked") { bus.live("client.revoked", result); return; }
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
@@ -3902,19 +3915,8 @@ else
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
         prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
-        onHostEvent: (workspaceId, name, result) => {
-          if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);
-          if (name === "database-changed" && result && typeof result === "object") {
-            const payload = result as { databaseId?: unknown; revision?: unknown };
-            if (typeof payload.databaseId === "string" && typeof payload.revision === "number") {
-              emit("database-changed", { workspaceId, databaseId: payload.databaseId, revision: payload.revision });
-            }
-          }
-          if (name === "library-changed") {
-            emit("library-sources-changed", { workspaceId });
-            void refreshReaderTitles(workspaceId);
-          }
-        },
+        // The kernel journals the facts and names their channels (crates/key-kernel/src/facts.rs).
+        onHostEvent: (workspaceId, name, result) => void bus.host(workspaceId, name, result),
       });
       // The DOCX editor's engine, started with the first document (main/office-host.ts).
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {
@@ -3933,11 +3935,11 @@ else
         office: (command, args) => officeHost.invoke(command, args),
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
-      const notifyCommand = commandNotifications({ emit: (name, value) => emit(name, value), followSharedFiles });
+      const notifyCommand = commandNotifications({ bus, followSharedFiles });
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
       actionCatalogue = new ActionCatalogueService({
         // Commands that change which folders are watched have main's watcher follow too.
-        completed: async (dispatch, workspaceId, result) => { notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
+        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
         main: workspaceActions,

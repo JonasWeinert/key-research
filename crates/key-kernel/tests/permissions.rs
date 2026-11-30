@@ -321,6 +321,16 @@ fn turning_off_an_app_plugin_stops_its_callers_and_turning_it_on_restores_them()
         code(&k.scope_workspace(&api.caller(), None, "w1")),
         "plugin_disabled"
     );
+    assert_eq!(
+        code(&k.scope_workspace_for(&cli.caller(), None, "w1", Some("library.summary"), Some("rest"))),
+        "plugin_disabled"
+    );
+    let logged = k.audit.activity(&[cli.caller().to_string()], 1);
+    assert_eq!(
+        (logged[0].action.as_str(), logged[0].outcome.as_str(), logged[0].code.as_deref(), logged[0].via.as_deref()),
+        ("library.summary.get", "refused", Some("plugin_disabled"), Some("rest")),
+        "refusals before a decision are in the trail"
+    );
     k.enable("org.key.cli").unwrap();
     assert_eq!(
         (ok(&mut k, &api.caller()), ok(&mut k, &cli.caller())),

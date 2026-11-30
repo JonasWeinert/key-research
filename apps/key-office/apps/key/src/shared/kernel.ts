@@ -72,7 +72,46 @@ export type KernelDecision = Verdict & {
   route: KernelRoute | null;
   known: boolean;
   mutates: boolean;
+  /** Plugins intercepting `action.run` for this approved call, in order (K6). */
+  interceptors?: string[];
 };
+
+/** One event on the bus (main/kernel/bus.ts). Facts carry the kernel journal's cursor;
+ *  live events never do. */
+export interface BusEvent {
+  /** The fact or live event's name (`library.changed`, `agent.event`). */
+  name: string;
+  /** The journal's cursor: present for facts the kernel numbered. */
+  seq?: number;
+  /** The workspace the event is about. */
+  workspaceId?: string;
+  /** The renderer channel windows listen on, if any. */
+  renderer?: string;
+  /** What windows (and listeners) receive. */
+  payload?: unknown;
+  /** The change name app plugins hear (B2's SSE `change`), when scoped to a workspace. */
+  change?: string;
+  /** Which windows get the renderer channel: workspace shells (default) or every window. */
+  windows?: "shells" | "all";
+}
+/** A fact as the kernel journals it. */
+export interface KernelFact { seq: number; at: number; name: string; workspaceId?: string; context?: Record<string, unknown>; data?: unknown; source: string }
+export interface FactBatch { events: KernelFact[]; cursor: number; more: boolean }
+export interface EventFilter { event: string; when?: string; batchMs?: number }
+/** A hook listener's answer (crates/key-kernel/src/hooks.rs). Out-of-process listeners act
+ *  before the operation only: `after` is refused from them. */
+export type HookResult =
+  | { kind: "next"; value: unknown }
+  | { kind: "answer"; value: unknown }
+  | { kind: "veto"; reason: string }
+  | { kind: "error"; message: string }
+  | { kind: "after"; value: unknown };
+export type HookOutcome =
+  | { outcome: "continue"; value: unknown }
+  | { outcome: "answered"; value: unknown; by: string }
+  | { outcome: "vetoed"; reason: string; by: string };
+export interface HookBegun { run?: number; hook: string; mode: "waterfall" | "serial"; budgetMs: number; listeners: { plugin: string; sandboxed: boolean }[]; sealed?: boolean }
+export interface HookStepped { value: unknown; next?: string; done?: HookOutcome }
 
 export type PluginState = "declared" | "enabled" | "active" | "idle" | "disabled";
 export interface PluginInfo {
