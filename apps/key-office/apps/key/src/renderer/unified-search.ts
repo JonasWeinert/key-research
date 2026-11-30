@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Invoke } from "./library-api";
 import { libraryAction, type LibraryActionContract } from "./actions-library";
 import type { DraggedItem, ItemKind } from "./note-editor";
+// Loading search provides every search field (search-field.tsx) with its suggestions.
+import "./search-suggest";
 
 export type SearchGroup = "titles" | "text" | "meaning";
 export const GROUP_LABEL: Record<SearchGroup, string> = {

@@ -14,7 +14,7 @@ import { creatorName, type PersonPageData, type TagPageData, type TopicPageData,
 import { itemHref } from "./note-editor";
 import { itemMenuSubset } from "./item-menu";
 import type { MenuEntry } from "./contributions/menus";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 import "./entity.css";
 import { useDismiss } from "@key-reader/ui/dismiss";
 

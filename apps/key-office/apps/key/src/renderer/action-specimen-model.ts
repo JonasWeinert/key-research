@@ -39,8 +39,9 @@ export function specimenPdf(): Uint8Array {
   return new TextEncoder().encode(pdf);
 }
 
-export function createActionSpecimenHost() {
-  const sources = structuredClone(specimenSources), note = structuredClone(specimenNote);
+/** `sources` replaces the fixture library (the site icon specimen shows its own). */
+export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
+  const sources = structuredClone(options.sources ?? specimenSources), note = structuredClone(specimenNote);
   const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
   const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
   const unexpected: string[] = [];

@@ -41,7 +41,7 @@ import { hasExternalDrop, importDrop, setItemDrag, sourceItem } from "./item-lin
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 import type { Creator } from "./citation";
 import { Highlight, Snippet, filterTerms, hasMatch, queryPattern } from "./search-highlight";
-import SearchField, { storeFilters, type SearchFilter } from "./search-suggest";
+import SearchField, { storeFilters, type SearchFilter } from "./search-field";
 import SourceItemPage from "./SourcePage";
 import { indexLabel } from "./SourceInspector";
 import { FilterLink, FilterLinks, sourceFilter, withFilter } from "./filter-links";

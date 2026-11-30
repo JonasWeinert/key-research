@@ -11,7 +11,7 @@ import { Icon } from "./icons";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import { databaseCommands, type DatabaseAddChoice, type DatabaseAddChoices, type DatabaseFilterToken, type DatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
-import SearchField, { storeFilters, type SearchFilter } from "./search-suggest";
+import SearchField, { storeFilters, type SearchFilter } from "./search-field";
 import "./reference-library.css";
 import "./db-add-sheet.css";
 

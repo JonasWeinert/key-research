@@ -4,7 +4,7 @@ import { FillCellMark, useSourceFillCells } from "./fill-cells";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Creator } from "./citation";
 import { FilterButton, FilterLink, FilterLinks, fieldFilter, sourceFilter } from "./filter-links";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 import { Icon, propertyTypeIcon } from "./icons";
 import { EntityButton, EntityLink, TagLink, type EntityRef } from "./entity-ui";
 import { formulaValue, type PropertyDefinition } from "./PropertySheets";

@@ -8,7 +8,7 @@ import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { DATE_OP_LABEL, GROUP_LABEL, OP_LABEL, typedFilter, useFilterFields, type FieldOp, type FilterField } from "./filter-fields";
 import { parseQuery } from "./smart-query";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 import { Explain } from "./explain";
 
 export default function FilterBuilder({

@@ -8,13 +8,12 @@ import { withDatabaseActions } from "./database-specimen-actions";
 import { popupPosition } from "./database-cell-model";
 
 const open = vi.hoisted(() => vi.fn());
-const tab = vi.hoisted(() => vi.fn());
 vi.mock("./item-actions", async (original) => ({ ...(await original<typeof import("./item-actions")>()), openItemAt: open }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 HTMLElement.prototype.scrollIntoView = () => {};
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
-afterEach(async () => { await act(async () => root.render(null)); open.mockReset(); tab.mockReset(); });
+afterEach(async () => { await act(async () => root.render(null)); open.mockReset(); });
 const tick = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
 const button = (text: string) => [...host.querySelectorAll("button")].find(item => item.textContent?.includes(text))!;
 
@@ -53,7 +52,11 @@ it("shows facts, links and backlinks, drills down with a trail and opens in a ne
 it("link chips drill into documents in place, open entities and ⌘-clicks in a new tab, and open collections in the library", async () => {
   const peek = vi.fn();
   const run = withDatabaseActions(invoke);
-  (window as unknown as { key: Record<string, unknown> }).key.tabAction = tab;
+  // Shell verbs go through typed UI actions on this window.
+  const key = (window as unknown as { key: Record<string, unknown> }).key, inner = key.action as (...args: unknown[]) => Promise<unknown>;
+  const ui = vi.fn(async (..._args: unknown[]) => null);
+  key.actionWindowId = () => 7;
+  key.action = (name: string, ...rest: unknown[]) => name.startsWith("ui.") ? ui(name, ...rest) : inner(name, ...rest);
   const refs = [{ kind: "source", id: "s1" }, { kind: "person", id: "p1" }, { kind: "collection", id: "c1" }];
   const ends = [{ kind: "source", id: "s1", title: "Malaria dynamics", exists: true }, { kind: "person", id: "p1", title: "Ada Okafor", exists: true }, { kind: "collection", id: "c1", title: "Thesis", exists: true }];
   await act(async () => root.render(<ItemPeek.Provider value={peek}><LinkChips refs={refs} ends={ends} invoke={run} workspaceId="w" /></ItemPeek.Provider>));
@@ -65,7 +68,7 @@ it("link chips drill into documents in place, open entities and ⌘-clicks in a 
   await act(async () => button("Ada Okafor").click());
   expect(open).toHaveBeenLastCalledWith({ kind: "person", id: "p1" }, "tab", "Ada Okafor", "w", run);
   await act(async () => button("Thesis").click());
-  expect(tab).toHaveBeenCalledWith("open-content", { section: "sources", workspaceId: "w" });
+  expect(ui).toHaveBeenCalledWith("ui.content.open", { windowId: 7, workspaceId: "w", content: { section: "sources" } });
   expect(peek).toHaveBeenCalledTimes(1);
 });
 

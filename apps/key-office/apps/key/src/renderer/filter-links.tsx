@@ -8,7 +8,7 @@ import type { Creator } from "./citation";
 import { OA_LABEL, bridge, creatorName, itemTypeLabel } from "./library-api";
 import { selectLibrary } from "./library-nav";
 import "./search-page.css";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 
 /** What a value click does here; without one, values are plain text. */
 export const FilterLinks = createContext<((filter: SearchFilter) => void) | undefined>(undefined);

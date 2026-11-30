@@ -1,6 +1,6 @@
 // Shared selection between the sidebar's collection tree and the Sources view, which
 // render in the same document. Each workspace remembers its own selection.
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 
 export interface LibrarySelection {
   workspaceId: string;

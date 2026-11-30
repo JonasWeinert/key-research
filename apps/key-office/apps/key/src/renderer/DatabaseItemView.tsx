@@ -7,11 +7,13 @@ import { createContext, useContext, useEffect, useMemo, useState, type MouseEven
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import { itemIcon, openItemAt } from "./item-actions";
-import { bridge, type Invoke } from "./library-api";
+import type { Invoke } from "./library-api";
+import { shellUi } from "./actions-shell";
 import { selectLibrary } from "./library-nav";
-import { ITEM_KINDS, type ItemKind } from "./note-editor/types";
+import { ITEM_KINDS } from "./item-kinds";
+import type { ItemKind } from "./note-editor/types";
 import { databaseCommands, type DatabaseRef, type ItemView, type ItemViewLink, type ResolvedDatabaseRef } from "./database-client";
-import { kindLabel, LINK_KIND_ONE, refKey, sameRef } from "./search-picker/link-search";
+import { kindLabel, LINK_KIND_ONE, refKey, sameRef } from "./link-picker/link-search";
 import "./db-item-view.css";
 
 /** Kinds that are pages of their own: a click opens them in a new tab. */
@@ -36,7 +38,7 @@ export function labelOfRef(ref: DatabaseRef, end?: ResolvedDatabaseRef | null) {
 export function openItemInTab(ref: DatabaseRef, title: string | undefined, workspaceId: string, invoke: Invoke) {
   if (ref.kind === "collection") {
     selectLibrary({ workspaceId, collectionId: ref.id });
-    void bridge().tabAction("open-content", { section: "sources", workspaceId });
+    void shellUi.openContent({ section: "sources", workspaceId });
     return;
   }
   if (!ITEM_KINDS.includes(ref.kind as ItemKind)) return;

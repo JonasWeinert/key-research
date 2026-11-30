@@ -1,13 +1,11 @@
 // Development-only specimen: the library table and list with site and journal icons, and a
-// source's inspector. Icons are real store files made by `key-favicons` (scripts/icon-specimen.cjs).
-import { useState } from "react";
+// source's inspector, as the production views draw them on the B1 specimen host. Icons are real store files made by `key-favicons` (scripts/icon-specimen.cjs).
 import { createRoot } from "react-dom/client";
-import { DatabaseView } from "./DatabaseView";
-import { useSourceColumns } from "./library-columns";
-import { SourceRow } from "./ReferenceLibrary";
+import ReferenceLibrary from "./ReferenceLibrary";
 import SourcePage from "./SourcePage";
-import type { Invoke, Source } from "./library-api";
-import type { DatabaseViewState } from "./database-view-model";
+import { createActionSpecimenHost, specimenWorkspace } from "./action-specimen-model";
+import { installActionSpecimenHost } from "./action-specimen-builders";
+import type { Source } from "./library-api";
 import type { IconRef } from "./source-icon";
 import "./chrome-tokens.css";
 import "./native.css";
@@ -46,40 +44,16 @@ const sources = [
   { ...base, id: "s7", kind: "pdf", itemType: "article", title: "Sleep and memory consolidation: a review", creators: [person("Walker", "Matthew")], year: 2019, containerTitle: "Annals of Cognition", addedAt: Date.now() - 200 * 3600_000 },
 ] as unknown as Source[];
 
-const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-  const id = (args as { id?: string } | undefined)?.id;
-  if (command === "store_source") return (sources.find((s) => s.id === id) ?? sources[0]) as T;
-  if (command === "store_facets") return { tags: [], itemTypes: [], kinds: [], years: [] } as T;
-  if (command === "store_reading") return { status: "reading", manual: false } as T;
-  if (["store_source_graph", "store_refresh", "store_zotero_plugin_status"].includes(command)) return null as T;
-  if (["store_collections", "store_notes", "store_tags", "store_properties", "store_property_definitions", "library_annotations", "store_highlights", "store_full_texts", "store_facets", "store_highlight_uses"].includes(command)) return [] as T;
-  return [] as T;
-};
-Object.assign(window, { key: { on: () => () => {}, tabAction: async () => null, appSettings: async () => ({ settings: { theme } }), nativeEditHistory: () => {} } });
-
-function Library() {
-  const [state, setState] = useState<DatabaseViewState>({ layout: view === "list" ? "list" : "table", columns: [{ id: "authors", width: 150 }, { id: "container", width: 230 }], sorts: [{ field: "added", descending: true }] });
-  const columns = useSourceColumns({ definitions: [], collections: [], onCommit: () => {}, onEditProperty: () => {} });
-  return (
-    <section className="kx-library-list icon-specimen-library">
-      <DatabaseView
-        rows={sources}
-        rowId={(s) => s.id}
-        state={state}
-        onChange={(patch) => setState((s) => ({ ...s, ...patch }))}
-        columns={columns}
-        label="Library, 7 items"
-        isSelected={(s) => s.id === "s1"}
-        isFocused={(s) => s.id === "s1"}
-        onPointer={() => {}}
-        onOpen={() => {}}
-        renderListRow={(source, top, row) => <SourceRow key={source.id} source={source} top={top} selected={row.selected} focused={row.focused} zotero={null} onPointer={() => {}} onOpen={() => {}} onStar={() => {}} onDragStart={() => {}} />}
-        renderCard={() => null}
-      />
-    </section>
-  );
-}
+// The production views on the deterministic in-memory host (no IPC, engines or network).
+const host = createActionSpecimenHost({ sources });
+installActionSpecimenHost(host);
+localStorage.setItem("key.library.view", view === "list" ? "list" : "table");
+const noop = () => {};
 
 createRoot(document.getElementById("root")!).render(
-  <main className={`key-shell icon-specimen icon-specimen--${view}`}>{view === "inspector" ? <SourcePage invoke={invoke} workspaceId="specimen" sourceId={params.get("source") ?? "s1"} /> : <Library />}</main>,
+  <main className={`key-shell key-ui-root icon-specimen icon-specimen--${view}`}>
+    {view === "inspector"
+      ? <SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={params.get("source") ?? "s1"} />
+      : <ReferenceLibrary invoke={host.invoke} workspaceId={specimenWorkspace} workspaceName="Research" active refreshKey={0} onOpen={noop} onOpenHit={noop} onOpenNote={noop} />}
+  </main>,
 );
