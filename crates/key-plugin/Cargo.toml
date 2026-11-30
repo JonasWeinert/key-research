@@ -1,0 +1,18 @@
+[package]
+name = "key-plugin"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "How a first-party Rust plugin package registers with Key's workspace hosts: its manifest, typed actions, host commands, lifecycle and the seams it consumes"
+publish = false
+
+# Standalone like key-actions and key-kernel.
+[workspace]
+
+[dependencies]
+key-store = { path = "../key-store" }
+serde = "1"
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

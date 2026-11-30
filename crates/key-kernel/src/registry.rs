@@ -82,6 +82,23 @@ fn layer_rank(layer: Layer) -> u8 {
     }
 }
 
+/// First-party plugin packages next to the first-party manifests (docs/architecture/
+/// plugin-packages.md): `plugins/first-party/*.json` are the areas not yet moved, and
+/// `plugins/org.key.<name>/manifest.json` the ones that are.
+pub fn first_party_packages(first_party: &Path) -> Vec<std::path::PathBuf> {
+    let Some(root) = first_party.parent() else { return Vec::new() };
+    let mut found: Vec<_> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().starts_with("org.key."))
+        .map(|e| e.path().join("manifest.json"))
+        .filter(|p| p.is_file())
+        .collect();
+    found.sort();
+    found
+}
+
 #[derive(Default)]
 pub struct Registry {
     pub(crate) plugins: BTreeMap<String, Entry>,
@@ -105,13 +122,21 @@ impl Registry {
             .filter_map(|e| e.ok())
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .chain(first_party_packages(dir))
             .collect();
         names.sort();
         let packaged = packages.iter().map(|p| (p.join("manifest.json"), true));
         let mut manifests = Vec::new();
         let mut issues = Vec::new();
         for (path, package) in names.into_iter().map(|p| (p, false)).chain(packaged) {
-            let file = if package { path.display().to_string() } else { path.file_name().unwrap_or_default().to_string_lossy().into_owned() };
+            let file = if package {
+                path.display().to_string()
+            } else if path.file_name().is_some_and(|n| n == "manifest.json") {
+                // A first-party package's: named by its folder (the plugin id).
+                path.parent().and_then(|d| d.file_name()).map(|d| format!("{}/manifest.json", d.to_string_lossy())).unwrap_or_default()
+            } else {
+                path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+            };
             let parsed = std::fs::read_to_string(&path)
                 .map_err(|e| e.to_string())
                 .and_then(|text| serde_json::from_str::<Manifest>(&text).map_err(|e| e.to_string()));

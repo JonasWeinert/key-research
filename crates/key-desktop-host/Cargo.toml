@@ -7,7 +7,11 @@ description = "Key research PDF reader desktop application"
 
 [workspace]
 [dependencies]
+# BEGIN plugin packages (apps/key-office/tools/plugin-packages.mjs writes this block)
+key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
+# END plugin packages
 key-actions = { path = "../key-actions" }
+key-plugin = { path = "../key-plugin" }
 key-scheduler = { path = "../key-scheduler" }
 key-files = { path = "../key-files" }
 tokio = { version = "1", features = ["rt-multi-thread", "sync"] }

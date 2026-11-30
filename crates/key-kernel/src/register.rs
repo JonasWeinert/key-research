@@ -84,6 +84,9 @@ pub struct Register {
     /// Facts known in Rust (desktop and main catalogues) and synced from main.
     facts: BTreeMap<String, Facts>,
     main_names: Vec<String>,
+    /// Actions of compiled-in (Rust runtime) plugin packages: their manifests' specs, executed
+    /// by each workspace's desktop host, which registers the package (key-plugin).
+    native: std::collections::BTreeSet<String>,
 }
 
 impl Register {
@@ -93,7 +96,7 @@ impl Register {
             facts.insert(spec.name.clone(), Facts { mutates: spec.mutates, destructive: spec.destructive || is_destructive(&spec.name) });
         }
         let main_names = main_catalogue().actions.into_iter().map(|s| s.name).collect();
-        Register { declared: Vec::new(), owners: Vec::new(), facts, main_names }
+        Register { declared: Vec::new(), owners: Vec::new(), facts, main_names, native: Default::default() }
     }
 
     /// What an installed plugin's manifest says it owns; kept while it is off, so its
@@ -101,6 +104,15 @@ impl Register {
     pub(crate) fn declare(&mut self, plugin: &str, patterns: &[String]) {
         self.declared.retain(|(_, owner)| owner != plugin);
         self.declared.extend(patterns.iter().map(|p| (p.clone(), plugin.to_string())));
+    }
+
+    /// A compiled-in plugin's own actions (manifest `contributes.actions`): their facts come
+    /// from the manifest and they run in the workspace's desktop host.
+    pub(crate) fn declare_native(&mut self, actions: &[key_plugin_api::ActionContribution]) {
+        for action in actions {
+            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive });
+            self.native.insert(action.name.clone());
+        }
     }
 
     pub(crate) fn claim(&mut self, plugin: &str, patterns: &[String]) {
@@ -155,7 +167,7 @@ impl Register {
         if name.starts_with("office.") {
             return Some(Route::Office);
         }
-        if DESKTOP_NAMESPACES.iter().any(|p| name.starts_with(p)) {
+        if self.native.contains(name) || DESKTOP_NAMESPACES.iter().any(|p| name.starts_with(p)) {
             return Some(Route::Desktop);
         }
         let owner = self.owner(name)?;

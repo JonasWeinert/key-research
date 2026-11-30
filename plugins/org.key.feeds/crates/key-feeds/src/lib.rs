@@ -1,0 +1,660 @@
+// org.key.feeds (docs/architecture/plugin-packages.md): following feeds and alerts, and the
+// checks that fill the Inbox. What is followed and what it brought live in the workspace store
+// (key-store feeds.rs, shared with the Inbox); this fetches. Subscriptions are RSS/Atom feeds
+// (fetched with ETag/Last-Modified, so an unchanged feed costs a 304) or OpenAlex queries: a
+// saved web search with its filters, an author, a journal, a topic, or new works citing the
+// sources of a collection or the library (`cites:`), asked through the `web.openalex` seam
+// (web search's client: polite pool, the key as fallback), or PubMed searches.
+//
+// Checks run when the kernel's scheduler wakes the `poll` job (manifest `scheduling.jobs`,
+// `feeds.poll`): one subscription at a time, each on its own interval with backoff after
+// failures and any Retry-After honoured; they rest while the app says the Mac is offline or
+// saving power (`feeds.environment.set`). Turned off, the plugin stops: no job, no commands, no
+// actions; its data stays. Nothing is fetched until the user follows something.
+//
+// Tests and smokes point a feed at a local mock with KEY_FEEDS_ALLOW_LOOPBACK=1 (OpenAlex
+// with KEY_WEB_OPENALEX_URL).
+pub mod net;
+pub mod parse;
+pub mod suggest;
+mod text;
+pub mod web;
+
+use key_plugin::{Host, Instance, arg};
+use key_safe_http::CancellationToken;
+use net::{Base, Response, SendError, Transport};
+pub use web::Web;
+use key_store::{
+    Store,
+    feeds::{Check, Retention, Subscription, SubscriptionInput},
+};
+use serde_json::{Map, Value as Json, json};
+use std::{
+    collections::HashSet,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+key_plugin::register! {
+    id: "org.key.feeds",
+    manifest: "../../../manifest.json",
+    // The Inbox's own commands (feeds_items, feeds_set, feeds_added, feeds_mark_read,
+    // feeds_counts, inbox_*) are the library's and stay in the host.
+    commands: [
+        "feeds_subscriptions", "feeds_find", "feeds_subscribe", "feeds_update", "feeds_unsubscribe", "feeds_refresh", "feeds_suggest",
+        "feeds_from_library", "feeds_preview", "feeds_arxiv_categories", "feeds_discover", "feeds_opml_export", "feeds_opml_import",
+        "feeds_environment", "feeds_retention", "feeds_purge", "feeds_poll",
+    ],
+    start: Feeds::start,
+    actions: {
+        "feeds.subscription.list" => "feeds_subscriptions",
+        "feeds.subscription.find" => "feeds_find",
+        "feeds.subscribe" => "feeds_subscribe",
+        "feeds.subscription.update" => "feeds_update",
+        "feeds.unsubscribe" => "feeds_unsubscribe",
+        "feeds.refresh" => "feeds_refresh",
+        "feeds.suggest" => "feeds_suggest",
+        "feeds.fromLibrary" => "feeds_from_library",
+        "feeds.preview" => "feeds_preview",
+        "feeds.arxivCategories" => "feeds_arxiv_categories",
+        "feeds.discover" => "feeds_discover",
+        "feeds.opml.export" => "feeds_opml_export",
+        "feeds.opml.import" => "feeds_opml_import",
+        "feeds.environment.set" => "feeds_environment",
+        "feeds.retention.get" => "feeds_retention",
+        "feeds.retention.set" => "feeds_retention",
+        "feeds.purge" => "feeds_purge",
+        "feeds.poll" => "feeds_poll",
+    },
+}
+
+fn json_output<T: serde::Serialize>(value: T) -> Result<Json, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+use url::Url;
+
+const FEED_ACCEPT: &str = "application/rss+xml, application/atom+xml, application/rdf+xml;q=0.9, application/xml;q=0.8, text/xml;q=0.8, text/html;q=0.5, */*;q=0.1";
+/// Works asked of OpenAlex per check (the first check takes fewer: the latest only).
+const PAGE: usize = 50;
+const FIRST_PAGE: usize = 25;
+/// OpenAlex takes at most this many values in one filter.
+const CITES_PER_REQUEST: usize = 50;
+const PURGE_EVERY_MS: i64 = 6 * 60 * 60_000;
+
+#[derive(Clone, Copy, Debug)]
+struct Env {
+    online: bool,
+    low_power: bool,
+}
+
+struct Inner {
+    store: Store,
+    web: Web,
+    transport: Box<Transport>,
+    env: Mutex<Env>,
+    busy: AtomicUsize,
+    /// A check in a background thread runs (after a follow, an import or a change).
+    polling: AtomicBool,
+    stopped: AtomicBool,
+    checking: Mutex<HashSet<String>>,
+    purged_at: Mutex<i64>,
+}
+
+#[derive(Clone)]
+pub struct Feeds {
+    inner: Arc<Inner>,
+}
+
+fn base() -> Base {
+    Base { overridden: std::env::var("KEY_FEEDS_ALLOW_LOOPBACK").is_ok_and(|v| v == "1") }
+}
+
+fn send(base: &Base, url: &Url, headers: &[(&str, &str)], cancel: &CancellationToken) -> Result<Response, SendError> {
+    if base.overridden && net::is_loopback(url) {
+        return net::loopback_get(url, headers, cancel);
+    }
+    net::feed_get(url, headers, cancel)
+}
+
+/// Days since the epoch as YYYY-MM-DD (UTC).
+fn civil(ms: i64) -> String {
+    let days = ms.div_euclid(86_400_000);
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// An OpenAlex id as its short form: "https://openalex.org/A123" → "A123".
+fn short(id: &str) -> String {
+    id.trim().trim_end_matches('/').rsplit('/').next().unwrap_or("").to_uppercase()
+}
+
+fn config_text(config: &Map<String, Json>, key: &str) -> Option<String> {
+    config.get(key).and_then(Json::as_str).map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+}
+
+/// A typed address as a URL ("journal.org/rss" gets https://).
+fn address(text: &str) -> Result<Url, String> {
+    let t = text.trim();
+    let with_scheme = if t.contains("://") { t.to_string() } else { format!("https://{t}") };
+    let url = Url::parse(&with_scheme).map_err(|_| "That is not a web address".to_string())?;
+    if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
+        return Err("Feeds are fetched over HTTP or HTTPS".into());
+    }
+    Ok(url)
+}
+
+struct Failure {
+    message: String,
+    retry_after_ms: Option<i64>,
+}
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { message, retry_after_ms: None }
+    }
+}
+
+impl Feeds {
+    pub fn new(store: Store, web: Web) -> Self {
+        Self::with(store, web, Box::new(send))
+    }
+
+    /// With another transport (tests point it at recorded answers).
+    pub fn with(store: Store, web: Web, transport: Box<Transport>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                store,
+                web,
+                transport,
+                env: Mutex::new(Env { online: true, low_power: false }),
+                busy: AtomicUsize::new(0),
+                polling: AtomicBool::new(false),
+                stopped: AtomicBool::new(false),
+                checking: Default::default(),
+                purged_at: Mutex::new(0),
+            }),
+        }
+    }
+
+    /// The instance the host starts on first use: the workspace's store and the OpenAlex seam.
+    pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
+        Ok(Arc::new(Self::new(host.store.clone(), Web::new(host.service(web::OPENALEX)))))
+    }
+
+    pub fn busy(&self) -> bool {
+        self.inner.busy.load(Ordering::SeqCst) > 0
+    }
+
+    /// The workspace's store.
+    pub fn store(&self) -> &Store {
+        &self.inner.store
+    }
+
+    /// Whether checks rest (offline or saving power).
+    pub fn paused(&self) -> bool {
+        self.inner.paused()
+    }
+
+    /// The scheduled job: checks what is due, then removes items past their retention.
+    pub fn poll(&self) -> Json {
+        if self.inner.paused() {
+            return json!({ "paused": true, "checked": 0 });
+        }
+        let checked = self.inner.poll_due();
+        self.inner.purge();
+        json!({ "paused": false, "checked": checked })
+    }
+
+    /// Something to check now (a changed or imported subscription): one check in the
+    /// background, at the background class, unless one runs already.
+    fn wake(&self) {
+        if self.inner.paused() || self.inner.polling.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let inner = self.inner.clone();
+        let started = std::thread::Builder::new().name("key-feeds-check".into()).spawn(move || {
+            key_store::priority::set_thread_class(key_store::priority::Class::Background);
+            inner.poll_due();
+            inner.polling.store(false, Ordering::SeqCst);
+        });
+        if started.is_err() {
+            self.inner.polling.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Instance for Feeds {
+    fn dispatch(&self, command: &str, args: &Json) -> Option<Result<Json, String>> {
+        dispatch(self, command, args)
+    }
+
+    fn busy(&self) -> bool {
+        Feeds::busy(self)
+    }
+
+    fn stop(&self) {
+        self.inner.stopped.store(true, Ordering::SeqCst);
+    }
+}
+
+impl Inner {
+    fn paused(&self) -> bool {
+        let env = *self.env.lock().unwrap_or_else(|e| e.into_inner());
+        !env.online || env.low_power || self.stopped.load(Ordering::SeqCst)
+    }
+
+    fn purge(&self) {
+        let now = key_store::now_ms();
+        let mut at = self.purged_at.lock().unwrap_or_else(|e| e.into_inner());
+        if now - *at > PURGE_EVERY_MS {
+            *at = now;
+            let _ = self.store.purge_feed_items(now);
+        }
+    }
+
+    /// Checks every subscription that is due, one at a time; answers how many.
+    fn poll_due(&self) -> usize {
+        let Ok(due) = self.store.due_feed_subscriptions(key_store::now_ms()) else { return 0 };
+        let mut checked = 0;
+        for (i, subscription) in due.iter().enumerate() {
+            if self.paused() {
+                break;
+            }
+            if i > 0 {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            key_store::priority::yield_if_needed();
+            let _ = self.refresh(subscription);
+            checked += 1;
+        }
+        checked
+    }
+
+    /// Checks one subscription now and stores what it found: the count of new items.
+    fn refresh(&self, subscription: &Subscription) -> Result<usize, String> {
+        if !self.checking.lock().unwrap_or_else(|e| e.into_inner()).insert(subscription.id.clone()) {
+            return Ok(0);
+        }
+        self.busy.fetch_add(1, Ordering::SeqCst);
+        let cancel = CancellationToken::active();
+        let outcome = self.check(subscription, &cancel);
+        let result = match outcome {
+            Ok((items, check)) => {
+                let added = self.store.add_feed_items_ids(&subscription.id, &items);
+                self.store.record_feed_check(&subscription.id, &check)?;
+                // "Also add to a collection": new items after the first check, not its backlog.
+                if let (Ok(ids), Some(collection), Some(_)) = (&added, config_text(&subscription.config, "autoCollection"), subscription.checked_at) {
+                    if !ids.is_empty() && self.store.collections().is_ok_and(|all| all.iter().any(|c| c.id == collection)) {
+                        let _ = self.store.auto_add_feed_items(ids, &collection);
+                    }
+                }
+                added.map(|ids| ids.len())
+            }
+            Err(failure) => {
+                let check = Check { ok: false, error: Some(failure.message.clone()), retry_after_ms: failure.retry_after_ms, ..Default::default() };
+                self.store.record_feed_check(&subscription.id, &check)?;
+                Err(failure.message)
+            }
+        };
+        self.busy.fetch_sub(1, Ordering::SeqCst);
+        self.checking.lock().unwrap_or_else(|e| e.into_inner()).remove(&subscription.id);
+        result
+    }
+
+    fn check(&self, subscription: &Subscription, cancel: &CancellationToken) -> Result<(Vec<Json>, Check), Failure> {
+        if subscription.kind == "rss" {
+            let url = address(&config_text(&subscription.config, "url").ok_or("This feed has no address".to_string())?)?;
+            let (response, feed) = self.fetch_feed(&url, subscription.etag.as_deref(), subscription.last_modified.as_deref(), cancel)?;
+            let check = Check {
+                ok: true,
+                etag: response.header("etag").map(String::from),
+                last_modified: response.header("last-modified").map(String::from),
+                ..Default::default()
+            };
+            return match feed {
+                Some(feed) => Ok((feed.items, check)),
+                // 304: nothing new.
+                None => Ok((Vec::new(), check)),
+            };
+        }
+        if subscription.kind == "pubmed" {
+            let query = config_text(&subscription.config, "query").ok_or("This PubMed search has no words".to_string())?;
+            let first = subscription.checked_at.is_none();
+            let (items, _) = self.pubmed(&query, if first { FIRST_PAGE } else { PAGE }, (!first).then_some(60), cancel)?;
+            return Ok((items, Check { ok: true, cursor: Some(civil(key_store::now_ms())), ..Default::default() }));
+        }
+        let items = self.openalex_items(subscription, cancel)?;
+        Ok((items, Check { ok: true, cursor: Some(civil(key_store::now_ms())), ..Default::default() }))
+    }
+
+    /// GETs a feed (conditionally). Answers the parsed feed, or none for a 304.
+    fn fetch_feed(&self, url: &Url, etag: Option<&str>, modified: Option<&str>, cancel: &CancellationToken) -> Result<(Response, Option<parse::Feed>), Failure> {
+        let response = self.get(url, etag, modified, cancel)?;
+        if response.status == 304 {
+            return Ok((response, None));
+        }
+        let text = String::from_utf8_lossy(&response.body).into_owned();
+        match parse::feed(&text, Some(url)) {
+            Some(feed) => Ok((response, Some(feed))),
+            None => Err(Failure::from("This address does not serve a feed".to_string())),
+        }
+    }
+
+    fn get(&self, url: &Url, etag: Option<&str>, modified: Option<&str>, cancel: &CancellationToken) -> Result<Response, Failure> {
+        let mut headers: Vec<(&str, &str)> = vec![("accept", FEED_ACCEPT)];
+        if let Some(etag) = etag {
+            headers.push(("if-none-match", etag));
+        }
+        if let Some(modified) = modified {
+            headers.push(("if-modified-since", modified));
+        }
+        let host = url.host_str().unwrap_or("the site").to_string();
+        let response = (self.transport)(&base(), url, &headers, cancel).map_err(|e| match e {
+            SendError::Cancelled => Failure::from("Cancelled".to_string()),
+            SendError::Timeout => Failure::from(format!("{host} did not answer in time")),
+            SendError::Failed(m) => Failure::from(format!("Couldn't reach {host}: {m}")),
+        })?;
+        match response.status {
+            200..=299 | 304 => Ok(response),
+            429 | 503 => Err(Failure { message: format!("{host} is limiting requests"), retry_after_ms: response.retry_after().map(|d| d.as_millis() as i64) }),
+            404 | 410 => Err(Failure::from(format!("{host} no longer has this feed (HTTP {})", response.status))),
+            status => Err(Failure::from(format!("{host} returned HTTP {status}"))),
+        }
+    }
+
+    /// The OpenAlex `filter` values (and search words) a subscription asks with.
+    fn openalex_query(&self, subscription: &Subscription) -> Result<(Option<String>, Vec<Vec<String>>), String> {
+        let c = &subscription.config;
+        let id = config_text(c, "openalexId").map(|i| short(&i));
+        let one = |filter: String| Ok((None, vec![vec![filter]]));
+        match subscription.kind.as_str() {
+            "openalex" => {
+                let filters = c.get("filters").cloned().unwrap_or(Json::Null);
+                let query = config_text(c, "query");
+                let parts = self.web.filter_param(&filters)?;
+                if query.is_none() && parts.is_empty() {
+                    return Err("This search has no words or filters".into());
+                }
+                Ok((query, vec![parts]))
+            }
+            "author" => match (id, config_text(c, "orcid")) {
+                (Some(id), _) if id.starts_with('A') => one(format!("author.id:{id}")),
+                (_, Some(orcid)) => one(format!("author.orcid:https://orcid.org/{}", orcid.rsplit('/').next().unwrap_or(&orcid))),
+                _ => Err("This author has no OpenAlex id or ORCID yet".into()),
+            },
+            "venue" => match (id, config_text(c, "issn")) {
+                (Some(id), _) if id.starts_with('S') => one(format!("primary_location.source.id:{id}")),
+                (_, Some(issn)) => one(format!("primary_location.source.issn:{issn}")),
+                _ => Err("This journal has no OpenAlex id or ISSN yet".into()),
+            },
+            "topic" => match id {
+                Some(id) if id.starts_with('T') => one(format!("topics.id:{id}")),
+                Some(id) if id.len() > 1 && id[1..].chars().all(|c| c.is_ascii_digit()) => {
+                    let level = match &id[..1] {
+                        "D" => "domain",
+                        "F" => "field",
+                        _ => "subfield",
+                    };
+                    one(format!("primary_topic.{level}.id:{}", &id[1..]))
+                }
+                _ => Err("This topic has no OpenAlex id".into()),
+            },
+            "citing" => {
+                let ids = self.store.openalex_ids_in(config_text(c, "collectionId").as_deref(), config_text(c, "sourceId").as_deref(), CITES_PER_REQUEST * 2)?;
+                if ids.is_empty() {
+                    return Err("None of these sources has an OpenAlex record yet, so citing works cannot be found".into());
+                }
+                Ok((None, ids.chunks(CITES_PER_REQUEST).map(|chunk| vec![format!("cites:{}", chunk.join("|"))]).collect()))
+            }
+            other => Err(format!("Unknown subscription kind {other}")),
+        }
+    }
+
+    fn openalex_items(&self, subscription: &Subscription, cancel: &CancellationToken) -> Result<Vec<Json>, Failure> {
+        let (query, requests) = self.openalex_query(subscription)?;
+        let first = subscription.checked_at.is_none() || subscription.cursor.is_none();
+        // After the first check, works published since a while before it (late indexing).
+        let since = subscription.cursor.as_ref().filter(|_| !first).map(|_| civil(subscription.checked_at.unwrap_or(0) - 60 * 86_400_000));
+        let per_page = if first { FIRST_PAGE } else { PAGE }.to_string();
+        let select = format!("{},publication_date", self.web.fields());
+        let mut items = Vec::new();
+        for mut filters in requests {
+            if let Some(since) = &since {
+                filters.push(format!("from_publication_date:{since}"));
+            }
+            let filter = filters.join(",");
+            let mut params: Vec<(&str, &str)> = vec![("filter", &filter), ("sort", "publication_date:desc"), ("per-page", &per_page), ("select", &select)];
+            if let Some(q) = &query {
+                params.push(("search", q));
+            }
+            let body = self.web.openalex_json("works", &params, cancel).map_err(|e| Failure { message: e.message, retry_after_ms: e.retry_after.map(|d| d.as_millis() as i64) })?;
+            for raw in body["results"].as_array().into_iter().flatten() {
+                let Some(mut value) = self.web.parse_work(raw) else { continue };
+                if let Some(date) = raw["publication_date"].as_str() {
+                    value["published"] = json!(date);
+                }
+                items.push(value);
+            }
+        }
+        Ok(items)
+    }
+
+    /// Feeds a page offers: itself when it is one, else those it links to.
+    fn discover(&self, text: &str) -> Result<Vec<Json>, String> {
+        let url = address(text)?;
+        let cancel = CancellationToken::active();
+        let response = self.get(&url, None, None, &cancel).map_err(|f| f.message)?;
+        let body = String::from_utf8_lossy(&response.body).into_owned();
+        if let Some(feed) = parse::feed(&body, Some(&url)) {
+            return Ok(vec![json!({ "url": url.to_string(), "title": feed.title, "items": feed.items.len() })]);
+        }
+        Ok(parse::discover(&body, &url).into_iter().map(|(u, t)| json!({ "url": u, "title": t })).collect())
+    }
+
+    /// Follows something: a feed (found from a page's address when needed) or an OpenAlex
+    /// alert; checked at once, so the Inbox fills.
+    fn subscribe(&self, mut input: SubscriptionInput) -> Result<Json, String> {
+        if input.kind == "rss" {
+            let config = input.config.get_or_insert_with(Map::new);
+            let typed = config_text(config, "url").ok_or("Enter a feed or page address")?;
+            let cancel = CancellationToken::active();
+            let (url, response, feed, site) = self.resolve_feed(&typed, &cancel)?;
+            if let Some(site) = site {
+                config.insert("site".into(), json!(site));
+            }
+            config.insert("url".into(), json!(url.to_string()));
+            if input.title.as_deref().is_none_or(|t| t.trim().is_empty()) {
+                input.title = feed.title.clone().or_else(|| url.host_str().map(String::from));
+            }
+            let existing = self.store.find_feed_subscription("rss", config)?;
+            let subscription = self.store.save_feed_subscription(&input)?;
+            let added = if existing.is_some() {
+                0
+            } else {
+                let added = self.store.add_feed_items(&subscription.id, &feed.items)?;
+                let check = Check { ok: true, etag: response.header("etag").map(String::from), last_modified: response.header("last-modified").map(String::from), ..Default::default() };
+                self.store.record_feed_check(&subscription.id, &check)?;
+                added
+            };
+            return Ok(json!({ "subscription": self.store.feed_subscription(&subscription.id)?, "added": added, "existed": existing.is_some() }));
+        }
+        let existing = self.store.find_feed_subscription(&input.kind, input.config.as_ref().unwrap_or(&Map::new()))?;
+        let subscription = self.store.save_feed_subscription(&input)?;
+        let (added, error) = if existing.is_some() {
+            (0, None)
+        } else {
+            match self.refresh(&subscription) {
+                Ok(n) => (n, None),
+                Err(e) => (0, Some(e)),
+            }
+        };
+        Ok(json!({ "subscription": self.store.feed_subscription(&subscription.id)?, "added": added, "existed": existing.is_some(), "error": error }))
+    }
+
+    fn import_opml(&self, text: &str) -> Result<Json, String> {
+        let (mut added, mut existing) = (0, 0);
+        let outlines = parse::opml(text);
+        if outlines.is_empty() {
+            return Err("This file lists no feeds".into());
+        }
+        for outline in outlines {
+            if !key_store::feeds::KINDS.contains(&outline.kind.as_str()) {
+                continue;
+            }
+            if self.store.find_feed_subscription(&outline.kind, &outline.config)?.is_some() {
+                existing += 1;
+                continue;
+            }
+            self.store.save_feed_subscription(&SubscriptionInput {
+                kind: outline.kind,
+                title: Some(outline.title).filter(|t| !t.is_empty()),
+                config: Some(outline.config),
+                interval_minutes: outline.interval_minutes,
+                ..Default::default()
+            })?;
+            added += 1;
+        }
+        Ok(json!({ "added": added, "existing": existing }))
+    }
+}
+
+/// The plugin's host commands (`feeds_*`, less the Inbox's own).
+pub fn dispatch(feeds: &Feeds, command: &str, args: &Json) -> Option<Result<Json, String>> {
+    let inner = &feeds.inner;
+    let store = &inner.store;
+    let result = match command {
+        // The scheduler's job (`feeds.poll`).
+        "feeds_poll" => Ok(feeds.poll()),
+        // Each with what a failure means (`problem`: a code the app explains with a fix).
+        "feeds_subscriptions" => store.feed_subscriptions().and_then(|list| {
+            let out: Vec<Json> = list
+                .into_iter()
+                .map(|s| {
+                    let problem = s.last_error.as_deref().filter(|_| s.failures > 0).map(suggest::problem);
+                    let mut v = serde_json::to_value(&s).unwrap_or(Json::Null);
+                    v["problem"] = json!(problem);
+                    v
+                })
+                .collect();
+            json_output(out)
+        }),
+        // What to follow for what was typed (journals, people, topics, arXiv, searches).
+        "feeds_suggest" => arg::<String>(args, "query").and_then(|q| json_output(inner.suggest(&q)?)),
+        "feeds_from_library" => inner.from_library().and_then(json_output),
+        "feeds_preview" => (|| {
+            let kind: String = arg(args, "kind")?;
+            let config: Map<String, Json> = arg::<Option<Map<String, Json>>>(args, "config")?.unwrap_or_default();
+            json_output(inner.preview(&kind, &config)?)
+        })(),
+        "feeds_arxiv_categories" => json_output(suggest::ARXIV.iter().map(|(code, name)| json!({ "code": code, "name": name, "url": suggest::arxiv_feed(code) })).collect::<Vec<_>>()),
+        "feeds_find" => (|| {
+            let kind: String = arg(args, "kind")?;
+            let config: Map<String, Json> = arg::<Option<Map<String, Json>>>(args, "config")?.unwrap_or_default();
+            json_output(store.find_feed_subscription(&kind, &config)?)
+        })(),
+        "feeds_discover" => arg::<String>(args, "url").and_then(|url| json_output(inner.discover(&url)?)),
+        "feeds_subscribe" => (|| {
+            let input: SubscriptionInput = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+            let out = inner.subscribe(SubscriptionInput { id: None, ..input })?;
+            feeds.wake();
+            json_output(out)
+        })(),
+        "feeds_update" => (|| {
+            let input: SubscriptionInput = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+            input.id.as_ref().ok_or("Choose a subscription")?;
+            let saved = store.save_feed_subscription(&input)?;
+            feeds.wake();
+            json_output(saved)
+        })(),
+        "feeds_unsubscribe" => arg::<String>(args, "id").and_then(|id| {
+            store.delete_feed_subscription(&id)?;
+            json_output(true)
+        }),
+        // Checks now: one subscription, or every one that is not paused. Answers what came in.
+        "feeds_refresh" => (|| {
+            let id: Option<String> = arg(args, "id")?;
+            let subscriptions: Vec<Subscription> = match &id {
+                Some(id) => store.feed_subscription(id)?.into_iter().collect(),
+                None => store.feed_subscriptions()?.into_iter().filter(|s| !s.paused).collect(),
+            };
+            let (mut added, mut errors) = (0, Vec::new());
+            for subscription in &subscriptions {
+                match inner.refresh(subscription) {
+                    Ok(n) => added += n,
+                    Err(error) => errors.push(json!({ "id": subscription.id, "title": subscription.title, "error": error })),
+                }
+            }
+            json_output(json!({ "added": added, "errors": errors, "checked": subscriptions.len() }))
+        })(),
+        // OPML out: as text, or written to a file the user chose.
+        "feeds_opml_export" => (|| {
+            let subscriptions = store.feed_subscriptions()?;
+            let text = parse::to_opml(&subscriptions);
+            match arg::<Option<std::path::PathBuf>>(args, "path")? {
+                Some(path) => {
+                    std::fs::write(&path, &text).map_err(|e| format!("Couldn't write {}: {e}", path.display()))?;
+                    json_output(json!({ "path": path, "count": subscriptions.len() }))
+                }
+                None => json_output(json!({ "text": text, "count": subscriptions.len() })),
+            }
+        })(),
+        "feeds_opml_import" => (|| {
+            let text = match (arg::<Option<String>>(args, "text")?, arg::<Option<std::path::PathBuf>>(args, "path")?) {
+                (Some(text), _) => text,
+                (None, Some(path)) => {
+                    let bytes = std::fs::read(&path).map_err(|e| format!("Couldn't read {}: {e}", path.display()))?;
+                    if bytes.len() > 4 * 1024 * 1024 {
+                        return Err("This file is too large for an OPML list".into());
+                    }
+                    String::from_utf8_lossy(&bytes).into_owned()
+                }
+                _ => return Err("Choose an OPML file".into()),
+            };
+            let out = inner.import_opml(&text)?;
+            feeds.wake();
+            json_output(out)
+        })(),
+        // The app says when the Mac is offline or saving power: the poller rests.
+        "feeds_environment" => (|| {
+            let mut env = inner.env.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(online) = arg::<Option<bool>>(args, "online")? {
+                env.online = online;
+            }
+            if let Some(low) = arg::<Option<bool>>(args, "lowPower")? {
+                env.low_power = low;
+            }
+            let paused = !env.online || env.low_power;
+            drop(env);
+            feeds.wake();
+            json_output(json!({ "paused": paused }))
+        })(),
+        "feeds_retention" => (|| match arg::<Option<Retention>>(args, "set")? {
+            Some(r) => json_output(store.set_feed_retention(&r)?),
+            None => json_output(store.feed_retention()?),
+        })(),
+        "feeds_purge" => store.purge_feed_items(key_store::now_ms()).and_then(json_output),
+        _ => return None,
+    };
+    Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn civil_dates() {
+        assert_eq!(civil(0), "1970-01-01");
+        assert_eq!(civil(1_700_000_000_000), "2023-11-14");
+    }
+}
