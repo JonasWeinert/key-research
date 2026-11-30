@@ -332,6 +332,16 @@ action, shell and action-controls shots (library list, source inspector, shell l
 (`target/key-baselines-fill-534196e8` vs `target/key-after-fill-1`, after merging literature). Layer
 baseline 414 → 403 (11 fill violations removed, none added).
 
+After merging main (d78f5952): the driver and `auto` job moved, `connectors/` moved, four literature
+actions renamed. Checks: host 257 (1 ignored), key-fill 29, key-connectors 50, key-actions 92,
+key-store 365, kernel 19, scheduler 17, key-plugin 1; vitest 1542 of 1543 (the known
+`src/main/agent/host.test.ts`); typecheck, ownership, layers (370, unchanged), plugin packages,
+theme/UI checks and build pass. Pixels: zero changed on all 64 action, shell and action-controls
+shots against main at d78f5952 (`target/base-main-d78f5952` vs `target/after-merge-1`).
+`shell-db-search` and `settings-services` (only on this branch) differ from before the merge
+only where main's field-contrast change (`native.css`, `--kx-field-border` on `.kx-db-term-input
+input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
+
 | Item | Status |
 |---|---|
 | The fill driver moved into the package's main part (`main/driver.ts`, `main/plugin.ts`) with its actions in the manifest (`"target": "main"`); it asks main's AI service through `org.key.ai.completion` (the seam gained `ready`, `cost`, and `local`/`reason` in `status`, additively). Tests: `tests/driver.test.ts` (11, moved from main's fill-driver tests), `crates/key-fill/tests/driver_actions.rs` (4, moved from key-actions' `main_fill`) | done |
