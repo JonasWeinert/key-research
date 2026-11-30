@@ -1,4 +1,4 @@
-//! key-kernel-host --data-dir <dir> --plugins <dir> [--plugin-package <dir>]… [--secrets-dir <dir> --secrets-backend local|keychain]
+//! key-kernel-host --data-dir <dir> --plugins <dir> [--plugin-package <dir>]… [--first-party-package <dir>]… [--secrets-dir <dir> --secrets-backend local|keychain]
 use key_kernel::secrets::{Backend, SecretStore};
 use key_kernel::{Audit, Bus, Kernel, Permissions, Registry, host::Host};
 use std::path::PathBuf;
@@ -18,6 +18,7 @@ fn run() -> Result<(), String> {
     let mut data = None;
     let mut plugins = None;
     let mut packages = Vec::new();
+    let mut first_party = Vec::new();
     let mut secrets_dir = None;
     let mut backend = Backend::Local;
     let mut args = std::env::args_os().skip(1);
@@ -28,6 +29,8 @@ fn run() -> Result<(), String> {
             Some("--plugins") => plugins = Some(PathBuf::from(value)),
             // A third-party plugin package in developer mode (K5); repeatable.
             Some("--plugin-package") => packages.push(PathBuf::from(value)),
+            // One of Key's own WASM plugin packages (plugins/packages, K8); repeatable.
+            Some("--first-party-package") => first_party.push(PathBuf::from(value)),
             Some("--secrets-dir") => secrets_dir = Some(PathBuf::from(value)),
             Some("--secrets-backend") => {
                 backend = match value.to_str() {
@@ -36,12 +39,12 @@ fn run() -> Result<(), String> {
                     _ => return Err("--secrets-backend is local or keychain".into()),
                 }
             }
-            _ => return Err("Usage: key-kernel-host --data-dir <dir> --plugins <dir> [--plugin-package <dir>]… [--secrets-dir <dir> --secrets-backend local|keychain]".into()),
+            _ => return Err("Usage: key-kernel-host --data-dir <dir> --plugins <dir> [--plugin-package <dir>]… [--first-party-package <dir>]… [--secrets-dir <dir> --secrets-backend local|keychain]".into()),
         }
     }
     let data = data.filter(|d| d.is_absolute()).ok_or("--data-dir must be absolute")?;
     let plugins = plugins.ok_or("--plugins is required")?;
-    let registry = Registry::load(&plugins, &packages).map_err(|e| format!("Cannot read plugins: {e}"))?;
+    let registry = Registry::load_with(&plugins, &packages, &first_party).map_err(|e| format!("Cannot read plugins: {e}"))?;
     let audit = Audit::open(data.join("audit.jsonl"), AUDIT_LIMIT).unwrap_or_else(|_| Audit::memory());
     let bus = Bus::open(data.clone(), EVENTS_LIMIT).unwrap_or_else(|_| Bus::memory());
     let kernel = Kernel::open(registry, audit, Some(data.join("plugins.json")), bus).with_permissions(Permissions::open(data.join("permissions.json")));

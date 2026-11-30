@@ -19,6 +19,7 @@ export function iconsInput(raw: unknown): IconCandidate[] | undefined {
   });
 }
 export interface PreviewInput extends Clip { enrich: boolean }
+import { PAGE_CAPABILITIES, type ContributeInput } from "../plugin-runtime/browser-contributions";
 export interface ExtensionApi {
   save?(clip: Clip & { draft: SaveDraft }): Promise<unknown>;
   preview?(clip: PreviewInput): Promise<unknown>;
@@ -36,7 +37,27 @@ export interface ExtensionApi {
   fullText?(input: FullTextInput & { path?: string }): Promise<unknown>;
   /** A video's captions as its page offered them, parsed by Key. */
   transcript?(input: TranscriptInput): Promise<unknown>;
+  /** Plugins' declared contributions for a page (K8, browser-bridge/contributions.ts). */
+  contributions?(url: string): Promise<unknown>;
+  /** A contribution's grant check or run. */
+  contribute?(input: ContributeInput): Promise<unknown>;
 }
+/** The add-on's request about a plugin contribution; everything else it might send is dropped. */
+export function contributeInput(raw: unknown): ContributeInput {
+  const v = raw as Record<string, unknown> | null;
+  const phase = v?.phase === "run" ? "run" : v?.phase === "grant" ? "grant" : fail("Invalid phase");
+  const kind = ["pageAction", "panelSection", "saveField"].includes(v?.kind as string) ? (v!.kind as ContributeInput["kind"]) : fail("Invalid contribution");
+  const results: ContributeInput["results"] = {};
+  const raw2 = (v?.results ?? {}) as Record<string, unknown>;
+  for (const c of PAGE_CAPABILITIES) if (raw2[c] !== undefined && JSON.stringify(raw2[c]).length <= 1024 * 1024) results[c] = raw2[c];
+  return {
+    phase, kind, pluginId: text(v?.pluginId, 200, "plugin"), id: text(v?.id, 200, "contribution"), url: web(v?.url), results,
+    ...(v?.value === undefined ? {} : { value: typeof v.value === "string" ? v.value.slice(0, 4000) : typeof v.value === "boolean" ? v.value : null }),
+    ...(v?.sourceId === undefined ? {} : { sourceId: text(v.sourceId, 200, "source") }),
+    ...(v?.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }),
+  };
+}
+function fail(message: string): never { throw Error(message); }
 export interface FullTextInput { sourceId: string; workspaceId?: string; kind: "pdf" | "page"; url: string; html?: string; reason?: string }
 /** Why the PDF did not come, as the extension's full-text job says it. */
 export const FULL_TEXT_REASONS = ["no-pdf", "refused", "check", "sign-in", "not-pdf", "timeout", "closed", "failed", "off"] as const;

@@ -250,6 +250,10 @@ impl Manifest {
             c.callable(format!("contributes.shareTargets[{i}].action"), &s.action);
             c.when(format!("contributes.shareTargets[{i}].when"), &s.when);
         }
+        for (i, h) in cx.hosts.iter().enumerate() {
+            c.ui(format!("contributes.hosts[{i}].ui"), &h.ui);
+            c.when(format!("contributes.hosts[{i}].when"), &h.when);
+        }
         for (i, p) in cx.panels.iter().enumerate() {
             c.ui(format!("contributes.panels[{i}].ui"), &p.ui);
             c.when(format!("contributes.panels[{i}].when"), &p.when);
@@ -391,6 +395,25 @@ impl Manifest {
                     format!("contributes.browser.pageActions[{i}].action"),
                     &a.action,
                 );
+                let covered = a.capabilities.iter().all(|cap| {
+                    c.permitted(|g| matches!(g, Permission::BrowserPage { capabilities, sites }
+                        if capabilities.contains(cap) && a.matches.iter().all(|s| sites.contains(s))))
+                });
+                if !covered {
+                    c.fail(
+                        &format!("contributes.browser.pageActions[{i}]"),
+                        "each capability on each site needs a browserPage permission",
+                    );
+                }
+            }
+            for (i, s) in browser.panel_sections.iter().enumerate() {
+                c.callable(format!("contributes.browser.panelSections[{i}].render"), &s.render);
+            }
+            for (i, f) in browser.save_fields.iter().enumerate() {
+                c.callable(format!("contributes.browser.saveFields[{i}].action"), &f.action);
+                if (f.input == crate::SaveFieldInput::Choice) == f.options.is_empty() {
+                    c.fail(&format!("contributes.browser.saveFields[{i}].options"), "a choice lists its options; other inputs have none");
+                }
             }
         }
 

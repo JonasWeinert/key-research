@@ -40,16 +40,6 @@
     "patchNotes": "vendor/pdfium-render-tile/TILE_PATCH.md",
     "$todo": "Not yet split into vendor/patches/pdfium-render; the tile patch is described in TILE_PATCH.md."
   },
-  "gpui-0.2.2-display-fix": {
-    "kind": "crate",
-    "crate": "gpui",
-    "version": "0.2.2",
-    "source": "https://static.crates.io/crates/gpui/gpui-0.2.2.crate",
-    "repository": "https://github.com/zed-industries/zed",
-    "path": "vendor/gpui-0.2.2-display-fix",
-    "patchNotes": "Backport of zed-industries/zed#38269 (screen change resyncs the CAMetalLayer); see the [patch.crates-io] comment in Cargo.toml.",
-    "fixedUpstream": "zed-industries/zed#38269 (drop this fork once gpui > 0.2.2 is released with it)"
-  },
   "pdfium": {
     "kind": "binary",
     "version": "148.0.7763.0",
@@ -62,21 +52,6 @@
       "pdfium-mac-x64.tgz": "f455e0868ef7e5174a315de8789ee2b7a5544638d0ac7a3312ea7b68ebbc99cb"
     },
     "latest": "https://api.github.com/repos/bblanchon/pdfium-binaries/releases/latest"
-  },
-  "cbindgen-compat": {
-    "kind": "original",
-    "path": "vendor/cbindgen-compat",
-    "stands_in_for": "cbindgen 0.28.0"
-  },
-  "option-ext-compat": {
-    "kind": "original",
-    "path": "vendor/option-ext-compat",
-    "stands_in_for": "option-ext 0.2.0"
-  },
-  "dwrote-compat": {
-    "kind": "original",
-    "path": "vendor/dwrote-compat",
-    "stands_in_for": "dwrote 0.11.5"
   },
   "key-docx": {
     "kind": "submodule",

@@ -7,18 +7,16 @@ use std::{
     path::{Component, Path},
 };
 
-use key_extension_api::{
-    ExtensionEntrypoint, ExtensionManifest, PackagePath, ValidationError, ValidationLimits,
-};
+use key_plugin_api::{Manifest, Runtime};
 use zip::{CompressionMethod, ZipArchive};
 
 use crate::{
-    LoadedPackage, PackageBlob, PackageSourceKind, Sha256Digest, SignatureMetadata,
+    LoadedPackage, PackagePath, PackageBlob, PackageSourceKind, Sha256Digest, SignatureMetadata,
     SignatureMetadataError, SignatureVerificationError, SignatureVerifier,
     VerifiedPackageSignature, canonical_content_hash,
 };
 
-const MANIFEST_PATH: &str = "manifest.toml";
+const MANIFEST_PATH: &str = "manifest.json";
 const SIGNATURE_PATH: &str = "signature.toml";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,7 +32,6 @@ pub struct PackageLimits {
     pub maximum_assets: usize,
     pub maximum_asset_bytes: u64,
     pub maximum_signature_bytes: u64,
-    pub manifest_validation: ValidationLimits,
 }
 
 impl Default for PackageLimits {
@@ -51,7 +48,6 @@ impl Default for PackageLimits {
             maximum_assets: 256,
             maximum_asset_bytes: 16 * 1024 * 1024,
             maximum_signature_bytes: 32 * 1024,
-            manifest_validation: ValidationLimits::default(),
         }
     }
 }
@@ -109,7 +105,7 @@ pub enum PackageError {
     TruncatedEntry(String),
     MissingManifest,
     InvalidManifest(String),
-    ManifestValidation(Vec<ValidationError>),
+    ManifestValidation(Vec<String>),
     UnexpectedFile(String),
     MissingEntrypointFile(String),
     InvalidUi(String),
@@ -164,14 +160,10 @@ impl fmt::Display for PackageError {
                 write!(formatter, "entry exceeds compression ratio limit: {path}")
             }
             Self::TruncatedEntry(path) => write!(formatter, "entry size mismatch: {path}"),
-            Self::MissingManifest => formatter.write_str("package has no manifest.toml"),
+            Self::MissingManifest => formatter.write_str("package has no manifest.json"),
             Self::InvalidManifest(message) => write!(formatter, "invalid manifest: {message}"),
             Self::ManifestValidation(errors) => {
-                write!(
-                    formatter,
-                    "manifest has {} validation error(s)",
-                    errors.len()
-                )
+                write!(formatter, "invalid manifest: {}", errors.join("; "))
             }
             Self::UnexpectedFile(path) => write!(formatter, "undeclared package file: {path}"),
             Self::MissingEntrypointFile(path) => {
@@ -438,13 +430,18 @@ impl PackageLoader {
         )?;
         let manifest_text = std::str::from_utf8(manifest_bytes)
             .map_err(|_| PackageError::InvalidManifest("manifest is not UTF-8".into()))?;
-        let manifest: ExtensionManifest = toml::from_str(manifest_text)
+        let manifest: Manifest = serde_json::from_str(manifest_text)
             .map_err(|error| PackageError::InvalidManifest(error.to_string()))?;
-        manifest
-            .validate_with(&self.limits.manifest_validation)
-            .map_err(|errors| PackageError::ManifestValidation(errors.into_vec()))?;
+        manifest.validate().map_err(|issues| {
+            PackageError::ManifestValidation(
+                issues
+                    .into_iter()
+                    .map(|issue| format!("{}: {}", issue.path, issue.message))
+                    .collect(),
+            )
+        })?;
 
-        let (ui_path, component_path) = entrypoint_paths(&manifest.entrypoint);
+        let (ui_path, component_path) = entrypoint_paths(&manifest.runtime)?;
         if ui_path.as_ref() == component_path.as_ref() && ui_path.is_some() {
             return Err(PackageError::InvalidComponent(
                 "UI and component paths must differ".into(),
@@ -457,7 +454,7 @@ impl PackageLoader {
                 bytes.len() as u64,
                 self.limits.maximum_ui_bytes,
             )?;
-            validate_ui(bytes, &self.limits)?;
+            validate_ui(bytes)?;
         }
         let component_bytes = optional_declared_file(&files, component_path.as_ref())?;
         if let Some((path, bytes)) = component_path.as_ref().zip(component_bytes) {
@@ -754,16 +751,18 @@ fn compression_ratio_exceeded(uncompressed: u64, compressed: u64, maximum: u64) 
     uncompressed > 0 && (compressed == 0 || uncompressed > compressed.saturating_mul(maximum))
 }
 
+/// The files a manifest's runtime names: a JS worker's entry module, a WASM component.
 fn entrypoint_paths(
-    entrypoint: &ExtensionEntrypoint,
-) -> (Option<PackagePath>, Option<PackagePath>) {
-    match entrypoint {
-        ExtensionEntrypoint::Declarative { ui } => (Some(ui.clone()), None),
-        ExtensionEntrypoint::WasmComponent { component, ui, .. } => {
-            (ui.clone(), Some(component.clone()))
-        }
-        ExtensionEntrypoint::NativeBuiltin { ui, .. } => (ui.clone(), None),
-    }
+    runtime: &Runtime,
+) -> Result<(Option<PackagePath>, Option<PackagePath>), PackageError> {
+    let path = |raw: &str| {
+        PackagePath::parse(raw.to_owned()).map_err(|_| PackageError::UnsafePath(raw.to_owned()))
+    };
+    Ok(match runtime {
+        Runtime::Declarative | Runtime::Rust { .. } => (None, None),
+        Runtime::JsWorker { entry } => (Some(path(entry)?), None),
+        Runtime::Wasm { component, .. } => (None, Some(path(component)?)),
+    })
 }
 
 fn optional_declared_file<'a>(
@@ -779,72 +778,11 @@ fn optional_declared_file<'a>(
     .transpose()
 }
 
-fn validate_ui(bytes: &[u8], limits: &PackageLimits) -> Result<(), PackageError> {
-    let value: serde_json::Value = serde_json::from_slice(bytes)
-        .map_err(|error| PackageError::InvalidUi(error.to_string()))?;
-    let mut nodes = 0_usize;
-    if !json_is_bounded(
-        &value,
-        1,
-        &mut nodes,
-        limits.manifest_validation.maximum_value_depth,
-        limits.manifest_validation.maximum_value_nodes,
-        limits.manifest_validation.maximum_list_items,
-        limits.manifest_validation.maximum_string_bytes,
-    ) {
-        return Err(PackageError::InvalidUi(
-            "UI JSON exceeds structural limits".into(),
-        ));
-    }
-    Ok(())
-}
-
-fn json_is_bounded(
-    value: &serde_json::Value,
-    depth: usize,
-    nodes: &mut usize,
-    maximum_depth: usize,
-    maximum_nodes: usize,
-    maximum_items: usize,
-    maximum_string_bytes: usize,
-) -> bool {
-    *nodes = nodes.saturating_add(1);
-    if depth > maximum_depth || *nodes > maximum_nodes {
-        return false;
-    }
-    match value {
-        serde_json::Value::String(value) => value.len() <= maximum_string_bytes,
-        serde_json::Value::Array(values) => {
-            values.len() <= maximum_items
-                && values.iter().all(|value| {
-                    json_is_bounded(
-                        value,
-                        depth + 1,
-                        nodes,
-                        maximum_depth,
-                        maximum_nodes,
-                        maximum_items,
-                        maximum_string_bytes,
-                    )
-                })
-        }
-        serde_json::Value::Object(values) => {
-            values.len() <= maximum_items
-                && values.iter().all(|(key, value)| {
-                    key.len() <= maximum_string_bytes
-                        && json_is_bounded(
-                            value,
-                            depth + 1,
-                            nodes,
-                            maximum_depth,
-                            maximum_nodes,
-                            maximum_items,
-                            maximum_string_bytes,
-                        )
-                })
-        }
-        serde_json::Value::Null | serde_json::Value::Bool(_) | serde_json::Value::Number(_) => true,
-    }
+/// A JS worker's entry module: UTF-8 text. It runs only in the sandboxed worker (K5).
+fn validate_ui(bytes: &[u8]) -> Result<(), PackageError> {
+    std::str::from_utf8(bytes)
+        .map(|_| ())
+        .map_err(|_| PackageError::InvalidUi("the entry module is not UTF-8".into()))
 }
 
 fn validate_component(bytes: &[u8]) -> Result<(), PackageError> {

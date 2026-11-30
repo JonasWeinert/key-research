@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "document": {
+    "byte_len": 656260,
+    "modified_unix_seconds": 1768834445,
+    "modified_nanos": 0,
+    "page_count": 9,
+    "content_sha256": "14a67f2fce134a5c0cf893af31abe257cb2b4dc34a7f49aee4513a4fafb9503d"
+  },
+  "revision": 10,
+  "annotations": [
+    {
+      "id": 3,
+      "start": {
+        "page": 0,
+        "index": 4309
+      },
+      "end": {
+        "page": 0,
+        "index": 4327
+      },
+      "comment_markdown": "lljbnjlb/ljj\n\n",
+      "created_revision": 6,
+      "updated_revision": 7
+    },
+    {
+      "id": 4,
+      "start": {
+        "page": 1,
+        "index": 27
+      },
+      "end": {
+        "page": 1,
+        "index": 95
+      },
+      "comment_markdown": "This is a  it odd?",
+      "created_revision": 8,
+      "updated_revision": 10
+    },
+    {
+      "id": 1,
+      "start": {
+        "page": 2,
+        "index": 743
+      },
+      "end": {
+        "page": 2,
+        "index": 1281
+      },
+      "comment_markdown": ".hv.hv h.\nmn m. mn nm.",
+      "created_revision": 1,
+      "updated_revision": 2
+    },
+    {
+      "id": 2,
+      "start": {
+        "page": 2,
+        "index": 2235
+      },
+      "end": {
+        "page": 2,
+        "index": 2775
+      },
+      "highlight": "pink",
+      "comment_markdown": ".kjvjk.\n",
+      "created_revision": 3,
+      "updated_revision": 5
+    }
+  ]
+}

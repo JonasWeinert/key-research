@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js", "pill-detect.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js", "capture-jobs.js", "pill-detect.js", "contributions.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -98,6 +98,7 @@ async function contentRequest(message, sender) {
     return { settings: KeyBrowser.settings(settings), bibliography: overleafBibliographies[KeyBrowser.overleafProject(sender.url)] };
   }
   if (message.action === "pill") return pillState(sender.tab, message.facts);
+  if (message.action === "pillContribute") return contribute(sender.tab, { pluginId: String(message.pluginId ?? ""), kind: "pageAction", id: String(message.id ?? "") });
   if (message.action === "pillDo") return pillDo(sender.tab, String(message.op ?? ""));
   if (message.action === "pillHide") return pillHide(sender.tab, message.scope === "day" ? "day" : "site");
   if (message.action === "pillPosition") return pillPosition(sender.tab, Number(message.top));
@@ -154,7 +155,44 @@ async function docsApi(message, sender) {
   if (Array.isArray(message.refresh)) return KeyBrowser.docsApiRefresh(api, { ...options, refresh: message.refresh.slice(0, 5000) });
   return KeyBrowser.docsApiUpdate(api, { ...options, bibliography: message.bibliography });
 }
+// ── Plugins' declared contributions (contributions.js): data from Key, run in Key ──
+async function contributionsFor(url) {
+  if (!/^https?:\/\//.test(url ?? "") || !(await token())) return { plugins: [] };
+  const response = await key("/contributions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => undefined);
+  const result = response?.ok ? await response.json().catch(() => undefined) : undefined;
+  const plugins = Array.isArray(result?.plugins) ? result.plugins : [];
+  void pluginMenus(plugins);
+  return { plugins };
+}
+/** The page's context-menu entries from plugins, beside Key's own. */
+async function pluginMenus(plugins) {
+  if (!api.contextMenus) return;
+  const { pluginMenuIds = [] } = await api.storage.session.get("pluginMenuIds");
+  for (const id of pluginMenuIds) await api.contextMenus.remove(id).catch(() => undefined);
+  const ids = [];
+  for (const plugin of plugins) for (const action of plugin.pageActions ?? []) {
+    if (action.placement !== "contextMenu") continue;
+    const id = `key-plugin:${plugin.id}:${action.id}`;
+    await api.contextMenus.create({ id, title: action.title, contexts: action.capabilities?.includes("readSelection") ? ["selection"] : ["page"] });
+    ids.push(id);
+  }
+  await api.storage.session.set({ pluginMenuIds: ids });
+}
+api.contextMenus?.onClicked.addListener((info, tab) => {
+  const match = /^key-plugin:([^:]+):(.+)$/.exec(String(info.menuItemId));
+  if (match && tab) void contribute(tab, { pluginId: match[1], kind: "pageAction", id: match[2] }).catch(() => undefined);
+});
+function contribute(tab, request) {
+  return KeyBrowser.contributions.runContribution({ api, key, tab, ...request, clip: tabId => clipTab(tabId, {}) });
+}
+
 async function uiRequest(message) {
+  if (message.keyUi === "contributions") return contributionsFor((await api.tabs.get(message.tabId)).url);
+  if (message.keyUi === "contribute") {
+    const tab = await api.tabs.get(message.tabId);
+    if (!["pageAction", "panelSection", "saveField"].includes(message.kind)) throw Error("Unknown contribution");
+    return contribute(tab, { pluginId: String(message.pluginId), kind: message.kind, id: String(message.id), value: message.value, sourceId: message.sourceId, workspaceId: message.workspaceId });
+  }
   if (message.keyUi === "page") {
     // One request from the panel to the page's editor, in the frame that reported the cursor.
     const tab = await api.tabs.get(message.tabId), expected = new URL(message.url), current = new URL(tab.url); expected.hash = ""; current.hash = "";
@@ -864,7 +902,9 @@ async function pillState(tab, facts) {
   }
   const { pillPositions = {} } = await api.storage.local.get("pillPositions");
   const capture = (await capturesFor(tab))[0];
-  return { show: true, category, pdf: !!preview?.pdfUrl, ...(preview?.match ? { inLibrary: preview.match } : {}), ...(capture ? { capture } : {}), ...(Number.isFinite(pillPositions[siteOf(tab.url)]) ? { position: pillPositions[siteOf(tab.url)] } : {}) };
+  // Plugins' pill actions, only where the page already went to Key (never for a video by address).
+  const pluginActions = !preview ? [] : (await contributionsFor(tab.url)).plugins.flatMap(p => (p.pageActions ?? []).filter(a => a.placement === "pill").map(a => ({ pluginId: p.id, id: a.id, title: a.title })));
+  return { show: true, category, pdf: !!preview?.pdfUrl, ...(pluginActions.length ? { pluginActions } : {}), ...(preview?.match ? { inLibrary: preview.match } : {}), ...(capture ? { capture } : {}), ...(Number.isFinite(pillPositions[siteOf(tab.url)]) ? { position: pillPositions[siteOf(tab.url)] } : {}) };
 }
 async function pillDo(tab, op) {
   if (!["add", "readingList", "transcript", "readPdf"].includes(op)) throw Error("Unknown action");
