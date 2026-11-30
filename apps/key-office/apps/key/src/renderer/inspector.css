@@ -2,7 +2,17 @@
 
 /* Contributed panels at the agent-sidebar edge (contributions/panels.tsx), left of the inspector. */
 .kx-edge-panel { position: fixed; top: 40px; bottom: 0; z-index: 5; display: flex; }
-.kx-edge-panel > * { flex: 1; min-width: 0; }
+.kx-edge-panel > :not(.kx-edge-panel-sash) { flex: 1; min-width: 0; }
+/* A resizable panel's leading edge: a 6px hit area over its hairline, accent while dragged. */
+.kx-edge-panel-sash {
+  position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; z-index: 1;
+  cursor: col-resize; touch-action: none; -webkit-app-region: no-drag;
+}
+.kx-edge-panel-sash:hover, .kx-edge-panel-sash:focus-visible, .kx-edge-panel-sash:active {
+  outline: none;
+  background: linear-gradient(to right, transparent 1.5px, var(--kx-accent) 1.5px, var(--kx-accent) 4.5px, transparent 4.5px);
+  transition: background var(--kx-duration-fast) 250ms;
+}
 
 .kx-inspector-panel {
   position: fixed;

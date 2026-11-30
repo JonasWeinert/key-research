@@ -21,7 +21,10 @@ export interface ActionTransportOptions {
   background?: boolean;
   supersede?: string;
 }
-export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed";
+export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed" | "not_found"
+  /** The kernel refused (docs/architecture/kernel-api.md): the owner is off, the grant does
+   *  not cover it, the caller is gone, it waits for the person, or the kernel is down. */
+  | "plugin_disabled" | "scope_denied" | "unauthorized" | "confirmation_required" | "kernel_unavailable";
 export interface ActionFailure { action: string; code: ActionErrorCode; message: string }
 /** Internal host/IPC envelope; public action calls unwrap successes to the existing JSON. */
 export interface ActionDispatch { command: string; args: Record<string, unknown> }

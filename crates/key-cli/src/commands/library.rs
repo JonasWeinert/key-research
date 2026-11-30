@@ -734,39 +734,141 @@ fn add_one(
 // ---------------------------------------------------------------------------------------------
 // open
 
+/// What `key open` found: the kind of item, its id and title, and the ui.tab.open target.
+struct Found {
+    kind: &'static str,
+    id: String,
+    title: String,
+    target: Value,
+}
+
+/// Reads one item by id with the action that answers null when it is absent.
+fn read_item(ctx: &mut Ctx, action: &str, id: &str) -> Result<Value> {
+    match ctx.call(action, json!({"id": id})) {
+        Err(error) if matches!(error.class, Class::NotFound | Class::Validation) => Ok(Value::Null),
+        other => other,
+    }
+}
+
+/// An id Key made (24 hex digits, or a UUID): never sent to search, which always finds something.
+fn looks_like_id(text: &str) -> bool {
+    text.len() >= 16 && text.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
+/// The item an id names: a source, note, canvas or record, in that order.
+fn resolve_id(ctx: &mut Ctx, id: &str) -> Result<Option<Found>> {
+    let item = |value: &Value| {
+        (
+            value["id"].as_str().unwrap_or(id).to_string(),
+            value["title"].as_str().unwrap_or_default().to_string(),
+        )
+    };
+    let source = read_item(ctx, "library.source.get", id)?;
+    if source.is_object() {
+        let (id, title) = item(&source);
+        return Ok(Some(Found {
+            kind: "source",
+            target: json!({"section": "source", "sourceId": id, "title": title}),
+            id,
+            title,
+        }));
+    }
+    let note = read_item(ctx, "note.get", id)?;
+    if note.is_object() {
+        let (id, title) = item(&note);
+        return Ok(Some(Found {
+            kind: "note",
+            target: json!({"section": "note", "noteId": id, "title": title}),
+            id,
+            title,
+        }));
+    }
+    let canvas = read_item(ctx, "library.canvas.get", id)?;
+    if canvas.is_object() {
+        let (id, title) = item(&canvas);
+        return Ok(Some(Found {
+            kind: "canvas",
+            target: json!({"section": "canvas", "canvasId": id, "title": title}),
+            id,
+            title,
+        }));
+    }
+    let record = read_item(ctx, "library.record.get", id)?;
+    if record.is_object() {
+        let (id, title) = item(&record);
+        return Ok(Some(Found {
+            kind: "record",
+            target: json!({"section": "record", "recordId": id}),
+            id,
+            title,
+        }));
+    }
+    Ok(None)
+}
+
 pub fn open(ctx: &mut Ctx, args: Open) -> Result<()> {
     let workspace = ctx.workspace()?;
     let text = args.target.join(" ");
-    let mut source = Value::Null;
+    let mut found = None;
     if args.target.len() == 1 && !text.contains(' ') {
-        source = ctx.call("library.source.get", json!({"id": text}))?;
+        found = resolve_id(ctx, &text)?;
+        if found.is_none() && looks_like_id(&text) {
+            return Err(CliError::not_found(
+                "unknown_id",
+                format!("No source, note, canvas or record `{text}`"),
+            ));
+        }
     }
-    if source.is_null() {
-        let result = ctx.call(
-            "library.source.search",
-            json!({"text": text, "limit": 1, "passagesPerSource": 0}),
-        )?;
-        let hit = result["hits"]
-            .as_array()
-            .and_then(|h| h.first())
-            .cloned()
-            .ok_or_else(|| {
-                CliError::not_found(
-                    "no_match",
-                    format!("Nothing in the library matches `{text}`"),
-                )
-            })?;
-        source = if hit["source"].is_object() {
-            hit["source"].clone()
-        } else {
-            json!({"id": hit["sourceId"], "title": hit["title"]})
-        };
+    let found = match found {
+        Some(found) => found,
+        None => {
+            // Words find the best match by title, author or text; keyword search, so that
+            // nothing merely related in meaning is opened.
+            let result = ctx.call(
+                "library.source.search",
+                json!({"text": text, "mode": "keyword", "limit": 1, "passagesPerSource": 0}),
+            )?;
+            let hit = result["hits"]
+                .as_array()
+                .and_then(|h| h.first())
+                .cloned()
+                .ok_or_else(|| {
+                    CliError::not_found(
+                        "no_match",
+                        format!("Nothing in the library matches `{text}`"),
+                    )
+                })?;
+            let source = if hit["source"].is_object() {
+                hit["source"].clone()
+            } else {
+                json!({"id": hit["sourceId"], "title": hit["title"]})
+            };
+            let id = source["id"]
+                .as_str()
+                .ok_or_else(|| CliError::failure("The source has no id"))?
+                .to_string();
+            let title = source["title"].as_str().unwrap_or_default().to_string();
+            Found {
+                kind: "source",
+                target: json!({"section": "source", "sourceId": id, "title": title}),
+                id,
+                title,
+            }
+        }
+    };
+    let Found {
+        kind,
+        id,
+        title,
+        mut target,
+    } = found;
+    if args.read && kind != "source" {
+        return Err(CliError::new(
+            Class::Usage,
+            "not_readable",
+            format!("Only a source opens in the reader; `{id}` is a {kind}"),
+        ));
     }
-    let id = source["id"]
-        .as_str()
-        .ok_or_else(|| CliError::failure("The source has no id"))?
-        .to_string();
-    let title = source["title"].as_str().unwrap_or_default().to_string();
     let window = match args.window {
         Some(w) => w,
         None => {
@@ -781,13 +883,12 @@ pub fn open(ctx: &mut Ctx, args: Open) -> Result<()> {
             })?
         }
     };
-    let mut target = json!({"section": "source", "sourceId": id, "title": title});
     if args.read {
         target["read"] = json!(true);
     }
     ctx.call("ui.tab.open", json!({"windowId": window, "target": target}))?;
     ctx.out.json(
-        &json!({"opened": {"id": id, "title": title, "windowId": window, "read": args.read}}),
+        &json!({"opened": {"id": id, "kind": kind, "title": title, "windowId": window, "read": args.read}}),
     );
     ctx.out.success(format!(
         "Opened {}",

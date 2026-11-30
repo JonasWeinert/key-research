@@ -29,6 +29,9 @@ import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, write
 import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
+import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { registerKernelIpc } from "./kernel/ipc";
+import { preferredBackend } from "./secrets";
 import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
 import { DEFAULT_SPELLING } from "../shared/spelling";
@@ -58,6 +61,7 @@ import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
+import { registerSchedulerActivity } from "./scheduler-activity";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
@@ -818,11 +822,9 @@ async function saveDialog(w: ShellWindow, request: OsSaveDialog) {
 // Files dropped or chosen, as library sources: library.import.files (its notification tells the windows).
 const importPaths = (workspaceId: string, paths: unknown, collectionId: unknown) =>
   actionCatalogue.run<unknown[]>("library.import.files", { workspaceId, paths, collectionId: collectionId ?? null });
-async function openPath(path: unknown) {
-  const error = await systemShell.openPath(String(path));
-  if (error) throw Error(error);
-}
-const revealPath = (path: unknown) => systemShell.showItemInFolder(String(path));
+// os.files (plugins.md §2.11): the kernel opens and reveals files through NSWorkspace.
+const openPath = (path: unknown) => kernel().os.open(String(path));
+const revealPath = (path: unknown) => void kernel().os.reveal(String(path)).catch((error) => notify("error", `Couldn't show the file in Finder: ${error instanceof Error ? error.message : String(error)}`));
 let fileOpenIn: FileOpenIn | undefined;
 const openWith = (path: string, application?: string) => {
   if (!fileOpenIn) throw Error("Open in is not ready");
@@ -2194,8 +2196,7 @@ async function closeViews(w: ShellWindow, ids: string[]): Promise<boolean> {
  * open in their default app, with a note saying why. */
 async function openInDefaultApp(path: string) {
   if (!existsSync(path)) throw Error(`This file is no longer at ${path}`);
-  const error = await systemShell.openPath(path);
-  if (error) throw Error(error);
+  await openPath(path);
   notify("info", `Key can't edit ${basename(path)} yet, so it opened in its default app.`);
 }
 async function sourceOpen(source: any, hit?: any, results?: any[], w: ShellWindow = focusedShell()) {
@@ -3796,7 +3797,14 @@ app.on("second-instance", () => {
 // exits by itself once it has written what it was writing; the app quits after.
 let officeStopped = false;
 let pluginsStopped = false;
+let kernelStopped = false;
+let kernelClient: KernelClient | undefined;
 app.on("will-quit", (event) => {
+  if (!kernelStopped) {
+    kernelStopped = true; event.preventDefault();
+    void (async () => { if (!pluginsStopped && appPlugins.running) { pluginsStopped = true; await appPlugins.stop().catch(() => undefined); } })().finally(() => { void kernelClient?.shutdown().finally(() => app.quit()); });
+    return;
+  }
   if (!pluginsStopped && appPlugins.running) {
     pluginsStopped = true; event.preventDefault();
     void appPlugins.stop().finally(() => app.quit());
@@ -3828,6 +3836,21 @@ else
       // Copies an earlier run made to share and could not remove (it crashed or was killed).
       void shareCopies().sweep().catch(() => undefined);
       const root = resolve(app.getAppPath(), "../../../..");
+      // The kernel authority (crates/key-kernel): every action call is decided there; while it
+      // is down nothing runs, a notice says so, and it restarts by itself.
+      const secretsChoice = await preferredBackend({ env: process.env, platform: process.platform, isPackaged: app.isPackaged, bundlePath: process.platform === "darwin" ? resolve(app.getPath("exe"), "../../..") : undefined });
+      kernelClient = new KernelClient({
+        executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
+        dataDir: join(app.getPath("userData"), "kernel"),
+        plugins: app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins/first-party"),
+        secretsDir: join(app.getPath("userData"), "kernel"),
+        secretsBackend: secretsChoice.backend,
+        onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
+        onUp: () => notify("info", "Key's kernel restarted. Actions run again."),
+        onEvent: (name, result) => { if (name === "plugin.stateChanged") void appPlugins.stateChanged(result as { id: string; state: string }); },
+      });
+      useKernel(kernelClient);
+      if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
       // Library hosts read the chosen citation style from the settings file and keep
@@ -3901,6 +3924,11 @@ else
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
+          // ui.tab.open reports an id that names nothing; each read answers null when absent.
+          exists: async (workspaceId, kind, id) => {
+            const read = { source: "library.source.get", note: "note.get", canvas: "library.canvas.get" }[kind];
+            return actionCatalogue.run(read, { workspaceId, id }).then((item) => item != null, () => undefined);
+          },
         }),
       });
       documents = new DocumentFiles({
@@ -4210,11 +4238,15 @@ else
       };
       registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId, action) => {
         const record = bound(sender);
+        const window = shellBySender(sender) ?? (record ? shellOfView(record.id) : undefined);
         if (!record && !shellBySender(sender)) throw Error("Unknown view");
+        if (!window) throw Error("The view's window is unavailable");
         if (record && workspaceId && workspaceId !== record.workspaceId) throw Error("Action workspace differs from the owning view");
         if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
         requireWorkspaceActionOwner(action, !!shellBySender(sender));
+        return window.window.id;
       });
+      registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4397,6 +4429,11 @@ else
         rendererCommands.set(event.sender.id, menuCommands(metadata));
         if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
       });
+      // Settings › Plugins › Activity: every running host's scheduler ledger (main/scheduler-activity.ts).
+      registerSchedulerActivity(ipcMain, (sender) => shell(sender), {
+        running: async () => (await registry.list()).map((w) => w.id).filter((id) => registry.isRunning(id)),
+        run: (name, params) => actionCatalogue.run(name, params),
+      });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).
         if (!launcher?.owns(event.sender) && bound(event.sender.id)?.kind !== "pdf") shell(event.sender.id);
@@ -4533,6 +4570,7 @@ else
         settings: join(app.getPath("userData"), "file-open-in.json"),
         openDefault: (path) => openPath(path),
         reveal: (path) => revealPath(path),
+        launch: (application, path) => kernel().os.openWith(path, application),
       });
       // Quick Look thumbnails for the library's grid; small, so they come back as data URLs.
       ipcMain.handle("key:thumbnail", async (event, path, size) => {

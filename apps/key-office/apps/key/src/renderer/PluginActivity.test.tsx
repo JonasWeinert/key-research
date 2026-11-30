@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import PluginActivity, { mergeActivity } from "./PluginActivity";
+import type { ActivityRow, SchedulerActivity, SchedulerBridge, SchedulerHostActivity } from "../shared/scheduler";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root, host: HTMLDivElement;
+afterEach(async () => { if (root) await act(async () => root.unmount()); host?.remove(); });
+
+const limits = { callMs: 5000, memoryMb: 32 };
+const row = (plugin: string, name: string, extra: Partial<ActivityRow> = {}): ActivityRow => ({
+  plugin, name, layer: "app", state: "idle", pausedBy: null, lastActivation: null, lastUsed: 1, share: 10, cpuMsMinute: 0, cpuMsHour: 0, cpuMsTotal: 0, wallMsTotal: 0,
+  memoryBytes: 0, peakMemoryBytes: 0, netBytes: 0, netBytesHour: 0, tokens: 0, tokensHour: 0, wakeups: 0, wakeupsHour: 0, residentMs: 0, calls: 0, errors: 0, overruns: 0,
+  queued: 0, running: 0, views: 0, residentRequested: null, residentGrant: null, limits, defaultLimits: limits, sandboxed: false, jobs: [], overBudget: null, ...extra,
+});
+const activity = (rows: ActivityRow[]): SchedulerActivity => ({ now: 1, signals: { userIdleSecs: 0, onPower: true, lowPowerMode: false, thermal: "nominal", memory: "normal" }, borrowing: false, pressure: "none", summary: "Background work keeps to its share: you are using the Mac", slots: 8, backgroundLimit: 2, rows });
+
+it("merges hosts into one row per plugin: counts add up, the busiest state shows", () => {
+  const { rows } = mergeActivity([
+    { workspaceId: "a", activity: activity([row("org.key.feeds", "Feeds", { cpuMsMinute: 10, tokens: 5, state: "idle" })]) },
+    { workspaceId: "b", activity: activity([row("org.key.feeds", "Feeds", { cpuMsMinute: 30, tokens: 7, state: "active", overBudget: "Too much" })]) },
+  ]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ cpuMsMinute: 40, tokens: 12, state: "active", overBudget: "Too much" });
+});
+
+it("sorts, flags over-budget plugins, pauses and raises limits through the scheduler", async () => {
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  let rows = [row("org.key.feeds", "Feeds", { cpuMsMinute: 5 }), row("x.graph", "Citation Graph", { layer: "user", sandboxed: true, cpuMsMinute: 900, overBudget: "Uses 81 MB" }), row("org.key.pdf", "PDF", { layer: "core", cpuMsMinute: 50 })];
+  const answer = (): SchedulerHostActivity[] => [{ workspaceId: "w", activity: activity(structuredClone(rows)) }];
+  const api: SchedulerBridge = {
+    activity: vi.fn(async () => answer()),
+    control: vi.fn(async (request) => {
+      if (request.kind === "pause") rows = rows.map((r) => (r.plugin === request.plugin ? { ...r, state: "paused", pausedBy: "user" } : r));
+      if (request.kind === "limits") rows = rows.map((r) => (r.plugin === request.plugin ? { ...r, limits: { callMs: request.callMs, memoryMb: request.memoryMb } } : r));
+      return answer();
+    }),
+  };
+  await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
+  const names = () => [...host.querySelectorAll("tbody tr")].map((tr) => tr.querySelector(".kx-activity-plugin")!.textContent);
+  expect(names()).toEqual(["Citation Graph", "PDF", "Feeds"]);
+  expect(host.textContent).toContain("1 over budget");
+  expect(host.querySelector('[aria-label="Over budget"]')).not.toBeNull();
+  const header = (label: string) => [...host.querySelectorAll("th button")].find((b) => b.textContent === label) as HTMLButtonElement;
+  await act(async () => header("Plugin").click());
+  expect(names()).toEqual(["Citation Graph", "Feeds", "PDF"]);
+  expect(header("Plugin").parentElement!.getAttribute("aria-sort")).toBe("ascending");
+  const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+  expect(button("Pause").disabled).toBe(true);
+  await act(async () => (host.querySelectorAll("tbody tr")[1] as HTMLElement).click());
+  expect(button("Uninstall…").disabled).toBe(true);
+  await act(async () => button("Pause").click());
+  expect(api.control).toHaveBeenCalledWith({ kind: "pause", plugin: "org.key.feeds" });
+  expect(host.textContent).toContain("Paused");
+  expect(button("Resume")).toBeDefined();
+  // Limits are raised, never lowered below Key's defaults.
+  const memory = host.querySelectorAll<HTMLInputElement>(".kx-activity-limits input")[1];
+  const set = (input: HTMLInputElement, value: string) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); };
+  await act(async () => set(memory, "16"));
+  expect(button("Raise limits").disabled).toBe(true);
+  await act(async () => set(memory, "128"));
+  await act(async () => button("Raise limits").click());
+  expect(api.control).toHaveBeenLastCalledWith({ kind: "limits", plugin: "org.key.feeds", callMs: 5000, memoryMb: 128 });
+  // An installed plugin can be uninstalled.
+  await act(async () => (host.querySelectorAll("tbody tr")[0] as HTMLElement).click());
+  expect(button("Uninstall…").disabled).toBe(false);
+});

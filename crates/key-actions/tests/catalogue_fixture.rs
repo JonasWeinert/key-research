@@ -87,3 +87,34 @@ fn destructive_actions_are_listed_writes() {
             .all(|spec| spec.destructive == key_actions::is_destructive(&spec.name))
     );
 }
+
+/// MCP lists each action as a tool named with `_` for `.`; clients accept only
+/// `^[a-zA-Z0-9_-]{1,64}$`. An id with `_` would make the mapping ambiguous.
+#[test]
+fn every_action_id_maps_to_a_valid_reversible_mcp_tool_name() {
+    let names = key_actions::desktop_catalogue()
+        .actions
+        .into_iter()
+        .chain(key_actions::main_catalogue().actions)
+        .map(|spec| spec.name)
+        .chain(
+            key_actions::ALIASES
+                .iter()
+                .flat_map(|(old, new)| [old.to_string(), new.to_string()]),
+        );
+    for name in names {
+        assert!(
+            !name.contains('_'),
+            "{name}: action ids must not contain `_`"
+        );
+        let tool = name.replace('.', "_");
+        assert!(
+            (1..=64).contains(&tool.len())
+                && tool
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'),
+            "{name}: MCP tool name {tool} is not ^[a-zA-Z0-9_-]{{1,64}}$"
+        );
+        assert_eq!(tool.replace('_', "."), name);
+    }
+}

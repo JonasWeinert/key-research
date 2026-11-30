@@ -1,0 +1,281 @@
+// Agent answers as Markdown: headings, lists and task lists, quotes, tables, code blocks with
+// syntax colours and a copy button, and links. Parsed with the Lezer Markdown parser Key's
+// editors already ship (GFM), drawn as React elements: no HTML from the agent reaches the DOM.
+// Links open through `LinkContext`: key:// links as Key tabs, web links in the browser.
+import { createContext, Fragment, memo, useContext, useState, type ReactNode } from "react";
+import type { SyntaxNode, Tree } from "@lezer/common";
+import { highlightTree, classHighlighter } from "@lezer/highlight";
+import { markdownLanguage } from "@codemirror/lang-markdown";
+import { javascriptLanguage, typescriptLanguage, jsxLanguage, tsxLanguage } from "@codemirror/lang-javascript";
+import { pythonLanguage } from "@codemirror/lang-python";
+import { jsonLanguage } from "@codemirror/lang-json";
+import { cssLanguage } from "@codemirror/lang-css";
+import { htmlLanguage } from "@codemirror/lang-html";
+import { xmlLanguage } from "@codemirror/lang-xml";
+import { yamlLanguage } from "@codemirror/lang-yaml";
+import { StandardSQL } from "@codemirror/lang-sql";
+import { StreamLanguage, type StreamParser } from "@codemirror/language";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
+import { stex } from "@codemirror/legacy-modes/mode/stex";
+import { r } from "@codemirror/legacy-modes/mode/r";
+import { Icon } from "../icons";
+
+export type LinkOpener = (href: string) => void;
+export const LinkContext = createContext<LinkOpener>(() => {});
+
+type Parser = { parse(text: string): Tree };
+// The legacy modes are typed against @codemirror/streamparser; the shapes are the same.
+const legacy = (mode: unknown) => StreamLanguage.define(mode as StreamParser<unknown>).parser;
+let shellParser: Parser | undefined;
+let texParser: Parser | undefined;
+let rParser: Parser | undefined;
+/** The parser for a fence's language, if Key knows it. */
+function parserFor(lang: string): Parser | null {
+  switch (lang.toLowerCase()) {
+    case "js": case "javascript": case "mjs": case "cjs": return javascriptLanguage.parser;
+    case "ts": case "typescript": return typescriptLanguage.parser;
+    case "jsx": return jsxLanguage.parser;
+    case "tsx": return tsxLanguage.parser;
+    case "py": case "python": return pythonLanguage.parser;
+    case "json": case "jsonc": return jsonLanguage.parser;
+    case "css": return cssLanguage.parser;
+    case "html": return htmlLanguage.parser;
+    case "xml": case "svg": return xmlLanguage.parser;
+    case "yaml": case "yml": return yamlLanguage.parser;
+    case "sql": return StandardSQL.language.parser;
+    case "md": case "markdown": return markdownLanguage.parser;
+    case "sh": case "bash": case "shell": case "zsh": case "console":
+      return (shellParser ??= legacy(shell));
+    case "tex": case "latex": case "bib": case "bibtex":
+      return (texParser ??= legacy(stex));
+    case "r":
+      return (rParser ??= legacy(r));
+    default: return null;
+  }
+}
+
+/** Code as spans with `tok-*` classes (agent.css colours them from theme tokens). */
+export function highlight(code: string, lang: string): ReactNode {
+  const parser = parserFor(lang);
+  if (!parser || code.length > 200_000) return code;
+  const tree = parser.parse(code);
+  const out: ReactNode[] = [];
+  let at = 0;
+  highlightTree(tree, classHighlighter, (from, to, classes) => {
+    if (from > at) out.push(code.slice(at, from));
+    out.push(<span key={from} className={classes}>{code.slice(from, to)}</span>);
+    at = to;
+  });
+  if (at < code.length) out.push(code.slice(at));
+  return out;
+}
+
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="kx-agent-icon is-small"
+      aria-label={copied ? "Copied" : label}
+      title={copied ? "Copied" : label}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        }, () => undefined);
+      }}
+    >
+      <Icon name={copied ? "check" : "copy"} size={14} />
+    </button>
+  );
+}
+export { CopyButton };
+
+export function CodeBlock({ code, lang }: { code: string; lang: string }) {
+  return (
+    <div className="kx-agent-codeblock">
+      <div className="kx-agent-codeblock-bar">
+        <span>{lang || "text"}</span>
+        <CopyButton text={code} label="Copy code" />
+      </div>
+      <pre><code>{highlight(code, lang)}</code></pre>
+    </div>
+  );
+}
+
+function Anchor({ href, children }: { href: string; children: ReactNode }) {
+  const open = useContext(LinkContext);
+  const safe = /^(https?:|mailto:|key:\/\/)/i.test(href);
+  if (!safe) return <>{children}</>;
+  const key = href.startsWith("key://");
+  return (
+    <a
+      href={href}
+      className={key ? "kx-agent-keylink" : undefined}
+      title={key ? "Open in Key" : href}
+      onClick={(e) => { e.preventDefault(); open(href); }}
+    >
+      {children}
+    </a>
+  );
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
+const entity = (raw: string) => {
+  const name = raw.slice(1, -1);
+  if (name.startsWith("#x")) return String.fromCodePoint(parseInt(name.slice(2), 16) || 0xfffd);
+  if (name.startsWith("#")) return String.fromCodePoint(Number(name.slice(1)) || 0xfffd);
+  return ENTITIES[name] ?? raw;
+};
+
+/** Plain text, with bare key:// links made clickable. */
+function plain(text: string, key: number): ReactNode {
+  if (!text.includes("key://")) return text;
+  const parts = text.split(/(key:\/\/[a-z]+\/[^\s)\]>"'`]+)/);
+  return <Fragment key={key}>{parts.map((part, i) => (i % 2 ? <Anchor key={i} href={part}>{part}</Anchor> : part))}</Fragment>;
+}
+
+const SKIP = new Set(["EmphasisMark", "CodeMark", "LinkMark", "HeaderMark", "QuoteMark", "ListMark", "StrikethroughMark", "TableDelimiter", "TaskMarker", "LinkTitle", "LinkLabel"]);
+
+/** The inline content of `node` between `from` and `to`. */
+function inline(text: string, node: SyntaxNode, from = node.from, to = node.to): ReactNode[] {
+  const out: ReactNode[] = [];
+  let at = from;
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.to <= from || child.from >= to) continue;
+    if (child.from > at) out.push(plain(text.slice(at, child.from), at));
+    at = Math.max(at, child.to);
+    if (SKIP.has(child.name)) continue;
+    const k = child.from;
+    switch (child.name) {
+      case "Emphasis": out.push(<em key={k}>{inline(text, child)}</em>); break;
+      case "StrongEmphasis": out.push(<strong key={k}>{inline(text, child)}</strong>); break;
+      case "Strikethrough": out.push(<del key={k}>{inline(text, child)}</del>); break;
+      case "InlineCode": {
+        const raw = text.slice(child.from, child.to);
+        const ticks = /^`+/.exec(raw)?.[0].length ?? 1;
+        out.push(<code key={k}>{raw.slice(ticks, raw.length - ticks).trim() || raw}</code>);
+        break;
+      }
+      case "Link": case "Image": {
+        const url = child.getChild("URL");
+        const marks = child.getChildren("LinkMark");
+        const label = marks.length >= 2 ? inline(text, child, marks[0].to, marks[1].from) : [text.slice(child.from, child.to)];
+        const href = url ? text.slice(url.from, url.to).replace(/^<|>$/g, "") : "";
+        out.push(href ? <Anchor key={k} href={href}>{label}</Anchor> : <Fragment key={k}>{label}</Fragment>);
+        break;
+      }
+      case "Autolink": {
+        const url = child.getChild("URL");
+        const href = url ? text.slice(url.from, url.to) : "";
+        out.push(<Anchor key={k} href={href}>{href}</Anchor>);
+        break;
+      }
+      case "URL": {
+        const href = text.slice(child.from, child.to);
+        out.push(<Anchor key={k} href={/^www\./.test(href) ? `https://${href}` : href}>{href}</Anchor>);
+        break;
+      }
+      case "Escape": out.push(text.slice(child.from + 1, child.to)); break;
+      case "Entity": out.push(entity(text.slice(child.from, child.to))); break;
+      case "HardBreak": out.push(<br key={k} />); break;
+      default: out.push(plain(text.slice(child.from, child.to), k));
+    }
+  }
+  if (at < to) out.push(plain(text.slice(at, to), at));
+  return out;
+}
+
+/** A heading's or table cell's content, without its marks and the space around them. */
+function trimmed(text: string, node: SyntaxNode): ReactNode[] {
+  let from = node.from;
+  let to = node.to;
+  const first = node.firstChild;
+  if (first?.name === "HeaderMark" && first.from === node.from) from = first.to;
+  const last = node.lastChild;
+  if (last?.name === "HeaderMark" && last.to === node.to && last !== first) to = last.from;
+  while (from < to && /\s/.test(text[from])) from++;
+  while (to > from && /\s/.test(text[to - 1])) to--;
+  return inline(text, node, from, to);
+}
+
+function alignments(text: string, table: SyntaxNode): ("left" | "center" | "right" | undefined)[] {
+  const row = table.getChildren("TableDelimiter").find((d) => /-/.test(text.slice(d.from, d.to)));
+  if (!row) return [];
+  return text.slice(row.from, row.to).replace(/^\||\|$/g, "").split("|").map((cell) => {
+    const c = cell.trim();
+    return c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : undefined;
+  });
+}
+
+function cells(text: string, row: SyntaxNode, align: ReturnType<typeof alignments>, head: boolean) {
+  return row.getChildren("TableCell").map((cell, i) => {
+    const Tag = head ? "th" : "td";
+    return <Tag key={i} style={align[i] ? { textAlign: align[i] } : undefined}>{trimmed(text, cell)}</Tag>;
+  });
+}
+
+function blocks(text: string, parent: SyntaxNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  for (let node = parent.firstChild; node; node = node.nextSibling) {
+    const k = node.from;
+    const name = node.name;
+    if (SKIP.has(name)) continue;
+    if (name === "Paragraph") out.push(<p key={k}>{inline(text, node)}</p>);
+    else if (/^(ATX|Setext)Heading(\d)$/.test(name)) {
+      const level = Math.min(4, Number(name.at(-1)));
+      const Tag = `h${level}` as "h1";
+      out.push(<Tag key={k}>{trimmed(text, node)}</Tag>);
+    } else if (name === "BulletList") out.push(<ul key={k}>{items(text, node)}</ul>);
+    else if (name === "OrderedList") {
+      const mark = node.firstChild?.getChild("ListMark");
+      const start = mark ? parseInt(text.slice(mark.from, mark.to), 10) : 1;
+      out.push(<ol key={k} start={start !== 1 ? start : undefined}>{items(text, node)}</ol>);
+    } else if (name === "Blockquote") out.push(<blockquote key={k}>{blocks(text, node)}</blockquote>);
+    else if (name === "FencedCode" || name === "CodeBlock") {
+      const info = node.getChild("CodeInfo");
+      const lang = info ? text.slice(info.from, info.to).trim().split(/\s/)[0] : "";
+      const body = node.getChildren("CodeText").map((c) => text.slice(c.from, c.to)).join("");
+      const code = name === "CodeBlock" ? text.slice(node.from, node.to).replace(/^ {4}/gm, "") : body;
+      out.push(<CodeBlock key={k} code={code.replace(/\n$/, "")} lang={lang} />);
+    } else if (name === "HorizontalRule") out.push(<hr key={k} />);
+    else if (name === "Table") {
+      const align = alignments(text, node);
+      const header = node.getChild("TableHeader");
+      out.push(
+        <div key={k} className="kx-agent-table">
+          <table>
+            {header && <thead><tr>{cells(text, header, align, true)}</tr></thead>}
+            <tbody>{node.getChildren("TableRow").map((row, i) => <tr key={i}>{cells(text, row, align, false)}</tr>)}</tbody>
+          </table>
+        </div>,
+      );
+    } else if (name === "HTMLBlock" || name === "LinkReference" || name === "ProcessingInstructionBlock" || name === "CommentBlock") {
+      if (name === "HTMLBlock") out.push(<p key={k}>{text.slice(node.from, node.to)}</p>);
+    } else out.push(<p key={k}>{inline(text, node)}</p>);
+  }
+  return out;
+}
+
+function items(text: string, list: SyntaxNode): ReactNode[] {
+  return list.getChildren("ListItem").map((item) => {
+    const task = item.getChild("Paragraph")?.getChild("Task") ?? item.getChild("Task");
+    if (task) {
+      const marker = task.getChild("TaskMarker");
+      const done = marker ? /x/i.test(text.slice(marker.from, marker.to)) : false;
+      return (
+        <li key={item.from} className="is-task">
+          <span className={`kx-agent-task${done ? " is-done" : ""}`} role="img" aria-label={done ? "Done" : "To do"}>{done && <Icon name="check" size={12} />}</span>
+          <span>{inline(text, task, marker ? marker.to : task.from)}</span>
+        </li>
+      );
+    }
+    return <li key={item.from}>{blocks(text, item)}</li>;
+  });
+}
+
+/** Renders Markdown text. Memoised on the text: a finished answer renders once. */
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
+  const tree = markdownLanguage.parser.parse(text);
+  return <>{blocks(text, tree.topNode)}</>;
+});

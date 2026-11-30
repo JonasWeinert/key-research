@@ -127,6 +127,11 @@ fn run() -> Result<(), String> {
             )?;
             continue;
         }
+        // The sealed scheduler's own actions read and steer the ledger: never queued behind work.
+        if let Some(result) = backend::scheduler_host::dispatch(&envelope.command, &envelope.args) {
+            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)?;
+            continue;
+        }
         if let Some(result) = host.immediate(&envelope.command, &envelope.args) {
             ipc::write_response(&mut *out.lock().unwrap(), envelope.id, result)?;
             continue;
@@ -194,6 +199,7 @@ fn run() -> Result<(), String> {
             let started = std::time::Instant::now();
             let command = envelope.command.clone();
             let token = generation.as_ref().map(|(_, (_, token))| token.clone()).unwrap_or_default();
+            let meter = key_scheduler::live::Meter::start();
             let result = key_store::priority::with_class(class, || {
                 tokio::task::block_in_place(|| {
                     key_store::cancel::run(&token, || tokio::runtime::Handle::current().block_on(host.dispatch(&envelope.command, &envelope.args, &binary, &headers)))
@@ -201,6 +207,8 @@ fn run() -> Result<(), String> {
             });
             // A query a newer one replaced stopped part way ("interrupted"): say why.
             let result = if token.is_cancelled() && result.is_err() { Err(key_store::cancel::SUPERSEDED.into()) } else { result };
+            // Booked to its plugin in the scheduler's ledger (the activity monitor's numbers).
+            backend::scheduler_host::book(&command, action.as_deref(), meter.usage(), result.is_ok());
             if result.is_ok() && priority::changes_sources(&command) {
                 events::library_changed();
             }

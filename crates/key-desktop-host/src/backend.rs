@@ -65,6 +65,8 @@ mod reflow_regions;
 mod web_reflow_commands;
 #[path = "power.rs"]
 mod power;
+#[path = "scheduler_host.rs"]
+pub(crate) mod scheduler_host;
 #[path = "review_commands.rs"]
 mod review_commands;
 // std-B: citation searching, AI use and audit, conduct checks, extraction pilots, contacts.
@@ -3327,6 +3329,7 @@ impl Host {
                         let id: String = arg(args, "databaseId")?;
                         let state: user_database::Residency = arg(args, "state")?;
                         self.user_databases.set_residency(library, &id, state)?;
+                        scheduler_host::database_residency(&id, arg::<String>(args, "state")?.as_str());
                         json_output(())
                     }
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),

@@ -59,6 +59,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             let error: Option<String> = arg(args, "error")?;
             let tokens = (arg::<Option<i64>>(args, "tokensIn")?.unwrap_or(0), arg::<Option<i64>>(args, "tokensOut")?.unwrap_or(0));
             let out = store.fill_run_answer(&run()?, &arg::<String>(args, "sourceId")?, content.as_deref(), error.as_deref(), tokens)?;
+            super::scheduler_host::tokens("org.key.fill", (tokens.0.max(0) + tokens.1.max(0)) as u64);
             changed();
             json_output(out)
         })(),

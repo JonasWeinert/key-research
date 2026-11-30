@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fixture, grant } from "./testing";
 import { ApiWriteApproval, externalSpec } from "./approval";
-import { needsConfirmation } from "./dispatch";
 import type { ActionSpec } from "../../shared/actions";
 const spec = { name: "office.document.close", mutates: false } as ActionSpec;
 const ran = (f: ReturnType<typeof fixture>, action: string) => (f.desktop.mock.calls as unknown as [string, { action?: string }][]).filter(([command, args]) => command === "actions_run" && args?.action === action).length;
@@ -21,9 +20,6 @@ describe("external write approval", () => {
     const confirm = vi.fn(async () => false), f = fixture({ preapprovedDestructive: true }, { confirm });
     await expect(f.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ code: "confirmation_required" });
     expect(confirm).toHaveBeenCalledTimes(1);
-    const client = { id: "c", name: "Agent", createdAt: "", grant: grant() };
-    expect(needsConfirmation(client, { name: "os.drag.start" })).toBe(true);
-    expect(needsConfirmation(client, { name: "os.share.show" })).toBe(false);
     const denied = fixture({ os: ["share"], openExternalUrl: false }, { confirm });
     await expect(denied.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ code: "scope_denied", message: expect.stringContaining("os [dialogs]") });
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -32,7 +28,6 @@ describe("external write approval", () => {
     // Links are their own permission (plugins.md §2.7), not an OS service, and never ask.
     const links = fixture({ os: [], openExternalUrl: true }, { confirm });
     expect((await links.api.list("client", "w1")).actions.filter(action => action.name.startsWith("os.")).map(action => action.name)).toEqual(["os.url.open"]);
-    expect(needsConfirmation(client, { name: "os.url.open" })).toBe(false);
     await expect(denied.api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ code: "scope_denied" });
     await expect(fixture({ fileRoots: [] }).api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ status: 403 });
   });

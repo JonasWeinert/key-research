@@ -1,0 +1,319 @@
+//! The decision for one call (plugins.md §2.4 change 4, §2.7, §8): which action it is, who
+//! owns it and where it runs, and whether this caller may run it now, must ask first, or is
+//! refused. Main executes only what this approves.
+use crate::caller::{Caller, Grant};
+use crate::register::{Facts, Route, SpecFacts};
+use key_plugin_api::OsService;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::{Component, Path, PathBuf};
+
+/// What main found out about the call's context that the kernel cannot see itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallFacts {
+    /// The window a `ui.*`/`os.*` call names, as the shell reports it; absent when the
+    /// window is closed or unknown (the executor gives its own error).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<WindowFacts>,
+    /// The Office document a call names (`params.doc`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<DocumentFacts>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowFacts {
+    pub window_id: u64,
+    pub workspace_id: String,
+    /// The workspace of every view in the window's tabs; `None` for a view of no workspace.
+    #[serde(default)]
+    pub view_workspace_ids: Vec<Option<String>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentFacts {
+    /// The workspace whose view shows it, or that opened it through this caller.
+    #[serde(default)]
+    pub owner: Option<String>,
+    /// Its file, when saved.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// The Office host no longer has it.
+    #[serde(default)]
+    pub unavailable: bool,
+}
+
+/// One call, stamped by main.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Call {
+    pub caller: Caller,
+    /// For API and CLI clients: the grant record of the client main authenticated. Agent
+    /// sessions and plugins take the grant the kernel holds; the person needs none.
+    #[serde(default)]
+    pub grant: Option<Grant>,
+    pub action: String,
+    #[serde(default = "empty_object")]
+    pub params: Value,
+    /// The workspace the request is made in (the API's `workspaceId` query, a session's).
+    #[serde(default)]
+    pub workspace_id: Option<String>,
+    /// Catalogue facts for actions the TypeScript owners define (UI, Office).
+    #[serde(default)]
+    pub spec: Option<SpecFacts>,
+    #[serde(default)]
+    pub facts: CallFacts,
+    /// The person approved this call after an earlier `confirm` verdict.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+fn empty_object() -> Value {
+    Value::Object(Default::default())
+}
+
+/// Who asks the person before a call may run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Asker {
+    /// Key's own sheet (sealed OS services, and every confirmation for API clients).
+    Key,
+    /// Whoever runs the caller's process (an agent session's approval row).
+    Owner,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "verdict", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Verdict {
+    Allow,
+    /// Ask the person, then call again with `confirmed`.
+    Confirm { by: Asker, reason: String },
+    /// `status` is the HTTP status external callers see.
+    Refuse { status: u16, code: String, message: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Decision {
+    /// The audit entry recording it; send it back with the result.
+    pub id: u64,
+    /// The current name (aliases resolved).
+    pub action: String,
+    /// Parameters with an alias's mapping applied.
+    pub params: Value,
+    pub owner: Option<String>,
+    pub route: Option<Route>,
+    /// Whether the register knows the action's facts (unknown names reach the executor,
+    /// which gives its own error).
+    pub known: bool,
+    #[serde(default)]
+    pub mutates: bool,
+    #[serde(flatten)]
+    pub verdict: Verdict,
+}
+
+pub(crate) fn refuse(status: u16, code: &str, message: impl Into<String>) -> Verdict {
+    Verdict::Refuse { status, code: code.into(), message: message.into() }
+}
+
+/// The OS service an `os.*` action uses; links (`os.url.*`) are `openExternalUrl`, not one.
+pub fn os_service(name: &str) -> Option<OsService> {
+    let mut parts = name.split('.');
+    if parts.next() != Some("os") || name.starts_with("os.url.") {
+        return None;
+    }
+    Some(match parts.next() {
+        Some("dialog") => OsService::Dialogs,
+        Some("drag") => OsService::DragOut,
+        Some("share") => OsService::Share,
+        Some("mail") => OsService::Mail,
+        Some("notification") => OsService::Notifications,
+        Some("file") => OsService::OpenWith,
+        _ => OsService::SystemServices,
+    })
+}
+
+pub fn is_sealed_os(service: OsService) -> bool {
+    matches!(service, OsService::Dialogs | OsService::DragOut)
+}
+
+fn os_label(service: OsService) -> &'static str {
+    match service {
+        OsService::Dialogs => "dialogs",
+        OsService::DragOut => "dragOut",
+        OsService::Share => "share",
+        OsService::Mail => "mail",
+        OsService::Notifications => "notifications",
+        OsService::OpenWith => "openWith",
+        OsService::SystemServices => "systemServices",
+    }
+}
+
+/// Why the grant refuses an action, or `None` when it allows it.
+pub fn grant_refusal(grant: &Grant, name: &str, facts: &Facts) -> Option<String> {
+    if !grant.action_allowed(name) {
+        return Some("Action is outside this client's grant".into());
+    }
+    if grant.read_only && facts.mutates {
+        return Some("This API client is read-only".into());
+    }
+    if let Some(service) = os_service(name)
+        && !grant.os.contains(&service)
+    {
+        return Some(format!("This action needs the os [{}] permission", os_label(service)));
+    }
+    if name.starts_with("os.url.") && !grant.open_external_url {
+        return Some("This action needs the openExternalUrl permission".into());
+    }
+    None
+}
+
+/// Whether a window and every view in it lie inside the grant's workspaces.
+pub fn window_allowed(grant: &Grant, window: &WindowFacts) -> bool {
+    grant.workspace_allowed(&window.workspace_id)
+        && window.view_workspace_ids.iter().all(|v| grant.workspace_ids.is_none() || v.as_deref().is_some_and(|w| grant.workspace_allowed(w)))
+}
+
+/// Lexical normalisation of an absolute path (`.` and `..` resolved without the disk).
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+/// Confines a file to the grant's folders, following links on disk. `output`: the file may
+/// not exist yet, but its folder must, and a dangling link is never a new file.
+pub fn confine(path: &str, roots: &[String], output: bool) -> Result<(), String> {
+    let p = Path::new(path);
+    if !p.is_absolute() || path.contains('\0') {
+        return Err("Office files require an absolute allowed path".into());
+    }
+    let canonical = match std::fs::canonicalize(p) {
+        Ok(c) => c,
+        Err(e) if output && e.kind() == std::io::ErrorKind::NotFound => {
+            if std::fs::symlink_metadata(p).is_ok() {
+                return Err("Office output is a dangling link".into());
+            }
+            let (Some(parent), Some(name)) = (p.parent(), p.file_name()) else {
+                return Err("Office output parent must already exist".into());
+            };
+            match std::fs::canonicalize(parent) {
+                Ok(dir) => dir.join(name),
+                Err(_) => return Err("Office output parent must already exist".into()),
+            }
+        }
+        Err(_) => return Err("Office file is not accessible within the allowed roots".into()),
+    };
+    for root in roots {
+        let Ok(allowed) = std::fs::canonicalize(root) else { continue };
+        // A root given through a link is not a grant of where the link points.
+        if allowed != lexical(Path::new(root)) {
+            continue;
+        }
+        if canonical.starts_with(&allowed) {
+            return Ok(());
+        }
+    }
+    Err("Office file is outside this client's allowed roots".into())
+}
+
+const GENERIC_OFFICE: &[&str] = &["office.engine.command", "office.engine.query", "office.batch.run"];
+
+/// Office's file and document rules for an external caller.
+pub fn office_refusal(grant: &Grant, workspace_id: &str, name: &str, params: &serde_json::Map<String, Value>, document: Option<&DocumentFacts>) -> Option<Verdict> {
+    let roots = &grant.file_roots;
+    if GENERIC_OFFICE.contains(&name) && (grant.workspace_ids.is_some() || grant.action_names.is_some() || !roots.iter().any(|r| r == "/")) {
+        return Some(refuse(403, "scope_denied", "Generic Office operations require all workspaces, all actions and the filesystem root"));
+    }
+    if params.get("doc").is_some_and(Value::is_number) {
+        let owner = document.and_then(|d| d.owner.as_deref());
+        if owner.is_some_and(|o| o != workspace_id) || owner.is_none() && grant.workspace_ids.is_some() {
+            return Some(refuse(403, "scope_denied", "Document is outside this client's workspace grant"));
+        }
+        if document.is_none_or(|d| d.unavailable) {
+            return Some(refuse(409, "target_unavailable", "The Office document is unavailable"));
+        }
+        if let Some(path) = document.and_then(|d| d.path.as_deref()).filter(|p| !p.is_empty())
+            && let Err(e) = confine(path, roots, false)
+        {
+            return Some(refuse(403, "scope_denied", e));
+        }
+    }
+    if let Some(path) = params.get("path").and_then(Value::as_str)
+        && let Err(e) = confine(path, roots, name != "office.document.open")
+    {
+        return Some(refuse(403, "scope_denied", e));
+    }
+    if name == "office.document.new"
+        && let Some(template) = params.get("template").and_then(Value::as_str)
+        && template.contains(['/', '\\'])
+        && let Err(e) = confine(template, roots, false)
+    {
+        return Some(refuse(403, "scope_denied", e));
+    }
+    None
+}
+
+/// The grant-dependent part of a decision for a caller with a grant (external or plugin).
+pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Value, facts: Option<&Facts>, route: Option<Route>) -> Verdict {
+    let workspace = call.workspace_id.as_deref();
+    if let Some(ws) = workspace
+        && !grant.workspace_allowed(ws)
+    {
+        return refuse(403, "scope_denied", "Workspace is outside this client's grant");
+    }
+    // Malformed parameters reach the executor for its original error. An action without
+    // facts is checked as a read; an unknown name then gets the executor's own error.
+    let Value::Object(p) = params else { return Verdict::Allow };
+    let unknown = Facts::default();
+    let facts = facts.unwrap_or(&unknown);
+    if let Some(reason) = grant_refusal(grant, name, facts) {
+        return refuse(403, "scope_denied", reason);
+    }
+    if let (Some(ws), Some(Value::String(own))) = (workspace, p.get("workspaceId"))
+        && own != ws
+    {
+        return refuse(403, "scope_denied", "Action workspace differs from the request workspace");
+    }
+    if route == Some(Route::Ui)
+        && p.contains_key("windowId")
+        && let Some(window) = &call.facts.window
+        && (workspace.is_some_and(|ws| window.workspace_id != ws) || !window_allowed(grant, window))
+    {
+        return refuse(403, "scope_denied", "Window is outside this client's workspace grant");
+    }
+    if name.starts_with("os.file.")
+        && let Some(path) = p.get("path").and_then(Value::as_str)
+        && let Err(e) = confine(path, &grant.file_roots, false)
+    {
+        return refuse(403, "scope_denied", e);
+    }
+    if route == Some(Route::Office)
+        && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref())
+    {
+        return v;
+    }
+    if call.confirmed {
+        return Verdict::Allow;
+    }
+    if let Some(service) = os_service(name)
+        && is_sealed_os(service)
+    {
+        return Verdict::Confirm { by: Asker::Key, reason: "sealed".into() };
+    }
+    if facts.destructive && !grant.preapproved_destructive {
+        let by = if matches!(call.caller, Caller::Agent { .. }) { Asker::Owner } else { Asker::Key };
+        return Verdict::Confirm { by, reason: "destructive".into() };
+    }
+    Verdict::Allow
+}

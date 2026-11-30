@@ -23601,6 +23601,1398 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "scheduler.activity.list",
+      "title": "List plugin activity",
+      "description": "The activity monitor's rows for an explicit workspace's host: each plugin's state, CPU over the last minute and hour, memory, network bytes, AI tokens, wake-ups, resident time, calls, limits and why it is over budget; with the Mac's idle, power, thermal and memory signals.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "scheduler.plugin.pause",
+      "title": "Pause a plugin's background work",
+      "description": "Pause an explicit plugin's background and idle work and its scheduled jobs; running background work yields. What the user asks of the plugin still runs. Returns the activity.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "scheduler.plugin.resume",
+      "title": "Resume a plugin's background work",
+      "description": "Resume an explicit plugin's paused background work and jobs. Returns the activity.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "scheduler.plugin.unload",
+      "title": "Unload a plugin now",
+      "description": "Unload an explicit plugin that has no work queued or running; its state stays in its storage and it loads again when next used. Returns the activity.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "scheduler.limits.set",
+      "title": "Raise a plugin's safety limits",
+      "description": "Set an explicit plugin's per-call time limit and per-instance memory limit. These are safety limits that stop runaways, not resource caps: they can be raised, or reset to Key's defaults (5000 ms, 32 MB), never set below them. Returns the activity.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "destructive": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "callMs": {
+            "minimum": 5000,
+            "type": "integer"
+          },
+          "memoryMb": {
+            "minimum": 32,
+            "type": "integer"
+          },
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin",
+          "callMs",
+          "memoryMb"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "scheduler.resident.set",
+      "title": "Grant or revoke a resident slot",
+      "description": "Grant an explicit plugin the resident slot it asked for in its manifest, with its own hourly CPU, memory and wake-up budget, or revoke it. A resident plugin stays loaded and is still paused under memory or thermal pressure. Returns the activity.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "destructive": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "additionalProperties": false,
+            "properties": {
+              "cpuMsPerHour": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "memoryMb": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "wakeupsPerHour": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "cpuMsPerHour",
+              "memoryMb",
+              "wakeupsPerHour"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "granted": {
+            "type": "boolean"
+          },
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "plugin",
+          "granted"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backgroundLimit": {
+            "type": "integer"
+          },
+          "borrowing": {
+            "type": "boolean"
+          },
+          "now": {
+            "type": "integer"
+          },
+          "pressure": {
+            "enum": [
+              "none",
+              "shed",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "properties": {
+                "calls": {
+                  "type": "integer"
+                },
+                "cpuMsHour": {
+                  "type": "integer"
+                },
+                "cpuMsMinute": {
+                  "type": "integer"
+                },
+                "cpuMsTotal": {
+                  "type": "integer"
+                },
+                "defaultLimits": {
+                  "type": "object"
+                },
+                "errors": {
+                  "type": "integer"
+                },
+                "jobs": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "lastActivation": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lastUsed": {
+                  "type": "integer"
+                },
+                "layer": {
+                  "type": "string"
+                },
+                "limits": {
+                  "type": "object"
+                },
+                "memoryBytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "netBytes": {
+                  "type": "integer"
+                },
+                "netBytesHour": {
+                  "type": "integer"
+                },
+                "overBudget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "overruns": {
+                  "type": "integer"
+                },
+                "pausedBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "peakMemoryBytes": {
+                  "type": "integer"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "queued": {
+                  "type": "integer"
+                },
+                "residentGrant": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "residentMs": {
+                  "type": "integer"
+                },
+                "residentRequested": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "running": {
+                  "type": "integer"
+                },
+                "sandboxed": {
+                  "type": "boolean"
+                },
+                "share": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "idle",
+                    "resident",
+                    "paused",
+                    "unloaded"
+                  ],
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "tokensHour": {
+                  "type": "integer"
+                },
+                "views": {
+                  "type": "integer"
+                },
+                "wakeups": {
+                  "type": "integer"
+                },
+                "wakeupsHour": {
+                  "type": "integer"
+                },
+                "wallMsTotal": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "name",
+                "layer",
+                "state",
+                "share",
+                "cpuMsMinute",
+                "cpuMsHour",
+                "memoryBytes",
+                "netBytes",
+                "tokens",
+                "wakeups",
+                "residentMs",
+                "limits",
+                "overBudget"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "signals": {
+            "type": "object"
+          },
+          "slots": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "now",
+          "signals",
+          "borrowing",
+          "pressure",
+          "summary",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

@@ -1,0 +1,170 @@
+// What a tool row says: the kind of work (read, search, edit, run, web, Key action), in
+// words, from the provider's tool title and, for Key's own actions, the catalogue's title,
+// the call's arguments and what it found. Pure.
+import type { ToolItem } from "./model";
+import { toolKey } from "./model";
+
+export type ToolClass = "read" | "search" | "edit" | "run" | "web" | "key" | "plan" | "tool";
+
+const READ_COMMANDS = new Set(["cat", "head", "tail", "less", "more", "bat", "wc", "nl", "file", "stat", "ls", "tree", "pwd"]);
+const SEARCH_COMMANDS = new Set(["rg", "grep", "egrep", "ag", "ack", "find", "fd", "locate", "git-grep"]);
+const READ_TOOLS = new Set(["read", "notebookread", "ls", "view"]);
+const SEARCH_TOOLS = new Set(["grep", "glob", "search", "find"]);
+const WEB_TOOLS = new Set(["websearch", "webfetch", "fetch"]);
+
+/** The program a command line runs, past `cd …&&`, env assignments and `sudo`. */
+export function program(command: string): string {
+  const last = command.split(/&&|;|\|\|/).map((part) => part.trim()).filter(Boolean).find((part) => !/^cd\s/.test(part)) ?? command;
+  const words = last.split(/\s+/).filter((word) => !/^[A-Z_][A-Z0-9_]*=/.test(word) && word !== "sudo" && word !== "env");
+  const first = (words[0] ?? "").split("/").pop() ?? "";
+  return first === "git" && words[1] === "grep" ? "git-grep" : first === "sed" && words[1] === "-n" ? "cat" : first;
+}
+
+const isKeyTool = (title: string) => /^mcp__key__|^key[._]/.test(title);
+/** Claude's `Read /a/b.md` → ["Read", "/a/b.md"]. */
+const split = (title: string) => {
+  const match = /^([A-Za-z][\w-]*)(?:\s+(.+))?$/.exec(title.trim());
+  return match ? { name: match[1], rest: match[2] ?? "" } : { name: title, rest: "" };
+};
+
+export function classify(item: Pick<ToolItem, "tool" | "title" | "call">): ToolClass {
+  if (item.call || isKeyTool(item.title)) return "key";
+  if (item.tool === "fileChange") return "edit";
+  if (item.tool === "command") {
+    const p = program(item.title);
+    return SEARCH_COMMANDS.has(p) ? "search" : READ_COMMANDS.has(p) ? "read" : "run";
+  }
+  const { name } = split(item.title);
+  const key = name.toLowerCase();
+  if (READ_TOOLS.has(key) || /^read(ing)?\b/i.test(item.title)) return "read";
+  if (SEARCH_TOOLS.has(key) || /^search(ing)?\b/i.test(item.title)) return "search";
+  if (WEB_TOOLS.has(key)) return "web";
+  if (key === "todowrite" || key === "exitplanmode") return "plan";
+  if (/^(edit|write|multiedit|notebookedit)$/.test(key)) return "edit";
+  if (key === "bash") return "run";
+  return "tool";
+}
+
+const base = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
+const quote = (text: string, max = 48) => `“${text.length > max ? `${text.slice(0, max - 1)}…` : text}”`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A search command's pattern: the first argument that is not a flag. */
+function pattern(command: string): string | null {
+  const words = command.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  const found = words.slice(1).find((word, i, all) => !word.startsWith("-") && !(i > 0 && /^-[A-Za-z]$/.test(all[i - 1]) && /^-[egfmAB C]$/.test(all[i - 1])));
+  return found ? found.replace(/^["']|["']$/g, "") : null;
+}
+
+// Verbs for catalogue titles ("Search sources and notes" → "Searched sources and notes").
+const PAST: Record<string, string> = {
+  get: "Read", read: "Read", list: "Listed", search: "Searched", find: "Found", open: "Opened", describe: "Described", check: "Checked",
+  preview: "Previewed", add: "Added", create: "Created", update: "Updated", set: "Set", delete: "Deleted", remove: "Removed", rename: "Renamed",
+  move: "Moved", import: "Imported", export: "Exported", merge: "Merged", tag: "Tagged", link: "Linked", plan: "Planned", evaluate: "Evaluated",
+  suggest: "Suggested", run: "Ran", save: "Saved", close: "Closed", attach: "Attached", insert: "Inserted", replace: "Replaced", write: "Wrote",
+};
+const PRESENT: Record<string, string> = {
+  get: "Reading", read: "Reading", list: "Listing", search: "Searching", find: "Finding", open: "Opening", describe: "Describing", check: "Checking",
+  preview: "Previewing", add: "Adding", create: "Creating", update: "Updating", set: "Setting", delete: "Deleting", remove: "Removing", rename: "Renaming",
+  move: "Moving", import: "Importing", export: "Exporting", merge: "Merging", run: "Running", save: "Saving", write: "Writing", insert: "Inserting",
+};
+function tense(title: string, running: boolean): string {
+  const [verb, ...rest] = title.split(" ");
+  const table = running ? PRESENT : PAST;
+  const word = table[verb.toLowerCase()];
+  return word ? [word, ...rest].join(" ") : title;
+}
+/** "library.tag.add" → "Adding tag": the verb among the name's parts, then the rest. */
+function fromName(name: string, running: boolean): string {
+  const parts = name.replace(/^mcp__key__|^key[._]/, "").split(/[._]/).filter((p) => p && p !== "library" && p !== "ui");
+  const verb = parts.findLast((p) => (running ? PRESENT : PAST)[p.toLowerCase()]);
+  const rest = parts.filter((p) => p !== verb).join(" ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  const text = verb ? `${(running ? PRESENT : PAST)[verb.toLowerCase()]} ${rest}`.trim() : `${running ? "Running" : "Ran"} ${rest || name}`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const QUERY_KEYS = ["query", "text", "q", "search", "term", "pattern"];
+const queryOf = (input: Record<string, unknown>) => QUERY_KEYS.map((key) => input[key]).find((v): v is string => typeof v === "string" && v.trim().length > 0) ?? null;
+
+/** Plain words for a few of Key's actions; others use the catalogue's title. */
+const KEY_LABELS: Record<string, (q: string | null, count: number | null, item: string | null, running: boolean) => string | null> = {
+  librarysourcesearch: (q, n, _i, r) => (r ? `Searching your library${q ? ` for ${quote(q)}` : ""}` : `Searched your library${q ? ` for ${quote(q)}` : ""}${n !== null ? ` — ${plural(n, "source")}` : ""}`),
+  libraryfind: (q, n, _i, r) => (r ? `Searching Key${q ? ` for ${quote(q)}` : ""}` : `Searched Key${q ? ` for ${quote(q)}` : ""}${n !== null ? ` — ${plural(n, "result")}` : ""}`),
+  librarysourcelist: (_q, n, _i, r) => (r ? "Listing sources" : n !== null ? `Listed ${plural(n, "source")}` : "Listed sources"),
+  librarysourceget: (_q, _n, item, r) => (r ? "Reading a source" : item ? `Read ${quote(item, 60)}` : "Read a source"),
+  notelist: (_q, n, _i, r) => (r ? "Listing notes" : n !== null ? `Listed ${plural(n, "note")}` : "Listed notes"),
+  noteget: (_q, _n, item, r) => (r ? "Reading a note" : item ? `Read the note ${quote(item, 60)}` : "Read a note"),
+  librarycollectionlist: (_q, n, _i, r) => (r ? "Listing collections" : n !== null ? `Listed ${plural(n, "collection")}` : "Listed collections"),
+  librarysourceselection: (_q, n, _i, r) => (r ? "Reading your selection" : n !== null ? `Read your selection — ${plural(n, "source")}` : "Read your selection"),
+  workspaceinfo: (_q, _n, item, r) => (r ? "Reading the workspace" : item ? `Read the workspace ${quote(item)}` : "Read the workspace"),
+  uitabopen: (_q, _n, item, r) => (r ? "Opening a tab" : item ? `Opened ${quote(item)}` : "Opened a tab"),
+};
+
+export type ToolLabel = {
+  cls: ToolClass;
+  /** The row's words, e.g. "Read methods.md", "Searched your library for “peer effects” — 12 sources". */
+  text: string;
+  /** Monospaced part shown after the words (a command, a pattern), if any. */
+  code: string | null;
+  /** The full target for the tooltip and expanded view. */
+  full: string;
+};
+
+export function describe(item: Pick<ToolItem, "tool" | "title" | "detail" | "status" | "call">): ToolLabel {
+  const cls = classify(item);
+  const running = item.status === "running";
+  const full = item.title;
+  if (cls === "key") {
+    const call = item.call;
+    const name = call?.name ?? item.title;
+    const q = call ? queryOf(call.input) : null;
+    const special = KEY_LABELS[toolKey(name)]?.(q, call?.count ?? null, call?.itemTitle ?? null, running && !call);
+    if (special) return { cls, text: special, code: null, full: name };
+    const words = call?.title ? tense(call.title, running && !call) : fromName(name, running && !call);
+    const extra = q ? ` ${quote(q)}` : call?.itemTitle ? ` ${quote(call.itemTitle)}` : "";
+    const count = call?.count !== null && call?.count !== undefined ? ` — ${plural(call.count, "result")}` : "";
+    return { cls, text: `${words}${extra}${count}`, code: null, full: name };
+  }
+  if (item.tool === "command") {
+    const p = program(item.title);
+    if (cls === "search") {
+      const pat = pattern(item.title);
+      return { cls, text: running ? "Searching" : "Searched", code: pat ?? item.title, full };
+    }
+    if (cls === "read" && p !== "ls" && p !== "tree" && p !== "pwd") {
+      const target = (item.title.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).slice(1).filter((w) => !w.startsWith("-") && !/^\d/.test(w)).pop();
+      return { cls, text: target ? `${running ? "Reading" : "Read"} ${base(target.replace(/^["']|["']$/g, ""))}` : running ? "Reading" : "Read", code: null, full };
+    }
+    if (cls === "read") return { cls, text: running ? "Listing files" : "Listed files", code: null, full };
+    return { cls, text: running ? "Running" : "Ran", code: item.title, full };
+  }
+  const { name, rest } = split(item.title);
+  if (cls === "edit") {
+    // Codex says "Edit files" and lists the paths in its detail; Claude names the path.
+    const named = rest && /[/.]/.test(rest) ? rest : "";
+    const paths = (named || item.detail || "").split(/,\s*/).filter(Boolean);
+    const target = paths.length > 1 ? plural(paths.length, "file") : paths[0] ? base(paths[0]) : "files";
+    const verb = /^write$/i.test(name) ? (running ? "Writing" : "Wrote") : running ? "Editing" : "Edited";
+    return { cls, text: `${verb} ${target}`, code: null, full: paths.join("\n") || full };
+  }
+  if (cls === "read") return { cls, text: `${running ? "Reading" : "Read"} ${rest ? base(rest) : item.title.replace(/^read(ing)?\s*/i, "") || "a file"}`, code: null, full };
+  if (cls === "search") return { cls, text: running ? "Searching files" : "Searched files", code: rest || null, full };
+  if (cls === "web") return { cls, text: name.toLowerCase() === "websearch" ? (running ? "Searching the web" : "Searched the web") : running ? "Fetching a page" : "Fetched a page", code: rest || null, full };
+  if (cls === "plan") return { cls, text: running ? "Updating the plan" : "Updated the plan", code: null, full };
+  return { cls, text: item.title || "Tool", code: null, full };
+}
+
+/** "Read 4 files, searched 2 times" for a group of quiet calls. */
+export function groupLabel(items: Pick<ToolItem, "tool" | "title" | "call" | "status" | "detail">[]): string {
+  let reads = 0;
+  let searches = 0;
+  for (const item of items) (classify(item) === "search" ? searches++ : reads++);
+  const parts = [reads ? `Read ${plural(reads, "file")}` : null, searches ? `${reads ? "searched" : "Searched"} ${searches === 1 ? "once" : `${searches} times`}` : null];
+  return parts.filter(Boolean).join(", ");
+}
+
+/** Consecutive finished reads and searches fold into one row. */
+export const groupable = (item: ToolItem) => {
+  const cls = classify(item);
+  return (cls === "read" || cls === "search") && item.status === "completed" && item.decision === null;
+};

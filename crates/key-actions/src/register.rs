@@ -61,6 +61,8 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("library.formula.fromAnswer", "database.formula.parseAnswer"),
     ("library.formula.print", "database.formula.format"),
     ("library.database.residency", "scheduler.residency.set"),
+    // plugins.md §2.10 names the monitor `kernel.activity.list`; the scheduler owns it.
+    ("kernel.activity.list", "scheduler.activity.list"),
     ("library.fill.recipes", "fill.recipe.list"),
     ("library.fill.starters", "fill.recipe.starters"),
     ("library.fill.recipe.save", "fill.recipe.save"),
@@ -260,6 +262,9 @@ pub fn resolve_alias(name: &str) -> &str {
 /// A destructive call from an external client (local API, MCP) is confirmed in Key unless its
 /// grant pre-approves destructive actions; MCP's `destructiveHint` is this fact.
 pub const DESTRUCTIVE: &[&str] = &[
+    // Resources the user grants: a resident slot, higher safety limits.
+    "scheduler.resident.set",
+    "scheduler.limits.set",
     "library.source.delete",
     "library.collection.delete",
     "library.merge.apply",
