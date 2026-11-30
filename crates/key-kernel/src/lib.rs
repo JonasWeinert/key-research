@@ -7,6 +7,7 @@
 pub mod audit;
 pub mod caller;
 pub mod host;
+pub mod native;
 pub mod os;
 pub mod policy;
 pub mod register;
@@ -445,6 +446,12 @@ impl Kernel {
         });
         self.audit.append("result", &pending.caller, &pending.action, pending.workspace.as_deref(), outcome, detail);
         Ok(())
+    }
+
+    /// An approved decision whose result is not in yet: `(caller, action, workspace)`. Native
+    /// services open their tickets only on one of these.
+    pub fn approved(&self, decision: u64) -> Option<(String, String, Option<String>)> {
+        self.pending.get(&decision).map(|p| (p.caller.clone(), p.action.clone(), p.workspace.clone()))
     }
 
     /// The windows of `windows` this caller's grant may see (results of `ui.*` reads).

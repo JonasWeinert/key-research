@@ -8,7 +8,8 @@ use crate::policy::{Call, WindowFacts};
 use crate::register::SpecFacts;
 use crate::registry::Effect;
 use crate::secrets::{ImportEntry, SecretStore};
-use crate::{Kernel, os};
+use crate::Kernel;
+use crate::native::Native;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -50,6 +51,8 @@ pub fn write_frame<W: Write>(writer: &mut W, value: &Value) -> io::Result<()> {
 pub struct Host {
     pub kernel: Kernel,
     pub secrets: Option<SecretStore>,
+    /// Native OS services: tickets for main's presenters, share copies, the platform.
+    pub native: Native,
 }
 
 fn args<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, String> {
@@ -155,7 +158,40 @@ struct OsPath {
     caller: Option<Caller>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsCall {
+    decision: u64,
+    #[serde(default = "empty")]
+    request: Value,
+}
+fn empty() -> Value {
+    json!({})
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsFinish {
+    ticket: u64,
+    #[serde(default = "empty")]
+    result: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsCopy {
+    decision: u64,
+    name: String,
+    extension: String,
+}
+
 impl Host {
+    /// A host over `kernel` with the process's native platform (the fake one when
+    /// `KEY_KERNEL_OS=fake`). Copies a crashed run left behind are swept.
+    pub fn new(kernel: Kernel, secrets: Option<SecretStore>) -> Self {
+        let mut native = Native::for_process();
+        native.sweep(crate::native::SHARE_COPY_TTL_MS);
+        Host { kernel, secrets, native }
+    }
+
     fn secrets(&mut self) -> Result<&mut SecretStore, String> {
         self.secrets.as_mut().ok_or_else(|| "Secrets are not configured for this kernel".to_string())
     }
@@ -278,16 +314,41 @@ impl Host {
             "os.file.open" | "os.file.reveal" | "os.file.openWith" | "os.file.apps" => {
                 let p: OsPath = args(a)?;
                 let caller = p.caller.map_or("main".to_string(), |c| c.to_string());
+                let platform = &mut self.native.platform;
                 let result = match command {
-                    "os.file.open" => os::open(&p.path).map(|_| json!({})),
-                    "os.file.reveal" => os::reveal(&p.path).map(|_| json!({})),
-                    "os.file.openWith" => os::open_with(&p.path, p.app.as_deref().unwrap_or_default()).map(|_| json!({})),
-                    _ => os::apps(&p.path).map(|apps| json!({"apps": apps})),
+                    "os.file.open" => platform.open(&p.path).map(|_| json!({})),
+                    "os.file.reveal" => platform.reveal(&p.path).map(|_| json!({})),
+                    "os.file.openWith" => platform.open_with(&p.path, p.app.as_deref().unwrap_or_default()).map(|_| json!({})),
+                    _ => platform.apps(&p.path).map(|apps| json!({"apps": apps})),
                 };
                 let outcome = if result.is_ok() { "ok" } else { "error" };
                 self.kernel.audit.append("os", &caller, command, None, outcome, None);
                 result?
             }
+            // Window-bound services: an approved decision becomes the presenter's instruction,
+            // and the presenter's result comes back here (docs/architecture/kernel-api.md).
+            "os.prepare" => {
+                let c: OsCall = args(a)?;
+                serde_json::to_value(self.native.prepare(&mut self.kernel, c.decision, c.request)?).map_err(|e| e.to_string())?
+            }
+            "os.finish" => {
+                let f: OsFinish = args(a)?;
+                self.native.finish(&mut self.kernel, f.ticket, f.result)?
+            }
+            "os.share.copyPath" => {
+                let c: OsCopy = args(a)?;
+                json!({"path": self.native.copy_path(&mut self.kernel, c.decision, &c.name, &c.extension)?})
+            }
+            // Services the kernel performs itself.
+            "os.mail.compose" => {
+                let c: OsCall = args(a)?;
+                self.native.compose_mail(&mut self.kernel, c.decision, c.request)?
+            }
+            "os.services.invoke" => {
+                let c: OsCall = args(a)?;
+                self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
+            }
+            "os.fake.calls" => json!({"calls": self.native.platform.recorded()}),
             other => return Err(format!("Unknown kernel command: {other}")),
         })
     }
@@ -304,12 +365,15 @@ impl Host {
                 Ok(result) => json!({"id": id, "ok": true, "result": result, "binaryLength": 0}),
                 Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
             };
+            self.native.expire(crate::now_ms());
             self.kernel.audit.flush();
             write_frame(writer, &reply)?;
             for event in self.kernel.take_events() {
                 write_frame(writer, &json!({"id": 0, "event": event.name, "result": event.payload, "binaryLength": 0}))?;
             }
         }
+        // Main closed the pipe (Key quits): copies made only to be shared go now.
+        self.native.clear();
         Ok(())
     }
 }

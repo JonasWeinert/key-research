@@ -13,7 +13,7 @@ fn plugins() -> PathBuf {
 fn serve(requests: &[Value]) -> Vec<Value> {
     let dir = tempfile::tempdir().unwrap();
     let kernel = Kernel::new(Registry::load_dir(&plugins()).unwrap(), Audit::memory(), None);
-    let mut host = Host { kernel, secrets: Some(SecretStore::open(dir.path().into(), Backend::Local)) };
+    let mut host = Host::new(kernel, Some(SecretStore::open(dir.path().into(), Backend::Local)));
     let mut input = Vec::new();
     for r in requests {
         write_frame(&mut input, r).unwrap();

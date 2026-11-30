@@ -298,6 +298,16 @@ pub(crate) fn decide_granted(call: &Call, grant: &Grant, name: &str, params: &Va
     {
         return refuse(403, "scope_denied", e);
     }
+    // Files handed to the share sheet, a drag or a message stay inside the grant's folders.
+    if matches!(os_service(name), Some(OsService::Share | OsService::DragOut | OsService::Mail)) {
+        for key in ["paths", "attachments"] {
+            for path in p.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+                if let Err(e) = confine(path, &grant.file_roots, false) {
+                    return refuse(403, "scope_denied", e);
+                }
+            }
+        }
+    }
     if route == Some(Route::Office)
         && let Some(v) = office_refusal(grant, workspace.unwrap_or(""), name, p, call.facts.document.as_ref())
     {
