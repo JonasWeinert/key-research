@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import { libraryAction } from "./actions-library";
+import { workspaceAction } from "./actions-workspace";
 import { libraryChanged } from "./library-nav";
 import { bridge, type Collection, type Invoke } from "./library-api";
 import { Explain, Hint } from "./explain";
@@ -350,17 +351,17 @@ export function FillReview({ invoke, workspaceId, runId, onSaved }: { invoke: In
           <span style={{ width: `${run.total ? (run.done / run.total) * 100 : 0}%` }} />
         </span>
         {running && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => invoke("fill_pause", { runId }, workspaceId))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.pause", { workspaceId, runId }))}>
             <Icon name="pause" size={11} /> Pause
           </button>
         )}
         {run.status === "paused" && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => invoke("fill_resume", { runId }, workspaceId))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.resume", { workspaceId, runId }))}>
             <Icon name="play" size={11} /> Resume
           </button>
         )}
         {(running || run.status === "paused") && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => invoke("fill_cancel", { runId }, workspaceId))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.cancel", { workspaceId, runId }))}>
             Cancel
           </button>
         )}
@@ -545,7 +546,7 @@ export default function FillSheet({
         setRecipe(final);
         loadRecipes();
       }
-      const summary = await invoke<RunSummary>("fill_start", { recipe: final, sample, ...args }, workspaceId);
+      const summary = await workspaceAction("workspace.fill.start", { workspaceId, recipe: final, sample, ...args });
       if (scope === "again" && !sample) setStale((all) => all.filter((r) => r.id !== final.id));
       if (sample) setTestRun(summary.id);
       else setFullRun(summary.id);

@@ -434,6 +434,9 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
 - [ ] 12al Migrate fill start/control/status calls to typed main actions.
   Test: before/after real fill sheet/cell/status interactions and error recovery,
   event/unmount filtering, focused specimens, typecheck/theme/build and reviewer diff.
+  AWAITING DIFF: all 10 real-control cases passed before/after migration; 38 focused
+  main/control/specimen cases, full workspace typecheck, theme check and Electron bundle
+  passed. The UI item remains unticked until the reviewer captures this commit.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

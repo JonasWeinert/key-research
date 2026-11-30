@@ -9,6 +9,7 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { Icon } from "./icons";
 import { bridge, relativeDate, type Invoke } from "./library-api";
 import { libraryAction } from "./actions-library";
+import { workspaceAction } from "./actions-workspace";
 import { Explain } from "./explain";
 import { FormulaValue } from "./formula-display";
 import type { Recipe } from "./FillSheet";
@@ -243,7 +244,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     if (!again) return;
     setBusy(true);
     try {
-      const run = await invoke<{ id: string }>("fill_start", { recipe: again.recipe, ids: again.ids, again: true }, workspaceId);
+      const run = await workspaceAction("workspace.fill.start", { workspaceId, recipe: again.recipe, ids: again.ids, again: true });
       setAgain(undefined);
       setMessage(again.recipe.auto ? "Filling again…" : "Filling again. The new answer waits for your review.");
       window.dispatchEvent(new CustomEvent("key:fill-run-started", { detail: { runId: run.id, workspaceId } }));

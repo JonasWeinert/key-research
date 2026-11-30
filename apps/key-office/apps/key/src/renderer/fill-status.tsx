@@ -7,6 +7,8 @@ import type { Invoke } from "./library-api";
 import type { StatusItem } from "../shared/status-items";
 import type { RunSummary } from "./FillSheet";
 import { onLibraryChanged } from "./library-nav";
+import { workspaceAction } from "./actions-workspace";
+import { libraryAction } from "./actions-library";
 
 interface Bridge {
   on(event: string, callback: (value: unknown) => void): () => void;
@@ -25,7 +27,7 @@ export function useFillStatus(invoke: Invoke, workspaceId?: string): { item?: St
     setRuns({});
     setCapped([]);
     if (!workspaceId) return;
-    void invoke<RunSummary[]>("fill_active", {}, workspaceId)
+    void workspaceAction("workspace.fill.active", { workspaceId })
       .then((list) => setRuns(Object.fromEntries((list ?? []).map((r) => [r.id, r]))))
       .catch(() => {});
     const offProgress = bridge()?.on("fill-progress", (value) => {
@@ -42,7 +44,7 @@ export function useFillStatus(invoke: Invoke, workspaceId?: string): { item?: St
       pending = setTimeout(() => {
         setRuns((all) => {
           for (const id of Object.keys(all))
-            void invoke<{ run: RunSummary }>("store_fill_run", { runId: id, limit: 1 }, workspaceId)
+            void libraryAction("library.fill.run.get", { workspaceId, runId: id, limit: 1 })
               .then((r) => setRuns((now) => (now[id] ? { ...now, [id]: { ...now[id], ...r.run } } : now)))
               .catch(() => setRuns(({ [id]: _gone, ...rest }) => rest));
           return all;

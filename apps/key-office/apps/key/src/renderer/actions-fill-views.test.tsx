@@ -7,6 +7,7 @@ import FillSheet, { FillReview, type Recipe, type RunSummary } from "./FillSheet
 import { FillCellMark, FillCellsProvider, useSourceFillCells } from "./fill-cells";
 import type { Invoke } from "./library-api";
 import { onLibraryChanged } from "./library-nav";
+import { useFillStatus } from "./fill-status";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const workspaceId = "fill-workspace", runId = "run-proof";
 const recipe: Recipe = { id: "recipe-proof", name: "Rule proof", description: "Local test", property: "Flag", shape: "boolean", options: [], method: "rule", task: "custom", instruction: "", inputs: [], sections: [], rule: { kind: "formula", formula: "false", pattern: "", input: "abstract" }, auto: false, refill: false, onChange: "mark", dailyTokens: 250000 };
@@ -16,6 +17,7 @@ const detail = { run: summary, items: [{ sourceId: "source-proof", title: "Proof
 const marks = { cells: { "source-proof": { stale: true, edited: true, recipe: recipe.id } }, recipes: [{ id: recipe.id, name: recipe.name, property: "Flag", stale: 2, ids: ["source-proof", "second"] }] };
 const cell = { sourceId: "source-proof", property: "Flag", recipe, recipeId: recipe.id, method: "ai", value: true, current: false, userValue: false, edited: true, stale: "inputs", filledAt: 1, evidence: detail.items[0].evidence, passages, history: [] };
 const routes: Record<string,string> = {
+  "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel", "workspace.fill.active": "fill_active",
   "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.recipe.save": "store_fill_recipe_save", "library.fill.recipe.export": "store_fill_recipe_export", "library.fill.recipe.import": "store_fill_recipe_import", "library.fill.estimate": "store_fill_estimate",
   "library.fill.run.get": "store_fill_run", "library.fill.run.review": "store_fill_review", "library.fill.run.undo": "store_fill_run_undo", "library.fill.run.passages": "store_fill_run_passages",
   "library.fill.marks": "store_fill_marks", "library.fill.sourceCells": "store_fill_source_cells", "library.fill.cell.get": "store_fill_cell", "library.fill.cell.keep": "store_fill_cell_keep", "library.fill.cell.useAnswer": "store_fill_cell_use_answer", "library.fill.againIds": "store_fill_again_ids",
@@ -29,7 +31,7 @@ function host() {
     store_fill_recipe_save: (args: Record<string,unknown>) => args.recipe, store_fill_recipe_export: { text: "shared recipe" }, store_fill_recipe_import: { ...recipe, id: "imported", name: "Imported proof" },
     store_fill_estimate: { eligible: 2, sources: 2, skipped: 0, inputTokens: 20, outputTokens: 10, perSourceTokens: 10, sentCharacters: {} },
     store_fill_marks: { ...marks, cells: { "source-proof": { Flag: marks.cells["source-proof"] } } }, store_fill_source_cells: { Flag: marks.cells["source-proof"] }, store_fill_cell: cell, store_fill_cell_keep: { entry: {} }, store_fill_cell_use_answer: { entry: {} }, store_fill_again_ids: ["second", "source-proof"],
-    ai_estimate_cost: { cost: 0.1 }, fill_start: summary,
+    ai_estimate_cost: { cost: 0.1 }, fill_start: summary, fill_active: [],
   };
   const listeners = new Map<string,Set<(value: unknown)=>void>>();
   const dispatch: Invoke = async <T,>(command: string,args: Record<string,unknown> = {},workspace?: string): Promise<T> => {
@@ -37,7 +39,7 @@ function host() {
     if (!(command in replies)) throw Error(`Unexpected fill call ${command}`);
     const reply = replies[command]; return (typeof reply === "function" ? await reply(args) : structuredClone(reply)) as T;
   };
-  // Desktop calls in this migration must use the catalogue; provider plumbing retains IPC.
+  // Both desktop primitives and main's provider driver must use the catalogue.
   const invoke: Invoke = (command, args, workspace) => {
     if (Object.values(routes).includes(command)) throw Error(`Legacy fill control call ${command}`);
     return dispatch(command, args, workspace);
@@ -130,4 +132,49 @@ it("retains provider pause/resume/cancel and run polling with exact workspace ow
   await act(async()=>fixture.emit("fill-progress",{run:{id:runId}})); expect(callsFor(fixture,"store_fill_run")).toHaveLength(count+1);
   await act(async()=>vi.advanceTimersByTime(1500)); expect(callsFor(fixture,"store_fill_run")).toHaveLength(count+2);
   await render(null); await act(async()=>{fixture.emit("fill-progress",{run:{id:runId}});vi.advanceTimersByTime(1500);}); expect(callsFor(fixture,"store_fill_run")).toHaveLength(count+2);
+});
+
+it("starts sample and full runs with the same scope and leaves rejected starts retryable", async () => {
+  const fixture = host();
+  await render(sheet(fixture)); await pick(); await step(3); await click("Test on 3 sources");
+  expect(callsFor(fixture, "fill_start")[0].args).toEqual({ recipe: expect.objectContaining({ id: recipe.id }), sample: true, ids: [], all: true });
+  expect(callsFor(fixture, "store_fill_recipe_save")).toHaveLength(0);
+  await step(4); await input('select[aria-label="Run on"]', "collection:collection-proof");
+  fixture.replies.fill_start = () => { throw Error("Driver unavailable"); };
+  await click("Fill 2 sources");
+  expect(container.textContent).toContain("Driver unavailable");
+  expect(container.querySelector('[data-modal-view="fill-review"]')).toBeNull();
+  fixture.replies.fill_start = summary;
+  await click("Fill 2 sources");
+  expect(callsFor(fixture, "fill_start").at(-1)?.args).toEqual({ recipe: expect.objectContaining({ id: recipe.id }), sample: false, collectionId: "collection-proof" });
+  expect(container.querySelector('[data-modal-view="fill-review"]')).toBeTruthy();
+  expect(fixture.calls.every(c => c.workspace === workspaceId)).toBe(true);
+});
+
+it("keeps initial status discovery, event filters, review refresh and subscription cleanup", async () => {
+  const fixture = host();
+  fixture.replies.fill_active = [{ ...summary, status: "running", done: 0, total: 2 }];
+  function Status({ workspace = workspaceId }: { workspace?: string }) { return <output>{JSON.stringify(useFillStatus(fixture.invoke, workspace))}</output>; }
+  await render(<Status />);
+  expect(callsFor(fixture, "fill_active")[0]).toEqual({ command: "fill_active", args: {}, workspace: workspaceId });
+  expect(container.textContent).toContain("Filling Flag 0/2");
+  await act(async () => {
+    fixture.emit("fill-progress", { workspaceId: "other", run: { ...summary, status: "paused" } });
+    fixture.emit("fill-progress", { workspaceId, run: { ...summary, status: "paused", sample: true } });
+  });
+  expect(container.textContent).toContain("Filling Flag 0/2");
+  await act(async () => fixture.emit("fill-progress", { workspaceId, run: { ...summary, status: "paused" } }));
+  expect(container.textContent).toContain("Flag: paused");
+  await act(async () => { fixture.emit("library-changed", {}); vi.advanceTimersByTime(300); });
+  expect(callsFor(fixture, "store_fill_run").at(-1)).toEqual({ command: "store_fill_run", args: { runId, limit: 1 }, workspace: workspaceId });
+  expect(container.textContent).toContain("1 proposal to review");
+  fixture.replies.store_fill_run = () => { throw Error("Run deleted"); };
+  await act(async () => { fixture.emit("library-changed", {}); vi.advanceTimersByTime(300); });
+  expect(container.textContent).toBe("{}");
+  await act(async () => fixture.emit("fill-progress", { workspaceId, auto: { capped: [{ recipeId: recipe.id, property: "Flag", waiting: 2 }] } }));
+  expect(container.textContent).toContain("Flag: daily limit reached");
+  const count = fixture.calls.length;
+  await render(null);
+  await act(async () => { fixture.emit("fill-progress", { workspaceId, run: summary }); fixture.emit("library-changed", {}); vi.advanceTimersByTime(400); });
+  expect(fixture.calls).toHaveLength(count);
 });
