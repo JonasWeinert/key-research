@@ -17,7 +17,7 @@ async function contactSheets(shots, dir) {
   for (const [key, list] of groups) {
     const out = path.join(dir, `${key}.png`);
     const args = [];
-    for (const s of list) args.push("-label", s.label, s.file);
+    for (const s of list) args.push("-label", s.label.replace(/·/g, "|"), s.file);
     try {
       execFileSync("magick", ["montage", ...args, "-tile", "4x", "-geometry", "720x450+8+8", "-pointsize", "18", "-background", "#e2e2e6", out], { stdio: "ignore" });
       written.push(out);

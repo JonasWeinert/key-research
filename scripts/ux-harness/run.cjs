@@ -148,6 +148,10 @@ async function overlayPass(ctx, s, view, config, shots) {
       if (!found.length && page !== ctx.shell) found = (await probe(ctx.shell, "measureOverlay", null, null).catch(() => [])).map((f) => ({ ...f, inShellFromNative: true }));
       const rec = { surface: s.id, config, trigger: t.label, haspopup: t.haspopup, anchor, nativeMenu: menusAfter > menusBefore ? await ctx.app.evaluate(() => globalThis.__keyTest.menus.at(-1).labels.slice(0, 12)) : null, overlays: found };
       if (found.length) {
+        const shot = path.join(OUT, "overlays", `${s.id}--${config}--${t.label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.png`);
+        await capture(ctx, shot).catch(() => {});
+        rec.screenshot = path.relative(REPO, shot);
+        shots.push({ surface: s.id, file: shot, label: `${config} · ${t.label}` });
         // Follows its anchor on scroll? Scroll the nearest scroll container of the anchor.
         const scrolled = await el.evaluate((e) => {
           for (let n = e.parentElement; n; n = n.parentElement) {
@@ -173,10 +177,6 @@ async function overlayPass(ctx, s, view, config, shots) {
             }
           }).catch(() => {});
         }
-        const shot = path.join(OUT, "overlays", `${s.id}--${config}--${t.label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}.png`);
-        await capture(ctx, shot).catch(() => {});
-        rec.screenshot = path.relative(REPO, shot);
-        shots.push({ surface: s.id, file: shot, label: `${config} · ${t.label}` });
       }
       results.push(rec);
       await page.keyboard.press("Escape").catch(() => {});
@@ -251,17 +251,19 @@ async function overlayPass(ctx, s, view, config, shots) {
           findings.overlays.push(...(await overlayPass(ctx, s, view, "w1440", shots)));
           // The surface in a narrow right-hand pane: overlays near the window's edge.
           await setSize(ctx, 1280);
-          const t = await ctx.tabs();
           if ((await ctx.shell.locator(`[data-content-view="${view.viewId}"]`).count()) && (await arrange(ctx, view.tabId, [1])).ok) {
-            await ctx.action("ui.tab.split", { windowId: ctx.windowId, tabId: view.tabId, direction: "left" }).catch(() => {});
+            // Another tab in the same group, then the drag split moves the surface to a new
+            // group on the right.
+            const g = (await ctx.tabs()).groups[0];
+            await ctx.action("ui.tab.open", { windowId: ctx.windowId, workspaceId: ctx.ws.id, target: { section: "inbox" }, groupId: g.id }).catch((e) => console.warn("open:", e.message));
+            await wait(400);
+            await ctx.action("ui.tab.split", { windowId: ctx.windowId, tabId: view.tabId, groupId: g.id, direction: "right" }).catch((e) => console.warn("split:", e.message));
             await wait(500);
-            const g = (await ctx.tabs()).groups;
-            if (g.length === 2) {
-              await ctx.action("ui.group.resize", { windowId: ctx.windowId, groupIds: g.map((x) => x.id), sizes: [0.67, 0.33], done: true }).catch(() => {});
-              await ctx.action("ui.tab.activate", { windowId: ctx.windowId, tabId: view.tabId }).catch(() => {});
-              await wait(600);
-              findings.overlays.push(...(await overlayPass(ctx, s, view, "right-1280-33", shots)));
-            }
+            const g2 = (await ctx.tabs()).groups;
+            if (g2.length === 2) await ctx.action("ui.group.resize", { windowId: ctx.windowId, groupIds: g2.map((x) => x.id), sizes: [0.67, 0.33], done: true }).catch(() => {});
+            await ctx.action("ui.tab.activate", { windowId: ctx.windowId, tabId: view.tabId }).catch(() => {});
+            await wait(700);
+            findings.overlays.push(...(await overlayPass(ctx, s, view, "right-1280-33", shots)));
           }
         }
       } catch (e) {

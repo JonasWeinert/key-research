@@ -170,12 +170,18 @@
     }
 
     // Overlapping controls.
+    const stuck = (el) => {
+      for (let n = el; n && n !== root; n = n.parentElement) if (getComputedStyle(n).position === "sticky") return true;
+      return false;
+    };
     const controls = all.filter((el) => el.matches(INTERACTIVE) && inRoot(el));
     const rects = controls.map((el) => el.getBoundingClientRect());
     for (let i = 0; i < controls.length && i < 600; i++) {
       for (let j = i + 1; j < controls.length && j < 600; j++) {
         const a = controls[i], b = controls[j];
         if (a.contains(b) || b.contains(a)) continue;
+        // A sticky footer or header that content scrolls under is not an overlap.
+        if (stuck(a) || stuck(b)) continue;
         const ra = rects[i], rb = rects[j];
         const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
         const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
@@ -331,7 +337,16 @@
     const fresh = floating().filter((el) => !baseline.has(el));
     const anchorEl = anchorSel ? document.querySelector(anchorSel) : null;
     const a = anchorRect || (anchorEl ? anchorEl.getBoundingClientRect().toJSON() : null);
-    return fresh.map((el) => {
+    return fresh.map((wrapper) => {
+      // The painted box: the wrapper itself when it has a background or shadow, else the first
+      // descendant that does (a transparent positioning wrapper is not what the person sees).
+      const painted = (n) => {
+        const st = getComputedStyle(n);
+        const bg = parseColor(st.backgroundColor);
+        return (bg && bg.a > 0.05) || st.boxShadow !== "none";
+      };
+      let el = wrapper;
+      if (!painted(wrapper)) el = [...wrapper.querySelectorAll("*")].find((n) => visible(n) && painted(n) && n.getBoundingClientRect().width > 40) || wrapper;
       const r = el.getBoundingClientRect();
       const res = { ...describe(el), role: el.getAttribute("role"), position: getComputedStyle(el).position, insideWindow: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, window: { w: innerWidth, h: innerHeight } };
       if (a) {

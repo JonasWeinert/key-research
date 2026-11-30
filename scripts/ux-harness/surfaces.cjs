@@ -40,9 +40,22 @@ const SURFACES = [
   { id: "library-table", open: library("table") },
   { id: "library-grid", open: library("grid") },
   { id: "source-page", open: (ctx, ids) => open({ section: "source", sourceId: ids.sources[37] })(ctx) },
-  { id: "pdf-reader", native: "/pdf.html", open: (ctx, ids) => open({ section: "source", sourceId: ids.pdfs[0], read: true })(ctx) },
+  { id: "pdf-reader", native: "/pdf.html", open: async (ctx, ids) => {
+      // As the library's Read button does: the reader for the source's file.
+      const source = await ctx.call("store_source", { id: ids.pdfs[0] });
+      await ctx.shell.evaluate((s) => window.key.openSource({ ...s, documentHash: s.fileHash ?? s.hash, workspaceId: s.workspaceId }), { ...source, workspaceId: ctx.ws.id });
+      await until(() => ctx.app.windows().find((p) => p.url().endsWith("/pdf.html") && !p.isClosed()), "the reader", 30000).catch(() => {});
+      await wait(2500);
+      return activeView(ctx);
+    } },
   { id: "web-reader", open: (ctx, ids) => (ids.web ? open({ section: "webpage", sourceId: ids.web })(ctx) : null) },
-  { id: "video", open: (ctx, ids) => (ids.video ? open({ section: "source", sourceId: ids.video, read: true })(ctx) : null) },
+  { id: "video", open: async (ctx, ids) => {
+      if (!ids.video) return null;
+      const source = await ctx.call("store_source", { id: ids.video });
+      await ctx.shell.evaluate((s) => window.key.openSource({ ...s, documentHash: s.fileHash ?? s.hash, workspaceId: s.workspaceId }), { ...source, workspaceId: ctx.ws.id });
+      await wait(2500);
+      return activeView(ctx);
+    } },
   { id: "note", open: (ctx, ids) => open({ section: "note", noteId: ids.notes[0] })(ctx) },
   { id: "highlights", open: open({ section: "highlights" }) },
   { id: "databases", open: open({ section: "databases" }) },

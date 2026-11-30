@@ -165,14 +165,14 @@ const MODALS = [
     await wait(1200);
     await ctx.shell.locator(".kx-button-primary", { hasText: "Add" }).first().click({ timeout: 4000 });
     await wait(700);
-    await ctx.shell.getByRole("button", { name: /Zotero/ }).first().click({ timeout: 4000 });
+    await ctx.shell.locator(".key-modal").getByText("Zotero", { exact: true }).first().click({ timeout: 4000 });
   }),
   modal("endnote-import", async (ctx) => {
     await open({ section: "sources" })(ctx);
     await wait(1200);
     await ctx.shell.locator(".kx-button-primary", { hasText: "Add" }).first().click({ timeout: 4000 });
     await wait(700);
-    await ctx.shell.getByRole("button", { name: /EndNote/ }).first().click({ timeout: 4000 });
+    await ctx.shell.locator(".key-modal").getByText("EndNote", { exact: true }).first().click({ timeout: 4000 });
   }),
   modal("agent-sidebar", palette("Show agent"), { close: async (ctx) => { await palette("Hide agent")(ctx); } }),
   modal("quick-capture", async (ctx) => { await ctx.shell.keyboard.press("Control+Alt+Space"); }),
@@ -197,7 +197,7 @@ const MODALS = [
   modal("context-menu-library-row", async (ctx) => {
     await open({ section: "sources" })(ctx);
     await wait(1500);
-    await ctx.shell.locator(".kx-row, [role=row], .kx-table-row").nth(3).click({ button: "right", timeout: 4000 });
+    await ctx.shell.locator(".kx-row-text, .kx-cell-title, .kx-card-title").nth(3).click({ button: "right", timeout: 4000 });
   }),
   modal("workspace-switcher", async (ctx) => { await ctx.shell.locator(".key-workspace-home, [aria-label*=workspace i]").first().click({ timeout: 4000 }); }),
   modal("onboarding", async (ctx) => {
