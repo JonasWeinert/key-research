@@ -1,6 +1,6 @@
 //! key-kernel-host --data-dir <dir> --plugins <dir> [--plugin-package <dir>]… [--secrets-dir <dir> --secrets-backend local|keychain]
 use key_kernel::secrets::{Backend, SecretStore};
-use key_kernel::{Audit, Bus, Kernel, Registry, host::Host};
+use key_kernel::{Audit, Bus, Kernel, Permissions, Registry, host::Host};
 use std::path::PathBuf;
 
 const AUDIT_LIMIT: u64 = 8 * 1024 * 1024;
@@ -36,7 +36,7 @@ fn run() -> Result<(), String> {
     let registry = Registry::load(&plugins, &packages).map_err(|e| format!("Cannot read plugins: {e}"))?;
     let audit = Audit::open(data.join("audit.jsonl"), AUDIT_LIMIT).unwrap_or_else(|_| Audit::memory());
     let bus = Bus::open(data.clone(), EVENTS_LIMIT).unwrap_or_else(|_| Bus::memory());
-    let kernel = Kernel::open(registry, audit, Some(data.join("plugins.json")), bus);
+    let kernel = Kernel::open(registry, audit, Some(data.join("plugins.json")), bus).with_permissions(Permissions::open(data.join("permissions.json")));
     let secrets = secrets_dir.map(|dir| SecretStore::open(dir, backend));
     Host { kernel, secrets }.serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock()).map_err(|e| e.to_string())
 }

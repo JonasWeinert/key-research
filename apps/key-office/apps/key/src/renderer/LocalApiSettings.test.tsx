@@ -16,6 +16,10 @@ async function setup(initial: Partial<LocalApiStatus> = {}) {
     issue: vi.fn(async (name, grant) => { const client = { id: "client", name, grant, createdAt: "" }; state.clients.push(client); return { client, token: "key_once-only-token" }; }),
     revoke: vi.fn(async id => { state.clients = state.clients.filter(client => client.id !== id); }),
     stopSession: vi.fn(async id => { state.sessions = state.sessions?.filter(session => session.id !== id); }),
+    activity: vi.fn(async () => [
+      { seq: 2, at: Date.now(), caller: "cli:c1", action: "note.save", workspaceId: "w1", via: "rest" as const, outcome: "refused" as const, code: "scope_denied" },
+      { seq: 1, at: Date.now(), caller: "cli:c1", action: "library.summary.get", workspaceId: "w1", via: "mcp" as const, outcome: "ok" as const },
+    ]),
   };
   await act(async () => root.render(<LocalApiSettings workspaces={[{ id: "w1", name: "Research", root: "/research" }]} api={api} />));
   const input = (label: string) => host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`)!;
@@ -56,5 +60,18 @@ describe("Local API Settings controls", () => {
     await click("Stop");
     expect(api.stopSession).toHaveBeenCalledWith("s1");
     expect(host.textContent).not.toContain("Agent sessions");
+  });
+  it("shows a client's recent activity from the kernel, without parameters", async () => {
+    const grant = { readOnly: true, workspaceIds: ["w1"], actionNames: null, preapprovedDestructive: false, os: [], openExternalUrl: false, fileRoots: [] };
+    const { api, host } = await setup({ clients: [{ id: "c1", name: "key on Mac", createdAt: "", grant, kind: "cli" }] });
+    expect(host.textContent).toContain("Command line");
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Recent activity of key on Mac"]')!.click());
+    expect(api.activity).toHaveBeenCalledWith("c1");
+    const rows = [...host.querySelectorAll('[aria-label="Recent activity"] li')].map((li) => li.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("note.save"); expect(rows[0]).toContain("REST · Research"); expect(rows[0]).toContain("Refused, outside its grant");
+    expect(rows[1]).toContain("MCP · Research"); expect(rows[1]).toContain("Done");
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Recent activity of key on Mac"]')!.click());
+    expect(host.querySelector('[aria-label="Recent activity"]')).toBeNull();
   });
 });

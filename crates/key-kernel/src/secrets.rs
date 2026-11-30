@@ -112,7 +112,7 @@ impl KeyStore for KeychainKey {
 pub const KEYCHAIN_SERVICE: &str = "Key Secrets";
 pub const KEYCHAIN_ACCOUNT: &str = "kernel.secrets";
 
-fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_private(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
     if let Some(dir) = path.parent() {

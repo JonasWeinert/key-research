@@ -17,9 +17,12 @@ const documentContext: AgentContext = { workspaceId: "w", view: "document", docu
 /** Stands in for B2's ExternalActions: the whole catalogue, and a record of what ran. */
 function source() {
   const ran: { name: string; input: unknown }[] = [];
+  // As B2's dispatcher does: the kernel refuses a workspace outside the session's grant.
+  const outside = (workspace: string) => { if (workspace !== "w") throw Object.assign(new Error("Workspace is outside this client's grant"), { code: "scope_denied" }); };
   const actions: AgentCatalogueSource = {
-    list: async () => discovery,
-    run: async (_client, _workspace, name, input): Promise<AgentActionReply> => {
+    list: async (_client, workspace) => { outside(workspace); return discovery; },
+    run: async (_client, workspace, name, input): Promise<AgentActionReply> => {
+      outside(workspace);
       ran.push({ name, input });
       return { ok: true, result: { done: name } };
     },
@@ -54,7 +57,7 @@ describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
     expect((await gate.list("agent-s", "w")).actions.map((a) => a.name)).toEqual(["document.outline", "text.insert"]);
     await core.invoke("context.set", { sessionId: "s", expectedRevision: 1, context: { ...documentContext, view: "library", documentKind: null } });
     expect((await gate.list("agent-s", "w")).actions.map((a) => a.name)).toEqual(["library.list"]);
-    expect((await gate.list("agent-s", "other")).actions).toEqual([]);
+    await expect(gate.list("agent-s", "other")).rejects.toThrow("outside this client's grant");
     await expect(gate.list("someone-else", "w")).rejects.toThrow("not an agent session");
   });
 
@@ -64,7 +67,7 @@ describe("AgentToolGate (B2 list/run shape over key-agent-core)", () => {
       const reply = await gate.run("agent-s", "w", name, {});
       expect(reply).toMatchObject({ ok: false, error: { code: "unknown_action" } });
     }
-    expect(await gate.run("agent-s", "other", "document.outline", {})).toMatchObject({ ok: false });
+    await expect(gate.run("agent-s", "other", "document.outline", {})).rejects.toThrow("outside this client's grant");
     expect(ran).toEqual([]);
   });
 

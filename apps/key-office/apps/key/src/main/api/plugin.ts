@@ -11,9 +11,11 @@ const plugin: MainPlugin = {
   async activate(context) {
     let runtime: LocalApiRuntime | undefined;
     // A client's write is a fact on the bus (`action.changed`); the stream hears it back below.
-    const publish = (workspaceId: string, name: string) => name === "action-changed" ? context.events.fact("action.changed", workspaceId, name) : context.events.live(name, undefined, workspaceId, name);
+    const publish = (workspaceId: string, name: string, detail?: { caller: string; via?: string }) => name === "action-changed" ? context.events.fact("action.changed", workspaceId, name, detail) : context.events.live(name, undefined, workspaceId, name);
     runtime = new LocalApiRuntime({
       publish,
+      // Revocations reach this runtime's streams as the live event `client.revoked` on the bus.
+      onRevoked: (listener) => context.events.on((event) => listener((event.payload as { id: string }).id), (event) => event.name === "client.revoked" && typeof (event.payload as { id?: unknown } | undefined)?.id === "string"),
       directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
       officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
       version: context.appVersion, workspaces: () => context.workspaces(), ask: (workspaceId, prompt) => context.ask(workspaceId, prompt),

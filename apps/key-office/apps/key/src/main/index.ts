@@ -3870,6 +3870,8 @@ else
         onDown: (error) => notify("error", "Key's kernel stopped. Actions are paused until it restarts.", error.message),
         onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
+          // A revoked API client: a live event, so the local API closes its streams.
+          if (name === "client.revoked") { bus.live("client.revoked", result); return; }
           if (name !== "plugin.stateChanged") return;
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.

@@ -18,10 +18,31 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 |---|---|---|---|
 | `{kind: "ui", windowId}` | `ui:window:<id>` | the IPC sender's window | the person: everything, never asked |
 | `{kind: "main"}` | `main` | main's own code (menus, deep links, residency) | the person |
-| `{kind: "api", clientId}` | `api:client:<id>` | the authenticated bearer token | the client's grant record, attached by main per call (B2's credential store) |
-| `{kind: "cli", clientId}` | `cli:<id>` | a token the `key` CLI holds | as `api` |
-| `{kind: "agent", sessionId}` | `agent:session:<id>` | the session's private token | defined by the kernel at `callers.openAgent` |
+| `{kind: "api", clientId}` | `api:client:<id>` | the bearer token, which main hands to `clients.authenticate` | the client's record in `kernel.permissions` (main attaches none) |
+| `{kind: "cli", clientId}` | `cli:<id>` | a token `key login` paired (`clients.issue` with `kind: "cli"`) | as `api` |
+| `{kind: "agent", sessionId}` | `agent:session:<id>` | the session's private token | defined by the kernel at `callers.openAgent`, with the working folder it canonicalised |
 | `{kind: "plugin", pluginId}` | `plugin:<id>` | the plugin's worker port, WASM host or webview bridge | its manifest's permissions (`Grant::from_manifest`) |
+
+External callers belong to app plugins: `api` to `org.key.api`, `cli` to `org.key.cli` (which
+requires it), `agent` to `org.key.agent`. While that plugin is off their calls, discovery and
+workspace checks are refused with `plugin_disabled`, no CLI client can pair, no agent session
+opens, and turning `org.key.agent` off ends its open sessions.
+
+## `kernel.permissions` (K9)
+
+`<data-dir>/permissions.json` (mode 0600, written before memory changes): API and CLI clients
+(`id`, `name`, `createdAt`, `kind`, `grant` and the SHA-256 digest of a `key_` + 43-character
+token that is shown once and never stored) and plugin grants. An unreadable file is moved
+aside (`.unreadable`) and every token is refused until clients pair again. Main's old store
+(`<userData>/api/clients.json`) is imported once by `clients.import` and deleted. The kernel
+validates every grant (workspace ids, action patterns, absolute and canonical file folders,
+read-only without pre-approval). A grant main attaches is honoured only for a client id the
+kernel never issued or revoked (in-process test doubles); a stored client always runs under
+its stored grant.
+
+Plugin grants (Q13) narrow a plugin's manifest grant: `workspaceIds` (null is all) and
+`actionNames` (patterns; null is everything the manifest asks). No record is the manifest's
+grant in every workspace. Asking for them on install is K7's.
 
 ## Commands (`key-kernel-host`, framed stdio like the other hosts)
 
@@ -35,7 +56,15 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 | `actions.owner` | `{name}` → `{action, owner, route, interceptors}` |
 | `scope.windows` | `{caller, grant?, windows: [{windowId, workspaceId, viewWorkspaceIds}]}` → `{windowIds}` |
 | `scope.workspace` | `{caller, grant?, workspaceId}` → a verdict |
-| `callers.openAgent` / `callers.close` | `{sessionId, workspaceId, folder?}` → `{grant}` / `{caller}` |
+| `callers.openAgent` / `callers.close` | `{sessionId, workspaceId, folder?, name?, openedAt?}` → `{grant}` / `{caller}`; refused while `org.key.agent` is off |
+| `callers.list` | → `{agents: [{sessionId, name, workspaceId, folder, openedAt}]}` (Settings › Local API › Agent sessions) |
+| `clients.list` / `clients.get` | → `{clients}` / `{id}` → `{client}`; never digests |
+| `clients.issue` | `{name, grant, kind?: "api"\|"cli"}` → `{client, token}`; the token only here |
+| `clients.authenticate` | `{token}` → `{client, caller}` (both null when unknown): the caller main stamps |
+| `clients.update` / `clients.revoke` | `{id, grant}` → `{client}` / `{id}` → `{revoked}`; revoking emits `client.revoked` |
+| `clients.import` | `{clients: [{id, name, createdAt, grant, digest}]}` → `{imported}` (migration) |
+| `clients.activity` / `callers.activity` | `{id, limit?}` / `{caller, limit?}` → `{activity: [{seq, at, caller, action, workspaceId?, via?, outcome, code?}]}`: decisions joined with their results, newest first |
+| `grants.plugins`, `grants.plugin.get`, `grants.plugin.set` | `{plugin, workspaceIds?, actionNames?}`: per-workspace and per-action plugin grants |
 | `plugins.list` | → `{plugins: [{id, name, version, layer, state, alwaysOn, requires, requiredBy, effects}], issues}` |
 | `plugins.enable` / `plugins.disable` | `{id}` → `{enabled}` / `{disabled}`: every plugin switched, dependencies first / dependents first |
 | `plugins.activate` / `plugins.idle` | `{id}`: an instance started / unloaded after idling (K3) |
@@ -54,7 +83,9 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 | `events.subscriptions`, `events.live` | consumers with filters and cursors / checks a live event's name (never a fact's) |
 | `hooks.list` / `hooks.begin` / `hooks.step` | listeners / `{hook, subject?, caller?, workspaceId?, context?, value, decision?}` → `{run?, mode, budgetMs, listeners, sealed?}` / `{run, plugin, result, elapsedMs?}` → `{value, next?, done?}` |
 
-Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`.
+Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `client.revoked {id}` (main delivers it as a live event on its `EventBus`, which closes that client's streams).
+
+`actions.decide` and `scope.workspace` take `via` (`rest`, `mcp`, `events`, `agent`): how an external call arrived. It is kept in the audit entry and its result; a `scope.workspace` naming `action` audits its refusal as that call's decision, so one trail (`clients.activity`) covers REST, MCP, the CLI and agents, refusals before a decision included. A client's write is the fact `action.changed` with `{caller, via}` as its data.
 
 ## Events and hooks (K6)
 

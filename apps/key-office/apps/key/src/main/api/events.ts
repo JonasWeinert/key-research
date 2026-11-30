@@ -35,7 +35,8 @@ export class ApiEvents {
     const client = await this.credentials.current(clientId);
     if (!client) return rejectRequest(401, "unauthorized", "API client has been revoked");
     if (!workspaceId.trim() || workspaceId === "all") return rejectRequest(400, "invalid_request", "Name one workspaceId");
-    const verdict = await kernel().scopeWorkspace({ kind: "api", clientId: client.id }, workspaceId, client.grant);
+    const caller = client.kind === "cli" ? { kind: "cli" as const, clientId: client.id } : { kind: "api" as const, clientId: client.id };
+    const verdict = await kernel().scopeWorkspace(caller, workspaceId, (this.credentials as { kernelOwned?: boolean }).kernelOwned ? undefined : client.grant);
     if (verdict.verdict === "refuse") return rejectRequest(verdict.status, verdict.code, verdict.message);
     if (this.stopped) return rejectRequest(503, "unavailable", "The local API is stopping");
     if (this.subscribers.size >= 64 || [...this.subscribers].filter(s => s.clientId === clientId).length >= 8) return rejectRequest(429, "too_many_streams", "Too many event streams");

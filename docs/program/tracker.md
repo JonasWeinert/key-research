@@ -28,16 +28,27 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 
 | Item | Status |
 |---|---|
-| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | open (K9) |
+| API client grants are still stored by B2's credential store in main and attached to each call; move the store into `kernel.permissions` (K9) | done (K9, `wave/k9-callers`) |
 | Share sheet, notifications, open and save panels, drag-out and mail: the kernel decides and audits them as actions, but they are still drawn by main's existing code (`share.ts`, `app-notices.ts`, `dialog.show*`, `startDrag`). `os.mail.compose` (`NSSharingService`) and `os.notification.post` (`UNUserNotificationCenter`) need an app bundle identity and a run loop in the kernel host; not built | open |
 | `os.services` (Services menu) not built | open |
-| Per-workspace data grants for plugins (Q13): plugin callers see every workspace | open (K7/K9) |
+| Per-workspace data grants for plugins (Q13): plugin callers see every workspace | kernel done (K9: `grants.plugin.*`, per workspace and per action); the install sheet that asks and an editor in Settings › Plugins are open (K7) |
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
 | Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
+
+## K9 callers on the kernel (wave/k9-callers)
+
+Done: `kernel.permissions` (`crates/key-kernel/src/permissions.rs`): API and CLI clients with SHA-256-hashed tokens in `<data-dir>/permissions.json` (0600), validated grants, issue/authenticate/update/revoke/list through kernel commands, main's old `api/clients.json` imported once and deleted; main's `ApiCredentials` is a thin client and attaches no grants. `key login` pairing makes `cli` clients (`cli:<id>` callers). Agent sessions: the kernel canonicalises the working folder, holds the grant and lists sessions (`callers.list`, Settings' Agent sessions). `org.key.api`, `.cli` and `.agent` are boundaries: off refuses their callers (`plugin_disabled`), pairing and new sessions, ends open sessions; the API server stops and starts with `plugin.stateChanged`. One audit trail with `via` (rest, mcp, agent) and `clients.activity`; Settings › Local API › Activity per client. Plugin grants per workspace and per action. Tests: `crates/key-kernel/tests/permissions.rs` (8), `main/api/credentials.test.ts` (hashed storage, migration, revoke, kernel restart), `main/api/lifecycle.test.ts` (disable/enable of each plugin, audit per client), `LocalApiSettings.test.tsx`; B2 socket and contract tests and the CLI socket suite unchanged and passing. Screenshots: `b2-local-api-activity-{light,dark}` (local-api specimen).
+
+| Item | Status |
+|---|---|
+| Refusals before a decision (`scope.workspace`: plugin off, workspace outside the grant) are audited as that call's decision and show in Recent activity | done |
+| The agent tool gate's own same-workspace pre-check is dropped; the kernel alone decides (key-agent-core keeps its view filter, which only narrows) | done |
+| `client.revoked` reaches the API's streams as a live event on main's `EventBus`; a client's write (`action.changed`) carries `{caller, via}` | done |
+| No Settings editor yet for an existing client's grant (`clients.update` exists) | open |
 
 ## K6 events and hooks (wave/k6-events)
 
