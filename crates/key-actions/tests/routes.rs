@@ -1,5 +1,11 @@
 use serde_json::{Value, json};
 fn example(schema: &Value) -> Value {
+    if let Some(value) = schema.get("const") {
+        return value.clone();
+    }
+    if let Some(variant) = schema["oneOf"].as_array().and_then(|a| a.first()) {
+        return example(variant);
+    }
     if let Some(value) = schema["enum"].as_array().and_then(|a| a.first()) {
         return value.clone();
     }

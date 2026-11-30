@@ -246,9 +246,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   fixture/route tests and real temporary-store merge/undo/manual-origin/notice parity.
   Passed: 22 portable Rust tests, the real-host hygiene test and three TS contract/priority
   cases. No renderer/control changes in this item; existing domain handlers are reused.
-- [ ] 12f Add portable Rust tag index, suggestions, plans and journaled apply contracts.
+- [x] 12f Add portable Rust tag index, suggestions, plans and journaled apply contracts.
   Test: portable `library_tags` nested operation/plan validation and exact JSON tests,
   schema fixture/route tests and real temporary-store plan/apply/undo/index parity.
+  Passed: 26 portable Rust tests and the real-host tag test. All eight plan variants are
+  typed; arbitrary property values/tree metadata remain JSON. Existing boolean plans
+  convert tag presence to true; explicit apply operations can set false. Both are tested.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

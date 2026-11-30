@@ -533,4 +533,104 @@ mod tests {
             assert!(run("library.merge.exact", json!({}))["entry"].is_object());
         });
     }
+
+    #[test]
+    fn actions_tags_plan_apply_index_and_undo_use_existing_store_transactions() {
+        with_action_host(|legacy, run| {
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Tag proof","tags":["ml","Read"],"indexStatus":"metadata"}}),
+            );
+            let id = source["id"].as_str().unwrap();
+            assert_eq!(
+                run("library.tags.index", json!({})),
+                legacy("store_tag_index", json!({}))
+            );
+            let args = json!({"plan":{"type":"rename","tag":"ml","to":"Machine learning"}});
+            let change = run("library.tags.plan", args.clone());
+            assert_eq!(change, legacy("store_tag_plan", args));
+            assert_eq!(change["items"], 1);
+            // Planning is read-only, and two operations become one journal entry.
+            assert!(
+                run("library.source.get", json!({"id":id}))["tags"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("ml"))
+            );
+            let applied = run(
+                "library.tags.apply",
+                json!({"operations":[change["operation"],{"tree":{"Machine learning":{"parent":"Methods"}}}],"label":"Planned tag batch","withIndex":true}),
+            );
+            assert_eq!(applied["affected"], 1);
+            assert_eq!(
+                applied["index"]["tree"]["Machine learning"]["parent"],
+                "Methods"
+            );
+            assert!(
+                run("library.source.get", json!({"id":id}))["tags"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("Machine learning"))
+            );
+            let undone = run("library.history.undo", json!({}));
+            assert_eq!(undone["entry"]["label"], "Planned tag batch");
+            assert!(
+                run("library.source.get", json!({"id":id}))["tags"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("ml"))
+            );
+            assert!(
+                run("library.tags.index", json!({}))["tree"]
+                    .get("Machine learning")
+                    .is_none()
+            );
+            let suggestions = json!({"dismissed":[],"maxThemes":0});
+            assert_eq!(
+                run("library.tags.suggestions", suggestions.clone()),
+                legacy("store_tag_suggestions", suggestions)
+            );
+            assert_eq!(
+                run("library.tags.convertDefaults", json!({"tags":["Read"]})),
+                legacy("store_tag_convert_defaults", json!({"tags":["Read"]}))
+            );
+            let change = run(
+                "library.tags.plan",
+                json!({"plan":{"type":"property","name":"Reviewed","propertyType":"boolean","values":[["Read",false]],"removeTags":true}}),
+            );
+            // Existing boolean plans turn presence of a tag into true, regardless of
+            // its supplied value. The action must retain that planner behavior.
+            assert_eq!(change["operation"]["property"]["values"][0][1], true);
+            run(
+                "library.tags.apply",
+                json!({"operations":[change["operation"]],"withIndex":false}),
+            );
+            let changed = run("library.source.get", json!({"id":id}));
+            assert_eq!(changed["properties"]["Reviewed"], true);
+            assert!(!changed["tags"].as_array().unwrap().contains(&json!("Read")));
+            run("library.history.undo", json!({}));
+            assert!(
+                run("library.source.get", json!({"id":id}))["tags"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("Read"))
+            );
+            // An explicitly supplied operation can set false, unchanged by routing.
+            run(
+                "library.tags.apply",
+                json!({"operations":[{"property":{"name":"Reviewed","config":{"type":"boolean"},"values":[["Read",false]],"removeTags":false}}]}),
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["properties"]["Reviewed"],
+                false
+            );
+            run("library.history.undo", json!({}));
+            let tree = run(
+                "library.tags.apply",
+                json!({"operations":[{"tree":{"ml":{"color":"blue"}}}],"withIndex":true}),
+            );
+            assert_eq!(tree["tree"]["ml"]["color"], "blue");
+            assert!(tree.get("index").is_none());
+        });
+    }
 }

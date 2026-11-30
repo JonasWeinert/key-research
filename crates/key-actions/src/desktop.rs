@@ -89,6 +89,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::queries::definitions());
     definitions.extend(crate::control::definitions());
     definitions.extend(crate::hygiene::definitions());
+    definitions.extend(crate::tags::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {
