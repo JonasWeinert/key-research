@@ -97,6 +97,17 @@ it("windows within one host group", async () => {
   expect(result.rows.every(row => row.cells.status === "review")).toBe(true);
 });
 
+it("keeps nested subtrees in their top-level row's group", async () => {
+  const invoke = createDatabaseSpecimen();
+  const result = await invoke<{ total: number; groups: { key: string; offset: number; count: number }[]; rows: { id: string }[] }>("store_database_window", { view: { group: "status", nested: true }, group: "ready", offset: 0, limit: 4 });
+  expect(result.groups[0]).toMatchObject({ key: "ready", offset: 0 });
+  expect(result.rows.map(row => row.id)).toEqual(["row-0", "row-1", "row-2", "row-3"]);
+  expect(result.total).toBe(result.groups[0].count);
+  const relation = await invoke<{ groups: { key: string; count: number }[]; rows: { id: string }[] }>("store_database_window", { view: { group: "relation", nested: true }, group: "record:missing", offset: 0, limit: 10 });
+  expect(relation.groups[0]).toMatchObject({ key: "record:missing", count: 4 });
+  expect(relation.rows.map(row => row.id)).toEqual(["row-0", "row-1", "row-2", "row-3"]);
+});
+
 it("evaluates visible date ranges and existing filters before paging", async () => {
   const invoke = createDatabaseSpecimen();
   await invoke("store_database_apply", { ops: [

@@ -144,6 +144,17 @@ export function createDatabaseSpecimen(): Invoke {
     const value = relationValue(row);
     return value ? `${value.kind}:${value.id}${value.anchor ? `#${value.anchor}` : ""}` : "";
   };
+  const groupRow = (row: DatabaseRow, view: DatabaseViewSpec): DatabaseRow => {
+    if (!view.nested) return row;
+    let root = row, parent = parents.get(root.id);
+    while (parent) {
+      const next = rows.find(item => item.id === parent);
+      if (!next) break;
+      root = next;
+      parent = parents.get(root.id);
+    }
+    return root;
+  };
   const rowMatches = (row: DatabaseRow, view: DatabaseViewSpec) =>
       (!view.filter || matches(row, view.filter)) &&
       (!view.search || String(row.cells.title ?? "").toLowerCase().includes(view.search.toLowerCase()));
@@ -162,13 +173,13 @@ export function createDatabaseSpecimen(): Invoke {
     }
     if (view.group === "status") {
       result = [...result].sort((a, b) =>
-        options.findIndex((option) => option.id === a.cells.status) -
-        options.findIndex((option) => option.id === b.cells.status)
+        options.findIndex((option) => option.id === groupRow(a, view).cells.status) -
+        options.findIndex((option) => option.id === groupRow(b, view).cells.status)
       );
     }
     if (view.group === "relation") {
-      const order = [...new Set(result.map(relationKey))];
-      result = [...result].sort((a, b) => order.indexOf(relationKey(a)) - order.indexOf(relationKey(b)));
+      const order = [...new Set(result.map(row => relationKey(groupRow(row, view))))];
+      result = [...result].sort((a, b) => order.indexOf(relationKey(groupRow(a, view))) - order.indexOf(relationKey(groupRow(b, view))));
     }
     if (view.nested) {
       const ordered: typeof result = [];
@@ -210,20 +221,20 @@ export function createDatabaseSpecimen(): Invoke {
       let offset = 0;
       const groups = view.group === "status"
         ? options.flatMap((option) => {
-          const count = visible.filter((row) => row.cells.status === option.id).length;
+          const count = visible.filter((row) => groupRow(row, view).cells.status === option.id).length;
           if (!count) return [];
           const group = { key: option.id, value: { id: option.id, name: option.name }, count, offset };
           offset += count;
           return [group];
         })
-        : view.group === "relation" ? [...new Set(visible.map(relationKey))].map(key => {
-          const members = visible.filter(row => relationKey(row) === key);
-          const group = { key, value: relationValue(members[0]), count: members.length, offset };
+        : view.group === "relation" ? [...new Set(visible.map(row => relationKey(groupRow(row, view))))].map(key => {
+          const members = visible.filter(row => relationKey(groupRow(row, view)) === key);
+          const group = { key, value: relationValue(groupRow(members[0], view)), count: members.length, offset };
           offset += members.length;
           return group;
         }) : [];
-      const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(row.cells.status ?? "") === args.group)
-        : typeof args.group === "string" && view.group === "relation" ? visible.filter(row => relationKey(row) === args.group) : visible;
+      const ordered = typeof args.group === "string" && view.group === "status" ? visible.filter(row => String(groupRow(row, view).cells.status ?? "") === args.group)
+        : typeof args.group === "string" && view.group === "relation" ? visible.filter(row => relationKey(groupRow(row, view)) === args.group) : visible;
       return {
         revision,
         total: ordered.length,

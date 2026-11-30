@@ -80,7 +80,7 @@ Rules for this half:
 
 ## Progress
 
-- This run, 6.19 prerequisite: nested specimen searches and filters now retain ancestors, mark context rows, and apply collapse before paging; row-ID windows use the same order. The focused specimen vitest file passed (10 tests). Grouped nested views and the remaining layout specimens still need verification.
+- This run, 6.19 prerequisite: nested specimen searches and filters now retain ancestors, mark context rows, and apply collapse before paging; row-ID windows use the same order. Select and relation grouping keep each nested subtree under its top-level row's group. The focused specimen vitest file passed (11 tests). The remaining layout specimens still need verification.
 
 - This run, 6.13/6.20b prerequisite: the specimen now groups relation cells by their first reference, retains anchors in group keys and values, returns resolved references, and pages within a relation group. Its focused vitest file passed (9 tests), and Electron typecheck passed. The board UI and its unresolved No value drop remain open.
 
