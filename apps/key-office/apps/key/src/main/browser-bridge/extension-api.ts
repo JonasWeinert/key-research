@@ -50,7 +50,7 @@ export function citeInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;
   let items: CitationItem[] | undefined;
   if (v?.items !== undefined) {
-    if (!Array.isArray(v.items) || !v.items.length || v.items.length > 100) throw Error("Choose 1 to 100 sources");
+    if (!Array.isArray(v.items) || !v.items.length || v.items.length > 64) throw Error("Choose 1 to 64 sources");
     items = v.items.map(raw => {
       const item = raw as Record<string, unknown> | null;
       const id = text(item?.id, 200, "source ID"); if (!id.trim()) throw Error("Invalid source ID");
@@ -62,7 +62,7 @@ export function citeInput(raw: unknown) {
     if (new Set(items.map(i=>i.id)).size !== items.length) throw Error("Choose each source once per citation group");
   }
   const given = v?.ids ?? items?.map(i=>i.id);
-  if (!Array.isArray(given) || !given.length || given.length > 100) throw Error("Choose 1 to 100 sources");
+  if (!Array.isArray(given) || !given.length || given.length > 64) throw Error("Choose 1 to 64 sources");
   const ids = [...new Set(given.map(id => { const value=text(id,200,"source ID"); if (!value.trim()) throw Error("Invalid source ID"); return value; }))];
   if (items && JSON.stringify(ids) !== JSON.stringify(items.map(i=>i.id))) throw Error("Citation sources and options must agree in order");
   const style = v?.style === undefined || v.style === "" ? undefined : text(v.style, 500, "citation style");

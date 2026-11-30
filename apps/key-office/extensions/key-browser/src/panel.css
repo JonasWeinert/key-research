@@ -79,3 +79,18 @@ p { margin-top: 8px; }
 
 :root[data-theme="dark"] .tabs button[aria-selected="true"] { background: var(--kx-fill-2); box-shadow: inset 0 0 0 1px var(--kx-line-strong); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tabs button[aria-selected="true"] { background: var(--kx-fill-2); box-shadow: inset 0 0 0 1px var(--kx-line-strong); } }
+.cite-form { display: grid; gap: 16px; }
+.cite-form > input, .cite-form select, .cite-form details > input { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--kx-line-strong); border-radius: 7px; background: var(--kx-bg-raised); }
+.cite-results { display: grid; gap: 3px; max-height: 280px; overflow-y: auto; }
+.cite-result { display: grid; gap: 4px; text-align: left; padding: 10px; border-color: transparent; background: transparent; }
+.cite-result[data-active="true"] { background: var(--kx-fill); }
+.cite-result[aria-selected="true"] { background: var(--kx-accent-soft); box-shadow: inset 2px 0 var(--kx-accent); }
+.result-title { font-size: 13px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.cite-selected { display: grid; gap: 12px; }
+.cite-selected:empty { display: none; }
+.citation-item { display: grid; gap: 12px; padding: 12px; border-radius: 8px; background: var(--kx-bg-sunken); }
+.citation-item-title { display: flex; gap: 8px; justify-content: space-between; font-size: 12px; font-weight: 550; }
+.citation-item-title span { min-width: 0; overflow-wrap: anywhere; }
+.citation-item-title button { flex-shrink: 0; align-self: start; padding: 0 4px; }
+.citation-preview { padding: 12px; background: var(--kx-bg-sunken); border-radius: 8px; overflow-wrap: anywhere; min-height: 48px; font-size: 13px; }
+.cite-actions { display: flex; gap: 8px; justify-content: flex-end; }

@@ -369,6 +369,11 @@ signed-in service checks are recorded separately, never called passing tests.
   matrix. Item 10 remains unticked for Claude's capture and visual review.
 - [x] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
 - [ ] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
+  AWAITING CAPTURE: Cite search, collection labels, keyboard multi-select,
+  per-item options, Rust preview, full-catalogue style search and locale picker
+  pass five focused DOM tests (including stale search and refused insertion).
+  Cite states are added to the 64-shot specimen matrix. Saved-cursor wiring is
+  the next item; no real-editor success is claimed by these UI tests.
 - [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.
 - [ ] 14 Verify Overleaf insertion, cite-key scan/reveal and bibliography upsert against real CM6. Test: real-CM6 headless transactions, undo, missing/read-only/concurrent .bib tests.
 - [ ] 15 Read Docs export HTML and paste linked citations/bibliographies through its real iframe structure. Test: Docs export/parser fixtures and headless MIME/selection/failure tests; record signed-in limits.
@@ -381,6 +386,42 @@ signed-in service checks are recorded separately, never called passing tests.
 - [ ] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
 - [ ] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
 - [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
+
+- [ ] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,
+  the extension collects the page's icon candidates: `link rel=icon`, `shortcut icon` and
+  `apple-touch-icon` with their sizes, `mask-icon`, the web manifest's icons and the
+  `/favicon.ico` fallback. Key (Rust, with the safe fetcher) picks the best one at 64px or
+  more (SVG preferred, then PNG, then ICO), normalises it to PNG at 64 and 128 px, and
+  stores it content-addressed (sha256 of the normalised bytes) in one shared icon store, so
+  identical icons are kept once on disk however many sources or sites use them. Icons are
+  bounded in size and dimensions; SVGs are rasterised in Rust and never stored or rendered
+  as SVG. Each source records its icon hash.
+  Test: Rust tests for candidate ranking, normalisation, dedup (two sites, one icon → one
+  file), bounds and refusing hostile SVG/ICO; corpus pages yield the expected icon choice.
+- [ ] 26 Favicons, part 2: publisher and journal icons. For academic sources whose page is
+  the publisher's site, the same icon is also attached to the publisher and to the
+  container (journal, proceedings, book series) by host. Later sources from that host or
+  journal reuse it without fetching, and existing sources with a known publisher host get
+  it on the next metadata refresh. Test: Rust tests for the host→publisher/journal mapping,
+  reuse without a fetch, and DOI-landing redirects (doi.org → publisher host).
+- [ ] 27 Favicons, part 3: show them in the app. The source's icon is its icon everywhere
+  Key shows a source:
+  - library list and table rows;
+  - tabs;
+  - the source inspector;
+  - search results and pickers;
+  - links;
+  - the Save view in the panel.
+  Its type icon is the fallback. Wherever the journal or publisher is shown, its icon is
+  beside it: the library table's journal column, the inspector's details and the citation
+  cards. Icons are served from the shared store through Key's existing protocol, cached and
+  lazy. Use one shared `SourceIcon` component, so B1's component consolidation can adopt
+  it. Keep app UI edits in new files plus small additive hooks: the B1 loop is migrating
+  these views at the same time.
+  Test: component tests (fallbacks, lazy load, missing file, light/dark legibility via a
+  subtle tile behind dark-on-transparent icons). Add specimen shots of the library table
+  with journal icons and of the inspector; Claude captures and reviews them (AWAITING
+  CAPTURE).
 
 ## Progress
 

@@ -34,7 +34,7 @@
       $('#site').textContent = site;
       $('#view').setAttribute('aria-labelledby', `tab-${state.view}`);
       for (const tab of doc.querySelectorAll('[data-view]')) { const selected = tab.dataset.view === state.view; tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; }
-      const main = $('#view'); main.replaceChildren(); main.setAttribute('aria-busy', String(state.phase === 'loading'));
+      const main = $('#view'); main.firstElementChild?.dispose?.(); main.replaceChildren(); main.setAttribute('aria-busy', String(state.phase === 'loading'));
       if (state.phase === 'loading') {
         const card = node('section', '', 'card'); card.setAttribute('aria-label', 'Loading page information');
         for (const c of ['title', '', 'short', 'group', '', 'short']) { const bar = node('div', '', `skeleton ${c}`); bar.setAttribute('aria-hidden', 'true'); card.append(bar); } main.append(card);
@@ -44,6 +44,7 @@
       else if (!/^https?:\/\//.test(state.tab?.url ?? '')) main.append(message('↗', 'Choose a web page', 'Open an article or a document in your browser, then return to Key.'));
       else if (state.phase === 'check' || ['bot-check','access-denied','paywall','not-found'].includes(state.preview?.pageState)) main.append(message('↻', 'This page needs you', 'Finish the check in this tab, then retry.', [action('Retry', () => void loadPage(state.workspace?.id, state.draft), true)]));
       else if (state.view === 'document') main.append(message('≡', 'Citations in this document', 'Citations from Key will appear here in document order.', [action('Find a source', () => void changeView('cite'), true)]));
+      else if (state.view === 'cite' && K.createCiteView) main.append(K.createCiteView({doc,state,send,changed: citeDraft => { state = {...state,citeDraft}; }}));
       else if (state.view === 'cite') main.append(message('“', 'Cite from your library', 'Place the cursor in your document, then choose a source from Key.'));
       else if (state.preview && K.createSaveView) main.append(K.createSaveView({ doc, state, send, reload: loadPage, cite: () => void changeView('cite'), changed: (draft, saved) => {
         state = { ...state, draft, ...(saved ? { saved } : {}) };
@@ -107,7 +108,7 @@
     const onTab = () => { render({ view: 'save', phase: 'loading' }); void refresh(); };
     api.runtime.onMessage.addListener(onMessage); api.tabs.onActivated.addListener(onTab);
     render(); void refresh();
-    return { render, refresh, changeView, get state() { return state; }, dispose() { clearTimeout(draftTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); } };
+    return { render, refresh, changeView, get state() { return state; }, dispose() { $('#view').firstElementChild?.dispose?.(); clearTimeout(draftTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); } };
   };
   if (root.document && (root.browser ?? root.chrome)) root.keyPanel = K.mountPanel(root.document, root.browser ?? root.chrome);
   if (typeof module !== 'undefined') module.exports = K;
