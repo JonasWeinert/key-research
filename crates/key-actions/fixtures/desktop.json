@@ -9741,6 +9741,712 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.rules",
+      "title": "Read file naming rules",
+      "description": "Read the workspace's rules for naming managed files, and the default rules.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.saveRules",
+      "title": "Save file naming rules",
+      "description": "Save the workspace's rules for naming managed files (template and options), and return them with the default rules.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.preview",
+      "title": "Preview file names",
+      "description": "Show up to six example names the given (or saved) rules make for explicit sources with files, or for recent ones.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rules": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.renamePlan",
+      "title": "Plan file renames",
+      "description": "Plan renaming the files of explicit sources (or all) by the given (or saved) rules, including linked folders opted in by id.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rules": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.renameApply",
+      "title": "Rename files",
+      "description": "Rename files as planned. Journaled, so it can be undone.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "renames": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "renames"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.readablePaths",
+      "title": "Readable file paths",
+      "description": "Paths with readable names for explicit sources' managed files, for dragging them out.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileNames.readableNames",
+      "title": "Readable file names",
+      "description": "The readable names explicit sources' files would have, by source id.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileMirror.get",
+      "title": "Read the file mirror",
+      "description": "Read the readable file mirror's settings and its last run.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileMirror.configure",
+      "title": "Set up the file mirror",
+      "description": "Save the readable file mirror's settings and, when it is on, mirror now. Returns the settings and the last run.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.fileMirror.run",
+      "title": "Run the file mirror",
+      "description": "Mirror the library's files under readable names now, and return what changed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.config",
+      "title": "Read Markdown export settings",
+      "description": "Read the workspace's Markdown export settings and their defaults (template, file pattern and front matter fields).",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.configure",
+      "title": "Save Markdown export settings",
+      "description": "Save the workspace's Markdown export settings, then return them with their defaults.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.preview",
+      "title": "Preview a Markdown export",
+      "description": "The file the given (or saved) settings write for an explicit source, or a recent one.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.run",
+      "title": "Export to Markdown",
+      "description": "Write explicit sources (or a collection, or all) to the export folder: only what changed when changedOnly, replacing edited sections when force, notes too when notes. Returns a summary.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "changedOnly": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.render",
+      "title": "Export highlights as Markdown",
+      "description": "The highlights of explicit sources or a collection as Markdown text, or written to an explicit path. Fails when there are none.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.status",
+      "title": "Markdown export status",
+      "description": "What the Markdown export folder holds: counts, edited files, conflicts, removed files and the mirror.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.export.markdown.restore",
+      "title": "Restore removed exports",
+      "description": "Export again the explicit sources (or all) whose files the user deleted from the folder.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

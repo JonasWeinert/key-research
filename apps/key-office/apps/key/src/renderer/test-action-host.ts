@@ -67,3 +67,15 @@ export const FOLDER_ROUTES: Record<string, string> = {
 
 /** Every item 13 route, for tests whose views reach several areas. */
 export const ITEM13_ROUTES: Record<string, string> = { ...FILE_ROUTES, ...FOLDER_ROUTES };
+
+export const EXPORT_ROUTES: Record<string, string> = {
+  "library.fileNames.rules": "store_file_naming", "library.fileNames.saveRules": "store_file_naming", "library.fileNames.preview": "store_file_naming_preview",
+  "library.fileNames.renamePlan": "store_file_rename_plan", "library.fileNames.renameApply": "store_file_rename_apply",
+  "library.fileNames.readablePaths": "store_file_readable_paths", "library.fileNames.readableNames": "store_file_readable_names",
+  "library.fileMirror.get": "store_file_mirror_config", "library.fileMirror.configure": "store_file_mirror", "library.fileMirror.run": "store_file_mirror_run",
+  "library.export.markdown.config": "store_md_export_config", "library.export.markdown.configure": "store_md_export_config",
+  "library.export.markdown.preview": "store_md_export_preview", "library.export.markdown.run": "store_md_export_run",
+  "library.export.markdown.render": "store_md_export_render", "library.export.markdown.status": "store_md_export_status",
+  "library.export.markdown.restore": "store_md_export_restore", "library.history.undo": "store_undo", "library.collection.list": "store_collections",
+};
+Object.assign(ITEM13_ROUTES, EXPORT_ROUTES);

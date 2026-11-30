@@ -698,7 +698,7 @@ export default function ReferenceLibrary({
     if (e.altKey && files.length) {
       e.preventDefault();
       // Files Key stores itself go out under their readable names.
-      void readablePaths(invoke, workspaceId, ids, files).then((paths) => bridge().startFileDrag(paths));
+      void readablePaths(workspaceId, ids, files).then((paths) => bridge().startFileDrag(paths));
       return;
     }
     e.dataTransfer.setData(SOURCE_DRAG_TYPE, JSON.stringify(ids));

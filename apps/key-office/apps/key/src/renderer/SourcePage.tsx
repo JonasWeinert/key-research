@@ -172,7 +172,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     setReadableName(undefined);
     if (!storedPath || !MANAGED_FILE.test(storedPath)) return;
     let live = true;
-    void invoke<Record<string, string>>("store_file_readable_names", { ids: [sourceId] }, workspaceId)
+    void libraryAction("library.fileNames.readableNames", { workspaceId, ids: [sourceId] })
       .then((names) => live && setReadableName(names[sourceId] || undefined))
       .catch(() => {});
     return () => {

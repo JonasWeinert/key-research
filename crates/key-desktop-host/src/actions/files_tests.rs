@@ -189,3 +189,55 @@ fn actions_workspace_entries_and_project_folders_match_the_legacy_commands() {
         assert!(scan.is_object(), "{scan}");
     });
 }
+
+#[test]
+fn actions_naming_mirror_and_markdown_export_match_the_legacy_commands() {
+    with_workspace_action_host(false, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        let source = run("library.source.create", json!({"source":{"kind":"reference","title":"Exported work","indexStatus":"metadata","year":2021,"creators":[{"family":"Hopper","given":"Grace"}]}}))["id"].as_str().unwrap().to_string();
+        let rules = run("library.fileNames.rules", json!({}));
+        assert_eq!(rules, legacy("store_file_naming", json!({})));
+        let mut changed = rules["rules"].clone();
+        changed["template"] = json!("{year} {title}");
+        let saved = run("library.fileNames.saveRules", json!({"rules":changed}));
+        assert_eq!(saved["rules"]["template"], "{year} {title}");
+        assert_eq!(saved["default"], rules["default"]);
+        assert_eq!(run("library.fileNames.rules", json!({}))["rules"]["template"], "{year} {title}");
+        assert_eq!(run("library.fileNames.preview", json!({"ids":[source]})), legacy("store_file_naming_preview", json!({"ids":[source]})));
+        assert_eq!(run("library.fileNames.readableNames", json!({"ids":[source]})), legacy("store_file_readable_names", json!({"ids":[source]})));
+        assert_eq!(run("library.fileNames.renamePlan", json!({"ids":[source]})), legacy("store_file_rename_plan", json!({"ids":[source]})));
+        let applied = reply("library.fileNames.renameApply", json!({"renames":[]}));
+        assert_eq!(applied["ok"].clone(), json!(legacy_ok(legacy, "store_file_rename_apply", json!({"renames":[]}))));
+        let mirror = run("library.fileMirror.get", json!({}));
+        assert_eq!(mirror, legacy("store_file_mirror_config", json!({})));
+        let off = run("library.fileMirror.configure", json!({"config":{"enabled":false,"folder":null,"byCollection":true}}));
+        assert_eq!(off["config"]["byCollection"], true);
+        assert_eq!(run("library.fileMirror.get", json!({}))["config"]["byCollection"], true);
+
+        // Markdown export into a real folder, then its status, preview and a one-shot render.
+        let folder = outside();
+        let config = run("library.export.markdown.config", json!({}));
+        assert_eq!(config, legacy("store_md_export_config", json!({})));
+        let mut next = config["config"].clone();
+        next["folder"] = json!(folder.path());
+        let configured = run("library.export.markdown.configure", json!({"config":next}));
+        assert_eq!(configured["config"]["folder"], json!(folder.path()));
+        assert_eq!(run("library.export.markdown.preview", json!({"sourceId":source})), legacy("store_md_export_preview", json!({"sourceId":source})));
+        let summary = run("library.export.markdown.run", json!({"ids":[source],"force":true}));
+        assert!(summary.is_object(), "{summary}");
+        assert!(std::fs::read_dir(folder.path()).unwrap().count() > 0, "{summary}");
+        assert_eq!(run("library.export.markdown.status", json!({})), legacy("store_md_export_status", json!({})));
+        let render = reply("library.export.markdown.render", json!({"ids":[source]}));
+        assert_eq!(render["ok"], json!(legacy_ok(legacy, "store_md_export_render", json!({"ids":[source]}))));
+        if render["ok"] == true {
+            assert_eq!(render["result"], legacy("store_md_export_render", json!({"ids":[source]})));
+        }
+        let empty = reply("library.export.markdown.render", json!({"ids":["missing"]}));
+        assert_eq!(empty["error"]["message"], "No highlights to export");
+        assert_eq!(run("library.export.markdown.restore", json!({})), legacy("store_md_export_restore", json!({})));
+    });
+}
+
+fn legacy_ok(legacy: &dyn Fn(&str, Value) -> Value, command: &str, args: Value) -> bool {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy(command, args))).is_ok()
+}

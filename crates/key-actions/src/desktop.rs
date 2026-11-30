@@ -123,6 +123,7 @@ fn definitions() -> Vec<Definition> {
     // Item 13: files, terminal, media, import and citations.
     definitions.extend(crate::files::definitions());
     definitions.extend(crate::folders::definitions());
+    definitions.extend(crate::export::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

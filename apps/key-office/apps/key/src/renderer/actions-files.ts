@@ -52,5 +52,23 @@ declare module "./actions-library" {
     "library.projectFolders.list": [Record<string, never>, unknown[]];
     "library.projectFolders.scan": [{ id: string; maxEntries?: number | null }, Record<string, unknown>];
     "library.workspace.registerFile": [{ path: string; editor: string; title: string }, Record<string, unknown>];
+    // 13c: file names, the readable mirror and Markdown export (results are cast by their views).
+    "library.fileNames.rules": [Record<string, never>, unknown];
+    "library.fileNames.saveRules": [{ rules: object }, unknown];
+    "library.fileNames.preview": [{ rules?: object | null; ids?: string[] | null }, unknown];
+    "library.fileNames.renamePlan": [{ ids?: string[] | null; rules?: object | null; folders?: string[] | null }, unknown];
+    "library.fileNames.renameApply": [{ renames: object[] }, unknown];
+    "library.fileNames.readablePaths": [{ ids: string[] }, string[]];
+    "library.fileNames.readableNames": [{ ids: string[] }, Record<string, string>];
+    "library.fileMirror.get": [Record<string, never>, unknown];
+    "library.fileMirror.configure": [{ config: object }, unknown];
+    "library.fileMirror.run": [Record<string, never>, unknown];
+    "library.export.markdown.config": [Record<string, never>, unknown];
+    "library.export.markdown.configure": [{ config: object }, unknown];
+    "library.export.markdown.preview": [{ config?: object | null; sourceId?: string | null }, unknown];
+    "library.export.markdown.run": [{ ids?: string[] | null; collectionId?: string | null; changedOnly?: boolean | null; force?: boolean | null; notes?: boolean | null }, unknown];
+    "library.export.markdown.render": [{ ids?: string[] | null; collectionId?: string | null; path?: string | null }, unknown];
+    "library.export.markdown.status": [Record<string, never>, unknown];
+    "library.export.markdown.restore": [{ ids?: string[] | null }, unknown];
   }
 }
