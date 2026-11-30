@@ -150,7 +150,7 @@ class StyleCache {
 const styleLists = new Map<string, StyleCache>();
 function styleCache(invoke: Invoke, workspaceId: string) {
   let entry = styleLists.get(workspaceId);
-  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => listStyles(invoke, workspaceId))));
+  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => listStyles(workspaceId))));
   return entry;
 }
 if (typeof window !== "undefined") window.addEventListener(CITATION_STYLE_EVENT, () => styleLists.forEach((entry) => entry.forget()));
@@ -173,7 +173,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     suggest: async (query) =>
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),
     format: async (citations, options): Promise<CitationFormatResult> => {
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: citations.map((c) => ({ items: c.items, ...(c.noteIndex > 0 ? { noteNumber: c.noteIndex } : {}) })),
         bibliography: options.bibliography,
         style: options.style || undefined,
@@ -187,7 +187,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         missing: out.missing,
       };
     },
-    href: async (items, cslItems) => (await citationHrefs(invoke, workspaceId, [items], cslItems))[0],
+    href: async (items, cslItems) => (await citationHrefs(workspaceId, [items], cslItems))[0],
     parse: citedItems,
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {

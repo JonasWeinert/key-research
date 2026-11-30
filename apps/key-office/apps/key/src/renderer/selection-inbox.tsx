@@ -84,7 +84,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const addButton = useRef<HTMLDivElement>(null);
   useSelectionActions();
   useEffect(() => {
-    void workspaceSettings(invoke, workspaceId)
+    void workspaceSettings(workspaceId)
       .then((r) => setFindAfter(!!r.effective?.findPdfOnAdd))
       .catch(() => {});
   }, [invoke, workspaceId]);
@@ -206,7 +206,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
     }
   };
 
-  const copyReferences = () => void attempt("Copying references…", () => copyWorkReferences(invoke, workspaceId, ids));
+  const copyReferences = () => void attempt("Copying references…", () => copyWorkReferences(workspaceId, ids));
   const copyBibtex = () => void attempt("Copying BibTeX…", () => copyWorkBibtex(workspaceId, ids));
   if (actions) actions.current = { add: () => void addAll() };
   const withPage = loaded.filter((i) => i.work.landingUrl || i.work.doi);
@@ -379,9 +379,9 @@ function FoundBy({ items, total }: { items: { label: string; value: number }[]; 
 }
 
 /** Copies the works' references in the citation style (as rich text); answers what it did. */
-export async function copyWorkReferences(invoke: Invoke, workspaceId: string, ids: string[]) {
+export async function copyWorkReferences(workspaceId: string, ids: string[]) {
   const works = await libraryAction("library.inbox.works", { workspaceId, ids });
-  const out = await renderCitations(invoke, workspaceId, { sources: works, ids, bibliography: true });
+  const out = await renderCitations(workspaceId, { sources: works, ids, bibliography: true });
   const entries = out.bibliography?.entries ?? [];
   if (!entries.length) throw new Error("There is nothing to cite in these works");
   await writeRichClipboard({ text: entries.map((e) => e.text).join("\n\n"), html: entries.map((e) => `<div class="csl-entry">${e.html}</div>`).join("") });

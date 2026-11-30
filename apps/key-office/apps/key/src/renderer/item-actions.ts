@@ -294,7 +294,7 @@ export async function writeClipboard(plain: string, html?: string) {
 /** A link that pastes as a link in notes (and as its key:// address elsewhere). */
 export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
   if (!items.length) return;
-  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.invoke, shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
+  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
   const plain = hrefs.join("\n");
   const html = items.map(({ title },i) => `<a href="${escapeHtml(hrefs[i])}">${escapeHtml(title)}</a>`).join(", ");
   await writeClipboard(plain, html);
@@ -303,7 +303,7 @@ export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
 
 /** "(Palma et al., 2022, p. 4)" in the chosen style; `page` is 0-based. */
 export async function inTextCitation(invoke: Invoke, workspaceId: string, source: Source, page?: number) {
-  return (await engineInText(invoke, workspaceId, source.id, { page })).text;
+  return (await engineInText(workspaceId, source.id, { page })).text;
 }
 
 const quoted = (text?: string) => `“${(text ?? "").replace(/\s+/g, " ").trim()}”`;
@@ -318,8 +318,8 @@ export async function copyCitation(invoke: Invoke, workspaceId: string, items: I
     const sources = [...new Set(cited.filter((i) => !i.highlight).map((i) => i.source!.id))];
     const quotes = cited.filter((i) => i.highlight);
     const [bib, rendered] = await Promise.all([
-      sources.length ? bibliography(invoke, workspaceId, sources) : Promise.resolve(undefined),
-      quotes.length ? renderCitations(invoke, workspaceId, { citations: quotes.map((q) => ({ items: [{ id: q.source!.id, locator: pageLocator(q.highlight!.page) }] })), bibliography: false }) : Promise.resolve(undefined),
+      sources.length ? bibliography(workspaceId, sources) : Promise.resolve(undefined),
+      quotes.length ? renderCitations(workspaceId, { citations: quotes.map((q) => ({ items: [{ id: q.source!.id, locator: pageLocator(q.highlight!.page) }] })), bibliography: false }) : Promise.resolve(undefined),
     ]);
     const text: string[] = [];
     const html: string[] = [];
@@ -349,7 +349,7 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
   const cited = infos.filter((info) => info.source);
   if (!cited.length) return toast("Only sources and highlights have citations");
   try {
-    const out = await renderCitations(invoke, workspaceId, {
+    const out = await renderCitations(workspaceId, {
       citations: [{ items: cited.map((info) => ({ id: info.source!.id, locator: pageLocator(info.highlight?.page) })) }],
       bibliography: false,
     });
@@ -366,7 +366,7 @@ export async function copyCollectionBibliography(invoke: Invoke, workspaceId: st
   try {
     const page = await libraryAction("library.source.list", { workspaceId, collectionId, limit: 5000, offset: 0, sort: "title" });
     if (!page.items.length) return toast(`“${name}” has no sources`);
-    const bib = await bibliography(invoke, workspaceId, page.items.map((s) => s.id));
+    const bib = await bibliography(workspaceId, page.items.map((s) => s.id));
     if (!bib) return toast("This style has no reference list");
     await writeRichClipboard({ text: bib.entries.map((e) => e.text).join("\n\n"), html: bib.html, rtf: bib.rtf });
     toast(bib.entries.length === 1 ? "Bibliography copied (1 reference)" : `Bibliography copied (${bib.entries.length} references)`);

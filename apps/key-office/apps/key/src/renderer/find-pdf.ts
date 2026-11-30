@@ -211,7 +211,7 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
 
 /** After an add: Find PDF when the workspace's settings say to (off by default). Silent. */
 export async function findPdfAfterAdd(invoke: Invoke, workspaceId: string, sourceId: string) {
-  const settings = await workspaceSettings(invoke, workspaceId)
+  const settings = await workspaceSettings(workspaceId)
     .then((r) => r.effective)
     .catch(() => undefined);
   if (!settings?.findPdfOnAdd) return;

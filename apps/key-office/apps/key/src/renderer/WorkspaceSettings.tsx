@@ -41,7 +41,7 @@ function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
   useEffect(() => {
     let live = true;
     setState(undefined);
-    void workspaceSettings(invoke, workspaceId)
+    void workspaceSettings(workspaceId)
       .then((s) => live && setState(s))
       .catch((e) => live && setError(String(e).replace(/^Error: /, "")));
     return () => {
@@ -59,7 +59,7 @@ function useWorkspaceSettings(invoke: Invoke, workspaceId: string) {
       return { ...s, own: { ...s.own, ...change }, effective: effective as WorkspaceSettingsState["effective"] };
     });
     try {
-      setState(await workspaceSettings(invoke, workspaceId, change));
+      setState(await workspaceSettings(workspaceId, change));
       // Open notes render their citations again in the workspace's style.
       if ("citationStyle" in change || "citationLocale" in change) window.dispatchEvent(new Event("key:citation-style-changed"));
     } catch (e) {

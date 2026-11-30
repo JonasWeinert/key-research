@@ -486,7 +486,7 @@ export function WebPageReader({
   const cite = async (text = contextText, color: Color | undefined = active?.color) => {
     if (!source || !text.trim()) return;
     const authors = (source.creators ?? []).map((c) => c.family || c.literal || c.given || "").filter(Boolean);
-    const attribution = sourceId ? await quoteAttribution(invoke, workspaceId, sourceId).then((a) => a.text).catch(() => undefined) : undefined;
+    const attribution = sourceId ? await quoteAttribution(workspaceId, sourceId).then((a) => a.text).catch(() => undefined) : undefined;
     await writeQuoteClipboard({
       v: 1,
       attribution,

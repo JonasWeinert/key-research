@@ -92,7 +92,7 @@ export async function addFromSource(invoke: Invoke, origin: AddOrigin, work: Add
 export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work: AddWork, anchor?: Element | null, remote = false): Promise<{ collections: string[]; names: string[] } | null> {
   const { workspaceId } = origin;
   const [settings, collections, from] = await Promise.all([
-    workspaceSettings(invoke, workspaceId)
+    workspaceSettings(workspaceId)
       .then((r) => r.effective)
       .catch(() => undefined),
     invoke<Collection[]>("store_collections", {}, workspaceId).catch(() => [] as Collection[]),
@@ -108,7 +108,7 @@ export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work:
     );
     if (!choice) return null;
     chosen = choice.collections;
-    if (choice.dontAsk) void workspaceSettings(invoke, workspaceId, { addFromSource: "origin" }).catch(() => {});
+    if (choice.dontAsk) void workspaceSettings(workspaceId, { addFromSource: "origin" }).catch(() => {});
   }
   const names = chosen.map((id) => collections.find((c) => c.id === id)?.name).filter((name): name is string => !!name);
   return { collections: chosen, names };

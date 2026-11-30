@@ -97,7 +97,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     // A note's citations in one call (numbering and disambiguation across the note).
     formatCitations: async (cites: { id: string; page?: number }[]) => {
       const { renderCitations } = await import("./cite");
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: cites.map((c) => ({ items: [{ id: c.id, locator: c.page === undefined || c.page < 0 ? undefined : String(c.page + 1) }] })),
         bibliography: false,
       });
@@ -106,7 +106,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     // The note's citations and its reference list together, in the note's style when it has one.
     renderCitations: async (request: NoteCiteRequest): Promise<NoteCiteResult> => {
       const { renderCitations } = await import("./cite");
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: request.citations,
         ids: request.ids,
         bibliography: request.bibliography,
@@ -119,7 +119,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       (await libraryAction("library.cite.check", { workspaceId, ...request })).issues,
     listCitationStyles: async () => {
       const { listStyles } = await import("./cite");
-      return listStyles(invoke, workspaceId);
+      return listStyles(workspaceId);
     },
     restoreSource: async (id: string) => {
       await libraryAction("library.source.trash", { ids: [id], trashed: false, workspaceId });
@@ -127,7 +127,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     },
     formatBibliography: async (ids: string[]) => {
       const { bibliography } = await import("./cite");
-      const bib = await bibliography(invoke, workspaceId, ids);
+      const bib = await bibliography(workspaceId, ids);
       return bib && { entries: bib.entries, hangingIndent: bib.hangingIndent };
     },
     onOpenItem: (item: ItemLink) => void import("./item-links").then(({ openItem }) => openItem(invoke, workspaceId, item)),

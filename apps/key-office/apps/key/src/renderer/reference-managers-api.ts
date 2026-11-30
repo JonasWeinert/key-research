@@ -1,7 +1,6 @@
 // The host's commands for reference managers other than Zotero, in one place so their
 // shapes are easy to adjust: following an EndNote library (one way, read from its file) and
 // linking a .bib file (JabRef, BibDesk; both ways). Every call goes through `invoke`.
-import type { Invoke } from "./library-api";
 import { libraryAction } from "./actions-library";
 
 // ── EndNote ───────────────────────────────────────────────────────────────────
@@ -68,7 +67,7 @@ export interface SyncProgress {
 }
 
 // The factories keep their callers' `invoke` argument; calls go through the typed catalogue.
-export const endnote = (_invoke: Invoke, workspaceId: string) => ({
+export const endnote = (workspaceId: string) => ({
   libraries: () => (libraryAction("library.endnote.libraries", { workspaceId }) as Promise<{ libraries: EndNoteLibrary[] }>),
   preview: (path: string) => (libraryAction("library.endnote.preview", { workspaceId, path }) as Promise<EndNotePreview>),
   import: (path: string, options: EndNoteOptions) => (libraryAction("library.endnote.import", { workspaceId, path, options }) as Promise<EndNoteReport>),
@@ -114,7 +113,7 @@ export interface BibLink {
   report?: BibLinkReport | null;
 }
 
-export const bibLinks = (_invoke: Invoke, workspaceId: string) => ({
+export const bibLinks = (workspaceId: string) => ({
   list: () => (libraryAction("library.bibFile.list", { workspaceId }) as Promise<{ links: BibLink[] }>),
   link: (path: string, collectionId: string | null, options: BibLinkOptions) => (libraryAction("library.bibFile.link", { workspaceId, path, collectionId, options }) as Promise<BibLink>),
   update: (id: string, patch: { collectionId?: string | null; options?: BibLinkOptions; paused?: boolean }) => (libraryAction("library.bibFile.update", { workspaceId, id, ...patch }) as Promise<BibLink>),

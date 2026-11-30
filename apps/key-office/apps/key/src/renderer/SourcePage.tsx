@@ -418,10 +418,10 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const copyCitation = async (kind: "reference" | "in-text" | "bibtex") => {
     try {
       if (kind === "in-text") {
-        const c = await inTextCitation(invoke, workspaceId, sourceId);
+        const c = await inTextCitation(workspaceId, sourceId);
         await writeRichClipboard({ text: c.text, html: c.html, rtf: rtfDocument([c.rtf]) });
       } else {
-        const bib = await bibliography(invoke, workspaceId, [sourceId], kind === "bibtex" ? { style: "bibtex" } : {});
+        const bib = await bibliography(workspaceId, [sourceId], kind === "bibtex" ? { style: "bibtex" } : {});
         const entry = bib?.entries[0];
         if (!entry) throw Error("This style has no reference list");
         if (kind === "bibtex") await writeRichClipboard({ text: entry.text });

@@ -169,7 +169,7 @@ function ZoteroPanel({ invoke, workspaceId, onZotero }: PanelProps) {
 // ── EndNote ───────────────────────────────────────────────────────────────────
 
 function EndNotePanel({ invoke, workspaceId, path: dropped, onImportFile, onBusy }: PanelProps) {
-  const api = endnote(invoke, workspaceId);
+  const api = endnote(workspaceId);
   const [libraries, setLibraries] = useState<EndNoteLibrary[]>();
   const [status, setStatus] = useState<EndNoteStatus>();
   /** The host has no EndNote commands (yet): only the file route is offered. */
@@ -393,7 +393,7 @@ function EndNotePanel({ invoke, workspaceId, path: dropped, onImportFile, onBusy
 // ── JabRef / BibDesk: a linked .bib file ──────────────────────────────────────
 
 function BibPanel({ invoke, workspaceId, collectionId, path: dropped, onImportFile, onBusy }: PanelProps) {
-  const api = bibLinks(invoke, workspaceId);
+  const api = bibLinks(workspaceId);
   const [links, setLinks] = useState<BibLink[]>();
   const [missing, setMissing] = useState(false);
   const [path, setPath] = useState(dropped ?? "");

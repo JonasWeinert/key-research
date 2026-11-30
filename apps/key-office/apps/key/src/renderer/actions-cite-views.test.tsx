@@ -70,6 +70,6 @@ it("renders, checks and lists styles for notes and attributes quotations in the 
   expect(await sources.checkCitations!({ citations: [{ items: [{ id: "s1" }] }] } as never)).toEqual([{ kind: "missing", sourceId: "s1", severity: "warning", message: "No year" }]);
   expect(fixture.of("store_cite_check")).toEqual([{ command: "store_cite_check", args: { citations: [{ items: [{ id: "s1" }] }] }, workspace: ws }]);
   expect((await sources.listCitationStyles!()).style).toBe("apa");
-  expect((await quoteAttribution(fixture.invoke, ws, "s1", 3)).text).toBe("Doe, 2020, p. 4");
+  expect((await quoteAttribution(ws, "s1", 3)).text).toBe("Doe, 2020, p. 4");
   expect(fixture.of("store_cite_attribution")).toEqual([{ command: "store_cite_attribution", args: { id: "s1", page: "4" }, workspace: ws }]);
 });

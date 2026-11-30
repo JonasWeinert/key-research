@@ -133,7 +133,7 @@ export default function ReferenceLibrary({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // A drag out of the list carries the formatted references, rendered ahead (see cite.ts).
   useEffect(() => {
-    if (selected.size) prepareReferences(invoke, workspaceId, [...selected]);
+    if (selected.size) prepareReferences(workspaceId, [...selected]);
   }, [invoke, workspaceId, selected]);
   const [focusId, setFocusId] = useState<string>();
   const [anchor, setAnchor] = useState<string>();
@@ -947,7 +947,7 @@ export default function ReferenceLibrary({
             isSelected={(source) => selected.has(source.id) || (!selected.size && focusId === source.id)}
             isFocused={(source) => focusId === source.id}
             onPointer={(source, e) => {
-              prepareReferences(invoke, workspaceId, [source.id]);
+              prepareReferences(workspaceId, [source.id]);
               select(source.id, e);
             }}
             onOpen={open}
@@ -976,7 +976,7 @@ export default function ReferenceLibrary({
                 focused={row.focused}
                 zotero={zotero}
                 onPointer={(e) => {
-                  prepareReferences(invoke, workspaceId, [source.id]);
+                  prepareReferences(workspaceId, [source.id]);
                   select(source.id, e);
                 }}
                 onOpen={() => open(source)}

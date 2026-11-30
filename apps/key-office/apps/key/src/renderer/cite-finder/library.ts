@@ -143,7 +143,7 @@ export async function recentlyAdded(invoke: Invoke, workspaceId: string, limit =
 /** One citation of these works as the document shows it (its style, or Settings'). */
 export async function previewCitation(invoke: Invoke, workspaceId: string, items: CiteItem[], options: { style?: string; locale?: string; note?: boolean; documentItems?: unknown[] } = {}) {
   if (!items.length) return "";
-  const out = await renderCitations(invoke, workspaceId, {
+  const out = await renderCitations(workspaceId, {
     citations: [{ items, ...(options.note ? { noteNumber: 1 } : {}) }],
     bibliography: false,
     ...(options.style ? { style: options.style } : {}),
