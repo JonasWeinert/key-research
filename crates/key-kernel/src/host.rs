@@ -231,6 +231,9 @@ impl Host {
                 }
                 activity
             }
+            "themes.list" => k.themes_list(),
+            "themes.active" => k.themes_active(),
+            "themes.choose" => k.themes_choose(args::<crate::themes::Choose>(a)?)?,
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
                 let c: Choose = args(a)?;

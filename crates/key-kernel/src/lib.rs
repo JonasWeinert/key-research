@@ -13,6 +13,7 @@ pub mod register;
 pub mod registry;
 pub mod seams;
 pub mod secrets;
+pub mod themes;
 
 pub use audit::{Audit, AuditEntry};
 pub use caller::{Caller, Grant, pattern_matches};
@@ -47,6 +48,9 @@ struct Choices {
     disabled: BTreeSet<String>,
     #[serde(default)]
     enabled: BTreeSet<String>,
+    /// The theme and density the person chose in Settings › Appearance (themes.rs).
+    #[serde(default)]
+    appearance: themes::AppearanceChoice,
 }
 
 struct Pending {
@@ -160,6 +164,10 @@ impl Kernel {
     fn changed(&mut self, id: &str) {
         let state = self.registry.state(id);
         self.events.push(KernelEvent { name: "plugin.stateChanged".into(), payload: json!({"id": id, "state": state}) });
+        // The active theme's plugin turned off or on: every window applies the theme again.
+        if self.choices.appearance.theme.as_deref().is_some_and(|t| t.starts_with(&format!("{id}/"))) {
+            self.events.push(KernelEvent { name: "theme.changed".into(), payload: json!(self.choices.appearance) });
+        }
     }
 
     /// Enables one plugin whose requirements are on: its manifest's registrations become effects.

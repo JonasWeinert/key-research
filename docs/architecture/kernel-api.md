@@ -43,11 +43,12 @@ Main stamps the caller; nothing a renderer, client or plugin sends names one.
 | `plugins.effects` | `{id}` → `{effects}` |
 | `seams.list` / `seams.choose` | → `{seams: [{seam, sealed, cardinality, providers, consumers}]}` / `{seam, plugin}` |
 | `scheduler.activity.list` (alias `kernel.activity.list`) | → the app-wide ledger's activity (`crates/key-scheduler`) plus `jobsDue`; also ticks idle unload |
+| `themes.list`, `themes.active`, `themes.choose` | the themes of plugins that are on (compiled by `key_plugin_api::theme`), the person's choice and density, refused theme manifests; `active` → `{id, css, slots, fonts: [{family, file, weight, italic}], systemFonts, density, problem}` with font files resolved inside `<plugins>/<id>/`; `choose {theme?: id\|null, density?: compact\|regular\|comfortable}` refuses an unknown theme or unresolvable fonts (K10) |
 | `audit.read` | `{after?, limit?}` → `{entries, last}` |
 | `secrets.status`, `secrets.list`, `secrets.set`, `secrets.delete`, `secrets.clear`, `secrets.unlock`, `secrets.import`, `secrets.values` | `kernel.secrets`; only main sends these; `values` is for host preludes |
 | `os.file.open`, `os.file.reveal`, `os.file.openWith`, `os.file.apps` | `{path, app?, caller?}`: performed through `NSWorkspace` after the decision |
 
-Events (id-0 frames): `plugin.stateChanged {id, state}`.
+Events (id-0 frames): `plugin.stateChanged {id, state}`; `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on).
 
 ## Decisions
 
