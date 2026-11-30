@@ -9421,6 +9421,53 @@
                     "type"
                   ],
                   "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "columnId": {
+                      "type": "string"
+                    },
+                    "refs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "anchor": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rowId": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "setCellLinks",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rowId",
+                    "columnId",
+                    "refs",
+                    "type"
+                  ],
+                  "type": "object"
                 }
               ]
             },
@@ -9471,6 +9518,377 @@
           "entry"
         ],
         "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.item.view",
+      "title": "Read an item's view",
+      "description": "Read an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "anchor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "item"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "backlinks": {
+            "type": "array"
+          },
+          "facts": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "item": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "outgoing": {
+            "type": "array"
+          },
+          "resolvedRefs": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "item",
+          "facts",
+          "resolvedRefs",
+          "outgoing",
+          "backlinks"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.database.addChoices",
+      "title": "Offer ways to add an item",
+      "description": "For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "databaseId": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "anchor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "databaseId",
+          "item"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "all": {
+            "type": "object"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "kindLabel": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean"
+          },
+          "subsets": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "kindLabel",
+          "all",
+          "subsets",
+          "present"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.database.addMatching",
+      "title": "Add matching items",
+      "description": "Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "databaseId": {
+            "type": "string"
+          },
+          "filters": {
+            "items": {
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "keepAdding": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "note",
+              "canvas",
+              "person",
+              "venue",
+              "topic",
+              "tag",
+              "collection",
+              "file"
+            ],
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "databaseId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "matched": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "rule": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "matched",
+          "added",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.database.autoAddRules",
+      "title": "List auto-add rules",
+      "description": "List an explicit database's auto-add rules: id, kind, filters, label and creation time.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "databaseId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "databaseId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.database.removeAutoAdd",
+      "title": "Remove an auto-add rule",
+      "description": "Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "databaseId": {
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "databaseId",
+          "ruleId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
       },
       "contexts": [
         "workspace"

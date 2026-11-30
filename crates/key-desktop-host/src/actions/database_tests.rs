@@ -233,3 +233,47 @@ fn actions_databases_keep_reads_paging_apply_journal_and_failures_on_the_real_st
         assert_eq!(legacy("store_database_open", json!({"databaseId":twin_id}))["revision"], twin_revision);
     });
 }
+
+#[test]
+fn actions_database_ux_links_item_views_bulk_adds_and_auto_add_on_the_real_host() {
+    with_workspace_action_host(true, |_, legacy, reply| {
+        let run = |action: &str, params: Value| {
+            let result = reply(action, params);
+            assert_eq!(result["ok"], true, "{action}: {result}");
+            result["result"].clone()
+        };
+        let add = |title: &str, journal: &str, tag: &str| run("library.source.create", json!({"source":{"kind":"reference","title":title,"containerTitle":journal,"tags":[tag],"indexStatus":"metadata"}}))["id"].as_str().unwrap().to_string();
+        let first = add("Alpha", "The Lancet", "malaria");
+        add("Beta", "The Lancet", "dengue");
+        add("Gamma", "Nature", "malaria");
+        let id = run("library.database.create", json!({"title":"Reading"}))["id"].as_str().unwrap().to_string();
+        let choices = run("library.database.addChoices", json!({"databaseId":id,"item":{"kind":"source","id":first}}));
+        assert_eq!((choices["all"]["count"].clone(), choices["present"].clone()), (json!(3), json!(false)));
+        let tag = choices["subsets"].as_array().unwrap().iter().find(|c| c["id"] == "tag").unwrap().clone();
+        assert_eq!(tag["count"], 2);
+        let added = run("library.database.addMatching", json!({"databaseId":id,"kind":"source","filters":tag["filters"],"keepAdding":"Malaria"}));
+        assert_eq!(added["added"].as_array().unwrap().len(), 2);
+        let rules = run("library.database.autoAddRules", json!({"databaseId":id}));
+        assert_eq!(rules[0]["label"], "Malaria");
+        let rows = legacy("store_database_window", json!({"databaseId":id,"view":{},"offset":0,"limit":10}));
+        assert_eq!(rows["total"], 2);
+        assert!(run("library.database.removeAutoAdd", json!({"databaseId":id,"ruleId":rules[0]["id"]})).as_bool().unwrap());
+        assert_eq!(run("library.database.autoAddRules", json!({"databaseId":id})), json!([]));
+        // Links on a text column, and the item view of the row.
+        let open = run("library.database.open", json!({"databaseId":id}));
+        let applied = run("library.database.apply", json!({"databaseId":id,"baseRevision":open["revision"],"ops":[
+            {"type":"addColumn","column":{"id":"notes","name":"Notes","type":"text","config":{}}},
+            {"type":"addRow","rowId":"free","rank":"Z","cells":{"title":"Free row","notes":"Compare"}},
+            {"type":"setCellLinks","rowId":"free","columnId":"notes","refs":[{"kind":"source","id":first},{"kind":"tag","id":"malaria"}]}
+        ]}));
+        assert_eq!(applied["rows"][0]["cells"]["$links"]["notes"].as_array().unwrap().len(), 2);
+        let view = run("library.item.view", json!({"item":{"kind":"record","id":id,"anchor":"row:free"}}));
+        assert_eq!(view["item"]["anchorLabel"], "Free row");
+        let notes = view["facts"].as_array().unwrap().iter().find(|f| f["label"] == "Notes").unwrap();
+        assert_eq!(notes["text"], "Compare");
+        assert_eq!(notes["refs"].as_array().unwrap().len(), 2);
+        assert!(view["resolvedRefs"].as_array().unwrap().iter().any(|r| r["kind"] == "tag" && r["title"] == "malaria"));
+        let source_view = run("library.item.view", json!({"item":{"kind":"source","id":first}}));
+        assert!(source_view["backlinks"].as_array().unwrap().iter().any(|l| l["from"]["anchor"] == "row:free"), "{source_view}");
+    });
+}

@@ -13,6 +13,7 @@ const INTERACTIVE: &[&str] = &[
     "file_text_save", "file_terminal_input", "file_terminal_resize", "file_terminal_close",
     "store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
     "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",
+    "store_item_view", "store_database_add_choices", "store_database_add_matching", "store_database_auto_add_rules", "store_database_remove_auto_add",
     "store_create", "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many",
     "store_tag_restore", "store_retag", "store_collection_create", "store_collection_update", "store_collection_reorder", "store_collection_delete",
     "store_membership", "store_note_save", "store_note_meta", "store_note_delete", "store_canvas_save", "store_canvas_delete", "store_ui_get",

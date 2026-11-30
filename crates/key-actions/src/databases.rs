@@ -113,6 +113,11 @@ pub enum Op {
     DeleteView {
         view_id: String,
     },
+    SetCellLinks {
+        row_id: String,
+        column_id: String,
+        refs: Vec<Ref>,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,6 +144,26 @@ input!(FormulaCheck, formula_check, "store_database_formula_check", { database_i
 input!(FormulaPreview, formula_preview, "store_database_formula_preview", { database_id: String, formula: String, row_ids: Option<Vec<String>>, limit: Option<usize>, });
 input!(RollupFields, rollup_fields, "store_database_rollup_fields", { database_id: String, relation: String, });
 input!(Apply, apply, "store_database_apply", { database_id: String, base_revision: i64, ops: Vec<Op>, });
+input!(ItemView, item_view, "store_item_view", { item: Ref, });
+input!(AddChoices, add_choices, "store_database_add_choices", { database_id: String, item: Ref, });
+input!(AddMatching, add_matching, "store_database_add_matching", { database_id: String, kind: AddKind, filters: Option<Vec<Map<String, Value>>>, keep_adding: Option<String>, });
+input!(AutoAddRules, auto_add_rules, "store_database_auto_add_rules", { database_id: String, });
+input!(RemoveAutoAdd, remove_auto_add, "store_database_remove_auto_add", { database_id: String, rule_id: String, });
+/// Item kinds a database can add in bulk (key-store `ADDABLE_KINDS`).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AddKind {
+    Source,
+    Note,
+    Canvas,
+    Person,
+    Venue,
+    Topic,
+    Tag,
+    Collection,
+    File,
+}
+pub const ADD_KINDS: &[&str] = &["source", "note", "canvas", "person", "venue", "topic", "tag", "collection", "file"];
 input!(SetResidency, residency, "store_database_residency", { database_id: String, state: Residency, });
 
 fn string() -> Value {
@@ -228,6 +253,11 @@ pub(crate) fn op_schema() -> Value {
         ("addView", json!({"view":{"type":"object"}}), vec!["view"]),
         ("updateView", json!({"view":{"type":"object"}}), vec!["view"]),
         ("deleteView", json!({"viewId":string()}), vec!["viewId"]),
+        (
+            "setCellLinks",
+            json!({"rowId":row(),"columnId":string(),"refs":{"type":"array","items":reference()}}),
+            vec!["rowId", "columnId", "refs"],
+        ),
     ];
     let variants: Vec<Value> = variants
         .into_iter()
@@ -436,6 +466,61 @@ pub(crate) fn definitions() -> Vec<Definition> {
             json!({"type":"object","properties":{"revision":{"type":"integer"},"rows":{"type":"array"},"deletedRowIds":strings(),"entry":{"type":["object","null"]}},"required":["revision","rows","deletedRowIds","entry"]}),
             "store_database_apply",
             apply
+        ),
+        action!(
+            "library.item.view",
+            "Read an item's view",
+            false,
+            "Read an explicit item (any kind, or a database row as record with a row: anchor) for the item view: its resolved title, key facts with the items they name resolved, and its own links and backlinks.",
+            json!({"item":reference()}),
+            &["item"],
+            json!({"type":"object","properties":{"item":{"type":["object","null"]},"facts":{"type":"array","items":{"type":"object"}},"resolvedRefs":{"type":"array"},"outgoing":{"type":"array"},"backlinks":{"type":"array"}},"required":["item","facts","resolvedRefs","outgoing","backlinks"]}),
+            "store_item_view",
+            item_view
+        ),
+        action!(
+            "library.database.addChoices",
+            "Offer ways to add an item",
+            false,
+            "For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.",
+            json!({"databaseId":string(),"item":reference()}),
+            &["databaseId", "item"],
+            json!({"type":"object","properties":{"kind":string(),"kindLabel":string(),"all":{"type":"object"},"subsets":{"type":"array","items":{"type":"object"}},"present":{"type":"boolean"}},"required":["kind","kindLabel","all","subsets","present"]}),
+            "store_database_add_choices",
+            add_choices
+        ),
+        action!(
+            "library.database.addMatching",
+            "Add matching items",
+            true,
+            "Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.",
+            json!({"databaseId":string(),"kind":{"type":"string","enum":ADD_KINDS},"filters":{"type":["array","null"],"items":{"type":"object","properties":{"field":string(),"op":{"type":["string","null"]},"value":string()},"required":["field","value"]}},"keepAdding":nullable_string()}),
+            &["databaseId", "kind"],
+            json!({"type":"object","properties":{"matched":{"type":"integer","minimum":0},"added":strings(),"revision":{"type":"integer"},"entry":{"type":["object","null"]},"rule":{"type":["object","null"]}},"required":["matched","added","revision"]}),
+            "store_database_add_matching",
+            add_matching
+        ),
+        action!(
+            "library.database.autoAddRules",
+            "List auto-add rules",
+            false,
+            "List an explicit database's auto-add rules: id, kind, filters, label and creation time.",
+            id(),
+            &["databaseId"],
+            json!({"type":"array","items":{"type":"object"}}),
+            "store_database_auto_add_rules",
+            auto_add_rules
+        ),
+        action!(
+            "library.database.removeAutoAdd",
+            "Remove an auto-add rule",
+            true,
+            "Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.",
+            json!({"databaseId":string(),"ruleId":string()}),
+            &["databaseId", "ruleId"],
+            json!({"type":"boolean"}),
+            "store_database_remove_auto_add",
+            remove_auto_add
         ),
         action!(
             "library.database.residency",

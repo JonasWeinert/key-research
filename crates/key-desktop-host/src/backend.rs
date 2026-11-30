@@ -3215,6 +3215,7 @@ impl Host {
             user_databases,
         };
         host.databases.start_background_checks();
+        host.user_databases.start_auto_add(host.library.store.clone(), host.search.library().clone());
         scholarly_resolver::start_retry_worker(host.search.library().clone());
         Ok(host)
     }
@@ -3329,6 +3330,24 @@ impl Host {
                         let id: String = arg(args, "databaseId")?;
                         json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?)?)
                     }
+                    _ => unreachable!(),
+                }
+            }));
+        }
+        if matches!(command, "store_item_view" | "store_database_add_choices" | "store_database_add_matching" | "store_database_auto_add_rules" | "store_database_remove_auto_add") {
+            return Some(tokio::task::block_in_place(|| {
+                let store = &self.library.store;
+                let library = self.search.library();
+                match command {
+                    "store_item_view" => json_output(user_database::item_view(store, library, &arg::<key_store::ItemRef>(args, "item")?)?),
+                    "store_database_add_choices" => json_output(self.user_databases.add_choices(store, library, &arg::<String>(args, "databaseId")?, &arg::<key_store::ItemRef>(args, "item")?)?),
+                    "store_database_add_matching" => {
+                        let filters: Option<Vec<key_store::Filter>> = arg(args, "filters")?;
+                        let keep: Option<String> = arg(args, "keepAdding")?;
+                        json_output(self.user_databases.add_matching(store, library, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "kind")?, &filters.unwrap_or_default(), keep.as_deref())?)
+                    }
+                    "store_database_auto_add_rules" => json_output(self.user_databases.auto_add_rules(store, &arg::<String>(args, "databaseId")?)?),
+                    "store_database_remove_auto_add" => json_output(self.user_databases.remove_auto_add_rule(store, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "ruleId")?)?),
                     _ => unreachable!(),
                 }
             }));
