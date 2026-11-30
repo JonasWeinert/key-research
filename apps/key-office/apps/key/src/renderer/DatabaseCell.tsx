@@ -14,6 +14,12 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
+/** A popup's place, its height limit passed to the picker inside as a custom property. */
+function popupStyle(rect: DOMRect, width: number, height: number) {
+  const { left, top, maxHeight } = popupPosition(rect, { width, height });
+  return { left, top, "--key-popup-max": `${maxHeight}px` } as React.CSSProperties;
+}
+
 /** One typed cell. The host validates committed values and merges stale cell writes. */
 export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit, onReturn, invoke, workspaceId, databaseId, refs, editOnMount, onEditStarted, onCreateOption, onIndent, onLinks }: {
   column: DatabaseColumn;
@@ -114,12 +120,12 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   };
   const options = cellOptions(column);
   const progress = column.type === "rollup" && (column.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
-  if (linking && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupPosition(rect, { width: 480, height: 440 })}>
+  if (linking && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}>
     <LinkPicker invoke={invoke} workspaceId={workspaceId} label={`Links in ${column.name}`} selected={links} labels={refs}
       onCancel={() => { setLinking(false); onReturn(); }}
       onCommit={(next, how) => { setLinking(false); onReturn(); void onLinks!(next).catch(() => toast("Could not save these links. Try again.")); if (how.move) onMove("Tab", how.move === "previous"); }} />
   </div>, document.body);
-  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupPosition(rect, { width: 480, height: 440 })}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
+  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
     onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
   if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={popupPosition(rect, { width: 260, height: 320 })}>
     <DatabaseSelectEditor column={column} selected={selected} initialQuery={optionQuery} onCancel={() => { setEditing(false); onReturn(); }} onMove={shift => onMove("Tab", shift)}

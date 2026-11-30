@@ -73,8 +73,11 @@ it("link chips drill into documents in place, open entities and ⌘-clicks in a 
 // window's right or bottom edge was cut off (and the relation editor's menu with it).
 it("keeps cell popups inside the window", () => {
   const viewport = { width: 800, height: 600 };
-  expect(popupPosition({ left: 100, top: 100, bottom: 134 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 100, top: 138 });
-  expect(popupPosition({ left: 700, top: 100, bottom: 134 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 312, top: 138 });
-  expect(popupPosition({ left: 20, top: 500, bottom: 534 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 20, top: 56 });
-  expect(popupPosition({ left: 0, top: 300, bottom: 334 }, { width: 480, height: 560 }, viewport)).toEqual({ left: 8, top: 8 });
+  expect(popupPosition({ left: 100, top: 100, bottom: 134 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 100, top: 138, maxHeight: 440 });
+  expect(popupPosition({ left: 700, top: 100, bottom: 134 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 312, top: 138, maxHeight: 440 });
+  // Near the bottom it opens above the cell, never over it.
+  expect(popupPosition({ left: 20, top: 500, bottom: 534 }, { width: 480, height: 440 }, viewport)).toEqual({ left: 20, top: 56, maxHeight: 440 });
+  // Too tall for either side: the roomier side, shortened to fit.
+  expect(popupPosition({ left: 0, top: 300, bottom: 334 }, { width: 480, height: 560 }, viewport)).toEqual({ left: 8, top: 8, maxHeight: 288 });
+  expect(popupPosition({ left: 0, top: 200, bottom: 234 }, { width: 480, height: 560 }, viewport)).toEqual({ left: 8, top: 238, maxHeight: 354 });
 });

@@ -197,3 +197,4 @@
 .key-db-link-chips > button.key-link-chip:hover { background: var(--kx-fill-2); }
 .key-db-link-chips > .key-link-chip[data-broken] { color: var(--kx-text-3); text-decoration: line-through; }
 .key-db-link-chips > .key-link-chip:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 1px; }
+.key-ui-root .key-item-view-close.kui-button[data-size] { min-height: 24px; height: 24px; padding: 0 8px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); box-shadow: none; font: 500 12px/22px var(--kx-font); }
