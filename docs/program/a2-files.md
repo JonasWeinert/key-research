@@ -62,6 +62,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 
 - File I/O lives in a new Rust crate rather than changing key-store's Markdown APIs.
   Existing note/indexing callers keep their behavior; file tabs gain the new APIs.
+- Connected files retain the existing `key://file/<id>` identity and linked-file indexing rather than becoming new source-table rows; this follows the existing linked-folder model. No parallel file-source schema is introduced.
 - The minimap is omitted: CodeMirror does not provide one at zero cost.
 - Arbitrary non-Unicode legacy text is refused rather than decoded lossily and corrupted.
   UTF-8 and BOM-marked UTF-16 are supported; binary detection is content-based.
@@ -84,7 +85,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
 - [ ] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
   BLOCKED: Rust argv planning, per-folder choices, PTY runs and renderer save-before-run controller are implemented and tested, but the visible play/environment chooser and terminal exit display depend on the unavailable xterm browser package in item 10. This item remains open.
-- [ ] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation.
+- [x] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation.
 - [ ] 14 Inspect light/dark static specimens and complete targeted integration checks — test: headless Chromium screenshots personally inspected, focused build/theme checks and all touched-module tests.
 
 ## Progress

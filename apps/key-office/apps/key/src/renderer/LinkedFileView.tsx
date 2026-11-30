@@ -3,11 +3,12 @@
 // shows as it is; everything else gets a Quick Look preview and "Open in default app".
 // The file is re-read when the folder watcher reports a change made elsewhere.
 import { isDocumentFile, openDocumentFile } from "./office/open";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
 import LinkedFrom from "./LinkedFrom";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
+import { fileCommands, registerFileCommands } from "./files/command-shim";
 import OpenIn from "./files/OpenIn";
 import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
@@ -49,6 +50,10 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
     };
   }, [file?.absPath, file?.mtime, file?.missing, binary]);
 
+  const commands = useMemo(() => fileCommands(file && !file.missing ? {
+    openDefault: () => bridge().openPath(file.absPath), reveal: () => bridge().revealPath(file.absPath),
+  } : {}), [file?.absPath, file?.missing]);
+  useEffect(() => registerFileCommands(commands), [commands]);
   if (file === null) return <p className="kx-note-page-error">This file is no longer in its linked folder.</p>;
   if (!file) return <div className="kx-note-page" aria-busy="true" />;
   const shows = fileShowsAs(file);
@@ -67,10 +72,10 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
           <span className="kx-note-saved" aria-live="polite">
             {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
           </span>
-          <button className="kx-icon-button" title="Open in default app" aria-label="Open in default app" onClick={() => void bridge().openPath(file.absPath)}>
+          <button className="kx-icon-button" title="Open in default app" aria-label="Open in default app" onClick={() => void commands.openDefault.run()}>
             <Icon name="external" size={14} />
           </button>
-          <button className="kx-icon-button" title="Reveal in Finder" aria-label="Reveal in Finder" onClick={() => void bridge().revealPath(file.absPath)}>
+          <button className="kx-icon-button" title="Reveal in Finder" aria-label="Reveal in Finder" onClick={() => void commands.reveal.run()}>
             <Icon name="folder" size={14} />
           </button>
         </header>
@@ -87,7 +92,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
                 </button>
               )}
               {isDocumentFile(file.name) && !file.missing && <button onClick={() => void openDocumentFile(file.absPath, workspaceId)}>Edit in Key</button>}
-              <button disabled={file.missing} onClick={() => void bridge().openPath(file.absPath)}>
+              <button disabled={file.missing} onClick={() => void commands.openDefault.run()}>
                 Open in default app
               </button>
             </div>

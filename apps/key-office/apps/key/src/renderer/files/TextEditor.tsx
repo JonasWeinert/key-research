@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { editorExtensions } from "./editor-config";
+import { fileCommands, registerFileCommands } from "./command-shim";
 import { applyTextChanges } from "./line-endings";
 import "./files.css";
 
@@ -12,6 +13,8 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
   const change = useRef(onChange); change.current = onChange;
   const config = useRef(new Compartment());
   const [wrap, setWrap] = useState(false);
+  const commands = useMemo(() => fileCommands({ find: () => view.current && openSearchPanel(view.current), wrap: () => setWrap((value) => !value) }), []);
+  useEffect(() => registerFileCommands(commands), [commands]);
   useEffect(() => {
     if (!mount.current) return;
     let raw = text;
@@ -29,8 +32,8 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
   return <section className="kx-file-editor">
     <div className="kx-file-toolbar" aria-label="Text editor controls">
       <span>Source</span><span className="kx-file-toolbar-spacer" />
-      <button onClick={() => view.current && openSearchPanel(view.current)}>Find and replace</button>
-      <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>Wrap lines</button>
+      <button onClick={() => commands.find.run()}>Find and replace</button>
+      <button aria-pressed={wrap} onClick={() => commands.wrap.run()}>Wrap lines</button>
     </div>
     <div className="kx-file-editor-mount" ref={mount} />
   </section>;
