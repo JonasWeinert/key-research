@@ -355,10 +355,8 @@ interface was built against a mocked host; this phase makes it true against the 
       key-store and key-desktop-host tests are allowed for this measurement now (disk is
       no longer tight). Then run the 20,000-children and 6-level tests in debug and
       release against the plan's budgets and tick.
-      BLOCKED: This run's explicit instruction permits only debug builds of
-      `key-desktop-host`, so the required release host measurement cannot be run under
-      that constraint. The bounded relation response and paging command remain to be
-      implemented and verified as part of this item.
+      OPEN: The bounded relation response and paging command still need implementation
+      and verification. The current run permits the release host measurement.
 - [x] 6c.8 Visual fixes from the reviewer's look at the layout screenshots. Re-shoot and
       look again after fixing.
       (a) Nested list ("Tasks"): the property columns of a sub-item are shifted right by

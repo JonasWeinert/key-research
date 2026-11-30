@@ -390,6 +390,9 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- The earlier 6c.7 release-host restriction no longer applies: the current instructions
+  allow release tests. Its bounded cell-reference contract and measurements remain open.
+
 - Phase 7.4 fixes database-row backlink labels through workspace-aware batch resolution;
   both a bound-subject rename test and a host dispatch test passed. Non-row record
   links keep their existing behavior. The broader review remains open.
