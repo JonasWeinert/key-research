@@ -170,9 +170,8 @@ tests and explicit reviewer integration checks for those.
   control migration (12al) from item 12. Rust prepares fixed driver intents in the
   existing workspace namespace; the existing main AI service retains credentials,
   throttling, cancellation and restart/automatic scheduling. Active discovery advertises
-  mutation because its first call resumes persisted runs. Completed 12u/v/x and 12af–ah
-  and 12ai/aj are grouped with their separate test/commit evidence retained, keeping
-  25 entries. Item 12am isolates the actual workspace settings control migration.
+  mutation because its first call resumes persisted runs. Completed 12r–x and 12y–ah
+  are grouped with their separate test/commit evidence retained, keeping 25 entries. Item 12am isolates the actual workspace settings control migration.
   Item 12an isolates WorkspaceContent's project/record calls and property revision rebase;
   completed 12y–ah are grouped, with all separate tests/commits retained. App's shell
   callbacks, LibraryHome and other area adapters remain in their existing checklist areas.
@@ -355,7 +354,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: reviewer diff after 90f53613 covers all five; 110 light/dark
   images match, zero changed pixels at tolerance 8. All 18 pending control/adapter
   cases passed again. Run 6 retains each migration's detailed evidence and limits.
-- [x] 12r/s/t/w Add typed Rust fill recipe/run/cell and shared item-link read actions.
+- [x] 12r–x Add typed Rust fill/link contracts and migrate their supported shared controls.
   Completed separately in fb2b477b, 772bed33 and e1723345. Tests: portable
   library_fill_recipes/runs/cells closed/nested/default/exact-JSON/schema/routes;
   three real-host recipe normalization/import/scoping, ordered rule/AI evidence/tokens/
@@ -365,7 +364,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   schema/routes and full-host note/exclusion/title/highlight/database-row parity; all
   46 portable, 16 host, 20 main/contract tests and full typecheck passed. Shared kind
   filtering and database row enrichment retain the existing handlers.
-- [x] 12u/v/x Migrate supported fill controls, shared item helpers and shared link adapters.
+  Items 12u/v/x migrated supported fill controls, shared item helpers and link adapters.
   Completed separately in the run-7 commits; original behavior and test evidence remains
   in Progress. Tests: actions-fill-views, actions-item-adapters, item-links,
   source/note/collection/highlight/lookup adapters, focused view/specimen/command suites,
@@ -419,13 +418,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   nullability/validation/persistence/history; real Registry isolation/serialization/cache/
   native-hook ordering/failures; shell-only IPC authorization; full typecheck and bundle.
   Passed: all 68 portable tests, four host main-action tests and 25 focused Vitest cases.
-- [x] 12ai–aj Add typed main fill start and pause/resume/cancel through the existing driver.
-  Completed separately in 2d0c70b6 and 8159a0cd. Tests: main_fill closed recipe/scope/
-  control/schema/fixture/ownership; actions-fill legacy/typed rule and injected-provider
-  traces, tokens/events, abort-before-status ordering, workspace isolation, duplicate
-  resume, unavailable-provider and failed-create/status parity. All 69 portable Rust
-  tests, then six focused main contracts, five host main-action tests, 31 main Vitest
-  cases, full workspace typecheck and Electron bundle passed. No control changed.
+- [x] 12ai Add typed main fill start through the existing provider driver.
+  Completed in 2d0c70b6. Test: main_fill closed nested recipe/scope/schema/fixture/
+  ownership; actions-fill legacy/typed rule and injected-provider traces, tokens/events,
+  rejected-create and unavailable-provider parity; full typecheck and Electron bundle.
+  Passed: all 69 portable Rust tests, 28 focused main cases, typecheck and bundle.
+- [x] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
+  Completed in 8159a0cd. Test: main_fill exact/closed/schema inputs; actions-fill
+  in-flight abort-before-status ordering, workspace isolation, duplicate resume, rejected
+  writes and progress parity. Six portable main contracts, five host main-action tests,
+  31 main Vitest cases and full workspace typecheck passed.
 - [x] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
   Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
   resumption, configured-provider failures and automatic candidates; full typecheck.
@@ -1313,3 +1315,106 @@ antialiasing deltas of 11. Captures of the same build also vary by 11, so the ch
 floor is now 12 (`scripts/specimen-diff.mjs`). With that floor, all 110 images match. 12u,
 12v and 12x are ticked, and every BLOCKED line is removed: none of them was a real blocker.
 Continue with 12, then 13–19 in order.
+
+
+2026-11-30, run 11:
+
+- Started clean at `f60bbabe`; ran Git status/log and disk checks first, then read the
+  program, stream list, B1 brief, app guidance, Office actions and keyboard inventory.
+  `streams.md` still has no B1 section. Free space went from 118 to 114 GB. Retained the
+  supplied Cargo target/profile variables; all builds used debug. No dependency, licence,
+  migration, vendor, API, MCP, CLI or deployment change.
+- Verified the supplied reviewer's capture against `target/key-baselines`: **all 110
+  images match, zero changed pixels at channel tolerance 12**. Personally inspected
+  supplied app-settings light/dark images. This certifies the starting tree; it does not
+  certify the UI commits below. No baseline, tolerance, mask, CSS, label or browser flag
+  was changed. The three new UI items remain AWAITING DIFF.
+- Completed **12ai** in `2d0c70b6`: typed main fill start, using Rust's closed recipe/scope
+  inputs and fixed main preparation, then the existing AiService. Rule and AI fixtures
+  compare legacy/typed host-call traces and events, exact scope coercions, injected
+  completion requests, configured model, evidence, token accounting, summaries and
+  unavailable-provider/rejected-create failures. No live provider or socket was used.
+- Completed **12aj** in `8159a0cd`: typed pause/resume/cancel through that same driver.
+  Tests inspect actual in-flight AbortSignals before status persistence, compare legacy
+  traces/events, prove other-workspace isolation and duplicate resume suppression, and
+  retain existing failure behavior: an aborted request can leave stored status running
+  when the later status write fails. The adapter introduces no rollback or new policy.
+- Completed **12ak** in `16a26729`: active-fill discovery. It declares mutation because
+  the first read watches automatic recipes and resumes stored running runs. Tests retain
+  running-only restart selection, first-call/late-run behavior, swallowed listing failure,
+  unavailable-provider errors, explicit workspace ownership, automatic rule candidates,
+  skipped unconfigured AI candidates and daily-limit events. Timers are disabled; all
+  completion responses are injected. Rust desktop actions remain **119**; main now has
+  **eight**, including the five new fill intents. Main preparation cannot execute them as
+  desktop aliases. Fill remains available to owning readers; identity mutations retain
+  their shell-only authorization. Legacy IPC still uses the same service.
+- Implemented **12al** in `21db298b`: fill sheet start/pause/resume/cancel, cell refill,
+  active status and status-review reads use typed actions. Ten control cases passed on
+  the original handlers and after migration with supported legacy calls rejected. They
+  cover sample/full scope, retryable errors, refill cancellation, event filtering, review
+  polling/debounce, unmount cleanup and existing local notifications. **Awaiting diff.**
+- Implemented **12am** in `d2f0869f`: WorkspaceSettings rename/appearance, shared settings
+  reads/patches and indexing/reanalysis controls use existing typed contracts. Four real
+  control/helper cases passed before/after with migrated legacy calls rejected. Trimming,
+  blank-name no-ops, failed-write feedback, optimistic preferences, empty patches, false,
+  null inheritance and explicit workspace scope remain intact. Registry/menu/launcher
+  validation and host settings policy are unchanged. **Awaiting diff.**
+- Implemented **12an** in `3bc3581a`: WorkspaceContent project reads, record paging/get/
+  save, membership and property-rename revision rebase use typed actions. Five page/parent
+  callback cases passed before/after. Existing table-header autosave and edits-during-save
+  tests also pass with legacy calls rejected. Tests retain revision fences, new-page
+  membership, preserved in-flight drafts, failed-save retries, rename-only revision rebase,
+  refusal of unrelated changes, 250ms query debounce, 100-row paging and inactive reads.
+  The property editor itself retains its separate real-control suite. Record types now
+  admit the host's existing null documentHash; project controls require an explicit
+  workspace. App has only that type correction; its shell callbacks and LibraryHome's
+  older adapters remain in item 12. **Awaiting diff.**
+- Found and fixed an older host-test race in `f1a19dad`: a queued status assertion read
+  `indexing` after reindex because pause does not barrier an already-started worker loop.
+  Inspected the host and both index queue paths. The test now trashes its metadata-only
+  fixture before reindex; both queues exclude it, retaining the exact `pending` assertion
+  without weakening it or changing production indexing behavior. All 32 action/priority
+  host tests then passed. This was a test fixture correction, not an application change.
+- Added a separate supplemental static specimen for real workspace general/indexing,
+  fill gallery/review and record-page controls. All **five** mounted fixture cases pass;
+  both static Vite builds pass. The immutable 110-image list stays unchanged. The reviewer
+  can build from `apps/key-office` with:
+  `node node_modules/vite/bin/vite.js build --config apps/key/action-controls-specimen.vite.config.ts --outDir /tmp/key-action-controls-specimen --emptyOutDir`
+  and capture its ten additional light/dark images with:
+  `KEY_SPECIMEN_SHOTS=/tmp/key-b1-control-shots node scripts/action-controls-specimen.cjs`.
+  Chromium launch is documented as unavailable inside this sandbox, so the new images
+  remain uncaptured/uninspected here; static builds and jsdom do not substitute for them.
+  Native accelerator delivery, focus across WebContents, OS clipboard, IME and native undo
+  retain their earlier integration limits. No Electron, browser window, native focus,
+  user browser profile, listening server or Dock application was started.
+- Passed: all **71 portable Rust tests**, all **32 host action/priority tests**, **101
+  focused main/renderer/contract cases across 14 files**, then **49 focused record/
+  settings/property/view/specimen cases across seven files** after the record migration;
+  final supplemental five-case rerun, all **12 Node inventory/diff/harness/surface tests**,
+  full workspace typecheck, theme checks, Electron main/preload/renderer bundle and both
+  static specimen builds. Counts overlap and are not added. Early fixture failures
+  (final progress publication, a missing ResizeObserver stub, the query debounce and
+  supplemental props/return types) were inspected and corrected before final passes.
+  Existing key-review/dead-code, missing llama-server and Vite size/import warnings remain.
+- Maintained the inventory in `02c78aa8`, including tested recognition of workspaceAction:
+  **481** distinct host commands, **1,118** invocation sites (**82** dynamic), **146**
+  registrations (**18** dynamic), **167** typed library calls and **eight** typed workspace
+  calls. Regeneration/check passes; counts remain an audit aid, not completeness evidence.
+  Grouped completed entries while retaining their original tests/commits, keeping exactly
+  25 checklist entries and the three new nonvisual items individually ticked.
+- Logs: `/tmp/key-b1-fill-{start,controls,active}-{rust,vitest,typecheck}.log`,
+  `/tmp/key-b1-fill-{controls,active}-host.log`, `/tmp/key-b1-fill-controls-{before,after}.log`,
+  `/tmp/key-b1-workspace-controls-{before,after,verified,typecheck,build}.log`,
+  `/tmp/key-b1-record-controls-{before,after,verified,final-vitest,final-typecheck}.log`,
+  `/tmp/key-b1-run11-{diff,final-portable,final-host,final-vitest,final-build,specimen,
+  controls-specimen,control-specimen-tests,scripts,theme,inventory}.log`.
+  Build artifacts: `/tmp/key-b1-run11-specimen/`, `/tmp/key-action-controls-specimen/`.
+- Normal index and worktree-HEAD locking remain denied. Commits use fresh temporary HEAD
+  indexes, unsigned commit-tree and compare-and-swap branch updates through the writable
+  common Git directory. Fresh-index checks verify actual content; the normal index is
+  stale. The reviewer should refresh it outside the sandbox with `git reset --mixed HEAD`
+  before clean-checkout capture; this preserves working files.
+
+New ticks this run: **12ai, 12aj, 12ak**.
+Implemented and awaiting reviewer pixel diff: **12al, 12am, 12an**.
+Still open: **12al, 12am, 12an, 12–19**.
