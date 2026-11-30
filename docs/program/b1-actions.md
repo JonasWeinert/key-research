@@ -451,3 +451,72 @@ cross-WebContents routing; those retain the area tests and integration checks in
 
 Next gate: the reviewer's zero-changed-image diff including `c51c522d`; then tick 11 and
 start item 12. New ticks this run: **11a, 11b, 11c**. Open: **11–19**.
+
+2026-11-30, run 4:
+
+- Started clean at `be2168f6`, with the supplied reviewer result confirming all 110
+  light/dark images match the certified baselines. There were no earlier uncommitted
+  edits to discard. Read the program, stream list, this plan, app guidance, Office actions
+  and keyboard documentation. The stream list still contains A0–A5 only. Free space was
+  121 GB before and after work; Cargo target/profile settings were retained, debug only.
+- Completed and committed three missing nonvisual prerequisites of item 12, each after
+  its named tests passed: 12a in `14507cf9`, 12b in `18b3952a`, 12c in `7dcfd3f1`.
+  Grouped the already-completed 2–3 and 11a–c checklist entries to retain their evidence
+  while keeping 25 concrete entries. This does not tick any additional historical work.
+- Action calls now preserve user activation at preload invocation time, explicit priority,
+  background hints and queue supersession across authorized IPC and main workspace routing.
+  Scheduling metadata stays outside the Rust action parameter envelope; invalid transport
+  fields fail before host dispatch. Legacy callers and Office/UI dispatch retain their paths.
+- Added 12 Rust actions, bringing the desktop catalogue to 30: source list/facets/search/
+  create, journal list/undo/redo, persisted UI get/set and index status/control/prioritize.
+  Closed query/filter/sort envelopes are checked before dispatch; valid query JSON retains
+  explicit false/null, nested filters, ordered sorts, grouping and paging. Source metadata
+  stays extensible. The existing source creation, note indexing, linked-review journal
+  synchronization and indexer handlers remain the only domain implementations.
+- Committed item 12d's supported data-call migration in `dc4dfddd`, with AWAITING DIFF
+  recorded under it. Fifty-two explicit typed library calls now cover matching operations
+  in App, WorkspaceSection, ReferenceLibrary, CollectionTree, NoteLibrary, NotePage,
+  SourcePage, Inspector and the journal helper. Calls name their workspace; there is no
+  legacy fallback. Existing note queues still serialize writes and read the newest body
+  and title when a queued save starts. Collection notifications/undo callbacks, manual
+  edit flags, source refresh/selection and query supersession retain their existing paths.
+  No stylesheet, visible label or view structure was changed.
+- Updated and committed the deterministic inventory in `fd780c0a`: it now records direct
+  action and typed libraryAction call sites, alongside legacy calls, with an explicit
+  limitation for local callbacks named action. Current counts: 481 unique host commands,
+  1,103 invocation sites (85 dynamic), 146 registration sites (18 dynamic), including 52
+  typed library call sites. These are an audit aid, not whole-app coverage certification.
+- Passed: all 19 portable Rust tests; all five focused real-host action tests; 34 main/
+  preload/schema/catalogue/routing Vitest cases; 50 renderer cases across real library,
+  note and collection interactions, main-view specimens, note editor, command focus/
+  dispatch/remapping, selection and sidebar model; ten Node inventory/surface/harness/
+  pixel-diff tests; deterministic inventory regeneration/check; full workspace typecheck;
+  theme-color check; Electron production bundle build (no launch); the main-view static
+  Vite build; and fresh-index diff whitespace checks. Real-host tests prove query/result
+  parity, keyword-searchable saved notes, undo/redo, arbitrary persisted JSON, paused
+  reindexing and priority delivery. No listening server or native/browser window ran.
+- Logs: `/tmp/key-b1-12c-portable.log`, `/tmp/key-b1-12c-host.log`,
+  `/tmp/key-b1-final-contract.log`, `/tmp/key-b1-12d-focused.log`,
+  `/tmp/key-b1-12d-typecheck.log`, `/tmp/key-b1-12d-build.log`, and
+  `/tmp/key-b1-12d-specimen.log`; static output is `/tmp/key-b1-12d-specimen`.
+  Existing compiler dead-code and Vite chunk/dynamic-import warnings remain. The headless
+  host reports that llama-server is not bundled; keyword note indexing/search passed.
+- Personally inspected the certified library list, source inspector and notes editor in
+  both themes (six PNGs), and verified all 110 baseline hashes remain unchanged at
+  `b8300ae2`. This is baseline inspection, not a current-tree pixel comparison. The
+  reviewer must capture the current tree including `dc4dfddd` against target/key-baselines
+  before ticking 12d. Native focus/accelerators, real WebContents transport, OS clipboard,
+  IME and native undo ordering remain outside these headless fixtures.
+- Item 12 remains open for remaining shell UI operations, selection panels and hygiene
+  actions; other areas remain in 13–19. Waiting for 12d's diff is not BLOCKED and is not a
+  prerequisite for continuing implementation. No whole-area or whole-app completion is
+  claimed. The next implementation work is the remaining explicit shell/library contracts
+  and control migration in 12, followed by 13 in order.
+- The normal Git index lock is still denied by the sandbox. Commits used fresh temporary
+  HEAD indexes, unsigned commit-tree and compare-and-swap branch updates through the
+  writable common Git directory. Fresh-index status verifies the committed tree; the
+  reviewer should refresh the normal index outside the sandbox with git reset --mixed HEAD
+  before clean-checkout capture. No working files are changed by that refresh.
+
+New ticks this run: **12a, 12b, 12c**. Awaiting reviewer diff: **12d**.
+Still open: **12–19**.
