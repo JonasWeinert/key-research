@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiEvents } from "./events";
 import { ApiHttpHandler } from "./http";
 import { fixture, grant } from "./testing";
 import { request, MemoryResponse } from "./http-testing";
@@ -30,6 +31,22 @@ describe("local API REST handler", () => {
     for (const [path, headers, status] of [["/v1/actions?workspaceId=w1", { authorization: "" }, 401], ["/v1/actions?workspaceId=w1", { origin: "https://evil.test" }, 403], ["/v1/actions?workspaceId=w1&workspaceId=w2", {}, 400], ["/v1/actions?workspaceId=w1&token=secret", {}, 400], ["/v1/actions", {}, 400]] as const) expect((await send(path, undefined, "GET", headers)).statusCode).toBe(status);
     const method = await send("/v1/actions?workspaceId=w1", {}, "POST"); expect(method.statusCode).toBe(405); expect(method.headers.allow).toBe("GET");
     expect(desktop).not.toHaveBeenCalled();
+  });
+  it("streams a REST dispatch change before its private action result", async () => {
+    const f = fixture();
+    const hub = new ApiEvents({ ...f.credentials, onRevoked: () => () => {} });
+    const external = new (await import("./dispatch")).ExternalActions({ catalogue: f.service, credentials: f.credentials, completed: (id, w, action, reply) => hub.completed(id, w, action, reply) });
+    f.desktop.mockImplementation(async command => { if (command === "actions_list") return f.desktopCatalogue; hub.change("w1", "library-changed"); return { ok: true, result: { total: 7 } }; });
+    const handler = new ApiHttpHandler({ credentials: { authenticate: async () => f.credentials.current() }, actions: external, events: hub });
+    const stream = new MemoryResponse();
+    try {
+      await handler.handle(request("", { authorization: `Bearer ${token}` }, "/v1/events?workspaceId=w1"), stream.response, 47616);
+      const res = new MemoryResponse();
+      await handler.handle(request('{"workspaceId":"w1"}', { authorization: `Bearer ${token}`, "content-type": "application/json" }, "/v1/actions/library.summary?workspaceId=w1", "POST"), res.response, 47616);
+      expect(stream.headers["content-type"]).toBe("text/event-stream");
+      expect(stream.text).toMatch(/id: 1\nevent: change[\s\S]*id: 2\nevent: action-result/);
+      expect(res.statusCode).toBe(200);
+    } finally { hub.stop(); }
   });
   it("does not serialize internal exceptions or accept an encoded multi-action path", async () => {
     const { handler, send, service } = setup(); vi.spyOn(service, "list").mockRejectedValueOnce(Error("secret private path"));

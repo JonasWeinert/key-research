@@ -163,7 +163,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/dispatch.test.ts` (real B1 service, forbidden calls, live ownership).
 - [x] 4 Add REST discovery/invocation over the same validation and error envelopes.
   Test: `main/api/http.test.ts` (unknown/closed inputs, routing and identical replies).
-- [ ] 5 Add ordered, scoped SSE events with replay, backpressure and revocation cleanup.
+- [x] 5 Add ordered, scoped SSE events with replay, backpressure and revocation cleanup.
   Test: `main/api/events.test.ts` and REST event-order assertions.
 - [ ] 6 Add write confirmation and canonical Office file/document confinement.
   Test: `main/api/approval.test.ts` and `main/api/office-scope.test.ts`.
