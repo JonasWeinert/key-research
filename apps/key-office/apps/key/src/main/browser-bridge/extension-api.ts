@@ -23,7 +23,8 @@ export interface ExtensionApi {
   save?(clip: Clip & { draft: SaveDraft }): Promise<unknown>;
   preview?(clip: PreviewInput): Promise<unknown>;
   targets?(workspaceId?: string): Promise<unknown>;
-  info(): Promise<{ workspace?: { id: string; name: string }; canClip: boolean; canCite: boolean }>;
+  /** `theme`: the colours of the plugin theme Key shows (K10), for the add-on's panel. */
+  info(): Promise<{ workspace?: { id: string; name: string }; canClip: boolean; canCite: boolean; theme?: { id: string; colors: Partial<Record<"light" | "dark", Record<string, string>>> } }>;
   pdf?(path: string, url: string, workspaceId?: string, sourceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
   search(query: string, workspaceId?: string): Promise<unknown>;

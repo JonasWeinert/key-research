@@ -63,6 +63,17 @@ contextBridge.exposeInMainWorld("key", {
     activity: () => ipcRenderer.invoke("key:scheduler-activity"),
     control: (request: unknown) => ipcRenderer.invoke("key:scheduler-control", request),
   },
+  // Plugin themes (main/themes.ts): what every window applies, the list and the choice.
+  theme: {
+    active: () => ipcRenderer.invoke("key:theme-active"),
+    list: () => ipcRenderer.invoke("key:theme-list"),
+    choose: (choice: unknown) => ipcRenderer.invoke("key:theme-choose", choice),
+    onChange: (callback: (theme: unknown) => void) => {
+      const listener = (_: unknown, theme: unknown) => callback(theme);
+      ipcRenderer.on("theme-changed", listener);
+      return () => ipcRenderer.removeListener("theme-changed", listener);
+    },
+  },
   cliInstall: {
     status: () => ipcRenderer.invoke("key:cli-status"),
     install: (dir: string) => ipcRenderer.invoke("key:cli-install", dir),

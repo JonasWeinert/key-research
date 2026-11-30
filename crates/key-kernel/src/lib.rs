@@ -17,6 +17,7 @@ pub mod register;
 pub mod registry;
 pub mod seams;
 pub mod secrets;
+pub mod themes;
 
 pub use audit::{Activity, Audit, AuditEntry};
 pub use bus::{Bus, Draft, Fact, Filter};
@@ -54,6 +55,9 @@ struct Choices {
     disabled: BTreeSet<String>,
     #[serde(default)]
     enabled: BTreeSet<String>,
+    /// The theme and density the person chose in Settings › Appearance (themes.rs).
+    #[serde(default)]
+    appearance: themes::AppearanceChoice,
 }
 
 struct Pending {
@@ -285,6 +289,11 @@ impl Kernel {
             let mut draft = Draft::new("plugin.stateChanged", None, payload);
             draft.context = bus::context_of(&draft.data);
             self.publish(draft, "kernel");
+        }
+        // The active theme's plugin turned off or on: every window applies the theme again
+        // (a live event in main, never a fact; themes.rs).
+        if self.choices.appearance.theme.as_deref().is_some_and(|t| t.starts_with(&format!("{id}/"))) {
+            self.events.push(KernelEvent { name: "theme.changed".into(), payload: json!(self.choices.appearance) });
         }
     }
 

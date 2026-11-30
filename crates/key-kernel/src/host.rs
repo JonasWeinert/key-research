@@ -469,6 +469,9 @@ impl Host {
                 }
                 activity
             }
+            "themes.list" => k.themes_list(),
+            "themes.active" => k.themes_active(),
+            "themes.choose" => k.themes_choose(args::<crate::themes::Choose>(a)?)?,
             "events.publish" => {
                 let p: Publish = args(a)?;
                 let source = p.source.unwrap_or(Caller::Main);
