@@ -66,8 +66,18 @@ pub struct HookDefinition {
     pub fail_closed: bool,
 }
 
-const fn hook(id: &'static str, mode: HookMode, budget_ms: u32, fail_closed: bool) -> HookDefinition {
-    HookDefinition { id, mode, budget_ms, fail_closed }
+const fn hook(
+    id: &'static str,
+    mode: HookMode,
+    budget_ms: u32,
+    fail_closed: bool,
+) -> HookDefinition {
+    HookDefinition {
+        id,
+        mode,
+        budget_ms,
+        fail_closed,
+    }
 }
 
 use HookMode::{Serial, Waterfall};

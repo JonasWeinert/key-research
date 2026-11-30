@@ -65,7 +65,11 @@ impl When {
                 other => format!("{key} == {other}"),
             })
             .collect();
-        When(if terms.is_empty() { "true".into() } else { terms.join(" && ") })
+        When(if terms.is_empty() {
+            "true".into()
+        } else {
+            terms.join(" && ")
+        })
     }
 
     /// Evaluates against a flat context (`"selection.count": 2`). Missing keys are null.
@@ -135,10 +139,16 @@ fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             continue;
         }
         let two: String = chars[i..chars.len().min(i + 2)].iter().collect();
-        if let Some(sym) = ["&&", "||", "==", "!=", ">=", "<="].into_iter().find(|s| *s == two) {
+        if let Some(sym) = ["&&", "||", "==", "!=", ">=", "<="]
+            .into_iter()
+            .find(|s| *s == two)
+        {
             out.push(Token::Sym(sym));
             i += 2;
-        } else if let Some(sym) = ["!", ">", "<", "(", ")"].into_iter().find(|s| s.starts_with(c)) {
+        } else if let Some(sym) = ["!", ">", "<", "(", ")"]
+            .into_iter()
+            .find(|s| s.starts_with(c))
+        {
             out.push(Token::Sym(sym));
             i += 1;
         } else if c == '\'' {
@@ -160,22 +170,29 @@ fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             }
             i += 1;
             out.push(Token::Str(s));
-        } else if c.is_ascii_digit() || (c == '-' && chars.get(i + 1).is_some_and(char::is_ascii_digit)) {
+        } else if c.is_ascii_digit()
+            || (c == '-' && chars.get(i + 1).is_some_and(char::is_ascii_digit))
+        {
             let start = i;
             i += 1;
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
                 i += 1;
             }
             let text: String = chars[start..i].iter().collect();
-            out.push(Token::Num(text.parse().map_err(|_| format!("bad number {text}"))?));
+            out.push(Token::Num(
+                text.parse().map_err(|_| format!("bad number {text}"))?,
+            ));
         } else if c.is_ascii_alphabetic() {
             let start = i;
-            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || "_.-".contains(chars[i])) {
+            while i < chars.len() && (chars[i].is_ascii_alphanumeric() || "_.-".contains(chars[i]))
+            {
                 i += 1;
             }
             out.push(Token::Key(chars[start..i].iter().collect()));
         } else {
-            return Err(format!("unexpected character {c:?} in when-condition: {src}"));
+            return Err(format!(
+                "unexpected character {c:?} in when-condition: {src}"
+            ));
         }
     }
     Ok(out)
@@ -230,7 +247,11 @@ impl Parser {
         Ok(left)
     }
     fn primary(&mut self) -> Result<Expr, String> {
-        let token = self.tokens.get(self.at).cloned().ok_or("when-condition ends early")?;
+        let token = self
+            .tokens
+            .get(self.at)
+            .cloned()
+            .ok_or("when-condition ends early")?;
         self.at += 1;
         Ok(match token {
             Token::Sym("(") => {

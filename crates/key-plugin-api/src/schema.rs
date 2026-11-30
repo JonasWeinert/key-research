@@ -1,7 +1,7 @@
 //! JSON Schema export. The committed copy (docs/architecture/plugin-interfaces/schema/
 //! key-plugin.schema.json) is what the TS types are checked against; a test keeps the two
 //! equal (`KEY_PLUGIN_API_BLESS=1 cargo test` rewrites it).
-use crate::{ui::Node, Manifest, PluginRecord, UninstallChoice};
+use crate::{Manifest, PluginRecord, UninstallChoice, ui::Node};
 use schemars::generate::SchemaSettings;
 use serde_json::{Value, json};
 

@@ -71,7 +71,9 @@ pub struct JsonIndex {
 }
 
 pub fn valid_json_path(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix("$.") else { return false };
+    let Some(rest) = path.strip_prefix("$.") else {
+        return false;
+    };
     rest.split('.').all(|part| {
         part.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
             && part.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')

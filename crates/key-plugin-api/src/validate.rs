@@ -2,9 +2,11 @@
 //! the cheap half of the trust boundary: what a manifest does not declare, the kernel never
 //! routes to the plugin. The other half is the per-call grant check in each runtime.
 use crate::{
-    data::valid_json_path, hook::EVENTS, hook_definition, is_sealed, seam_definition,
+    Layer, MANIFEST_VERSION, Manifest, Permission, Runtime, UiSource, When,
+    data::valid_json_path,
+    hook::EVENTS,
+    hook_definition, is_sealed, seam_definition,
     ui::{THEME_SLOTS, valid_theme_value, valid_token_name},
-    Layer, Manifest, Permission, Runtime, UiSource, When, MANIFEST_VERSION,
 };
 use semver::{Version, VersionReq};
 use std::collections::BTreeSet;
@@ -22,7 +24,10 @@ struct Check<'a> {
 
 impl Check<'_> {
     fn fail(&mut self, path: impl Into<String>, message: impl Into<String>) {
-        self.issues.push(Issue { path: path.into(), message: message.into() });
+        self.issues.push(Issue {
+            path: path.into(),
+            message: message.into(),
+        });
     }
     fn first_party(&self) -> bool {
         self.m.publisher.id == "org.key"
@@ -41,7 +46,11 @@ impl Check<'_> {
         }
     }
     fn package_path(&mut self, path: String, value: &str) {
-        if value.is_empty() || value.starts_with('/') || value.contains('\\') || value.split('/').any(|p| p == "..") {
+        if value.is_empty()
+            || value.starts_with('/')
+            || value.contains('\\')
+            || value.split('/').any(|p| p == "..")
+        {
             self.fail(path, format!("not a package-relative path: {value}"));
         }
     }
@@ -51,19 +60,28 @@ impl Check<'_> {
     /// An action the plugin may run: its own, or one an `actions` grant pattern covers.
     fn callable(&mut self, path: String, name: &str) {
         let granted = self.permitted(|p| match p {
-            Permission::Actions { patterns } => patterns.iter().any(|pat| match pat.strip_suffix(".*") {
-                Some(prefix) => name.starts_with(prefix) && name[prefix.len()..].starts_with('.'),
-                None => pat == name,
-            }),
+            Permission::Actions { patterns } => {
+                patterns.iter().any(|pat| match pat.strip_suffix(".*") {
+                    Some(prefix) => {
+                        name.starts_with(prefix) && name[prefix.len()..].starts_with('.')
+                    }
+                    None => pat == name,
+                })
+            }
             _ => false,
         });
         if !self.own_action(name) && !granted {
-            self.fail(path, format!("{name} is neither declared nor granted by an actions permission"));
+            self.fail(
+                path,
+                format!("{name} is neither declared nor granted by an actions permission"),
+            );
         }
     }
     fn ui(&mut self, path: String, ui: &UiSource) {
         match ui {
-            UiSource::Native { .. } if !self.first_party() => self.fail(path, "native UI is first-party only"),
+            UiSource::Native { .. } if !self.first_party() => {
+                self.fail(path, "native UI is first-party only")
+            }
             UiSource::Webview { entry } => self.package_path(path, entry),
             _ => {}
         }
@@ -72,18 +90,28 @@ impl Check<'_> {
 
 impl Manifest {
     pub fn validate(&self) -> Result<(), Vec<Issue>> {
-        let mut c = Check { m: self, issues: Vec::new() };
+        let mut c = Check {
+            m: self,
+            issues: Vec::new(),
+        };
         let m = self;
         if m.manifest_version != MANIFEST_VERSION {
-            c.fail("manifestVersion", format!("unsupported manifest version {}", m.manifest_version));
+            c.fail(
+                "manifestVersion",
+                format!("unsupported manifest version {}", m.manifest_version),
+            );
         }
         let id_ok = m.id.split('.').count() >= 3
             && m.id.split('.').all(|p| {
                 p.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
-                    && p.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    && p.bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
             });
         if !id_ok {
-            c.fail("id", "use a lower-case reverse-DNS id with at least three parts");
+            c.fail(
+                "id",
+                "use a lower-case reverse-DNS id with at least three parts",
+            );
         }
         if !m.id.starts_with(&format!("{}.", m.publisher.id)) {
             c.fail("id", "the id must start with the publisher id");
@@ -93,11 +121,18 @@ impl Manifest {
         }
         c.req("keyApi".into(), &m.key_api);
         if matches!(m.layer, Layer::Core | Layer::App) != c.first_party() {
-            c.fail("layer", "core and app plugins are exactly the first-party (org.key) ones");
+            c.fail(
+                "layer",
+                "core and app plugins are exactly the first-party (org.key) ones",
+            );
         }
         match &m.runtime {
-            Runtime::Rust { .. } if !c.first_party() => c.fail("runtime", "compiled-in Rust is first-party only"),
-            Runtime::Wasm { component, .. } => c.package_path("runtime.component".into(), component),
+            Runtime::Rust { .. } if !c.first_party() => {
+                c.fail("runtime", "compiled-in Rust is first-party only")
+            }
+            Runtime::Wasm { component, .. } => {
+                c.package_path("runtime.component".into(), component)
+            }
             Runtime::JsWorker { entry } => c.package_path("runtime.entry".into(), entry),
             _ => {}
         }
@@ -108,14 +143,21 @@ impl Manifest {
         for (i, p) in m.provides.iter().enumerate() {
             let path = format!("provides[{i}]");
             if is_sealed(&p.seam) {
-                c.fail(&path, format!("{} is sealed; only the kernel provides it", p.seam));
-            } else if seam_definition(&p.seam).is_none() && !p.seam.starts_with(&format!("{}.", m.id)) {
+                c.fail(
+                    &path,
+                    format!("{} is sealed; only the kernel provides it", p.seam),
+                );
+            } else if seam_definition(&p.seam).is_none()
+                && !p.seam.starts_with(&format!("{}.", m.id))
+            {
                 c.fail(&path, format!("unknown seam {}", p.seam));
             }
             if Version::parse(&p.version).is_err() {
                 c.fail(&path, "seam version is not semver");
             }
-            if !c.permitted(|g| matches!(g, Permission::Provide { seams } if seams.contains(&p.seam))) {
+            if !c.permitted(
+                |g| matches!(g, Permission::Provide { seams } if seams.contains(&p.seam)),
+            ) {
                 c.fail(&path, format!("needs a provide permission for {}", p.seam));
             }
             c.when(format!("{path}.when"), &p.when);
@@ -127,14 +169,21 @@ impl Manifest {
             let path = format!("hooks[{i}]");
             match hook_definition(&h.hook) {
                 None => c.fail(&path, format!("unknown hook {}", h.hook)),
-                Some(def) if def.mode != h.mode => c.fail(&path, format!("{} is a {:?} hook", h.hook, def.mode)),
+                Some(def) if def.mode != h.mode => {
+                    c.fail(&path, format!("{} is a {:?} hook", h.hook, def.mode))
+                }
                 _ => {}
             }
             if !(-100..=100).contains(&h.priority) {
                 c.fail(&path, "priority must be within -100..=100");
             }
-            if !c.permitted(|g| matches!(g, Permission::Intercept { hooks } if hooks.contains(&h.hook))) {
-                c.fail(&path, format!("needs an intercept permission for {}", h.hook));
+            if !c.permitted(
+                |g| matches!(g, Permission::Intercept { hooks } if hooks.contains(&h.hook)),
+            ) {
+                c.fail(
+                    &path,
+                    format!("needs an intercept permission for {}", h.hook),
+                );
             }
             c.when(format!("{path}.when"), &h.when);
         }
@@ -199,11 +248,17 @@ impl Manifest {
                 c.ui(format!("contributes.columnTypes[{i}]"), ui);
             }
             if t.sort_key.as_deref().is_some_and(|p| !valid_json_path(p)) {
-                c.fail(format!("contributes.columnTypes[{i}].sortKey"), "use a $.member.path");
+                c.fail(
+                    format!("contributes.columnTypes[{i}].sortKey"),
+                    "use a $.member.path",
+                );
             }
         }
         for (i, s) in cx.search_providers.iter().enumerate() {
-            c.callable(format!("contributes.searchProviders[{i}].action"), &s.action);
+            c.callable(
+                format!("contributes.searchProviders[{i}].action"),
+                &s.action,
+            );
         }
         for (i, s) in cx.citation_styles.iter().enumerate() {
             c.package_path(format!("contributes.citationStyles[{i}].path"), &s.path);
@@ -213,14 +268,20 @@ impl Manifest {
         }
         for (i, k) in cx.context_keys.iter().enumerate() {
             if !k.key.starts_with(&format!("{}.", m.id)) {
-                c.fail(format!("contributes.contextKeys[{i}]"), "context keys start with the plugin id");
+                c.fail(
+                    format!("contributes.contextKeys[{i}]"),
+                    "context keys start with the plugin id",
+                );
             }
         }
         for (i, theme) in cx.themes.iter().enumerate() {
             let path = format!("contributes.themes[{i}]");
             for (token, value) in &theme.tokens {
                 if !valid_token_name(token) || !valid_theme_value(value) {
-                    c.fail(format!("{path}.tokens.{token}"), "tokens are kx-* names with plain values, never CSS");
+                    c.fail(
+                        format!("{path}.tokens.{token}"),
+                        "tokens are kx-* names with plain values, never CSS",
+                    );
                 }
             }
             for (slot, props) in &theme.slots {
@@ -228,7 +289,10 @@ impl Manifest {
                     c.fail(format!("{path}.slots.{slot}"), "unknown component slot");
                 }
                 if props.values().any(|v| !valid_theme_value(v)) {
-                    c.fail(format!("{path}.slots.{slot}"), "slot values are tokens or plain values, never CSS");
+                    c.fail(
+                        format!("{path}.slots.{slot}"),
+                        "slot values are tokens or plain values, never CSS",
+                    );
                 }
             }
         }
@@ -241,14 +305,24 @@ impl Manifest {
                         if capabilities.contains(cap) && rule.matches.iter().all(|s| sites.contains(s))))
                 });
                 if !covered {
-                    c.fail(&path, "each capability on each site needs a browserPage permission");
+                    c.fail(
+                        &path,
+                        "each capability on each site needs a browserPage permission",
+                    );
                 }
-                if rule.extractor.as_deref().is_some_and(|e| !extractors.contains(e)) {
+                if rule
+                    .extractor
+                    .as_deref()
+                    .is_some_and(|e| !extractors.contains(e))
+                {
                     c.fail(&path, "names an extractor the plugin does not declare");
                 }
             }
             for (i, a) in browser.page_actions.iter().enumerate() {
-                c.callable(format!("contributes.browser.pageActions[{i}].action"), &a.action);
+                c.callable(
+                    format!("contributes.browser.pageActions[{i}].action"),
+                    &a.action,
+                );
             }
         }
 
@@ -257,22 +331,37 @@ impl Manifest {
                 c.fail("data.version", "record versions start at 1");
             }
             if data.version > 1 && data.upgrade.is_none() {
-                c.fail("data.upgrade", "an upgrade export is required once version > 1");
+                c.fail(
+                    "data.upgrade",
+                    "an upgrade export is required once version > 1",
+                );
             }
             let mut indexes: Vec<(String, &crate::JsonIndex)> = Vec::new();
             if let Some(fields) = &data.item_fields {
-                indexes.extend(fields.indexes.iter().map(|x| ("data.itemFields".to_string(), x)));
+                indexes.extend(
+                    fields
+                        .indexes
+                        .iter()
+                        .map(|x| ("data.itemFields".to_string(), x)),
+                );
             }
             let mut collections = BTreeSet::new();
             for (i, col) in data.collections.iter().enumerate() {
                 if !collections.insert(&col.name) {
                     c.fail(format!("data.collections[{i}]"), "duplicate collection");
                 }
-                indexes.extend(col.indexes.iter().map(|x| (format!("data.collections[{i}]"), x)));
+                indexes.extend(
+                    col.indexes
+                        .iter()
+                        .map(|x| (format!("data.collections[{i}]"), x)),
+                );
             }
             for (path, index) in indexes {
                 if index.paths.is_empty() || index.paths.iter().any(|p| !valid_json_path(p)) {
-                    c.fail(format!("{path}.indexes.{}", index.name), "index paths are $.member.paths");
+                    c.fail(
+                        format!("{path}.indexes.{}", index.name),
+                        "index paths are $.member.paths",
+                    );
                 }
             }
         }
@@ -288,11 +377,18 @@ impl Manifest {
             }
             for (i, job) in s.jobs.iter().enumerate() {
                 if !c.own_action(&job.action) {
-                    c.fail(format!("scheduling.jobs[{i}].action"), "jobs run the plugin's own actions");
+                    c.fail(
+                        format!("scheduling.jobs[{i}].action"),
+                        "jobs run the plugin's own actions",
+                    );
                 }
                 c.when(format!("scheduling.jobs[{i}].when"), &job.when);
             }
         }
-        if c.issues.is_empty() { Ok(()) } else { Err(c.issues) }
+        if c.issues.is_empty() {
+            Ok(())
+        } else {
+            Err(c.issues)
+        }
     }
 }

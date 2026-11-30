@@ -52,8 +52,18 @@ pub struct SeamDefinition {
     pub owner: &'static str,
 }
 
-const fn seam(id: &'static str, cardinality: Cardinality, sealed: bool, owner: &'static str) -> SeamDefinition {
-    SeamDefinition { id, cardinality, sealed, owner }
+const fn seam(
+    id: &'static str,
+    cardinality: Cardinality,
+    sealed: bool,
+    owner: &'static str,
+) -> SeamDefinition {
+    SeamDefinition {
+        id,
+        cardinality,
+        sealed,
+        owner,
+    }
 }
 
 use Cardinality::{Chain, Multi, Single};

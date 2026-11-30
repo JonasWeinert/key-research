@@ -17,11 +17,18 @@ pub struct PermissionRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 pub enum Permission {
     /// Run catalogue actions matching these patterns (`library.source.get`, `ui.tab.*`).
     /// Mutating actions additionally need `itemsWrite` for the kinds they touch.
-    Actions { patterns: Vec<String> },
+    Actions {
+        patterns: Vec<String>,
+    },
     ItemsRead {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         kinds: Vec<String>,
@@ -39,9 +46,14 @@ pub enum Permission {
     AnnotationsRead,
     AnnotationsWrite,
     /// Read (or read and write) another plugin's data.
-    PluginData { plugin: String, write: bool },
+    PluginData {
+        plugin: String,
+        write: bool,
+    },
     /// Outbound HTTPS through the kernel to these host patterns (`*.crossref.org`).
-    Network { hosts: Vec<String> },
+    Network {
+        hosts: Vec<String>,
+    },
     ClipboardRead,
     ClipboardWrite,
     OpenExternalUrl,
@@ -52,21 +64,30 @@ pub enum Permission {
     /// Send prompts to the user's configured AI provider (it may cost them money).
     Ai,
     /// Register these hooks.
-    Intercept { hooks: Vec<String> },
+    Intercept {
+        hooks: Vec<String>,
+    },
     /// Provide these open seams.
-    Provide { seams: Vec<String> },
+    Provide {
+        seams: Vec<String>,
+    },
     /// Stay loaded while idle (a resident slot).
     Resident,
     /// Run scheduled jobs.
     Background,
     /// Use these page capabilities on these sites through the browser add-on.
-    BrowserPage { capabilities: Vec<PageCapability>, sites: Vec<String> },
+    BrowserPage {
+        capabilities: Vec<PageCapability>,
+        sites: Vec<String>,
+    },
 }
 
 /// The fixed set of page capabilities the Key browser add-on implements. Plugins never ship
 /// code to the add-on (Chrome Web Store MV3 remote-code policy); they ask for these, and their
 /// site logic runs in Key as WASM over what the capability returns.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum PageCapability {
     /// URL, title, `<meta>`, JSON-LD, COinS, `citation_*` tags, `<link rel>`.
