@@ -68,7 +68,7 @@ export default function CliSettings({ api = installBridge() }: { api?: CliInstal
             </Row>
             {!installed && (
               <Row label="Location" detail={location.dir.startsWith("/usr/") ? "For everyone on this Mac." : "Just for you; needs no password."}>
-                <select aria-label="Install location" className="kx-cli-select" value={location.dir} disabled={busy} onChange={(event) => setChosen(event.target.value)}>
+                <select aria-label="Install location" className="kx-settings-select" value={location.dir} disabled={busy} onChange={(event) => setChosen(event.target.value)}>
                   {status.locations.map((l) => <option key={l.dir} value={l.dir}>{l.label}</option>)}
                 </select>
               </Row>
@@ -88,9 +88,9 @@ export default function CliSettings({ api = installBridge() }: { api?: CliInstal
           <Command label="Install command" text={adminCommand(status.binary, location)} />
         </Group>
       )}
-      {(installed ?? location).onPath === false && status.binary && (
-        <Group title={`${(installed ?? location).label} isn't on your PATH`} footer="Run this once in Terminal, then open a new Terminal window.">
-          <Command label="PATH command" text={pathCommand(status.shell, installed ?? location)} />
+      {installed?.onPath === false && (
+        <Group title={`${installed.label} isn't on your PATH yet`} footer="Run this once in Terminal, then open a new Terminal window.">
+          <Command label="PATH command" text={pathCommand(status.shell, installed)} />
         </Group>
       )}
 

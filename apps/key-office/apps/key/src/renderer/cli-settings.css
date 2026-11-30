@@ -1,13 +1,13 @@
 /* Settings › Command Line. Rows, groups and buttons are Settings' own (settings.css). */
 .kx-cli code {
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 0.95em;
 }
 .kx-cli-state {
   margin-left: var(--kx-space-2);
   color: var(--kx-text-3);
   font-weight: 400;
-  font-family: var(--kx-font-mono, ui-monospace, monospace);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: var(--kx-font-size-small);
 }
 .kx-cli-live::before {
@@ -19,10 +19,6 @@
   border-radius: 50%;
   background: var(--kx-green);
   vertical-align: 1px;
-}
-.kx-cli-select {
-  min-height: var(--kx-control-h-sm);
-  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-cli-inline {
   padding: var(--kx-space-0_5) var(--kx-space-2);

@@ -28,8 +28,9 @@ describe("Command Line settings", () => {
   it("installs into ~/.local/bin and shows the PATH line for the shell", async () => {
     const { api, click, code } = await setup({ binary: "/Applications/Key.app/Contents/Resources/bin/key", shell: "zsh", locations: [local, system] });
     expect(host.textContent).toContain("Not installed");
-    expect(code("PATH command")).toBe(`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`);
+    expect(code("PATH command")).toBeUndefined();
     await click("Install Command-Line Tool");
+    expect(code("PATH command")).toBe(`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc`);
     expect(api.install).toHaveBeenCalledWith(local.dir);
     expect(host.textContent).toContain("Installed~/.local/bin/key");
     await click("Uninstall");
