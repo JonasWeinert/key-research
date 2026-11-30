@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: Math.min(count, 12) }, (_, index) => ({ index, key: index, start: index * 80 })), getTotalSize: () => count * 80, measureElement: () => {}, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);

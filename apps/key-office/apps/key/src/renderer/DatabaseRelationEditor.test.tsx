@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 const search = vi.hoisted(() => vi.fn());
 vi.mock("./item-links", () => ({ linkTargets: search, targetRef: (item: { id: string; kind: "note"; title: string }) => ({ id: item.id, itemKind: item.kind, title: item.title }) }));

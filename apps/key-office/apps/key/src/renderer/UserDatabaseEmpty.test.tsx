@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} } vi.stubGlobal("ResizeObserver", Observer);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

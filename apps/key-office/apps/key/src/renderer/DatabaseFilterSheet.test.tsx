@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseFilterSheet } from "./DatabaseFilterSheet";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("./DatabaseRelationEditor", () => ({ DatabaseRelationEditor: () => null }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

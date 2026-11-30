@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

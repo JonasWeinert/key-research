@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { boardCellValue, boardGroups, prepareBoardReorder } from "./database-board-model";
 import { databaseCommands, type DatabaseActionRun } from "./database-client";
 import type { Invoke } from "./library-api";
-import { databaseActionRunner } from "./database-action-host";
+import { databaseActionRunner } from "./database-specimen-actions";
 it("uses configured select order and keeps empty options and host counts", () => {
   const column = { id: "s", name: "Status", type: "select", config: { options: [{ id: "a", name: "A" }, { id: "b", name: "B" }] } };
   const groups = boardGroups(column, [{ key: "b", value: { id: "b", name: "B" }, count: 5 }, { key: "", value: null, count: 2 }]);

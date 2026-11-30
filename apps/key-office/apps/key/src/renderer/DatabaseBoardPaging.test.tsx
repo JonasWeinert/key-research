@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { DatabaseBoard } from "./DatabaseBoard";
 import type { DatabaseClient, DatabaseWindowRow } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 80 })), getTotalSize: () => count * 80, measureElement: () => {} }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("preserves refs beyond the preview when moving a relation board card", async () => {

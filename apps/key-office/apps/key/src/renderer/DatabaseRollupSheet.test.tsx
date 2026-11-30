@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { DatabaseRollupSheet } from "./DatabaseRollupSheet";
 import type { DatabaseSchema } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("loads related fields and saves the selected contract configuration", async () => {

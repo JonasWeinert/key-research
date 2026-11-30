@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseRef } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./DatabaseView", () => ({ DatabaseView: () => null, DatabaseColumnMenu: () => null, DatabaseSortMenu: () => null, DatabaseGroupMenu: () => null, ContextMenu: ({ children, onClose }: { children: (close: () => void) => React.ReactNode; onClose: () => void }) => children(onClose) }));
 vi.mock("./DatabaseBoundSheet", () => ({ DatabaseBoundSheet: ({ onSave }: { onSave: (subjects: DatabaseRef[]) => Promise<void> }) => <button onClick={() => void onSave([{ kind: "source", id: "s" }])}>Choose source</button> }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

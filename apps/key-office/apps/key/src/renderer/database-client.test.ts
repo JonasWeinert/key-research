@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DatabaseClient, databaseCommands, applySchemaOps, type DatabaseApply, type DatabaseOp, type DatabaseActionRun } from "./database-client";
 import type { Invoke } from "./library-api";
-import { databaseActionRunner } from "./database-action-host";
+import { databaseActionRunner } from "./database-specimen-actions";
 
 const schema = { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] };
 const row = (n: number) => ({ id: `r${n}`, rank: `${n}`, subject: null, cells: { title: `Row ${n}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false });

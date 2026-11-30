@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 function windowRow(row: { databaseId: string; body: string; [key: string]: unknown }) { const { databaseId, body, ...rest } = row; return rest; }
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children, presentation }: { children: ReactNode; presentation: string }) => <div data-presentation={presentation}>{children}</div> }));
 vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async () => [], resolveSource: async () => undefined, onOpenSource: () => {}, searchItems: async () => [], onOpenItem: () => {} }) }));

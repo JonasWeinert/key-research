@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseColumn } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [], getTotalSize: () => 0, scrollToIndex: () => {}, measure: () => {} }) }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));

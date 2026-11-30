@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCell } from "./DatabaseCell";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 const { open, toast } = vi.hoisted(() => ({ open: vi.fn(), toast: vi.fn() }));
 vi.mock("./item-actions", () => ({ itemIcon: () => "note", openItemAt: open, toast }));

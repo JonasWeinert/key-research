@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 const notice = vi.hoisted(() => vi.fn());
 vi.mock("./item-actions", async (load) => ({ ...(await load<typeof import("./item-actions")>()), toast: notice }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }, { index: 1, key: 1, start: 34 }, { index: 2, key: 2, start: 68 }], getTotalSize: () => 102, scrollToIndex: () => {}, measure: () => {} }) }));

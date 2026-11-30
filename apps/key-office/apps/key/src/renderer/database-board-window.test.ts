@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { databaseCommands, type DatabaseWindow, type DatabaseActionRun } from "./database-client";
 import { DatabaseBoardWindow } from "./database-board-window";
 import type { Invoke } from "./library-api";
-import { databaseActionRunner } from "./database-action-host";
+import { databaseActionRunner } from "./database-specimen-actions";
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 function windowAt(offset: number, revision = 1): DatabaseWindow {

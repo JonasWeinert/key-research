@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTableDatabase, isTableDatabase } from "./database-record-model";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 describe("table database records", () => {
   it("routes only the explicit table marker to the new page", () => {

@@ -3,7 +3,7 @@ import fixture from "./fixtures/database-host.json";
 import { databaseCommands, type DatabaseActionRun } from "./database-client";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
-import { databaseActionRunner } from "./database-action-host";
+import { databaseActionRunner } from "./database-specimen-actions";
 
 it("reads the real host results through the database command surface", async () => {
   const invoke: Invoke = async <T>(command: string, args?: Record<string, unknown>) => {

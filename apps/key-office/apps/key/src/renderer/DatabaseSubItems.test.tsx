@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { DatabaseSubItems } from "./DatabaseSubItems";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 it("requests direct children and checks, opens and adds them through the host", async () => {
   const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);

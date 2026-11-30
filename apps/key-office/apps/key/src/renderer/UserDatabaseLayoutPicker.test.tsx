@@ -6,7 +6,7 @@ import { DatabaseViewNameSheet } from "./DatabaseViewNameSheet";
 import UserDatabasePage from "./UserDatabasePage";
 import type { DatabaseColumn } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);

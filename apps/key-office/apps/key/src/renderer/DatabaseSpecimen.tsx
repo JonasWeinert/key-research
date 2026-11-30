@@ -4,7 +4,7 @@ import { Input } from "@key/design-system";
 import { ItemPage } from "./ItemPage";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
-import { databaseActionRunner } from "./database-action-host";
+import { databaseActionRunner } from "./database-specimen-actions";
 import "./chrome-tokens.css";
 import "@key/design-system/styles.css";
 import "./design-shell.css";

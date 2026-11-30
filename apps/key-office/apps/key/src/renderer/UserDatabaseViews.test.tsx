@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 vi.mock("./DatabaseViewNameSheet", () => ({ DatabaseViewNameSheet: ({ title, onSave, onClose }: { title: string; onSave: (name: string) => Promise<void>; onClose: () => void }) => <button onClick={() => void onSave(title === "Add view" ? "New view" : title === "Rename view" ? "Renamed" : "Copy").then(onClose)}>Confirm {title}</button> }));

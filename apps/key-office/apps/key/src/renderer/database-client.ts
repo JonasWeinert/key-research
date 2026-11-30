@@ -35,28 +35,28 @@ type DatabaseResidency = "shown" | "warm" | "putAway";
 
 /** Every database call is one typed catalogue action (crates/key-actions/src/databases.rs);
  * the host controls ordering, filtering and grouping. Tests and the specimen pass a runner
- * over their in-memory host (database-action-host.ts). */
+ * over their in-memory host (database-specimen-actions.ts). */
 export type DatabaseActionRun = typeof libraryAction;
-export function databaseCommands(workspaceId: string, run: DatabaseActionRun = libraryAction) {
+export function databaseCommands(workspaceId: string, databaseAction: DatabaseActionRun = libraryAction) {
   return {
-    create: (title: string) => run("library.database.create", { workspaceId, title }),
-    formulaCheck: (databaseId: string, formula: string, columnId?: string) => run("library.database.formulaCheck", { workspaceId, databaseId, formula, ...(columnId ? { columnId } : {}) }),
-    formulaPreview: (databaseId: string, formula: string, rowIds: string[] | undefined, limit: number) => run("library.database.formulaPreview", { workspaceId, databaseId, formula, ...(rowIds?.length ? { rowIds } : {}), limit }),
-    rollupFields: (databaseId: string, relation: string) => run("library.database.rollupFields", { workspaceId, databaseId, relation }),
-    suggestions: (databaseId: string, search: string) => run("library.database.suggestions", { workspaceId, databaseId, search }),
-    open: (databaseId: string) => run("library.database.open", { workspaceId, databaseId }),
+    create: (title: string) => databaseAction("library.database.create", { workspaceId, title }),
+    formulaCheck: (databaseId: string, formula: string, columnId?: string) => databaseAction("library.database.formulaCheck", { workspaceId, databaseId, formula, ...(columnId ? { columnId } : {}) }),
+    formulaPreview: (databaseId: string, formula: string, rowIds: string[] | undefined, limit: number) => databaseAction("library.database.formulaPreview", { workspaceId, databaseId, formula, ...(rowIds?.length ? { rowIds } : {}), limit }),
+    rollupFields: (databaseId: string, relation: string) => databaseAction("library.database.rollupFields", { workspaceId, databaseId, relation }),
+    suggestions: (databaseId: string, search: string) => databaseAction("library.database.suggestions", { workspaceId, databaseId, search }),
+    open: (databaseId: string) => databaseAction("library.database.open", { workspaceId, databaseId }),
     window: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number, priority: "foreground" | "visible" = "foreground", group?: string) =>
-      run("library.database.window", { workspaceId, databaseId, view, offset, limit, ...(group !== undefined ? { group } : {}) }, { priority }),
-    apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => run("library.database.apply", { workspaceId, databaseId, baseRevision, ops }),
-    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => run("library.database.rowIds", { workspaceId, databaseId, view, offset, limit }),
-    rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => run("library.database.rowPosition", { workspaceId, databaseId, rowId, view }),
-    cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => run("library.database.cellRefs", { workspaceId, databaseId, rowId, columnId, offset, limit }),
-    row: (databaseId: string, rowId: string) => run("library.database.row", { workspaceId, databaseId, rowId }),
-    resolve: (refs: DatabaseRef[]) => run("library.database.resolve", { workspaceId, refs }),
-    rankBetween: (left: string | null, right: string | null) => run("library.database.rankBetween", { workspaceId, left, right }),
-    operators: (types: string[]) => run("library.database.operators", { workspaceId, types }),
-    residency: (databaseId: string, state: DatabaseResidency) => run("library.database.residency", { workspaceId, databaseId, state }),
-    delete: (databaseId: string) => run("library.database.delete", { workspaceId, databaseId }),
+      databaseAction("library.database.window", { workspaceId, databaseId, view, offset, limit, ...(group !== undefined ? { group } : {}) }, { priority }),
+    apply: (databaseId: string, baseRevision: number, ops: DatabaseOp[]) => databaseAction("library.database.apply", { workspaceId, databaseId, baseRevision, ops }),
+    rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => databaseAction("library.database.rowIds", { workspaceId, databaseId, view, offset, limit }),
+    rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => databaseAction("library.database.rowPosition", { workspaceId, databaseId, rowId, view }),
+    cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => databaseAction("library.database.cellRefs", { workspaceId, databaseId, rowId, columnId, offset, limit }),
+    row: (databaseId: string, rowId: string) => databaseAction("library.database.row", { workspaceId, databaseId, rowId }),
+    resolve: (refs: DatabaseRef[]) => databaseAction("library.database.resolve", { workspaceId, refs }),
+    rankBetween: (left: string | null, right: string | null) => databaseAction("library.database.rankBetween", { workspaceId, left, right }),
+    operators: (types: string[]) => databaseAction("library.database.operators", { workspaceId, types }),
+    residency: (databaseId: string, state: DatabaseResidency) => databaseAction("library.database.residency", { workspaceId, databaseId, state }),
+    delete: (databaseId: string) => databaseAction("library.database.delete", { workspaceId, databaseId }),
   };
 }
 /** The catalogue's type mirror (actions-library.ts) names these. */

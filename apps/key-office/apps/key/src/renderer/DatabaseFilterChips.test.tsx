@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseFilterChips } from "./DatabaseFilterChips";
 import type { DatabaseFilter } from "./database-client";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });

@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 vi.mock("./DatabaseView", () => ({
   DatabaseColumnMenu: () => <button>Columns</button>,

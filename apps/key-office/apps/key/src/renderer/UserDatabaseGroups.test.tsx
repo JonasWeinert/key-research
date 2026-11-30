@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 const scroll = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: Math.min(count, 4) }, (_, index) => ({ index, key: index, start: index * 34 })), getTotalSize: () => count * 34, scrollToIndex: scroll, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} }

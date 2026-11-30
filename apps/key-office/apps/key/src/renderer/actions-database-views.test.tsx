@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import FormulaBuilder from "./FormulaBuilder";
 import { createTableDatabase } from "./database-record-model";
-import { withDatabaseActions, type ActionCall } from "./database-action-host";
+import { withDatabaseActions, type ActionCall } from "./database-specimen-actions";
 import type { Invoke } from "./library-api";
 
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
-import { withDatabaseActions } from "./database-action-host";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("./DatabaseRowPeek", () => ({ DatabaseRowPeek: ({ rowId, onNavigate }: { rowId: string; onNavigate: (direction: -1 | 1) => Promise<void> }) => <div>Peek {rowId}<button onClick={() => void onNavigate(1)}>Next in view</button></div> }));
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} } vi.stubGlobal("ResizeObserver", Observer);
