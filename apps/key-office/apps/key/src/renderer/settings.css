@@ -602,7 +602,9 @@ input.kx-settings-select::placeholder {
   padding: 0 6px 2px;
 }
 .kx-settings-scope > small {
-  overflow: hidden;
+  /* Clip long text but leave room for the help button's focus ring. */
+  overflow: clip;
+  overflow-clip-margin: 4px;
   color: var(--kx-text-3);
   font-size: var(--kx-font-size-caption);
   line-height: 1.3;

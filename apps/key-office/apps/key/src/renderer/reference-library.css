@@ -54,6 +54,11 @@
   justify-content: flex-end;
   min-width: 0;
 }
+/* Buttons beside the search field never wrap their label; the search field gives way instead. */
+.kx-library .kx-page-actions > :not(.kx-search) {
+  flex: none;
+  white-space: nowrap;
+}
 /* The title keeps its place and Add its line while the search field grows downwards. */
 .kx-library .kx-page-head {
   align-items: flex-start;

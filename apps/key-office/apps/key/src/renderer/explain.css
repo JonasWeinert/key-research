@@ -375,6 +375,7 @@
 }
 .kx-settings-nav .kx-settings-scope .kx-explain-trigger {
   display: inline-grid;
+  margin-left: var(--kx-space-1);
   width: 16px;
   height: 16px;
   padding: 0;

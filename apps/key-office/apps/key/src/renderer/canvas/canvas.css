@@ -2,6 +2,7 @@
    canvas-colors.ts sets); content colours come from that file's theme-keyed table. */
 .kx-canvas {
   position: relative;
+  container: kx-canvas / inline-size;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -334,6 +335,20 @@ textarea.kx-canvas-text[data-centered] {
 }
 .kx-canvas-zoom {
   right: 16px;
+}
+/* Narrow panes: the tool palette moves to the leading edge and the zoom control stacks above
+   it, so the two never overlap (docs/design/ui-standards.md, responsive). */
+@container kx-canvas (max-width: 1000px) {
+  .kx-canvas-toolbar {
+    left: 16px;
+    max-width: calc(100% - 32px);
+    overflow-x: auto;
+    transform: none;
+    scrollbar-width: none;
+  }
+  .kx-canvas-zoom {
+    bottom: 68px;
+  }
 }
 .kx-canvas-toolbar button,
 .kx-canvas-zoom button {
