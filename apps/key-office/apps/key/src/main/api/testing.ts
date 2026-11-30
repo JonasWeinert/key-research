@@ -1,0 +1,22 @@
+/** In-process test fixtures: never open an Electron window or a socket. */
+import { vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { ActionCatalogueService, type ActionHosts } from "../actions";
+import { UiActions, type UiWindowHost } from "../actions-ui";
+import type { ActionCatalogue } from "../../shared/actions";
+import type { ApiClient, ApiGrant } from "../../shared/local-api";
+import type { UiWindow } from "../../shared/actions-ui";
+import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
+export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedWrites: true, fileRoots: [], ...patch });
+export function fixture(patch: Partial<ApiGrant> = {}, extra: Partial<ExternalActionDependencies> = {}) {
+  let client: ApiClient | undefined = { id: "client", name: "Agent", createdAt: "2026-11-30T00:00:00Z", grant: grant(patch) };
+  let windows: UiWindow[] = [1, 2].map(id => ({ windowId: id, workspaceId: `w${id}`, focused: id === 1, groups: [{ groupId: `g${id}`, tabIds: [`t${id}`], activeTabId: `t${id}` }], tabs: [{ tabId: `t${id}`, groupId: `g${id}`, title: `Tab ${id}`, views: [{ viewId: `v${id}`, kind: "note", title: "Note", workspaceId: `w${id}` }] }], activeTabId: `t${id}`, activeViewId: `v${id}` }));
+  const activate = vi.fn(), close = vi.fn(async () => true);
+  const ui = new UiActions({ windows: () => windows.map(state => ({ snapshot: () => structuredClone(state), activate, close }) as unknown as UiWindowHost), renderer: vi.fn() });
+  const desktopCatalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("../../../../../../../crates/key-actions/fixtures/desktop.json", import.meta.url), "utf8"));
+  const desktop = vi.fn(async (command: string) => command === "actions_list" ? desktopCatalogue : { ok: true, result: { total: 7 } });
+  const service = new ActionCatalogueService({ desktop: desktop as ActionHosts["desktop"], office: { list: async () => [], run: vi.fn() }, ui });
+  const credentials = { current: vi.fn(async () => client && structuredClone(client)) };
+  const api = new ExternalActions({ catalogue: service, credentials, ...extra });
+  return { api, service, desktop, desktopCatalogue, activate, close, credentials, revoke: () => { client = undefined; }, windows: () => windows, replaceWindows: (next: UiWindow[]) => { windows = next; } };
+}

@@ -159,7 +159,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/credentials.test.ts` (reload, corruption, concurrent writes, permissions).
 - [x] 2 Add strict loopback request gates and bounded JSON parsing.
   Test: `main/api/request.test.ts` (Host, Origin, peer, auth syntax, body limits).
-- [ ] 3 Authorize shared catalogue calls with read-only, action, workspace and window limits.
+- [x] 3 Authorize shared catalogue calls with read-only, action, workspace and window limits.
   Test: `main/api/dispatch.test.ts` (real B1 service, forbidden calls, live ownership).
 - [ ] 4 Add REST discovery/invocation over the same validation and error envelopes.
   Test: `main/api/http.test.ts` (unknown/closed inputs, routing and identical replies).
