@@ -5,7 +5,9 @@ import { applyOp, isChange, normalPos, resolve, VimMachine, type Register, type 
 
 /** Runs a command on the editor: `job` reads the text and says what to do (null: nothing). */
 export interface VimTarget {
-  run(job: (buffer: VimBuffer) => VimEffect | null): void;
+  /** `command` says what the job is for (an adapter that reads part of the text reads more
+   *  for a long motion). */
+  run(job: (buffer: VimBuffer) => VimEffect | null, command: VimCommand): void;
 }
 
 /** The one unnamed register, shared by notes and documents (as Vim's is by its buffers). */
@@ -54,7 +56,7 @@ export class VimSession {
     if (entersInsert) { this.typed = ""; this.pendingChange = command; }
     else if (isChange(command)) this.last = { command, text: "" };
     let ran: VimEffect | null | undefined;
-    this.target.run(buffer => (ran = this.apply(command, buffer, mode)));
+    this.target.run(buffer => (ran = this.apply(command, buffer, mode)), command);
     // A synchronous editor: a command that could not run leaves the mode it would have entered.
     if (ran !== undefined && (ran?.mode ?? "normal") !== this.machine.mode && this.machine.mode === "insert") {
       this.machine.reset(ran?.mode ?? "normal");
@@ -92,7 +94,7 @@ export class VimSession {
     // A visual change repeats on as much text from the cursor: Vim's rule, simplified to the
     // same command in normal mode for operators that have one.
     if (command.type === "visualOperate") return;
-    this.target.run(buffer => this.apply(command, buffer, "normal", last.text));
+    this.target.run(buffer => this.apply(command, buffer, "normal", last.text), command);
     if (this.machine.mode === "insert") this.machine.reset("normal");
   }
 }
