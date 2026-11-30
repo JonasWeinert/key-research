@@ -40,6 +40,22 @@ export type SurfaceMessage =
   | { t: "error"; surface: string; message: string }
   | { t: "state"; surface: string; state: "starting" | "running" | "restarting" | "stopped"; message?: string };
 
+export interface PluginSettingsStore {
+  get(pluginId: string): Record<string, unknown>;
+  set(pluginId: string, values: Record<string, unknown>): void;
+}
+
+/** The setting names a plugin's pages declare; values for anything else are dropped. */
+export function settingNames(manifest: Manifest): Set<string> {
+  return new Set((manifest.contributes?.settings ?? []).flatMap((page) => Object.keys((page.schema.properties ?? {}) as object)));
+}
+export function cleanSettings(manifest: Manifest, values: unknown): Record<string, unknown> | undefined {
+  if (!values || typeof values !== "object" || Array.isArray(values)) return undefined;
+  const names = settingNames(manifest);
+  const kept = Object.fromEntries(Object.entries(values).filter(([k, v]) => names.has(k) && (v === null || ["string", "number", "boolean"].includes(typeof v)) && (typeof v !== "string" || v.length <= 4000)));
+  return kept;
+}
+
 export interface RuntimeOptions {
   pool: RendererPool;
   kernel: KernelBridge;
@@ -47,6 +63,8 @@ export interface RuntimeOptions {
   /** Wall time for one call into the plugin (activation, an action). */
   callBudgetMs?: number;
   log?(pluginId: string, level: string, message: string): void;
+  /** Each plugin's own settings values (its `contributes.settings` pages). */
+  settings?: PluginSettingsStore;
   /** Crashes in the window after which a plugin is stopped rather than restarted. */
   stopAfterCrashes?: number;
 }
@@ -246,6 +264,16 @@ export class PluginRuntime {
   /** A worker's API call: `actions.run` goes to the kernel as this plugin; the kernel services
    *  that land later (`data.*`, `settings.*`, `net.fetch`) answer unknown until then. */
   private async call(pluginId: string, method: string, params: unknown): Promise<KernelReply> {
+    if (method === "settings.get" || method === "settings.set") {
+      const manifest = this.packages.get(pluginId)?.manifest;
+      const store = this.options.settings;
+      if (!manifest || !store) return { ok: false, error: { action: method, code: "target_unavailable", message: "No settings store" } };
+      if (method === "settings.get") return { ok: true, result: store.get(pluginId) };
+      const values = cleanSettings(manifest, (params as { values?: unknown } | null)?.values);
+      if (!values) return { ok: false, error: { action: method, code: "invalid_params", message: "settings.set takes {values}" } };
+      store.set(pluginId, { ...store.get(pluginId), ...values });
+      return { ok: true, result: store.get(pluginId) };
+    }
     if (method !== "actions.run") return { ok: false, error: { action: method, code: "unknown_action", message: `The kernel has no method ${method} yet` } };
     const p = params as { name?: unknown; params?: unknown } | null;
     const args = p?.params ?? {};

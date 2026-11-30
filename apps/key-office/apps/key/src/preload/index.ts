@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("key", {
     action: (surface: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:action", surface, name, params),
     menu: (pluginId: string, name: string, params: unknown) => ipcRenderer.invoke("plugin-ui:menu", pluginId, name, params),
     restart: (pluginId: string) => ipcRenderer.send("plugin-ui:restart", pluginId),
+    settings: (pluginId: string, values?: unknown) => ipcRenderer.invoke("plugin-ui:settings", pluginId, values),
     asset: (pluginId: string, path: string) => ipcRenderer.invoke("plugin-ui:asset", pluginId, path),
     webview: (op: "show" | "move" | "close", id: string, payload?: unknown) => ipcRenderer.send("plugin-ui:webview", op, id, payload),
     onMessage: (callback: (message: unknown) => void) => {

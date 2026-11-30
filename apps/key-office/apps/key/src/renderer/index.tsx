@@ -11,6 +11,8 @@ const SlideShow = lazy(() => import("./show/SlideShow"));
 import { ContributedPage } from "./contributions/views";
 // First-party plugins' renderer parts: their panels, views, palette rows and settings pages.
 import.meta.glob("./plugins/*.tsx", { eager: true });
+// Third-party sandboxed plugins' declared UI (none unless the person allowed them).
+import { registerSandboxedPlugins } from "./plugin-ui/register";
 import "@key/design-system/styles.css";
 import "./design-shell.css";
 import "./native.css";
@@ -30,6 +32,7 @@ if (/Macintosh/.test(navigator.userAgent))
 }
 // Key's one AutoCorrect list in every text field and editable text (the note editor does its own).
 if (location.hash !== "#show") installAutoCorrect();
+if (location.hash !== "#capture" && location.hash !== "#show") void registerSandboxedPlugins();
 // <details> menus close like every other overlay (outside press, scrolling away, Escape).
 trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;

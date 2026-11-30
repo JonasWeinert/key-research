@@ -2,14 +2,14 @@
 // the IPC the shell's plugin surfaces use. The shell may mount only a component the plugin's
 // manifest contributes, and events reach a surface only from the window that mounted it.
 import { app, ipcMain, type BrowserWindow, type WebContents } from "electron";
+import { readFileSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Manifest, UiSource } from "@key/plugin-api";
 import type { ActionReply } from "../../shared/actions";
-import type { KernelReply } from "./kernel-bridge";
 import { InterimKernel, type KernelBridge } from "./kernel-bridge";
 import { RendererPool, type PoolOptions } from "./pool";
-import { PluginRuntime, type SurfaceSink } from "./runtime";
+import { cleanSettings, PluginRuntime, type PluginSettingsStore, type SurfaceSink } from "./runtime";
 import { ElectronSandbox, electronChannel } from "./sandbox";
 import { packageFile, WebviewHost } from "./webview";
 import type { DevPlugin } from "./dev-loader";
@@ -23,6 +23,20 @@ export interface PluginHostDeps {
   /** K1's gate when it lands; the interim kernel otherwise. */
   kernel?: KernelBridge;
   log?(pluginId: string, level: string, message: string): void;
+  settings?: PluginSettingsStore;
+}
+
+/** Plugin settings in one JSON file (userData/plugin-settings.json), until K2's plugin data. */
+export function fileSettingsStore(path: string): PluginSettingsStore {
+  let all: Record<string, Record<string, unknown>> = {};
+  try { all = JSON.parse(readFileSync(path, "utf8")); } catch { /* none yet */ }
+  return {
+    get: (id) => ({ ...(all[id] ?? {}) }),
+    set: (id, values) => {
+      all = { ...all, [id]: values };
+      try { writeFileSync(path, JSON.stringify(all, null, 2)); } catch (error) { console.error(`[plugins] settings not saved: ${(error as Error).message}`); }
+    },
+  };
 }
 
 /** What the shell is told about a running third-party plugin. */
@@ -58,7 +72,7 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     pluginAction: (id, name, params) => runtime.runAction(id, name, params),
     pluginIds: () => runtime.pluginIds(),
   });
-  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, log: deps.log });
+  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, log: deps.log, settings: deps.settings });
   const roots = new Map<string, string>();
   for (const plugin of plugins) {
     runtime.register(plugin);
@@ -106,6 +120,15 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     // Only an action one of the plugin's own menu entries names.
     if (!manifest || !(manifest.contributes?.menus ?? []).some((m) => m.action === name)) return { ok: false, error: { action: String(name), code: "unknown_action", message: "Not a menu action of this plugin" } };
     return runtime.menuAction(pluginId, name, (json(params) ?? {}) as Record<string, unknown>);
+  });
+  ipcMain.handle("plugin-ui:settings", (_event, pluginId, values) => {
+    const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
+    if (!manifest || !deps.settings) return null;
+    if (values !== undefined) {
+      const clean = cleanSettings(manifest, json(values));
+      if (clean) deps.settings.set(pluginId, { ...deps.settings.get(pluginId), ...clean });
+    }
+    return deps.settings.get(pluginId);
   });
   ipcMain.on("plugin-ui:restart", (_event, pluginId) => { if (str(pluginId) && runtime.manifest(pluginId)) runtime.restart(pluginId); });
   ipcMain.handle("plugin-ui:asset", async (_event, pluginId, path) => {

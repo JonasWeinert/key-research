@@ -70,7 +70,7 @@ import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
 import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
-import { startPluginHost } from "./plugin-runtime/ipc";
+import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
@@ -3969,6 +3969,7 @@ else
           destructive: (name) => DESTRUCTIVE_ACTIONS.has(name),
           window: (contents) => BrowserWindow.fromWebContents(contents),
           log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+          settings: fileSettingsStore(join(app.getPath("userData"), "plugin-settings.json")),
         }, loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
         if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
       } else ipcMain.handle("plugin-ui:plugins", () => []);
