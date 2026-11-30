@@ -144,10 +144,12 @@ it("previews and pages full-row relations even when the row is outside the view"
   const links = Array.from({ length: 12 }, (_, i) => ({ kind: "note", id: `note-${i}` }));
   const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row", links }, body: "", revision: 1, createdAt: 0, updatedAt: 0 };
   const pages: number[] = [];
+  let resolved = 0;
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_row") return row as T;
     if (command === "store_database_window") return { revision: 1, rows: [], total: 0, groups: [], resolvedRefs: [] } as T;
-    if (command === "store_database_resolve") { expect((args?.refs as unknown[]).length).toBe(8); return links.slice(0, 8).map(ref => ({ ...ref, title: ref.id, exists: true })) as T; }
+    // The row page resolves the eight previewed links; the picker resolves later pages it shows.
+    if (command === "store_database_resolve") { if (!resolved++) expect((args?.refs as unknown[]).length).toBe(8); return (args?.refs as { kind: string; id: string }[]).map(ref => ({ ...ref, title: ref.id, exists: true })) as T; }
     if (command === "store_database_cell_refs") { pages.push(Number(args?.offset)); return { refs: links.slice(Number(args?.offset)), resolvedRefs: [], total: 12 } as T; }
     throw Error(command);
   };
@@ -159,7 +161,7 @@ it("previews and pages full-row relations even when the row is outside the view"
   await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+4 more")!.click());
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".key-db-relation-editor button")].find(button => button.textContent === "+4 more")!.click());
   expect(pages).toEqual([8]);
-  expect(document.querySelector(".key-db-relation-editor")?.textContent).toContain("note-11");
+  await vi.waitFor(() => expect(document.querySelector(".key-db-relation-editor")?.textContent).toContain("note-11"));
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>(".key-db-relation-editor button")].find(button => button.textContent === "Done")!.click());
   expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "r", columnId: "links", value: links }]);
 });

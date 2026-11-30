@@ -47,6 +47,7 @@ function problem(schema: Schema, value: unknown, path: string): string | undefin
 
 /** The existing command a database action routes to (the Rust tests pin this naming). */
 export function databaseActionCommand(name: string): string {
+  if (name === "library.item.view") return "store_item_view";
   return `store_database_${name.slice("library.database.".length).replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}`;
 }
 
@@ -56,7 +57,7 @@ type Action = <T>(name: string, params: Record<string, unknown>, options?: Actio
 /** An action runner over a legacy-shaped host: validated, JSON-cloned like IPC, recorded. */
 export function databaseActionRunner(invoke: Invoke, calls: ActionCall[] = [], fallback?: Action): Action {
   return async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
-    if (!name.startsWith("library.database.")) {
+    if (!name.startsWith("library.database.") && name !== "library.item.view") {
       if (fallback) return fallback<T>(name, params, options);
       throw Error(`No test route for ${name}`);
     }

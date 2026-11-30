@@ -9,6 +9,8 @@ mod column_types;
 mod relations;
 mod paging;
 mod cell_refs;
+mod auto_add;
+pub use auto_add::*;
 pub use cell_refs::CellRefs;
 pub use paging::RELATION_PREVIEW;
 mod rollup;
@@ -27,3 +29,5 @@ use store::{ROW, row};
 pub use views::*;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod link_tests;

@@ -3,178 +3,155 @@ import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
+import { DatabaseRelationEditor, relationSaveOrder } from "./DatabaseRelationEditor";
 import type { Invoke } from "./library-api";
 import { withDatabaseActions } from "./database-specimen-actions";
 import { INBOX_ROUTES, typedHost } from "./test-action-host";
 
-const search = vi.hoisted(() => vi.fn());
-vi.mock("./item-links", () => ({ linkTargets: search, targetRef: (item: { id: string; kind: "note"; title: string }) => ({ id: item.id, itemKind: item.kind, title: item.title }) }));
 vi.stubGlobal("React", React);
 HTMLElement.prototype.scrollIntoView = () => {};
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host);
 const root = createRoot(host);
-afterEach(async () => { await act(async () => root.render(null)); search.mockReset(); });
+afterEach(async () => { await act(async () => root.render(null)); });
 const column = { id: "c", name: "Links", type: "relation", config: { kinds: ["note"] } };
+const tick = () => new Promise(resolve => setTimeout(resolve, 80));
+const titles = (list: { kind: string; id: string; title: string; anchor?: string; detail?: string }[]) => ({ titles: list, text: [], meaning: [], pending: false, semantic: false, counts: {}, all: list.length });
+const rows = () => [...document.querySelectorAll<HTMLElement>(".key-link-picker-row")];
+const row = (text: string) => rows().find(item => item.textContent?.includes(text));
+const button = (text: string) => [...host.querySelectorAll("button")].find(item => item.textContent === text)!;
+const key = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init }));
+const field = () => host.querySelector<HTMLInputElement>(".key-link-picker input")!;
 
-describe("relation cell picker", () => {
-  it("uses the note picker results and restricts kinds", async () => {
-    search.mockResolvedValue([{ kind: "note", id: "n1", title: "A note" }]);
-    const invoke: Invoke = async <T,>() => null as T;
-    const save = vi.fn();
-    await act(async () => {
-      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    expect(search).toHaveBeenCalledWith(withDatabaseActions(invoke), "w", "", ["note"], 12);
-    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("A note"));
-    expect(suggestion).toBeDefined();
-    await act(async () => suggestion!.click());
-    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+async function render(props: Partial<React.ComponentProps<typeof DatabaseRelationEditor>> & { invoke: Invoke }) {
+  const save = vi.fn(), cancel = vi.fn(), move = vi.fn();
+  // Search everywhere runs through its typed action (legacy store_find is refused).
+  await act(async () => {
+    root.render(<DatabaseRelationEditor column={column} value={[]} workspaceId="w" onSave={save} onCancel={cancel} onMove={move} {...props} invoke={withDatabaseActions(typedHost(props.invoke, INBOX_ROUTES))} />);
+  });
+  // Effects run when act ends; the search answers after that.
+  await act(async () => { await tick(); });
+  return { save, cancel, move };
+}
+
+describe("relation editor on Key's search", () => {
+  it("searches only the column's kinds, titles only, and saves what is chosen", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_find") { calls.push(args!); return titles([{ kind: "note", id: "n1", title: "A note" }]) as T; }
+      throw Error(command);
+    };
+    const { save } = await render({ invoke });
+    expect(calls[0]).toMatchObject({ kinds: ["note"], titlesOnly: true, phase: "titles" });
+    await act(async () => row("A note")!.click());
+    await act(async () => button("Done").click());
     expect(save).toHaveBeenCalledWith([{ kind: "note", id: "n1" }]);
   });
-  it("offers row anchors from a configured target database", async () => {
+
+  it("offers a target database's rows by their bound subject's current title", async () => {
     const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
       if (command === "store_database_suggestions") {
         expect(args?.databaseId).toBe("target");
-        expect(args?.search).toBe("");
-        return { titleColumn: "title", window: { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: { title: "A row" }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } } as T;
+        return { titleColumn: "title", window: { revision: 1, rows: [
+          { id: "row", subject: null, cells: { title: "A row" } },
+          { id: "bound", subject: { kind: "source", id: "s" }, cells: { title: "Old title" } },
+        ], total: 2, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Current title", exists: true }] } } as T;
       }
-      throw new Error(command);
+      throw Error(command);
     };
-    const save = vi.fn();
-    await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target", kinds: ["record"] } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("A row"));
-    expect(suggestion).toBeDefined();
-    await act(async () => suggestion!.click());
-    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+    const { save } = await render({ invoke, column: { ...column, config: { targetDatabase: "target", kinds: ["record"] } } });
+    expect(host.textContent).toContain("Current title");
+    expect(host.textContent).not.toContain("Old title");
+    await act(async () => row("A row")!.click());
+    await act(async () => button("Done").click());
     expect(save).toHaveBeenCalledWith([{ kind: "record", id: "target", anchor: "row:row" }]);
   });
-  it("uses the subject title for a bound row in a target database", async () => {
+
+  it("keeps row anchors when allowed and leaves anchored items out for subjects", async () => {
     const invoke: Invoke = async <T,>(command: string) => {
-      if (command === "store_database_suggestions") return { titleColumn: "title", window: { revision: 1, rows: [{ id: "row", subject: { kind: "source", id: "s" }, cells: { title: "Old title" } }], total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Current title", exists: true }] } } as T;
+      if (command === "store_find") return titles([{ kind: "record", id: "db", title: "Task row", detail: "Tasks", anchor: "row:r1" }, { kind: "record", id: "page", title: "Whole page" }]) as T;
       throw Error(command);
     };
-    await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target" } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    expect(document.querySelector(".ne-menu")?.textContent).toContain("Current title");
-    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Old title");
-  });
-  it("preserves row anchors from title search and excludes them for subjects", async () => {
-    search.mockResolvedValue([]);
-    // Search everywhere through its typed action (legacy store_find refused unless B1_LEGACY).
-    const invoke: Invoke = typedHost(async <T,>(command: string) => {
-      if (command === "store_find") return { titles: [{ id: "db", title: "Task row", detail: "Tasks", anchor: "row:r1" }, { id: "page", title: "Whole page" }] } as T;
-      throw Error(command);
-    }, INBOX_ROUTES);
-    const save = vi.fn();
-    const props = { column: { ...column, config: { kinds: ["record"] } }, value: [], invoke, workspaceId: "w", onSave: save, onCancel: () => {}, onMove: () => {} };
-    await act(async () => {
-      root.render(<DatabaseRelationEditor {...props} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("Task row"));
-    expect(suggestion).toBeDefined();
-    await act(async () => suggestion!.click());
-    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+    const record = { ...column, config: { kinds: ["record"] } };
+    const { save } = await render({ invoke, column: record });
+    await act(async () => row("Task row")!.click());
+    await act(async () => button("Done").click());
     expect(save).toHaveBeenCalledWith([{ kind: "record", id: "db", anchor: "row:r1" }]);
-    await act(async () => {
-      root.render(<DatabaseRelationEditor {...props} allowAnchors={false} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Task row");
-    expect(document.querySelector(".ne-menu")?.textContent).toContain("Whole page");
+    await render({ invoke, column: record, allowAnchors: false });
+    expect(row("Task row")).toBeUndefined();
+    expect(row("Whole page")).toBeDefined();
   });
-  it("excludes anchored items when selecting row subjects", async () => {
-    search.mockResolvedValue([{ kind: "note", id: "n", title: "Whole note" }, { kind: "note", id: "n", title: "Section", anchor: "heading:a" }]);
-    const invoke: Invoke = async <T,>() => null as T;
-    await act(async () => {
-      root.render(<DatabaseRelationEditor column={column} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" allowAnchors={false} onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    expect(search).toHaveBeenCalledWith(withDatabaseActions(invoke), "w", "", ["note"], 60);
-    expect(document.querySelector(".ne-menu")?.textContent).toContain("Whole note");
-    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Section");
-  });
-  it("includes workspace records through the existing title search", async () => {
-    search.mockResolvedValue([]);
-    // Search everywhere through its typed action (legacy store_find refused unless B1_LEGACY).
-    const invoke: Invoke = typedHost(async <T,>(command: string) => {
-      if (command === "store_find") return { titles: [{ id: "p", title: "Workspace page" }] } as T;
+
+  // Bug: an existing link stored with `anchor: null` and the same item picked again (no
+  // anchor) were compared with ===, so the cell saved the item twice.
+  it("does not duplicate an existing link whose anchor is null", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return titles([{ kind: "note", id: "n1", title: "A note" }]) as T;
       throw Error(command);
-    }, INBOX_ROUTES);
-    const save = vi.fn();
-    await act(async () => {
-      root.render(<DatabaseRelationEditor column={{ ...column, config: { kinds: ["record"] } }} value={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" allowAnchors={false} onSave={save} onCancel={() => {}} onMove={() => {}} />);
-      await new Promise(resolve => setTimeout(resolve, 0));
-    });
-    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("Workspace page"));
-    expect(suggestion).toBeDefined();
-    await act(async () => suggestion!.click());
-    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
-    expect(save).toHaveBeenCalledWith([{ kind: "record", id: "p" }]);
+    };
+    const { save } = await render({ invoke, value: [{ kind: "note", id: "n1", anchor: null }], refs: [{ kind: "note", id: "n1", title: "A note", exists: true }] });
+    expect(row("A note")!.getAttribute("aria-selected")).toBe("true");
+    expect(relationSaveOrder([{ kind: "note", id: "n1", anchor: null }], [{ kind: "note", id: "n1" }], [])).toEqual([{ kind: "note", id: "n1" }]);
+    await act(async () => button("Done").click());
+    expect(save).toHaveBeenCalledWith([{ kind: "note", id: "n1" }]);
   });
-});
 
-it("pages selected refs and saves removals while preserving unread refs", async () => {
-  search.mockResolvedValue([]);
-  const refs = Array.from({ length: 63 }, (_, i) => ({ kind: "note", id: `r${i}` }));
-  const offsets: number[] = [];
-  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-    if (command !== "store_database_cell_refs") throw Error(command);
-    expect(args).toEqual({ databaseId: "db", rowId: "row", columnId: "c", offset: expect.any(Number), limit: 50 });
-    const offset = Number(args?.offset); offsets.push(offset);
-    return { refs: refs.slice(offset, offset + 50), resolvedRefs: refs.slice(offset, offset + 50).map(ref => ({ ...ref, title: `Label ${ref.id}`, exists: true })), total: refs.length } as T;
-  };
-  const save = vi.fn();
-  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
-  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "+55 more")!.click());
-  expect(host.textContent).toContain("Label r8");
-  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Remove Label r8"]')!.click());
-  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
-  expect(offsets).toEqual([8, 58]);
-  expect(save).toHaveBeenCalledWith(refs.filter(ref => ref.id !== "r8"));
-});
+  // Bug: picking an item that was already chosen did nothing; it now takes it out.
+  it("toggles a chosen result off again", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return titles([{ kind: "note", id: "n1", title: "A note" }, { kind: "note", id: "n2", title: "Other" }]) as T;
+      throw Error(command);
+    };
+    const { save } = await render({ invoke, value: [{ kind: "note", id: "n1" }] });
+    await act(async () => row("A note")!.click());
+    await act(async () => row("Other")!.click());
+    await act(async () => button("Done").click());
+    expect(save).toHaveBeenCalledWith([{ kind: "note", id: "n2" }]);
+  });
 
-it("retries a failed save without losing refs fetched before the failure", async () => {
-  search.mockResolvedValue([]);
-  const refs = Array.from({ length: 63 }, (_, i) => ({ kind: "note", id: `r${i}` }));
-  const offsets: number[] = [];
-  let fail = true;
-  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-    if (command !== "store_database_cell_refs") throw Error(command);
-    const offset = Number(args?.offset); offsets.push(offset);
-    if (offset === 58 && fail) { fail = false; throw Error("Unavailable"); }
-    return { refs: refs.slice(offset, offset + 50), resolvedRefs: [], total: 63 } as T;
-  };
-  const save = vi.fn();
-  await act(async () => root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 55 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />));
-  const done = () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!;
-  await act(async () => done().click());
-  expect(save).not.toHaveBeenCalled();
-  await act(async () => done().click());
-  expect(offsets).toEqual([8, 58, 8, 58]);
-  expect(save).toHaveBeenCalledWith(refs);
-});
+  it("is keyboard first: arrows and return choose, backspace takes out, ⌘↩ saves, esc cancels, tab moves on", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return titles([{ kind: "note", id: "a", title: "Alpha" }, { kind: "note", id: "b", title: "Beta" }]) as T;
+      throw Error(command);
+    };
+    const { save, cancel } = await render({ invoke });
+    expect(document.activeElement).toBe(field());
+    await act(async () => { key(field(), { key: "Enter" }); });
+    await act(async () => { key(field(), { key: "ArrowDown" }); });
+    await act(async () => { key(field(), { key: "Enter" }); });
+    expect(host.querySelectorAll(".key-link-chip").length).toBe(2);
+    await act(async () => { key(field(), { key: "Backspace" }); });
+    expect(host.querySelectorAll(".key-link-chip").length).toBe(1);
+    await act(async () => { key(field(), { key: "Enter", metaKey: true }); await tick(); });
+    expect(save).toHaveBeenLastCalledWith([{ kind: "note", id: "a" }]);
+    const tabbed = await render({ invoke });
+    await act(async () => { key(field(), { key: "Tab", shiftKey: true }); await tick(); });
+    expect(tabbed.move).toHaveBeenCalledWith(true);
+    const again = await render({ invoke });
+    await act(async () => { key(field(), { key: "Escape" }); });
+    expect(again.cancel).toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+  });
 
-it("keeps stored order and avoids duplicates when adding an unread selection", async () => {
-  search.mockResolvedValue([{ kind: "note", id: "r10", title: "Linked later" }, { kind: "note", id: "new", title: "New note" }]);
-  const refs = Array.from({ length: 12 }, (_, i) => ({ kind: "note", id: `r${i}` }));
-  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
-    if (command === "store_database_cell_refs") return { refs: refs.slice(Number(args?.offset)), resolvedRefs: [], total: 12 } as T;
-    throw Error(command);
-  };
-  const save = vi.fn();
-  await act(async () => { root.render(<DatabaseRelationEditor cell={{ databaseId: "db", rowId: "row" }} column={column} value={{ refs: refs.slice(0, 8), more: 4 }} invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onCancel={() => {}} onMove={() => {}} />); await new Promise(resolve => setTimeout(resolve, 0)); });
-  const select = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes(title))!;
-  await act(async () => select("Linked later").click());
-  await act(async () => select("New note").click());
-  await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
-  expect(save).toHaveBeenCalledWith([...refs, { kind: "note", id: "new" }]);
+  it("creates a new row in the target database from the query", async () => {
+    const applied: unknown[] = [];
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_database_suggestions") return { titleColumn: "title", window: { revision: 1, rows: [], total: 0, groups: [], resolvedRefs: [] } } as T;
+      if (command === "store_database_open") return { schema: { columns: [], titleColumn: "name", views: [] }, revision: 4, rowCount: 0 } as T;
+      if (command === "store_database_rank_between") return "M" as T;
+      if (command === "store_database_apply") { applied.push(args); return { revision: 5, rows: [], deletedRowIds: [], entry: null } as T; }
+      throw Error(command);
+    };
+    const { save } = await render({ invoke, column: { ...column, config: { targetDatabase: "target" } } });
+    await act(async () => { const input = field(); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!; setter.call(input, "Fresh"); input.dispatchEvent(new Event("input", { bubbles: true })); await tick(); });
+    await act(async () => { row("New row “Fresh”")!.click(); await tick(); });
+    expect(applied[0]).toMatchObject({ databaseId: "target", baseRevision: 4, ops: [{ type: "addRow", rank: "M", cells: { name: "Fresh" } }] });
+    await act(async () => { button("Done").click(); await tick(); });
+    expect(save.mock.calls[0][0][0]).toMatchObject({ kind: "record", id: "target" });
+  });
+
+  it("keeps links on pages it never loaded", () => {
+    expect(relationSaveOrder([{ kind: "note", id: "a" }, { kind: "note", id: "b" }], [{ kind: "note", id: "b" }, { kind: "tag", id: "x" }], [{ kind: "note", id: "c" }]))
+      .toEqual([{ kind: "note", id: "b" }, { kind: "note", id: "c" }, { kind: "tag", id: "x" }]);
+  });
 });

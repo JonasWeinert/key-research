@@ -70,3 +70,25 @@ impl Schema {
         Ok(())
     }
 }
+
+/// The reserved cell key for links attached to any column: `{columnId: [ItemRef…]}`.
+pub const CELL_LINKS: &str = "$links";
+
+/// Keep stored cells of current columns plus the reserved `$types` and `$links` maps, the
+/// latter pruned to current columns, so deleted columns lose their values and links lazily.
+pub fn retain_cells(cells: &mut Map<String, Json>, schema: &Schema) {
+    cells.retain(|id, _| id == "$types" || id == CELL_LINKS || schema.columns.iter().any(|c| c.id == *id));
+    if let Some(Json::Object(links)) = cells.get_mut(CELL_LINKS) {
+        links.retain(|id, refs| schema.columns.iter().any(|c| c.id == *id && c.kind != "relation") && refs.as_array().is_some_and(|r| !r.is_empty()));
+    }
+    if cells.get(CELL_LINKS).and_then(Json::as_object).is_some_and(Map::is_empty) {
+        cells.remove(CELL_LINKS);
+    }
+}
+
+/// The links attached to one column of a row.
+pub fn cell_links(cells: &Map<String, Json>, column: &str) -> Vec<ItemRef> {
+    cells.get(CELL_LINKS).and_then(|links| links.get(column)).and_then(Json::as_array)
+        .map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect())
+        .unwrap_or_default()
+}

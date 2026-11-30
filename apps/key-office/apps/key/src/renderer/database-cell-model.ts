@@ -110,3 +110,16 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   if (column.type === "relation") return [...relationItems(value).map(label), ...(relationMore(value) ? [`+${relationMore(value)} more`] : [])].join(", ");
   return typeof value === "string" ? value : JSON.stringify(value);
 }
+
+/** Where a cell's popup goes: under the cell, or above it when there is more room there,
+ *  always inside the window with an 8 px margin, and no taller than the room it has (a cell
+ *  near the right edge or the bottom must not push its editor off screen or over itself). */
+export function popupPosition(cell: { left: number; top: number; bottom: number }, size: { width: number; height: number }, viewport = { width: window.innerWidth, height: window.innerHeight }) {
+  const margin = 8, gap = 4;
+  const left = Math.max(margin, Math.min(cell.left, viewport.width - size.width - margin));
+  const below = viewport.height - margin - (cell.bottom + gap);
+  const above = cell.top - gap - margin;
+  if (below >= size.height || below >= above) return { left, top: cell.bottom + gap, maxHeight: Math.max(0, Math.min(size.height, below)) };
+  const height = Math.min(size.height, above);
+  return { left, top: cell.top - gap - height, maxHeight: height };
+}

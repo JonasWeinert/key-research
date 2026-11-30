@@ -129,9 +129,9 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     let catalogue = desktop_catalogue();
     let routes = desktop_routes();
     let database: Vec<_> = catalogue.actions.iter().filter(|a| a.name.starts_with("library.database.")).collect();
-    assert_eq!(database.len(), 17);
+    assert_eq!(database.len(), 21);
     let writes: Vec<&str> = database.iter().filter(|a| a.mutates).map(|a| a.name.as_str()).collect();
-    assert_eq!(writes, ["library.database.create", "library.database.delete", "library.database.apply"]);
+    assert_eq!(writes, ["library.database.create", "library.database.delete", "library.database.apply", "library.database.addMatching", "library.database.removeAutoAdd"]);
     for spec in database {
         assert_eq!(spec.params["additionalProperties"], false, "{}", spec.name);
         assert!(spec.params["required"].as_array().unwrap().contains(&json!("workspaceId")));
@@ -142,9 +142,34 @@ fn database_specs_are_explicit_closed_and_routed_to_their_handlers() {
     }
     let apply = catalogue.actions.iter().find(|a| a.name == "library.database.apply").unwrap();
     let variants = apply.params["properties"]["ops"]["items"]["oneOf"].as_array().unwrap();
-    assert_eq!(variants.len(), 16);
+    assert_eq!(variants.len(), 17);
     for variant in variants {
         assert_eq!(variant["additionalProperties"], false);
         assert!(variant["required"].as_array().unwrap().contains(&json!("type")));
+    }
+}
+
+#[test]
+fn database_ux_actions_route_links_item_views_and_bulk_adds() {
+    for (name, args, command) in [
+        ("library.item.view", json!({"item":{"kind":"tag","id":"malaria"}}), "store_item_view"),
+        ("library.item.view", json!({"item":{"kind":"record","id":"db","anchor":"row:r"}}), "store_item_view"),
+        ("library.database.addChoices", json!({"databaseId":"db","item":{"kind":"source","id":"s"}}), "store_database_add_choices"),
+        ("library.database.addMatching", json!({"databaseId":"db","kind":"source","filters":[{"field":"tag","op":"is","value":"malaria","label":"malaria"}],"keepAdding":"Malaria"}), "store_database_add_matching"),
+        ("library.database.addMatching", json!({"databaseId":"db","kind":"person"}), "store_database_add_matching"),
+        ("library.database.autoAddRules", json!({"databaseId":"db"}), "store_database_auto_add_rules"),
+        ("library.database.removeAutoAdd", json!({"databaseId":"db","ruleId":"rule"}), "store_database_remove_auto_add"),
+        ("library.database.apply", json!({"databaseId":"db","baseRevision":3,"ops":[{"type":"setCellLinks","rowId":"r","columnId":"notes","refs":[{"kind":"collection","id":"c"},{"kind":"record","id":"db","anchor":"row:x"}]}]}), "store_database_apply"),
+    ] {
+        let (prepared_command, prepared_args) = prepared(name, args.clone());
+        assert_eq!(prepared_command, command, "{name}");
+        assert_eq!(prepared_args, args, "{name}");
+    }
+    rejected("library.database.addMatching", json!({"databaseId":"db","kind":"record"}));
+    rejected("library.item.view", json!({"item":{"kind":"tag"}}));
+    rejected("library.database.apply", json!({"databaseId":"db","baseRevision":3,"ops":[{"type":"setCellLinks","rowId":"r","columnId":"c"}]}));
+    let catalogue = desktop_catalogue();
+    for name in ["library.item.view", "library.database.addChoices", "library.database.addMatching", "library.database.autoAddRules", "library.database.removeAutoAdd"] {
+        assert!(catalogue.actions.iter().any(|a| a.name == name), "{name}");
     }
 }

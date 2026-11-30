@@ -60,6 +60,8 @@ pub use identify::{
 };
 pub use openalex::{EnrichJob, abstract_text};
 pub use properties::PropertyOption;
+pub mod item_view;
+pub use item_view::{ItemFact, cell_text};
 pub use relations::{MapLink, MapNode, RelationMap, TagPage};
 pub use linked::{LinkedDir, LinkedEntries, LinkedFile, LinkedFolder, MAX_PDF_BYTES, MAX_TEXT_BYTES, SyncReport, file_kind};
 pub use links::{Canvas, CanvasSummary, HighlightUse, ItemLinks, ItemRef, Link, LinkEnd, LinkInput, LinkTarget, canvas_links, note_title};
@@ -112,6 +114,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/018_database_row_parents.sql"),
     include_str!("migrations/019_database_bound_title_search.sql"),
     include_str!("migrations/020_database_parent_fk_index.sql"),
+    include_str!("migrations/021_database_auto_add.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;

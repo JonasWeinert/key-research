@@ -28,7 +28,25 @@ export type DatabaseOp =
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
-  | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string };
+  | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string }
+  | { type: "setCellLinks"; rowId: string; columnId: string; refs: DatabaseRef[] };
+/** The reserved cell holding links attached to any column: `{columnId: refs}`. */
+export const CELL_LINKS = "$links";
+export function cellLinks(cells: Record<string, unknown>, columnId: string): DatabaseRef[] {
+  const links = cells[CELL_LINKS] as Record<string, unknown> | undefined;
+  const refs = links && typeof links === "object" ? links[columnId] : undefined;
+  return Array.isArray(refs) ? refs.filter((ref): ref is DatabaseRef => !!ref && typeof ref === "object" && typeof (ref as DatabaseRef).id === "string" && typeof (ref as DatabaseRef).kind === "string") : [];
+}
+/** A library filter token, as the search field shows it and the store reads it. */
+export interface DatabaseFilterToken { field: string; op: string; value: string; label: string; key?: string; negate?: boolean; scope?: string; any?: DatabaseFilterToken[]; valueType?: string }
+export interface DatabaseAddChoice { id: string; label: string; kind: string; filters: DatabaseFilterToken[]; count: number }
+export interface DatabaseAddChoices { kind: string; kindLabel: string; all: DatabaseAddChoice; subsets: DatabaseAddChoice[]; present: boolean }
+export interface DatabaseAutoAddRule { id: string; databaseId: string; kind: string; filters: { field: string; op?: string | null; value: string; key?: string | null }[]; label: string; createdAt: number }
+export interface DatabaseAddResult { matched: number; added: string[]; revision: number; entry?: DatabaseJournalEntry | null; rule?: DatabaseAutoAddRule | null }
+export interface ItemFact { label: string; text?: string; refs?: DatabaseRef[] }
+export interface ItemLinkEnd { kind: string; id: string; anchor?: string | null; title: string; detail?: string | null; anchorLabel?: string | null; exists: boolean }
+export interface ItemViewLink { id: number; from: ItemLinkEnd; to: ItemLinkEnd; label?: string | null; context?: string | null; broken: boolean }
+export interface ItemView { item: ResolvedDatabaseRef | null; facts: ItemFact[]; resolvedRefs: ResolvedDatabaseRef[]; outgoing: ItemViewLink[]; backlinks: ItemViewLink[] }
 interface DatabaseJournalEntry { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean }
 export interface DatabaseApply { revision: number; rows: DatabasePageRow[]; deletedRowIds: string[]; entry: DatabaseJournalEntry | null }
 type DatabaseResidency = "shown" | "warm" | "putAway";
@@ -57,13 +75,24 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     operators: (types: string[]) => databaseAction("library.database.operators", { workspaceId, types }),
     residency: (databaseId: string, state: DatabaseResidency) => databaseAction("library.database.residency", { workspaceId, databaseId, state }),
     delete: (databaseId: string) => databaseAction("library.database.delete", { workspaceId, databaseId }),
+    addChoices: (databaseId: string, item: DatabaseRef) => databaseAction("library.database.addChoices", { workspaceId, databaseId, item: plainRef(item) }),
+    addMatching: (databaseId: string, kind: string, filters: DatabaseFilterToken[], keepAdding?: string) =>
+      databaseAction("library.database.addMatching", { workspaceId, databaseId, kind, ...(filters.length ? { filters } : {}), ...(keepAdding ? { keepAdding } : {}) }),
+    autoAddRules: (databaseId: string) => databaseAction("library.database.autoAddRules", { workspaceId, databaseId }),
+    removeAutoAdd: (databaseId: string, ruleId: string) => databaseAction("library.database.removeAutoAdd", { workspaceId, databaseId, ruleId }),
+    itemView: (item: DatabaseRef) => databaseAction("library.item.view", { workspaceId, item: plainRef(item) }),
   };
+}
+/** Only kind, id and anchor: the catalogue refuses resolved fields. */
+export function plainRef(ref: DatabaseRef): DatabaseRef {
+  return { kind: ref.kind, id: ref.id, ...(ref.anchor ? { anchor: ref.anchor } : {}) };
 }
 /** The catalogue's type mirror (actions-library.ts) names these. */
 export interface DatabaseTypes {
   DatabaseRecord: DatabaseRecord; DatabaseOpen: DatabaseOpen; DatabaseViewSpec: DatabaseViewSpec; DatabaseWindow: DatabaseWindow;
   DatabasePageRow: DatabasePageRow; DatabaseRef: DatabaseRef; ResolvedDatabaseRef: ResolvedDatabaseRef; DatabaseFormulaCheck: DatabaseFormulaCheck;
   DatabaseRollupField: DatabaseRollupField; DatabaseOp: DatabaseOp; DatabaseApply: DatabaseApply; DatabaseResidency: DatabaseResidency;
+  DatabaseAddChoices: DatabaseAddChoices; DatabaseFilterToken: DatabaseFilterToken; DatabaseAddResult: DatabaseAddResult; DatabaseAutoAddRule: DatabaseAutoAddRule; ItemView: ItemView;
 }
 
 /** Apply schema operations only; row ordering and membership remain host-owned. */
@@ -220,11 +249,19 @@ export class DatabaseClient {
         let cells = this.cellOverlay.get(op.rowId);
         if (!cells) { cells = new Map(); this.cellOverlay.set(op.rowId, cells); }
         cells.set(op.columnId, op.value);
+      } else if (op.type === "setCellLinks") {
+        let cells = this.cellOverlay.get(op.rowId);
+        if (!cells) { cells = new Map(); this.cellOverlay.set(op.rowId, cells); }
+        const links = { ...((cells.get(CELL_LINKS) as Record<string, unknown> | undefined) ?? {}), [op.columnId]: op.refs };
+        cells.set(CELL_LINKS, links);
       }
     }
     const edits = this.cellOverlay.get(row.id);
     if (!edits) return row;
-    return { ...row, cells: { ...row.cells, ...Object.fromEntries(edits) } };
+    const pending = Object.fromEntries(edits);
+    // Pending links merge into the row's own links map.
+    if (pending[CELL_LINKS]) pending[CELL_LINKS] = { ...((row.cells[CELL_LINKS] as Record<string, unknown> | undefined) ?? {}), ...(pending[CELL_LINKS] as Record<string, unknown>) };
+    return { ...row, cells: { ...row.cells, ...pending } };
   }
   private invalidateWatches() { for (const ref of this.watched) ref.token = undefined; }
   private eventRefresh() {
