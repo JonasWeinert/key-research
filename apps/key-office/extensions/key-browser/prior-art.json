@@ -208,7 +208,7 @@
         "name": "ckeditor5",
         "version": "49.1.0",
         "licence": "GPL-2.0-or-later",
-        "decision_needed": "The brief forbids GPL sources. It is test-only (loaded with licenseKey 'GPL' in a test page, never shipped), but the lead must accept that or replace the CKEditor check with a structure-only fixture."
+        "decision": "Resolved by the lead (2026-11-30, relayed by a10-insert): allowed only as a test-only devDependency (test/editors/package.json, loaded with licenseKey 'GPL' in test/editors/pages/ckeditor.mjs). Never bundled, copied from or shipped; guarded by test/test-only-deps.test.mjs on wave/a10-insert (commit 937eeceb)."
       }
     ]
   },

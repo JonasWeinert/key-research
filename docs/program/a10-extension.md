@@ -389,8 +389,9 @@ signed-in service checks are recorded separately, never called passing tests.
   (a10-insert and a10-panel confirm original code), so no notices ship; the record states the
   `vendor/README.md` path for any later port. Passed: `node --test extensions/key-browser/test/prior-art.test.mjs`
   (decisions, copyleft refusal, licence-header scan, both packages built to a temp dir: MV3 Chrome, MV2
-  Firefox) and the full extension suite (102 pass). DECISION FOR LEAD: a10-insert's test-only
-  `test/editors` devDependencies include ckeditor5 49.1.0 (GPL-2.0-or-later), never shipped.
+  Firefox) and the full extension suite (102 pass). ckeditor5 49.1.0 (GPL-2.0-or-later) in a10-insert's
+  `test/editors`: the lead allowed it as a test-only devDependency, never bundled, copied or shipped;
+  recorded in `prior-art.json`, guarded by a10-insert's `test/test-only-deps.test.mjs`.
 - [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
 
 - [x] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,

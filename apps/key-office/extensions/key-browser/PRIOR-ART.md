@@ -43,6 +43,8 @@ Unlicense (`cargo tree -p key-favicons -f "{l}"`).
 
 The real-editor adapter tests (a10-insert) install editors as devDependencies under
 `test/editors`. These packages are never part of `dist/`. One of them, **ckeditor5 49.1.0,
-is GPL-2.0-or-later**. It is used only in a test page, but the brief forbids GPL sources,
-so the lead must either accept it as a test-only tool or replace that check with a
-structure-only fixture.
+is GPL-2.0-or-later**. The lead decided (2026-11-30) that it may stay only as a test-only
+devDependency, loaded with licenseKey `GPL` in `test/editors/pages/ckeditor.mjs`. It must
+never be bundled, copied from or shipped. `test/test-only-deps.test.mjs` (a10-insert) builds
+both packages and fails on any CKSource banner, CKEditor engine class, other fixture-editor
+code or build import from `test/editors`.

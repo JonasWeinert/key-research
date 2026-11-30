@@ -59,7 +59,11 @@ test("both extension packages build with their manifests and ship no test-only p
   }
 });
 
-test("the CKEditor GPL test dependency stays flagged for the lead until resolved", () => {
-  const ck = record.test_only.packages.find((p) => p.name === "ckeditor5");
-  if (ck && copyleft.test(ck.licence)) assert.match(ck.decision_needed, /lead/);
+test("a copyleft test-only package carries the lead's recorded test-only decision", () => {
+  for (const p of record.test_only.packages.filter((p) => copyleft.test(p.licence))) {
+    assert.equal(p.decision_needed, undefined, p.name);
+    assert.match(p.decision, /lead/, p.name);
+    assert.match(p.decision, /test-only/, p.name);
+    assert.match(p.decision, /never bundled, copied from or shipped/i, p.name);
+  }
 });
