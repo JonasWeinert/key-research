@@ -11,6 +11,9 @@ mod main_workspace_tests;
 #[cfg(test)]
 #[path = "actions/property_fill_tests.rs"]
 mod property_fill_tests;
+#[cfg(test)]
+#[path = "actions/database_tests.rs"]
+mod database_tests;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
