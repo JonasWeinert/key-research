@@ -81,6 +81,7 @@ import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
 import { fileSettingsStore, startPluginHost } from "./plugin-runtime/ipc";
 import { connectKernel, gateBridge } from "./plugin-runtime/kernel-wiring";
 import { KernelGate } from "./kernel/gate";
+import { workspaceSheet } from "./kernel/workspace-sheet";
 import { WasmPluginHost, packageFolders } from "./plugin-runtime/wasm-host";
 import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
 import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
@@ -4053,7 +4054,13 @@ else
       // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
       const devFolders = devPluginFolders();
       // One gate for every sandboxed runtime: each takes the `<pluginId>.*` route for its own plugins.
-      const runtimeGate = new KernelGate(actionCatalogue);
+      let wasmManifests: BrowserManifest[] = [];
+      // A plugin's first call in a workspace asks the person in Key's sheet (Q13, K9).
+      const runtimeGate = new KernelGate(actionCatalogue, workspaceSheet({
+        window: () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
+        pluginName: (id) => wasmManifests.find((m) => m.id === id)?.name ?? (pluginHost?.runtime.manifest(id) as { name?: string } | undefined)?.name ?? id,
+        workspaceName: (id) => knownWorkspaces.find((w) => w.id === id)?.name ?? id,
+      }));
       // WASM plugins (crates/key-plugin-host), on the kernel's grants, limits and ledger.
       wasmHost = new WasmPluginHost({
         executable: wasmHostExecutable, kernel: kernelClient, gate: runtimeGate,
@@ -4061,7 +4068,6 @@ else
         log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
         crashed: (pluginId, message, quarantined) => notify("error", quarantined ? `${pluginId} stopped after crashing repeatedly.` : `${pluginId} stopped with an error.`, message),
       });
-      let wasmManifests: BrowserManifest[] = [];
       if (wasmHost.available()) void wasmHost.start().then(({ plugins, issues }) => {
         wasmManifests = plugins.map((p) => p.manifest as BrowserManifest); for (const issue of issues) console.error(`[plugins] ${issue}`); }).catch((error) => console.error(`[plugins] The WASM plugin host could not start: ${error instanceof Error ? error.message : error}`));
       app.on("will-quit", () => void wasmHost?.stop());

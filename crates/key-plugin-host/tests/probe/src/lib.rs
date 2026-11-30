@@ -1,19 +1,20 @@
 //! A test plugin that does what each action's name says, including the things the host must
 //! stop: endless loops, unbounded memory, traps, ungranted network.
 wit_bindgen::generate!({
-    inline: "package key:probe; world probe { include key:plugin/plugin@0.1.0; import key:api/%library-source@0.1.0; }",
+    inline: "package key:probe; world probe { include key:plugin/listener@0.1.0; import key:api/%library-source@0.1.0; }",
     path: "../../wit",
     world: "key:probe/probe",
     generate_all,
 });
 
-use exports::key::plugin::{handlers, lifecycle};
+use exports::key::plugin::{handlers, lifecycle, listeners};
 use key::api::types::{ActionError, ErrorCode};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static CALLS: AtomicU64 = AtomicU64::new(0);
 static mut HOARD: Vec<Vec<u8>> = Vec::new();
+static mut SEEN: Vec<String> = Vec::new();
 
 struct Probe;
 
@@ -77,12 +78,41 @@ impl handlers::Guest for Probe {
                     Err(e) => Ok(json!({"error": {"code": format!("{:?}", e.code), "message": e.message}}).to_string()),
                 }
             }
+            "events" => {
+                #[allow(static_mut_refs)]
+                let seen = unsafe { SEEN.clone() };
+                Ok(json!({"seen": seen}).to_string())
+            }
             "log" => {
                 key::plugin::log::write(key::plugin::log::Level::Info, "probe says hello");
                 Ok("{}".into())
             }
             _ => Err(fail(&name, "unknown probe action")),
         }
+    }
+}
+
+impl listeners::Guest for Probe {
+    fn on_hook(hook: String, value: String) -> Result<listeners::HookResult, ActionError> {
+        let mut v: Value = serde_json::from_str(&value).unwrap_or(Value::Null);
+        if v["params"]["forbid"] == true {
+            return Ok(listeners::HookResult::Veto(format!("probe vetoed {hook}")));
+        }
+        if v["params"]["answer"] == true {
+            return Ok(listeners::HookResult::Answered(json!({"answeredBy": "probe"}).to_string()));
+        }
+        if v["params"].is_object() {
+            v["params"]["seenByProbe"] = json!(true);
+        }
+        Ok(listeners::HookResult::Next(v.to_string()))
+    }
+    fn on_events(events: Vec<String>) -> Result<(), ActionError> {
+        for e in events {
+            let name = serde_json::from_str::<Value>(&e).ok().and_then(|v| v["name"].as_str().map(str::to_string)).unwrap_or_default();
+            #[allow(static_mut_refs)]
+            unsafe { SEEN.push(name) };
+        }
+        Ok(())
     }
 }
 

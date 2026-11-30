@@ -91,6 +91,22 @@ struct RunAction {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct HookRun {
+    plugin_id: String,
+    hook: String,
+    #[serde(default)]
+    value: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Deliver {
+    plugin_id: String,
+    events: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Reply {
     call: u64,
     ok: bool,
@@ -150,7 +166,7 @@ fn immediate(host: &Host, bridge: &StdioBridge, packages: &Value, command: &str,
             _ => return Err(format!("Unknown plugin host command: {command}")),
         })
     })())
-    .filter(|_| !matches!(command, "actions.run" | "extract.page"))
+    .filter(|_| !matches!(command, "actions.run" | "extract.page" | "hooks.run" | "events.deliver"))
 }
 
 /// Serves main on stdin/stdout until stdin closes.
@@ -175,6 +191,8 @@ pub fn serve_stdio(host: Arc<Host>, bridge: Arc<StdioBridge>, packages: Value, r
         std::thread::spawn(move || {
             let r = match command.as_str() {
                 "actions.run" => args::<RunAction>(a).map(|c| outcome(host.run_action(&c.plugin_id, &c.action, &c.params))),
+                "hooks.run" => args::<HookRun>(a).map(|h| outcome(host.run_hook(&h.plugin_id, &h.hook, &h.value))),
+                "events.deliver" => args::<Deliver>(a).map(|d| outcome(host.deliver(&d.plugin_id, &d.events).map(|()| json!({})))),
                 "extract.page" => args::<Snapshot>(a.get("snapshot").cloned().unwrap_or(Value::Null)).map(|s| extract_page(&host, &s)),
                 _ => Err(format!("Unknown plugin host command: {command}")),
             };

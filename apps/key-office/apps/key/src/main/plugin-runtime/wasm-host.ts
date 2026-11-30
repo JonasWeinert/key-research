@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../../shared/actions";
-import type { Caller, Verdict } from "../../shared/kernel";
+import type { Caller, FactBatch, HookResult, Verdict } from "../../shared/kernel";
 import { RustHost } from "../rust-bridge";
 
 /** The package folders under a packages root (each with a manifest.json). */
@@ -32,6 +32,7 @@ export interface WasmKernel {
 export interface WasmGate {
   reply(caller: Caller, action: string, params: Record<string, unknown>, options?: { gesture?: boolean; workspaceId?: string }): Promise<ActionReply>;
   useRuntime(run: (pluginId: string, name: string, params: Record<string, unknown>) => Promise<unknown>, owns?: (pluginId: string) => boolean): void;
+  useHooks?(run: (pluginId: string, hook: string, value: unknown) => Promise<HookResult>, owns?: (pluginId: string) => boolean): void;
 }
 
 export interface WasmHostOptions {
@@ -81,7 +82,14 @@ export class WasmPluginHost {
     this.ids = new Set(listed.plugins.map((p) => p.id));
     await this.sync();
     this.options.gate.useRuntime((pluginId, name, params) => this.run(pluginId, name, params), (id) => this.owns(id));
+    // K6: before-hooks run in the plugin; facts its filters matched are handed over in order.
+    this.options.gate.useHooks?.((pluginId, hook, value) => this.hook(pluginId, hook, value), (id) => this.owns(id));
     this.stopEvents = this.options.kernel.onEvent((name, result) => {
+      if (name === "events.wake") {
+        const { plugin } = (result ?? {}) as { plugin?: string };
+        if (plugin && this.owns(plugin)) void this.drain(plugin);
+        return;
+      }
       if (name !== "plugin.stateChanged") return;
       const { id, state } = (result ?? {}) as { id?: string; state?: string };
       if (!id || !this.owns(id)) return;
@@ -116,6 +124,31 @@ export class WasmPluginHost {
     const reply = await this.invoke<Reply>("actions.run", { pluginId, action: name, params });
     if (!reply.ok) throw new ActionRunError({ action: name, code: (reply.code as ActionErrorCode) ?? "execution_failed", message: reply.message });
     return reply.result;
+  }
+
+  /** A before-hook in a WASM listener (out-of-process listeners never act after). */
+  async hook(pluginId: string, hook: string, value: unknown): Promise<HookResult> {
+    const reply = await this.invoke<Reply>("hooks.run", { pluginId, hook, value }).catch((error) => ({ ok: false as const, code: "execution_failed", message: error instanceof Error ? error.message : String(error) }));
+    return reply.ok ? (reply.result as HookResult) : { kind: "error", message: reply.message };
+  }
+
+  private draining = new Map<string, Promise<void>>();
+  /** Hands a woken plugin its unread facts, acknowledging each batch it took. */
+  drain(pluginId: string): Promise<void> {
+    const running = this.draining.get(pluginId);
+    if (running) return running;
+    const run = (async () => {
+      for (let round = 0; round < 50; round++) {
+        const batch = await this.options.kernel.invoke<FactBatch>("events.read", { consumer: pluginId, limit: 100 });
+        if (!batch.events.length) return;
+        const reply = await this.invoke<Reply>("events.deliver", { pluginId, events: batch.events });
+        if (!reply.ok) return; // not acknowledged: handed again after a restart
+        await this.options.kernel.invoke("events.ack", { consumer: pluginId, cursor: batch.cursor });
+        if (!batch.more) return;
+      }
+    })().catch(() => undefined).finally(() => this.draining.delete(pluginId));
+    this.draining.set(pluginId, run);
+    return run;
   }
 
   /** Raises a plugin's safety limits (the kernel checks they are not below the defaults). */

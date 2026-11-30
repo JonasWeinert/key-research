@@ -112,6 +112,23 @@ interface handlers {
     run-action: func(name: string, params: json) -> result<json, action-error>;
 }
 
+/// Optional: a plugin that declares `events` filters or `intercept` hooks exports this
+/// (world `listener`). Out-of-process listeners act before the operation only.
+interface listeners {
+    use key:api/types@0.1.0.{json, action-error};
+    variant hook-result {
+        /// Continue with this (possibly rewritten) value.
+        next(json),
+        /// Answer instead of the operation.
+        answered(json),
+        /// Stop it, with the reason the person sees.
+        veto(string),
+    }
+    on-hook: func(hook: string, value: json) -> result<hook-result, action-error>;
+    /// Facts that passed the manifest's filters, in journal order.
+    on-events: func(events: list<json>) -> result<_, action-error>;
+}
+
 interface extract {
     use types.{page-snapshot, proposal, extract-error};
     extract: func(page: page-snapshot) -> result<list<proposal>, extract-error>;
@@ -124,6 +141,11 @@ world plugin {
     import log;
     export lifecycle;
     export handlers;
+}
+
+world listener {
+    include plugin;
+    export listeners;
 }
 
 world extractor {

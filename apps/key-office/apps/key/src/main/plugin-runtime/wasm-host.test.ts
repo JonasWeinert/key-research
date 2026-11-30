@@ -36,7 +36,8 @@ describe("the WASM plugin host on the kernel", () => {
       firstPartyPackages: [join(repository, "plugins/packages/org.key.springer")],
     });
     const service = new ActionCatalogueService({ desktop: desktop as unknown as ActionHosts["desktop"], office: { list: async () => [], run: vi.fn() }, kernel: () => kernel });
-    gate = new KernelGate(service);
+    // The person allows the plugin in the workspace when Key asks (Q13).
+    gate = new KernelGate(service, async () => "allow");
     host = new WasmPluginHost({
       executable: hostExecutable, kernel, gate,
       packages: [join(repository, "plugins/packages"), join(repository, "plugins/examples/packages")],
@@ -69,6 +70,13 @@ describe("the WASM plugin host on the kernel", () => {
     const { entries } = await kernel.audit(undefined, 200);
     expect(entries.some((e) => e.caller === `plugin:${ID}` && e.subject === "library.source.get" && e.outcome === "allow")).toBe(true);
     expect(desktop.mock.calls.some(([command]) => command !== "actions_list")).toBe(true);
+  }, 60_000);
+
+  it("runs before-hooks and hands over facts for its plugins", async () => {
+    await kernel.enable(ID);
+    // Word Count exports no listeners: its answer to a hook is to pass the value on.
+    expect(await host.hook(ID, "action.run", { action: "library.source.get", params: { id: "s1" } })).toEqual({ kind: "next", value: { action: "library.source.get", params: { id: "s1" } } });
+    await expect(host.drain(ID)).resolves.toBeUndefined();
   }, 60_000);
 
   it("turns off with the kernel and unloads when idle", async () => {

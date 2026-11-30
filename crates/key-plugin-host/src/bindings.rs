@@ -19,3 +19,17 @@ pub mod extractor {
         },
     });
 }
+
+pub mod listener {
+    wasmtime::component::bindgen!({
+        path: "wit",
+        world: "key:plugin/listener",
+        with: {
+            "key:plugin/secrets": super::plugin::key::plugin::secrets,
+            "key:plugin/net": super::plugin::key::plugin::net,
+            "key:plugin/log": super::plugin::key::plugin::log,
+            "key:api/types": super::plugin::key::api::types,
+            "key:api/actions": super::plugin::key::api::actions,
+        },
+    });
+}

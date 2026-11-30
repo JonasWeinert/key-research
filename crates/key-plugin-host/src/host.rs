@@ -1,6 +1,6 @@
 //! The plugin host: verified packages, on-demand instances, grant-scoped linking, safety
 //! limits, crash isolation and idle unload (plugins.md §3.2).
-use crate::bindings::{extractor, plugin};
+use crate::bindings::{extractor, listener, plugin};
 use crate::bridge::{Bridge, CallError};
 use crate::catalogue::{self, ApiTable};
 use key_extension_package::{DenyAllSignatureVerifier, PackageLimits, PackageLoader, SignaturePolicy};
@@ -258,6 +258,8 @@ impl plugin::key::plugin::log::Host for Sandboxed<State> {
 
 enum Bound {
     Plugin(plugin::Plugin),
+    /// A plugin that also exports `listeners` (events and before-hooks).
+    Listener(listener::Listener),
     Extractor(extractor::Extractor),
 }
 
@@ -465,10 +467,17 @@ impl Host {
         };
         let bound = if world.starts_with("key:plugin/extractor") {
             Bound::Extractor(extractor::Extractor::instantiate(&mut store, &component, &linker).map_err(refused)?)
-        } else if world.starts_with("key:plugin/plugin") {
-            let p = plugin::Plugin::instantiate(&mut store, &component, &linker).map_err(refused)?;
-            p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(|err| CallError::new("execution_failed", format!("{err:#}")))?;
-            Bound::Plugin(p)
+        } else if world.starts_with("key:plugin/plugin") || world.starts_with("key:plugin/listener") {
+            let listens = component.component_type().exports(self.runtime.engine()).any(|(name, _)| name.starts_with("key:plugin/listeners@"));
+            if listens {
+                let p = listener::Listener::instantiate(&mut store, &component, &linker).map_err(refused)?;
+                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(|err| CallError::new("execution_failed", format!("{err:#}")))?;
+                Bound::Listener(p)
+            } else {
+                let p = plugin::Plugin::instantiate(&mut store, &component, &linker).map_err(refused)?;
+                p.key_plugin_lifecycle().call_activate(&mut store, "action").map_err(|err| CallError::new("execution_failed", format!("{err:#}")))?;
+                Bound::Plugin(p)
+            }
         } else {
             return Err(CallError::new("execution_failed", format!("{id} targets an unknown world {world}")));
         };
@@ -563,6 +572,7 @@ impl Host {
         let params = params.to_string();
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Plugin(p) => p.key_plugin_handlers().call_run_action(&mut live.store, action, &params),
+            Bound::Listener(p) => p.key_plugin_handlers().call_run_action(&mut live.store, action, &params),
             Bound::Extractor(_) => Ok(Err(plugin::key::api::types::ActionError { action: action.into(), code: plugin::key::api::types::ErrorCode::UnknownAction, message: "An extractor has no actions".into() })),
         })?;
         match r {
@@ -579,6 +589,38 @@ impl Host {
                 };
                 Err(CallError::new(code, e.message))
             }
+        }
+    }
+
+    /// A before-hook (K6): the listener's answer as the kernel's `HookResult`
+    /// (`{kind: next|answer|veto, …}`). Plugins without `listeners` pass.
+    pub fn run_hook(&self, id: &str, hook: &str, value: &Value) -> Result<Value, CallError> {
+        use listener::exports::key::plugin::listeners::HookResult;
+        let text = value.to_string();
+        let (r, _) = self.call(id, |live| match &live.bound {
+            Bound::Listener(l) => l.key_plugin_listeners().call_on_hook(&mut live.store, hook, &text).map(Some),
+            _ => Ok(None),
+        })?;
+        let parse = |t: &str| serde_json::from_str::<Value>(t).map_err(|e| CallError::new("execution_failed", format!("{id} answered the hook with invalid JSON: {e}")));
+        Ok(match r {
+            None => json!({"kind": "next", "value": value}),
+            Some(Ok(HookResult::Next(t))) => json!({"kind": "next", "value": parse(&t)?}),
+            Some(Ok(HookResult::Answered(t))) => json!({"kind": "answer", "value": parse(&t)?}),
+            Some(Ok(HookResult::Veto(reason))) => json!({"kind": "veto", "reason": reason}),
+            Some(Err(e)) => json!({"kind": "error", "message": e.message}),
+        })
+    }
+
+    /// Facts that passed the plugin's filters (K6), in journal order. Ok when it took them.
+    pub fn deliver(&self, id: &str, events: &[Value]) -> Result<(), CallError> {
+        let list: Vec<String> = events.iter().map(Value::to_string).collect();
+        let (r, _) = self.call(id, |live| match &live.bound {
+            Bound::Listener(l) => l.key_plugin_listeners().call_on_events(&mut live.store, &list).map(Some),
+            _ => Ok(None),
+        })?;
+        match r {
+            None | Some(Ok(())) => Ok(()),
+            Some(Err(e)) => Err(CallError::new("execution_failed", e.message)),
         }
     }
 
@@ -600,7 +642,7 @@ impl Host {
         let snapshot = page.to_wit();
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Extractor(x) => x.key_plugin_extract().call_extract(&mut live.store, &snapshot),
-            Bound::Plugin(_) => Ok(Err(extractor::key::plugin::types::ExtractError::NotApplicable)),
+            Bound::Plugin(_) | Bound::Listener(_) => Ok(Err(extractor::key::plugin::types::ExtractError::NotApplicable)),
         })?;
         use extractor::key::plugin::types::ExtractError;
         match r {

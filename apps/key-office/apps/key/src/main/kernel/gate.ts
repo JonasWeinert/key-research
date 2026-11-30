@@ -11,6 +11,7 @@ import type { ActionCatalogueService, ActionHosts } from "../actions";
 export type GateAnswer = "allow" | "allWorkspaces" | null;
 export type GateAsk = (question: { caller: Caller; action: string; reason: string; workspaceId?: string }) => Promise<GateAnswer>;
 type RuntimeRun = NonNullable<ActionHosts["runtime"]>["run"];
+type HookRun = NonNullable<ActionHosts["hooks"]>["run"];
 
 export class KernelGate {
   constructor(
@@ -31,9 +32,20 @@ export class KernelGate {
     return this.catalogue.reply(decision.action, params, transport, decision);
   }
   /** Where plugins' hook listeners run (`action.run` interceptors before a call; K6). */
-  useHooks(run: NonNullable<ActionHosts["hooks"]>["run"]): void {
-    this.catalogue.useHooks({ run });
+  useHooks(run: HookRun, owns?: (pluginId: string) => boolean): void {
+    if (!owns) {
+      this.catalogue.useHooks({ run });
+      return;
+    }
+    this.hookRunners.push({ owns, run });
+    this.catalogue.useHooks({
+      run: (pluginId, hook, value) => {
+        const runner = this.hookRunners.find((r) => r.owns(pluginId));
+        return runner ? runner.run(pluginId, hook, value) : Promise.resolve({ kind: "error" as const, message: `No runtime runs ${pluginId}` });
+      },
+    });
   }
+  private hookRunners: { owns(pluginId: string): boolean; run: HookRun }[] = [];
   private runtimes: { owns(pluginId: string): boolean; run: RuntimeRun }[] = [];
   /** The executor for actions the kernel routes to a plugin's own runtime. With `owns`, it is
    *  one of several (K5's JS workers, K8's WASM host), each serving the plugins it owns. */

@@ -249,3 +249,17 @@ fn logs_reach_main_as_the_plugin() {
     let logs: Vec<_> = main.events.lock().unwrap().iter().filter(|(n, _)| n == "plugin.log").map(|(_, p)| p.clone()).collect();
     assert_eq!(logs, vec![json!({"pluginId": P, "level": "info", "message": "probe says hello"})]);
 }
+
+#[test]
+fn listeners_run_before_hooks_and_take_filtered_facts() {
+    let (host, _main, _root) = host_granted();
+    let value = json!({"action": "library.source.get", "params": {"id": "s1"}});
+    assert_eq!(host.run_hook(P, "action.run", &value).unwrap(), json!({"kind": "next", "value": {"action": "library.source.get", "params": {"id": "s1", "seenByProbe": true}}}));
+    assert_eq!(host.run_hook(P, "action.run", &json!({"params": {"forbid": true}})).unwrap(), json!({"kind": "veto", "reason": "probe vetoed action.run"}));
+    assert_eq!(host.run_hook(P, "action.run", &json!({"params": {"answer": true}})).unwrap()["kind"], "answer");
+    host.deliver(P, &[json!({"seq": 1, "name": "item.created"}), json!({"seq": 2, "name": "item.updated"})]).unwrap();
+    assert_eq!(host.run_action(P, "org.example.probe.events", &json!({})).unwrap()["seen"], json!(["item.created", "item.updated"]));
+    // A listener that overruns is stopped like any call; the kernel skips it.
+    host.set_limits_for_tests(P, Limits { call_ms: 200, memory_mb: 32 });
+    assert!(host.run_action(P, "org.example.probe.loop", &json!({})).is_err());
+}
