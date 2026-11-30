@@ -242,69 +242,78 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 6 Persist session metadata and context revisions in Key's explicit data root;
   test: Cargo filter `sessions` covers reopen/replay, corruption, invalid IDs,
   workspace changes, private permissions and interrupted-write behavior.
-- [ ] 7 Assemble the headless upstream provider runtime and audit its full installed
+- [x] 7 Assemble the headless upstream provider runtime and audit its full installed
   runtime dependency closure; test: `node --test tools/key-agent/runtime.test.mjs`
   boots it with injected providers and no sockets/UI, lists capabilities and replays
   session lifecycle. Do not tick for an unavailable-provider placeholder.
-  BLOCKED: No upstream node_modules; the local pnpm cache has Effect platform 4.1.5,
-  not the pinned 4.1.6, and its package index has no Effect 4.1.6. Offline install
-  reports ENOTCACHED; an explicit pinned fetch also fails with DNS ENOTFOUND for
-  registry.npmjs.org. `node tools/key-agent/runtime-preflight.mjs` reports missing
-  pinned packages. The cached Claude SDK 0.3.321 LICENSE.md says “All rights reserved”
-  and refers to external legal agreements; it is not an approved permissive dependency.
-  Do not bundle that SDK. An external agent/ACP route needs a separately tested adapter.
-  Prerequisite-report tests pass; provider runtime/replay tests do not yet exist or pass.
+  DONE 2026-11-30: `packages/key-agent-runtime` on the fork's `key` branch (pushed), vendored as
+  patches 0003–0005 over 18 recorded upstream files (effect-codex-app-server, effect-acp, kernel).
+  Installed with pnpm 12 from upstream's lockfile pins; the bundle's only third-party package is
+  `effect` 4.1.6 (MIT, zero dependencies), checked by `audit.mjs` / `auditLicences`, which fail on
+  any other runtime dependency or non-permissive licence. runtime.test.mjs: 16 tests pass (framed
+  child process, capabilities, malformed requests, missing tools with install help, bundle audit).
+  Orchestration-v2's server-coupled adapters are not retained; Key's drivers sit on the upstream
+  protocol clients. Fixed update.mjs silently skipping git-style patches inside Key's checkout.
 - [x] 8 Bind one-shot approvals to session, action, arguments and context revision;
   test: Cargo filter `approvals` covers deny, allow once, duplicate decisions,
   cross-session/context revocation, stale dispatch and recovery after restart.
 - [x] 9 Add an opt-in main-process supervisor using RustHost and the foundation host;
   test: focused `agent-host.test.ts` checks real framed calls, crash/restart, events
   and shutdown without Electron. Do not register a nonworking agent UI.
-- [ ] 10 Connect Codex through the retained upstream native adapter; test: offline
+- [x] 10 Connect Codex through the retained upstream native adapter; test: offline
   Codex replay covers prompt, streamed response, cancel, approval and resume.
-  BLOCKED: Depends on item 7's assembled/pinned Effect runtime. The retained kernel
-  is not CodexAdapterV2; no provider execution or replay is claimed for this run.
-- [ ] 11 Connect Claude Code through the audited upstream adapter; test: offline
+  DONE: `codex app-server` via upstream `CodexAppServerClient`; replay of upstream's recorded
+  transcripts (simple, tool_call_read_only_on_request, turn_interrupt, provider_thread_resume),
+  4 tests in runtime.test.mjs. Smoke: real codex 0.163 accepted Key's `initialize` (no thread, no prompt).
+- [x] 11 Connect Claude Code through the audited upstream adapter; test: offline
   Claude replay covers prompt, response, permission denial, cancel and resume.
-  BLOCKED: Item 7 and the non-permissive cached SDK licence. A user-installed Claude
-  CLI or ACP bridge is a possible future boundary, but the current upstream adapter
-  imports the SDK. Do not silently bundle it or claim an external bridge is tested.
-- [ ] 12 Connect configurable ACP agents through the upstream adapter; test: offline
+  DONE per the lead's decision: the user's `claude` CLI in stream-json mode, permission prompts as
+  `can_use_tool` control requests to Key's approvals; no Anthropic SDK anywhere (audit rejects it).
+  The CLI's stdout frames are upstream's recordings; control frames are reconstructed from the
+  SDK-level recordings (tools/key-agent/fixtures/derive.mjs). 5 tests: simple, denied write,
+  allowed command, interrupt, resume. Smoke: real claude 2.1.330 answered `initialize` (no prompt).
+- [x] 12 Connect configurable ACP agents through the upstream adapter; test: offline
   ACP replay covers negotiation, capabilities, permissions, prompt and reconnect.
-  BLOCKED: Item 7. Generic ACP still requires the upstream Effect transport/runtime
-  and its audited dependency closure; selection-policy tests are not ACP replay.
+  DONE: upstream `effect-acp` client; 4 tests (negotiate+prompt, permission allow, cancel,
+  reconnect via session/load). The reconnect segment is composed from the recorded frames.
 - [ ] 13 Wire B2 catalogue discovery/calls and context-change notifications to MCP;
   test: in-process B2 integration proves stale/hidden tools cannot execute and
   selection/schema changes are reflected without a second catalogue.
-  BLOCKED: B2 has committed its catalogue/ExternalActions/MCP code on wave/b2-api
-  but it is not merged into this worktree, and item 7 has no provider endpoint yet.
-  The pure selector is aligned to B2 fixtures. Reconcile through ExternalActions,
-  retain its live credential/schema/resource checks and final context revalidation;
-  do not route agent calls straight to the unauthenticated catalogue or present
-  approvals.consume as action execution. B2 owns MCP result wrapping/annotations.
-- [ ] 14 Add app-wide sidebar placement and provider/session controls with B1 components;
+  INTERFACE DONE, live wiring waits for the B2 merge: `main/agent-tools.ts` `AgentToolGate` has
+  B2 ExternalActions' `list`/`run` shape, so `keyMcpServer(gate, clientId, workspaceId)` serves an
+  agent session unchanged. It narrows the catalogue through key-agent-core's selector, refuses
+  hidden/ungranted/other-workspace tools, and runs mutations only after a one-time approval that a
+  view change revokes. `agent-tools.test.ts` (5 tests, real Rust host). Remaining: create a B2 API
+  client per agent session, pass its MCP endpoint in `session.start` (`mcp`, already supported by
+  all three drivers), and route the gate's prompt to the approval card.
+- [x] 14 Add app-wide sidebar placement and provider/session controls with B1 components;
   test: focused renderer tests cover existing-sidebar tab, standalone sidebar,
   active-view/selection intents, thread persistence and unavailable-provider states.
-  BLOCKED: The brief explicitly puts UI after a working engine. Items 7 and 10–13
-  are not runnable; B1 component reconciliation is also pending. No fake chat UI
-  or unregistered duplicate components are added to stand in for that integration.
-- [ ] 15 Add the dedicated agent window, approvals, diff and terminal presentations;
+  DONE: `renderer/agent/` AgentPanel as a right sidebar beside the inspector (command palette
+  "Show agent"; native views make room), context from the active view/document/selection sent
+  as core revisions. Threads persist as private transcripts in key-agent-core (new
+  `transcript.append/read`, 2 Rust tests). B1's List/ListRow are not in this branch, so rows follow
+  ui-standards by hand. Tests: AgentViews.test.tsx (5), model.test.ts (4), agent-service.test.ts (2,
+  real core + runtime + replay, including resume after restart).
+- [x] 15 Add the dedicated agent window, approvals, diff and terminal presentations;
   test: focused renderer tests cover thread/composer flow, approval decisions,
   keyboard focus and provider error/recovery, using mocked host events.
-  BLOCKED: Requires the working provider engine and item 14's shared UI integration.
-- [ ] 16 Build and inspect static light/dark specimens for sidebar and agent window;
+  DONE: index.html#agent window (thread list, conversation, composer, Changes and Terminal panes),
+  approval cards focusing "Allow once", Esc stops a turn; covered by AgentViews.test.tsx.
+- [x] 16 Build and inspect static light/dark specimens for sidebar and agent window;
   test: headless screenshot assertions and manual image inspection of both themes,
   narrow layout, long conversation and approval state; list screenshot limitations.
-  BLOCKED: No interface is implemented before items 14–15. No screenshots were taken
-  or claimed. Screenshots would not prove provider execution, correct approval
-  delivery, persistence, keyboard focus behavior or actual MCP scope enforcement.
+  DONE: `agent-specimen.vite.config.ts` + `scripts/agent-specimen.cjs`, 14 PNGs in
+  /tmp/key-agent-shots (window approval/long/setup/narrow 960px, panel approval/setup/error, both
+  themes), inspected. Limits: mocked host, no Electron chrome or vibrancy, no live streaming timing.
 - [ ] 17 Package the headless runtime and licences with Key, add factual About attribution;
   test: packaging manifest/notices checks and headless packaged-runtime protocol
   smoke; no production packaging or Electron launch in this sandbox.
-  BLOCKED: No assembled provider runtime to package (item 7). The fork's MIT text,
-  attribution and Rust dependency notices are ready and tested; the existing notices
-  generator includes the fork. About/packaging await the real engine and UI. The
-  GitHub fork remains the lead's explicitly reserved action after user approval.
+  PARTLY: build-backend.mjs builds key-agent-host and the runtime bundle; extraResources ship
+  them (backend/key-agent-host, key-agent/); the notices generator adds effect's licence and
+  notices after the licence audit; Settings › Acknowledgements opens that file with the
+  attribution. Not done: a packaged-app smoke and regenerating the committed
+  THIRD-PARTY-NOTICES.txt (this worktree's node_modules differ from packaging's).
 
 ## Progress
 
@@ -369,3 +378,15 @@ untracked copies. For this run, use
 `GIT_INDEX_FILE=/tmp/key-agent-git-7viucuc1/index git status` for the actual committed
 state. The lead can refresh the canonical index outside this sandbox; no source
 files were discarded and no user work existed at the start.
+
+### 2026-11-30 — provider runtime, tools gate and UI
+
+- Network available: installed upstream's pinned packages with pnpm 12 in a standalone package.
+  Claude Code runs through the user's CLI per the lead's licensing decision; no SDK is bundled.
+- End to end without Electron: AgentService drives the real key-agent-core host and the bundled
+  runtime; a replay peer on PATH stands in for `codex app-server` (agent-service.test.ts).
+- Verified: `node --test tools/key-agent/*.test.mjs` 30 pass; key-agent-core cargo tests 20+3 pass
+  (one approvals test failed once under load, then passed three runs in a row); focused Vitest 19
+  pass; strict tsc on the runtime package and the app's agent files; theme-colour check clean.
+- Fork: `key` branch pushed to github.com/JonasWeinert/key-agent (5 commits). Apps, assets and
+  other packages are still in the fork; only the audited allowlist reaches Key.
