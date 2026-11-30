@@ -377,6 +377,18 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- This run added `$parent` filters (`empty`, `notEmpty`, `is`, `isNot`) over snapshot
+  parent identities, and verified host windows refresh after a parent edit. It also made
+  `$subitems` rollups read direct children in a batch through the sibling index, even
+  when the first snapshot chunk does not contain them. A store test covered counts,
+  checkbox progress, grandchildren and duplicate parent inputs; a host test covered
+  refresh after a child edit. All nine focused rollup tests and both focused host tests
+  passed in debug. Phase 6.3 remains open for computed rollup targets; 6.9 remains open
+  for nested ordering, collapse, ancestor context, child counts and tree performance.
+  The general built-in relations, layouts, round-two contract and progress checklist
+  remain open. No checklist item was ticked. Commits used a temporary index because the
+  sandbox denies the worktree's Git index and HEAD locks; the normal index is now stale.
+
 - Phase 6.9 has started: full and chunked snapshots and rollup-target reads now retain
   `parentId`; repeated parent ids are interned and included in the snapshot estimate.
   A focused snapshot test, eight rollup tests and the host dispatch test passed in debug. Nested ordering,

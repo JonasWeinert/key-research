@@ -242,9 +242,9 @@ only for `cargo test --release -p key-store` performance tests.
       sum / average / min / max / earliest / latest of a field of the targets (a column of
       the target database, or a lookup field of a source), resolved in batch for the rows
       needed. Invalidated by the host generation counter. Tests.
-      BLOCKED: The contract also requires `$subitems` as a rollup relation; its
-      built-in relation and view integration are not available until 6.9–6.10. Computed rollup
-      targets also remain to be implemented and tested before this can be ticked.
+      BLOCKED: Computed rollup targets remain to be implemented and tested before this
+      can be ticked. `$subitems` rollups now resolve direct children in batches; the
+      general built-in relation and view integration remain part of 6.9–6.10.
 - [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
       and text cells, shown with its database's name, and opens the database at the row.
       Keep it indexed (FTS maintained on row write in the same transaction), not scanned.
