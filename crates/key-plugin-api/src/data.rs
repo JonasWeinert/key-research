@@ -55,8 +55,9 @@ pub enum DataScope {
     Item,
     /// Belongs to the workspace: exported and synced with it.
     Workspace,
-    /// This device only: caches and local state; never synced or exported.
-    Device,
+    /// Rebuildable cache only: stays on this device, never synced or exported, and may be
+    /// dropped at any time. Anything that cannot be rebuilt uses `item` or `workspace`.
+    Cache,
 }
 
 /// The kernel creates an expression index over `json_extract(data, path)` for each path.

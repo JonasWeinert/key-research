@@ -18,15 +18,22 @@ export default definePlugin({
         ? await key.actions.run("cite.reference.format", { workspaceId, ids: withFiles.map(s => s.id), style: settings.style, format: "text" })
         : { entries: [] };
 
-      // share.compose is a shell action behind the `systemShare` grant. Files are named by
-      // item and file id; the plugin never sees a path. Main copies each file into a share
-      // folder (main/share.ts) and asks macOS for a Mail compose window.
-      await key.actions.run("share.compose", {
-        via: "mail",
+      // os.mail.compose is the kernel's mail service (Rust, NSSharingService composeEmail on
+      // macOS) behind the `os` grant. Files are named by item and file id; the plugin never
+      // sees a path. The kernel resolves and copies each file into a share folder and starts
+      // the message in the user's mail app. With no mail app configured it answers
+      // `target_unavailable`, and the plugin falls back to the share sheet (os.share.show).
+      const message = {
         subject: withFiles.length === 1 ? withFiles[0].title : `${withFiles.length} papers`,
         body: references.entries.join("\n\n"),
         attachments: withFiles.map(s => ({ workspaceId, itemId: s.id, file: "primary" })),
-      });
+      };
+      try {
+        await key.os.mail.compose(message);
+      } catch (error) {
+        if (key.errorCode(error) !== "target_unavailable") throw error;
+        await key.os.share.show({ attachments: message.attachments, text: message.body });
+      }
       return { attached: withFiles.length };
     },
   },

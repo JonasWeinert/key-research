@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "publisher": { "id": "com.example", "name": "Example Software" },
   "description": "Warm paper tones for long reading sessions, in light and dark.",
-  "license": "CC-BY-4.0",
+  "license": "CC-BY-4.0 AND OFL-1.1",
   "layer": "user",
   "keyApi": "^0.1",
   "runtime": { "kind": "declarative" },
@@ -36,7 +36,19 @@
           "tab.active": { "background": "kx-bg-raised" },
           "reader.canvas": { "background": "kx-bg-sunken" },
           "button.primary": { "background": "kx-accent", "foreground": "kx-on-accent", "radius": "6px" }
-        }
+        },
+        "fonts": [
+          {
+            "role": "serif",
+            "family": "Literata",
+            "files": [
+              { "path": "fonts/Literata-Regular.woff2", "weight": 400 },
+              { "path": "fonts/Literata-Italic.woff2", "weight": 400, "italic": true },
+              { "path": "fonts/Literata-SemiBold.woff2", "weight": 600 }
+            ]
+          },
+          { "role": "display", "family": "New York" }
+        ]
       },
       {
         "id": "paper-dark",
@@ -61,7 +73,19 @@
         "slots": {
           "sidebar": { "material": "solid", "background": "kx-sidebar-tint" },
           "reader.canvas": { "background": "kx-bg-sunken" }
-        }
+        },
+        "fonts": [
+          {
+            "role": "serif",
+            "family": "Literata",
+            "files": [
+              { "path": "fonts/Literata-Regular.woff2", "weight": 400 },
+              { "path": "fonts/Literata-Italic.woff2", "weight": 400, "italic": true },
+              { "path": "fonts/Literata-SemiBold.woff2", "weight": 600 }
+            ]
+          },
+          { "role": "display", "family": "New York" }
+        ]
       }
     ]
   },

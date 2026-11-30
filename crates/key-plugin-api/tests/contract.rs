@@ -251,3 +251,56 @@ fn architecture_doc_embeds_the_current_full_manifest() {
     let embedded: Value = serde_json::from_str(block).unwrap();
     assert_eq!(embedded, example("replications"));
 }
+
+#[test]
+fn theme_fonts_come_from_the_package_or_the_system_only() {
+    let mut value = example("paper-theme");
+    let theme = &mut value["contributes"]["themes"][0];
+    theme["tokens"]["kx-font"] = json!("Comic Sans");
+    theme["fonts"] = json!([
+        { "role": "ui", "family": "Remote", "files": [{ "path": "https://fonts.example.com/x.woff2" }] },
+        { "role": "ui", "family": "Second" },
+        { "role": "serif", "family": "Bad; font", "files": [{ "path": "../x.woff2" }] },
+        { "role": "mono", "family": "Mono", "files": [{ "path": "fonts/mono.svg", "weight": 450 }] }
+    ]);
+    let found = issues(value);
+    for expected in [
+        "fonts are set with `fonts`",
+        "never a URL",
+        "one font per role",
+        "letters, digits, spaces and hyphens",
+        "not a package-relative path",
+        ".woff2, .otf or .ttf",
+        "steps of 100",
+    ] {
+        assert!(
+            found.iter().any(|i| i.contains(expected)),
+            "{expected} in {found:#?}"
+        );
+    }
+}
+
+#[test]
+fn history_is_sealed_and_os_services_are_kernel_seams() {
+    assert!(key_plugin_api::is_sealed("kernel.history"));
+    for os in [
+        "os.share",
+        "os.mail",
+        "os.notifications",
+        "os.dialogs",
+        "os.files",
+        "os.dragOut",
+        "os.services",
+    ] {
+        let seam = key_plugin_api::seam_definition(os).unwrap();
+        assert_eq!(seam.owner, "kernel", "{os}");
+    }
+    let mut value = example("springer-extractor");
+    value["provides"] = json!([{ "seam": "kernel.history", "version": "1.0.0" }]);
+    value["permissions"][0]["permission"]["seams"] = json!(["kernel.history"]);
+    assert!(
+        issues(value)
+            .iter()
+            .any(|i| i.contains("kernel.history is sealed"))
+    );
+}

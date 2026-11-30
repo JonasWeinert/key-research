@@ -11,8 +11,8 @@
   "runtime": { "kind": "jsWorker", "entry": "dist/worker.js" },
   "permissions": [
     { "permission": { "kind": "itemsRead", "kinds": ["source"] }, "reason": "Reads the title and file of the sources you attach." },
-    { "permission": { "kind": "actions", "patterns": ["library.source.get", "cite.reference.format", "share.compose"] }, "reason": "Formats the reference and opens the mail composer." },
-    { "permission": { "kind": "systemShare" }, "reason": "Hands the file to Mail." }
+    { "permission": { "kind": "actions", "patterns": ["library.source.get", "cite.reference.format"] }, "reason": "Reads the sources and formats their references." },
+    { "permission": { "kind": "os", "services": ["mail", "share"] }, "reason": "Starts a new message in your mail app, or offers the share sheet when there is none." }
   ],
   "contributes": {
     "actions": [

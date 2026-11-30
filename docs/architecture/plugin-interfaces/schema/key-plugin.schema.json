@@ -532,17 +532,24 @@
         },
         {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
+            "services": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OsService"
+              }
+            },
             "kind": {
               "type": "string",
-              "const": "systemShare"
+              "const": "os"
             }
           },
           "required": [
-            "kind"
+            "kind",
+            "services"
           ],
-          "additionalProperties": false,
-          "description": "Hand items or files to the operating system's share services (Mail, AirDrop, …)."
+          "description": "Use these native OS services through the kernel's `os.*` seams."
         },
         {
           "type": "object",
@@ -671,6 +678,46 @@
           "description": "Use these page capabilities on these sites through the browser add-on."
         }
       ]
+    },
+    "OsService": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "share",
+          "description": "The share sheet (`os.share`)."
+        },
+        {
+          "type": "string",
+          "const": "mail",
+          "description": "A new message in the user's mail app, with attachments (`os.mail`)."
+        },
+        {
+          "type": "string",
+          "const": "notifications",
+          "description": "User notifications (`os.notifications`)."
+        },
+        {
+          "type": "string",
+          "const": "dialogs",
+          "description": "Open and save panels for files and folders (`os.dialogs`)."
+        },
+        {
+          "type": "string",
+          "const": "openWith",
+          "description": "Open with an app, reveal in Finder (`os.files`)."
+        },
+        {
+          "type": "string",
+          "const": "dragOut",
+          "description": "Drag items out of Key as files (`os.dragOut`)."
+        },
+        {
+          "type": "string",
+          "const": "systemServices",
+          "description": "The Services menu, in and out (`os.services`)."
+        }
+      ],
+      "description": "Native OS interfaces. Each is a kernel service in Rust behind an `os.*` seam; features\nthat use them are plugins. The Keychain is `kernel.secrets` (permission `secrets`)."
     },
     "PageCapability": {
       "oneOf": [
@@ -1515,6 +1562,13 @@
             }
           },
           "description": "Named component slot to its overrides; values are token references (`kx-accent`) or\nvalues of the property's type."
+        },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ThemeFont"
+          },
+          "description": "Fonts for the theme's type roles. Font tokens (`kx-font*`) are set only here."
         }
       },
       "required": [
@@ -1529,6 +1583,80 @@
       "enum": [
         "light",
         "dark"
+      ]
+    },
+    "ThemeFont": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/FontRole"
+        },
+        "family": {
+          "type": "string",
+          "description": "The family name: letters, digits, spaces and hyphens."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FontFile"
+          }
+        }
+      },
+      "required": [
+        "role",
+        "family"
+      ],
+      "description": "A font from the plugin package (`files`) or, when `files` is empty, a font installed on\nthis computer. Never a remote URL. A missing system font falls back to Key's own."
+    },
+    "FontRole": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "ui",
+          "description": "`--kx-font`: all UI text."
+        },
+        {
+          "type": "string",
+          "const": "display",
+          "description": "`--kx-font-display`: view and page titles."
+        },
+        {
+          "type": "string",
+          "const": "serif",
+          "description": "`--kx-font-serif`: reading mode and serif contexts."
+        },
+        {
+          "type": "string",
+          "const": "mono",
+          "description": "`--kx-font-mono`: code, keycaps, tabular identifiers."
+        }
+      ],
+      "description": "The type roles a theme may set; each maps to one `--kx-font*` token."
+    },
+    "FontFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Package-relative `.woff2`, `.otf` or `.ttf`."
+        },
+        "weight": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "100..=900 in steps of 100.",
+          "default": 400
+        },
+        "italic": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "path"
       ]
     },
     "StatusItem": {
@@ -1919,8 +2047,8 @@
         },
         {
           "type": "string",
-          "const": "device",
-          "description": "This device only: caches and local state; never synced or exported."
+          "const": "cache",
+          "description": "Rebuildable cache only: stays on this device, never synced or exported, and may be\ndropped at any time. Anything that cannot be rebuilt uses `item` or `workspace`."
         }
       ],
       "description": "Where a record lives, and so how it syncs, exports and is deleted."

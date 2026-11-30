@@ -345,6 +345,53 @@ pub struct Theme {
     /// values of the property's type.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub slots: BTreeMap<String, BTreeMap<SlotProperty, String>>,
+    /// Fonts for the theme's type roles. Font tokens (`kx-font*`) are set only here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fonts: Vec<ThemeFont>,
+}
+
+/// The type roles a theme may set; each maps to one `--kx-font*` token.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum FontRole {
+    /// `--kx-font`: all UI text.
+    Ui,
+    /// `--kx-font-display`: view and page titles.
+    Display,
+    /// `--kx-font-serif`: reading mode and serif contexts.
+    Serif,
+    /// `--kx-font-mono`: code, keycaps, tabular identifiers.
+    Mono,
+}
+
+/// A font from the plugin package (`files`) or, when `files` is empty, a font installed on
+/// this computer. Never a remote URL. A missing system font falls back to Key's own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThemeFont {
+    pub role: FontRole,
+    /// The family name: letters, digits, spaces and hyphens.
+    pub family: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FontFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FontFile {
+    /// Package-relative `.woff2`, `.otf` or `.ttf`.
+    pub path: String,
+    /// 100..=900 in steps of 100.
+    #[serde(default = "regular")]
+    pub weight: u16,
+    #[serde(default)]
+    pub italic: bool,
+}
+
+fn regular() -> u16 {
+    400
 }
 
 #[derive(

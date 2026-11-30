@@ -70,7 +70,8 @@ use Cardinality::{Chain, Multi, Single};
 
 /// The user's decision (2026-11-30): sealed seams are secrets and credentials, scheduler and
 /// allocation, plugin and permission manager, store integrity, sync conflict resolution,
-/// signing and updates, and the audit log.
+/// signing and updates, and the audit log. Undo and history were added on 2026-11-30 (Q6):
+/// plugins observe them (`history.changed`) but never provide or intercept them.
 pub const SEAMS: &[SeamDefinition] = &[
     seam("kernel.secrets", Single, true, "kernel"),
     seam("kernel.scheduler", Single, true, "kernel"),
@@ -80,9 +81,20 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("kernel.sync.conflicts", Single, true, "kernel"),
     seam("kernel.updates", Single, true, "kernel"),
     seam("kernel.audit", Single, true, "kernel"),
+    seam("kernel.history", Single, true, "kernel"),
     // Open kernel seams: replaceable, interceptable.
     seam("kernel.sync.transport", Single, false, "kernel"),
     seam("kernel.settings.storage", Single, false, "kernel"),
+    // Native OS interfaces (Q12): kernel services in Rust, the default provider of each;
+    // reached through the `os` permission. Window-bound presentation (sheets, drag sessions)
+    // is drawn by a thin adapter in main; policy, handles and audit stay in Rust.
+    seam("os.share", Single, false, "kernel"),
+    seam("os.mail", Single, false, "kernel"),
+    seam("os.notifications", Single, false, "kernel"),
+    seam("os.dialogs", Single, false, "kernel"),
+    seam("os.files", Single, false, "kernel"),
+    seam("os.dragOut", Single, false, "kernel"),
+    seam("os.services", Single, false, "kernel"),
     // Core plugin seams.
     seam("pdf.renderer", Single, false, "org.key.pdf"),
     seam("pdf.text", Single, false, "org.key.pdf"),
@@ -105,7 +117,7 @@ pub const SEAMS: &[SeamDefinition] = &[
     seam("files.storage", Single, false, "org.key.files"),
     seam("files.importers", Multi, false, "org.key.files"),
     seam("files.exporters", Multi, false, "org.key.files"),
-    seam("share.targets", Multi, false, "org.key.files"),
+    seam("share.targets", Multi, false, "shell"),
     seam("ai.models", Multi, false, "org.key.ai"),
 ];
 

@@ -97,7 +97,7 @@
     "collections": [
       {
         "name": "lookups",
-        "scope": "device",
+        "scope": "cache",
         "schema": { "type": "object", "properties": { "doi": { "type": "string" }, "response": { "type": "object" } } },
         "indexes": [{ "name": "byDoi", "paths": ["$.doi"], "unique": true }]
       }

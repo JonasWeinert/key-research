@@ -124,7 +124,7 @@ export type Permission =
   | { kind: "clipboardRead" }
   | { kind: "clipboardWrite" }
   | { kind: "openExternalUrl" }
-  | { kind: "systemShare" }
+  | { kind: "os"; services: OsService[] }
   | { kind: "secrets" }
   | { kind: "ai" }
   | { kind: "intercept"; hooks: string[] }
@@ -132,6 +132,9 @@ export type Permission =
   | { kind: "resident" }
   | { kind: "background" }
   | { kind: "browserPage"; capabilities: PageCapability[]; sites: string[] };
+
+/** Native OS interfaces, each a kernel service behind an `os.*` seam. */
+export type OsService = "share" | "mail" | "notifications" | "dialogs" | "openWith" | "dragOut" | "systemServices";
 
 export type PageCapability =
   | "readMetadata"
@@ -325,6 +328,24 @@ export interface Theme {
   /** `kx-*` token (without `--`) to a plain value. Never CSS. */
   tokens?: Record<string, string>;
   slots?: Record<string, Partial<Record<SlotProperty, string>>>;
+  /** Package files or installed system fonts only; never URLs. */
+  fonts?: ThemeFont[];
+}
+
+export type FontRole = "ui" | "display" | "serif" | "mono";
+
+export interface ThemeFont {
+  role: FontRole;
+  family: string;
+  /** Empty: an installed system font of this family. */
+  files?: FontFile[];
+}
+
+export interface FontFile {
+  /** Package-relative `.woff2`, `.otf` or `.ttf`. */
+  path: string;
+  weight?: number;
+  italic?: boolean;
 }
 
 export interface StatusItem {
@@ -384,7 +405,8 @@ export interface ItemFields {
   indexes?: JsonIndex[];
 }
 
-export type DataScope = "item" | "workspace" | "device";
+/** `cache`: rebuildable data only; stays on this device. */
+export type DataScope = "item" | "workspace" | "cache";
 
 export interface Collection {
   name: string;

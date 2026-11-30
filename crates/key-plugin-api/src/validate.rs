@@ -277,7 +277,12 @@ impl Manifest {
         for (i, theme) in cx.themes.iter().enumerate() {
             let path = format!("contributes.themes[{i}]");
             for (token, value) in &theme.tokens {
-                if !valid_token_name(token) || !valid_theme_value(value) {
+                if token.starts_with("kx-font") {
+                    c.fail(
+                        format!("{path}.tokens.{token}"),
+                        "fonts are set with `fonts`, not tokens",
+                    );
+                } else if !valid_token_name(token) || !valid_theme_value(value) {
                     c.fail(
                         format!("{path}.tokens.{token}"),
                         "tokens are kx-* names with plain values, never CSS",
@@ -293,6 +298,46 @@ impl Manifest {
                         format!("{path}.slots.{slot}"),
                         "slot values are tokens or plain values, never CSS",
                     );
+                }
+            }
+            let mut roles = BTreeSet::new();
+            for (f, font) in theme.fonts.iter().enumerate() {
+                let fpath = format!("{path}.fonts[{f}]");
+                if !roles.insert(font.role) {
+                    c.fail(&fpath, "one font per role");
+                }
+                let family_ok = !font.family.trim().is_empty()
+                    && font.family.len() <= 64
+                    && font
+                        .family
+                        .chars()
+                        .all(|ch| ch.is_alphanumeric() || ch == ' ' || ch == '-');
+                if !family_ok {
+                    c.fail(
+                        &fpath,
+                        "a family name is letters, digits, spaces and hyphens",
+                    );
+                }
+                for (j, file) in font.files.iter().enumerate() {
+                    let file_path = format!("{fpath}.files[{j}]");
+                    let lower = file.path.to_ascii_lowercase();
+                    if lower.contains(':') {
+                        c.fail(
+                            &file_path,
+                            "fonts come from the package or the system, never a URL",
+                        );
+                    } else {
+                        c.package_path(file_path.clone(), &file.path);
+                    }
+                    if ![".woff2", ".otf", ".ttf"]
+                        .iter()
+                        .any(|ext| lower.ends_with(ext))
+                    {
+                        c.fail(&file_path, "use a .woff2, .otf or .ttf file");
+                    }
+                    if !(100..=900).contains(&file.weight) || file.weight % 100 != 0 {
+                        c.fail(&file_path, "weight is 100..=900 in steps of 100");
+                    }
                 }
             }
         }

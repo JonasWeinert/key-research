@@ -57,8 +57,10 @@ pub enum Permission {
     ClipboardRead,
     ClipboardWrite,
     OpenExternalUrl,
-    /// Hand items or files to the operating system's share services (Mail, AirDrop, …).
-    SystemShare,
+    /// Use these native OS services through the kernel's `os.*` seams.
+    Os {
+        services: Vec<OsService>,
+    },
     /// Store and use the plugin's own secrets (API keys) through `kernel.secrets`; never others'.
     Secrets,
     /// Send prompts to the user's configured AI provider (it may cost them money).
@@ -80,6 +82,29 @@ pub enum Permission {
         capabilities: Vec<PageCapability>,
         sites: Vec<String>,
     },
+}
+
+/// Native OS interfaces. Each is a kernel service in Rust behind an `os.*` seam; features
+/// that use them are plugins. The Keychain is `kernel.secrets` (permission `secrets`).
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum OsService {
+    /// The share sheet (`os.share`).
+    Share,
+    /// A new message in the user's mail app, with attachments (`os.mail`).
+    Mail,
+    /// User notifications (`os.notifications`).
+    Notifications,
+    /// Open and save panels for files and folders (`os.dialogs`).
+    Dialogs,
+    /// Open with an app, reveal in Finder (`os.files`).
+    OpenWith,
+    /// Drag items out of Key as files (`os.dragOut`).
+    DragOut,
+    /// The Services menu, in and out (`os.services`).
+    SystemServices,
 }
 
 /// The fixed set of page capabilities the Key browser add-on implements. Plugins never ship

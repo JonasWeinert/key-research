@@ -118,6 +118,7 @@ pub const EVENTS: &[&str] = &[
     "database.changed",
     "reading.event",
     "import.finished",
+    "history.changed",
     "plugin.installed",
     "plugin.enabled",
     "plugin.disabled",

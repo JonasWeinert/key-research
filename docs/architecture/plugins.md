@@ -4,11 +4,13 @@ Status: proposal for review (2026-11-30). Nothing is migrated yet. The contract 
 as compiling code in [`crates/key-plugin-api`](../../crates/key-plugin-api) and
 [`plugin-interfaces/`](plugin-interfaces) (TS types, WIT, JSON Schema and example manifests).
 
-**Sources.** Every decision cites one of these. A decision without a citation is my proposal and
-is listed again under [Open questions](#13-open-questions).
+**Sources.** Every decision cites one of these. **[Q1]–[Q14]** are the user's answers of
+2026-11-30 to this document's open questions, recorded in
+[§13](#13-decisions-on-the-open-questions).
 
 | Tag | Source |
 |---|---|
+| **[Q#]** | The user's answers to the open questions ([§13](#13-decisions-on-the-open-questions)). Binding. |
 | **[U]** | The user's decisions of 2026-11-30 (memory `plugin-architecture-decisions.md`). Binding. |
 | **[DSH]** | DeepSeek Harness: [architecture.md](https://github.com/deepseek-ai/deepseek-harness/blob/main/docs/architecture.md), [cordis-primer.md](https://github.com/deepseek-ai/deepseek-harness/blob/main/docs/cordis-primer.md), [capability-seams.md](https://github.com/deepseek-ai/deepseek-harness/blob/main/docs/capability-seams.md), [event-producer-consumer.md](https://github.com/deepseek-ai/deepseek-harness/blob/main/docs/event-producer-consumer.md) (MIT) |
 | **[Cordis]** | [cordiverse/cordis](https://github.com/cordiverse/cordis) (MIT): services, `inject`, `ctx.effect()` disposers, dispatch modes `emit`/`waterfall`/`parallel`/`serial`/`bail` |
@@ -60,7 +62,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 
 ### Every current area, mapped
 
-`†` marks an area the decisions do not name; its layer is my assignment (open question Q2).
+`†` marks an area the original decisions did not name; the assignment shown was accepted [Q2].
 
 | Area | Today | Layer | Plugin id |
 |---|---|---|---|
@@ -69,7 +71,8 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Store engine, migrations, journal, undo | `key-store` (`journal.rs`, `changes.rs`, `migrations/`) | kernel | `kernel.store.integrity` (sealed) |
 | File storage and handles | `key-files`, `main/file-transport.ts`, `document-files.ts` | kernel | `files` service |
 | Settings storage | `main/app-settings.ts`, `library.settings.*` | kernel | `kernel.settings.storage` |
-| Secrets | `main/secrets.ts`, `main/services/` | kernel (TS context) | `kernel.secrets` (sealed) |
+| Secrets and the Keychain | `main/secrets.ts` (`safeStorage`), `main/services/` | kernel (Rust) [Q12] | `kernel.secrets` (sealed) |
+| Native OS interfaces | `main/share.ts`, `app-notices.ts`, `file-open-in.ts`, dialog and drag calls in main | kernel (Rust) [Q12] | `os.*` seams ([§2.11](#211-native-os-services)) |
 | Host supervision | `main/rust-bridge.ts`, `main/workspaces.ts`, `office-host.ts` | kernel (TS context) | plugin manager |
 | Events | `main/actions-events.ts`, `key-desktop-host/src/events.rs` | kernel | event bus |
 | Safe HTTP | `key-safe-http` | kernel | `net` (permissioned fetch) |
@@ -78,7 +81,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Menus (native and context) | `main/command-menu.ts`, `item-ui.tsx`, `database-edit-menu.ts` | shell | — |
 | Component kit, tokens | `packages/design-system`, `renderer/native.css` [UIS] | shell | — |
 | Settings window, onboarding, launcher, status bar, Quick Look | `Settings.tsx`, `Onboarding.tsx`, `launcher/`, `status-bar.tsx`, `quick-look.tsx` | shell | — |
-| Share popover | `renderer/share/`, `main/share.ts` | shell | `share.targets` is a core seam |
+| Share popover | `renderer/share/` | shell | owns the `share.targets` seam; the share sheet itself is `os.share` |
 | Browser add-on shell and protocol | `main/browser-bridge/`, `extensions/key-browser` | shell [U] | — |
 | Spelling † | `main/spelling.ts`, `renderer/spelling/` | shell | text service |
 | PDF | `key-pdf-*`, `key-pdfium`, `PdfReader.tsx`, `reader-*`, `find-pdf*` | core | `org.key.pdf` |
@@ -117,7 +120,8 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 |---|---|---|
 | Authority: plugin registry, grants, audit log, scheduler ledger, action routing table | new app-scope Rust process `key-kernel-host`, supervised by main like the other hosts (`main/rust-bridge.ts`) | Rust owns policy (memory `core-logic-in-rust`); one writer for app-wide sealed state |
 | Per-workspace enforcement: plugin data tables, JSON indexes, journal events, store integrity | `key-kernel` linked into each `key-desktop-host` | the store already lives there; no extra hop on data calls |
-| TS context: window routing, JS workers, webviews, secrets (Keychain via `safeStorage`) | Electron main | UI, windows and API keys may live in Node (memory) [U] "TS context" |
+| TS context: window routing, JS workers, webviews, and thin presenters for window-bound OS UI (sheets, drag sessions) | Electron main | UI and windows may live in Node (memory) [U] "TS context" |
+| Native OS services and the Keychain | `key-kernel-host` (Rust, `objc2`, `security-framework`) | every native OS interface is a kernel service in Rust [Q12] |
 | WASM plugin instances | new `key-plugin-host` (wasmtime), supervised by main | a runtime bug or OOM cannot take the authority down ([VSC] extension host isolation) |
 
 Main stamps every request with its **caller** (`user`, `plugin:<id>`, `client:<tokenId>`,
@@ -269,7 +273,7 @@ a test keeps this block equal to it and validates both.
     "collections": [
       {
         "name": "lookups",
-        "scope": "device",
+        "scope": "cache",
         "schema": { "type": "object", "properties": { "doi": { "type": "string" }, "response": { "type": "object" } } },
         "indexes": [{ "name": "byDoi", "paths": ["$.doi"], "unique": true }]
       }
@@ -322,8 +326,10 @@ actions are not interceptable [U]:
 | `kernel.sync.conflicts` | conflict resolution (future sync) | new |
 | `kernel.updates` | package signatures, app and plugin updates | new; `key-extension-package` verifies digests |
 | `kernel.audit` | the audit log of sensitive calls | new |
+| `kernel.history` | undo, redo and the edit history; plugins observe `history.changed` but never provide or intercept it [Q6] | `library.history.*`, `journal.rs` |
 
 **Open seams** (the full table is `SEAMS` in [`seam.rs`](../../crates/key-plugin-api/src/seam.rs)):
+`os.share`, `os.mail`, `os.notifications`, `os.dialogs`, `os.files`, `os.dragOut`, `os.services` ([§2.11](#211-native-os-services)),
 `kernel.sync.transport`, `kernel.settings.storage`, `pdf.renderer`, `pdf.text`, `ocr.engine`,
 `cite.processor`, `cite.styles`, `cite.locales`, `office.engine`, `office.citations`,
 `database.columnTypes`, `database.formula`, `note.editor`, `search.index`, `search.providers`,
@@ -333,7 +339,8 @@ actions are not interceptable [U]:
 
 **Replacing a core plugin** = installing a provider for its `single` seam and choosing it. Turning
 off a core plugin lists its dependents first (from `consumes`); dependents with a required use
-become inactive, as [Cordis] does when an injected service disappears.
+become inactive, as [Cordis] does when an injected service disappears. A replacement's *UI* is a
+kit tree or a webview; native React stays first-party [Q14].
 
 ### 2.4 The action register
 
@@ -346,7 +353,7 @@ B1's catalogue *is* the kernel's action register. Its spec shape (`name`, `title
 | 2 | Registration is reversible; disabling a plugin withdraws its actions, menus and keybindings | [Cordis] effects |
 | 3 | Add `destructive` (B2 maps it to MCP `destructiveHint`) | [B2] annotations |
 | 4 | Every call carries `caller`; the authority checks the caller's grants before routing | [U] permissions |
-| 5 | `action.run` is a waterfall hook: interceptors may rewrite params or answer instead, except for actions of sealed seams and `history.*` | [U] "intercept almost any logic" |
+| 5 | `action.run` is a waterfall hook: interceptors may rewrite params or answer instead, except for actions of sealed seams, including `history.*` | [U] "intercept almost any logic", [Q6] |
 | 6 | A5's command registry (`renderer/commands/registry.ts`) becomes the shell's keybinding/menu layer over actions; its `when` objects convert one way into when-strings (`When::from_equalities`) | [B1] goal 1 |
 | 7 | Third-party names start with the plugin id (`org.example.replications.check`); first-party plugins own short namespaces reserved by the kernel (`library`, `note`, `database`, `ui`, …) | [VSC] command ids |
 | 8 | Per-action `since` and `deprecated` metadata; renamed actions keep their old name as an alias for the deprecation window | [§7](#7-api-versioning-and-stability) |
@@ -376,7 +383,7 @@ event's context keys *before* waking the plugin: `{"event": "item.created", "whe
 (`next()` mid-listener). Across a WASM or worker boundary that would hold an operation open on a
 plugin's stack, so sandboxed listeners return `next(value)`, `answered(value)` or `veto(reason)`
 ([WIT `handlers.hook-result`](plugin-interfaces/wit/key-plugin.wit)); first-party Rust listeners
-get full around semantics. (Q5)
+get full around semantics [Q5].
 
 ### 2.6 Contributions and when-conditions
 
@@ -430,19 +437,19 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 | Data | `itemsRead {kinds}`, `itemsWrite {kinds}`, `filesRead {mediaTypes}`, `filesWrite`, `annotationsRead`, `annotationsWrite`, `pluginData {plugin, write}` |
 | Actions | `actions {patterns}` (`library.source.get`, `ui.tab.*`) |
 | Extension | `intercept {hooks}`, `provide {seams}` |
-| System | `network {hosts}`, `clipboardRead`, `clipboardWrite`, `openExternalUrl`, `systemShare`, `secrets` (own only), `ai` (may cost money) |
+| System | `network {hosts}`, `clipboardRead`, `clipboardWrite`, `openExternalUrl`, `os {services}` ([§2.11](#211-native-os-services)), `secrets` (own only), `ai` (may cost money) |
 | Scheduling | `resident`, `background` |
 | Browser | `browserPage {capabilities, sites}` |
 
 | Rule | Detail |
 |---|---|
-| Grant scope | per plugin; data grants also per workspace; `browserPage` also per site [U] |
+| Grant scope | per plugin; data grants also per workspace, asked once in each workspace, with "All workspaces" offered in the sheet [Q13]; `browserPage` also per site [U] |
 | When asked | required permissions in one install sheet, grouped as above, each with its manifest `reason`; `optional` ones on first use (Allow once / Always / Don't allow). Native sheets (memory `key-native-ux-preferences`) |
 | Where checked | at each runtime's boundary ([§3](#3-runtimes)): host-function linker (WASM), worker port (JS), webview bridge, and by the authority for every action call |
 | Static check | `Manifest::validate`: a hook needs `intercept`, a provider needs `provide`, a menu's action must be the plugin's own or granted, a browser site rule needs `browserPage` for every capability and site, jobs need `background`, resident needs `resident` |
 | First-party | `org.key.*` plugins declare permissions too (for the lint, the monitor and docs) and are granted at build time |
 | Revocation | Settings › Plugins › *plugin* › Permissions; takes effect on the next call; open webviews and workers are restarted |
-| Audit | every use of `filesRead`, `network`, `secrets`, `ai`, `systemShare`, `clipboardRead` and every `itemsWrite` call is appended to the sealed audit log, which feeds the monitor |
+| Audit | every use of `filesRead`, `network`, `secrets`, `ai`, `os`, `clipboardRead` and every `itemsWrite` call is appended to the sealed audit log, which feeds the monitor |
 
 ### 2.8 Plugin data
 
@@ -461,7 +468,7 @@ JSON only; never schema changes to core tables [U]. Types: [`data.rs`](../../cra
 | Validation | the kernel validates each write against the declared JSON Schema |
 | Scope `item` | exported, synced, trashed, restored and merged with its item [U] |
 | Scope `workspace` | exported and synced with the workspace |
-| Scope `device` | caches only; never synced or exported (Q9) |
+| Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `workspace` [Q9] |
 | Quota | soft `quotaBytes`; over it, writes still succeed and the monitor warns |
 | Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall), **Export, then delete** (JSON next to the library), **Delete** (undoable until journal compaction) |
 
@@ -482,7 +489,7 @@ Types: [`scheduler.rs`](../../crates/key-plugin-api/src/scheduler.rs).
 | Resident slots | only with the user's `resident` grant; shown in the monitor with their cost [U] |
 | Scheduled jobs | the kernel wakes the plugin for `jobs[]`: never early, delayed under battery or load (`power-state.ts`), a missed run runs once later [U] |
 | Residency | B1's `library.database.residency` and main's viewer residency become one kernel request, `scheduler.residency.set {target, state: shown/warm/putAway}` |
-| Safety limits | per call: WASM fuel and epoch deadline, worker wall time; per instance: memory ceiling (default 32 MB, as `key-extension-wasm` sets). These stop runaways; they are not scheduling caps (Q7) |
+| Safety limits | per call: WASM fuel and epoch deadline, worker wall time; per instance: memory ceiling (default 32 MB, as `key-extension-wasm` sets). These are safety limits that stop runaways, not resource caps: the user can raise them per plugin in the monitor [Q7] |
 
 ### 2.10 Activity monitor
 
@@ -497,8 +504,31 @@ Settings › Plugins › Activity, modelled on macOS Activity Monitor; also read
 | Memory (per instance), stored data (per workspace) | runtimes, `plugin_records` |
 | Network requests and bytes per host; permission uses | audit log |
 
-Row actions: Unload now, Disable, Revoke a permission, Reset share. A plugin over budget or
+Row actions: Unload now, Disable, Revoke a permission, Reset share, Raise limits (time and memory, [Q7]). A plugin over budget or
 quarantined shows why in one line.
+
+### 2.11 Native OS services
+
+Every native OS interface is a kernel service in Rust, exposed as a seam behind the `os`
+permission; features that use one are plugins [Q12]. The kernel is each seam's default provider;
+a plugin may provide an alternative (a webmail composer for `os.mail`) and the user picks it under
+Providers. Window-bound presentation (sheets attached to a window, drag sessions) is drawn by a
+thin presenter in main, because only the process that owns the window can; the Rust service
+decides, resolves handles, checks the grant and writes the audit log.
+
+| Seam | Actions (sketch) | macOS implementation | Grant | Replaces today |
+|---|---|---|---|---|
+| `os.share` | `os.share.show {attachments, text, urls}` | `NSSharingServicePicker` (presenter in main) | `os [share]` | `main/share.ts` `ShareMenu` |
+| `os.mail` | `os.mail.compose {to, subject, body, attachments}` | `NSSharingService` `composeEmail` | `os [mail]` | nothing (Electron has no API) |
+| `os.notifications` | `os.notification.post/withdraw` | `UNUserNotificationCenter` | `os [notifications]` | `app-notices.ts` |
+| `os.dialogs` | `os.dialog.open/save {kinds, multiple, folders}` → file handles | `NSOpenPanel`/`NSSavePanel` (sheet via main) | `os [dialogs]` | `dialog.show*` calls in main |
+| `os.files` | `os.file.openWith {app?}`, `os.file.reveal` | `NSWorkspace` | `os [openWith]` | `file-open-in.ts`, Show in Finder |
+| `os.dragOut` | `os.drag.start {attachments}` | file promises (`NSFilePromiseProvider`, session via main) | `os [dragOut]` | `webContents.startDrag` calls |
+| `os.services` | `os.services.provide`, `os.services.invoke` | `NSServices`, `NSApp.servicesProvider` | `os [systemServices]` | none |
+| `kernel.secrets` (sealed) | `secrets.has`, `secrets.set` (via Settings only), secret placement in `net` | Keychain (`security-framework`) | `secrets` | `main/secrets.ts` `safeStorage` |
+
+Files cross these services as handles (`{workspaceId, itemId, file}` or a dialog result), never as
+paths a sandboxed plugin can read.
 
 ---
 
@@ -534,18 +564,46 @@ checks, same monitor rows as third parties; only the runtime is trusted.
 
 Existing `key-extension-*` crates come from the GPUI reader experiment. Reuse
 `key-extension-wasm` (runtime limits, worker) and `key-extension-package`; replace
-`key-extension-api`'s manifest and `key-extension-host` with `key-plugin-api` and the kernel (Q3).
+`key-extension-api`'s manifest and `key-extension-host` with `key-plugin-api` and the kernel [Q3].
 
 ### 3.3 Sandboxed JS worker
 
 | Aspect | Choice |
 |---|---|
-| Where | a dedicated Web Worker per plugin, inside one hidden, sandboxed renderer (`sandbox: true`, `contextIsolation`, no `nodeIntegration`), never the app window |
+| Where | a dedicated Web Worker per plugin, inside a pooled hidden sandboxed renderer (`sandbox: true`, `contextIsolation`, no `nodeIntegration`), never the app window [Q11]; pooling rule below |
 | Network | none (CSP `connect-src 'none'`); `key.net.fetch` goes through the kernel's `network` grant |
 | API | `@key/plugin` (TS): `key.actions.run`, `key.data`, `key.settings`, `key.events`, `key.log`. Each call is a message on the worker's port; main stamps `caller` and the authority checks it |
 | UI | `@key/plugin-ui`: React with a custom reconciler (`react-reconciler`) whose host components are the kit's names; commits become tree patches with `$handler` ids, sent to the shell, which renders them with the design-system components [Ray] |
 | Limits | wall time per call; the worker is terminated and the plugin marked over budget on overrun |
 | Why not Node | [Ray] runs extensions in Node workers with full access; Key's decision requires sandboxing [U] |
+
+**Risk check: the hidden sandboxed renderer** [Q11]. Figures are estimates to measure in M10.
+
+| Risk | Estimate | Consequence |
+|---|---|---|
+| Memory per renderer | an idle sandboxed Chromium renderer is roughly 30–50 MB; each worker adds a V8 isolate plus React and the reconciler, roughly 5–10 MB | one renderer per plugin costs ~40–60 MB each; pooling costs ~5–10 MB per extra plugin |
+| Startup | a cold renderer process ~100–250 ms; a worker in a warm renderer ~20–50 ms plus its bundle | open a tier's renderer on first need, not at app start; the first panel of a session pays once |
+| Plugins per renderer | no hard Chromium limit; memory and shared fate set it | at most 8 plugins per renderer |
+| Crash isolation | workers in one renderer share a process: an OOM or a V8 crash ends all of them; JS heaps are separate isolates | crash costs are shared within a renderer, never across tiers |
+| Cross-plugin channels | same-origin workers could talk through `BroadcastChannel`, IndexedDB, Cache Storage, `navigator.locks`, `SharedWorker` | the bootstrap removes these before plugin code loads; the plugin's storage is `key.data` |
+| Memory attribution | Chromium has no per-worker heap cap; per-worker figures are estimates | the monitor shows the renderer total and per-worker estimates; a plugin whose share is unclear gets its own renderer |
+
+**Pooling rule.**
+
+1. One hidden renderer **per trust tier**: `directory`, `sideloaded` and `development`. Tiers
+   never share a process. Each `development` plugin gets a renderer of its own.
+2. Inside a tier, each plugin runs in its **own dedicated Worker** (own V8 isolate). The
+   bootstrap removes cross-worker channels (above) and freezes the `key` API before importing
+   the plugin. Its only channel is its `MessagePort` to main, which stamps the caller.
+3. At most **8 plugins per renderer**; the ninth opens another renderer in the same tier.
+4. A plugin that crashes or exhausts its renderer **twice in 10 minutes** moves to a renderer of
+   its own. Its neighbours restart and re-activate on demand. The quarantine rule
+   ([§2.2](#22-plugin-lifecycle-and-manifest)) still applies.
+5. A renderer exits 60 s after its last worker unloads.
+
+Isolation stays sound if an escape-test suite passes in M10: plugins in one renderer cannot
+reach each other through any web API, and the pool page exposes nothing to workers. If that
+suite cannot be made to pass, the fallback is one renderer per plugin, at the memory cost above.
 
 ### 3.4 Sandboxed webviews
 
@@ -599,6 +657,7 @@ A theme is token values plus named component slots, never arbitrary CSS [U].
 |---|---|
 | Tokens | `kx-*` names from `native.css` (`kx-bg`, `kx-text-2`, `kx-accent`, `kx-sidebar-tint`, …) mapped to plain values: hex, `rgb()`, `hsl()`, `oklch()`, lengths, numbers. Unset tokens inherit Key's theme. `valid_theme_value` refuses `;`, braces, `url(`, `var(`, `calc(`, `@` |
 | Slots | `window`, `sidebar`, `sidebar.row.selected`, `tabBar`, `tab.active`, `toolbar`, `list.row.selected`, `inspector`, `menu`, `menu.item.highlighted`, `sheet`, `popover`, `button.primary`, `field`, `badge`, `statusBar`, `reader.canvas`, `reader.toolbar`, `note.page`, `palette`; properties `background`, `foreground`, `secondary`, `border`, `radius`, `shadow`, `material`, valued by token reference or plain value |
+| Fonts | `fonts[] {role, family, files}` sets the `ui`, `display`, `serif` and `mono` roles (`--kx-font`, `--kx-font-display`, `--kx-font-serif`, `--kx-font-mono`). Files come only from the plugin package (`.woff2`, `.otf`, `.ttf`, weights 100–900, italic flag); with no files the family must be installed on this computer, else Key's font is used. Never a remote URL; `kx-font*` tokens cannot be set through `tokens` [Q8] |
 | Pairs | a theme ships `light` and `dark` entries with one title; System follows macOS |
 | Document content | never re-themed (`apps/key-office/CLAUDE.md` rule 3): PDF pages, user colours, highlights, exports |
 | Shell side | the shell compiles a theme to the three `native.css` blocks' custom properties plus slot variables (`--kx-slot-sidebar-background`) that shell components read; no selector is ever plugin-controlled |
@@ -663,15 +722,19 @@ the `metadata.merge` hook → the panel shows Save with complete metadata.
 `item.kind == 'source' && item.hasFile && selection.count <= 1` locally, so the entry appears
 without loading the plugin. Choosing it activates the worker and runs
 `com.example.attach-email.compose {workspaceId, ids}`. The worker reads the sources
-(`library.source.get`), formats references (`cite.reference.format`) and calls the shell action
-`share.compose {via: "mail", attachments: [{itemId, file: "primary"}], …}` behind `systemShare`.
-Main copies the files into a share folder (`main/share.ts`) and opens a Mail compose window. The
-plugin never sees a path. Gap: Electron exposes only `ShareMenu`, not
-`NSSharingService(named: .composeEmail)`, so `share.compose` needs a small native helper (Q12).
-The share target puts "Email with Attachment" in the Share popover with the same action.
+(`library.source.get`), formats references (`cite.reference.format`) and calls the kernel's mail
+service `os.mail.compose {subject, body, attachments: [{itemId, file: "primary"}]}` behind the
+`os {services: [mail, share]}` grant. The kernel (Rust, `NSSharingService` `composeEmail`)
+resolves the file handles, copies the files into a share folder and starts the message in the
+user's mail app; the plugin never sees a path. With no mail app configured the service answers
+`target_unavailable` and the plugin falls back to `os.share.show`. The feature is a plugin; the
+OS interface is the kernel's [Q12]. The share target puts "Email with Attachment" in the Share
+popover with the same action.
 
 **Paper theme.** Declarative; nothing runs. Choosing "Paper" in Appearance applies the light or
-dark entry; unset tokens keep Key's values; PDF pages and highlights keep their colours.
+dark entry; unset tokens keep Key's values; PDF pages and highlights keep their colours. Its
+reading font, Literata, ships in the package (`fonts/*.woff2`); its display font, New York, is a
+system font [Q8].
 
 ---
 
@@ -779,7 +842,7 @@ Designed for, parked [U]: public submission, review and signing. What packages c
 | `signature {algorithm, keyId, value}` | verified by sealed `kernel.updates` | parked; unsigned sideloads ask for confirmation |
 | `homepage`, `repository`, `icon`, `categories` | listing | shown in Settings |
 
-Third-party plugins stay off until the user turns on "Allow plugins from other developers" in
+Third-party plugins stay off until the user turns on [Q10] "Allow plugins from other developers" in
 Settings › Plugins ([Obs] restricted mode).
 
 ---
@@ -800,7 +863,7 @@ Ordered; each step ships alone and keeps B1's zero-pixel gate for UI it touches.
 
 | Step | Work | Risk | Mitigation |
 |---|---|---|---|
-| M0 | Land `key-plugin-api` 0.1 as the contract; decide the open questions | churn after review | it is a standalone crate; nothing depends on it yet |
+| M0 | Land `key-plugin-api` 0.1 as the contract (questions decided, [§13](#13-decisions-on-the-open-questions)) | churn after review | it is a standalone crate; nothing depends on it yet |
 | M1 | Naming review: rename with aliases in the register, before B2 publishes names | B1/B2/C code and tests reference old names | aliases keep old names working; one mechanical commit per namespace |
 | M2 | Register: owner per spec, route by owner/target, reversible registration, `caller` stamping, `destructive` | routing regressions in `main/actions.ts` | B1's routing tests (`actions-routing.test.ts`) plus owner-routing cases first |
 | M3 | Layer map (`docs/architecture/layers.json` from [§1](#every-current-area-mapped)) and **layer lint**: TS import graph (`tools/check-layers.mjs`) and `cargo metadata` deps; kernel imports nothing above, shell imports no plugin, plugins import no plugin internals | many existing violations | warn-only with a committed baseline that may only shrink (ratchet), then error |
@@ -809,8 +872,8 @@ Ordered; each step ships alone and keeps B1's zero-pixel gate for UI it touches.
 | M6 | Event bus: durable events from the journal with declared filters; `HOOKS` dispatched by kernel and core plugins; `actions-events.ts` and host events move onto it | ordering and duplicate delivery | cursors; idempotent handlers; B2's event-ordering contract tests |
 | M7 | Scheduler: plugin-aware ledger over key-store classes; residency unified; activity monitor read-only | starvation or latency regressions | existing priority tests (`actions-priority.test.ts`, `viewer-residency.test.ts`); shares default equal |
 | M8 | Plugin data tables and indexes (one key-store migration); export/sync with items; uninstall sheet | migration on large libraries | additive tables only; no core table changes [U] |
-| M9 | `key-kernel-host` authority and `key-plugin-host` (reuse `key-extension-wasm`, `key-extension-package`); move one site extractor from `web_meta/` to WASM; add-on declarative contributions | add-on update must ship to stores | the capability set equals features the add-on already has; contributions are data |
-| M10 | JS worker runtime and `@key/plugin-ui` reconciler; webviews last | sandbox escapes | Electron sandbox + CSP; no preload API beyond the port |
+| M9 | `key-kernel-host` authority with the `os.*` services and the Keychain moved from main [Q12], and `key-plugin-host` (reuse `key-extension-wasm`, `key-extension-package`); move one site extractor from `web_meta/` to WASM; add-on declarative contributions | add-on update must ship to stores | the capability set equals features the add-on already has; contributions are data |
+| M10 | JS worker runtime (pooled renderers, [§3.3](#33-sandboxed-js-worker)) and `@key/plugin-ui` reconciler; webviews last | sandbox escapes; shared-fate crashes | Electron sandbox + CSP; no preload API beyond the port; the escape-test suite gates pooling |
 | M11 | Re-home B2, B3 and key-agent as app plugins; external tokens and agent sessions become callers with grants | auth regressions | B2's token-scope contract tests unchanged |
 | M12 | Developer mode, sideloading, first third-party plugins on `keyApi ^0.x` | API churn | stability levels; deprecation window |
 
@@ -828,21 +891,23 @@ Ordered; each step ships alone and keeps B1's zero-pixel gate for UI it touches.
 
 ---
 
-## 13. Open questions
+## 13. Decisions on the open questions
 
-| # | Question | My proposal |
-|---|---|---|
-| Q1 | The authority and WASM runtime add two supervised processes (`key-kernel-host`, `key-plugin-host`). Alternative: authority inside main (TS) and WASM inside each workspace host | two Rust processes: policy stays in Rust, and a plugin cannot crash the authority |
-| Q2 | Areas the decisions do not name (marked † in [§1](#every-current-area-mapped)): AI providers and web reader as core; fill, literature search, institutional access, EndNote and .bib sync as app; spelling in the shell | as marked |
-| Q3 | The GPUI-era `key-extension-*` crates: reuse `-wasm` and `-package`, retire `-api` and `-host` (and migrate `extensions/key-pdf-toc`, `key-pdf-extension-api`) | yes |
-| Q4 | Accept the rename list in [§7](#naming-review-of-b1s-actions), including moving `library.*` sub-areas to owner namespaces, before B2 ships | yes, with aliases |
-| Q5 | Sandboxed waterfall listeners are "before" listeners (no around-wrapping), unlike [Cordis] | yes |
-| Q6 | "Intercept almost any logic" [U]: `action.run` interception excludes sealed seams' actions *and* `history.*` (undo must stay trustworthy). Is excluding `history.*` acceptable? | yes |
-| Q7 | Per-call fuel/time and per-instance memory limits exist to stop runaways. They could be read as the "hard caps" the decisions reject [U] | keep them as safety limits, user-adjustable per plugin in the monitor |
-| Q8 | Themes cannot set fonts in 0.1 (no quoted values). Allow a font token limited to installed system families? | later, as an enum |
-| Q9 | `device`-scope plugin data (caches) is never synced or exported. The decision says plugin data syncs and exports with its item [U] | keep `device` for caches only; everything else syncs |
-| Q10 | Third-party plugins off until the user allows them ([Obs] restricted mode) | yes |
-| Q11 | JS worker sandbox: Web Worker in a hidden sandboxed renderer, or QuickJS compiled to WASM (one boundary, slower, no JIT) | sandboxed renderer |
-| Q12 | `share.compose {via: "mail"}` needs `NSSharingService` (Electron has only `ShareMenu`, and the app bundles no native modules). Implement it in a Rust host via `objc2`? | yes, in the office or kernel host |
-| Q13 | Data grants per workspace: ask again in each workspace, or "all workspaces" by default? | ask once per workspace; offer "All workspaces" in the sheet |
-| Q14 | Replacing a core plugin's *UI* (e.g. another PDF view) is possible only as a kit tree or webview, since native React is first-party only. Enough for "core plugins replaceable through their seams" [U]? | yes: seams replace logic; views can be replaced with webviews |
+The user answered on 2026-11-30. No question is open.
+
+| # | Question | Decision | Recorded in |
+|---|---|---|---|
+| Q1 | Two new supervised Rust processes (`key-kernel-host`, `key-plugin-host`)? | **Accepted** | [§2.1](#21-where-it-runs) |
+| Q2 | Layers for the areas the original decisions did not name (†) | **Accepted** as marked | [§1](#every-current-area-mapped) |
+| Q3 | Reuse `key-extension-wasm` and `-package`; retire `-api` and `-host` | **Accepted** | [§3.2](#32-wasm-components), M9 |
+| Q4 | The rename list, before B2 publishes names | **Accepted**, with aliases | [§7](#naming-review-of-b1s-actions), M1 |
+| Q5 | Sandboxed waterfall listeners are "before" listeners | **Accepted** | [§2.5](#25-events-and-hooks) |
+| Q6 | Undo and history not interceptable | **Accepted**: undo and history are a sealed seam, `kernel.history`; plugins observe `history.changed` | [§2.3](#23-services-and-seams), [§2.4](#24-the-action-register); `SEAMS`, `EVENTS` |
+| Q7 | Per-call time and per-instance memory limits | **Accepted**: safety limits the user can raise per plugin, not resource caps | [§2.9](#29-scheduler), [§2.10](#210-activity-monitor) |
+| Q8 | Fonts in themes | **Changed**: themes set fonts now, from package files or installed system fonts only, never remote URLs | [§4.2](#42-themes); `ThemeFont`, `FontFile`, `FontRole`; validation and `theme_fonts_come_from_the_package_or_the_system_only`; Paper example |
+| Q9 | Local-only plugin data | **Accepted**: only rebuildable cache data stays local (scope renamed `device` → `cache`); everything else syncs and exports with its item | [§2.8](#28-plugin-data); `DataScope::Cache` |
+| Q10 | Third-party plugins off until allowed | **Accepted** | [§9](#9-the-directory) |
+| Q11 | JS worker sandbox | **Hidden sandboxed renderer**, provided it causes no issues: risk check and pooling rule (one renderer per trust tier, one isolated worker per plugin, at most 8 per renderer, eviction to a private renderer after two crashes), with one renderer per plugin as the fallback | [§3.3](#33-sandboxed-js-worker), M10 |
+| Q12 | Mail compose and other native interfaces | **Changed**: every native OS interface is a kernel service in Rust behind an `os.*` seam and the `os` permission (share sheet, mail compose, notifications, file and folder dialogs, open-with and reveal, drag-out, system services; the Keychain is `kernel.secrets`). Features that use them are plugins | [§2.11](#211-native-os-services), [§6](#6-worked-examples); `Permission::Os`, `OsService`, `os.*` in `SEAMS`; Attach as Email example |
+| Q13 | Data grants per workspace | **Accepted**: asked once per workspace, "All workspaces" offered | [§2.7](#27-permissions-and-grants) |
+| Q14 | Replacing a core plugin's UI only via kit trees or webviews | **Accepted** | [§2.3](#23-services-and-seams), [§3.4](#34-sandboxed-webviews) |
