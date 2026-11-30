@@ -1,0 +1,269 @@
+//! Plugins load on demand and sleep when idle: activation by an action, an event filter, a
+//! shown view or a due job; idle unload (the most recently used stay warm); resident slots the
+//! user grants; scheduled jobs woken at a good time; pause and resume.
+use crate::{Class, Error, Ms, Pressure, ScheduledJob, Scheduler, pattern_matches};
+use serde::{Deserialize, Serialize};
+
+/// Why a plugin was loaded (the monitor's "last activation reason").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "name", rename_all = "camelCase")]
+pub enum Trigger {
+    Action(String),
+    Event(String),
+    Job(String),
+    /// A view shows its data (residency `shown` or `warm`).
+    View(String),
+    /// Its resident slot.
+    Resident,
+    /// Work it queued itself.
+    Work,
+}
+
+/// A view's hold on a plugin's data: B1's database residency and main's viewer residency.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Residency {
+    Shown,
+    Warm,
+    PutAway,
+}
+
+/// What the user allows a resident plugin per hour, and its memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResidentBudget {
+    pub cpu_ms_per_hour: u64,
+    pub memory_mb: u32,
+    pub wakeups_per_hour: u32,
+}
+
+impl Default for ResidentBudget {
+    /// One minute of CPU an hour, 64 MB, a wake-up a minute.
+    fn default() -> Self {
+        Self { cpu_ms_per_hour: 60_000, memory_mb: 64, wakeups_per_hour: 60 }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct JobState {
+    pub job: ScheduledJob,
+    pub last_run: Option<Ms>,
+    pub since: Ms,
+    pub running: bool,
+}
+
+impl JobState {
+    pub fn new(job: ScheduledJob, now: Ms) -> Self {
+        Self { job, last_run: None, since: now, running: false }
+    }
+    fn due_at(&self) -> Ms {
+        self.last_run.unwrap_or(self.since) + u64::from(self.job.every_secs) * 1000
+    }
+}
+
+/// The kernel wakes `plugin` to run its `action` for job `job`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobWake {
+    pub plugin: String,
+    pub job: String,
+    pub action: String,
+    pub class: Class,
+}
+
+/// What a tick asks of the process: plugins to unload, jobs to run, work to yield.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tick {
+    pub unload: Vec<String>,
+    pub jobs: Vec<JobWake>,
+    pub preempt: Vec<crate::TaskId>,
+}
+
+/// How long a due job may wait for the user to step away before it runs anyway: half its
+/// period, at least a minute, at most six hours. On battery it waits four times as long.
+pub fn job_grace(every_secs: u32, on_power: bool) -> Ms {
+    let base = (u64::from(every_secs) * 500).clamp(60_000, 6 * 3_600_000);
+    if on_power { base } else { base * 4 }
+}
+
+impl Scheduler {
+    /// Loads `plugin` if it is not loaded (counting a wake-up) and marks it used. Answers
+    /// whether it was loaded now.
+    pub fn activate(&mut self, plugin: &str, trigger: Trigger, now: Ms) -> Result<bool, Error> {
+        let account = self.account_mut(plugin)?;
+        let woke = !account.loaded;
+        if woke {
+            account.loaded = true;
+            account.loaded_since = Some(now);
+            account.totals.wakeups += 1;
+            crate::usage::minute_mut(&mut account.minutes, now).wakeups += 1;
+            account.job_only = matches!(trigger, Trigger::Job(_));
+        } else if !matches!(trigger, Trigger::Job(_)) {
+            account.job_only = false;
+        }
+        if !matches!(trigger, Trigger::Work) || woke || account.last_reason.is_none() {
+            account.last_reason = Some(trigger);
+        }
+        account.last_used = now;
+        Ok(woke)
+    }
+
+    /// A call to `action`: activates its owner. Answers the owner.
+    pub fn invoke(&mut self, action: &str, now: Ms) -> Option<String> {
+        let owner = self.owner_of(action)?.to_string();
+        self.activate(&owner, Trigger::Action(action.into()), now).ok()?;
+        Some(owner)
+    }
+
+    /// An event fired: activates every plugin whose declared filter matches it.
+    pub fn event(&mut self, name: &str, now: Ms) -> Vec<String> {
+        let matching: Vec<String> =
+            self.accounts.values().filter(|a| a.registration.events.iter().any(|p| pattern_matches(p, name))).map(|a| a.registration.plugin.clone()).collect();
+        for plugin in &matching {
+            let _ = self.activate(plugin, Trigger::Event(name.into()), now);
+        }
+        matching
+    }
+
+    /// A view shows, keeps warm or puts away `target` (a database, a reader) of `plugin`.
+    /// Shown and warm targets keep the plugin loaded.
+    pub fn set_residency(&mut self, plugin: &str, target: &str, residency: Residency, now: Ms) -> Result<(), Error> {
+        if residency != Residency::PutAway {
+            self.activate(plugin, Trigger::View(target.into()), now)?;
+        }
+        let account = self.account_mut(plugin)?;
+        if residency == Residency::PutAway {
+            account.residencies.remove(target);
+        } else {
+            account.residencies.insert(target.into(), residency);
+        }
+        account.last_used = now;
+        Ok(())
+    }
+
+    /// The user grants `plugin` the resident slot it asked for, with its own budget.
+    pub fn grant_resident(&mut self, plugin: &str, budget: ResidentBudget, now: Ms) -> Result<(), Error> {
+        let account = self.account_mut(plugin)?;
+        if account.registration.request.resident.is_none() {
+            return Err(Error::ResidentNotRequested);
+        }
+        account.resident = Some(budget);
+        self.activate(plugin, Trigger::Resident, now)?;
+        Ok(())
+    }
+
+    pub fn revoke_resident(&mut self, plugin: &str, now: Ms) -> Result<(), Error> {
+        let account = self.account_mut(plugin)?;
+        account.resident = None;
+        account.last_used = now;
+        Ok(())
+    }
+
+    /// The user pauses a plugin's background work: its queued background tasks wait, its
+    /// running ones yield, its jobs are not woken. What the user asks of it still runs.
+    pub fn pause(&mut self, plugin: &str) -> Result<(), Error> {
+        self.account_mut(plugin)?.user_paused = true;
+        Ok(())
+    }
+
+    pub fn resume(&mut self, plugin: &str) -> Result<(), Error> {
+        self.account_mut(plugin)?.user_paused = false;
+        Ok(())
+    }
+
+    /// Unloads now (the monitor's Unload now); its state stays in its storage.
+    pub fn unload(&mut self, plugin: &str, now: Ms) -> Result<(), Error> {
+        let (queued, running) = self.work_of(plugin);
+        let account = self.account_mut(plugin)?;
+        if account.loaded && queued + running == 0 {
+            account.close(now);
+        }
+        Ok(())
+    }
+
+    /// Whether a resident plugin is paused by pressure (its slot stays granted).
+    pub fn pressure_paused(&self, plugin: &str) -> bool {
+        self.accounts.get(plugin).is_some_and(|a| a.resident.is_some()) && self.signals.pressure() == Pressure::Critical
+    }
+
+    /// A job is done: it runs next a full period from now (missed periods run once, not
+    /// again for each), and a plugin woken only for it goes back to sleep.
+    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, now: Ms) -> Result<(), Error> {
+        let account = self.account_mut(plugin)?;
+        if let Some(state) = account.jobs.iter_mut().find(|j| j.job.id == job) {
+            state.running = false;
+            state.last_run = Some(now);
+        }
+        account.totals.calls += 1;
+        if !ok {
+            account.totals.errors += 1;
+        }
+        Ok(())
+    }
+
+    /// The scheduler's clock: wakes due jobs at a good time, unloads idle plugins, books
+    /// resident time and names work to yield.
+    pub fn tick(&mut self, now: Ms) -> Tick {
+        let mut tick = Tick { preempt: self.preemptions(now), ..Tick::default() };
+        let signals = self.signals;
+        // Jobs: never early; while the user is away (borrowing) at once, otherwise after a
+        // grace, never under critical pressure.
+        let mut wakes = Vec::new();
+        for account in self.accounts.values_mut() {
+            if account.user_paused {
+                continue;
+            }
+            for state in account.jobs.iter_mut() {
+                if state.running || now < state.due_at() {
+                    continue;
+                }
+                let waited = now - state.due_at();
+                let shed = signals.pressure() != Pressure::None;
+                let ready = signals.borrowing() || (!shed && waited >= job_grace(state.job.every_secs, signals.on_power && !signals.low_power_mode));
+                if signals.pressure() == Pressure::Critical || !ready {
+                    continue;
+                }
+                state.running = true;
+                wakes.push(JobWake { plugin: account.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class });
+            }
+        }
+        for wake in &wakes {
+            let _ = self.activate(&wake.plugin, Trigger::Job(wake.job.clone()), now);
+        }
+        tick.jobs = wakes;
+        // Idle unload: not resident, nothing queued or running, no job running, no view
+        // holding it, past its idle timeout and not among the warm most recently used. One
+        // woken only for a job sleeps as soon as the job is done.
+        let busy: std::collections::BTreeSet<String> = self.tasks.values().map(|t| t.plugin.clone()).collect();
+        let mut recent: Vec<(&String, Ms)> = self.accounts.iter().filter(|(_, a)| a.loaded && !a.job_only).map(|(id, a)| (id, a.last_used)).collect();
+        recent.sort_by_key(|(_, used)| std::cmp::Reverse(*used));
+        let warm: std::collections::BTreeSet<String> = recent.iter().take(self.policy.warm).map(|(id, _)| (*id).clone()).collect();
+        for (id, account) in self.accounts.iter_mut() {
+            if !account.loaded || account.resident.is_some() || busy.contains(id) || !account.residencies.is_empty() || account.jobs.iter().any(|j| j.running) {
+                continue;
+            }
+            let idle_for = now.saturating_sub(account.last_used);
+            let timeout = u64::from(account.registration.request.idle_unload_secs) * 1000;
+            if account.job_only || (idle_for >= timeout && !warm.contains(id)) {
+                account.close(now);
+                tick.unload.push(id.clone());
+            }
+        }
+        tick
+    }
+}
+
+impl crate::Account {
+    fn close(&mut self, now: Ms) {
+        if let Some(since) = self.loaded_since.take() {
+            self.totals.resident_ms += now.saturating_sub(since);
+        }
+        self.loaded = false;
+        self.job_only = false;
+    }
+
+    /// Time loaded so far, including the current stretch.
+    pub fn resident_ms(&self, now: Ms) -> u64 {
+        self.totals.resident_ms + self.loaded_since.map_or(0, |since| now.saturating_sub(since))
+    }
+}
