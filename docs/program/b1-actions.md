@@ -254,23 +254,25 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: 26 portable Rust tests and the real-host tag test. All eight plan variants are
   typed; arbitrary property values/tree metadata remain JSON. Existing boolean plans
   convert tag presence to true; explicit apply operations can set false. Both are tested.
-- [ ] 12g Migrate selection batch/overview, duplicate/merge, metadata, tag and notice
+- [x] 12g Migrate selection batch/overview, duplicate/merge, metadata, tag and notice
   controls to explicit catalogue calls, preserving debounce, optimistic updates and undo.
   Test: `actions-hygiene-views.test.tsx` before/after real-control behavior, action-view/
   specimen/tag/selection/command regressions, full typecheck/theme/build and reviewer diff.
-  AWAITING DIFF: implemented and behavior-tested without CSS, labels or layout changes;
-  the next reviewer capture must include this run's hygiene-control migration commit.
+  Verified 2026-11-30: supplied reviewer diff after 28387b67 covers a7a4dfe9; all
+  110 light/dark images match at channel tolerance 8, zero changed pixels. The real
+  hygiene/reading controls and main reading reporter suites passed again (15 cases).
 - [x] 12h Add Rust reading-state/event/manual-status and related-source read/link actions.
   Test: portable `library_reading` validation/argument tests and real-host hash/id parity,
   manual-vs-automatic reading, reset, symmetric related links and journal undo.
   Passed: all 28 portable Rust tests and the real-host reading/related test. Pages retain
   zero-based/negative/null semantics and events reuse the existing manual-status rules.
-- [ ] 12i Migrate reading-status and related-source library controls and picker calls.
+- [x] 12i Migrate reading-status and related-source library controls and picker calls.
   Test: real reading/menu/unlink/picker behavior before and after migration, action/view
   specimens, `src/main/reading-events.test.ts` before/after reporter behavior, full
   typecheck/theme/build and reviewer pixel diff.
-  AWAITING DIFF: implemented with explicit source/hash/workspace targets; the main PDF
-  reporter uses the catalogue too. The next reviewer capture must include this commit.
+  Verified 2026-11-30: supplied reviewer diff after 28387b67 covers 1b0d692a; all
+  110 light/dark images match at channel tolerance 8, zero changed pixels. The real
+  hygiene/reading controls and main reading reporter suites passed again (15 cases).
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
