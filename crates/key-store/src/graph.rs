@@ -1354,15 +1354,56 @@ mod tests {
                 serde_json::from_value(serde_json::json!({"kind": "reference", "title": format!("Work {i}"), "creators": creators})).unwrap()
             })
             .collect();
+        // Seed source text without running graph synchronization, indexing or suggestions.
+        // Measure only sync_people's SQL work: wall time includes unrelated imports, FTS,
+        // suggestion generation and scheduler contention in the parallel suite.
+        let db = store.db().unwrap();
+        let tx = db.unchecked_transaction().unwrap();
+        for (i, input) in inputs.iter().enumerate() {
+            tx.execute("INSERT INTO sources(id,kind,title,creators,added_at,updated_at) VALUES (?1,'reference',?2,?3,0,0)",
+                params![format!("work-{i}"),format!("Work {i}"),serde_json::to_string(&input.creators).unwrap()]).unwrap();
+        }
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        let steps = Arc::new(AtomicUsize::new(0));
+        let observed = steps.clone();
+        // A fixed amount of SQLite VM work per author catches namesake/table scans
+        // regardless of machine speed or how many other tests are running. Interrupt
+        // runaway work so a lost index cannot make the regression test take minutes.
+        const STEP_INTERVAL: usize = 1;
+        const STEPS_PER_AUTHOR: usize = 500;
+        let budget = inputs.len() * 3 * STEPS_PER_AUTHOR;
+        tx.progress_handler(STEP_INTERVAL as i32, Some(move || {
+            observed.fetch_add(STEP_INTERVAL, Ordering::Relaxed) + STEP_INTERVAL > budget
+        })).unwrap();
         let start = std::time::Instant::now();
-        for chunk in inputs.chunks(500) {
-            store.insert_sources(chunk.to_vec()).unwrap();
+        for i in 0..inputs.len() {
+            sync_people(&tx, &format!("work-{i}"), false).expect("people linking exceeded its SQLite work budget");
         }
         let took = start.elapsed();
-        eprintln!("12k sources, 36k authors in 10 families: {took:?}");
-        let people: i64 = store.read().unwrap().query_row("SELECT count(*) FROM people", [], |r| r.get(0)).unwrap();
+        tx.progress_handler(0, None::<fn() -> bool>).unwrap();
+        let instructions = steps.load(Ordering::Relaxed);
+        eprintln!("12k sources, 36k authors in 10 families: people linking {took:?}, {instructions} SQLite VM steps (budget {budget})");
+        assert!(instructions > 36_000, "SQLite work counter did not observe the linking statements");
+        assert!(instructions <= budget, "people linking used {instructions} SQLite VM steps");
+        let people: i64 = tx.query_row("SELECT count(*) FROM people", [], |r| r.get(0)).unwrap();
+        let linked: i64 = tx.query_row("SELECT count(*) FROM source_people", [], |r| r.get(0)).unwrap();
+        let wrong: i64 = tx.query_row("SELECT count(*) FROM source_people sp JOIN people p ON sp.person_id=p.id WHERE sp.name_key<>p.name_key", [], |r| r.get(0)).unwrap();
         assert!(people > 1000, "{people}");
-        // 39 s before people were found by their name index (debug build); about 8 s after.
-        assert!(took.as_secs_f64() < 25.0, "people sync took {took:?}");
+        assert_eq!(linked, 36_000);
+        assert_eq!(wrong, 0);
+        // Confirm that the work measurement is sensitive to the original failure mode:
+        // querying one missing exact name must not scan every unidentified person.
+        tx.execute_batch("DROP INDEX people_name").unwrap();
+        steps.store(0, Ordering::Relaxed);
+        let observed = steps.clone();
+        tx.progress_handler(STEP_INTERVAL as i32, Some(move || {
+            observed.fetch_add(STEP_INTERVAL, Ordering::Relaxed); false
+        })).unwrap();
+        assert!(find_by_name(&tx, "not an existing name").unwrap().is_none());
+        tx.progress_handler(0, None::<fn() -> bool>).unwrap();
+        let scan_steps = steps.load(Ordering::Relaxed);
+        assert!(scan_steps > STEPS_PER_AUTHOR, "unindexed negative control did only {scan_steps} VM steps");
+        eprintln!("Unindexed negative control: {scan_steps} SQLite VM steps for one name");
+
     }
 }

@@ -57,7 +57,7 @@ specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or
       what misses.
       BLOCKED: this run permits debug builds only; release verification requires a later run.
       Debug payload/count/hidden-column/paging/undo assertions pass; timings are in docs/databases.md.
-- [ ] 5 `graph::tests::people_sync_stays_fast_on_a_bulk_import` takes about 18 s alone in
+- [x] 5 `graph::tests::people_sync_stays_fast_on_a_bulk_import` takes about 18 s alone in
       debug on main and on this branch against a 25 s limit, and fails in a full parallel
       run. Make it measure what it means (people-linking cost) robustly under load, or
       speed the code up; do not just raise the limit.

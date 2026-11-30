@@ -88,7 +88,7 @@ from the source-oriented `QueryFilter`, which cannot represent the same typed tr
 | --- | --- |
 | `store_database_create` | `{title}` → marked workspace record. |
 | `store_database_open` | `{databaseId}` → `{schema, revision, rowCount}`; heals a missing schema. |
-| `store_database_window` | `{databaseId, view, offset, limit, group?}` → `{revision, rows, groups, total, resolvedRefs}`. A row has `id`, `parentId`, `depth`, `childCount`, `childDone`, `context`, `rank`, `subject`, `cells`, `revision`, `createdAt`, `updatedAt`; no body. Relation cells (including `$parent` and `$subitems`) are `{refs: ItemRef[], more: number}` with at most eight ordered refs; `more` counts omitted refs. Hidden cells are absent. `resolvedRefs` covers only refs sent and row subjects. Groups are `{key, value, count, offset}`. With `group`, the requested offset and returned total are group-local. |
+| `store_database_window` | `{databaseId, view, offset, limit, group?}` → `{revision, rows, groups, total, resolvedRefs}`. A row has `id`, `parentId`, `depth`, `childCount`, `childDone`, `context`, `rank`, `subject`, `cells`, `revision`, `createdAt`, `updatedAt`; no body. Relation cells (including `$parent` and `$subitems`) are `{refs: ItemRef[], more: number}` with at most eight ordered refs; `more` counts omitted refs. Hidden cells are absent. `resolvedRefs` covers only refs sent in rows/groups and row subjects. Groups are `{key, value, count, offset}`. With `group`, the requested offset and returned total are group-local. |
 | `store_database_cell_refs` | `{databaseId, rowId, columnId, offset, limit}` → `{refs, resolvedRefs, total}`. Stored relations retain their order; `$subitems` uses sibling rank then ID, `$parent` has at most one ref. Limit is capped at 200 (zero returns counts only); missing rows or non-relation columns are errors. No snapshot is retained. |
 | `store_database_row_position` | `{databaseId, rowId, view}` → zero-based evaluated position or null. |
 | `store_database_row_ids` | `{databaseId, view, offset, limit}` → `{revision, ids}` in evaluated order. |
@@ -218,6 +218,15 @@ was 6.32 MB with first / collapse / expand 335 / 302 / 297 ms. These are isolate
 measurements, not release results. The test now enforces the original release budgets
 when compiled in release (windows below 30 ms, delete below 300 ms), but this run's explicit
 **debug builds only** instruction prevents running them. Keep the release check open.
+
+The people-linking regression test now seeds source text before measurement and calls
+`sync_people` directly, excluding FTS, insertion and merge suggestions. It bounds SQLite
+VM work at 500 instructions per author rather than applying a wall-time limit. It verifies
+36,000 links and exact name matches, then drops the name index in its rolled-back test
+transaction as a negative control. Linking used **4,307,993 steps** both alone and alongside
+the database tests (2.10 s versus 7.03 s); one unindexed missing-name lookup used 13,527
+steps. All 77 focused store database/graph tests passed with four test threads. This checks
+linking work under load; it does not benchmark total import or suggestion latency.
 
 The new paging specimen is selected with `?paging=1`. Its static build passes, but
 headless Chrome and Chromium headless shell both fail in this sandbox before opening a
