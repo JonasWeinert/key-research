@@ -155,7 +155,7 @@ export default function CommandCenter({
     const items = open.items;
     const created = async (kind: "canvas" | "note") => {
       if (kind === "canvas") {
-        const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspaceId);
+        const canvas = await libraryAction("library.canvas.create", { workspaceId });
         window.dispatchEvent(new Event("key:canvases-changed"));
         await sendToCanvas(invoke, workspaceId, canvas.id, items);
         openItemAt({ kind: "canvas", id: canvas.id }, "split", "Untitled canvas");

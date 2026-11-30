@@ -2102,4 +2102,57 @@ mod tests {
             assert_eq!(people, json!(keep));
         });
     }
+    // Item 15: canvases and source details.
+    #[test]
+    fn actions_canvases_and_details_keep_links_mending_and_legacy_results_on_the_real_store() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Canvas card","indexStatus":"metadata","tags":["maps"]}}),
+            )["id"].as_str().unwrap().to_string();
+            let collection = run("library.collection.create", json!({"name":"Reading"}))["id"].as_str().unwrap().to_string();
+            run("library.collection.membership", json!({"ids":[source],"collectionId":collection,"present":true}));
+            // Create: the blank document, with or without a title.
+            let blank = run("library.canvas.create", json!({}));
+            assert_eq!(blank["title"], "");
+            assert_eq!(blank["doc"], json!({"version":1,"nodes":[],"edges":[]}));
+            let canvas = run("library.canvas.create", json!({"title":"Plan"}));
+            let id = canvas["id"].as_str().unwrap().to_string();
+            assert_eq!(canvas["title"], "Plan");
+            assert_eq!(run("library.canvas.list", json!({})), legacy("store_canvases", json!({})));
+            assert_eq!(run("library.canvas.list", json!({})).as_array().unwrap().len(), 2);
+            // Save: a title alone keeps the document; a document rewrites the canvas's links.
+            let doc = json!({"version":1,"nodes":[{"id":"n1","ref":{"kind":"source","id":source},"title":"Card"}],"edges":[]});
+            run("library.canvas.save", json!({"id":id,"doc":doc}));
+            let renamed = run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":null}));
+            assert_eq!(renamed["doc"], doc);
+            assert_eq!(renamed["title"], "Plan B");
+            assert_eq!(run("library.canvas.get", json!({"id":id})), legacy("store_canvas", json!({"id":id})));
+            assert_eq!(run("library.canvas.get", json!({"id":"missing"})), Value::Null);
+            let links = |kind: &str, item: &str| legacy("store_links", json!({"kind":kind,"id":item}));
+            let backlinks = links("source", &source);
+            assert!(backlinks.to_string().contains(&id), "{backlinks}");
+            // Delete, then save it back under the same id (undo): the document and links return.
+            assert_eq!(run("library.canvas.delete", json!({"id":id})), Value::Null);
+            assert_eq!(run("library.canvas.get", json!({"id":id})), Value::Null);
+            assert!(!links("source", &source).to_string().contains(&format!("\"{id}\"")));
+            run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":doc}));
+            assert_eq!(run("library.canvas.get", json!({"id":id}))["doc"], doc);
+            assert!(links("source", &source).to_string().contains(&id));
+            // Source details: by id or hash, exactly the legacy result.
+            let details = run("library.source.details", json!({"hash":source}));
+            assert_eq!(details, legacy("library_metadata_details", json!({"hash":source})));
+            assert_eq!(details["tags"], json!(["maps"]));
+            assert_eq!(details["collections"], json!(["Reading"]));
+            // An unknown hash falls back to the legacy library, which has nothing for it.
+            let missing = run("library.source.details", json!({"hash":"nope"}));
+            assert_eq!(missing, legacy("library_metadata_details", json!({"hash":"nope"})));
+            assert_eq!(missing, json!({"tags":[],"collections":[],"properties":{}}));
+        });
+    }
 }

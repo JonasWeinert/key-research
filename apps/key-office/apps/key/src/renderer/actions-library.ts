@@ -165,7 +165,16 @@ export interface LibraryActionContract {
   "library.index.status": [Empty, LibraryStatus];
   "library.index.control": [{ action: "pause" | "resume" | "retry_failed" | "retry" | "reindex"; ids?: string[] | null }, boolean | number];
   "library.index.prioritize": [Ids & { reason: "visible" | "selected" | "opened" }, boolean];
+  // Item 15: canvases and source details.
+  "library.canvas.list": [Empty, CanvasSummary[]];
+  "library.canvas.get": [Id, StoredCanvas | null];
+  "library.canvas.create": [{ title?: string | null }, StoredCanvas];
+  "library.canvas.save": [{ id?: string | null; title?: string | null; doc?: unknown }, StoredCanvas];
+  "library.canvas.delete": [Id, null];
+  "library.source.details": [{ hash: string }, { tags: string[]; collections: string[]; properties: Record<string, unknown> }];
 }
+export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };
+export type StoredCanvas = CanvasSummary & { doc: unknown };
 type Params<K extends keyof LibraryActionContract> = { workspaceId: string } & (LibraryActionContract[K][0] extends Empty ? object : LibraryActionContract[K][0]);
 export function libraryAction<K extends keyof LibraryActionContract>(name: K, params: Params<K>, options?: ActionTransportOptions): Promise<LibraryActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>, options);

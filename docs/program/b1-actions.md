@@ -506,6 +506,22 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
+  Split into sub-items (b1-canvas worktree). Each: Rust specs with portable closed-input
+  tests, a real-host parity test, renderer migration with before (B1_LEGACY=1) / after
+  (legacy calls rejected) tests on the real controls, then a zero-image specimen diff.
+  - [ ] 15a Canvases: `library.canvas.{list,get,create,save,delete}`; `create` owns the blank
+    document that App, Home and ⌘K each built. Sidebar, Home, ⌘K send, canvas page/cards
+    and item previews/Send to canvas migrated, including the page's note/record/source/
+    highlight reads onto their existing typed actions.
+  - [ ] 15b Source details: `library.source.details` (library_metadata_details) and the search
+    hit details. LibraryHome's calls stay with item 12 (b1-migrate migrates them after merge).
+  - [ ] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
+  - [ ] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
+    check/reconcile, highlights read/apply.
+  - [ ] 15e Review bound calls: every `reviewApi` method and the certainty, conduct, reporting
+    and synthesis helpers through typed `review.*` actions.
+  - [ ] 15f Area commands: canvas/review command and selection registrations run catalogue
+    functions; final gate and full typecheck.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
 - [ ] 17 Add Office Vim adapters through its existing queued input path.

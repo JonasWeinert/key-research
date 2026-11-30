@@ -137,7 +137,7 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspace.id);
+        const canvas = await libraryAction("library.canvas.create", { workspaceId: workspace.id });
         window.dispatchEvent(new Event("key:canvases-changed"));
         action("open-content", { section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
