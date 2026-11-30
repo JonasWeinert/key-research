@@ -377,6 +377,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.3 is in progress: rollup aggregation primitives cover counts, numeric
+  aggregates, civil-timeline date extrema and checkbox progress. Two focused store
+  tests pass. The column is not registered or exposed yet: batched target resolution,
+  window and view integration, generation invalidation, and end-to-end tests remain.
+  No Phase 6 checklist item was completed in this run.
+
 - Phase 6.0 is complete: the table tracks were already aligned; default button shadows
   made false dividers inside cells. The shadows were removed, sections share a left edge,
   timestamps use compact dates or today's time with a full minute-precision tooltip, and
