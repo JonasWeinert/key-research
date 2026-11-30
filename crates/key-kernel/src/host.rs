@@ -4,6 +4,7 @@
 //! `{id: 0, event, result, binaryLength: 0}`. Only main writes to stdin, so every caller in a
 //! request was stamped by main. See docs/architecture/kernel-api.md for the commands.
 use crate::caller::{Caller, Grant};
+use crate::permissions::{ClientKind, LegacyClient, PluginGrant};
 use crate::policy::{Call, WindowFacts};
 use crate::register::SpecFacts;
 use crate::registry::Effect;
@@ -144,6 +145,11 @@ struct ScopeWorkspace {
     #[serde(default)]
     grant: Option<Grant>,
     workspace_id: String,
+    /// The call this check is for; a refusal is then audited as its decision.
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    via: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -160,6 +166,60 @@ struct OpenAgent {
     workspace_id: String,
     #[serde(default)]
     folder: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    /// A restarted kernel is told when the session first opened.
+    #[serde(default)]
+    opened_at: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Issue {
+    name: String,
+    grant: Grant,
+    #[serde(default)]
+    kind: ClientKind,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Token {
+    token: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateClient {
+    id: String,
+    grant: Grant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportClients {
+    clients: Vec<LegacyClient>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityOf {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    caller: Option<Caller>,
+    #[serde(default = "fifty")]
+    limit: usize,
+}
+fn fifty() -> usize {
+    50
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginGrantArgs {
+    plugin: String,
+    #[serde(flatten)]
+    grant: PluginGrant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Plugin {
+    plugin: String,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,6 +243,120 @@ struct AuditRead {
 }
 fn hundred() -> usize {
     100
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Publish {
+    events: Vec<crate::bus::Draft>,
+    #[serde(default)]
+    source: Option<Caller>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommandDone {
+    command: String,
+    #[serde(default)]
+    args: Value,
+    #[serde(default)]
+    result: Value,
+    workspace_id: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostEvent {
+    workspace_id: String,
+    name: String,
+    #[serde(default)]
+    result: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Subscribe {
+    consumer: String,
+    #[serde(default)]
+    filters: Vec<crate::bus::Filter>,
+    #[serde(default)]
+    from: Option<u64>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadEvents {
+    consumer: String,
+    #[serde(default = "hundred")]
+    limit: usize,
+    #[serde(default)]
+    redeliver: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Replay {
+    after: u64,
+    #[serde(default)]
+    filters: Vec<crate::bus::Filter>,
+    #[serde(default = "hundred")]
+    limit: usize,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ack {
+    consumer: String,
+    cursor: u64,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Live {
+    name: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HookBegin {
+    hook: String,
+    #[serde(default)]
+    subject: String,
+    /// Who runs the operation; an `action.run` run takes its decision's caller.
+    #[serde(default = "main_caller")]
+    caller: Caller,
+    #[serde(default)]
+    workspace_id: Option<String>,
+    #[serde(default)]
+    context: BTreeMap<String, Value>,
+    #[serde(default)]
+    value: Value,
+    #[serde(default)]
+    decision: Option<u64>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HookStep {
+    run: u64,
+    plugin: String,
+    result: crate::hooks::HookResult,
+    #[serde(default)]
+    elapsed_ms: Option<u64>,
+}
+
+fn main_caller() -> Caller {
+    Caller::Main
+}
+
+/// A notice as main delivers it, with its cursor when journaled.
+fn notices(list: Vec<(Option<crate::bus::Fact>, crate::facts::Notice)>) -> Value {
+    Value::Array(
+        list.into_iter()
+            .map(|(fact, notice)| {
+                let mut v = serde_json::to_value(notice).unwrap_or_default();
+                if let (Some(fact), Value::Object(map)) = (fact, &mut v) {
+                    map.insert("seq".into(), json!(fact.seq));
+                }
+                v
+            })
+            .collect(),
+    )
+}
+
+/// Main-side readers name themselves `main:<name>`; plugin consumers are the kernel's.
+fn reader(consumer: &str) -> Result<&str, String> {
+    if consumer.starts_with("main:") && consumer.len() > 5 && consumer.len() <= 128 { Ok(consumer) } else { Err(format!("{consumer:?} is not a reader name (main:<name>)")) }
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -304,11 +478,52 @@ impl Host {
             }
             "scope.workspace" => {
                 let s: ScopeWorkspace = args(a)?;
-                serde_json::to_value(k.scope_workspace(&s.caller, s.grant, &s.workspace_id)).map_err(|e| e.to_string())?
+                serde_json::to_value(k.scope_workspace_for(&s.caller, s.grant, &s.workspace_id, s.action.as_deref(), s.via.as_deref())).map_err(|e| e.to_string())?
             }
             "callers.openAgent" => {
                 let o: OpenAgent = args(a)?;
-                json!({"grant": k.open_agent(&o.session_id, &o.workspace_id, o.folder.as_deref())})
+                json!({"grant": k.open_agent_session(&o.session_id, &o.workspace_id, o.folder.as_deref(), o.name.as_deref(), o.opened_at.as_deref())?})
+            }
+            "callers.list" => json!({"agents": k.agent_sessions()}),
+            "clients.list" => json!({"clients": k.permissions.list()}),
+            "clients.issue" => {
+                let i: Issue = args(a)?;
+                let (client, token) = k.issue_client(&i.name, i.grant, i.kind)?;
+                json!({"client": client, "token": token})
+            }
+            "clients.authenticate" => {
+                // Main asks with every bearer it receives; the answer names the caller to stamp.
+                let client = k.permissions.authenticate(&args::<Token>(a)?.token);
+                json!({"caller": client.as_ref().map(|c| c.caller()), "client": client})
+            }
+            "clients.get" => json!({"client": k.permissions.client(&args::<Id>(a)?.id)}),
+            "clients.update" => {
+                let u: UpdateClient = args(a)?;
+                json!({"client": k.update_client(&u.id, u.grant)?})
+            }
+            "clients.revoke" => json!({"revoked": k.revoke_client(&args::<Id>(a)?.id)?}),
+            "clients.import" => {
+                let count = k.permissions.import(args::<ImportClients>(a)?.clients)?;
+                if count > 0 {
+                    k.audit.append("caller", "main", "kernel.permissions", None, "imported", Some(format!("{count} clients")));
+                }
+                json!({"imported": count})
+            }
+            "clients.activity" | "callers.activity" => {
+                let r: ActivityOf = args(a)?;
+                let callers = match (r.id, r.caller) {
+                    (Some(id), _) => vec![Caller::Api { client_id: id.clone() }.to_string(), Caller::Cli { client_id: id }.to_string()],
+                    (None, Some(c)) => vec![c.to_string()],
+                    _ => return Err("Name a client id or a caller".into()),
+                };
+                json!({"activity": k.audit.activity(&callers, r.limit.min(500))})
+            }
+            "grants.plugins" => json!({"plugins": k.permissions.plugin_grants()}),
+            "grants.plugin.get" => json!({"grant": k.permissions.plugin_grant(&args::<Plugin>(a)?.plugin)}),
+            "grants.plugin.set" => {
+                let g: PluginGrantArgs = args(a)?;
+                k.set_plugin_grant(&g.plugin, g.grant)?;
+                json!({})
             }
             "callers.close" => {
                 k.close_caller(&args::<Scoped>(a)?.caller);
@@ -321,6 +536,68 @@ impl Host {
                     map.insert("jobsDue".into(), json!(tick.jobs.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
                 }
                 activity
+            }
+            "themes.list" => k.themes_list(),
+            "themes.active" => k.themes_active(),
+            "themes.choose" => k.themes_choose(args::<crate::themes::Choose>(a)?)?,
+            "events.publish" => {
+                let p: Publish = args(a)?;
+                let source = p.source.unwrap_or(Caller::Main);
+                for d in &p.events {
+                    k.check_fact(&d.name, &source)?;
+                }
+                let label = if matches!(source, Caller::Main) { "main".to_string() } else { source.to_string() };
+                json!({"events": p.events.into_iter().map(|d| k.publish(d, &label)).collect::<Vec<_>>()})
+            }
+            "events.command" => {
+                let c: CommandDone = args(a)?;
+                let (list, follow) = k.command_facts(&c.command, &c.args, &c.result, &c.workspace_id);
+                json!({"notices": notices(list), "followSharedFiles": follow})
+            }
+            "events.host" => {
+                let h: HostEvent = args(a)?;
+                json!({"notices": notices(k.host_facts(&h.workspace_id, &h.name, &h.result))})
+            }
+            "events.live" => {
+                let l: Live = args(a)?;
+                crate::bus::check_live(&l.name, k.is_fact(&l.name))?;
+                json!({})
+            }
+            "events.subscribe" => {
+                let s: Subscribe = args(a)?;
+                k.bus.subscribe(reader(&s.consumer)?, s.filters, false, s.from);
+                json!({"cursor": k.bus.cursor(&s.consumer), "last": k.bus.last_seq()})
+            }
+            "events.read" => {
+                let r: ReadEvents = args(a)?;
+                match k.bus.read(&r.consumer, r.limit, r.redeliver) {
+                    Ok(batch) => serde_json::to_value(batch).map_err(|e| e.to_string())?,
+                    Err(expired) => return Err(format!("replay_unavailable: events before {} have expired", expired.oldest + 1)),
+                }
+            }
+            "events.replay" => {
+                let r: Replay = args(a)?;
+                match k.bus.replay(r.after, &r.filters, r.limit) {
+                    Ok(batch) => serde_json::to_value(batch).map_err(|e| e.to_string())?,
+                    Err(expired) => return Err(format!("replay_unavailable: events before {} have expired", expired.oldest + 1)),
+                }
+            }
+            "events.ack" => {
+                let r: Ack = args(a)?;
+                json!({"cursor": k.bus.ack(&r.consumer, r.cursor)?})
+            }
+            "events.subscriptions" => json!({
+                "subscriptions": k.bus.subscriptions().into_iter().map(|(consumer, filters, cursor)| json!({"consumer": consumer, "filters": filters, "cursor": cursor})).collect::<Vec<_>>(),
+                "last": k.bus.last_seq(),
+            }),
+            "hooks.list" => json!({"listeners": k.hooks.list()}),
+            "hooks.begin" => {
+                let b: HookBegin = args(a)?;
+                serde_json::to_value(k.hook_begin(&b.hook, &b.subject, &b.caller, b.workspace_id.as_deref(), b.context, b.value, b.decision)?).map_err(|e| e.to_string())?
+            }
+            "hooks.step" => {
+                let s: HookStep = args(a)?;
+                serde_json::to_value(k.hook_step(s.run, &s.plugin, s.result, s.elapsed_ms)?).map_err(|e| e.to_string())?
             }
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
@@ -396,6 +673,7 @@ impl Host {
                 Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
             };
             self.kernel.audit.flush();
+            self.kernel.bus.flush();
             write_frame(writer, &reply)?;
             for event in self.kernel.take_events() {
                 write_frame(writer, &json!({"id": 0, "event": event.name, "result": event.payload, "binaryLength": 0}))?;

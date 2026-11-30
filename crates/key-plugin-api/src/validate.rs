@@ -6,7 +6,7 @@ use crate::{
     data::valid_json_path,
     hook::EVENTS,
     hook_definition, is_sealed, seam_definition,
-    ui::{THEME_SLOTS, valid_theme_value, valid_token_name},
+    ui::THEME_SLOTS,
 };
 use semver::{Version, VersionReq};
 use std::collections::BTreeSet;
@@ -292,30 +292,35 @@ impl Manifest {
                 );
             }
         }
+        let mut pairs = BTreeSet::new();
+        let mut theme_ids = BTreeSet::new();
         for (i, theme) in cx.themes.iter().enumerate() {
             let path = format!("contributes.themes[{i}]");
+            if !theme_ids.insert(theme.id.as_str()) {
+                c.fail(&path, format!("theme id {} is used twice", theme.id));
+            }
+            if theme.title.trim().is_empty() || theme.title.len() > 40 || crate::theme::slug(&theme.title).is_empty() {
+                c.fail(&path, "a theme's title is 1 to 40 characters with letters or digits");
+            }
+            if !pairs.insert((crate::theme::slug(&theme.title), theme.appearance)) {
+                c.fail(&path, format!("{} already has a {:?} entry; a theme is one light and one dark entry", theme.title, theme.appearance));
+            }
             for (token, value) in &theme.tokens {
-                if token.starts_with("kx-font") {
-                    c.fail(
-                        format!("{path}.tokens.{token}"),
-                        "fonts are set with `fonts`, not tokens",
-                    );
-                } else if !valid_token_name(token) || !valid_theme_value(value) {
-                    c.fail(
-                        format!("{path}.tokens.{token}"),
-                        "tokens are kx-* names with plain values, never CSS",
-                    );
+                if let Err(why) = crate::theme::check_token(token, value) {
+                    // The first words stay stable for callers matching on them.
+                    let lead = if token.starts_with("kx-font") { "" } else { "tokens are kx-* names with plain values, never CSS: " };
+                    c.fail(format!("{path}.tokens.{token}"), format!("{lead}{why}"));
                 }
             }
             for (slot, props) in &theme.slots {
                 if !THEME_SLOTS.contains(&slot.as_str()) {
                     c.fail(format!("{path}.slots.{slot}"), "unknown component slot");
+                    continue;
                 }
-                if props.values().any(|v| !valid_theme_value(v)) {
-                    c.fail(
-                        format!("{path}.slots.{slot}"),
-                        "slot values are tokens or plain values, never CSS",
-                    );
+                for (prop, value) in props {
+                    if let Err(why) = crate::theme::check_slot(slot, *prop, value) {
+                        c.fail(format!("{path}.slots.{slot}"), format!("slot values are tokens or plain values, never CSS: {why}"));
+                    }
                 }
             }
             let mut roles = BTreeSet::new();

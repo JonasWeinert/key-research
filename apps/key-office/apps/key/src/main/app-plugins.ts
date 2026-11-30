@@ -4,6 +4,8 @@
 import type { BrowserWindow, IpcMain } from "electron";
 import type { ActionCatalogueService } from "./actions";
 import { hasKernel, kernel } from "./kernel/client";
+import type { EventBus } from "./kernel/bus";
+import type { BusEvent } from "../shared/kernel";
 
 /** What the kernel lends an app plugin in main. Nothing here names a plugin. */
 export interface MainPluginContext {
@@ -27,6 +29,14 @@ export interface MainPluginContext {
   /** Throws unless the sender is a workspace shell (Settings lives there). */
   requireShell(sender: number): void;
   onWorkspaceChange(listener: (workspaceId: string, name: string) => void): () => void;
+  /** The event bus (K6): listen to facts and live events, announce the plugin's own. Listeners
+   *  end with the plugin. */
+  events: {
+    on(listener: (event: BusEvent) => void, filter?: (event: BusEvent) => boolean): () => void;
+    emit: EventBus["emit"];
+    live: EventBus["live"];
+    fact: EventBus["fact"];
+  };
   onOfficeHostStart(listener: () => void): () => void;
   /** A renderer page in a window of its own (index.html#<hash>) with the shell's preload. */
   openPage(hash: string, options: PageWindowOptions): BrowserWindow;
@@ -36,7 +46,7 @@ export interface MainPluginContext {
   service<T extends object>(seam: string): T | undefined;
 }
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service";
+type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -51,7 +61,11 @@ export class MainPlugins {
   private starts = new Set<() => void>();
   private seams = new Map<string, { owner: string; service: object }>();
   private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
+  private bus?: EventBus;
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
+  /** Plugins hear changes and events from this bus (main's, set at start). */
+  useBus(bus: EventBus): void { this.bus = bus; }
+  /** Without a bus (tests), changes fan out from here. */
   workspaceChanged(workspaceId: string, name: string): void { for (const listener of this.changes) listener(workspaceId, name); }
   officeHostStarted(): void { for (const listener of this.starts) listener(); }
   private context?: (id: string) => Omit<MainPluginContext, KernelSupplied>;
@@ -73,7 +87,25 @@ export class MainPlugins {
     try {
       const handle = await plugin.activate({
         ...this.context(plugin.id),
-        onWorkspaceChange: (listener) => { this.changes.add(listener); const off = () => { this.changes.delete(listener); }; owned.push(off); return off; },
+        onWorkspaceChange: (listener) => {
+          // A scoped change on the bus: a fact or live event naming a workspace and a change name.
+          const off = this.bus
+            ? this.bus.on((event) => listener(event.workspaceId!, event.change!), (event) => !!event.change && !!event.workspaceId)
+            : (this.changes.add(listener), () => { this.changes.delete(listener); });
+          owned.push(off);
+          return off;
+        },
+        events: {
+          on: (listener, filter) => {
+            if (!this.bus) return () => {};
+            const off = this.bus.on(listener, filter);
+            owned.push(off);
+            return off;
+          },
+          emit: (channel, payload, windows) => this.bus?.emit(channel, payload, windows),
+          live: (name, payload, workspaceId, change) => this.bus?.live(name, payload, workspaceId, change),
+          fact: (name, workspaceId, change, data) => this.bus ? this.bus.fact(name, workspaceId, change, data) : change && this.workspaceChanged(workspaceId, change),
+        },
         onOfficeHostStart: (listener) => { this.starts.add(listener); const off = () => { this.starts.delete(listener); }; owned.push(off); return off; },
         provide: (seam, service) => {
           if (!seam.startsWith(`${plugin.id}.`)) throw new Error(`${plugin.id} can only provide seams under its own id`);

@@ -66,16 +66,14 @@ export class AgentToolGate implements AgentCatalogueSource {
   async list(clientId: string, workspaceId: string): Promise<AgentDiscovery> {
     const sessionId = this.session(clientId);
     const discovery = await this.refresh(clientId, workspaceId);
-    const session = await this.core.invoke("sessions.read", { sessionId });
-    if (session.grant.workspaceId !== workspaceId) return { ...discovery, actions: [] };
     const visible = new Set((await this.core.invoke("tools.list", { sessionId })).map((tool) => tool.name));
     return { ...discovery, actions: discovery.actions.filter((action) => visible.has(action.name)) };
   }
 
   async run(clientId: string, workspaceId: string, name: string, input: unknown, signal?: AbortSignal): Promise<AgentActionReply> {
     const sessionId = this.session(clientId);
+    // The kernel alone decides the workspace (the session's grant); this gate narrows to the view.
     const session = await this.core.invoke("sessions.read", { sessionId });
-    if (session.grant.workspaceId !== workspaceId) return refuse(name, "unknown_action", "That workspace is outside this agent session");
     const discovery = await this.refresh(clientId, workspaceId);
     const tools = await this.core.invoke("tools.list", { sessionId });
     const spec: AgentActionSpec | undefined = discovery.actions.find((action) => action.name === name);

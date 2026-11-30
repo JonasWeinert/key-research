@@ -4,8 +4,6 @@
 // runs while any session is open, independently of the user's Local API setting.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { realpath, stat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
 import type { ActionSpec } from "../../shared/actions";
 import type { ApiActions, ApiSession, ApiSessionOptions, ApiSessions } from "../../shared/api-sessions";
 import type { ApiClient, ApiSessionInfo } from "../../shared/local-api";
@@ -13,15 +11,6 @@ import { kernel as processKernel, type KernelClient } from "../kernel/client";
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
 import { ApiHttpHandler } from "./http";
 import { ApiMcp } from "./mcp";
-
-/** The chosen folder, canonical; anything but an existing absolute directory grants no files. */
-async function grantedFolder(folder: string | null | undefined): Promise<string | null> {
-  if (!folder || !isAbsolute(folder)) return null;
-  try {
-    const canonical = await realpath(folder);
-    return (await stat(canonical)).isDirectory() && canonical !== "/" ? canonical : null;
-  } catch { return null; }
-}
 
 interface Entry { client: ApiClient; digest: Buffer; options: ApiSessionOptions; mcp: ApiMcp }
 const digest = (token: string) => createHash("sha256").update(token).digest();
@@ -41,6 +30,7 @@ export class ApiSessionHost implements ApiSessions {
   constructor(private readonly deps: ApiSessionDependencies) {
     this.actions = new ExternalActions({
       ...deps,
+      via: "agent",
       credentials: { current: async (id) => structuredClone(this.sessions.get(id)?.client) },
       // Each session is the caller `agent:session:<id>`, with the grant the kernel gave it.
       caller: (client) => ({ kind: "agent", sessionId: client.id }),
@@ -79,7 +69,8 @@ export class ApiSessionHost implements ApiSessions {
   async open(options: ApiSessionOptions): Promise<ApiSession> {
     if (!options.workspaceId || options.workspaceId === "all") throw new Error("An API session needs one workspace");
     const id = randomUUID(), token = `key_${randomBytes(32).toString("base64url")}`;
-    const grant = await (this.deps.kernel ?? processKernel)().openAgent(id, options.workspaceId, await grantedFolder(options.folder));
+    // The kernel canonicalises the working folder, holds the grant and lists the session.
+    const grant = await (this.deps.kernel ?? processKernel)().openAgent(id, options.workspaceId, options.folder ?? null, options.name);
     const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant };
     const scoped = options.wrap ? options.wrap(this.actions, id) : this.actions;
     this.sessions.set(id, { client, digest: digest(token), options, mcp: new ApiMcp(scoped) });
@@ -96,9 +87,10 @@ export class ApiSessionHost implements ApiSessions {
     }
   }
 
-  /** The open sessions, for Settings › Local API. */
-  list(): ApiSessionInfo[] {
-    return [...this.sessions.values()].map(({ client }) => ({ id: client.id, name: client.name, workspaceId: client.grant.workspaceIds![0], startedAt: client.createdAt, fileRoots: [...client.grant.fileRoots] }));
+  /** The open sessions, for Settings › Local API: the kernel's list of agent callers. */
+  async list(): Promise<ApiSessionInfo[]> {
+    const agents = await (this.deps.kernel ?? processKernel)().agentSessions();
+    return agents.map((a) => ({ id: a.sessionId, name: a.name, workspaceId: a.workspaceId, startedAt: a.openedAt, fileRoots: a.folder ? [a.folder] : [] }));
   }
 
   /** Settings › Local API › Stop: the caller is revoked at once, then its process is stopped. */
@@ -140,8 +132,11 @@ export class ApiSessionHost implements ApiSessions {
 
   /** Ends every session and the listener. */
   async stop(): Promise<void> {
+    const open = [...this.sessions.keys()];
     for (const entry of this.sessions.values()) entry.mcp.disconnect();
     this.sessions.clear();
+    // The kernel revokes their grants and stops listing them.
+    await Promise.all(open.map((id) => (this.deps.kernel ?? processKernel)().closeCaller({ kind: "agent", sessionId: id }).catch(() => undefined)));
     const pending = this.server;
     this.server = undefined;
     const running = await pending?.catch(() => undefined);

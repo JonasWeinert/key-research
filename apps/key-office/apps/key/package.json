@@ -120,7 +120,7 @@
       {
         "from": "../../../../plugins/first-party",
         "to": "plugins",
-        "filter": ["*.json"]
+        "filter": ["*.json", "*/fonts/**"]
       },
       {
         "from": "../../../../target/key-agent-runtime",

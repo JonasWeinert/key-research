@@ -13,6 +13,7 @@ import { ApiSettings } from "./settings";
 import { ApiMcp } from "./mcp";
 import { ApiWriteApproval } from "./approval";
 import { ApiPairing, type PairingAnswer, type PairingPrompt, type PairingWorkspace } from "./pairing";
+import { kernel } from "../kernel/client";
 export interface LocalApiRuntimeOptions {
   directory: string;
   catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe" | "decide">>;
@@ -21,6 +22,12 @@ export interface LocalApiRuntimeOptions {
   officeInfo(doc: number): Promise<{ path?: string | null }>;
   confirm(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>): Promise<boolean>;
   createServer?: typeof createServer;
+  /** Where a client's write is announced: the event bus in the app (the stream hears it back
+   *  as a change); without it, straight to this runtime's stream. */
+  publish?(workspaceId: string, name: string, detail?: { caller: string; via?: string }): void;
+  /** Where revocations are heard (the bus's `client.revoked` live event in the app); without
+   *  it, the kernel's own event. */
+  onRevoked?(listener: (id: string) => void): () => void;
   /** Key's version, shown by `GET /v1/info` and the connection file. */
   version?: string;
   /** The registered, visible workspaces (pairing and `GET /v1/session`). */
@@ -41,20 +48,20 @@ export class LocalApiRuntime {
   private stopMcpRevocations: () => void;
   private lastSeen = new Map<string, string>();
   constructor(options: LocalApiRuntimeOptions) {
-    this.credentials = new ApiCredentials(join(options.directory, "clients.json"));
+    this.credentials = new ApiCredentials(join(options.directory, "clients.json"), undefined, options.onRevoked);
     this.events = new ApiEvents(this.credentials, 256, 64 * 1024, options.workspaceExists);
     this.office = new OfficeScope({ ownerOf: options.officeOwner, info: options.officeInfo });
     const approval = new ApiWriteApproval(options.confirm);
     this.actions = new ExternalActions({
       catalogue: options.catalogue, credentials: this.credentials, workspaceExists: options.workspaceExists, office: this.office,
       confirm: (client, spec, workspaceId, params, signal) => approval.request(client, spec, workspaceId, params, signal),
-      changed: (workspaceId, name) => this.events.change(workspaceId, name),
+      changed: (workspaceId, name, detail) => options.publish ? options.publish(workspaceId, name, detail) : this.events.change(workspaceId, name),
       completed: (clientId, workspaceId, action, reply) => this.events.completed(clientId, workspaceId, action, reply),
     });
     this.mcp = new ApiMcp(this.actions);
     this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
     const workspaces = options.workspaces ?? (async () => []);
-    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask }) : undefined;
+    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask, enabled: async () => (await kernel().plugins()).plugins.some((p) => p.id === "org.key.cli" && p.state !== "disabled") }) : undefined;
     this.handler = new ApiHttpHandler({
       credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); },
       version: options.version, pairing, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },
@@ -67,5 +74,5 @@ export class LocalApiRuntime {
   }
   async start(): Promise<void> { await this.credentials.list(); await this.server.start(); }
   changed(workspaceId: string, name: string): void { this.events.change(workspaceId, name); }
-  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.office.reset(); }
+  async stop(): Promise<void> { await this.server.stop(); this.events.stop(); this.mcp.disconnect(); this.stopMcpRevocations(); this.credentials.close(); this.office.reset(); }
 }

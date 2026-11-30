@@ -341,7 +341,7 @@ async function uiRequest(message) {
     const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
     const { settings } = await api.storage.local.get("settings");
     const { recent } = await api.storage.local.get("recent");
-    return { paired, connected: !!info, canClip: !!info?.canClip, canCite: !!info?.canCite, workspace: info?.workspace, settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
+    return { paired, connected: !!info, canClip: !!info?.canClip, canCite: !!info?.canCite, workspace: info?.workspace, themeCss: KeyBrowser.themeCss(info?.theme), settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
   }
   if (message.keyUi === "settings") {
     const settings = KeyBrowser.settings(message.settings);

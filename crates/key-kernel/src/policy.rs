@@ -68,6 +68,9 @@ pub struct Call {
     /// The person approved this call after an earlier `confirm` verdict.
     #[serde(default)]
     pub confirmed: bool,
+    /// How an external call arrived (`rest`, `mcp`, `events`, `agent`), for the audit trail.
+    #[serde(default)]
+    pub via: Option<String>,
 }
 
 fn empty_object() -> Value {
@@ -112,6 +115,10 @@ pub struct Decision {
     pub mutates: bool,
     #[serde(flatten)]
     pub verdict: Verdict,
+    /// Plugins intercepting `action.run` for this call, in order (approved calls only); main
+    /// runs them through `hooks.begin`/`hooks.step` before executing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub interceptors: Vec<String>,
 }
 
 pub(crate) fn refuse(status: u16, code: &str, message: impl Into<String>) -> Verdict {

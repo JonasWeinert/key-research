@@ -4,7 +4,7 @@ const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./spec
 async function main() {
   const browser = await launchBrowser();
   try {
-    for (const theme of ['light', 'dark']) for (const state of ['off', 'clients', 'scopes', 'token']) {
+    for (const theme of ['light', 'dark']) for (const state of ['off', 'clients', 'activity', 'scopes', 'token']) {
       const context = await browser.newContext({ viewport: { width: 1200, height: 1000 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {
         const page = await context.newPage(), errors = [];
@@ -13,6 +13,10 @@ async function main() {
         await serveStatic(page, '/tmp/key-local-api-specimen');
         await page.goto(`https://specimen.test/local-api-specimen.html?theme=${theme}&state=${state}`);
         await (state === 'off' ? page.getByText('No clients have access', { exact: true }) : page.getByRole('button', { name: 'Revoke Research assistant', exact: true })).waitFor();
+        if (state === 'activity') {
+          await page.getByRole('button', { name: 'Recent activity of Research assistant', exact: true }).click();
+          await page.getByRole('region', { name: 'Recent activity', exact: true }).getByText('library.source.search').waitFor();
+        }
         if (state === 'scopes' || state === 'token') {
           await page.getByRole('button', { name: 'Add Client…', exact: true }).click();
           await page.getByRole('textbox', { name: 'Client name', exact: true }).fill('Citation checker');
