@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as React from "react";
 import { expect, it, vi } from "vitest";
 import WorkspaceContent from "./WorkspaceContent";
+// Record pages are the databases and library plugins' views.
+import "./plugins/databases";
+import "./plugins/library";
 import { TEST_WINDOW_ID, viaTabAction } from "./test-action-host";
 
 vi.mock("./UserDatabasePage", () => ({ default: () => <p>Table database route</p> }));

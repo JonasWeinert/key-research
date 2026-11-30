@@ -68,7 +68,7 @@
   border: 0;
   border-radius: var(--kx-radius-md);
   background: transparent;
-  font-size: 58px;
+  font-size: 58px; /* ui-standards: allow page icon glyph */
   line-height: 1;
 }
 .kx-page-icon:not(:disabled):hover {
@@ -79,7 +79,7 @@
 }
 .kx-item-page[data-side="true"] .kx-page-icon,
 .kx-item-page[data-narrow="true"] .kx-page-icon {
-  font-size: 42px;
+  font-size: 42px; /* ui-standards: allow page icon glyph */
 }
 .kx-page-heading-actions {
   display: flex;

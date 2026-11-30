@@ -4,11 +4,15 @@
 //   Key Settings (⌘,)          — Key on this Mac: every workspace, stored in app-settings.json,
 //                                 the secret store or the browser profile.
 //   Workspace Settings (⌥⌘,)   — one workspace, stored in that workspace's own library.
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import type { IconName } from "./icons";
 import type { WorkspaceSummary } from "./library-api";
 import type { SettingsPage } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "./contributions/registry";
+import { lazyComponent } from "./lazy";
+
+// Settings › Plugins loads when it is opened.
+const PluginsSettings = lazyComponent(() => import("./PluginsSettings").then((m) => m.default));
 
 /** Key Settings' own pages; a plugin's contributed page adds its own id. */
 export type SettingsSection = "keyboard" | "general" | "workspaces" | "citations" | "spelling" | "search" | "privacy" | "web" | "access" | "services" | "ai" | "about" | (string & {});
@@ -25,7 +29,9 @@ export interface SectionInfo<Id extends string = string> {
 /** Both windows' pages are settings-page contributions (key-plugin-api `SettingsPage`), owned
  *  by the plugin each belongs to; the window, sidebar group and search words are the shell's. */
 export interface SettingsPageBinding {
-  window: "app" | "workspace";
+  /** Its window; `plugins` puts it beside the list in Key Settings › Plugins (the activity
+   *  monitor), `plugin` at the end of each plugin's page there (K2's uninstall sheet). */
+  window: "app" | "workspace" | "plugins" | "plugin";
   section: string;
   /** The sidebar group it sits in. */
   group: number;
@@ -34,7 +40,11 @@ export interface SettingsPageBinding {
   render?: (cx: SettingsPageContext) => ReactNode;
 }
 /** What a contributed settings page is given. */
-export interface SettingsPageContext { workspaces: WorkspaceSummary[] }
+export interface SettingsPageContext {
+  workspaces: WorkspaceSummary[];
+  /** On a plugin's page in Settings › Plugins: the plugin it shows. */
+  pluginId?: string;
+}
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
 /** Adds a page to a settings window; the returned function takes it away. */
@@ -53,6 +63,7 @@ page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe"
 page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
+page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));
 page("org.key.shell", "app", 3, { id: "about", label: "About Key", icon: "info", keywords: "version data folder electron licences licenses acknowledgements" });
 page("org.key.library", "workspace", 0, { id: "workspace", label: "General", icon: "folder", keywords: "name rename icon colour color location folder finder adding sources collections tags organise remove danger" });
 page("org.key.zotero", "workspace", 1, { id: "zotero", label: "Zotero", icon: "zotero", keywords: "import sync plugin conflicts" });
@@ -97,6 +108,8 @@ const LEGACY: Record<string, SettingsTarget> = {
   feeds: { window: "workspace", section: "feeds" },
   indexing: { window: "workspace", section: "indexing" },
   workspace: { window: "workspace", section: "workspace" },
+  // The activity monitor is a tab of Settings › Plugins.
+  "plugin-activity": { window: "app", section: "plugins" },
 };
 
 /** Where a `key:open-settings-section` request goes: a section id (old or new), or a target. */

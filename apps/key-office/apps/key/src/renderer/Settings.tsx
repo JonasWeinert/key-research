@@ -100,8 +100,10 @@ export function SettingsFrame<Id extends string>({
           </div>
           <label className="kx-settings-search">
             <Icon name="search" size={12} />
+            {/* Settings open with the search field focused, never the scope's help button. */}
             <input
               type="search"
+              data-autofocus
               placeholder="Search"
               aria-label={`Search ${label}`}
               value={query}

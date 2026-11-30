@@ -1,0 +1,351 @@
+// Every item opens as the same kind of page, like a Notion page: a bar with the item's own
+// actions (Read for a PDF, Open file for a file ...), an optional cover and icon, the title,
+// a block of properties, then the item's editor and parts. Notes, sources, entities and
+// workspace pages all render through `ItemPage`; each passes its own bar, title and body.
+// It is the shell's page frame (any plugin's view can use it); the properties block of a
+// source-like item is the library's (ItemPage.tsx).
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import { Icon, type IconName } from "./icons";
+import { COVER_COLORS, COVER_GRADIENTS, PAGE_ICONS, coverBackground, type PageAppearance } from "./page-appearance";
+import "./item-page.css";
+import { useDismiss } from "@key-reader/ui/dismiss";
+
+export type ItemKind = "note" | "source" | "record" | "person" | "venue" | "topic" | "tag";
+
+/** Saves a cover image and turns a stored path back into a URL (the notes' media host). */
+export interface PageMedia {
+  save?: (file: File) => Promise<string>;
+  url: (src: string) => string;
+}
+
+/** A patch to the appearance: a key set to null is removed. */
+export type AppearancePatch = { icon?: string | null; cover?: PageAppearance["cover"] | null };
+
+export function ItemPage({
+  kind,
+  className,
+  innerClassName,
+  innerProps,
+  pageRef,
+  appearance,
+  onAppearance,
+  media,
+  defaultIcon,
+  bar,
+  title,
+  titleText,
+  details,
+  notice,
+  stickyBar,
+  children,
+  ...rest
+}: {
+  /** The bar itself stays at the top while the page scrolls (a side panel: its close button
+   *  stays in reach), showing the title in its middle once the title has scrolled away. Its
+   *  `.kx-bar-title` element takes the title. */
+  stickyBar?: boolean;
+  kind: ItemKind;
+  className: string;
+  innerClassName: string;
+  innerProps?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown>;
+  pageRef?: Ref<HTMLElement>;
+  appearance: PageAppearance;
+  /** Without it the header is read-only. */
+  onAppearance?: (patch: AppearancePatch) => void;
+  media?: PageMedia;
+  /** Shown in the icon picker as the item's default look. */
+  defaultIcon: IconName;
+  bar: ReactNode;
+  title: ReactNode;
+  /** The title as text: sizes the title and shows in the bar pinned on scroll. */
+  titleText?: string;
+  /** Everything between the title and the item's content: folded by default under one
+   *  control beneath the title. `summary` is the line shown while it is folded. */
+  details?: { summary?: ReactNode; content: ReactNode };
+  /** Shown under the title whether the details are open or not (a retraction). */
+  notice?: ReactNode;
+  children: ReactNode;
+} & Omit<HTMLAttributes<HTMLElement>, "title">) {
+  const background = coverBackground(appearance.cover, media?.url);
+  const article = useRef<HTMLElement | null>(null);
+  const setArticle = useCallback(
+    (el: HTMLElement | null) => {
+      article.current = el;
+      if (typeof pageRef === "function") pageRef(el);
+      else if (pageRef) (pageRef as { current: HTMLElement | null }).current = el;
+    },
+    [pageRef],
+  );
+  const heading = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [size, setSize] = useState<number>();
+  // The title follows the pane's width and its own length: large when short in a wide pane.
+  useLayoutEffect(() => {
+    const el = article.current;
+    if (!el) return;
+    const fit = () => setSize(titleSize(el.clientWidth, titleText?.length ?? 0));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [titleText?.length]);
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event("key:title-size"));
+  }, [size]);
+  // Once the title has scrolled away, a compact copy stays at the top. The page itself scrolls,
+  // or, where its bar stays put above it (docked beside a reader), its body does.
+  const scroller = useCallback(() => {
+    const page = article.current;
+    const body = page?.querySelector<HTMLElement>(":scope > .kx-item-page-body");
+    return body && /auto|scroll/.test(getComputedStyle(body).overflowY) ? body : page;
+  }, []);
+  useEffect(() => {
+    const page = article.current;
+    const target = heading.current;
+    if (!page || !target) return;
+    // Scrolls of the page or of its body (caught on the way down, as scroll does not bubble),
+    // read from whichever scrolls now. Only once the page has been scrolled: while a pane
+    // first lays out the title can briefly read as out of view.
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const root = scroller();
+      if (!root) return;
+      setPinned(root.scrollTop > 8 && target.getBoundingClientRect().bottom <= root.getBoundingClientRect().top + 1);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    page.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      page.removeEventListener("scroll", onScroll, { capture: true });
+      cancelAnimationFrame(frame);
+    };
+  }, [scroller]);
+  return (
+    <article ref={setArticle} className={`kx-item-page ${className}`} data-kind={kind} data-cover={!!appearance.cover} data-icon={!!appearance.icon} {...rest}>
+      {titleText !== undefined && !stickyBar && (
+        <div className="kx-page-pinned" aria-hidden={!pinned} data-visible={pinned}>
+          <button tabIndex={pinned ? 0 : -1} onClick={() => scroller()?.scrollTo({ top: 0, behavior: "smooth" })} title="Back to the top">
+            {titleText || "Untitled"}
+          </button>
+        </div>
+      )}
+      <div
+        className={`${innerClassName} kx-item-page-toprow`}
+        data-sticky={stickyBar || undefined}
+        data-pinned={stickyBar ? pinned : undefined}
+        onClick={stickyBar && pinned ? (e) => (e.target as HTMLElement).closest(".kx-bar-title") && scroller()?.scrollTo({ top: 0, behavior: "smooth" }) : undefined}
+      >
+        {bar}
+      </div>
+      {background && <PageCover background={background} appearance={appearance} onAppearance={onAppearance} media={media} />}
+      <div className={`${innerClassName} kx-item-page-body`} {...innerProps}>
+        <PageHeading appearance={appearance} onAppearance={onAppearance} media={media} defaultIcon={defaultIcon} />
+        <div ref={heading} className="kx-page-title" style={size ? ({ "--kx-title-size": `${size}px` } as CSSProperties) : undefined}>
+          {title}
+        </div>
+        {details && <PageDetails summary={details.summary}>{details.content}</PageDetails>}
+        {notice}
+        {children}
+      </div>
+    </article>
+  );
+}
+
+/** Title size in px for a pane `width` wide and a title `length` characters long. */
+export function titleSize(width: number, length: number) {
+  const base = width < 420 ? 22 : width < 640 ? 26 : width < 900 ? 31 : 36;
+  const long = length > 90 ? 7 : length > 60 ? 5 : length > 36 ? 2 : 0;
+  return Math.max(18, base - long);
+}
+
+/** The details' fold, the same on every page and remembered across them (folded at first). */
+function PageDetails({ summary, children }: { summary?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem("key.page.details.open") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem("key.page.details.open", open ? "0" : "1");
+    } catch {}
+  };
+  return (
+    <>
+      <button className="kx-page-details-toggle" onClick={toggle} aria-expanded={open}>
+        <Icon name="chevronRight" size={11} />
+        <span>Details</span>
+        {!open && summary && <span className="kx-page-details-summary">{summary}</span>}
+      </button>
+      {open && <div className="kx-page-details">{children}</div>}
+    </>
+  );
+}
+
+/** A popover that closes on an outside press, scrolling away or Escape (ui/dismiss). */
+/** A small popover under its anchor, closed like any other overlay. */
+export function Popover({ onClose, className, children }: { onClose: () => void; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDismiss(true, { refs: [ref], onDismiss: onClose });
+  return (
+    <div ref={ref} className={`kx-page-popover ${className ?? ""}`} role="dialog">
+      {children}
+    </div>
+  );
+}
+
+function PageCover({ background, appearance, onAppearance, media }: { background: string; appearance: PageAppearance; onAppearance?: (p: AppearancePatch) => void; media?: PageMedia }) {
+  const [picking, setPicking] = useState(false);
+  return (
+    <div className="kx-page-cover" style={{ background }} role="img" aria-label="Page cover">
+      {onAppearance && (
+        <div className="kx-page-cover-actions">
+          <button onClick={() => setPicking(true)}>Change cover</button>
+          {appearance.cover?.kind === "image" && (
+            <button
+              title="Move the image up or down"
+              onClick={() => {
+                const cover = appearance.cover!;
+                const position = (((cover.kind === "image" ? cover.position : 50) ?? 50) + 25) % 125;
+                onAppearance({ cover: { ...cover, kind: "image", position } });
+              }}
+            >
+              Reposition
+            </button>
+          )}
+          <button onClick={() => onAppearance({ cover: null })}>Remove</button>
+        </div>
+      )}
+      {picking && onAppearance && <CoverPicker media={media} onPick={(cover) => onAppearance({ cover })} onClose={() => setPicking(false)} />}
+    </div>
+  );
+}
+
+function CoverPicker({ media, onPick, onClose }: { media?: PageMedia; onPick: (c: NonNullable<PageAppearance["cover"]>) => void; onClose: () => void }) {
+  const [link, setLink] = useState("");
+  const [error, setError] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  return (
+    <Popover onClose={onClose} className="kx-cover-picker">
+      <h4>Colour</h4>
+      <div className="kx-cover-swatches">
+        {COVER_COLORS.map(([name, value]) => (
+          <button key={name} title={name} aria-label={`${name} cover`} style={{ background: value }} onClick={() => onPick({ kind: "color", value })} />
+        ))}
+      </div>
+      <h4>Gradient</h4>
+      <div className="kx-cover-swatches">
+        {COVER_GRADIENTS.map(([name, value]) => (
+          <button key={name} title={name} aria-label={`${name} cover`} style={{ background: value }} onClick={() => onPick({ kind: "gradient", value })} />
+        ))}
+      </div>
+      <h4>Image</h4>
+      <div className="kx-cover-image-row">
+        {media?.save && (
+          <>
+            <button className="kx-page-action" onClick={() => file.current?.click()}>
+              <Icon name="image" size={12} /> Upload…
+            </button>
+            <input
+              ref={file}
+              type="file"
+              accept="image/*"
+              hidden
+              aria-label="Cover image file"
+              onChange={(e) => {
+                const picked = e.target.files?.[0];
+                if (!picked) return;
+                setError("");
+                void media.save!(picked)
+                  .then((value) => onPick({ kind: "image", value }))
+                  .catch((reason) => setError(String(reason)));
+              }}
+            />
+          </>
+        )}
+        <input
+          aria-label="Cover image link"
+          placeholder="Paste an image link"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && /^(https?:|data:image\/|media\/)/.test(link.trim())) onPick({ kind: "image", value: link.trim() });
+          }}
+        />
+      </div>
+      {error && <p className="kx-inline-error">{error}</p>}
+    </Popover>
+  );
+}
+
+function IconPicker({ onPick, onClose, onRemove }: { onPick: (icon: string) => void; onClose: () => void; onRemove?: () => void }) {
+  return (
+    <Popover onClose={onClose} className="kx-icon-picker">
+      <div className="kx-icon-picker-head">
+        <h4>Icon</h4>
+        {onRemove && <button onClick={onRemove}>Remove</button>}
+      </div>
+      <div className="kx-icon-picker-grid">
+        {PAGE_ICONS.map((icon) => (
+          <button key={icon} aria-label={`Icon ${icon}`} onClick={() => onPick(icon)}>
+            {icon}
+          </button>
+        ))}
+      </div>
+    </Popover>
+  );
+}
+
+/** The icon above the title, and the hover buttons that add an icon or a cover. */
+function PageHeading({ appearance, onAppearance, media, defaultIcon }: { appearance: PageAppearance; onAppearance?: (p: AppearancePatch) => void; media?: PageMedia; defaultIcon: IconName }) {
+  const [picker, setPicker] = useState<"icon" | "cover">();
+  if (!onAppearance && !appearance.icon) return null;
+  return (
+    <div className="kx-page-heading">
+      {appearance.icon && (
+        <button className="kx-page-icon" aria-label="Change icon" disabled={!onAppearance} onClick={() => setPicker("icon")}>
+          {appearance.icon}
+        </button>
+      )}
+      {onAppearance && (!appearance.icon || !appearance.cover) && (
+        <div className="kx-page-heading-actions">
+          {!appearance.icon && (
+            <button onClick={() => setPicker("icon")}>
+              <Icon name={defaultIcon} size={12} /> Add icon
+            </button>
+          )}
+          {!appearance.cover && (
+            <button onClick={() => setPicker("cover")}>
+              <Icon name="image" size={12} /> Add cover
+            </button>
+          )}
+        </div>
+      )}
+      {picker === "icon" && onAppearance && (
+        <IconPicker
+          onPick={(icon) => {
+            onAppearance({ icon });
+            setPicker(undefined);
+          }}
+          onRemove={appearance.icon ? () => (onAppearance({ icon: null }), setPicker(undefined)) : undefined}
+          onClose={() => setPicker(undefined)}
+        />
+      )}
+      {picker === "cover" && onAppearance && (
+        <CoverPicker
+          media={media}
+          onPick={(cover) => {
+            onAppearance({ cover });
+            setPicker(undefined);
+          }}
+          onClose={() => setPicker(undefined)}
+        />
+      )}
+    </div>
+  );
+}
