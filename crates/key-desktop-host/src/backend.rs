@@ -3059,6 +3059,10 @@ mod tests {
         assert!(without_done["rows"].as_array().unwrap().iter().any(|item| item["id"] == row.id && item["childDone"] == 0));
         let outdent = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":cleared["revision"], "ops":[{"type":"outdent", "rowId":"child"}]}));
         assert!(outdent["rows"][0]["parentId"].is_null());
+        let subject = host.library.store.insert_source(serde_json::from_value(serde_json::json!({"kind":"reference", "title":"Bound source"})).unwrap()).unwrap();
+        host.library.store.save_database_row(id, Some("bound"), "C", Some(&key_store::ItemRef::new("source", &subject.id, None)), &Default::default(), "").unwrap();
+        let links = call("store_links", serde_json::json!({"kind":"source", "id":subject.id}));
+        assert!(links["backlinks"].as_array().unwrap().iter().any(|link| link["from"]["title"] == "Table" && link["from"]["anchorLabel"] == "Bound source"));
         assert_eq!(call("store_database_resolve", serde_json::json!({"refs":[]})), serde_json::json!([]));
         assert!(call("store_database_residency", serde_json::json!({"databaseId":id, "state":"putAway"})).is_null());
         assert_eq!(call("store_database_delete", serde_json::json!({"databaseId":id})), true);
@@ -3302,6 +3306,13 @@ impl Host {
             return Some(tokio::task::block_in_place(|| {
                 let refs: Vec<key_store::ItemRef> = arg(args, "refs")?;
                 json_output(user_database::resolve(&self.library.store, self.search.library(), &refs)?)
+            }));
+        }
+        if command == "store_links" {
+            return Some(tokio::task::block_in_place(|| {
+                let kind: String = arg(args, "kind")?;
+                let id: String = arg(args, "id")?;
+                json_output(user_database::item_links(&self.library.store, self.search.library(), &kind, &id)?)
             }));
         }
         // The link picker also needs workspace metadata for indexed database rows.

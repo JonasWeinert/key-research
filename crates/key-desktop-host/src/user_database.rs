@@ -1400,6 +1400,31 @@ pub(crate) fn link_targets_with_rows(
     Ok(targets)
 }
 
+/// Resolve database-row endpoints, including bound row titles, for link listings.
+pub(crate) fn item_links(
+    store: &Store,
+    library: &key_library::Library,
+    kind: &str,
+    id: &str,
+) -> Result<key_store::ItemLinks, String> {
+    let mut links = store.item_links(kind, id)?;
+    let refs: Vec<_> = links.outgoing.iter().chain(&links.backlinks)
+        .flat_map(|link| [&link.from, &link.to].into_iter().chain(link.via.iter()))
+        .filter(|end| end.kind == "record" && end.anchor.as_deref().is_some_and(|anchor| anchor.starts_with("row:")))
+        .map(|end| ItemRef::new(&end.kind, &end.id, end.anchor.as_deref()))
+        .collect::<std::collections::HashSet<_>>().into_iter().collect();
+    let resolved: HashMap<_, _> = refs.iter().cloned().zip(resolve(store, library, &refs)?).collect();
+    for link in links.outgoing.iter_mut().chain(&mut links.backlinks) {
+        for end in [&mut link.from, &mut link.to].into_iter().chain(link.via.iter_mut()) {
+            if let Some(found) = resolved.get(&ItemRef::new(&end.kind, &end.id, end.anchor.as_deref())) {
+                *end = found.clone();
+            }
+        }
+        link.broken |= !link.to.exists;
+    }
+    Ok(links)
+}
+
 fn hydrate_lookups(
     store: &Store,
     library: &key_library::Library,
@@ -1610,6 +1635,30 @@ mod tests {
     include!("database_fanout_test.rs");
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn backlinks_resolve_database_names_and_bound_row_titles() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tasks").unwrap();
+        let subject = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Original subject"})).unwrap()).unwrap();
+        let target = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Target"})).unwrap()).unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"related".into(), name:"Related".into(), kind:"relation".into(), config:json!({}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        store.save_database_row(&table.id, Some("row"), "A", Some(&ItemRef::new("source", &subject.id, None)),
+            json!({"related":[{"kind":"source", "id":target.id}]}).as_object().unwrap(), "").unwrap();
+        let links = item_links(&store, &library, "source", &target.id).unwrap();
+        let from = &links.backlinks[0].from;
+        assert_eq!((&from.title, from.anchor_label.as_deref(), from.exists), (&"Tasks".to_string(), Some("Original subject"), true));
+        store.update_source(&subject.id, json!({"title":"Renamed subject"}).as_object().unwrap()).unwrap();
+        let renamed = library.save_record(Some(&table.id), "database", "Projects", &table.properties, "", Some(table.revision)).unwrap();
+        let links = item_links(&store, &library, "source", &target.id).unwrap();
+        let from = &links.backlinks[0].from;
+        assert_eq!((&from.title, from.anchor_label.as_deref()), (&renamed.title, Some("Renamed subject")));
+    }
 
     #[test]
     fn formula_windows_resolve_bound_sources_and_refresh_after_generation_changes() {

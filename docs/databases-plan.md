@@ -390,6 +390,10 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 fixes database-row backlink labels through workspace-aware batch resolution;
+  both a bound-subject rename test and a host dispatch test passed. Non-row record
+  links keep their existing behavior. The broader review remains open.
+
 - The mock specimen's filter operators now match the host registry rather than using
   obsolete empty-operator names. Six focused files (27 tests) and Electron typecheck
   passed. Its in-memory row filtering and sorting simulate the host only in the specimen;
