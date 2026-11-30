@@ -4,7 +4,9 @@ import { uiVerbStubs } from "./actions-ui-stubs";
 import { ActionCatalogueService, mergeCatalogues } from "./actions";
 import type { UiWindow } from "../shared/actions-ui";
 import { UI_VERBS } from "../shared/actions-ui-verbs";
-import { ADD_SOURCES_DIALOG, LINK_FOLDER_DIALOG, openDialogOptions, pathRequestDialog, pathsRequestDialog, saveDialogOptions } from "../shared/actions-os";
+import { ADD_SOURCES_DIALOG, LINK_FOLDER_DIALOG, pathRequestDialog, pathsRequestDialog, type OsOpenDialog, type OsSaveDialog } from "../shared/actions-os";
+import { kernel } from "./kernel/client";
+import { NativeServices, RecordingPresenter } from "./native-services";
 
 // Item 12: native OS services (os.*, plugin architecture §2.11) and the shell's last tab verbs
 // (ui.*). Each reaches the one window-host method main's legacy path also runs, with exactly the
@@ -54,18 +56,24 @@ describe("native OS services (os.*)", () => {
     ]);
   });
 
-  it("builds exactly the panels the legacy preload dialogs showed", () => {
+  it("builds exactly the panels the legacy preload dialogs showed, in the kernel", async () => {
     const all = { name: "All files", extensions: ["*"] };
+    const presenter = new RecordingPresenter();
+    const services = new NativeServices({ kernel, presenter: () => presenter });
+    // What main's presenter is told to draw: the kernel's instruction, which is Electron's options.
+    const drawn = () => { const { kind: _kind, ...options } = presenter.recorded.panels.at(-1)!; return options; };
+    const openDialogOptions = async (request: OsOpenDialog) => { await services.open(undefined, request); return drawn(); };
+    const saveDialogOptions = async (request: OsSaveDialog) => { await services.save(undefined, request); return drawn(); };
     const open = (request: Parameters<typeof pathRequestDialog>[0]) => openDialogOptions((pathRequestDialog(request) as { open: never }).open);
-    expect(open({ mode: "folder", title: "Mirror", defaultPath: "/d" })).toEqual({ title: "Mirror", defaultPath: "/d", buttonLabel: "Choose", properties: ["openDirectory", "createDirectory"] });
-    expect(open({ mode: "open", title: "Import", extensions: ["bib"] })).toEqual({ title: "Import", filters: [{ name: "Bibliography", extensions: ["bib"] }, all], properties: ["openFile"] });
-    expect(open({ mode: "open", filterName: "Models", extensions: ["onnx"], allowFolders: true })).toEqual({ filters: [{ name: "Models", extensions: ["onnx"] }, all], properties: ["openFile", "openDirectory"] });
+    expect(await open({ mode: "folder", title: "Mirror", defaultPath: "/d" })).toEqual({ title: "Mirror", defaultPath: "/d", buttonLabel: "Choose", properties: ["openDirectory", "createDirectory"] });
+    expect(await open({ mode: "open", title: "Import", extensions: ["bib"] })).toEqual({ title: "Import", filters: [{ name: "Bibliography", extensions: ["bib"] }, all], properties: ["openFile"] });
+    expect(await open({ mode: "open", filterName: "Models", extensions: ["onnx"], allowFolders: true })).toEqual({ filters: [{ name: "Models", extensions: ["onnx"] }, all], properties: ["openFile", "openDirectory"] });
     const save = (pathRequestDialog({ mode: "save", title: "Export", defaultPath: "x.bib", extensions: ["bib"] }) as { save: never }).save;
-    expect(saveDialogOptions(save)).toEqual({ title: "Export", defaultPath: "x.bib", filters: [{ name: "Bibliography", extensions: ["bib"] }, all], properties: ["createDirectory", "showOverwriteConfirmation"] });
-    expect(openDialogOptions(pathsRequestDialog({ title: "Add to library", allowFolders: true }))).toEqual({ title: "Add to library", properties: ["openFile", "openDirectory", "multiSelections"] });
-    expect(openDialogOptions(pathsRequestDialog({}))).toEqual({ properties: ["openFile", "multiSelections"] });
-    expect(openDialogOptions(ADD_SOURCES_DIALOG)).toMatchObject({ title: "Add sources", properties: ["openFile", "multiSelections"], filters: [{ name: "Sources" }, all] });
-    expect(openDialogOptions(LINK_FOLDER_DIALOG)).toEqual({ title: "Link a folder", buttonLabel: "Link Folder", properties: ["openDirectory", "createDirectory"] });
+    expect(await saveDialogOptions(save)).toEqual({ title: "Export", defaultPath: "x.bib", filters: [{ name: "Bibliography", extensions: ["bib"] }, all], properties: ["createDirectory", "showOverwriteConfirmation"] });
+    expect(await openDialogOptions(pathsRequestDialog({ title: "Add to library", allowFolders: true }))).toEqual({ title: "Add to library", properties: ["openFile", "openDirectory", "multiSelections"] });
+    expect(await openDialogOptions(pathsRequestDialog({}))).toEqual({ properties: ["openFile", "multiSelections"] });
+    expect(await openDialogOptions(ADD_SOURCES_DIALOG)).toMatchObject({ title: "Add sources", properties: ["openFile", "multiSelections"], filters: [{ name: "Sources" }, all] });
+    expect(await openDialogOptions(LINK_FOLDER_DIALOG)).toEqual({ title: "Link a folder", buttonLabel: "Link Folder", properties: ["openDirectory", "createDirectory"] });
   });
 
   it("refuses malformed requests and other windows before any effect", async () => {
@@ -90,7 +98,8 @@ describe("native OS services (os.*)", () => {
     const ui = { list: () => [], run: vi.fn(async () => ({ paths: [] })) };
     const service = new ActionCatalogueService({ desktop: vi.fn() as never, office: { list: async () => [], run: vi.fn() }, ui });
     expect(await service.run("os.dialog.open", { windowId: 3 })).toEqual({ paths: [] });
-    expect(ui.run).toHaveBeenCalledWith("os.dialog.open", { windowId: 3 });
+    // With the kernel's decision, which the panel is drawn for.
+    expect(ui.run).toHaveBeenCalledWith("os.dialog.open", { windowId: 3 }, expect.any(Number));
     const spec = { name: "os.dialog.open", title: "", description: "", params: {}, result: {}, kinds: [], contexts: [], mutates: true };
     expect(() => mergeCatalogues({ version: 1, actions: [] }, [], [{ ...spec, target: "main" }])).not.toThrow();
     const office = new ActionCatalogueService({ desktop: vi.fn(async () => ({ version: 1, actions: [] })) as never, office: { list: async () => [{ ...spec, target: "office" }], run: vi.fn() } });

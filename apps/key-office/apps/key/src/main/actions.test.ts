@@ -119,11 +119,11 @@ describe("main action catalogue", () => {
     const ui = { list: uiActionSpecs, run: vi.fn(async () => ({})) };
     const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office, ui });
     await service.run("ui.content.open", { windowId: 1, workspaceId: "w", content: { section: "note", noteId: "n" }, placement: { mode: "split", fromViewId: "v" } });
-    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "note", noteId: "n" }, placement: { mode: "split", fromViewId: "v" } });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "note", noteId: "n" }, placement: { mode: "split", fromViewId: "v" } }, expect.any(Number));
     await service.run("ui.source.open", { windowId: 1, workspaceId: "w", sourceId: "s", read: true });
-    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "source", sourceId: "s", read: true } });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "source", sourceId: "s", read: true } }, expect.any(Number));
     await service.run("ui.tab.splitRight", { windowId: 1 });
-    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.split", { windowId: 1, direction: "right" });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.split", { windowId: 1, direction: "right" }, expect.any(Number));
     await service.run("library.source.edit", { workspaceId: "two", ids: ["s"], edit: { patch: { title: "T" } } });
     expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.source.update", params: { workspaceId: "two", ids: ["s"], edit: { patch: { title: "T" } } } }, "two");
   });

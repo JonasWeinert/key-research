@@ -2,51 +2,55 @@ import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { commandNotifications } from "./actions-events";
 import { ActionCatalogueService, type ActionHosts } from "./actions";
+import { EventBus } from "./kernel/bus";
+import { kernel } from "./kernel/client";
 import type { ActionReply } from "../shared/actions";
 
 function notifications() {
   const events: [string, unknown?][] = [], followed: string[] = [];
-  return { events, followed, notify: commandNotifications({ emit: (name, value) => events.push([name, value]), followSharedFiles: workspace => followed.push(workspace) }) };
+  const bus = new EventBus(kernel);
+  bus.on(event => { if (event.renderer) events.push([event.renderer, event.payload]); });
+  return { events, followed, notify: commandNotifications({ bus, followSharedFiles: workspace => followed.push(workspace) }) };
 }
-it("preserves exact property definition notification targets and rename payloads", () => {
+it("preserves exact property definition notification targets and rename payloads", async () => {
   const fixture = notifications();
-  fixture.notify("workspace_save_attribute", { name: "Status" }, null, "one");
-  fixture.notify("workspace_rename_attribute", { name: "Status", newName: "Stage" }, { attribute: {} }, "two");
-  fixture.notify("workspace_delete_attribute", { name: "Stage", deleteValues: false }, 0, "two");
+  await fixture.notify("workspace_save_attribute", { name: "Status" }, null, "one");
+  await fixture.notify("workspace_rename_attribute", { name: "Status", newName: "Stage" }, { attribute: {} }, "two");
+  await fixture.notify("workspace_delete_attribute", { name: "Stage", deleteValues: false }, 0, "two");
   expect(fixture.events).toEqual([
     ["property-definitions-changed", { workspaceId: "one", name: "Status", newName: undefined }],
     ["property-definitions-changed", { workspaceId: "two", name: "Status", newName: "Stage" }],
     ["property-definitions-changed", { workspaceId: "two", name: "Stage", newName: undefined }],
   ]); expect(fixture.followed).toEqual([]);
 });
-it("keeps note identities from the saved result, deletion fallbacks and backlink notifications", () => {
+it("keeps note identities from the saved result, deletion fallbacks and backlink notifications", async () => {
   const fixture = notifications();
-  fixture.notify("store_note_save", { id: null, sourceId: "s" }, { id: "saved", sourceId: "s" }, "one");
-  fixture.notify("store_note_meta", { id: "saved" }, { id: "saved", sourceId: "s" }, "one");
-  fixture.notify("store_note_delete", { id: "saved" }, null, "one");
+  await fixture.notify("store_note_save", { id: null, sourceId: "s" }, { id: "saved", sourceId: "s" }, "one");
+  await fixture.notify("store_note_meta", { id: "saved" }, { id: "saved", sourceId: "s" }, "one");
+  await fixture.notify("store_note_delete", { id: "saved" }, null, "one");
   expect(fixture.events).toEqual([
     ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: "s" }], ["links-changed", { workspaceId: "one", command: "store_note_save" }],
     ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: "s" }],
     ["library-changed", undefined], ["note-changed", { workspaceId: "one", noteId: "saved", sourceId: undefined }], ["links-changed", { workspaceId: "one", command: "store_note_delete" }],
   ]);
 });
-it("preserves undo review/file/metadata/property/link effects and tag definition conditions", () => {
-  const fixture = notifications(); fixture.notify("store_undo", {}, { entry: null }, "one");
+it("preserves undo review/file/metadata/property/link effects and tag definition conditions", async () => {
+  const fixture = notifications(); await fixture.notify("store_undo", {}, { entry: null }, "one");
   expect(fixture.events).toEqual([
     ["review-changed", { workspaceId: "one" }], ["source-metadata-changed", { workspaceId: "one" }], ["library-changed", undefined],
     ["property-definitions-changed", { workspaceId: "one" }], ["links-changed", { workspaceId: "one", command: "store_undo" }],
   ]); expect(fixture.followed).toEqual(["one"]);
   fixture.events.length = 0;
-  fixture.notify("store_tag_apply_many", { operations: [{ property: { name: "Reviewed" } }] }, {}, "two");
+  await fixture.notify("store_tag_apply_many", { operations: [{ property: { name: "Reviewed" } }] }, {}, "two");
   expect(fixture.events).toEqual([["library-changed", undefined], ["property-definitions-changed", { workspaceId: "two" }]]);
-  fixture.events.length = 0; fixture.notify("store_tag_apply_many", { operations: [{ tree: {} }] }, {}, "two"); expect(fixture.events).toEqual([["library-changed", undefined]]);
+  fixture.events.length = 0; await fixture.notify("store_tag_apply_many", { operations: [{ tree: {} }] }, {}, "two"); expect(fixture.events).toEqual([["library-changed", undefined]]);
 });
-it("retains legacy review/file notifications and leaves reads silent", () => {
+it("retains legacy review/file notifications and leaves reads silent", async () => {
   const fixture = notifications();
-  for (const command of ["store_source", "workspace_attributes", "store_formula_analyze", "store_refresh", "review_get"]) fixture.notify(command, {}, {}, "one");
-  expect(fixture.events).toEqual([]); fixture.notify("review_links_refresh", {}, { linked: 0, repointed: 0 }, "one");
+  for (const command of ["store_source", "workspace_attributes", "store_formula_analyze", "store_refresh", "review_get"]) await fixture.notify(command, {}, {}, "one");
+  expect(fixture.events).toEqual([]); await fixture.notify("review_links_refresh", {}, { linked: 0, repointed: 0 }, "one");
   expect(fixture.events).toEqual([["review-changed", { workspaceId: "one", reviewId: undefined }]]); expect(fixture.followed).toEqual(["one"]);
-  fixture.events.length = 0; fixture.notify("store_merge_sources", {}, {}, "two");
+  fixture.events.length = 0; await fixture.notify("store_merge_sources", {}, {}, "two");
   expect(fixture.events.map(e => e[0])).toEqual(["library-changed", "library-changed", "links-changed"]);
 });
 function catalogue(transport: ActionHosts["desktop"], fixture = notifications()) {

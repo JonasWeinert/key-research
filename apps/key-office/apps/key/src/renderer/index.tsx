@@ -19,6 +19,9 @@ import "./native.css";
 import "./chrome.css";
 import "./reduced-effects";
 import { installAutoCorrect } from "./spelling/autocorrect-dom";
+import { startThemeSync } from "./theme/apply-theme";
+// The plugin theme chosen in Settings › Appearance, applied live (K10).
+startThemeSync();
 // The macOS window uses sidebar vibrancy; let the sidebar stay translucent there.
 if (/Macintosh/.test(navigator.userAgent))
   document.documentElement.classList.add("kx-vibrancy");

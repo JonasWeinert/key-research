@@ -167,7 +167,7 @@ const specimenInbox = {
   total: 3, nextOffset: null, unread: 3, saved: 0,
 };
 
-export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}) {
+export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
   const base = createActionSpecimenHost();
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
@@ -190,6 +190,19 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     "library.export.markdown.status": null, "fill.driver.active": [],
     "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
     "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },
+    // The tag manager: the library's tags as a tree, nothing to suggest and no history yet.
+    "library.tag.list": {
+      tags: [{ name: "memory", count: 14 }, { name: "sleep", count: 9 }, { name: "to read", count: 6 }, { name: "methods", count: 5 }, { name: "methods/meta-analysis", count: 3 }, { name: "methods/trials", count: 2 }, { name: "replication", count: 1 }],
+      items: [{ id: specimenSources[0].id, title: specimenSources[0].title!, year: 2024, tags: [0, 2] }],
+      sourceCount: 24,
+      tree: { "methods/meta-analysis": { parent: "methods" }, "methods/trials": { parent: "methods" } },
+    },
+    // A selected source's preview: its reference in the window's style.
+    "library.cite.render": { citations: ["(Rivera & Chen, 2024)"], bibliography: ["Rivera, A., & Chen, L. (2024). Memory, sleep and learning. Journal of Learning, 12(3), 41–58."], links: [] },
+    "ui.note.takeAppends": { appends: [] },
+    // Sheets over the window: native views draw no frames here.
+    "ui.overlay.open": { frames: [] },
+    "library.tag.suggest": [], "library.property.list": [], "history.list": { undo: null, redo: null, entries: [] },
   };
   const shellCommands: Record<string, unknown> = {
     feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
@@ -207,6 +220,11 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     viewCommands: async () => [],
     workspaces: async () => [structuredClone(workspace)],
     tabs: async () => structuredClone(tabs),
+    // Pressing a row (window chrome follows the press); a selected source asks about its PDF.
+    tabAction: async (name: string) => (name === "chrome-pressed" ? null : base.key.tabAction(name)),
+    access: async () => null,
+    findPdfState: async () => ({ busy: false }),
+    appSettings: async () => ({ settings: { ...structuredClone(specimenSettings), ...settings }, info: specimenInfo }),
     statusItems: async () => ({}),
     notices: async () => [],
     action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {

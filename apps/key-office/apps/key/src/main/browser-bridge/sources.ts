@@ -13,6 +13,8 @@ export function browserExtensionApi(o: {
   invoke: Invoke; action: RunAction; workspace(requested?: string): { id: string; name: string };
   changed(): void;
   workspaces?(): { id: string; name: string }[];
+  /** The active plugin theme's colours (main/themes.ts). */
+  theme?(): Promise<{ id: string; colors: Partial<Record<"light" | "dark", Record<string, string>>> } | undefined>;
 }): ExtensionApi {
   async function selection(source: Source, clip: Clip, workspaceId: string) {
     if (clip.kind !== "selection") return;
@@ -51,12 +53,13 @@ export function browserExtensionApi(o: {
     },
     async info() {
       let workspace;
-      try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false }; }
+      const theme = await o.theme?.().catch(() => undefined);
+      try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false, ...(theme ? { theme } : {}) }; }
       const [canClip, canCite] = await Promise.all([
         o.invoke("store_web_meta_extract", { html: "", url: "https://example.invalid/" }, workspace.id).then(() => true, () => false),
         o.invoke("store_cite_links", { citations: [], workspaceId: workspace.id }, workspace.id).then(() => true, () => false),
       ]);
-      return { workspace, canClip, canCite };
+      return { workspace, canClip, canCite, ...(theme ? { theme } : {}) };
     },
     async clip(clip) {
       const w = o.workspace(clip.workspaceId);

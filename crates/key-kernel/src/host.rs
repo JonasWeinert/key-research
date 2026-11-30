@@ -4,11 +4,13 @@
 //! `{id: 0, event, result, binaryLength: 0}`. Only main writes to stdin, so every caller in a
 //! request was stamped by main. See docs/architecture/kernel-api.md for the commands.
 use crate::caller::{Caller, Grant};
+use crate::permissions::{ClientKind, LegacyClient, PluginGrant};
 use crate::policy::{Call, WindowFacts};
 use crate::register::SpecFacts;
 use crate::registry::Effect;
 use crate::secrets::{ImportEntry, SecretStore};
-use crate::{Kernel, os};
+use crate::Kernel;
+use crate::native::Native;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -50,6 +52,8 @@ pub fn write_frame<W: Write>(writer: &mut W, value: &Value) -> io::Result<()> {
 pub struct Host {
     pub kernel: Kernel,
     pub secrets: Option<SecretStore>,
+    /// Native OS services: tickets for main's presenters, share copies, the platform.
+    pub native: Native,
 }
 
 fn args<T: for<'de> Deserialize<'de>>(value: Value) -> Result<T, String> {
@@ -101,6 +105,11 @@ struct ScopeWorkspace {
     #[serde(default)]
     grant: Option<Grant>,
     workspace_id: String,
+    /// The call this check is for; a refusal is then audited as its decision.
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    via: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,6 +126,60 @@ struct OpenAgent {
     workspace_id: String,
     #[serde(default)]
     folder: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    /// A restarted kernel is told when the session first opened.
+    #[serde(default)]
+    opened_at: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Issue {
+    name: String,
+    grant: Grant,
+    #[serde(default)]
+    kind: ClientKind,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Token {
+    token: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateClient {
+    id: String,
+    grant: Grant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportClients {
+    clients: Vec<LegacyClient>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ActivityOf {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    caller: Option<Caller>,
+    #[serde(default = "fifty")]
+    limit: usize,
+}
+fn fifty() -> usize {
+    50
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginGrantArgs {
+    plugin: String,
+    #[serde(flatten)]
+    grant: PluginGrant,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Plugin {
+    plugin: String,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -140,6 +203,120 @@ struct AuditRead {
 }
 fn hundred() -> usize {
     100
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Publish {
+    events: Vec<crate::bus::Draft>,
+    #[serde(default)]
+    source: Option<Caller>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommandDone {
+    command: String,
+    #[serde(default)]
+    args: Value,
+    #[serde(default)]
+    result: Value,
+    workspace_id: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostEvent {
+    workspace_id: String,
+    name: String,
+    #[serde(default)]
+    result: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Subscribe {
+    consumer: String,
+    #[serde(default)]
+    filters: Vec<crate::bus::Filter>,
+    #[serde(default)]
+    from: Option<u64>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReadEvents {
+    consumer: String,
+    #[serde(default = "hundred")]
+    limit: usize,
+    #[serde(default)]
+    redeliver: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Replay {
+    after: u64,
+    #[serde(default)]
+    filters: Vec<crate::bus::Filter>,
+    #[serde(default = "hundred")]
+    limit: usize,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ack {
+    consumer: String,
+    cursor: u64,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Live {
+    name: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HookBegin {
+    hook: String,
+    #[serde(default)]
+    subject: String,
+    /// Who runs the operation; an `action.run` run takes its decision's caller.
+    #[serde(default = "main_caller")]
+    caller: Caller,
+    #[serde(default)]
+    workspace_id: Option<String>,
+    #[serde(default)]
+    context: BTreeMap<String, Value>,
+    #[serde(default)]
+    value: Value,
+    #[serde(default)]
+    decision: Option<u64>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HookStep {
+    run: u64,
+    plugin: String,
+    result: crate::hooks::HookResult,
+    #[serde(default)]
+    elapsed_ms: Option<u64>,
+}
+
+fn main_caller() -> Caller {
+    Caller::Main
+}
+
+/// A notice as main delivers it, with its cursor when journaled.
+fn notices(list: Vec<(Option<crate::bus::Fact>, crate::facts::Notice)>) -> Value {
+    Value::Array(
+        list.into_iter()
+            .map(|(fact, notice)| {
+                let mut v = serde_json::to_value(notice).unwrap_or_default();
+                if let (Some(fact), Value::Object(map)) = (fact, &mut v) {
+                    map.insert("seq".into(), json!(fact.seq));
+                }
+                v
+            })
+            .collect(),
+    )
+}
+
+/// Main-side readers name themselves `main:<name>`; plugin consumers are the kernel's.
+fn reader(consumer: &str) -> Result<&str, String> {
+    if consumer.starts_with("main:") && consumer.len() > 5 && consumer.len() <= 128 { Ok(consumer) } else { Err(format!("{consumer:?} is not a reader name (main:<name>)")) }
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -167,7 +344,92 @@ struct OsPath {
     caller: Option<Caller>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermitRequest {
+    host: String,
+    ticket: u64,
+    plugin: String,
+    #[serde(default)]
+    class: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermitFinish {
+    task: u64,
+    #[serde(default)]
+    usage: key_scheduler::Usage,
+    #[serde(default = "yes")]
+    ok: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Reports {
+    reports: Vec<crate::ledger::Report>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostName {
+    host: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SchedulerAction {
+    name: String,
+    #[serde(default = "empty")]
+    params: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GrantWorkspace {
+    plugin: String,
+    /// None: All workspaces.
+    #[serde(default)]
+    workspace_id: Option<String>,
+    granted: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsCall {
+    decision: u64,
+    #[serde(default = "empty")]
+    request: Value,
+}
+fn empty() -> Value {
+    json!({})
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsFinish {
+    ticket: u64,
+    #[serde(default = "empty")]
+    result: Value,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OsCopy {
+    decision: u64,
+    name: String,
+    extension: String,
+}
+
 impl Host {
+    /// A host over `kernel` with the process's native platform (the fake one when
+    /// `KEY_KERNEL_OS=fake`). Copies a crashed run left behind are swept.
+    pub fn new(kernel: Kernel, secrets: Option<SecretStore>) -> Self {
+        let mut native = Native::for_process();
+        native.sweep(crate::native::SHARE_COPY_TTL_MS);
+        let mut kernel = kernel;
+        // The Mac's signals lend idle capacity; tests and KEY_SCHEDULER_SIGNALS=off see a user
+        // at the keyboard on power.
+        if cfg!(target_os = "macos") && std::env::var("KEY_SCHEDULER_SIGNALS").map_or(true, |v| v != "off") {
+            kernel.permits.signals = Some(Box::new(key_scheduler::signals::SystemSignals));
+        }
+        Host { kernel, secrets, native }
+    }
+
     fn secrets(&mut self) -> Result<&mut SecretStore, String> {
         self.secrets.as_mut().ok_or_else(|| "Secrets are not configured for this kernel".to_string())
     }
@@ -236,11 +498,52 @@ impl Host {
             }
             "scope.workspace" => {
                 let s: ScopeWorkspace = args(a)?;
-                serde_json::to_value(k.scope_workspace(&s.caller, s.grant, &s.workspace_id)).map_err(|e| e.to_string())?
+                serde_json::to_value(k.scope_workspace_for(&s.caller, s.grant, &s.workspace_id, s.action.as_deref(), s.via.as_deref())).map_err(|e| e.to_string())?
             }
             "callers.openAgent" => {
                 let o: OpenAgent = args(a)?;
-                json!({"grant": k.open_agent(&o.session_id, &o.workspace_id, o.folder.as_deref())})
+                json!({"grant": k.open_agent_session(&o.session_id, &o.workspace_id, o.folder.as_deref(), o.name.as_deref(), o.opened_at.as_deref())?})
+            }
+            "callers.list" => json!({"agents": k.agent_sessions()}),
+            "clients.list" => json!({"clients": k.permissions.list()}),
+            "clients.issue" => {
+                let i: Issue = args(a)?;
+                let (client, token) = k.issue_client(&i.name, i.grant, i.kind)?;
+                json!({"client": client, "token": token})
+            }
+            "clients.authenticate" => {
+                // Main asks with every bearer it receives; the answer names the caller to stamp.
+                let client = k.permissions.authenticate(&args::<Token>(a)?.token);
+                json!({"caller": client.as_ref().map(|c| c.caller()), "client": client})
+            }
+            "clients.get" => json!({"client": k.permissions.client(&args::<Id>(a)?.id)}),
+            "clients.update" => {
+                let u: UpdateClient = args(a)?;
+                json!({"client": k.update_client(&u.id, u.grant)?})
+            }
+            "clients.revoke" => json!({"revoked": k.revoke_client(&args::<Id>(a)?.id)?}),
+            "clients.import" => {
+                let count = k.permissions.import(args::<ImportClients>(a)?.clients)?;
+                if count > 0 {
+                    k.audit.append("caller", "main", "kernel.permissions", None, "imported", Some(format!("{count} clients")));
+                }
+                json!({"imported": count})
+            }
+            "clients.activity" | "callers.activity" => {
+                let r: ActivityOf = args(a)?;
+                let callers = match (r.id, r.caller) {
+                    (Some(id), _) => vec![Caller::Api { client_id: id.clone() }.to_string(), Caller::Cli { client_id: id }.to_string()],
+                    (None, Some(c)) => vec![c.to_string()],
+                    _ => return Err("Name a client id or a caller".into()),
+                };
+                json!({"activity": k.audit.activity(&callers, r.limit.min(500))})
+            }
+            "grants.plugins" => json!({"plugins": k.permissions.plugin_grants()}),
+            "grants.plugin.get" => json!({"grant": k.permissions.plugin_grant(&args::<Plugin>(a)?.plugin)}),
+            "grants.plugin.set" => {
+                let g: PluginGrantArgs = args(a)?;
+                k.set_plugin_grant(&g.plugin, g.grant)?;
+                json!({})
             }
             "callers.close" => {
                 k.close_caller(&args::<Scoped>(a)?.caller);
@@ -253,6 +556,129 @@ impl Host {
                     map.insert("jobsDue".into(), json!(tick.jobs.iter().map(|j| json!({"plugin": j.plugin, "job": j.job})).collect::<Vec<_>>()));
                 }
                 activity
+            }
+            // The one ledger across processes (crate::ledger): hosts' permits and reports, the
+            // monitor's controls, and the `scheduler.*` actions main routes here.
+            "scheduler.permit.request" => {
+                let r: PermitRequest = args(a)?;
+                k.permit_request(&r.host, r.ticket, &r.plugin, r.class.as_deref(), r.kind.as_deref())
+            }
+            "scheduler.permit.finish" => {
+                let f: PermitFinish = args(a)?;
+                k.permit_finish(f.task, f.usage, f.ok)?;
+                json!({})
+            }
+            "scheduler.permits.release" => {
+                k.permits_release_host(&args::<HostName>(a)?.host);
+                json!({})
+            }
+            "scheduler.report" => json!({"booked": k.report(args::<Reports>(a)?.reports)}),
+            "scheduler.control" => {
+                k.control(args(a)?)?;
+                serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?
+            }
+            "scheduler.held" => k.held_state(),
+            "scheduler.tick" => {
+                let tick = k.tick();
+                json!({"unload": tick.unload, "waiting": k.waiting_permits()})
+            }
+            "scheduler.action" => {
+                let mut r: SchedulerAction = args(a)?;
+                // The action's closed input, checked as its host would (the ledger needs no workspace).
+                if let Value::Object(m) = &mut r.params
+                    && !m.contains_key("workspaceId")
+                {
+                    m.insert("workspaceId".into(), json!("kernel"));
+                }
+                let prepared = key_actions::prepare(&r.name, r.params.clone()).map_err(|e| format!("{}: {}", serde_json::to_value(e.code).ok().and_then(|c| c.as_str().map(String::from)).unwrap_or_default(), e.message))?;
+                r.params = prepared.args;
+                let plugin = r.params.get("plugin").and_then(Value::as_str).unwrap_or_default().to_string();
+                let control = |c: &str| -> Result<crate::ledger::Control, String> {
+                    let mut p = r.params.clone();
+                    if let Value::Object(m) = &mut p {
+                        m.insert("control".into(), json!(c));
+                        m.remove("workspaceId");
+                    }
+                    serde_json::from_value(p).map_err(|e| format!("Invalid arguments: {e}"))
+                };
+                match r.name.as_str() {
+                    "scheduler.activity.list" | "kernel.activity.list" => {}
+                    "scheduler.plugin.pause" => k.control(control("pause")?)?,
+                    "scheduler.plugin.resume" => k.control(control("resume")?)?,
+                    "scheduler.plugin.unload" => k.control(control("unload")?)?,
+                    "scheduler.limits.set" => k.control(control("limits")?)?,
+                    "scheduler.resident.set" => k.control(control("resident")?)?,
+                    "scheduler.residency.set" => {
+                        let target = r.params.get("databaseId").or_else(|| r.params.get("target")).and_then(Value::as_str).unwrap_or_default().to_string();
+                        let state = r.params.get("state").and_then(Value::as_str).unwrap_or("putAway").to_string();
+                        let owner = if plugin.is_empty() { "org.key.databases".to_string() } else { plugin };
+                        k.report(vec![crate::ledger::Report::Residency { plugin: owner, target, state }]);
+                    }
+                    other => return Err(format!("{other} is not a scheduler action")),
+                }
+                serde_json::to_value(k.scheduler.activity(crate::now_ms())).map_err(|e| e.to_string())?
+            }
+            "themes.list" => k.themes_list(),
+            "themes.active" => k.themes_active(),
+            "themes.choose" => k.themes_choose(args::<crate::themes::Choose>(a)?)?,
+            "events.publish" => {
+                let p: Publish = args(a)?;
+                let source = p.source.unwrap_or(Caller::Main);
+                for d in &p.events {
+                    k.check_fact(&d.name, &source)?;
+                }
+                let label = if matches!(source, Caller::Main) { "main".to_string() } else { source.to_string() };
+                json!({"events": p.events.into_iter().map(|d| k.publish(d, &label)).collect::<Vec<_>>()})
+            }
+            "events.command" => {
+                let c: CommandDone = args(a)?;
+                let (list, follow) = k.command_facts(&c.command, &c.args, &c.result, &c.workspace_id);
+                json!({"notices": notices(list), "followSharedFiles": follow})
+            }
+            "events.host" => {
+                let h: HostEvent = args(a)?;
+                json!({"notices": notices(k.host_facts(&h.workspace_id, &h.name, &h.result))})
+            }
+            "events.live" => {
+                let l: Live = args(a)?;
+                crate::bus::check_live(&l.name, k.is_fact(&l.name))?;
+                json!({})
+            }
+            "events.subscribe" => {
+                let s: Subscribe = args(a)?;
+                k.bus.subscribe(reader(&s.consumer)?, s.filters, false, s.from);
+                json!({"cursor": k.bus.cursor(&s.consumer), "last": k.bus.last_seq()})
+            }
+            "events.read" => {
+                let r: ReadEvents = args(a)?;
+                match k.bus.read(&r.consumer, r.limit, r.redeliver) {
+                    Ok(batch) => serde_json::to_value(batch).map_err(|e| e.to_string())?,
+                    Err(expired) => return Err(format!("replay_unavailable: events before {} have expired", expired.oldest + 1)),
+                }
+            }
+            "events.replay" => {
+                let r: Replay = args(a)?;
+                match k.bus.replay(r.after, &r.filters, r.limit) {
+                    Ok(batch) => serde_json::to_value(batch).map_err(|e| e.to_string())?,
+                    Err(expired) => return Err(format!("replay_unavailable: events before {} have expired", expired.oldest + 1)),
+                }
+            }
+            "events.ack" => {
+                let r: Ack = args(a)?;
+                json!({"cursor": k.bus.ack(&r.consumer, r.cursor)?})
+            }
+            "events.subscriptions" => json!({
+                "subscriptions": k.bus.subscriptions().into_iter().map(|(consumer, filters, cursor)| json!({"consumer": consumer, "filters": filters, "cursor": cursor})).collect::<Vec<_>>(),
+                "last": k.bus.last_seq(),
+            }),
+            "hooks.list" => json!({"listeners": k.hooks.list()}),
+            "hooks.begin" => {
+                let b: HookBegin = args(a)?;
+                serde_json::to_value(k.hook_begin(&b.hook, &b.subject, &b.caller, b.workspace_id.as_deref(), b.context, b.value, b.decision)?).map_err(|e| e.to_string())?
+            }
+            "hooks.step" => {
+                let s: HookStep = args(a)?;
+                serde_json::to_value(k.hook_step(s.run, &s.plugin, s.result, s.elapsed_ms)?).map_err(|e| e.to_string())?
             }
             "seams.list" => json!({"seams": k.seams.list()}),
             "seams.choose" => {
@@ -301,16 +727,47 @@ impl Host {
             "os.file.open" | "os.file.reveal" | "os.file.openWith" | "os.file.apps" => {
                 let p: OsPath = args(a)?;
                 let caller = p.caller.map_or("main".to_string(), |c| c.to_string());
+                let platform = &mut self.native.platform;
                 let result = match command {
-                    "os.file.open" => os::open(&p.path).map(|_| json!({})),
-                    "os.file.reveal" => os::reveal(&p.path).map(|_| json!({})),
-                    "os.file.openWith" => os::open_with(&p.path, p.app.as_deref().unwrap_or_default()).map(|_| json!({})),
-                    _ => os::apps(&p.path).map(|apps| json!({"apps": apps})),
+                    "os.file.open" => platform.open(&p.path).map(|_| json!({})),
+                    "os.file.reveal" => platform.reveal(&p.path).map(|_| json!({})),
+                    "os.file.openWith" => platform.open_with(&p.path, p.app.as_deref().unwrap_or_default()).map(|_| json!({})),
+                    _ => platform.apps(&p.path).map(|apps| json!({"apps": apps})),
                 };
                 let outcome = if result.is_ok() { "ok" } else { "error" };
                 self.kernel.audit.append("os", &caller, command, None, outcome, None);
                 result?
             }
+            // Window-bound services: an approved decision becomes the presenter's instruction,
+            // and the presenter's result comes back here (docs/architecture/kernel-api.md).
+            "os.prepare" => {
+                let c: OsCall = args(a)?;
+                serde_json::to_value(self.native.prepare(&mut self.kernel, c.decision, c.request)?).map_err(|e| e.to_string())?
+            }
+            "os.finish" => {
+                let f: OsFinish = args(a)?;
+                self.native.finish(&mut self.kernel, f.ticket, f.result)?
+            }
+            "os.share.copyPath" => {
+                let c: OsCopy = args(a)?;
+                json!({"path": self.native.copy_path(&mut self.kernel, c.decision, &c.name, &c.extension)?})
+            }
+            // Services the kernel performs itself.
+            "os.mail.compose" => {
+                let c: OsCall = args(a)?;
+                self.native.compose_mail(&mut self.kernel, c.decision, c.request)?
+            }
+            "os.services.invoke" => {
+                let c: OsCall = args(a)?;
+                self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
+            }
+            "grants.workspaces.get" => serde_json::to_value(k.workspace_grants.get(&args::<Id>(a)?.id)).map_err(|e| e.to_string())?,
+            "grants.workspaces.set" => {
+                let g: GrantWorkspace = args(a)?;
+                k.grant_workspace(&g.plugin, g.workspace_id.as_deref(), g.granted)?;
+                serde_json::to_value(k.workspace_grants.get(&g.plugin)).map_err(|e| e.to_string())?
+            }
+            "os.fake.calls" => json!({"calls": self.native.platform.recorded()}),
             other => return Err(format!("Unknown kernel command: {other}")),
         })
     }
@@ -327,12 +784,17 @@ impl Host {
                 Ok(result) => json!({"id": id, "ok": true, "result": result, "binaryLength": 0}),
                 Err(error) => json!({"id": id, "ok": false, "error": error, "binaryLength": 0}),
             };
+            self.native.expire(crate::now_ms());
+            self.kernel.pump();
             self.kernel.audit.flush();
+            self.kernel.bus.flush();
             write_frame(writer, &reply)?;
             for event in self.kernel.take_events() {
                 write_frame(writer, &json!({"id": 0, "event": event.name, "result": event.payload, "binaryLength": 0}))?;
             }
         }
+        // Main closed the pipe (Key quits): copies made only to be shared go now.
+        self.native.clear();
         Ok(())
     }
 }

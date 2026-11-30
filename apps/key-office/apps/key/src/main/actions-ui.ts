@@ -45,12 +45,16 @@ export interface UiWindowHost {
    *  key:tab-action handler runs it for this window. */
   verb(verb: string, payload: Record<string, unknown>): Promise<unknown>;
   /** Native OS services (os.*), each shared with its legacy preload call. */
-  openDialog(request: OsOpenDialog): Promise<string[]>;
-  saveDialog(request: OsSaveDialog): Promise<string | null>;
+  /** `decision`: the kernel's approval of the os.dialog.* call, which its panel is drawn for. */
+  openDialog(request: OsOpenDialog, decision?: number): Promise<string[]>;
+  saveDialog(request: OsSaveDialog, decision?: number): Promise<string | null>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): void;
   openWith(path: string, app?: string): Promise<unknown>;
   zoteroPlugin(op?: UiActionParams["ui.zotero.plugin"]["op"]): Promise<unknown>;
+  /** The other native OS services (drag-out, notifications, mail, system services), drawn or
+   *  performed for the kernel's `decision` (main/native-services.ts). */
+  osService(action: "os.drag.start" | "os.notification.post" | "os.notification.withdraw" | "os.mail.compose" | "os.services.invoke", request: Record<string, unknown>, decision?: number): Promise<unknown>;
 }
 export interface UiHosts {
   windows(): UiWindowHost[];
@@ -73,10 +77,11 @@ const notFound = (action: string, message: string): never => { throw new ActionR
 export class UiActions {
   constructor(private readonly hosts: UiHosts) {}
   list() { return uiActionSpecs(); }
-  async run(name: string, params: Record<string, unknown>): Promise<unknown> {
-    return validateUiResult(name as UiActionName, await this.execute(name, params));
+  /** `decision`: the kernel's approval, which native OS services (os.*) present for. */
+  async run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> {
+    return validateUiResult(name as UiActionName, await this.execute(name, params, decision));
   }
-  private async execute(name: string, params: Record<string, unknown>): Promise<unknown> {
+  private async execute(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> {
     const p = validateUiAction(name as UiActionName, params);
     const windows = this.hosts.windows();
     if (name === "ui.context" && p.windowId === undefined) return { windows: windows.map(window => window.snapshot()) };
@@ -85,7 +90,8 @@ export class UiActions {
     const state = window.snapshot();
     const verb = uiVerbRequest(name, p as Record<string, unknown>);
     if (verb) {
-      const reply = verb.reply(await window.verb(verb.verb, verb.payload));
+      const payload = decision && name.startsWith("os.") ? { ...verb.payload, $decision: decision } : verb.payload;
+      const reply = verb.reply(await window.verb(verb.verb, payload));
       return reply === undefined ? window.snapshot() : reply;
     }
     switch (name) {
@@ -220,11 +226,22 @@ export class UiActions {
         return { plugin: (await window.zoteroPlugin((p as UiActionParams["ui.zotero.plugin"]).op)) ?? null };
       case "os.dialog.open": {
         const { windowId: _, ...request } = p as UiActionParams["os.dialog.open"];
-        return { paths: await window.openDialog(request) };
+        return { paths: await window.openDialog(request, decision) };
       }
       case "os.dialog.save": {
         const { windowId: _, ...request } = p as UiActionParams["os.dialog.save"];
-        return { path: await window.saveDialog(request) };
+        return { path: await window.saveDialog(request, decision) };
+      }
+      case "os.drag.start":
+      case "os.notification.withdraw": {
+        const { windowId: _, ...request } = p as Record<string, unknown>;
+        await window.osService(name, request, decision); return window.snapshot();
+      }
+      case "os.notification.post":
+      case "os.mail.compose":
+      case "os.services.invoke": {
+        const { windowId: _, ...request } = p as Record<string, unknown>;
+        return window.osService(name, request, decision);
       }
       case "os.file.open":
         await window.openPath((p as UiActionParams["os.file.open"]).path); return window.snapshot();

@@ -364,11 +364,6 @@ function General({
   const openAtLaunch = (settings as AppSettings & { openAtLaunch?: OpenAtLaunch }).openAtLaunch ?? "workspaces";
   return (
     <>
-      <Group title="Appearance" intro="settings.general.appearance">
-        <div className="kx-settings-row kx-settings-row-wide">
-          <ThemePicker value={settings.theme} onChange={(theme) => onSettings({ theme })} />
-        </div>
-      </Group>
       <Group title="Startup">
         <Row label="When Key opens">
           <select className="kx-settings-select" aria-label="When Key opens" value={openAtLaunch} onChange={(e) => onSettings({ openAtLaunch: e.target.value } as Partial<AppSettings>)}>

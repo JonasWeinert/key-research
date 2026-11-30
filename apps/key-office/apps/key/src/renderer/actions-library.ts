@@ -3,6 +3,7 @@ import { bridge, type Collection, type Facets, type LibraryStatus, type Note, ty
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
 import type { SelectionOverview } from "./SelectionPanel";
+import type { RecordItem } from "./WorkspaceContent";
 import type { Suggestion, TagIndex } from "./tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "./tag-plan";
 import type { Reading, ReadingStatus } from "./reading-ui";
@@ -33,7 +34,7 @@ type RunId = { runId: string };
 type FillCellId = Id & { property: string };
 type FillSummary = import("./FillSheet").RunSummary;
 type FillReview = { accepted: number; rejected: number; changedSince: number; entry: JournalEntry | null };
-export type WorkspaceRecord = Omit<import("./WorkspaceContent").RecordItem, "documentHash"> & { documentHash: string | null; updatedAt: number };
+export type WorkspaceRecord = Omit<RecordItem, "documentHash"> & { documentHash: string | null; updatedAt: number };
 export interface LibraryActionContract {
   "fill.property.apply": [{ hash: string; name: string; value: string | number | boolean; expectedValue: unknown; provenance: unknown }, null];
   "fill.property.copyKnown": [{ hashes: string[]; name: string; input: string }, { filled: number; skipped: number; method: string }];

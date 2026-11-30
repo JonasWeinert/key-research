@@ -112,7 +112,7 @@
       {
         "from": "../../../../plugins/first-party",
         "to": "plugins/first-party",
-        "filter": ["*.json"]
+        "filter": ["*.json", "*/fonts/**"]
       },
       {
         "from": "../../../../plugins",

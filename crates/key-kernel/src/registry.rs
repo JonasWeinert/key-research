@@ -105,6 +105,9 @@ pub struct Registry {
     /// Load order: dependencies before dependents, lower layers first.
     order: Vec<String>,
     pub issues: Vec<LoadIssue>,
+    /// The folder the manifests were read from; a plugin's package files (theme fonts) sit
+    /// in `<dir>/<id>/`.
+    pub dir: Option<std::path::PathBuf>,
 }
 
 impl Registry {
@@ -150,6 +153,7 @@ impl Registry {
             }
         }
         let mut registry = Self::from_manifests(manifests);
+        registry.dir = Some(dir.to_path_buf());
         issues.append(&mut registry.issues);
         registry.issues = issues;
         Ok(registry)

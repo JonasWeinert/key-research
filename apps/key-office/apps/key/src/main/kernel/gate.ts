@@ -1,17 +1,38 @@
 // The one door for callers main stamps outside the renderer IPC and B2's dispatcher: plugin
 // worker ports, WASM hosts and webview bridges (K5, K8). It sends (caller, action, params) to
-// the kernel and executes only what it approves (ActionCatalogueService.replyAs).
+// the kernel and executes only what it approves (ActionCatalogueService.reply). When the kernel
+// wants Key to ask first (a plugin's first call in a workspace, Q13; a sealed OS service), the
+// gate asks the person through `ask` and calls again with their answer.
 import type { ActionReply } from "../../shared/actions";
-import type { Caller } from "../../shared/kernel";
+import type { Caller, KernelDecision } from "../../shared/kernel";
 import type { ActionCatalogueService, ActionHosts } from "../actions";
 
+/** What the person answered Key's sheet: allowed here, in all workspaces, or not at all. */
+export type GateAnswer = "allow" | "allWorkspaces" | null;
+export type GateAsk = (question: { caller: Caller; action: string; reason: string; workspaceId?: string }) => Promise<GateAnswer>;
 type RuntimeRun = NonNullable<ActionHosts["runtime"]>["run"];
 
 export class KernelGate {
-  constructor(private readonly catalogue: Pick<ActionCatalogueService, "replyAs" | "useRuntime">) {}
+  constructor(
+    private readonly catalogue: Pick<ActionCatalogueService, "replyAs" | "useRuntime" | "useHooks" | "decide" | "reply">,
+    private readonly ask?: GateAsk,
+  ) {}
   /** A call from `caller`; `gesture` marks a click or keystroke, `workspaceId` the workspace it acts in. */
-  reply(caller: Caller, action: string, params: Record<string, unknown>, options: { gesture?: boolean; workspaceId?: string } = {}): Promise<ActionReply> {
-    return this.catalogue.replyAs(caller, action, params, options.gesture === undefined ? undefined : { gesture: options.gesture }, options.workspaceId ? { workspaceId: options.workspaceId } : {});
+  async reply(caller: Caller, action: string, params: Record<string, unknown>, options: { gesture?: boolean; workspaceId?: string } = {}): Promise<ActionReply> {
+    const transport = options.gesture === undefined ? undefined : { gesture: options.gesture };
+    const extra = options.workspaceId ? { workspaceId: options.workspaceId } : {};
+    if (!this.ask) return this.catalogue.replyAs(caller, action, params, transport, extra);
+    let decision: KernelDecision = await this.catalogue.decide(caller, action, params, extra);
+    if (decision.verdict === "confirm" && decision.by === "key") {
+      const workspaceId = options.workspaceId ?? (typeof params.workspaceId === "string" ? params.workspaceId : undefined);
+      const answer = await this.ask({ caller, action: decision.action, reason: decision.reason, ...(workspaceId ? { workspaceId } : {}) });
+      if (answer) decision = await this.catalogue.decide(caller, action, params, { ...extra, confirmed: true, ...(answer === "allWorkspaces" ? { grantScope: "all" as const } : {}) });
+    }
+    return this.catalogue.reply(decision.action, params, transport, decision);
+  }
+  /** Where plugins' hook listeners run (`action.run` interceptors before a call; K6). */
+  useHooks(run: NonNullable<ActionHosts["hooks"]>["run"]): void {
+    this.catalogue.useHooks({ run });
   }
   private runtimes: { owns(pluginId: string): boolean; run: RuntimeRun }[] = [];
   /** The executor for actions the kernel routes to a plugin's own runtime. With `owns`, it is

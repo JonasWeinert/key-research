@@ -1,10 +1,15 @@
-// org.key.files in the renderer: a linked file's tab, a folder's terminal and the Markdown
-// export's status item.
+// org.key.files in the renderer: a linked file's tab, a folder's terminal, the Markdown export's
+// status item, its sheets (a tracked file dropped, the Markdown export, renaming files) and what
+// a drop on the window does.
 import { lazyComponent } from "../lazy";
 import { contributeView } from "../contributions/views";
 import { contributeStatusItem } from "../contributions/status";
 import { openWorkspaceSettings } from "../settings-catalog";
-import { useMarkdownExportStatus } from "../markdown-export";
+import { MarkdownExportHost, useMarkdownExportStatus } from "../markdown-export";
+import { contributeHost, contributeWindowDrop } from "../contributions/hosts";
+import TrackedFileSheetHost from "../TrackedFileSheet";
+import { FileRenameHost } from "../file-names";
+import { dropFiles, windowDropKind } from "../workspace-files";
 import type { ContentSpec } from "../WorkspaceContent";
 
 const OWNER = "org.key.files";
@@ -24,4 +29,14 @@ contributeStatusItem(OWNER, { id: "md-export", order: 200 }, {
     const item = useMarkdownExportStatus(invoke, workspaceId);
     return item && { item, onClick: () => openWorkspaceSettings("markdown", workspaceId) };
   },
+});
+
+contributeHost(OWNER, { id: "tracked-file", slot: "app.start", order: 10 }, { render: () => <TrackedFileSheetHost /> });
+contributeHost(OWNER, { id: "md-export", slot: "app.end", order: 20 }, { render: ({ invoke, workspaceId }) => <MarkdownExportHost invoke={invoke} workspaceId={workspaceId} /> });
+contributeHost(OWNER, { id: "file-rename", slot: "app.end", order: 30 }, { render: ({ invoke, workspaceId }) => <FileRenameHost invoke={invoke} workspaceId={workspaceId} /> });
+
+// Files and links dropped where nothing else takes them (workspace-files.ts).
+contributeWindowDrop(OWNER, { id: "files", order: 100 }, {
+  kind: windowDropKind,
+  drop: ({ invoke, workspaceId }, data, { alwaysAsk }) => void dropFiles(invoke, workspaceId, data, {}, { alwaysAsk }),
 });

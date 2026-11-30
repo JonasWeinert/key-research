@@ -85,6 +85,7 @@
     function render(next = state) {
       state = next;
       doc.documentElement.dataset.theme = state.settings?.theme ?? 'system';
+      K.applyTheme?.(doc, state.themeCss ?? '');
       connection(); context();
       $('#view').setAttribute('aria-labelledby', `tab-${state.view}`);
       for (const tab of doc.querySelectorAll('[data-view]')) { const selected = tab.dataset.view === state.view; tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; }

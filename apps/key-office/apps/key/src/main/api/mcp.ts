@@ -7,6 +7,9 @@ import { catalogueTools, invokeTool } from "./tools";
 import { readJson } from "./request";
 import { json } from "./http";
 export function keyMcpServer(actions: Pick<ExternalActions, "list" | "run">, clientId: string, workspaceId: string, signal?: AbortSignal): Server {
+  // Calls through MCP are marked as such in the kernel's audit trail.
+  const run = actions.run.bind(actions);
+  actions = { list: actions.list.bind(actions), run: (id, w, name, input, s) => run(id, w, name, input, s, "mcp") };
   const server = new Server({ name: "key", version: "1.0.0" }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: catalogueTools(await actions.list(clientId, workspaceId)) }));
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => invokeTool(actions, clientId, workspaceId, request.params.name, request.params.arguments ?? {}, signal ? AbortSignal.any([signal, extra.signal]) : extra.signal));

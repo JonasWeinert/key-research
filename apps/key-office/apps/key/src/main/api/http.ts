@@ -5,7 +5,7 @@ import { ApiHttpError, bearer, checkRequest, readJson, rejectRequest } from "./r
 import type { ApiPairing, PairingWorkspace } from "./pairing";
 export interface ApiHttpDependencies {
   credentials: Pick<ApiCredentials, "authenticate">;
-  actions: Pick<ExternalActions, "list" | "run">;
+  actions: { list: ExternalActions["list"]; run(clientId: string, workspaceId: string, name: string, input: unknown, signal?: AbortSignal, via?: "rest"): ReturnType<ExternalActions["run"]> };
   events?: { connect(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void> };
   mcp?(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void>;
   /** An authenticated request arrived from this client. */
@@ -65,9 +65,9 @@ export class ApiHttpHandler {
         const cancel = new AbortController(), disconnected = () => cancel.abort();
         request.once("aborted", disconnected); response.once("close", disconnected);
         try {
-          const reply = await this.deps.actions.run(client.id, workspaceId, name, await readJson(request), cancel.signal);
+          const reply = await this.deps.actions.run(client.id, workspaceId, name, await readJson(request), cancel.signal, "rest");
           if (response.destroyed) return;
-          const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, not_found: 404, target_unavailable: 409, execution_failed: 422, plugin_disabled: 403, scope_denied: 403, unauthorized: 401, confirmation_required: 403, kernel_unavailable: 503 } as const)[reply.error.code] ?? 422;
+          const status = reply.ok ? 200 : ({ invalid_params: 400, unknown_action: 404, not_found: 404, target_unavailable: 409, execution_failed: 422, plugin_disabled: 403, scope_denied: 403, unauthorized: 401, confirmation_required: 403, kernel_unavailable: 503, vetoed: 403 } as const)[reply.error.code] ?? 422;
           return json(response, status, reply);
         } finally { request.off("aborted", disconnected); response.off("close", disconnected); }
       }

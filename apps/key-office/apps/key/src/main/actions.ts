@@ -4,7 +4,7 @@ import type { OfficeActions } from "./office-actions";
 import registerTable from "../../../../../../crates/key-actions/fixtures/register.json";
 import routes from "../../../../../../crates/key-kernel/fixtures/routes.json";
 import { KernelUnavailableError, kernel as processKernel, type KernelClient } from "./kernel/client";
-import { KERNEL_UNAVAILABLE, type Caller, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
+import { KERNEL_UNAVAILABLE, type Caller, type HookResult, type KernelCall, type KernelDecision, type KernelRoute, type SpecFacts } from "../shared/kernel";
 
 /** Deprecated names (plugins.md §7), from key-actions' register table: old → new, never listed. */
 export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.aliases;
@@ -37,12 +37,14 @@ export interface ActionHosts {
   completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void | Promise<void>;
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
-  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
+  ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>, decision?: number): Promise<unknown> };
   main?: { handles(name: string): boolean; list(workspaceId: string): Promise<ActionSpec[]>; run(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<unknown> };
   /** A plugin's own runtime (K5 workers, K8 WASM) for `<pluginId>.*` actions. */
   runtime?: { run(pluginId: string, name: string, params: Record<string, unknown>): Promise<unknown> };
   /** The kernel that decides every call; the process kernel by default. */
   kernel?: () => KernelClient;
+  /** Runs one plugin's hook listener in its runtime (K5 workers, K8 WASM, main's own). */
+  hooks?: { run(pluginId: string, hook: string, value: unknown): Promise<HookResult> };
 }
 /** What a call carries to the kernel beyond its caller, name and parameters. */
 export type DecideExtra = Omit<KernelCall, "caller" | "action" | "params">;
@@ -125,6 +127,32 @@ export class ActionCatalogueService {
     else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
+  /** Where plugins' hook listeners run. */
+  useHooks(hooks: ActionHosts["hooks"]): void { this.hosts.hooks = hooks; }
+  /** `action.run` before an approved call runs: the kernel names its interceptors in order and
+   *  decides each answer (rewritten params are decided again). Out-of-process listeners act
+   *  before the call only. */
+  private async intercept(decision: KernelDecision): Promise<{ params: unknown } | { answer: unknown }> {
+    const begun = await this.kernel().hooks.begin({ hook: "action.run", subject: decision.action, value: { action: decision.action, params: decision.params }, decision: decision.id });
+    const run = begun.run;
+    let next: string | undefined = begun.listeners[0]?.plugin, value: unknown = { action: decision.action, params: decision.params };
+    if (run === undefined || !next) return { params: decision.params };
+    while (next) {
+      const started = Date.now();
+      let result: HookResult;
+      try { result = this.hosts.hooks ? await this.hosts.hooks.run(next, "action.run", value) : { kind: "error", message: "The plugin's runtime is not running" }; }
+      catch (error) { result = { kind: "error", message: error instanceof Error ? error.message : String(error) }; }
+      const stepped = await this.kernel().hooks.step(run, next, result, Date.now() - started);
+      value = stepped.value;
+      if (stepped.done) {
+        if (stepped.done.outcome === "answered") return { answer: stepped.done.value };
+        if (stepped.done.outcome === "vetoed") return fail(decision.action, "vetoed", stepped.done.reason);
+        return { params: (stepped.done.value as { params?: unknown } | null)?.params ?? decision.params };
+      }
+      next = stepped.next;
+    }
+    return { params: decision.params };
+  }
   /** Where `<pluginId>.*` actions run (K5's worker pool, K8's WASM host). */
   useRuntime(runtime: ActionHosts["runtime"]): void { this.hosts.runtime = runtime; }
   private kernel(): KernelClient { return (this.hosts.kernel ?? processKernel)(); }
@@ -150,6 +178,11 @@ export class ActionCatalogueService {
     if (decision.verdict !== "allow") return fail(decision.action, decision.verdict === "refuse" ? decision.code as ActionErrorCode : "confirmation_required", decision.verdict === "refuse" ? decision.message : "The person using Key has not approved this action");
     let outcome: "ok" | "error" = "error", code: string | undefined;
     try {
+      if (decision.interceptors?.length && decision.id) {
+        const intercepted = await this.intercept(decision);
+        if ("answer" in intercepted) { outcome = "ok"; return intercepted.answer as T; }
+        decision = { ...decision, params: intercepted.params };
+      }
       const result = await this.route<T>(decision, transport, caller);
       outcome = "ok";
       return result;
@@ -180,12 +213,24 @@ export class ActionCatalogueService {
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
       if (decision.route === "ui") {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
-        return await this.hosts.ui.run(name, params) as T;
+        return await this.hosts.ui.run(name, params, decision.id || undefined) as T;
       }
       if (decision.route === "main" && this.hosts.main?.handles(name)) return await this.hosts.main.run(name, params, options) as T;
       if (decision.route === "plugin" && decision.owner) {
         if (!this.hosts.runtime) return fail(name, "target_unavailable", "The plugin's runtime is not running");
         return await this.hosts.runtime.run(decision.owner, name, params) as T;
+      }
+      // The scheduler's ledger is the kernel's (crates/key-kernel/src/ledger.rs): its actions run
+      // there, not in a workspace host. A database's residency still runs in its host, which
+      // reports it to the kernel.
+      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") {
+        try { return await this.kernel().scheduler.action<T>(name, params); }
+        catch (error) {
+          // The kernel checks the closed input as the host did, and answers its code.
+          const coded = /^(invalid_params|unknown_action|not_found): ([\s\S]*)$/.exec(error instanceof Error ? error.message : String(error));
+          if (coded) return fail(name, coded[1] as ActionErrorCode, coded[2]);
+          throw error;
+        }
       }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.

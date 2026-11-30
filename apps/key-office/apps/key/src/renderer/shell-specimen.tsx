@@ -4,21 +4,30 @@
 // contribution points.
 import type { ReactNode } from "react";
 import App from "./App";
+import type { AppSettings } from "./library-api";
 // As index.tsx: first-party plugins' renderer parts register themselves.
 import "./plugin-index";
 
 interface ShellSpecimen {
   section: string;
   content?: Record<string, unknown>;
+  settings?: Partial<AppSettings>;
   render: () => ReactNode;
 }
-const shell = (section: string, content?: Record<string, unknown>): ShellSpecimen => ({ section, content, render: () => <App /> });
+const shell = (section: string, content?: Record<string, unknown>, settings?: Partial<AppSettings>): ShellSpecimen => ({ section, content, settings, render: () => <App /> });
 
 export const shellSpecimens = {
   // Keys match shell-specimen-cases.json.
   "shell-home": shell("home"),
   "shell-library": shell("sources"),
   "shell-search": shell("search"),
+  // States and widths the audit could not see (ui-audit item 11); the runner hovers, clicks or
+  // opens what each case's steps say.
+  "shell-library-hover": shell("sources"),
+  "shell-library-selected": shell("sources"),
+  "shell-library-900": shell("sources"),
+  "shell-tag-manager": shell("sources"),
+  "shell-onboarding": shell("home", undefined, { onboarded: false }),
   // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
   "shell-inbox": shell("inbox"),
 } satisfies Record<string, ShellSpecimen>;
