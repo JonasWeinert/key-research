@@ -226,7 +226,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   D1–D3, stream boundary, B1 catalogue design, Office actions and app guidance before code.
   Wrote/committed item 0, then completed **0–13 and 15** in separate implementation commits.
   **14 remains BLOCKED**; no visual verification is claimed. Free disk started at 107 GB
-  and was 84 GB at the last check, above the 25 GB stop threshold.
+  and was 82 GB at the final check, above the 25 GB stop threshold.
 - Implemented the opt-in IPv4 loopback API, per-client hashed bearer credentials, read-only/
   action/workspace/file-root grants, guarded Settings issuance/revocation, shared-catalogue
   invocation, scoped ordered SSE/replay, native write confirmation and bounded listener
@@ -279,7 +279,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   `/tmp/key-b2-verified-build.log`, `/tmp/key-b2-catalogue-regression.log`,
   `/tmp/key-b2-specimen-{build,capture}.log`, `/tmp/key-b2-sdk-install-offline.log`.
   Earlier fixture/SDK output-schema/typecheck failures were inspected and corrected before
-  the final passes. The existing missing `llama-server`/Vite bundle-size warnings remain.
+  the final passes.
 - Normal Git index locking is denied in this worktree. Used fresh temporary HEAD indexes,
   unsigned commit-tree and compare-and-swap branch updates through the writable common Git
   directory. A fresh-index status/diff verifies committed contents. The normal index is
