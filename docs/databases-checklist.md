@@ -331,7 +331,14 @@ interface was built against a mocked host; this phase makes it true against the 
       message a person can act on, so there are no transitive rollup chains and no cycle
       search at evaluation time. Formulas may read rollups of their own row. Implement the
       computed (formula) targets in batch, with tests, and record the decision.
-- [ ] 6c.5 Find and the link picker show a database row with its database's name (was
+      BLOCKED: An unrestricted relation can contain rows from any database, including
+      databases added after the rollup is saved; its schema does not identify those target
+      schemas. A schema-only check cannot reject unsafe target formulas or later target
+      schema edits. Enforcing this without scanning relation rows on interactive writes
+      needs a maintained cross-database dependency index and rules for existing relations;
+      those are not specified by this item. The existing batched target-formula path is
+      insufficient to guarantee the stated restriction.
+- [x] 6c.5 Find and the link picker show a database row with its database's name (was
       6.5): fix `item-links.ts` so a record target keeps the detail the host supplies.
 - [ ] 6c.6 Sub-item progress cell (was 6.10): a `percentChecked` rollup renders as a small
       progress bar with "done / total"; board cards and list rows use `childDone` and

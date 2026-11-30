@@ -385,6 +385,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.5 preserves the database name supplied for a record target in the link
+  picker, with a Page fallback when no detail is supplied. A focused picker test passed
+  for row anchors, the fallback, sources and highlights. Phase 6c.4 remains blocked
+  on enforcing target-formula restrictions for unrestricted cross-database relations,
+  as described in the checklist.
+
 - Phase 6c.3 records and implements daylight-saving gap and fold handling for calendar
   and timeline moves. A gap lands at the first valid instant, a fold uses the earlier
   occurrence, and a same-day no-op retains its instant. Twenty calendar and timeline

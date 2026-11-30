@@ -65,6 +65,8 @@ export function targetRef(target: LinkTarget): SourceRef {
         ? `Heading in ${target.context ?? "a document"}`
         : target.kind === "source"
           ? target.detail
+          : target.kind === "record"
+          ? target.detail || TARGET_LABEL.record
           : TARGET_LABEL[target.kind],
     kind: target.kind === "source" && !highlight && !slide ? target.detail : undefined,
     itemKind: target.kind,
