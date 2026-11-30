@@ -1146,7 +1146,7 @@ export default function ReferenceLibrary({
   );
 }
 
-function SourceRow({
+export function SourceRow({
   source,
   progress,
   top,

@@ -46,11 +46,19 @@ img[src^="key-media://icons/"][src$="#light"] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.kx-field-row[data-icon] {
-  grid-template-columns: minmax(96px, 30%) auto 1fr auto;
-}
+/* The icon sits inside the value's cell, before the text, whatever the row's columns. */
 .kx-field-row[data-icon] > .kx-venue-icon {
+  z-index: 1;
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: start;
   margin-left: 6px;
+  pointer-events: none;
+}
+.kx-field-row[data-icon] > input {
+  grid-row: 1;
+  grid-column: 2;
+  padding-left: 26px;
 }
 .kx-kind-badge-icon {
   display: inline-grid;
