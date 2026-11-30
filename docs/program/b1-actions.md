@@ -504,7 +504,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
-- [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
+- [x] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
   Split into sub-items (b1-canvas worktree). Each: Rust specs with portable closed-input
   tests, a real-host parity test, renderer migration with before (B1_LEGACY=1) / after
@@ -541,8 +541,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
     and full-text bytes (binary). Review errors now read as the host's message
     (`errorText` unwraps typed failures). Typecheck, 218 main/renderer action/review cases.
     Gate: /tmp/b1c-shots-2 at 88fbe6c5, 110 images match; source inspector inspected.
-  - [ ] 15f Area commands: canvas/review command and selection registrations run catalogue
+  - [x] 15f Area commands: canvas/review command and selection registrations run catalogue
     functions; final gate and full typecheck.
+    Canvas key actions are `canvas.*` focused-surface commands sharing one function each with
+    the key handler (⌘Y, arrows, tools, Space/Return/Escape stay local). New-canvas, review
+    send/new/open and the canvas palette's New note now reach data only through catalogue
+    actions; review screening keys stay per-review protocol settings. coverage.md updated.
+    Passed: `actions-canvas-views` registry case (ids/keys/surface, enabled guards, run,
+    unregister), full Electron vitest 230 files / 1137 tests, `npm run typecheck`.
+    Final gate: /tmp/b1c-shots-3 at 0689040f, 110 images match; canvas light inspected.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
