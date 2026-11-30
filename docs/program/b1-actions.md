@@ -218,6 +218,17 @@ tests and explicit reviewer integration checks for those.
   tree and diffs it against that baseline; the result is at the top of your next prompt.
   Tick a UI item only when its tests pass and a reviewer diff that includes its commits shows
   zero changed images. If the diff shows a change, fix it before anything else.
+  DIFF INVESTIGATION (run 8): the supplied capture at 3826215e has 28 changed images.
+  Inspected baseline/current comparisons show native select arrows and intrinsic widths;
+  the unchanged extension options page differs too. DatabaseTimeline.tsx is byte-identical
+  to b8300ae2, and no renderer CSS or design-system source changed. Root cause is not yet
+  established. Chromium startup is denied at Mach-port registration in this sandbox.
+  Do not tick 12u/v/x, change tolerances/masks, or replace baselines. New diff bounds and
+  capture-environment.jsonl record exact affected rectangles, executable hash/version,
+  launch arguments, OS and locale for the reviewer to compare with a baseline-source replay.
+  Tests: nine Node diff/harness/surface cases passed, including bounds and inert provenance.
+  This is diagnostic evidence, not a repaired or approved visual result. Continue nonvisual
+  catalogue prerequisites while reviewer capture is unavailable, per the reviewer rule.
 - [x] 4–7 Add the versioned Rust/TS spec/error contract and typed source, collection and
   note reads/edits, preserving defaults, manual origins, bodies and explicit workspaces.
   Completed separately in run 1. Tests: contract cross-language fixtures, portable

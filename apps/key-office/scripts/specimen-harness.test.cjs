@@ -4,6 +4,23 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { staticResponse } = require('./specimen-harness.cjs');
+test('capture provenance records the selected executable and version without starting a browser', () => {
+  const { recordEnvironment } = require('./specimen-environment.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'key-capture-environment-'));
+  try {
+    const executable = path.join(root, 'browser-fixture');
+    fs.writeFileSync(executable, 'not an executable');
+    const record = recordEnvironment({ version: () => 'fixture-1' }, executable, ['--headless'], root);
+    assert.equal(record.browser, 'fixture-1');
+    assert.equal(record.executable, fs.realpathSync(executable));
+    assert.match(record.executableSha256, /^[a-f0-9]{64}$/);
+    assert.deepEqual(record.args, ['--headless']);
+    assert.equal(record.platform, process.platform);
+    const next = recordEnvironment({ version: () => 'fixture-2' }, executable, [], root);
+    assert.deepEqual(fs.readFileSync(path.join(root, 'capture-environment.jsonl'), 'utf8').trim().split('\n').map(JSON.parse), [record, next]);
+    assert.equal(fs.readFileSync(executable, 'utf8'), 'not an executable');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 test('static specimens confine paths, refuse network and support media ranges', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'key-specimen-test-'));
   const request = (url, range) => ({ url: () => url, headers: () => range ? { range } : {} });

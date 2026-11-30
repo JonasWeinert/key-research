@@ -21,13 +21,20 @@ export function comparePixels(before, after, tolerance = NOISE) {
   if (before.width !== after.width || before.height !== after.height) throw Error(`Dimensions changed: ${before.width}x${before.height} -> ${after.width}x${after.height}`);
   if (before.data.length !== before.width * before.height * 4 || after.data.length !== before.data.length) throw Error('Invalid decoded RGBA pixels');
   let changed = 0, maximumDelta = 0;
+  let left = before.width, top = before.height, right = -1, bottom = -1;
   for (let i = 0; i < before.data.length; i += 4) {
     let delta = 0;
     for (let channel = 0; channel < 4; channel++) delta = Math.max(delta, Math.abs(before.data[i + channel] - after.data[i + channel]));
     maximumDelta = Math.max(maximumDelta, delta);
-    if (delta > tolerance) changed++;
+    if (delta > tolerance) {
+      changed++;
+      const pixel = i / 4, x = pixel % before.width, y = Math.floor(pixel / before.width);
+      left = Math.min(left, x); top = Math.min(top, y);
+      right = Math.max(right, x); bottom = Math.max(bottom, y);
+    }
   }
-  return { changed, maximumDelta, total: before.width * before.height };
+  return { changed, maximumDelta, total: before.width * before.height,
+    bounds: changed ? { left, top, width: right - left + 1, height: bottom - top + 1 } : null };
 }
 
 export async function compareDirectories(baseline, current, shots = baselineShots(baseline)) {

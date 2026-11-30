@@ -27,7 +27,11 @@ async function serveStatic(page, root, hostname = 'specimen.test') {
 async function launchBrowser() {
   const { chromium } = require('playwright-core');
   const cached = path.join(process.env.HOME, 'Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell');
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.KEY_CHROMIUM_EXECUTABLE || process.env.KEY_HEADLESS_CHROME || (fs.existsSync(cached) ? cached : undefined), args: ['--disable-background-networking', '--no-proxy-server', '--disable-lcd-text', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-gpu-rasterization', '--num-raster-threads=1'] });
+  const executablePath = process.env.KEY_CHROMIUM_EXECUTABLE || process.env.KEY_HEADLESS_CHROME || (fs.existsSync(cached) ? cached : undefined);
+  const args = ['--disable-background-networking', '--no-proxy-server', '--disable-lcd-text', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-gpu-rasterization', '--num-raster-threads=1'];
+  const browser = await chromium.launch({ headless: true, executablePath, args });
+  try { require('./specimen-environment.cjs').recordEnvironment(browser, executablePath || chromium.executablePath(), args); }
+  catch (error) { await browser.close(); throw error; }
   // Volatile layers that differ between identical captures: CodeMirror's own blinking cursor
   // and xterm's glyph rows (one column lands a subpixel apart run to run). Both are third-party
   // rendering of mocked content; the panes around them are still compared.
