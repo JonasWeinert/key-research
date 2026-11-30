@@ -17,6 +17,69 @@ pub struct RowFormulaPlan {
 }
 
 impl RowFormulaPlan {
+    /// Infer formula result types from the current schema, following dependencies.
+    /// Ambiguous expressions retain the evaluator's `any` type.
+    pub fn result_types(schema: &Schema) -> HashMap<String, &'static str> {
+        fn infer(
+            schema: &Schema,
+            index: usize,
+            visiting: &mut Vec<usize>,
+            memo: &mut HashMap<usize, &'static str>,
+        ) -> &'static str {
+            if let Some(kind) = memo.get(&index) {
+                return kind;
+            }
+            if visiting.contains(&index) {
+                return "any";
+            }
+            let column = &schema.columns[index];
+            let kind =
+                match column.kind.as_str() {
+                    "number" => "number",
+                    "date" | "createdAt" | "updatedAt" => "date",
+                    "checkbox" => "boolean",
+                    "title" | "text" | "url" | "select" => "text",
+                    "formula" => {
+                        visiting.push(index);
+                        let expression = column
+                            .config
+                            .get("formula")
+                            .and_then(Json::as_str)
+                            .unwrap_or("");
+                        let mut types = HashMap::new();
+                        for name in crate::formula::references(expression) {
+                            if let Some(target) = schema.columns.iter().position(|c| {
+                                c.id == name || normalize(&c.name) == normalize(&name)
+                            }) {
+                                types.insert(name, infer(schema, target, visiting, memo));
+                            } else if let Some(field) = crate::formula_catalog::field(&name) {
+                                types.insert(name, field.ty);
+                            }
+                        }
+                        visiting.pop();
+                        crate::formula::infer_type(expression, &|name| {
+                            types.get(name).copied().unwrap_or("any")
+                        })
+                    }
+                    _ => "any",
+                };
+            memo.insert(index, kind);
+            kind
+        }
+        let mut memo = HashMap::new();
+        schema
+            .columns
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.kind == "formula")
+            .map(|(index, c)| {
+                (
+                    c.id.clone(),
+                    infer(schema, index, &mut Vec::new(), &mut memo),
+                )
+            })
+            .collect()
+    }
     /// Convert a scalar subject field into the evaluator's value representation.
     pub fn subject_value(value: &Json) -> std::result::Result<Value, String> {
         from_json(value)
@@ -264,7 +327,13 @@ impl RowFormulaCache {
         self.contains_revision(&row.id, row.revision, generation, day)
     }
 
-    pub(super) fn contains_revision(&self, id: &str, revision: i64, generation: u64, day: i64) -> bool {
+    pub(super) fn contains_revision(
+        &self,
+        id: &str,
+        revision: i64,
+        generation: u64,
+        day: i64,
+    ) -> bool {
         self.rows.get(id).is_some_and(|cached| {
             cached.revision == revision
                 && cached.generation == generation
@@ -324,10 +393,19 @@ impl Scope for RowScope<'_> {
                     .map_or(Ok(Value::Null), |i| self.formula(i));
             }
             if column.kind == "createdAt" || column.kind == "updatedAt" {
-                let timestamp = if column.kind == "createdAt" { self.row.created_at } else { self.row.updated_at };
+                let timestamp = if column.kind == "createdAt" {
+                    self.row.created_at
+                } else {
+                    self.row.updated_at
+                };
                 return Ok(Value::Date(timestamp.div_euclid(86_400_000)));
             }
-            let value = self.row.cells.get(&column.id).cloned().unwrap_or(Json::Null);
+            let value = self
+                .row
+                .cells
+                .get(&column.id)
+                .cloned()
+                .unwrap_or(Json::Null);
             if column.kind == "date" {
                 let date = value
                     .as_str()
@@ -405,6 +483,30 @@ mod tests {
             Value::Num(2026.0)
         );
         assert!(plan.evaluate(&row, &subject, "missing").is_err());
+    }
+
+    #[test]
+    fn result_types_follow_column_dependencies_and_type_changes() {
+        let mut schema = Schema {
+            title_column: "title".into(),
+            views: vec![],
+            columns: vec![
+                column("title", "Title", "title", json!({})),
+                column("input", "Input", "number", json!({})),
+                column("first", "First", "formula", json!({"formula":"{Input}"})),
+                column("second", "Second", "formula", json!({"formula":"{First}"})),
+                column(
+                    "subject",
+                    "Subject year",
+                    "formula",
+                    json!({"formula":"{Year}"}),
+                ),
+            ],
+        };
+        assert_eq!(RowFormulaPlan::result_types(&schema)["second"], "number");
+        assert_eq!(RowFormulaPlan::result_types(&schema)["subject"], "number");
+        schema.columns[1].kind = "date".into();
+        assert_eq!(RowFormulaPlan::result_types(&schema)["second"], "date");
     }
 
     #[test]

@@ -391,6 +391,10 @@ what you touched until the last phase.
   for and invalidated by revision, generation and day; deleting a snapshot row releases its
   cached results. Five focused store tests and two host formula-window tests passed in debug.
   Typed formula behavior and the formula-check command remain open under phase 6.2.
+- Phase 6.2 has a tested result-type inference helper that follows database formula
+  dependencies and recognizes source catalog fields. It is not yet connected to schema
+  responses or typed filter/sort behavior; ambiguous evaluator types still need a contract
+  decision. The formula-check command and the rest of phase 6 remain open.
 - Phase 5b replaced the database scaffolding with the shared record header, view tabs,
   design-system controls and notices, compact toolbar/filter chips, in-place column and cell
   editors, direct row actions, standard journal undo, and empty states. User databases are
