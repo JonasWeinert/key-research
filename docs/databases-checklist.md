@@ -321,7 +321,7 @@ interface was built against a mocked host; this phase makes it true against the 
       on whichever side is wrong against the plan's contract and
       `docs/databases-contract-2.md`, including the three "Contract changes" (relative
       range endpoints, `$property:<name>` rollup field ids, absent formula result types).
-- [ ] 6c.3 Daylight-saving answer for the interface's open contract request: moving a
+- [x] 6c.3 Daylight-saving answer for the interface's open contract request: moving a
       date-time to a local time that does not exist moves it forward to the next valid
       time; an ambiguous local time takes the earlier occurrence. Record it in
       `docs/databases-contract-2.md` and test it.

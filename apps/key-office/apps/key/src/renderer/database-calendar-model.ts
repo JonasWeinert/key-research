@@ -100,16 +100,29 @@ export function moveCalendarDate(value: unknown, destination: string, sourceDay?
   const from = sourceDay === undefined ? startDay : /^\d{4}-\d\d-\d\d$/.test(sourceDay) ? dayNumber(sourceDay) : undefined;
   if (startDay === undefined || endDay === undefined || endDay < startDay || from === undefined || from < startDay || from > endDay) return value;
   const shift = (dateValue: string, days: number) => {
+    if (days === 0) return dateValue;
     if (!dateValue.includes("T")) return dayString(dayNumber(dateValue)! + days);
     const suffix = /(?:Z|[+-]\d\d:\d\d)$/i.exec(dateValue)?.[0];
     if (!suffix) return dateValue;
     const date = new Date(dateValue);
+    const wallTime = (value: Date) => localDayNumber(value.toISOString())! * DAY + value.getHours() * 3_600_000 + value.getMinutes() * 60_000 + value.getSeconds() * 1_000 + value.getMilliseconds();
+    const desired = wallTime(date) + days * DAY;
     date.setDate(date.getDate() + days);
+    const gap = wallTime(date) > desired;
+    if (gap) {
+      // setDate preserves minutes through a gap; locate its first valid instant instead.
+      let low = date.getTime() - 2 * DAY, high = date.getTime();
+      while (low + 1 < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (wallTime(new Date(middle)) >= desired) high = middle; else low = middle;
+      }
+      date.setTime(high);
+    }
     const offset = suffix.toUpperCase() === "Z" ? 0 : (suffix[0] === "-" ? -1 : 1) * (Number(suffix.slice(1, 3)) * 60 + Number(suffix.slice(4, 6)));
     const atOffset = new Date(date.getTime() + offset * 60_000).toISOString();
     const fraction = /\.\d+(?=Z|[+-]\d\d:\d\d$)/i.exec(dateValue)?.[0];
     const seconds = /T\d\d:\d\d:\d\d/.test(dateValue);
-    return atOffset.slice(0, seconds ? 19 : 16) + (fraction ?? "") + suffix;
+    return atOffset.slice(0, seconds ? 19 : 16) + (gap && fraction ? `.${"0".repeat(fraction.length - 1)}` : fraction ?? "") + suffix;
   };
   const shiftedStart = shift(start, to - from);
   if (typeof value === "string") return shiftedStart;

@@ -385,6 +385,11 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.3 records and implements daylight-saving gap and fold handling for calendar
+  and timeline moves. A gap lands at the first valid instant, a fold uses the earlier
+  occurrence, and a same-day no-op retains its instant. Twenty calendar and timeline
+  model tests passed, including London and New York transitions.
+
 - Phase 6c.2 captures normalized dispatch responses from a real host and compares them
   with the same fixture read by the renderer and specimen. It covers six layouts,
   group-local paging, nested rows, date ranges, computed cells and broken refs, formula

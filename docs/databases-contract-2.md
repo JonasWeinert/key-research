@@ -15,6 +15,10 @@ committed identically on both branches; neither agent edits it.
    `relative` and civil-date buckets are evaluated in local time; absent means UTC).
    Dragging a date-time to another day keeps its local time of day and its offset;
    dragging a civil date keeps it a civil date.
+   If the destination local time does not exist, the move uses the first valid local
+   time after the gap. If it occurs twice, the move uses the earlier occurrence. The
+   resulting instant is serialized with the original offset, which can make the written
+   wall-clock time differ from the user's local time after a daylight-saving change.
 2. Completion. A schema has an optional `doneColumn`: the id of the checkbox column that
    means "done". The host sets it to the first checkbox column when one is created and
    none is set, and clears it when that column is deleted or changes type; an apply op

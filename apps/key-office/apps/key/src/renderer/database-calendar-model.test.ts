@@ -35,6 +35,17 @@ describe("calendar dates and host views", () => {
     expect(moveCalendarDate("2024-01-31", "2024-02-01")).toBe("2024-02-01");
     expect(moveCalendarDate("bad", "2024-02-01")).toBe("bad");
   });
+  it("moves gaps to the first valid local time and chooses the earlier fold", () => {
+    const original = process.env.TZ;
+    process.env.TZ = "Europe/London";
+    try {
+      expect(moveCalendarDate("2024-03-30T01:30:45.123Z", "2024-03-31")).toBe("2024-03-31T01:00:00.000Z");
+      expect(moveCalendarDate("2024-10-26T01:30:00+01:00", "2024-10-27")).toBe("2024-10-27T01:30:00+01:00");
+      expect(moveCalendarDate("2024-10-27T01:30:00Z", "2024-10-27")).toBe("2024-10-27T01:30:00Z");
+      process.env.TZ = "America/New_York";
+      expect(moveCalendarDate("2024-03-09T02:30:00-05:00", "2024-03-10")).toBe("2024-03-10T02:00:00-05:00");
+    } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
+  });
   it("moves from the grabbed day of a span and places an undated row", () => {
     const range = { start: "2024-02-28", end: "2024-03-01" };
     expect(moveCalendarDate(range, "2024-03-04", "2024-03-01")).toEqual({ start: "2024-03-02", end: "2024-03-04" });
