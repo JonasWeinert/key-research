@@ -183,9 +183,9 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 - Run 2: the rename list's `library.database.formulaPreview` and `library.formula.preview`
   both map to `database.formula.preview` in plugins.md; the row preview became
   `database.formula.previewRows`. Not renamed (schema merges or behaviour splits, deferred
-  by the doc or not present): `library.source.update`+`.edit`, `fill.marks`/`againIds` split,
-  `ui.tab.splitRight`, `ui.source.open`/`ui.content.open`, `ui.reader.reveal` (no such action),
-  and `library.documents.folder`. Office's host command names stay; only register names change.
+  by the doc or not present): `fill.marks`/`againIds` split, `ui.reader.reveal` (no such
+  action) and `library.documents.folder` (kept by decision). The schema merges were done in
+  run 3 (item 20). Office's host command names stay; only register names change.
 - Run 2: `caller` stamping by a kernel authority (plugins.md M2/M11) does not exist on main yet;
   B2 enforces grants in its own dispatcher, keyed by client id.
 
@@ -238,6 +238,14 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 - [x] 19 Run the socket tests for real. Test: `KEY_API_SOCKET_TESTS=1 vitest run
   src/main/api/server.socket.test.ts` (6 cases: HTTP, SSE, MCP streamable HTTP, stdio
   `key-mcp` child process, revocation and port release).
+
+- [x] 20 Schema merges and the coordinator's decisions: `ui.tab.open {target}` replaces
+  `ui.source.open`/`ui.content.open`, `ui.tab.split {direction}` absorbs `splitRight`,
+  `library.source.update {ids}` absorbs `edit`; old names map their parameters (register
+  `PARAMETER_MAPPED`, `main/actions.ts`); `os.url.*` needs the separate `openExternalUrl`
+  grant; TODO for M2/M11 in `api/dispatch.ts`. Test: `main/actions.test.ts` (parameter-mapped
+  aliases), `api/approval.test.ts`, `api/contracts.test.ts`, the shell content/layout suites,
+  key-actions and key-desktop-host tests, socket suite.
 
 ## Progress
 

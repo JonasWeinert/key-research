@@ -62,7 +62,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
   Object.assign((window as unknown as { key: object }).key, { action: <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions) => {
     actions.push(structuredClone({ name, params, options }));
     const routes: Record<string, string> = {
-      "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.selection": "store_selection_overview", "library.source.edit": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
+      "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.selection": "store_selection_overview", "library.source.update": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
       "history.undo": "store_undo", "history.list": "store_journal", "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set",
       "library.duplicate.list": "store_duplicates", "library.duplicate.summary": "store_duplicates_summary", "library.duplicate.markDistinct": "store_mark_distinct",
       "library.merge.preview": "store_merge_preview", "library.merge.apply": "store_merge_sources", "library.merge.exact": "store_merge_exact", "library.version.link": "store_link_versions",

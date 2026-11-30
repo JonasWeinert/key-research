@@ -23,11 +23,11 @@ const failure = (promise: Promise<unknown>) => promise.then(() => { throw Error(
 describe("shell content UI actions", () => {
   it("opens every content section with explicit identities and placement through the shared shell verb", async () => {
     const { actions, events, snapshot } = fixture();
-    expect(await actions.run("ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "note", noteId: "n", title: "Note", reveal: "heading:methods" }, placement: { mode: "split", fromViewId: "pdf" } })).toEqual(snapshot);
-    await actions.run("ui.content.open", { windowId: 3, content: { section: "sources" } });
-    await actions.run("ui.content.open", { windowId: 3, workspaceId: "other", content: { section: "record", record: { id: "", kind: "page", title: "" }, projectId: null } });
-    await actions.run("ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "review", entityId: "r", recordId: "rec", stage: "ta", page: 2 } });
-    await actions.run("ui.source.open", { windowId: 3, workspaceId: "w", sourceId: "s", title: "Paper", read: true, pdf: { documentHash: "h" } });
+    expect(await actions.run("ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "note", noteId: "n", title: "Note", reveal: "heading:methods" }, placement: { mode: "split", fromViewId: "pdf" } })).toEqual(snapshot);
+    await actions.run("ui.tab.open", { windowId: 3, target: { section: "sources" } });
+    await actions.run("ui.tab.open", { windowId: 3, workspaceId: "other", target: { section: "record", record: { id: "", kind: "page", title: "" }, projectId: null } });
+    await actions.run("ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "review", entityId: "r", recordId: "rec", stage: "ta", page: 2 } });
+    await actions.run("ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "source", sourceId: "s", title: "Paper", read: true, pdf: { documentHash: "h" } } });
     expect(events).toEqual([
       ["openContent", "w", { section: "note", noteId: "n", title: "Note", reveal: "heading:methods" }, { mode: "split", fromViewId: "pdf" }],
       ["openContent", undefined, { section: "sources" }, undefined],
@@ -39,18 +39,18 @@ describe("shell content UI actions", () => {
   it("refuses hidden-state fallbacks, unknown sections and malformed placements before any effect", async () => {
     const { actions, events } = fixture();
     for (const [name, params] of [
-      ["ui.content.open", { windowId: 3, content: { section: "note", noteId: "n" } }],
-      ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "settings" } }],
-      ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "note" } }],
-      ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "note", noteId: "n", extra: 1 } }],
-      ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "sources" }, placement: { mode: "beside", fromViewId: "pdf" } }],
-      ["ui.content.open", { windowId: 3, workspaceId: "w", content: { section: "sources" }, placement: { mode: "split", fromViewId: "" } }],
-      ["ui.source.open", { windowId: 3, sourceId: "s" }],
+      ["ui.tab.open", { windowId: 3, target: { section: "note", noteId: "n" } }],
+      ["ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "settings" } }],
+      ["ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "note" } }],
+      ["ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "note", noteId: "n", extra: 1 } }],
+      ["ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "sources" }, placement: { mode: "beside", fromViewId: "pdf" } }],
+      ["ui.tab.open", { windowId: 3, workspaceId: "w", target: { section: "sources" }, placement: { mode: "split", fromViewId: "" } }],
+      ["ui.tab.open", { windowId: 3, target: { section: "source", sourceId: "s" } }],
       ["ui.pane.setTitle", { windowId: 3, viewId: "note" }],
       ["ui.sidebar.setWidth", { windowId: 3 }],
       ["ui.window.focus", { windowId: 3, target: "inspector" }],
     ] as const) expect(await failure(actions.run(name, params as never))).toMatchObject({ action: name, code: "invalid_params" });
-    expect(await failure(actions.run("ui.content.open", { windowId: 9, workspaceId: "w", content: { section: "sources" } }))).toMatchObject({ code: "target_unavailable" });
+    expect(await failure(actions.run("ui.tab.open", { windowId: 9, workspaceId: "w", target: { section: "sources" } }))).toMatchObject({ code: "target_unavailable" });
     expect(events).toEqual([]);
   });
   it("titles hidden and docked panes of the named window only", async () => {

@@ -145,7 +145,7 @@ function LibrarySelection({
   const edit = async (batch: BatchEdit, label?: string) => {
     setNotice({ text: "Saving…", tone: "busy" });
     try {
-      const op = await libraryAction("library.source.edit", { workspaceId, ids, edit: batch, ...(label ? { label } : {}) });
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: batch, ...(label ? { label } : {}) });
       say(op.entry ? op.entry.label : "Nothing changed", "done", op.entry ? undo : undefined);
       libraryChanged();
       onEdited();
@@ -196,7 +196,7 @@ function LibrarySelection({
       const inbox =
         collections.find((c) => !c.parentId && c.name === "Inbox")?.id ??
         (await libraryAction("library.collection.create", { workspaceId, name: "Inbox", parentId: null })).id;
-      const op = await libraryAction("library.source.edit", { workspaceId, ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` });
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` });
       libraryChanged();
       onEdited();
       setNotice({ text: op.entry?.label ?? "Already in the Inbox", tone: "done", undo: op.entry ? undo : undefined });

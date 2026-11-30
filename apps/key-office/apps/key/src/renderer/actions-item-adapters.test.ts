@@ -80,5 +80,5 @@ it("keeps document anchors and split placement when opening a source, with the e
   expect(fixture.calls[0]).toEqual({command:"store_source",args:{id:source.id},workspace:workspaceId});expect(fixture.openPath).not.toHaveBeenCalled();
   fixture.tabAction.mockClear();fixture.replies.store_source=()=>{throw Error("Unavailable source");};
   openItemAt({kind:"source",id:source.id,anchor:"heading:missing"},"split","Fallback",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.source.open",{windowId:7,workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:{mode:"split",fromViewId:"origin-pane"}}));
+  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.tab.open",{windowId:7,workspaceId,target:{section:"source",sourceId:source.id,title:"Fallback",read:false},placement:{mode:"split",fromViewId:"origin-pane"}}));
 });

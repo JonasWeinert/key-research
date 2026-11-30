@@ -29,7 +29,7 @@ describe("main action catalogue", () => {
   });
   it("routes a data action only to its explicit workspace and unwraps the existing result", async () => {
     const { service, transport, office } = fixture();
-    const params = { workspaceId: "two", id: "s", patch: { title: "New" }, byHand: false };
+    const params = { workspaceId: "two", ids: ["s"], edit: { patch: { title: "New" }, byHand: false } };
     expect(await service.run("library.source.update", params)).toEqual({ id: "s", title: "Unchanged result" });
     expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.source.update", params }, "two");
     expect(office.run).not.toHaveBeenCalled();
@@ -96,6 +96,19 @@ describe("main action catalogue", () => {
     await service.run("document.info", { doc: 4 });
     expect(office.run).toHaveBeenLastCalledWith("document.info", { doc: 4 });
     expect(await service.describe("library.summary", "one")).toMatchObject({ name: "library.summary.get" });
+  });
+  it("maps the merged actions' old parameters onto their new shape", async () => {
+    const { transport, office } = fixture();
+    const ui = { list: uiActionSpecs, run: vi.fn(async () => ({})) };
+    const service = new ActionCatalogueService({ desktop: transport as ActionHosts["desktop"], office, ui });
+    await service.run("ui.content.open", { windowId: 1, workspaceId: "w", content: { section: "note", noteId: "n" }, placement: { mode: "split", fromViewId: "v" } });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "note", noteId: "n" }, placement: { mode: "split", fromViewId: "v" } });
+    await service.run("ui.source.open", { windowId: 1, workspaceId: "w", sourceId: "s", read: true });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.open", { windowId: 1, workspaceId: "w", target: { section: "source", sourceId: "s", read: true } });
+    await service.run("ui.tab.splitRight", { windowId: 1 });
+    expect(ui.run).toHaveBeenLastCalledWith("ui.tab.split", { windowId: 1, direction: "right" });
+    await service.run("library.source.edit", { workspaceId: "two", ids: ["s"], edit: { patch: { title: "T" } } });
+    expect(transport).toHaveBeenLastCalledWith("actions_run", { action: "library.source.update", params: { workspaceId: "two", ids: ["s"], edit: { patch: { title: "T" } } } }, "two");
   });
   it("preserves structured Rust failures through IPC and rejects malformed inputs or unknown names", async () => {
     const { service, transport } = fixture();

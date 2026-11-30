@@ -1,5 +1,5 @@
 import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
+import { libraryAction, patchSource } from "./actions-library";
 import { openMediaSource } from "./media-open";
 import { MediaImport } from "./MediaImport";
 import { useNavigation } from "./commands/useNavigation";
@@ -485,7 +485,7 @@ export default function ReferenceLibrary({
     zotero,
     reading: { invoke, workspaceId },
     onCommit: (source, name, value) =>
-      void libraryAction("library.source.update", { id: source.id, patch: { properties: { [name]: value } }, byHand: true, workspaceId }).then(updateSource),
+      void patchSource(workspaceId, source.id, { properties: { [name]: value } }).then(updateSource),
     onEditProperty: (definition) => setSheet({ mode: "edit", definition, targets: [] }),
   });
 
@@ -982,7 +982,7 @@ export default function ReferenceLibrary({
                 }}
                 onOpen={() => open(source)}
                 onStar={() =>
-                  void libraryAction("library.source.update", { id: source.id, patch: { starred: !source.starred }, byHand: true, workspaceId }).then(updateSource)
+                  void patchSource(workspaceId, source.id, { starred: !source.starred }).then(updateSource)
                 }
                 onDragStart={(e) => dragSources(source, e)}
               />

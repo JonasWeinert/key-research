@@ -840,7 +840,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
   host = {
     snapshot: () => uiWindowSnapshot(w.window.id, snapshot(w), w.window.isFocused()),
     open: async (groupId, workspaceId, content) => {
-      const viewId = await openContent(w, { ...content, workspaceId, ...(content.section === "record" ? { record: { id: content.recordId } } : {}) }, { groupId });
+      const viewId = await openContent(w, { ...content, workspaceId }, { groupId });
       const found = findViewTab(w.state, viewId);
       if (!found) throw Error("The opened tab is no longer available");
       return { tabId: found.tab.id, viewId };

@@ -148,11 +148,10 @@ export interface LibraryActionContract {
   "library.source.facets": [LibraryQuery, Facets];
   "library.source.search": [Omit<LibraryQuery, "text"> & { text: string; mode?: string | null; passagesPerSource?: number | null }, SearchResult];
   "library.source.create": [{ source: { kind: string } & Record<string, unknown> }, Source];
-  "library.source.update": [Id & { patch: Record<string, unknown>; byHand?: boolean | null }, Source];
+  "library.source.update": [Ids & { edit: BatchEdit; label?: string | null }, Operation];
   "library.source.trash": [Ids & { trashed?: boolean | null }, number];
   "library.source.delete": [Ids, number];
   "library.source.tag": [Ids & { add?: string[] | null; remove?: string[] | null }, number];
-  "library.source.edit": [Ids & { edit: BatchEdit; label?: string | null }, Operation];
   "library.duplicate.list": [{ withSources?: boolean | null }, DuplicateReport];
   "library.duplicate.summary": [Empty, { count: number; pending?: boolean; exactGroups?: number; exactRemovable?: number }];
   "library.duplicate.markDistinct": [Ids, Operation];
@@ -223,6 +222,13 @@ export type StoredCanvas = CanvasSummary & { doc: unknown };
 type Params<K extends keyof LibraryActionContract> = { workspaceId: string } & (LibraryActionContract[K][0] extends Empty ? object : LibraryActionContract[K][0]);
 export function libraryAction<K extends keyof LibraryActionContract>(name: K, params: Params<K>, options?: ActionTransportOptions): Promise<LibraryActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>, options);
+}
+/** One source's fields patched by hand (library.source.update), then the source as saved. */
+export async function patchSource(workspaceId: string, id: string, patch: Record<string, unknown>): Promise<Source> {
+  await libraryAction("library.source.update", { workspaceId, ids: [id], edit: { patch, byHand: true }, label: null });
+  const saved = await libraryAction("library.source.get", { workspaceId, id });
+  if (!saved) throw Error("The source is no longer in this workspace");
+  return saved;
 }
 /** One entity page read for every caller (pages, hover cards, item previews). */
 const ENTITY_ACTION = { person: "library.person.get", venue: "library.venue.get", topic: "library.topic.get", tag: "library.tag.get" } as const;

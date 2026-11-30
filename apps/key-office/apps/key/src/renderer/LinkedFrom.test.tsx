@@ -24,5 +24,5 @@ it("groups mentions by database row and opens the selected row anchor", async ()
   expect(buttons).toHaveLength(2);
   expect(buttons[1].textContent).toContain("b");
   await act(async () => buttons[1].click());
-  expect(action).toHaveBeenCalledWith("ui.content.open", { windowId: 7, workspaceId: "w", content: expect.objectContaining({ section: "record", record: { id: "db" }, reveal: "row:b" }) });
+  expect(action).toHaveBeenCalledWith("ui.tab.open", { windowId: 7, workspaceId: "w", target: expect.objectContaining({ section: "record", record: { id: "db" }, reveal: "row:b" }) });
 });

@@ -117,7 +117,7 @@ export function PropertySheet({
       if (draft.applyValues && state.targets.length) {
         // One journaled edit; a formula is worked out per source by the host.
         const edit = draft.type === "formula" ? { formulas: { [name]: draft.formula } } : { patch: { properties: { [name]: value } } };
-        await libraryAction("library.source.edit", { ids: state.targets.map((t) => t.id), edit, label: null, workspaceId });
+        await libraryAction("library.source.update", { ids: state.targets.map((t) => t.id), edit, label: null, workspaceId });
       }
       onSaved();
       if (!editing) onCreated?.(name);

@@ -24,10 +24,15 @@ describe("external write approval", () => {
     const client = { id: "c", name: "Agent", createdAt: "", grant: grant() };
     expect(needsConfirmation(client, { name: "os.drag.start" })).toBe(true);
     expect(needsConfirmation(client, { name: "os.share.show" })).toBe(false);
-    const denied = fixture({ os: ["share"] }, { confirm });
+    const denied = fixture({ os: ["share"], openExternalUrl: false }, { confirm });
     await expect(denied.api.run("client", "w1", "os.dialog.open", { windowId: 1 })).rejects.toMatchObject({ code: "scope_denied", message: expect.stringContaining("os [dialogs]") });
     expect(confirm).toHaveBeenCalledTimes(1);
     expect((await denied.api.list("client", "w1")).actions.filter(action => action.name.startsWith("os.")).map(action => action.name)).toEqual(["os.share.show"]);
+    await expect(denied.api.run("client", "w1", "os.url.open", { windowId: 1, url: "https://example.org" })).rejects.toMatchObject({ code: "scope_denied", message: "This action needs the openExternalUrl permission" });
+    // Links are their own permission (plugins.md §2.7), not an OS service, and never ask.
+    const links = fixture({ os: [], openExternalUrl: true }, { confirm });
+    expect((await links.api.list("client", "w1")).actions.filter(action => action.name.startsWith("os.")).map(action => action.name)).toEqual(["os.url.open"]);
+    expect(needsConfirmation(client, { name: "os.url.open" })).toBe(false);
     await expect(denied.api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ code: "scope_denied" });
     await expect(fixture({ fileRoots: [] }).api.run("client", "w1", "os.file.reveal", { windowId: 1, path: "/etc/hosts" })).rejects.toMatchObject({ status: 403 });
   });

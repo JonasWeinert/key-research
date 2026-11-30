@@ -9,6 +9,20 @@ export const ACTION_ALIASES: Readonly<Record<string, string>> = registerTable.al
 export const DESTRUCTIVE_ACTIONS: ReadonlySet<string> = new Set(registerTable.destructive);
 /** The current name for an action: itself unless it is a deprecated alias. */
 export const resolveActionAlias = (name: string): string => ACTION_ALIASES[name] ?? name;
+type Params = Record<string, unknown>;
+/** Old parameters rewritten for merged actions (register `PARAMETER_MAPPED`). Unknown fields
+ *  stay at the top level, so the new action's validator still names them. */
+const ALIAS_PARAMETERS: Readonly<Record<string, (old: Params) => Params>> = {
+  "ui.content.open": ({ content, ...rest }) => ({ ...rest, ...(content === undefined ? {} : { target: content }) }),
+  "ui.source.open": ({ sourceId, title, read, pdf, ...rest }) => ({ ...rest, target: Object.fromEntries(Object.entries({ section: "source", sourceId, title, read, pdf }).filter(([, value]) => value !== undefined)) }),
+  "ui.tab.splitRight": (old) => ({ ...old, direction: "right" }),
+};
+if (Object.keys(ALIAS_PARAMETERS).sort().join() !== [...registerTable.parameterMapped].sort().join()) throw Error("Alias parameter mappings differ from the register");
+/** A call under its current name, with a deprecated alias's parameters mapped. */
+export function resolveActionCall(name: string, params: Params): { name: string; params: Params } {
+  const map = Object.hasOwn(ALIAS_PARAMETERS, name) ? ALIAS_PARAMETERS[name] : undefined;
+  return { name: resolveActionAlias(name), params: map && params && typeof params === "object" && !Array.isArray(params) ? map(params) : params };
+}
 /** Office's register names (office.*) ↔ the office host's own command names. */
 const OFFICE_REGISTER = new Map(Object.entries(ACTION_ALIASES).filter(([, current]) => current.startsWith("office.")));
 const OFFICE_HOST = new Map([...OFFICE_REGISTER].map(([host, current]) => [current, host]));
@@ -95,7 +109,7 @@ export class ActionCatalogueService {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
       const options = transportOptions(name, transport);
-      name = resolveActionAlias(name);
+      ({ name, params } = resolveActionCall(name, params));
       // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
       if (isUiName(name)) {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");

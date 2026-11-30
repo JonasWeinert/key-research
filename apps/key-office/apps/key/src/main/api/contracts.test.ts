@@ -99,7 +99,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       expect(await sdk.callTool({ name: "library.summary", arguments: { workspaceId: "w1" } })).toEqual(toolResult(viaAlias.body as never));
       expect(f.desktop).toHaveBeenCalledWith("actions_run", { action: "library.summary.get", params: { workspaceId: "w1" } }, "w1");
       // Validation and scope refusals are the same body over HTTP and MCP.
-      for (const [name, params, status] of [["library.noSuchAction", { workspaceId: "w1" }, 404], ["note.delete", { workspaceId: "w1", id: "n" }, 403], ["library.note.delete", { workspaceId: "w1", id: "n" }, 403], ["database.open", { workspaceId: "w1", databaseId: "d" }, 403], ["os.share.show", { windowId: 1 }, 403]] as const) {
+      for (const [name, params, status] of [["library.noSuchAction", { workspaceId: "w1" }, 404], ["note.delete", { workspaceId: "w1", id: "n" }, 403], ["library.note.delete", { workspaceId: "w1", id: "n" }, 403], ["database.open", { workspaceId: "w1", databaseId: "d" }, 403], ["os.share.show", { windowId: 1 }, 403], ["ui.content.open", { windowId: 1, workspaceId: "w1", content: { section: "sources" } }, 403]] as const) {
         const res = await rest(name, params); expect(res.statusCode, name).toBe(status);
         const body = res.body as { ok?: false; error: { code: string; message: string } };
         const tool = await sdk.callTool({ name, arguments: params });

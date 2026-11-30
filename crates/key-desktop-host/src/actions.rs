@@ -163,7 +163,7 @@ mod tests {
     fn actions_normalize_before_scheduling_and_retain_transport_identity() {
         let mut request = envelope(
             "library.source.update",
-            json!({"workspaceId":"one","id":"s","patch":{"title":"New"},"byHand":true}),
+            json!({"workspaceId":"one","ids":["s"],"edit":{"patch":{"title":"New"},"byHand":true}}),
         );
         request
             .headers
@@ -172,12 +172,13 @@ mod tests {
             normalize(&mut request, &[]).unwrap().as_deref(),
             Some("library.source.update")
         );
-        assert_eq!(request.command, "store_update");
+        assert_eq!(request.command, "store_edit");
         assert_eq!(request.id, 7);
         assert_eq!(request.headers["x-key-supersede"], "edit");
+        assert_eq!(request.args["ids"], json!(["s"]));
         assert_eq!(
-            request.args,
-            json!({"id":"s","patch":{"title":"New"},"byHand":true})
+            request.args["edit"],
+            json!({"patch":{"title":"New"},"byHand":true})
         );
         assert_eq!(
             crate::priority::class_of(&request.command),
@@ -190,7 +191,7 @@ mod tests {
     fn actions_report_structured_validation_and_execution_errors_without_changing_legacy_results() {
         let mut request = envelope(
             "library.source.update",
-            json!({"workspaceId":"all","id":"s","patch":{}}),
+            json!({"workspaceId":"all","ids":["s"],"edit":{"patch":{}}}),
         );
         assert_eq!(
             normalize(&mut request, &[]).unwrap_err().code,
@@ -271,9 +272,10 @@ mod tests {
         );
         let changed = run(
             "library.source.update",
-            json!({"id":id,"patch":{"title":"Edited"},"byHand":true}),
+            json!({"ids":[id],"edit":{"patch":{"title":"Edited"},"byHand":true}}),
         );
-        assert_eq!(changed["title"], "Edited");
+        assert_eq!(changed["affected"], 1);
+        assert_eq!(run("library.source.get", json!({"id":id}))["title"], "Edited");
         legacy("store_undo", json!({}));
         assert_eq!(
             legacy("store_source", json!({"id":id}))["title"],
@@ -889,7 +891,7 @@ mod tests {
             let id = source["id"].as_str().unwrap();
             run(
                 "library.source.update",
-                json!({"id":id,"patch":{"title":"After"},"byHand":true}),
+                json!({"ids":[id],"edit":{"patch":{"title":"After"},"byHand":true}}),
             );
             assert_eq!(
                 run("history.list", json!({"limit":1})),
@@ -1058,7 +1060,7 @@ mod tests {
             );
             run(
                 "library.source.update",
-                json!({"id":aid,"patch":{"retracted":1},"byHand":false}),
+                json!({"ids":[aid],"edit":{"patch":{"retracted":1},"byHand":false}}),
             );
             assert_eq!(
                 run("metadata.retraction.list", json!({})),
@@ -1670,7 +1672,7 @@ mod tests {
             );
             run(
                 "library.source.update",
-                json!({"id":b,"patch":{"properties":{"Count":91}},"byHand":true}),
+                json!({"ids":[b],"edit":{"patch":{"properties":{"Count":91}},"byHand":true}}),
             );
             let reviewed = run("fill.run.review", json!({"runId":id,"all":true}));
             assert_eq!(reviewed["accepted"], 1);
@@ -1794,11 +1796,11 @@ mod tests {
             assert_eq!(cell["passages"][0]["label"], "Abstract");
             run(
                 "library.source.update",
-                json!({"id":a,"patch":{"abstract":"n = 41"}}),
+                json!({"ids":[a],"edit":{"patch":{"abstract":"n = 41"}}}),
             );
             run(
                 "library.source.update",
-                json!({"id":b,"patch":{"abstract":"n = 91"}}),
+                json!({"ids":[b],"edit":{"patch":{"abstract":"n = 91"}}}),
             );
             assert!(run("fill.sync", json!({})).is_u64());
             assert_eq!(
@@ -1925,7 +1927,7 @@ mod tests {
             assert!(uses.as_array().unwrap().iter().any(|u| u["id"] == own));
             run(
                 "library.source.update",
-                json!({"id":source,"patch":{"title":"Renamed source"}}),
+                json!({"ids":[source],"edit":{"patch":{"title":"Renamed source"}}}),
             );
             assert_eq!(
                 run("link.get", json!({"kind":"note","id":note}))["outgoing"][0]["to"]["title"],

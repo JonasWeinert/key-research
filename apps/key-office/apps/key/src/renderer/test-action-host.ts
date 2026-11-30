@@ -16,8 +16,11 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
   const { windowId, ...p } = params;
   if (windowId !== TEST_WINDOW_ID) throw Error(`${name} must name this window`);
   switch (name) {
-    case "ui.content.open": { const { content, placement, workspaceId } = p as { content: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string }; return ["open-content", { ...content, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }]; }
-    case "ui.source.open": { const { placement, ...source } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-source-page", { ...source, ...placementOf(placement) }]; }
+    case "ui.tab.open": {
+      const { target, placement, workspaceId } = p as { target: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string };
+      if (target.section === "source" && (target.read !== undefined || target.pdf !== undefined)) { const { section: _section, ...source } = target; return ["open-source-page", { ...(workspaceId ? { workspaceId } : {}), ...source, ...placementOf(placement) }]; }
+      return ["open-content", { ...target, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }];
+    }
     case "ui.pane.setTitle": return ["content-title", p];
     case "ui.overlay.open": return ["global-overlay-open", { id: p.overlayId }];
     case "ui.overlay.close": return ["global-overlay-close", { id: p.overlayId }];
@@ -26,7 +29,7 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
     case "ui.workspace.switch": return ["switch-workspace", { workspaceId: p.workspaceId, newWindow: p.newWindow === true }];
     case "ui.capture.open": return ["quick-capture", {}];
     case "ui.tabSwitcher": return ["tab-switcher", p];
-    case "ui.tab.splitRight": return ["split-right", p];
+    case "ui.tab.split": { const { direction: _direction, ...rest } = p; return ["split-right", rest]; }
     case "ui.home.open": return ["open-home", {}];
     case "ui.record.openFile": return ["open-record-file", { recordId: p.recordId, workspaceId: p.workspaceId }];
     case "ui.note.takeAppends": return ["take-note-appends", p];

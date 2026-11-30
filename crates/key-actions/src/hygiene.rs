@@ -130,9 +130,9 @@ pub(crate) fn definitions() -> Vec<Definition> {
     }
     vec![
         action!(
-            "library.source.edit",
-            "Edit selected sources",
-            "Apply one journaled batch edit to explicit sources; omitted byHand retains manual field-origin tracking.",
+            "library.source.update",
+            "Update sources",
+            "Apply one journaled edit to explicit sources (one or many): a field patch, tags and collections added or removed, formulas; byHand journals manual edits and marks field origins (omitted: manual field-origin tracking is retained). label names the undo step.",
             true,
             json!({"ids":ids,"edit":edit,"label":nullable_string}),
             &["ids", "edit"],

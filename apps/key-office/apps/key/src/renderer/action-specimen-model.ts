@@ -94,7 +94,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "link.get": "store_links", "link.targets": "store_link_targets", "link.highlightUses": "store_highlight_uses",
         "fill.marks": "store_fill_marks", "fill.sourceCells": "store_fill_source_cells",
         "library.source.graph": "store_source_graph", "metadata.metrics.get": "store_refresh", "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.facets": "store_facets",
-        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
+        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_edit",
         "library.source.trash": "store_trash", "library.source.delete": "store_delete", "search.index.prioritize": "store_index_priority",
         "search.index.status": "store_status", "search.index.control": "store_index_control", "library.collection.list": "store_collections",
         "library.collection.create": "store_collection_create", "library.collection.update": "store_collection_update",

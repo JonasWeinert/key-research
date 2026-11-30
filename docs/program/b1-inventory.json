@@ -5853,7 +5853,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/LocalApiSettings.tsx",
-      "line": 15,
+      "line": 58,
       "method": "action",
       "name": null,
       "dynamic": true
@@ -6093,7 +6093,7 @@
       "path": "apps/key-office/apps/key/src/renderer/PropertySheets.tsx",
       "line": 120,
       "method": "libraryAction",
-      "name": "library.source.edit",
+      "name": "library.source.update",
       "dynamic": false
     },
     {
@@ -6210,13 +6210,6 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/ReferenceLibrary.tsx",
-      "line": 488,
-      "method": "libraryAction",
-      "name": "library.source.update",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/ReferenceLibrary.tsx",
       "line": 502,
       "method": "libraryAction",
       "name": "library.source.search",
@@ -6234,13 +6227,6 @@
       "line": 763,
       "method": "libraryAction",
       "name": "library.source.create",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/ReferenceLibrary.tsx",
-      "line": 985,
-      "method": "libraryAction",
-      "name": "library.source.update",
       "dynamic": false
     },
     {
@@ -6282,7 +6268,7 @@
       "path": "apps/key-office/apps/key/src/renderer/SelectionPanel.tsx",
       "line": 148,
       "method": "libraryAction",
-      "name": "library.source.edit",
+      "name": "library.source.update",
       "dynamic": false
     },
     {
@@ -6296,7 +6282,7 @@
       "path": "apps/key-office/apps/key/src/renderer/SelectionPanel.tsx",
       "line": 199,
       "method": "libraryAction",
-      "name": "library.source.edit",
+      "name": "library.source.update",
       "dynamic": false
     },
     {
@@ -6465,13 +6451,6 @@
       "line": 205,
       "method": "libraryAction",
       "name": "library.source.facets",
-      "dynamic": false
-    },
-    {
-      "path": "apps/key-office/apps/key/src/renderer/SourcePage.tsx",
-      "line": 244,
-      "method": "libraryAction",
-      "name": "library.source.update",
       "dynamic": false
     },
     {
@@ -7085,14 +7064,28 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 225,
+      "line": 224,
       "method": "action",
       "name": null,
       "dynamic": true
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
-      "line": 230,
+      "line": 228,
+      "method": "libraryAction",
+      "name": "library.source.update",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
+      "line": 229,
+      "method": "libraryAction",
+      "name": "library.source.get",
+      "dynamic": false
+    },
+    {
+      "path": "apps/key-office/apps/key/src/renderer/actions-library.ts",
+      "line": 236,
       "method": "libraryAction",
       "name": null,
       "dynamic": true
@@ -9367,7 +9360,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/test-action-host.ts",
-      "line": 87,
+      "line": 90,
       "method": "tabAction",
       "name": null,
       "dynamic": true
@@ -10527,7 +10520,7 @@
     "hostDispatchArms": 513,
     "uniqueHostCommands": 485,
     "officeDefinitions": 36,
-    "invocationSites": 960,
+    "invocationSites": 959,
     "dynamicInvocations": 77,
     "registrationSites": 149,
     "dynamicRegistrations": 21

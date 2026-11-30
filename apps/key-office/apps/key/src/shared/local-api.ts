@@ -11,18 +11,22 @@ export interface ApiGrant {
   preapprovedDestructive: boolean;
   /** The `os {services}` permission; os.* actions need their service. */
   os: OsService[];
+  /** The `openExternalUrl` permission (plugins.md §2.7, System): os.url.* actions open links. */
+  openExternalUrl: boolean;
   /** Folders whose files Office actions may open or write. */
   fileRoots: string[];
 }
 /** Native OS services (plugins.md §2.11). Dialogs and drag-out are sealed seams. */
-export const OS_SERVICES = ["dialogs", "dragOut", "share", "mail", "notifications", "openWith", "openExternalUrl", "systemServices"] as const;
+export const OS_SERVICES = ["dialogs", "dragOut", "share", "mail", "notifications", "openWith", "systemServices"] as const;
 export type OsService = (typeof OS_SERVICES)[number];
 export const SEALED_OS_SERVICES: readonly OsService[] = ["dialogs", "dragOut"];
-const OS_NAMESPACES: Record<string, OsService> = { dialog: "dialogs", drag: "dragOut", share: "share", mail: "mail", notification: "notifications", file: "openWith", url: "openExternalUrl", services: "systemServices" };
-/** The OS service an os.* action belongs to; undefined for any other action. */
+const OS_NAMESPACES: Record<string, OsService> = { dialog: "dialogs", drag: "dragOut", share: "share", mail: "mail", notification: "notifications", file: "openWith", services: "systemServices" };
+/** Opening links is its own permission, not an OS service. */
+export const opensExternalUrl = (action: string) => action.startsWith("os.url.");
+/** The OS service an os.* action belongs to; undefined for links (openExternalUrl) and any other action. */
 export function osService(action: string): OsService | undefined {
   const [namespace, service] = action.split(".");
-  return namespace === "os" ? OS_NAMESPACES[service] ?? "systemServices" : undefined;
+  return namespace === "os" && !opensExternalUrl(action) ? OS_NAMESPACES[service] ?? "systemServices" : undefined;
 }
 /** `a.b.*` matches names under `a.b.`; anything else matches exactly (as manifests do). */
 export const actionPatternMatches = (pattern: string, name: string) => pattern.endsWith(".*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name;

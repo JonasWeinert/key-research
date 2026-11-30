@@ -7,7 +7,7 @@ import type { ActionCatalogue } from "../../shared/actions";
 import { OS_SERVICES, type ApiClient, type ApiGrant } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
-export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: true, os: [...OS_SERVICES], fileRoots: [], ...patch });
+export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: true, os: [...OS_SERVICES], openExternalUrl: true, fileRoots: [], ...patch });
 export function fixture(patch: Partial<ApiGrant> = {}, extra: Partial<ExternalActionDependencies> = {}) {
   let client: ApiClient | undefined = { id: "client", name: "Agent", createdAt: "2026-11-30T00:00:00Z", grant: grant(patch) };
   let windows: UiWindow[] = [1, 2].map(id => ({ windowId: id, workspaceId: `w${id}`, focused: id === 1, groups: [{ groupId: `g${id}`, tabIds: [`t${id}`], activeTabId: `t${id}` }], tabs: [{ tabId: `t${id}`, groupId: `g${id}`, title: `Tab ${id}`, views: [{ viewId: `v${id}`, kind: "note", title: "Note", workspaceId: `w${id}` }] }], activeTabId: `t${id}`, activeViewId: `v${id}` }));

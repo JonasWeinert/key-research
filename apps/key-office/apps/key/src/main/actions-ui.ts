@@ -2,11 +2,11 @@
 import { ActionRunError } from "../shared/actions";
 import { uiVerbRequest } from "../shared/actions-ui-verbs";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
-import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiPlacement, type UiRevealAnchor, type UiShellContent, type UiWindow } from "../shared/actions-ui";
+import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiShellContent, type UiPlacement, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
 
 export interface UiWindowHost {
   snapshot(): UiWindow;
-  open(groupId: string, workspaceId: string, content: UiOpenContent): Promise<{ tabId: string; viewId: string }>;
+  open(groupId: string, workspaceId: string, content: UiShellContent): Promise<{ tabId: string; viewId: string }>;
   activate(tabId: string): void;
   close(tabId: string): Promise<boolean>;
   move(tabId: string, groupId: string, index?: number): void;
@@ -22,7 +22,7 @@ export interface UiWindowHost {
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
   /** The shell's own content verbs, shared with its legacy tab actions. */
   openContent(workspaceId: string | undefined, content: UiShellContent, placement?: UiPlacement): Promise<void>;
-  openSource(source: Omit<UiActionParams["ui.source.open"], "windowId">): Promise<void>;
+  openSource(source: { workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: UiPlacement }): Promise<void>;
   setTitle(viewId: string, title: string, icon?: string): void;
   sidebarWidth(width: number | null): void;
   inspectorWidth(width: number): void;
@@ -85,10 +85,24 @@ export class UiActions {
         return { windows: this.hosts.windows().map(window => window.snapshot()), renderer };
       }
       case "ui.tab.open": {
-        const input = p as UiActionParams["ui.tab.open"];
-        if (input.workspaceId !== state.workspaceId) return unavailable(name, "workspaceId differs from the specified window");
-        if (!state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
-        return window.open(input.groupId, input.workspaceId, input.content);
+        const { workspaceId, target, groupId, placement } = p as UiActionParams["ui.tab.open"];
+        if (groupId !== undefined && placement) return invalid(name, "groupId and placement exclude each other");
+        if (!workspaceId && target.section !== "sources") return invalid(name, "workspaceId is required except for the window's own sources");
+        // A record named by id opens as the shell's record content.
+        const content = (target.section === "record" && "recordId" in target ? { section: "record", record: { id: target.recordId } } : target) as UiShellContent;
+        if (groupId !== undefined) {
+          if (workspaceId !== state.workspaceId) return unavailable(name, "workspaceId differs from the specified window");
+          if (!state.groups.some(group => group.groupId === groupId)) return unavailable(name, "The specified group does not belong to this window");
+          if (target.section === "source" && (target.read !== undefined || target.pdf !== undefined)) return invalid(name, "A source opened in a named group cannot read");
+          const opened = await window.open(groupId, workspaceId, content);
+          return { ...window.snapshot(), opened };
+        }
+        // A source page that may read its PDF is the source-page verb; plain source content opens as any content does.
+        if (target.section === "source" && (target.read !== undefined || target.pdf !== undefined)) {
+          const { section: _section, ...source } = target;
+          await window.openSource({ workspaceId: workspaceId!, ...source, ...(placement ? { placement } : {}) });
+        } else await window.openContent(workspaceId, content, placement);
+        return window.snapshot();
       }
       case "ui.tab.activate":
       case "ui.tab.close": {
@@ -97,18 +111,27 @@ export class UiActions {
         if (name === "ui.tab.close") return { closed: await window.close(tabId) };
         window.activate(tabId); return window.snapshot();
       }
+      case "ui.tab.split": {
+        const { tabId, groupId, direction } = p as UiActionParams["ui.tab.split"];
+        if (tabId !== undefined && !state.tabs.some(tab => tab.tabId === tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        if (groupId === undefined) {
+          // Split Right without a tab is the palette's: the focused tab, or Home with none.
+          if (direction !== "right") return invalid(name, "Without groupId only the right split exists");
+          window.splitRight(tabId);
+        } else {
+          if (tabId === undefined) return invalid(name, "Splitting into a group needs tabId");
+          if (!state.groups.some(group => group.groupId === groupId)) return unavailable(name, "The specified group does not belong to this window");
+          window.split(tabId, groupId, direction);
+        }
+        return window.snapshot();
+      }
       case "ui.tab.move":
-      case "ui.tab.split":
-      case "ui.tab.splitRight":
       case "ui.tab.reorder":
       case "ui.tab.pin": {
         const input = p as UiActionParams["ui.tab.move"];
-        // Split Right without a tab is the palette's: the focused tab, or Home with none.
-        if (!(name === "ui.tab.splitRight" && input.tabId === undefined) && !state.tabs.some(tab => tab.tabId === input.tabId)) return unavailable(name, "The specified tab does not belong to this window");
-        if ((name === "ui.tab.move" || name === "ui.tab.split") && !state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
+        if (!state.tabs.some(tab => tab.tabId === input.tabId)) return unavailable(name, "The specified tab does not belong to this window");
+        if (name === "ui.tab.move" && !state.groups.some(group => group.groupId === input.groupId)) return unavailable(name, "The specified group does not belong to this window");
         if (name === "ui.tab.move") window.move(input.tabId, input.groupId, input.index);
-        else if (name === "ui.tab.split") window.split(input.tabId, input.groupId, (p as UiActionParams["ui.tab.split"]).side);
-        else if (name === "ui.tab.splitRight") window.splitRight(input.tabId);
         else if (name === "ui.tab.reorder") window.reorder(input.tabId, (p as UiActionParams["ui.tab.reorder"]).index);
         else window.pin(input.tabId, (p as UiActionParams["ui.tab.pin"]).pinned);
         return window.snapshot();
@@ -125,15 +148,6 @@ export class UiActions {
       }
       case "ui.group.equalize":
         window.groupEqualize(); return window.snapshot();
-      case "ui.content.open": {
-        const { workspaceId, content, placement } = p as UiActionParams["ui.content.open"];
-        if (!workspaceId && content.section !== "sources") return invalid(name, "workspaceId is required except for the window's own sources");
-        await window.openContent(workspaceId, content, placement); return window.snapshot();
-      }
-      case "ui.source.open": {
-        const { windowId: _, ...source } = p as UiActionParams["ui.source.open"];
-        await window.openSource(source); return window.snapshot();
-      }
       case "ui.pane.setTitle": {
         const { viewId, title, icon } = p as UiActionParams["ui.pane.setTitle"];
         // Titles follow content even while its tab is hidden or docked as a panel.

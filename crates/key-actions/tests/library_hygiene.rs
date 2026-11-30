@@ -9,7 +9,7 @@ fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
 fn hygiene_actions_preserve_exact_json_and_existing_routes() {
     for (name, command, args) in [
         (
-            "library.source.edit",
+            "library.source.update",
             "store_edit",
             json!({"ids":["b","a","b"],"edit":{"patch":{"title":"é 🦀","volume":null,"starred":false,"properties":{"x":[1,null]}},"tagsAdd":[],"collectionsRemove":["c"],"formulas":{"Age":"2026 - [year]"},"byHand":false},"label":"Explicit batch"}),
         ),
@@ -87,7 +87,7 @@ fn hygiene_actions_preserve_exact_json_and_existing_routes() {
 fn hygiene_optional_inputs_retain_missing_null_false_and_empty_distinctions() {
     for (name, required, field, values) in [
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{}}),
             "label",
             vec![Value::Null, json!("")],
@@ -135,20 +135,20 @@ fn hygiene_optional_inputs_retain_missing_null_false_and_empty_distinctions() {
 fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
     for (name, args) in [
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"byHand":null}}),
         ),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"tagsAdd":[3]}}),
         ),
-        ("library.source.edit", json!({"ids":[],"edit":{"patch":[]}})),
+        ("library.source.update", json!({"ids":[],"edit":{"patch":[]}})),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"formulas":false}}),
         ),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"tagAdd":[]}}),
         ),
         (

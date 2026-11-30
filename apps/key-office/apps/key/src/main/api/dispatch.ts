@@ -1,11 +1,12 @@
 import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/actions";
-import { SEALED_OS_SERVICES, actionPatternMatches, osService, type ApiClient } from "../../shared/local-api";
+import { SEALED_OS_SERVICES, actionPatternMatches, opensExternalUrl, osService, type ApiClient } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
 import type { ActionCatalogueService } from "../actions";
 import type { ApiCredentials } from "./credentials";
 import { externalSpec } from "./approval";
 import { rejectRequest } from "./request";
 import { confinePath } from "./office-scope";
+import { resolveActionCall } from "../actions";
 export interface OfficeAccess {
   authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void>;
   completed?(workspaceId: string, name: string, params: Record<string, unknown>, result: unknown): void;
@@ -27,6 +28,7 @@ export function grantRefusal(client: ApiClient, spec: Pick<ActionSpec, "name" | 
   if (grant.readOnly && spec.mutates) return "This API client is read-only";
   const service = osService(spec.name);
   if (service && !grant.os.includes(service)) return `This action needs the os [${service}] permission`;
+  if (opensExternalUrl(spec.name) && !grant.openExternalUrl) return "This action needs the openExternalUrl permission";
 }
 /** A call Key asks the person about: a destructive write without pre-approval, or any use of a
  *  sealed OS service (file dialogs, drag-out), which no grant pre-approves. */
@@ -35,7 +37,10 @@ export function needsConfirmation(client: ApiClient, spec: Pick<ActionSpec, "nam
   return !!service && SEALED_OS_SERVICES.includes(service) || !!spec.destructive && !client.grant.preapprovedDestructive;
 }
 const record = (params: unknown): params is Record<string, unknown> => !!params && typeof params === "object" && !Array.isArray(params);
-/** Authorization and window plumbing around B1; action schemas and execution stay in B1. */
+/** Authorization and window plumbing around B1; action schemas and execution stay in B1.
+ *  TODO(plugins.md M2, M11): once main stamps every call with its caller and the kernel
+ *  authority checks grants before routing, these checks move there and this class only maps
+ *  a token to its `client:<id>` caller. */
 export class ExternalActions {
   constructor(private readonly deps: ExternalActionDependencies) {}
   private async client(id: string, workspaceId: string): Promise<ApiClient> {
@@ -91,6 +96,8 @@ export class ExternalActions {
   async run(clientId: string, workspaceId: string, name: string, input: unknown, signal?: AbortSignal): Promise<ActionReply> {
     const checkCancellation = () => { if (signal?.aborted) return rejectRequest(409, "request_cancelled", "The client disconnected before action dispatch"); };
     checkCancellation();
+    // A deprecated alias runs (and is authorized) as its current action, with mapped parameters.
+    if (record(input)) ({ name, params: input } = resolveActionCall(name, input));
     const params = record(input) ? structuredClone(input) : input;
     await this.client(clientId, workspaceId);
     const described = this.deps.catalogue.describe

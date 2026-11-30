@@ -16,6 +16,7 @@ Add a client in that same section (**Add Client…**). The local API is the app 
 | Actions | the `actions {patterns}` permission: exact names or `namespace.*`; empty allows all |
 | Destructive actions without asking | `destructive` actions (key-actions `register::DESTRUCTIVE`) otherwise ask in Key every time |
 | System access | the `os {services}` permission; an `os.*` action needs its service |
+| Open web links | the separate `openExternalUrl` permission, for `os.url.*` |
 | File folders | folders that Office and `os.file.*` actions may use; empty allows no files |
 
 Discovery and the MCP tool list show only the actions a client's grants allow. Open and save
@@ -38,6 +39,14 @@ name is accepted on `POST /v1/actions/<old>` and MCP `tools/call` and runs the c
 action; it is never listed by `GET /v1/actions` or `tools/list`. The table is
 `crates/key-actions/src/register.rs` (generated to `crates/key-actions/fixtures/register.json`);
 [reference.md](reference.md) lists every old name. Use current names in new clients.
+
+Three merges change parameters as well as names, and their old names map the old
+parameters for the same window: `ui.content.open {content}` and `ui.source.open {sourceId,
+title, read, pdf}` become `ui.tab.open {target}` (a source with `read` or `pdf` opens as its
+page and reader), and `ui.tab.splitRight` becomes `ui.tab.split {direction: "right"}`.
+`library.source.edit` is now `library.source.update {ids, edit, label}` with unchanged
+parameters; `library.source.update`'s earlier single-source shape `{id, patch, byHand}` was
+never published and is gone (use `{ids: [id], edit: {patch, byHand}}`).
 
 ## B3 and other HTTP clients
 

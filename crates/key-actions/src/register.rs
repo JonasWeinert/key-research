@@ -16,8 +16,14 @@ use serde::Serialize;
 /// than six months later and after two minor releases).
 pub const DEPRECATED_SINCE: &str = "2026-11-30";
 
-/// `(old, new)`, one row per renamed action.
+/// `(old, new)`, one row per renamed action. Most keep their parameters; the merged ones map
+/// them (`PARAMETER_MAPPED`), and those mappings live with the owner of the new action.
 pub const ALIASES: &[(&str, &str)] = &[
+    // Schema merges (plugins.md §7 rule 6): one action with a target or direction.
+    ("library.source.edit", "library.source.update"),
+    ("ui.source.open", "ui.tab.open"),
+    ("ui.content.open", "ui.tab.open"),
+    ("ui.tab.splitRight", "ui.tab.split"),
     ("library.note.list", "note.list"),
     ("library.note.get", "note.get"),
     ("library.note.save", "note.save"),
@@ -235,6 +241,12 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("citations.cite", "office.citation.cite"),
 ];
 
+/// Aliases whose old parameters are rewritten for the new action: `ui.source.open` and
+/// `ui.content.open` become `ui.tab.open {target}`, `ui.tab.splitRight` becomes
+/// `ui.tab.split {direction: "right"}` (the TypeScript UI owner maps them, in
+/// `main/actions.ts`). `library.source.edit` keeps its parameters unchanged.
+pub const PARAMETER_MAPPED: &[&str] = &["ui.source.open", "ui.content.open", "ui.tab.splitRight"];
+
 /// The current name for `name`: itself unless it is a deprecated alias.
 pub fn resolve_alias(name: &str) -> &str {
     ALIASES
@@ -289,6 +301,7 @@ pub struct RegisterTable {
     pub version: u32,
     pub deprecated_since: &'static str,
     pub aliases: std::collections::BTreeMap<&'static str, &'static str>,
+    pub parameter_mapped: Vec<&'static str>,
     pub destructive: Vec<&'static str>,
 }
 
@@ -300,6 +313,7 @@ pub fn register_table() -> RegisterTable {
         version: 1,
         deprecated_since: DEPRECATED_SINCE,
         aliases: ALIASES.iter().copied().collect(),
+        parameter_mapped: PARAMETER_MAPPED.to_vec(),
         destructive,
     }
 }

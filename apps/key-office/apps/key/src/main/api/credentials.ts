@@ -8,8 +8,8 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 const plain = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 128 && value.every(s => typeof s === "string" && !!s.trim() && s.length <= 1024) && new Set(value).size === value.length;
 export function validateGrant(value: unknown): ApiGrant {
-  if (!plain(value) || Object.keys(value).sort().join() !== "actionNames,fileRoots,os,preapprovedDestructive,readOnly,workspaceIds" ||
-    typeof value.readOnly !== "boolean" || typeof value.preapprovedDestructive !== "boolean" ||
+  if (!plain(value) || Object.keys(value).sort().join() !== "actionNames,fileRoots,openExternalUrl,os,preapprovedDestructive,readOnly,workspaceIds" ||
+    typeof value.readOnly !== "boolean" || typeof value.preapprovedDestructive !== "boolean" || typeof value.openExternalUrl !== "boolean" ||
     !strings(value.os) || !value.os.every(service => (OS_SERVICES as readonly string[]).includes(service)) ||
     !(value.workspaceIds === null || strings(value.workspaceIds) && !value.workspaceIds.includes("all")) ||
     !(value.actionNames === null || strings(value.actionNames) && value.actionNames.every(pattern => /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)*(\.\*)?$/.test(pattern))) ||

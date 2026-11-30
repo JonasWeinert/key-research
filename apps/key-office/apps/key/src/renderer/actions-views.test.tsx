@@ -162,11 +162,12 @@ describe("migrated catalogue controls on real views", () => {
     expect(fixture.actionCalls.find(call => call.name === "library.source.facets")?.options?.supersede).toMatch(/^list:.*:facets$/);
     const original = fixture.invoke;
     fixture.key.invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
-      if (command === "store_update") return { ...specimenSources[0], ...(args?.patch as object) } as T;
+      if (command === "store_edit") return { affected: 1, entry: null } as T;
+      if (command === "store_source") return { ...specimenSources[0], starred: false } as T;
       return original<T>(command, args, workspaceId);
     };
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Unstar"]')!.click());
-    expect(fixture.actionCalls.filter(call => call.name === "library.source.update")).toMatchObject([{ name: "library.source.update", params: { workspaceId: specimenWorkspace, id: specimenSources[0].id, patch: { starred: false }, byHand: true } }]);
+    expect(fixture.actionCalls.filter(call => call.name === "library.source.update")).toMatchObject([{ name: "library.source.update", params: { workspaceId: specimenWorkspace, ids: [specimenSources[0].id], edit: { patch: { starred: false }, byHand: true } } }]);
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Star"]')).not.toBeNull();
     expect(fixture.unexpected).toEqual([]);
   });

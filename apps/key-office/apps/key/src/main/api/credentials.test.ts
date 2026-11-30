@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ApiCredentials, validateGrant } from "./credentials";
 import { OS_SERVICES, type ApiGrant } from "../../shared/local-api";
-export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: [], fileRoots: [], ...patch });
+export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: [], openExternalUrl: false, fileRoots: [], ...patch });
 const dirs: string[] = [];
 afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 async function fixture() { const dir = await mkdtemp(join(tmpdir(), "key-api-auth-")); dirs.push(dir); const file = join(dir, "clients.json"); return { dir, file, credentials: new ApiCredentials(file) }; }

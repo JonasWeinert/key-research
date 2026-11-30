@@ -1,5 +1,5 @@
 import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
+import { libraryAction, patchSource } from "./actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
@@ -241,7 +241,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const save = async (patch: Record<string, unknown>) => {
     setError("");
     try {
-      const next = await libraryAction("library.source.update", { id: sourceId, patch, byHand: true, workspaceId });
+      const next = await patchSource(workspaceId, sourceId, patch);
       setSource(next);
       side?.onChanged(next);
       libraryChanged();

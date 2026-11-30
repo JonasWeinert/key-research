@@ -19,20 +19,20 @@ function placementOf(mode: unknown, fromViewId: unknown): { placement?: UiPlacem
   return (mode === "split" || mode === "here") && typeof fromViewId === "string" && fromViewId ? { placement: { mode, fromViewId } } : {};
 }
 /** Legacy payload shape (section fields plus workspaceId, placement, fromViewId) to explicit params. */
-export function contentParams(payload: Record<string, unknown>): Omit<UiActionParams["ui.content.open"], "windowId"> {
+export function contentParams(payload: Record<string, unknown>): Omit<UiActionParams["ui.tab.open"], "windowId"> {
   const { workspaceId, placement, fromViewId, ...given } = payload;
   // Omitted fields stay omitted; an empty project is no project (main's content keys treat both alike).
   const content = Object.fromEntries(Object.entries(given).filter(([key, value]) => value !== undefined && !(key === "projectId" && value === "")));
   return {
     ...(typeof workspaceId === "string" && workspaceId ? { workspaceId } : {}),
-    content: content as unknown as UiShellContent,
+    target: content as unknown as UiShellContent,
     ...placementOf(placement, fromViewId),
   };
 }
 export const shellUi = {
-  openContent: (payload: Record<string, unknown>) => run("ui.content.open", contentParams(payload)),
-  openSource: ({ placement, fromViewId, ...source }: Omit<UiActionParams["ui.source.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
-    run("ui.source.open", { ...(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined)) as typeof source), ...placementOf(placement, fromViewId) }),
+  openContent: (payload: Record<string, unknown>) => run("ui.tab.open", contentParams(payload)),
+  openSource: ({ placement, fromViewId, workspaceId, ...source }: { workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: string; fromViewId?: string }) =>
+    run("ui.tab.open", { workspaceId, target: { section: "source", ...(Object.fromEntries(Object.entries(source).filter(([, value]) => value !== undefined)) as typeof source) }, ...placementOf(placement, fromViewId) }),
   title: (viewId: string, title: string, icon?: string) => run("ui.pane.setTitle", { viewId, title, ...(icon ? { icon } : {}) }),
   sidebarWidth: (width: number | null) => run("ui.sidebar.setWidth", { width }),
   inspectorWidth: (width: number) => run("ui.inspector.setWidth", { width }),
@@ -122,5 +122,5 @@ export const shellUi = {
   sharePrint: <T,>(path: string, title?: string) => run<"ui.share.print", T>("ui.share.print", defined({ path, title })),
   shareOfficeExport: <T,>(request: Omit<UiActionParams["ui.share.officeExport"], "windowId">) => run<"ui.share.officeExport", T>("ui.share.officeExport", defined(request)),
   fullScreen: async () => (await run<"ui.window.fullScreen", { fullScreen: boolean }>("ui.window.fullScreen", {})).fullScreen,
-  splitRight: (tabId?: string) => run("ui.tab.splitRight", tabId ? { tabId } : {}),
+  splitRight: (tabId?: string) => run("ui.tab.split", { direction: "right", ...(tabId ? { tabId } : {}) }),
 };

@@ -142,6 +142,7 @@
     "library.settings.get": "workspace.settings.get",
     "library.settings.update": "workspace.settings.update",
     "library.source.analysis": "search.analysis.get",
+    "library.source.edit": "library.source.update",
     "library.source.enrich": "metadata.enrich",
     "library.source.markdown": "search.analysis.markdown",
     "library.source.purge": "library.document.delete",
@@ -174,10 +175,13 @@
     "text.insert": "office.text.insert",
     "text.replaceAll": "office.text.replaceAll",
     "text.set": "office.text.set",
+    "ui.content.open": "ui.tab.open",
     "ui.inspector.width": "ui.inspector.setWidth",
     "ui.pane.history": "ui.pane.navigate",
     "ui.pane.title": "ui.pane.setTitle",
     "ui.sidebar.width": "ui.sidebar.setWidth",
+    "ui.source.open": "ui.tab.open",
+    "ui.tab.splitRight": "ui.tab.split",
     "workspace.fill.active": "fill.driver.active",
     "workspace.fill.cancel": "fill.driver.cancel",
     "workspace.fill.pause": "fill.driver.pause",
@@ -185,6 +189,11 @@
     "workspace.fill.start": "fill.driver.start",
     "workspace.info": "workspace.get"
   },
+  "parameterMapped": [
+    "ui.source.open",
+    "ui.content.open",
+    "ui.tab.splitRight"
+  ],
   "destructive": [
     "database.delete",
     "fill.recipe.delete",

@@ -21,10 +21,11 @@ export interface RendererUiContext {
   views: { viewId: string; workspaceId: string; visible: boolean; selection: UiSelection | null; capabilities: ("selection" | "reveal")[] }[];
 }
 export interface UiContext { windows: UiWindow[]; renderer?: RendererUiContext }
-export type UiOpenContent =
-  | { section: "sources" | "records" | "highlights" | "search" | "inbox" | "databases"; projectId?: string }
-  | { section: "note"; noteId: string; title?: string }
-  | { section: "canvas"; canvasId: string; title?: string }
+/** What ui.tab.open opens: any shell content, a source page (read: its PDF reader), or a
+ *  workspace record by id. */
+export type UiTabTarget =
+  | Exclude<UiShellContent, { section: "source" }>
+  | { section: "source"; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown> }
   | { section: "record"; recordId: string };
 export type UiRevealAnchor =
   | { kind: "pdf"; page: number; top?: number; annotationId?: string; text?: string }
@@ -32,12 +33,11 @@ export type UiRevealAnchor =
   | { kind: "heading"; anchor: string };
 export interface UiActionParams {
   "ui.context": { windowId?: number };
-  "ui.tab.open": { windowId: number; workspaceId: string; groupId: string; content: UiOpenContent };
+  "ui.tab.open": { windowId: number; workspaceId?: string; target: UiTabTarget; groupId?: string; placement?: UiPlacement };
   "ui.tab.activate": { windowId: number; tabId: string };
   "ui.tab.close": { windowId: number; tabId: string };
   "ui.tab.move": { windowId: number; tabId: string; groupId: string; index?: number };
-  "ui.tab.split": { windowId: number; tabId: string; groupId: string; side: "left" | "right" };
-  "ui.tab.splitRight": { windowId: number; tabId?: string };
+  "ui.tab.split": { windowId: number; tabId?: string; groupId?: string; direction: "left" | "right" };
   "ui.tab.reorder": { windowId: number; tabId: string; index: number };
   "ui.tab.pin": { windowId: number; tabId: string; pinned: boolean };
   "ui.group.focus": { windowId: number; groupId: string; keyboard?: boolean };
@@ -47,8 +47,6 @@ export interface UiActionParams {
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
-  "ui.content.open": { windowId: number; workspaceId?: string; content: UiShellContent; placement?: UiPlacement };
-  "ui.source.open": { windowId: number; workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: UiPlacement };
   "ui.pane.setTitle": { windowId: number; viewId: string; title: string; icon?: string };
   "ui.sidebar.setWidth": { windowId: number; width: number | null };
   "ui.inspector.setWidth": { windowId: number; width: number };
@@ -157,23 +155,30 @@ const any: Schema = {};
 const kind = object({ name: text, extensions: array(id) }, ["extensions"]);
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
+const tabOpened: Schema = { ...windowState, properties: { ...windowState.properties, opened: object({ tabId: id, viewId: id }) } };
 export const rendererUiContextSchema = object({
   focus: object({ viewId: nullableId, role: { anyOf: [text, { type: "null" }] }, label: { anyOf: [text, { type: "null" }] } }),
   views: array(object({ viewId: id, workspaceId: id, visible: { enum: [true, false] }, selection: { anyOf: [object({ kind: id, ids, range: object({ from: { type: "integer", minimum: 0 }, to: { type: "integer", minimum: 0 }, text }) }, ["kind", "ids"]), { type: "null" }] }, capabilities: array(literal("selection", "reveal")) })),
 });
 const specs: { [K in UiActionName]: { title: string; description: string; params: Schema; result: Schema; target: "main" | "renderer" } } = {
   "ui.context": { title: "Inspect UI context", description: "Lists all live workspace windows, groups, tabs and panes. With windowId, also reads that shell's real DOM focus and registered view selections. Omitting windowId never infers the focused window.", params: object({ windowId }, []), result: object({ windows: array(windowState), renderer: rendererUiContextSchema }, ["windows"]), target: "main" },
-  "ui.tab.open": { title: "Open a tab", description: "Opens library, note, canvas or workspace-record content in the named window and group. Existing content in another window is refused. Returns the owning tab and view ids.", params: object({ windowId, workspaceId: id, groupId: id, content: { oneOf: [
-    object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: id }, ["section"]),
-    object({ section: literal("note"), noteId: id, title: text }, ["section", "noteId"]),
+  "ui.tab.open": { title: "Open a tab", description: "Opens a target in the named window, as the shell's own links do: library sections, a note (at a passage), canvas, record (by id or as a row, at a passage), file, terminal, web page, source page (read: its PDF reader with the page as its panel), entity or review. Content already open is focused where it is; otherwise it opens as a tab in groupId, in the focused group, or beside (split) or in place of (here) placement.fromViewId. groupId and placement exclude each other; a target in a named group cannot read. workspaceId may be omitted only for sources, meaning the window's own workspace. Returns the window, and with groupId the opened tab and view.", params: object({ windowId, workspaceId: id, target: { oneOf: [
+    object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: nullableId }, ["section"]),
+    object({ section: literal("note"), noteId: id, title: text, reveal: text }, ["section", "noteId"]),
     object({ section: literal("canvas"), canvasId: id, title: text }, ["section", "canvasId"]),
+    object({ section: literal("record"), record: {}, projectId: nullableId, reveal: text }, ["section", "record"]),
+    object({ section: literal("file"), fileId: id, title: text }, ["section", "fileId"]),
+    object({ section: literal("terminal"), folderId: id, dir: text, title: text }, ["section", "folderId"]),
+    object({ section: literal("webpage"), sourceId: id, title: text }, ["section", "sourceId"]),
+    object({ section: literal("source"), sourceId: id, title: text, read: bool, pdf: {} }, ["section", "sourceId"]),
+    object({ section: literal("person", "venue", "topic", "tag"), entityId: id, title: text }, ["section", "entityId"]),
+    object({ section: literal("review"), entityId: id, title: text, recordId: id, stage: text, page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, quote: text, markId: id }, ["section", "entityId"]),
     object({ section: literal("record"), recordId: id }),
-  ] } }), result: object({ tabId: id, viewId: id }), target: "main" },
+  ] }, groupId: id, placement }, ["windowId", "target"]), result: tabOpened, target: "main" },
   "ui.tab.activate": { title: "Activate a tab", description: "Activates a tab belonging to the named window. Never falls back to the focused tab.", params: object({ windowId, tabId: id }), result: windowState, target: "main" },
   "ui.tab.close": { title: "Close a tab", description: "Closes the named window's tab through its existing save/unsaved-change checks. Returns whether the user allowed it to close.", params: object({ windowId, tabId: id }), result: object({ closed: { enum: [true, false] } }), target: "main" },
   "ui.tab.move": { title: "Move a tab", description: "Moves the named tab to an explicit group in the same window, activating it there. An optional index reorders it among pinned or unpinned peers through the existing tab model.", params: object({ windowId, tabId: id, groupId: id, index: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } }, ["windowId", "tabId", "groupId"]), result: windowState, target: "main" },
-  "ui.tab.split": { title: "Split a tab into a group", description: "Uses the existing drag split on the left or right of the named group. A lone tab cannot split its own group; the six-group limit is retained. Does not create a launcher.", params: object({ windowId, tabId: id, groupId: id, side: literal("left", "right") }), result: windowState, target: "main" },
-  "ui.tab.splitRight": { title: "Split right", description: "Uses the existing Split Right control for the named tab (omitted: the focused one, and with no tab at all a Home launcher opens to the right). A group's only tab stays and a Home launcher opens to its right; with multiple tabs the named tab moves. The six-group limit is retained.", params: object({ windowId, tabId: id }, ["windowId"]), result: windowState, target: "main" },
+  "ui.tab.split": { title: "Split a tab", description: "With groupId: the drag split, moving tabId to a new group on the direction side of that group (a lone tab cannot split its own group). Without groupId: the Split Right control (direction right) for tabId, or the focused tab, or with no tab at all a Home launcher to the right; a group's only tab stays and a Home launcher opens beside it. The six-group limit is retained.", params: object({ windowId, tabId: id, groupId: id, direction: literal("left", "right") }, ["windowId", "direction"]), result: windowState, target: "main" },
   "ui.tab.reorder": { title: "Reorder a tab", description: "Reorders the named tab within its own group, retaining pinned boundaries and the existing active tab. Signed indices are clamped by the existing tab model.", params: object({ windowId, tabId: id, index: { type: "integer", minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER } }), result: windowState, target: "main" },
   "ui.tab.pin": { title: "Set tab pin", description: "Pins or unpins the named tab through the existing shell persistence path. Pin state is explicit; no toggle or focus fallback.", params: object({ windowId, tabId: id, pinned: { enum: [true, false] } }), result: windowState, target: "main" },
   "ui.group.focus": { title: "Focus an editor group", description: "Focuses an explicitly named group through the existing shell layout. keyboard true also transfers native content focus; false or omitted retains the mouse path.", params: object({ windowId, groupId: id, keyboard: { enum: [true, false] } }, ["windowId", "groupId"]), result: windowState, target: "main" },
@@ -187,19 +192,6 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ kind: literal("text"), text: { ...id, maxLength: 4000 } }),
     object({ kind: literal("heading"), anchor: { ...id, pattern: "^heading:.+" } }),
   ] } }), result: { oneOf: [object({ queued: { enum: [true] } }), object({ found: { enum: [true, false] } })] }, target: "renderer" },
-  "ui.content.open": { title: "Open content", description: "Opens library, note, canvas, record, file, terminal, web page, source page, entity or review content in the named window, as the shell's own links do: content already open is focused where it is, otherwise it opens as a tab in the window's focused group, or beside (split) or in place of (here) placement.fromViewId. A note may reveal a passage or heading, a record a row, a review a record. workspaceId may be omitted only for sources, meaning the window's own workspace.", params: object({ windowId, workspaceId: id, content: { oneOf: [
-    object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: nullableId }, ["section"]),
-    object({ section: literal("note"), noteId: id, title: text, reveal: text }, ["section", "noteId"]),
-    object({ section: literal("canvas"), canvasId: id, title: text }, ["section", "canvasId"]),
-    object({ section: literal("record"), record: {}, projectId: nullableId, reveal: text }, ["section", "record"]),
-    object({ section: literal("file"), fileId: id, title: text }, ["section", "fileId"]),
-    object({ section: literal("terminal"), folderId: id, dir: text, title: text }, ["section", "folderId"]),
-    object({ section: literal("webpage"), sourceId: id, title: text }, ["section", "sourceId"]),
-    object({ section: literal("source"), sourceId: id, title: text }, ["section", "sourceId"]),
-    object({ section: literal("person", "venue", "topic", "tag"), entityId: id, title: text }, ["section", "entityId"]),
-    object({ section: literal("review"), entityId: id, title: text, recordId: id, stage: text, page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, quote: text, markId: id }, ["section", "entityId"]),
-  ] }, placement }, ["windowId", "content"]), result: windowState, target: "main" },
-  "ui.source.open": { title: "Open a source page", description: "Opens an explicit source's page in the named window (focused where already open). With read and the source's PDF, opens its reader with the page as the reader's panel instead; placement applies only without read.", params: object({ windowId, workspaceId: id, sourceId: id, title: text, read: { enum: [true, false] }, pdf: {}, placement }, ["windowId", "workspaceId", "sourceId"]), result: windowState, target: "main" },
   "ui.pane.setTitle": { title: "Set a pane title", description: "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. An optional icon is a site icon from the shared icon store (key-media://icons/<sha256>[-64].png, with an optional #dark or #light); omitting it clears the icon. Hidden and docked panes may be titled.", params: object({ windowId, viewId: id, title: text, icon: { type: "string", pattern: "^key-media://icons/[0-9a-f]{64}(-64)?\\.png(#(dark|light))?$" } }, ["windowId", "viewId", "title"]), result: windowState, target: "main" },
   "ui.sidebar.setWidth": { title: "Set the sidebar width", description: "Lays the named window's native views out beside a sidebar of this width, clamped to 0–360; null uses the default 240.", params: object({ windowId, width: { anyOf: [{ type: "number" }, { type: "null" }] } }), result: windowState, target: "main" },
   "ui.inspector.setWidth": { title: "Set the inspector width", description: "Lays the named window's native views out beside an inspector of this width, clamped to 0–480 (0: closed).", params: object({ windowId, width: { type: "number" } }), result: windowState, target: "main" },

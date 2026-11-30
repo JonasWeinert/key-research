@@ -2,19 +2,11 @@
 use crate::{
     PreparedCall, WorkspaceId,
     desktop::{Definition, spec, typed},
-    library::{SourceGet, SourceSelection, WorkspaceParams, source_result},
+    library::{SourceGet, SourceSelection, WorkspaceParams},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SourceUpdate {
-    pub workspace_id: WorkspaceId,
-    pub id: String,
-    pub patch: Map<String, Value>,
-    pub by_hand: Option<bool>,
-}
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SourceTrash {
@@ -89,13 +81,6 @@ pub struct Membership {
     pub present: Option<bool>,
 }
 
-pub fn source_update(p: SourceUpdate) -> PreparedCall {
-    let mut args = json!({"id":p.id,"patch":p.patch});
-    if let Some(value) = p.by_hand {
-        args["byHand"] = json!(value);
-    }
-    PreparedCall::new(p.workspace_id, "store_update", args)
-}
 pub fn source_trash(p: SourceTrash) -> PreparedCall {
     let mut args = json!({"ids":p.ids});
     if let Some(value) = p.trashed {
@@ -166,19 +151,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let count = json!({"type":"integer","minimum":0});
     let collection = json!({"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"parentId":nullable_string},"required":["id","name","parentId"]});
     vec![
-        Definition {
-            spec: spec(
-                "library.source.update",
-                "Update source",
-                "Apply the existing source patch; byHand journals manual edits and marks field origins.",
-                true,
-                json!({"id":{"type":"string"},"patch":{"type":"object"},"byHand":optional_bool}),
-                &["id", "patch"],
-                source_result(),
-            ),
-            command: "store_update",
-            prepare: |p| typed(p, source_update),
-        },
         Definition {
             spec: spec(
                 "library.source.trash",

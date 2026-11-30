@@ -13,7 +13,6 @@ const SERVICE_LABELS: Record<OsService, string> = {
   mail: "Compose mail",
   notifications: "Notifications",
   openWith: "Open files in other apps",
-  openExternalUrl: "Open web links",
   systemServices: "macOS Services",
 };
 
@@ -45,7 +44,7 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
   const [enabled, setEnabled] = useState(false), [port, setPort] = useState("47616");
   const [name, setName] = useState(""), [readOnly, setReadOnly] = useState(true), [preapproved, setPreapproved] = useState(false);
   const [allWorkspaces, setAllWorkspaces] = useState(false), [selected, setSelected] = useState<string[]>(workspaces[0] ? [workspaces[0].id] : []);
-  const [actions, setActions] = useState(""), [roots, setRoots] = useState(""), [services, setServices] = useState<OsService[]>([]);
+  const [actions, setActions] = useState(""), [roots, setRoots] = useState(""), [services, setServices] = useState<OsService[]>([]), [links, setLinks] = useState(false);
   const [adding, setAdding] = useState(false), [token, setToken] = useState<string>(), [copied, setCopied] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string>();
   const applyStatus = (next: LocalApiStatus) => { setStatus(next); setEnabled(next.configuration.enabled); setPort(String(next.configuration.port)); };
   useEffect(() => {
@@ -105,7 +104,7 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
       )}
 
       {adding && <form onSubmit={(event) => { event.preventDefault(); void run(async () => {
-        const issued = await api.issue(name, { readOnly, workspaceIds: allWorkspaces ? null : selected, actionNames: actions.trim() ? lines(actions) : null, preapprovedDestructive: !readOnly && preapproved, os: services, fileRoots: lines(roots) });
+        const issued = await api.issue(name, { readOnly, workspaceIds: allWorkspaces ? null : selected, actionNames: actions.trim() ? lines(actions) : null, preapprovedDestructive: !readOnly && preapproved, os: services, openExternalUrl: links, fileRoots: lines(roots) });
         setToken(issued.token); setCopied(false); setName(""); setAdding(false); applyStatus(await api.status());
       }); }}>
         <fieldset disabled={busy}>
@@ -139,6 +138,9 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
             </Row>
           </Group>
           <Group title="System access" footer="Open and save dialogs and dragging files out ask you every time, whatever the client is allowed.">
+            <Row label="Open web links" detail="In a browser tab of Key or the system browser.">
+              <input aria-label="Allow Open web links" type="checkbox" checked={links} onChange={(event) => setLinks(event.target.checked)} />
+            </Row>
             {OS_SERVICES.map((service) => (
               <Row key={service} label={<>{SERVICE_LABELS[service]}{SEALED_OS_SERVICES.includes(service) && <em className="kx-settings-badge">Asks every time</em>}</>}>
                 <input aria-label={`Allow ${SERVICE_LABELS[service]}`} type="checkbox" checked={services.includes(service)} onChange={(event) => setServices((old) => event.target.checked ? [...old, service] : old.filter((s) => s !== service))} />

@@ -18,9 +18,9 @@ const state: LocalApiStatus = view === "off"
   : {
     configuration: { enabled: true, port: 47616 }, listening: true,
     clients: [
-      { id: "assistant", name: "Research assistant", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: true, workspaceIds: ["research"], actionNames: null, preapprovedDestructive: false, os: [], fileRoots: [] } },
-      { id: "cli", name: "Key CLI", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: ["openWith"], fileRoots: ["/sample/documents"] } },
-      { id: "writer", name: "Writing agent", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: ["writing"], actionNames: ["note.*", "library.source.get", "office.*"], preapprovedDestructive: false, os: [], fileRoots: [] } },
+      { id: "assistant", name: "Research assistant", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: true, workspaceIds: ["research"], actionNames: null, preapprovedDestructive: false, os: [], openExternalUrl: false, fileRoots: [] } },
+      { id: "cli", name: "Key CLI", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: false, os: ["openWith"], openExternalUrl: true, fileRoots: ["/sample/documents"] } },
+      { id: "writer", name: "Writing agent", createdAt: "2026-11-30T00:00:00Z", grant: { readOnly: false, workspaceIds: ["writing"], actionNames: ["note.*", "library.source.get", "office.*"], preapprovedDestructive: false, os: [], openExternalUrl: false, fileRoots: [] } },
     ],
     activity: { assistant: { streams: 1, lastSeenAt: minutesAgo(0) }, cli: { streams: 0, lastSeenAt: minutesAgo(12) } },
   };

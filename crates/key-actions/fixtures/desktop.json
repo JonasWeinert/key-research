@@ -141,66 +141,6 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.update",
-      "title": "Update source",
-      "description": "Apply the existing source patch; byHand journals manual edits and marks field origins.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "byHand": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "patch": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "patch"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "description": "The existing key-store Source, including metadata and user properties",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind"
-        ],
-        "type": "object"
-      },
-      "contexts": [
-        "workspace"
-      ],
-      "target": "desktop"
-    },
-    {
       "name": "library.source.trash",
       "title": "Trash or restore sources",
       "description": "Trash explicit sources; trashed defaults to true, false restores them.",
@@ -2010,9 +1950,9 @@
       "target": "desktop"
     },
     {
-      "name": "library.source.edit",
-      "title": "Edit selected sources",
-      "description": "Apply one journaled batch edit to explicit sources; omitted byHand retains manual field-origin tracking.",
+      "name": "library.source.update",
+      "title": "Update sources",
+      "description": "Apply one journaled edit to explicit sources (one or many): a field patch, tags and collections added or removed, formulas; byHand journals manual edits and marks field origins (omitted: manual field-origin tracking is retained). label names the undo step.",
       "kinds": [
         "library"
       ],

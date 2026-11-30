@@ -23,8 +23,11 @@ function legacyOf(name: string, params: Record<string, unknown>): [string, Recor
   const { windowId, ...p } = params;
   expect(windowId).toBe(7);
   switch (name) {
-    case "ui.content.open": { const { content, placement, workspaceId } = p as { content: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string }; return ["open-content", { ...content, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }]; }
-    case "ui.source.open": { const { placement, ...source } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-source-page", { ...source, ...placementOf(placement) }]; }
+    case "ui.tab.open": {
+      const { target, placement, workspaceId } = p as { target: Record<string, unknown>; placement?: { mode: string; fromViewId: string }; workspaceId?: string };
+      if (target.section === "source" && (target.read !== undefined || target.pdf !== undefined)) { const { section: _section, ...source } = target; return ["open-source-page", { ...(workspaceId ? { workspaceId } : {}), ...source, ...placementOf(placement) }]; }
+      return ["open-content", { ...target, ...(workspaceId ? { workspaceId } : {}), ...placementOf(placement) }];
+    }
     case "ui.pane.setTitle": return ["content-title", p];
     case "ui.overlay.open": return ["global-overlay-open", { id: p.overlayId }];
     case "ui.overlay.close": return ["global-overlay-close", { id: p.overlayId }];
@@ -111,7 +114,7 @@ it("a sheet holds one overlay lease while open and releases it when closed", asy
 });
 
 it("translates omitted fields and empty projects without inventing values", () => {
-  expect(contentParams({ section: "sources", workspaceId: "", projectId: "", title: undefined })).toEqual({ content: { section: "sources" } });
-  expect(contentParams({ section: "sources", workspaceId: ws, projectId: null })).toEqual({ workspaceId: ws, content: { section: "sources", projectId: null } });
-  expect(contentParams({ section: "note", workspaceId: ws, noteId: "n", placement: "here", fromViewId: "v" })).toEqual({ workspaceId: ws, content: { section: "note", noteId: "n" }, placement: { mode: "here", fromViewId: "v" } });
+  expect(contentParams({ section: "sources", workspaceId: "", projectId: "", title: undefined })).toEqual({ target: { section: "sources" } });
+  expect(contentParams({ section: "sources", workspaceId: ws, projectId: null })).toEqual({ workspaceId: ws, target: { section: "sources", projectId: null } });
+  expect(contentParams({ section: "note", workspaceId: ws, noteId: "n", placement: "here", fromViewId: "v" })).toEqual({ workspaceId: ws, target: { section: "note", noteId: "n" }, placement: { mode: "here", fromViewId: "v" } });
 });

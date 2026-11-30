@@ -43,9 +43,9 @@ describe("main UI actions", () => {
   });
   it("opens only in an explicit owning workspace and group, preserving the content", async () => {
     const { actions, first, second } = fixture(), groupId = first.snapshot().groups[0].groupId;
-    const input = { windowId: 1, workspaceId: "workspace-1", groupId, content: { section: "note", noteId: "n", title: "" } };
-    expect(await actions.run("ui.tab.open", input)).toEqual({ tabId: "new-tab", viewId: "new-view" });
-    expect(first.open).toHaveBeenCalledWith(groupId, "workspace-1", input.content); expect(second.open).not.toHaveBeenCalled();
+    const input = { windowId: 1, workspaceId: "workspace-1", groupId, target: { section: "note", noteId: "n", title: "" } };
+    expect(await actions.run("ui.tab.open", input)).toMatchObject({ windowId: 1, opened: { tabId: "new-tab", viewId: "new-view" } });
+    expect(first.open).toHaveBeenCalledWith(groupId, "workspace-1", input.target); expect(second.open).not.toHaveBeenCalled();
     for (const wrong of [{ ...input, groupId: second.snapshot().groups[0].groupId }, { ...input, workspaceId: "workspace-2" }, { ...input, workspaceId: "all" }]) await expect(actions.run("ui.tab.open", wrong)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
     expect(first.open).toHaveBeenCalledTimes(1);
   });

@@ -144,66 +144,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Apply the existing source patch; byHand journals manual edits and marks field origins.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.source.update",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "byHand": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "patch": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "patch"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "description": "The existing key-store Source, including metadata and user properties",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "kind"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Update source"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Trash explicit sources; trashed defaults to true, false restores them.",
       "kinds": [
         "library"
@@ -2013,12 +1953,12 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Apply one journaled batch edit to explicit sources; omitted byHand retains manual field-origin tracking.",
+      "description": "Apply one journaled edit to explicit sources (one or many): a field patch, tags and collections added or removed, formulas; byHand journals manual edits and marks field origins (omitted: manual field-origin tracking is retained). label names the undo step.",
       "kinds": [
         "library"
       ],
       "mutates": true,
-      "name": "library.source.edit",
+      "name": "library.source.update",
       "params": {
         "additionalProperties": false,
         "properties": {
@@ -2110,7 +2050,7 @@
         "type": "object"
       },
       "target": "desktop",
-      "title": "Edit selected sources"
+      "title": "Update sources"
     },
     {
       "contexts": [
@@ -26849,7 +26789,7 @@
     },
     {
       "title": "Open a tab",
-      "description": "Opens library, note, canvas or workspace-record content in the named window and group. Existing content in another window is refused. Returns the owning tab and view ids.",
+      "description": "Opens a target in the named window, as the shell's own links do: library sections, a note (at a passage), canvas, record (by id or as a row, at a passage), file, terminal, web page, source page (read: its PDF reader with the page as its panel), entity or review. Content already open is focused where it is; otherwise it opens as a tab in groupId, in the focused group, or beside (split) or in place of (here) placement.fromViewId. groupId and placement exclude each other; a target in a named group cannot read. workspaceId may be omitted only for sources, meaning the window's own workspace. Returns the window, and with groupId the opened tab and view.",
       "params": {
         "type": "object",
         "properties": {
@@ -26863,12 +26803,7 @@
             "pattern": "\\S",
             "maxLength": 4096
           },
-          "groupId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "content": {
+          "target": {
             "oneOf": [
               {
                 "type": "object",
@@ -26885,9 +26820,16 @@
                     ]
                   },
                   "projectId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -26910,6 +26852,9 @@
                     "maxLength": 4096
                   },
                   "title": {
+                    "type": "string"
+                  },
+                  "reveal": {
                     "type": "string"
                   }
                 },
@@ -26952,6 +26897,216 @@
                       "record"
                     ]
                   },
+                  "record": {},
+                  "projectId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reveal": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "record"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "file"
+                    ]
+                  },
+                  "fileId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "fileId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "terminal"
+                    ]
+                  },
+                  "folderId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "dir": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "folderId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "webpage"
+                    ]
+                  },
+                  "sourceId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "sourceId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "source"
+                    ]
+                  },
+                  "sourceId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "enum": [
+                      true,
+                      false
+                    ]
+                  },
+                  "pdf": {}
+                },
+                "required": [
+                  "section",
+                  "sourceId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "venue",
+                      "topic",
+                      "tag"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "entityId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "review"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "recordId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  "stage": {
+                    "type": "string"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "quote": {
+                    "type": "string"
+                  },
+                  "markId": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "section",
+                  "entityId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "record"
+                    ]
+                  },
                   "recordId": {
                     "type": "string",
                     "pattern": "\\S",
@@ -26965,33 +27120,252 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "groupId": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 4096
+          },
+          "placement": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "split",
+                  "here"
+                ]
+              },
+              "fromViewId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "mode",
+              "fromViewId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "windowId",
-          "workspaceId",
-          "groupId",
-          "content"
+          "target"
         ],
         "additionalProperties": false
       },
       "result": {
         "type": "object",
         "properties": {
-          "tabId": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "workspaceId": {
             "type": "string",
             "pattern": "\\S",
             "maxLength": 4096
           },
-          "viewId": {
+          "focused": {
+            "enum": [
+              true,
+              false
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "tabIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  }
+                },
+                "activeTabId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "groupId",
+                "tabIds",
+                "activeTabId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tabId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "groupId": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "maxLength": 4096
+                },
+                "title": {
+                  "type": "string"
+                },
+                "pinned": {
+                  "enum": [
+                    true,
+                    false
+                  ]
+                },
+                "views": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "viewId": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "workspaceId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "item": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "viewId",
+                      "kind",
+                      "title",
+                      "workspaceId"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "tabId",
+                "groupId",
+                "title",
+                "views"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "activeGroupId": {
             "type": "string",
             "pattern": "\\S",
             "maxLength": 4096
+          },
+          "activeTabId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activeViewId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened": {
+            "type": "object",
+            "properties": {
+              "tabId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "viewId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "tabId",
+              "viewId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "tabId",
-          "viewId"
+          "windowId",
+          "workspaceId",
+          "focused",
+          "groups",
+          "tabs",
+          "activeTabId",
+          "activeViewId"
         ],
         "additionalProperties": false
       },
@@ -27511,8 +27885,8 @@
       "mutates": true
     },
     {
-      "title": "Split a tab into a group",
-      "description": "Uses the existing drag split on the left or right of the named group. A lone tab cannot split its own group; the six-group limit is retained. Does not create a launcher.",
+      "title": "Split a tab",
+      "description": "With groupId: the drag split, moving tabId to a new group on the direction side of that group (a lone tab cannot split its own group). Without groupId: the Split Right control (direction right) for tabId, or the focused tab, or with no tab at all a Home launcher to the right; a group's only tab stays and a Home launcher opens beside it. The six-group limit is retained.",
       "params": {
         "type": "object",
         "properties": {
@@ -27531,7 +27905,7 @@
             "pattern": "\\S",
             "maxLength": 4096
           },
-          "side": {
+          "direction": {
             "type": "string",
             "enum": [
               "left",
@@ -27541,9 +27915,7 @@
         },
         "required": [
           "windowId",
-          "tabId",
-          "groupId",
-          "side"
+          "direction"
         ],
         "additionalProperties": false
       },
@@ -27743,230 +28115,6 @@
       },
       "target": "main",
       "name": "ui.tab.split",
-      "kinds": [],
-      "contexts": [
-        "workspace"
-      ],
-      "mutates": true
-    },
-    {
-      "title": "Split right",
-      "description": "Uses the existing Split Right control for the named tab (omitted: the focused one, and with no tab at all a Home launcher opens to the right). A group's only tab stays and a Home launcher opens to its right; with multiple tabs the named tab moves. The six-group limit is retained.",
-      "params": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "tabId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          }
-        },
-        "required": [
-          "windowId"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "workspaceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "focused": {
-            "enum": [
-              true,
-              false
-            ]
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "tabIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  }
-                },
-                "activeTabId": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "pattern": "\\S",
-                      "maxLength": 4096
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "size": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "groupId",
-                "tabIds",
-                "activeTabId"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "tabs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "tabId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "title": {
-                  "type": "string"
-                },
-                "pinned": {
-                  "enum": [
-                    true,
-                    false
-                  ]
-                },
-                "views": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "viewId": {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "maxLength": 4096
-                      },
-                      "kind": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "workspaceId": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "item": {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "id"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "viewId",
-                      "kind",
-                      "title",
-                      "workspaceId"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "tabId",
-                "groupId",
-                "title",
-                "views"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "activeGroupId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "activeTabId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "activeViewId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "windowId",
-          "workspaceId",
-          "focused",
-          "groups",
-          "tabs",
-          "activeTabId",
-          "activeViewId"
-        ],
-        "additionalProperties": false
-      },
-      "target": "main",
-      "name": "ui.tab.splitRight",
       "kinds": [],
       "contexts": [
         "workspace"
@@ -29796,806 +29944,6 @@
       },
       "target": "renderer",
       "name": "ui.reveal",
-      "kinds": [],
-      "contexts": [
-        "workspace"
-      ],
-      "mutates": true
-    },
-    {
-      "title": "Open content",
-      "description": "Opens library, note, canvas, record, file, terminal, web page, source page, entity or review content in the named window, as the shell's own links do: content already open is focused where it is, otherwise it opens as a tab in the window's focused group, or beside (split) or in place of (here) placement.fromViewId. A note may reveal a passage or heading, a record a row, a review a record. workspaceId may be omitted only for sources, meaning the window's own workspace.",
-      "params": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "workspaceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "content": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "sources",
-                      "records",
-                      "highlights",
-                      "search",
-                      "inbox",
-                      "databases"
-                    ]
-                  },
-                  "projectId": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "maxLength": 4096
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "section"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "note"
-                    ]
-                  },
-                  "noteId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "reveal": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "noteId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "canvas"
-                    ]
-                  },
-                  "canvasId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "canvasId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "record"
-                    ]
-                  },
-                  "record": {},
-                  "projectId": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "maxLength": 4096
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "reveal": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "record"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "file"
-                    ]
-                  },
-                  "fileId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "fileId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "terminal"
-                    ]
-                  },
-                  "folderId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "dir": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "folderId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "webpage"
-                    ]
-                  },
-                  "sourceId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "sourceId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "source"
-                    ]
-                  },
-                  "sourceId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "sourceId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "person",
-                      "venue",
-                      "topic",
-                      "tag"
-                    ]
-                  },
-                  "entityId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "section",
-                  "entityId"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "section": {
-                    "type": "string",
-                    "enum": [
-                      "review"
-                    ]
-                  },
-                  "entityId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "recordId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  },
-                  "stage": {
-                    "type": "string"
-                  },
-                  "page": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "quote": {
-                    "type": "string"
-                  },
-                  "markId": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  }
-                },
-                "required": [
-                  "section",
-                  "entityId"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          },
-          "placement": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "split",
-                  "here"
-                ]
-              },
-              "fromViewId": {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              }
-            },
-            "required": [
-              "mode",
-              "fromViewId"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "windowId",
-          "content"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "workspaceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "focused": {
-            "enum": [
-              true,
-              false
-            ]
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "tabIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  }
-                },
-                "activeTabId": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "pattern": "\\S",
-                      "maxLength": 4096
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "size": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "groupId",
-                "tabIds",
-                "activeTabId"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "tabs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "tabId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "title": {
-                  "type": "string"
-                },
-                "pinned": {
-                  "enum": [
-                    true,
-                    false
-                  ]
-                },
-                "views": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "viewId": {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "maxLength": 4096
-                      },
-                      "kind": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "workspaceId": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "item": {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "id"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "viewId",
-                      "kind",
-                      "title",
-                      "workspaceId"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "tabId",
-                "groupId",
-                "title",
-                "views"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "activeGroupId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "activeTabId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "activeViewId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "windowId",
-          "workspaceId",
-          "focused",
-          "groups",
-          "tabs",
-          "activeTabId",
-          "activeViewId"
-        ],
-        "additionalProperties": false
-      },
-      "target": "main",
-      "name": "ui.content.open",
-      "kinds": [],
-      "contexts": [
-        "workspace"
-      ],
-      "mutates": true
-    },
-    {
-      "title": "Open a source page",
-      "description": "Opens an explicit source's page in the named window (focused where already open). With read and the source's PDF, opens its reader with the page as the reader's panel instead; placement applies only without read.",
-      "params": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "workspaceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "sourceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "title": {
-            "type": "string"
-          },
-          "read": {
-            "enum": [
-              true,
-              false
-            ]
-          },
-          "pdf": {},
-          "placement": {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "split",
-                  "here"
-                ]
-              },
-              "fromViewId": {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              }
-            },
-            "required": [
-              "mode",
-              "fromViewId"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "windowId",
-          "workspaceId",
-          "sourceId"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "windowId": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "workspaceId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "focused": {
-            "enum": [
-              true,
-              false
-            ]
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "tabIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "maxLength": 4096
-                  }
-                },
-                "activeTabId": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "pattern": "\\S",
-                      "maxLength": 4096
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "size": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "groupId",
-                "tabIds",
-                "activeTabId"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "tabs": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "tabId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "groupId": {
-                  "type": "string",
-                  "pattern": "\\S",
-                  "maxLength": 4096
-                },
-                "title": {
-                  "type": "string"
-                },
-                "pinned": {
-                  "enum": [
-                    true,
-                    false
-                  ]
-                },
-                "views": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "viewId": {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "maxLength": 4096
-                      },
-                      "kind": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "workspaceId": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "item": {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          },
-                          "id": {
-                            "type": "string",
-                            "pattern": "\\S",
-                            "maxLength": 4096
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "id"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "viewId",
-                      "kind",
-                      "title",
-                      "workspaceId"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "tabId",
-                "groupId",
-                "title",
-                "views"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "activeGroupId": {
-            "type": "string",
-            "pattern": "\\S",
-            "maxLength": 4096
-          },
-          "activeTabId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "activeViewId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "\\S",
-                "maxLength": 4096
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "windowId",
-          "workspaceId",
-          "focused",
-          "groups",
-          "tabs",
-          "activeTabId",
-          "activeViewId"
-        ],
-        "additionalProperties": false
-      },
-      "target": "main",
-      "name": "ui.source.open",
       "kinds": [],
       "contexts": [
         "workspace"

@@ -70,7 +70,7 @@ describe("actual shell layout control adapters", () => {
     await tabs.reorder("a", -1); await layout.splitRight("b");
     expect(bridge.action).toHaveBeenNthCalledWith(1, "ui.group.resize", { windowId: 7, groupIds: ["g"], sizes: [1], done: false });
     expect(bridge.action).toHaveBeenNthCalledWith(2, "ui.tab.reorder", { windowId: 7, tabId: "a", index: -1 });
-    expect(bridge.action).toHaveBeenNthCalledWith(3, "ui.tab.splitRight", { windowId: 7, tabId: "b" });
+    expect(bridge.action).toHaveBeenNthCalledWith(3, "ui.tab.split", { windowId: 7, tabId: "b", direction: "right" });
     expect(bridge.tabAction).not.toHaveBeenCalled();
   });
   it("rejects missing ids, stale groups and transport errors without legacy fallback", async () => {
