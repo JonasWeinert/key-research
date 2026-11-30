@@ -136,11 +136,6 @@
   text-align: center;
 }
 
-/* The sidebar's Inbox row: a quiet count, like the collections'. */
-.kx-inbox-row .kx-tree-label small {
-  color: var(--kx-text-3);
-}
-
 /* "Follow" toggles on pages. */
 .kx-follow-button[data-following] {
   color: var(--kx-accent);

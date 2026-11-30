@@ -1,6 +1,6 @@
 // A search box over the window for Open Quickly (⌘P), Commands (⌘K), Send to… (⌘⇧S)
 // and adding to a canvas: the shared search in its sections, with commands on top.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GlobalDialog } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
@@ -149,11 +149,16 @@ export default function Palette({ invoke, workspaceId, label, placeholder, optio
           />
         </div>
         <footer className="kx-palette-foot">
-          {footer ?? (
-            <span>
-              <kbd>↩</kbd> open · <kbd>⌥↩</kbd> beside · <kbd>⌥←</kbd> collapse section{expand && <> · <kbd>⌘↩</kbd> open as tab</>}
-            </span>
-          )}
+          {footer ??
+            // Hints with a separator between them (never after the last), spaced evenly.
+            ([["↩", "open"], ["⌥↩", "beside"], ["⌥←", "collapse section"], ...(expand ? [["⌘↩", "open as tab"]] : [])] as const).map(([keys, label], i) => (
+              <Fragment key={keys}>
+                {i > 0 && <span className="kx-palette-sep" aria-hidden="true">·</span>}
+                <span className="kx-palette-hint">
+                  <kbd>{keys}</kbd> {label}
+                </span>
+              </Fragment>
+            ))}
         </footer>
       </div>
     </GlobalDialog>

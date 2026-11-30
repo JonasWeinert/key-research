@@ -891,7 +891,8 @@ export default function ReferenceLibrary({
             </div>
           )}
         {(facets.kinds.length > 1 || facets.tags.length > 0) && (
-          <div className="kx-facet-bar">
+          // Only the Tags chip: it sits in the filter line, between the tabs and the view controls.
+          <div className="kx-facet-bar" data-compact={facets.kinds.length > 1 ? undefined : ""}>
             {facets.kinds.length > 1 &&
               facets.kinds.map((k) => (
                 <button key={k.value} className="kx-facet" aria-pressed={kind === k.value} onClick={() => setKind(kind === k.value ? undefined : k.value)}>
@@ -1239,23 +1240,25 @@ export function SourceRow({
           </span>
         )}
         {zotero && isZoteroSource(source) && <ZoteroMark status={zotero} what="Item" />}
-        {(source.noteCount > 0 || source.annotationCount > 0) && (
-          <span className="kx-row-badge" title={`${source.noteCount} notes, ${source.annotationCount} highlights`}>
-            <Icon name="note" size={11} />
-            {source.noteCount + source.annotationCount}
-          </span>
-        )}
+        {/* Fixed columns, filled or empty, so counts, status and dates line up down the list. */}
+        <span className="kx-row-badge" title={source.noteCount > 0 || source.annotationCount > 0 ? `${source.noteCount} notes, ${source.annotationCount} highlights` : undefined}>
+          {(source.noteCount > 0 || source.annotationCount > 0) && (
+            <>
+              <Icon name="note" size={11} />
+              {source.noteCount + source.annotationCount}
+            </>
+          )}
+        </span>
         {progress ? (
           <span className="kx-row-status" title={progress.label}>
             <ProgressRing fraction={progress.fraction} size={15} />
           </span>
+        ) : source.indexStatus !== "skipped" && source.indexStatus !== "ready" ? (
+          <span className="kx-row-status" title={status.label}>
+            <span className="kx-status-dot" data-tone={status.tone} />
+          </span>
         ) : (
-          source.indexStatus !== "skipped" &&
-          source.indexStatus !== "ready" && (
-            <span className="kx-row-status" title={status.label}>
-              <span className="kx-status-dot" data-tone={status.tone} />
-            </span>
-          )
+          <span className="kx-row-status" aria-hidden="true" />
         )}
         <span className="kx-row-date">{relativeDate(source.addedAt)}</span>
         <button

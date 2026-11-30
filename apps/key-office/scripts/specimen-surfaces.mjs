@@ -1,6 +1,8 @@
 // Capture contract for Wave A and the B1 main views. No browser side effects on import.
 import mainCases from '../apps/key/src/renderer/action-specimen-cases.json' with { type: 'json' };
-export const mainSurfaces = Object.keys(mainCases);
+import shellCases from '../apps/key/src/renderer/shell-specimen-cases.json' with { type: 'json' };
+/** The main views, then whole shell windows (shell-specimen.tsx). */
+export const mainSurfaces = [...Object.keys(mainCases), ...Object.keys(shellCases)];
 export const waveASurfaces = [
   'web-reader', 'image-viewer', 'video-player',
   'file-typescript', 'file-python', 'file-r', 'file-julia', 'file-markdown', 'file-yaml', 'file-search', 'file-conflict', 'large-file',

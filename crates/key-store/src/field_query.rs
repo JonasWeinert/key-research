@@ -380,8 +380,17 @@ fn base(target: &Target, negate: bool) -> QueryFilter {
             f.key = s.key.map(String::from);
         }
         Target::Property(p) => {
-            f.field = "property".into();
-            f.key = Some(p.name.clone());
+            // A plugin's queryable field filters on its stored value, like a property.
+            match &p.plugin_key {
+                Some(key) => {
+                    f.field = "plugin".into();
+                    f.key = Some(key.clone());
+                }
+                None => {
+                    f.field = "property".into();
+                    f.key = Some(p.name.clone());
+                }
+            }
             f.value_type = property_type(p).1.map(String::from);
         }
     }
@@ -889,8 +898,8 @@ pub fn fields(known: &KnownNames) -> Vec<FieldInfo> {
         };
         out.push(FieldInfo {
             id: name,
-            field: "property".into(),
-            key: Some(p.name.clone()),
+            field: if p.plugin_key.is_some() { "plugin" } else { "property" }.into(),
+            key: Some(p.plugin_key.clone().unwrap_or_else(|| p.name.clone())),
             value_type: value_type.map(String::from),
             label: p.name.clone(),
             group: "properties".into(),
@@ -899,7 +908,13 @@ pub fn fields(known: &KnownNames) -> Vec<FieldInfo> {
             names: vec![],
             examples,
             options: p.options.iter().map(|o| FieldOption { value: o.clone(), label: o.clone() }).collect(),
-            help: if p.kind == "formula" { "A formula property, by its computed value".into() } else { format!("Your {} property", p.kind) },
+            help: if p.plugin_key.is_some() {
+                format!("A {} field a plugin keeps", p.kind)
+            } else if p.kind == "formula" {
+                "A formula property, by its computed value".into()
+            } else {
+                format!("Your {} property", p.kind)
+            },
             property_type: Some(p.kind.clone()),
         });
     }
@@ -919,11 +934,11 @@ mod tests {
             tags: vec!["Methods".into()],
             collections: vec![KnownCollection { id: "c1".into(), name: "Falls project".into() }],
             properties: vec![
-                KnownProperty { name: "Rating".into(), kind: "number".into(), options: vec![], result_type: None },
-                KnownProperty { name: "Reading status".into(), kind: "select".into(), options: vec!["To read".into(), "Reading".into(), "Done".into()], result_type: None },
-                KnownProperty { name: "Reviewed".into(), kind: "checkbox".into(), options: vec![], result_type: None },
-                KnownProperty { name: "Due".into(), kind: "date".into(), options: vec![], result_type: None },
-                KnownProperty { name: "Score".into(), kind: "formula".into(), options: vec![], result_type: Some("number".into()) },
+                KnownProperty { name: "Rating".into(), kind: "number".into(), options: vec![], result_type: None, plugin_key: None },
+                KnownProperty { name: "Reading status".into(), kind: "select".into(), options: vec!["To read".into(), "Reading".into(), "Done".into()], result_type: None, plugin_key: None },
+                KnownProperty { name: "Reviewed".into(), kind: "checkbox".into(), options: vec![], result_type: None, plugin_key: None },
+                KnownProperty { name: "Due".into(), kind: "date".into(), options: vec![], result_type: None, plugin_key: None },
+                KnownProperty { name: "Score".into(), kind: "formula".into(), options: vec![], result_type: Some("number".into()), plugin_key: None },
             ],
             today: Some(TODAY),
         }

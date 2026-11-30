@@ -85,7 +85,7 @@ textarea:focus-visible {
 .key-record-title {
   display: block;
   width: 100%;
-  font-size: 32px;
+  font-size: 32px; /* ui-standards: allow display glyph */
   font-weight: 600;
   border: 0;
   background: transparent;

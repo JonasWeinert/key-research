@@ -4,7 +4,7 @@
 // type is added by contributing it, not by another branch in the tab's switch.
 import { Fragment, type ReactNode } from "react";
 import type { View } from "@key/plugin-api";
-import type { Invoke } from "../library-api";
+import type { Invoke, WorkspaceSummary } from "../library-api";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 
 export interface ViewContext<Spec = Record<string, unknown>> {
@@ -18,28 +18,47 @@ export interface ViewContext<Spec = Record<string, unknown>> {
   active: boolean;
   /** The tab is put away (its view kept but not drawn). */
   suspended: boolean;
+  /** Every workspace on this Mac, and a number that changes when the library does. */
+  workspaces: WorkspaceSummary[];
+  refreshKey: number;
+  /** Runs `work`, showing what fails in the pane's error banner. */
+  task(work: () => Promise<unknown>): void;
+  /** What Save (⌘S, File › Save) does in this pane; by default it presses its `[data-save-record]` button. */
+  onSave(save: (() => void) | null): void;
 }
 
 export interface ViewBinding {
   /** Draws the view, or nothing while its spec lacks what it needs. */
   render: (cx: ViewContext<never>) => ReactNode;
+  /** The content section it draws, when that is not its id (several views can share one). */
+  section?: string;
+  /** For a shared section: whether this view draws this tab's spec. */
+  accepts?: (spec: never) => boolean;
+  /** It draws before the window has a workspace (Home, the library list). */
+  workspaceless?: boolean;
 }
+export type ViewOptions<Spec> = Omit<ViewBinding, "render" | "accepts"> & { accepts?: (spec: Spec) => boolean };
 
 export const views = new ContributionPoint<View, ViewBinding>("views", (d) => d.id);
 
 /** Adds a tab content type owned by `owner`; returns the function that takes it away. */
-export function contributeView<Spec>(owner: PluginId, view: View, render: (cx: ViewContext<Spec>) => ReactNode) {
-  return views.contribute(owner, view, { render: render as ViewBinding["render"] });
+export function contributeView<Spec>(owner: PluginId, view: View, render: (cx: ViewContext<Spec>) => ReactNode, options: ViewOptions<Spec> = {}) {
+  return views.contribute(owner, view, { ...options, render: render as ViewBinding["render"], accepts: options.accepts as ViewBinding["accepts"] });
 }
 
-/** Whether a content section is drawn by a contributed view. */
-export const isContributedView = (section: string) => views.all().some((v) => v.data.id === section);
+/** The view that draws a tab's content, if one does. */
+const viewFor = (section: string, spec: unknown) => views.all().find((v) => (v.native.section ?? v.data.id) === section && (v.native.accepts?.(spec as never) ?? true));
 
-/** The tab content a contributed view draws for this section, if one does. */
-export function ContributedView({ section, cx }: { section: string; cx: ViewContext }) {
+/** Whether a content section is drawn by a contributed view. */
+export const isContributedView = (section: string) => views.all().some((v) => (v.native.section ?? v.data.id) === section);
+
+/** The tab content a contributed view draws for this section, if one does. Without a workspace
+ *  only views that need none draw. */
+export function ContributedView({ section, cx }: { section: string; cx: Omit<ViewContext, "workspaceId"> & { workspaceId?: string } }) {
   useContributionPoint(views);
-  const view = views.all().find((v) => v.data.id === section);
-  return view ? <Fragment>{view.native.render(cx as ViewContext<never>)}</Fragment> : null;
+  const view = viewFor(section, cx.spec);
+  if (!view || (!cx.workspaceId && !view.native.workspaceless)) return null;
+  return <Fragment>{view.native.render(cx as ViewContext<never>)}</Fragment>;
 }
 
 /** A contributed view in a window of its own (`index.html#view/<id>/<workspace>/…`, opened by
@@ -47,5 +66,5 @@ export function ContributedView({ section, cx }: { section: string; cx: ViewCont
 export function ContributedPage({ hash }: { hash: string }) {
   const [, section = "", workspaceId = ""] = hash.split("/").map(decodeURIComponent);
   const noLibrary = (() => Promise.reject(new Error("This window has no library connection"))) as unknown as Invoke;
-  return <ContributedView section={section} cx={{ invoke: noLibrary, workspaceId, viewId: `page:${section}`, spec: {}, visible: true, active: true, suspended: false }} />;
+  return <ContributedView section={section} cx={{ invoke: noLibrary, workspaceId, viewId: `page:${section}`, spec: {}, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: (work) => void work().catch(() => {}), onSave: () => {} }} />;
 }

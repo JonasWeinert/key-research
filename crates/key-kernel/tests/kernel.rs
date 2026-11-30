@@ -315,7 +315,8 @@ fn the_audit_log_is_append_only_on_disk_and_choices_persist() {
 fn the_ledger_follows_lifecycle_and_calls() {
     let mut k = kernel(vec![]);
     assert!(k.scheduler.account("org.key.review").is_some(), "plugins that are on are registered");
-    assert!(k.scheduler.account("org.key.kernel").is_none(), "kernel and shell are not scheduled");
+    assert!(k.scheduler.account("org.key.shell").is_none(), "the shell is not scheduled");
+    assert!(k.scheduler.account("org.key.kernel").is_some_and(|a| !a.loaded), "the kernel holds only its idle jobs (K2)");
     let d = k.decide(call(Caller::Ui { window_id: 1 }, "library.review.list", json!({"workspaceId": "w1"})));
     assert_eq!(code(&d.verdict), "allow");
     assert_eq!(k.registry.state("org.key.review"), Some(PluginState::Active), "a call wakes its owner");
@@ -326,4 +327,89 @@ fn the_ledger_follows_lifecycle_and_calls() {
     assert!(k.scheduler.account("org.key.review").is_some());
     let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
     assert!(activity.to_string().contains("org.key.review"));
+}
+
+/// Developer mode (K5): a plugin package's manifest is declared beside the first-party ones,
+/// starts off (Q10), routes its own actions to its runtime and is granted what it declares.
+#[test]
+fn plugin_packages_are_declared_off_and_routed_to_their_runtime() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let example = root.join("plugins/examples/reading-time");
+    let registry = Registry::load(&root.join("plugins/first-party"), &[example, root.join("plugins/first-party")]).unwrap();
+    assert_eq!(registry.issues.len(), 1, "a folder without a package manifest is an issue: {:?}", registry.issues);
+    let mut k = Kernel::new(registry, Audit::memory(), None);
+    let id = "com.example.reading-time";
+    assert_ne!(k.registry.state(id), Some(PluginState::Enabled), "third-party plugins start off");
+    let caller = Caller::Plugin { plugin_id: id.into() };
+    let off = k.decide(call(caller.clone(), "library.source.get", json!({"workspaceId": "w1", "id": "s1"})));
+    assert_eq!(code(&off.verdict), "plugin_disabled");
+    k.enable(id).unwrap();
+    let own = k.decide(call(caller.clone(), "com.example.reading-time.tag", json!({"workspaceId": "w1", "ids": []})));
+    assert_eq!(code(&own.verdict), "allow");
+    assert_eq!(own.route, Some(Route::Plugin));
+    assert_eq!(code(&k.decide(call(caller.clone(), "library.source.get", json!({"workspaceId": "w1", "id": "s1"}))).verdict), "allow");
+    assert_eq!(code(&k.decide(call(caller, "library.source.list", json!({"workspaceId": "w1"}))).verdict), "scope_denied");
+}
+
+fn reader() -> Manifest {
+    user("org.example.reader", json!({
+        "permissions": [{"permission": {"kind": "pluginData", "plugin": "org.example.alpha", "write": false}, "reason": "Shows alpha's fields."}],
+        "data": {"version": 1, "itemFields": {"schema": {"type": "object"}}}
+    }))
+}
+
+#[test]
+fn plugin_data_runs_as_its_plugin_and_crossing_plugins_needs_the_permission() {
+    let mut k = kernel(vec![provider(), reader()]);
+    k.enable("org.example.reader").unwrap();
+    k.enable("org.example.alpha").unwrap();
+    let plugin = |id: &str, action: &str, params: Value| call(Caller::Plugin { plugin_id: id.into() }, action, params);
+    let field = json!({"workspaceId": "w1", "item": {"kind": "source", "id": "s"}, "field": "state", "data": 1});
+    // Its own data: allowed, writes included, though the plugin asked for no write permission.
+    for action in ["plugin.data.field.set", "plugin.data.declare", "plugin.data.query", "plugin.data.cache.clear"] {
+        let d = k.decide(plugin("org.example.reader", action, field.clone()));
+        assert_eq!((d.verdict, d.route), (Verdict::Allow, Some(Route::Desktop)), "{action}");
+    }
+    // Only plugins use the own-data actions; the person's windows reach the host, which refuses.
+    assert_eq!(code(&k.decide(api(Grant::person(), "plugin.data.field.set", field.clone())).verdict), "scope_denied");
+    assert_eq!(k.decide(call(Caller::Main, "plugin.data.list", json!({"workspaceId": "w1"}))).verdict, Verdict::Allow);
+    // Reading another plugin's data needs pluginData; writing needs write.
+    let values = json!({"workspaceId": "w1", "ids": ["s"], "keys": ["org.example.alpha#state"]});
+    assert_eq!(k.decide(plugin("org.example.reader", "plugin.data.columnValues", values.clone())).verdict, Verdict::Allow);
+    assert_eq!(code(&k.decide(plugin("org.example.alpha", "plugin.data.columnValues", json!({"workspaceId": "w1", "ids": [], "keys": ["org.example.reader#x"]}))).verdict), "scope_denied");
+    assert_eq!(k.decide(plugin("org.example.reader", "plugin.data.export", json!({"workspaceId": "w1", "plugins": ["org.example.alpha", "org.example.reader"]}))).verdict, Verdict::Allow);
+    assert_eq!(code(&k.decide(plugin("org.example.reader", "plugin.data.export", json!({"workspaceId": "w1"}))).verdict), "scope_denied");
+    for (action, params) in [
+        ("plugin.data.uninstall", json!({"workspaceId": "w1", "plugin": "org.example.alpha", "choice": "keep"})),
+        ("plugin.data.delete", json!({"workspaceId": "w1", "plugin": "org.example.alpha"})),
+        ("plugin.data.import", json!({"workspaceId": "w1", "bundle": {"plugins": [{"plugin": "org.example.alpha"}]}})),
+        ("plugin.data.upgrade.step", json!({"workspaceId": "w1"})),
+        ("plugin.data.sweep", json!({"workspaceId": "w1"})),
+    ] {
+        assert_eq!(code(&k.decide(plugin("org.example.reader", action, params)).verdict), "scope_denied", "{action}");
+    }
+    // Its own deletion still asks first.
+    let d = k.decide(plugin("org.example.reader", "plugin.data.delete", json!({"workspaceId": "w1", "plugin": "org.example.reader"})));
+    assert!(matches!(d.verdict, Verdict::Confirm { by: Asker::Key, .. }), "{:?}", d.verdict);
+    // A plugin that is off is refused before any of this.
+    k.disable("org.example.reader").unwrap();
+    assert_eq!(code(&k.decide(plugin("org.example.reader", "plugin.data.field.get", field)).verdict), "plugin_disabled");
+}
+
+#[test]
+fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
+    let mut k = kernel(vec![reader()]);
+    k.enable("org.example.reader").unwrap();
+    let declarations = k.data_declarations();
+    assert!(declarations.iter().any(|d| d["plugin"] == "org.example.reader" && d["data"]["version"] == 1));
+    k.disable("org.example.reader").unwrap();
+    assert!(!k.data_declarations().iter().any(|d| d["plugin"] == "org.example.reader"));
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let kernel_row = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.kernel").expect("the kernel's ledger account");
+    let jobs: Vec<&str> = kernel_row["jobs"].as_array().unwrap().iter().filter_map(|j| j["action"].as_str().or(j["id"].as_str())).collect();
+    assert_eq!(jobs.len(), key_kernel::KERNEL_JOBS.len(), "{kernel_row}");
+    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true).is_ok());
+    // The kernel never goes idle in the registry, whatever the ledger says.
+    let _ = k.tick();
+    assert_ne!(k.registry.state("org.key.kernel"), Some(PluginState::Idle));
 }

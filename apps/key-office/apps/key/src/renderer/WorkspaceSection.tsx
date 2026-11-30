@@ -6,13 +6,17 @@ import LinkedFolders from "./LinkedFolders";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
-import { setItemDrag } from "./item-links";
 import { openItemAt, toast } from "./item-actions";
 import { EmptyState } from "./explain";
 import { itemAttrs, itemMenuEntries, selectItems, showMenu, type MenuEntry } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
 import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
-import { notesChanged } from "./note-events";
+import { notesChanged, noteTitle } from "./note-events";
+import { useDismiss, within } from "@key-reader/ui/dismiss";
+import { describeCount, sendToCanvas, sendToNote } from "./item-actions";
+import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
+import { sidebarClick } from "./sidebar-intent";
+import type { SidebarContext } from "./contributions/sidebar";
 import { isPresentationFile } from "./office/open";
 import RenameField from "./RenameField";
 import { addDocuments, dragDocumentKind, dragHasFiles, dragPassedOn, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
@@ -949,5 +953,227 @@ export default function WorkspaceSection({
         <div className="kx-workspace-end" data-drop={drop?.key === "@end" ? "after" : undefined} {...dropProps(null)} />
       </nav>
     </section>
+  );
+}
+
+interface RecordItem {
+  id: string;
+  kind: string;
+  documentHash?: string | null;
+  title: string;
+  body: string;
+  properties: Record<string, unknown>;
+  revision: number;
+  workspaceId?: string;
+}
+const recordIcon = (r: RecordItem): IconName => (r.kind === "note" ? "note" : r.kind === "database" ? "database" : "doc");
+/** Runs a command as the palette and the menus do (a plugin's, here the databases'). */
+const runCommand = (id: string) => window.dispatchEvent(new CustomEvent("key:command", { detail: id }));
+
+/** The sidebar's Workspace section: the workspace's notes, canvases, pages and documents, with
+ *  the create menu, and items dropped onto a note or canvas row. */
+export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
+  const { invoke, workspaceId, projectId, refreshKey } = cx;
+  const content = cx.content as { section?: string; noteId?: string; canvasId?: string; record?: RecordItem } | undefined;
+  const fail = cx.fail;
+  const task = (work: () => Promise<unknown>) => void work().catch(fail);
+  const [createMenu, setCreateMenu] = useState(false);
+  useDismiss(createMenu, {
+    refs: [],
+    inside: (target) => within(target, ".key-create-menu, [aria-label='Create item']"),
+    anchor: () => document.querySelector("[aria-label='Create item']"),
+    onDismiss: () => setCreateMenu(false),
+  });
+  const [records, setRecords] = useState<RecordItem[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    setRecords([]);
+    if (!workspaceId) return;
+    const load = () =>
+      void libraryAction("library.record.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 })
+        .then((r) => !cancelled && setRecords(r))
+        .catch((e) => !cancelled && fail(e));
+    load();
+    // A database made elsewhere (the palette's New database).
+    window.addEventListener("key:records-changed", load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("key:records-changed", load);
+    };
+  }, [workspaceId, projectId, refreshKey]);
+  // Standalone notes (key-store), listed here and opened as tabs.
+  const [notes, setNotes] = useState<Note[]>([]);
+  useEffect(() => {
+    if (!workspaceId) return setNotes([]);
+    const load = () => void libraryAction("note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
+    load();
+    window.addEventListener("key:notes-changed", load);
+    return () => window.removeEventListener("key:notes-changed", load);
+  }, [invoke, workspaceId, refreshKey]);
+  // Canvases (key-store), listed under the notes and opened as tabs.
+  const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
+  useEffect(() => {
+    if (!workspaceId) return setCanvases([]);
+    const load = () => void libraryAction("library.canvas.list", { workspaceId }).then(setCanvases).catch(() => setCanvases([]));
+    load();
+    window.addEventListener("key:canvases-changed", load);
+    return () => window.removeEventListener("key:canvases-changed", load);
+  }, [invoke, workspaceId, refreshKey]);
+  const openNote = (note: Pick<Note, "id" | "title">) => cx.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
+  const openCanvas = (canvas: { id: string; title: string }) => cx.openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
+  const newNote = async () => {
+    setCreateMenu(false);
+    if (!workspaceId) throw Error("Choose a workspace to create a note.");
+    const note = await libraryAction("note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
+    notesChanged();
+    openNote(note);
+    return note;
+  };
+  const createRecord = (kind: string) => {
+    if (kind === "note") return task(newNote);
+    setCreateMenu(false);
+    if (!workspaceId) return fail("Choose a workspace to create an item.");
+    if (kind === "canvas")
+      return task(async () => {
+        const canvas = await libraryAction("library.canvas.create", { workspaceId });
+        window.dispatchEvent(new Event("key:canvases-changed"));
+        openCanvas(canvas);
+      });
+    if (kind === "database") return runCommand("database.new");
+    cx.openContent({ section: "record", workspaceId, projectId, record: { id: "", kind, title: "", body: "", properties: {}, revision: 0 } });
+  };
+  const selectRecord = (r: RecordItem) => {
+    if (r.documentHash) {
+      task(() =>
+        (window as unknown as { key: { openSource(source: Record<string, unknown>): Promise<void> } }).key.openSource({ documentId: r.documentHash!, documentHash: r.documentHash!, title: r.title, status: "indexed", pageCount: 0, completed: 0, total: 0, workspaceId: r.workspaceId || workspaceId }),
+      );
+      return;
+    }
+    if (r.properties?.path && r.properties?.editor) return task(() => shellUi.openRecordFile(r.workspaceId || workspaceId, r.id));
+    cx.openContent({ section: "record", workspaceId: r.workspaceId || workspaceId, projectId, record: r });
+  };
+  // A canvas or note row takes dropped items without being opened.
+  const [dropOver, setDropOver] = useState<string>();
+  const dropTarget = (target: { kind: "canvas" | "note"; id: string; title: string }) => ({
+    "data-drop-over": dropOver === `${target.kind}:${target.id}` || undefined,
+    "data-drop-label": target.kind === "canvas" ? `Add to ${target.title}` : `Link in ${target.title} · ⌥ embed · ⌘ cite`,
+    onDragOver: (e: React.DragEvent) => {
+      if (!hasItemDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDropOver(`${target.kind}:${target.id}`);
+    },
+    onDragLeave: (e: React.DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropOver(undefined),
+    onDrop: (e: React.DragEvent) => {
+      setDropOver(undefined);
+      const items = readItemDrag(e.dataTransfer).filter((item) => !(item.kind === target.kind && item.id === target.id));
+      if (!items.length || !workspaceId) return;
+      e.preventDefault();
+      const mode = e.altKey ? "embed" : e.metaKey || items.every((i) => i.anchor?.startsWith("highlight:")) ? "cite" : "link";
+      void (target.kind === "canvas" ? sendToCanvas(invoke, workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode))
+        .then((undo) => toast(`${target.kind === "canvas" ? "Added" : mode === "embed" ? "Embedded" : mode === "cite" ? "Cited" : "Linked"} ${describeCount(items)} ${target.kind === "canvas" ? "to" : "in"} ${target.title}`, undo))
+        .catch((error) => toast(String(error)));
+    },
+  });
+  // Notes, canvases, pages and documents together.
+  const entries: WorkspaceEntry[] = [
+    ...notes.map((n): WorkspaceEntry => ({
+      key: `note:${n.id}`,
+      kind: "note",
+      id: n.id,
+      title: noteTitle(n),
+      icon: "note",
+      type: "note",
+      updatedAt: n.updatedAt,
+      // Dropped into another app, a note is its text.
+      text: [n.title && `# ${n.title}`, n.body].filter(Boolean).join("\n\n"),
+    })),
+    ...canvases.map((c): WorkspaceEntry => ({ key: `canvas:${c.id}`, kind: "canvas", id: c.id, title: c.title || "Untitled canvas", icon: "canvas", type: "canvas", updatedAt: c.updatedAt })),
+    ...records
+      .filter((r) => r.kind !== "source")
+      .map((r): WorkspaceEntry => ({ key: `record:${r.id}`, kind: "record", id: r.id, title: r.title || "Untitled", icon: recordIcon(r), type: r.properties?.editor ? "document" : "page" })),
+  ];
+  const currentKey = content?.noteId ? `note:${content.noteId}` : content?.canvasId ? `canvas:${content.canvasId}` : content?.record?.id ? `record:${content.record.id}` : undefined;
+  return (
+    <WorkspaceSection
+      invoke={invoke}
+      workspaceId={workspaceId}
+      name={cx.workspaceName ?? "Workspace"}
+      entries={entries}
+      currentKey={currentKey}
+      onOpen={(entry) =>
+        sidebarClick({ kind: entry.kind as "note" | "canvas" | "record", id: entry.id, title: entry.title }, () => {
+          if (entry.kind === "note") openNote(entry);
+          else if (entry.kind === "canvas") openCanvas(entry);
+          else {
+            const r = records.find((r) => r.id === entry.id);
+            if (r) selectRecord(r);
+          }
+        })
+      }
+      itemDrop={(entry) => dropTarget({ kind: entry.kind as "note" | "canvas", id: entry.id, title: entry.title })}
+      onNewNote={() => newNote().catch((e) => void fail(e))}
+      createMenu={
+        <>
+          <button disabled={!workspaceId} aria-label="Create item" title="New note, canvas, page, database or document" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)}>
+            <Icon name="plus" size={14} />
+          </button>
+          {createMenu && (
+            <div className="key-create-menu">
+              {(
+                [
+                  ["note", "Note", "note"],
+                  ["canvas", "Canvas", "canvas"],
+                  ["page", "Page", "doc"],
+                  ["database", "Database", "database"],
+                ] as const
+              ).map(([kind, label, icon]) => (
+                <button key={kind} onClick={() => createRecord(kind)}>
+                  <Icon name={icon} />
+                  New {label.toLowerCase()}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  setCreateMenu(false);
+                  window.dispatchEvent(new Event("key:link-folder"));
+                }}
+              >
+                <Icon name="link" />
+                Link a folder…
+              </button>
+              <hr />
+              <button
+                onClick={() => {
+                  setCreateMenu(false);
+                  task(() => shellUi.openDocument({ workspaceId }));
+                }}
+              >
+                <Icon name="fileDoc" />
+                New document
+              </button>
+              <button
+                onClick={() => {
+                  setCreateMenu(false);
+                  task(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
+                }}
+              >
+                <Icon name="fileSlides" />
+                New presentation
+              </button>
+              <button
+                onClick={() => {
+                  setCreateMenu(false);
+                  task(() => shellUi.chooseDocument());
+                }}
+              >
+                <Icon name="folder" />
+                Open a document or presentation…
+              </button>
+            </div>
+          )}
+        </>
+      }
+    />
   );
 }

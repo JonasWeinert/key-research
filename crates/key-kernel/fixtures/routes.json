@@ -11,6 +11,7 @@
     "annotation.",
     "link.",
     "scheduler.",
+    "plugin.data.",
     "workspace.settings.",
     "workspace.uiState."
   ],

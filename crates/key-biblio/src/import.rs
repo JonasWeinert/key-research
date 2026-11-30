@@ -532,6 +532,11 @@ pub fn run(
             }
         }
         for (id, record) in ids.iter().zip(&kept) {
+            if let Some(data) = &record.plugin_data {
+                if let Err(error) = store.import_item_plugin_data(id, data) {
+                    report.warnings.push(Warning { line: record.line, message: format!("Plugin data was not imported: {error}") });
+                }
+            }
             journal.created.push(id.clone());
             index.add_input(id, &record.source);
             if options.notes {

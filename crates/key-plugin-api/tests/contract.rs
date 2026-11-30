@@ -194,6 +194,21 @@ fn committed_json_schema_is_current() {
     );
 }
 
+/// The kit's committed JSON is what the shell validates plugin trees against.
+#[test]
+fn committed_kit_schema_is_current() {
+    let path = docs().join("schema/key-kit.json");
+    let generated = serde_json::to_string_pretty(&key_plugin_api::ui::kit_schema()).unwrap() + "\n";
+    if std::env::var_os("KEY_PLUGIN_API_BLESS").is_some() {
+        std::fs::write(&path, &generated).unwrap();
+    }
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        committed == generated,
+        "kit schema is stale; run KEY_PLUGIN_API_BLESS=1 cargo test"
+    );
+}
+
 #[test]
 fn handwritten_wit_resolves() {
     let source = std::fs::read_to_string(docs().join("wit/key-plugin.wit")).unwrap();

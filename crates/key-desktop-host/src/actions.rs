@@ -18,12 +18,20 @@ mod database_tests;
 #[cfg(test)]
 #[path = "actions/files_tests.rs"]
 mod files_tests;
+// K2: plugin data, run as a stamped plugin caller.
+#[cfg(test)]
+#[path = "actions/plugin_data_tests.rs"]
+mod plugin_data_tests;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
     action: String,
     params: Value,
+    /// The plugin the call runs as, stamped by main or the kernel from the caller's identity
+    /// (plugins.md §2.4 change 4), never by a client: actions that run as a plugin need it.
+    #[serde(default, rename = "$plugin")]
+    plugin: Option<String>,
 }
 
 /// Pure discovery/preparation for main-owned actions. In particular, this endpoint
@@ -92,7 +100,12 @@ pub fn normalize(envelope: &mut Envelope, binary: &[u8]) -> Result<Option<String
     }
     let request: Request = serde_json::from_value(envelope.args.clone())
         .map_err(|e| ActionError::new(name, ErrorCode::InvalidParams, e.to_string()))?;
-    let call = key_actions::prepare(&request.action, request.params)?;
+    let caller = request
+        .plugin
+        .map(key_actions::plugin_data::PluginCaller::new)
+        .transpose()
+        .map_err(|message| ActionError::new(name, ErrorCode::InvalidParams, message))?;
+    let call = key_actions::prepare_as(&request.action, request.params, caller.as_ref())?;
     envelope.command = call.command.into();
     envelope.args = call.args;
     Ok(Some(request.action))

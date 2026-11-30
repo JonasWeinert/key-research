@@ -234,6 +234,9 @@ const ROW_TABLES: &[(&str, &[&str])] = &[
     ("fill_cells", &["source_id", "property"]),
     ("db_databases", &["id"]),
     ("db_rows", &["id"]),
+    ("plugin_data_plugins", &["plugin_id"]),
+    ("plugin_fields", &["plugin_id", "field", "item_id"]),
+    ("plugin_records", &["plugin_id", "collection", "id"]),
 ];
 
 /// One row of another table before and after an operation (`None`: absent).
@@ -841,6 +844,10 @@ fn apply_entry(tx: &Connection, payload: &Payload, undo: bool) -> Result<()> {
     // Other rows first: a collection comes back before sources are filed in it again.
     apply_rows(tx, &payload.rows, undo)?;
     // A restored or removed database row changes every cached view of its database.
+    // A plugin whose data deletion is undone (or redone) gets its indexes back (or dropped).
+    for plugin in payload.rows.iter().filter(|r| r.table == "plugin_data_plugins").filter_map(|r| r.key.get("plugin_id").and_then(Json::as_str)) {
+        crate::plugin_data::after_undo(tx, plugin)?;
+    }
     let databases: BTreeSet<&str> = payload.rows.iter().filter(|r| r.table == "db_rows").filter_map(|r| r.before.as_ref().or(r.after.as_ref())).filter_map(|r| r.get("database_id").and_then(Json::as_str)).collect();
     for id in databases {
         tx.execute("UPDATE db_databases SET revision=revision+1, updated_at=?2 WHERE id=?1", params![id, now_ms()]).map_err(e)?;

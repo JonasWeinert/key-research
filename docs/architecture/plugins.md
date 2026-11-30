@@ -268,7 +268,8 @@ a test keeps this block equal to it and validates both.
         "type": "object",
         "properties": { "state": { "type": "string" }, "checkedAt": { "type": "string", "format": "date-time" }, "studies": { "type": "array" } }
       },
-      "indexes": [{ "name": "byState", "paths": ["$.state"] }]
+      "indexes": [{ "name": "byState", "paths": ["$.state"] }],
+      "queryable": [{ "field": "state", "label": "Replication", "type": "select", "options": ["replicated", "failed", "pending"] }]
     },
     "collections": [
       {
@@ -455,24 +456,28 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 
 ### 2.8 Plugin data
 
-JSON only; never schema changes to core tables [U]. Types: [`data.rs`](../../crates/key-plugin-api/src/data.rs).
+JSON only; never schema changes to core tables [U]. Types: [`data.rs`](../../crates/key-plugin-api/src/data.rs);
+built in key-store's [`plugin_data`](../../crates/key-store/src/plugin_data/mod.rs) (K2).
 
-| Store | Shape | Table (kernel-owned, one migration) |
+| Store | Shape | Table (kernel-owned, migration 022) |
 |---|---|---|
-| Per-item fields | one JSON object per (item, plugin) | `plugin_fields(item_id, plugin_id, v, revision, data)` |
-| Collections | named record sets with a scope | `plugin_records(plugin_id, collection, id, item_id NULL, scope, v, revision, data)` |
-| JSON-path indexes | declared in the manifest, `$.a.b` chains only | `CREATE INDEX … ON plugin_records(plugin_id, collection, json_extract(data, '$.doi')) WHERE plugin_id = ? AND collection = ?`; created and dropped by the kernel, never by plugin SQL |
+| Per-item fields | one JSON value per (plugin, field, item) | `plugin_fields(plugin_id, field, item_id, item_kind, v, revision, data)` |
+| Collections | named record sets with a scope | `plugin_records(plugin_id, collection, id, scope, item_kind, item_id NULL, v, revision, data)` |
+| JSON-path indexes | declared in the manifest, `$.a.b` chains only; item-field paths start with the field (`$.state`, `$.state.code`) | `CREATE INDEX plugin_data_ix_… ON plugin_records(json_extract(data, '$.doi'), id) WHERE plugin_id = '…' AND collection = '…'`; created and dropped by the store from declarations (`plugin_data_indexes`), never by plugin SQL |
+| Declarations and state | the manifest's `data` section; `active`, `dormant` or `deleted` | `plugin_data_plugins(plugin_id, version, declaration, state)` |
 
 | Rule | Detail |
 |---|---|
-| Versions | each record stores `v`; the manifest's `data.version` is current. On read the kernel runs the plugin's `upgrade-record` export once per step and hands over the upgraded record; the upgraded form is written back on the next write, never on read (lazy) [U] |
-| Writes | optimistic: `put` names the expected `revision`; journaled like core edits, so undo and history cover them |
-| Validation | the kernel validates each write against the declared JSON Schema |
-| Scope `item` | exported, synced, trashed, restored and merged with its item [U] |
-| Scope `workspace` | exported and synced with the workspace |
-| Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `workspace` [Q9] |
-| Quota | soft `quotaBytes`; over it, writes still succeed and the monitor warns |
-| Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall), **Export, then delete** (JSON next to the library), **Delete** (undoable until journal compaction) |
+| Identity | the plugin is never a parameter of its own data calls: the kernel stamps the caller (`$plugin` on the host request, `callerPlugin` in the prepared call; `key_actions::prepare_as`). The `plugin.data.*` actions a plugin calls for itself fail without it |
+| Versions | each record stores `v`; the manifest's `data.version` is current. On read the store runs the plugin's `upgrade` export once per step (`Upgrader`) and hands over the upgraded record with `v` as stored; the upgraded form is written back on the next write, never on read (lazy) [U]. The scheduler's idle job `plugin.data.upgrade.step` upgrades in bulk. A plugin older than its stored data cannot declare |
+| Writes | optimistic: a write may name the expected `revision` (0: only when absent). A plugin's own writes are not journaled; a write marked `undoable` (the user's edit, an inspector field) is, so undo and history cover it |
+| Validation | each write is checked against the declared JSON Schema (`type`, `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`, lengths and bounds) |
+| Scope `item` | exported (the bundle, CSL-JSON `custom.keyPluginData`), synced, trashed, restored, merged and deleted with its item [U] |
+| Scope `plugin` | the plugin's own data: exported and synced with the workspace (`workspace` in early sketches, still read) |
+| Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `plugin` [Q9] |
+| Queryable fields | `itemFields.queryable` fields appear as properties: the search bar's field syntax, filters (`field: "plugin"`, `key: "<plugin>#<field>"`), sorts and groups (`plugin:<plugin>#<field>`) and table columns (`plugin.data.columns`, `plugin.data.columnValues`) |
+| Quota | soft `quotaBytes`; over it, writes still succeed and `plugin.data.list` says so |
+| Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall; its indexes and cache go), **Export, then delete** (JSON in `<library>/Plugin data/`), **Delete** (`plugin.data.delete`, destructive; undoable until the journal entry is compacted, then purged by `plugin.data.sweep`) |
 
 ### 2.9 Scheduler
 
@@ -581,16 +586,37 @@ Existing `key-extension-*` crates come from the GPUI reader experiment. Reuse
 | Limits | wall time per call; the worker is terminated and the plugin marked over budget on overrun |
 | Why not Node | [Ray] runs extensions in Node workers with full access; Key's decision requires sandboxing [U] |
 
-**Risk check: the hidden sandboxed renderer** [Q11]. Figures are estimates to measure in M10.
+**Risk check: the hidden sandboxed renderer** [Q11]. Measured in M10 (K5) with
+`apps/key-office/apps/key/scripts/plugin-runtime/measure.cjs`: Electron 43 on an Apple-silicon
+Mac under load (8–15 other jobs), median of 3 runs, each plugin a copy of the Reading Time
+example (React, the reconciler and one mounted surface). Memory is macOS's phys_footprint (what
+Activity Monitor shows); resident size counts Chromium's shared framework pages and is given
+for comparison.
 
-| Risk | Estimate | Consequence |
+| Risk | Measured | Consequence |
 |---|---|---|
-| Memory per renderer | an idle sandboxed Chromium renderer is roughly 30–50 MB; each worker adds a V8 isolate plus React and the reconciler, roughly 5–10 MB | one renderer per plugin costs ~40–60 MB each; pooling costs ~5–10 MB per extra plugin |
-| Startup | a cold renderer process ~100–250 ms; a worker in a warm renderer ~20–50 ms plus its bundle | open a tier's renderer on first need, not at app start; the first panel of a session pays once |
-| Plugins per renderer | no hard Chromium limit; memory and shared fate set it | at most 8 plugins per renderer |
-| Crash isolation | workers in one renderer share a process: an OOM or a V8 crash ends all of them; JS heaps are separate isolates | crash costs are shared within a renderer, never across tiers |
-| Cross-plugin channels | same-origin workers could talk through `BroadcastChannel`, IndexedDB, Cache Storage, `navigator.locks`, `SharedWorker` | the bootstrap removes these before plugin code loads; the plugin's storage is `key.data` |
-| Memory attribution | Chromium has no per-worker heap cap; per-worker figures are estimates | the monitor shows the renderer total and per-worker estimates; a plugin whose share is unclear gets its own renderer |
+| Memory per renderer | **21 MB** footprint (93 MB resident) for a renderer with one plugin | one renderer per plugin: 8 plugins took **161 MB** footprint (742 MB resident) in 8 renderers |
+| Memory per pooled plugin | **+3.3 MB** footprint (+3.1 MB resident) per extra plugin; 8 plugins in one renderer: **44 MB** (115 MB resident) | pooling costs about a sixth of the fallback for 8 plugins |
+| Startup | cold renderer to its bridge **~140 ms**; first plugin (renderer, worker, 150 KB bundle, ready) **~155 ms**; a further plugin in a warm renderer **16 ms**; mount to first tree **2 ms** | open a tier's renderer on first need, not at app start; the first panel of a session pays once |
+| Plugins per renderer | no limit met; memory and shared fate set it | at most 8 plugins per renderer |
+| Crash isolation | a worker that exhausts its heap **crashes the whole renderer** (`render-process-gone`, reason `crashed`); a spinning worker is ended at its wall-time budget **without** touching its neighbours; renderers of other tiers are never affected | the pooling rule's re-homing is needed and works: after two crashes the plugin runs alone, its neighbours re-activate on demand, and its next OOM reaches nobody (escape suite) |
+| Cross-plugin channels | removed before plugin code loads; the escape suite finds none (below) | the plugin's storage is `key.data` |
+| Memory attribution | Chromium has no per-worker heap cap | the monitor shows the renderer total; a plugin whose share is unclear gets its own renderer |
+
+**Escape suite** (`scripts/plugin-runtime/escape.cjs`, gates pooling): 108 checks, **no
+escapes**, run against K1's real kernel. Two plugins in one pooled renderer: the attacker cannot
+reach the victim's globals, prototypes, storage (IndexedDB, Cache Storage, OPFS, storage
+buckets, locks), broadcast channels, nested or shared workers, the pool page (`postMessage`,
+`importScripts`), the DOM, Key's renderer, the filesystem, Node or the network (fetch, XHR,
+WebSocket, EventSource, WebTransport, WebRTC, dynamic `import()` of web, file, `key-media:`,
+`data:` and `blob:` URLs), cannot run code from strings or compile WebAssembly, cannot swap its
+frozen `keyPluginHost`, cannot draw into the victim's surfaces, run the victim's actions, read
+its settings or any ungranted kernel action. The pool page exposes nothing beyond the same page
+without the preload, has no network or file access, and its renderer runs sandboxed, isolated,
+hidden and without Node. Webviews load only their own package (no other plugin's files, no
+path escapes, no inline script, no network), are their own top window, see only the port API,
+and reach the kernel as `plugin:<id>`. So pooling stays; the one-renderer-per-plugin fallback
+(`onePerPlugin` in `pool.ts`) is kept for a future failure.
 
 **Pooling rule.**
 
@@ -605,9 +631,16 @@ Existing `key-extension-*` crates come from the GPUI reader experiment. Reuse
    ([§2.2](#22-plugin-lifecycle-and-manifest)) still applies.
 5. A renderer exits 60 s after its last worker unloads.
 
-Isolation stays sound if an escape-test suite passes in M10: plugins in one renderer cannot
-reach each other through any web API, and the pool page exposes nothing to workers. If that
-suite cannot be made to pass, the fallback is one renderer per plugin, at the memory cost above.
+Isolation stays sound while the escape suite above passes: plugins in one renderer cannot reach
+each other through any web API, and the pool page exposes nothing to workers. If it ever fails,
+the fallback is one renderer per plugin (`onePerPlugin`), at the memory cost above.
+
+**As built (K5).** Main: `main/plugin-runtime/` (`pool.ts` the rule, `sandbox.ts` the hidden
+renderer and its `key-plugin-pool:` scheme, `runtime.ts` the port router, `kernel-bridge.ts` and
+`kernel-wiring.ts` the gate and the ledger, `webview.ts`, `dev-loader.ts`, `ipc.ts`). Worker:
+`packages/plugin-ui` (`@key/plugin-ui`: kit components, reconciler, tree patches, protocol).
+Shell: `renderer/plugin-ui/` (validator, `KitView`, `PluginSurface`, contributions). Example:
+`plugins/examples/reading-time`.
 
 ### 3.4 Sandboxed webviews
 

@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.reading-time",
+  "name": "Reading Time",
+  "version": "0.1.0",
+  "publisher": { "id": "com.example", "name": "Example Plugins" },
+  "description": "Estimates how long a source takes to read, and tags sources as quick or long reads.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "jsWorker", "entry": "dist/main.js" },
+  "permissions": [
+    { "permission": { "kind": "itemsRead", "kinds": ["source"] }, "reason": "Reads the page range of the sources you look at." },
+    { "permission": { "kind": "itemsWrite", "kinds": ["source"] }, "reason": "Adds a Quick read or Long read tag when you ask it to." },
+    { "permission": { "kind": "actions", "patterns": ["library.source.get", "library.source.tag"] }, "reason": "Reads sources and tags them." }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "com.example.reading-time.tag",
+        "title": "Tag by Reading Time",
+        "description": "Tag the chosen sources Quick read or Long read from their page count.",
+        "mutates": true,
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "ids": { "type": "array", "items": { "type": "string" } } },
+          "required": ["workspaceId", "ids"]
+        },
+        "result": { "type": "object", "properties": { "message": { "type": "string" } } }
+      }
+    ],
+    "inspectorSections": [
+      {
+        "id": "reading-time",
+        "title": "Reading time",
+        "kinds": ["source"],
+        "ui": { "kind": "tree", "render": "ReadingTime" },
+        "order": 15,
+        "when": "item.isSource && !item.isHighlight"
+      }
+    ],
+    "menus": [
+      {
+        "menu": "item/context",
+        "action": "com.example.reading-time.tag",
+        "title": "Tag by reading time",
+        "icon": "clock",
+        "when": "selection.hasSource"
+      }
+    ],
+    "settings": [
+      {
+        "id": "general",
+        "title": "Reading Time",
+        "icon": "clock",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "pace": { "type": "string", "title": "Default pace", "description": "How closely you usually read.", "enum": ["skim", "read", "study"], "enumTitles": ["Skim", "Read", "Study"], "default": "read" },
+            "longRead": { "type": "number", "title": "Long read after", "description": "Minutes; anything longer is tagged Long read.", "default": 45 }
+          }
+        }
+      }
+    ]
+  }
+}
