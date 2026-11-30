@@ -28,8 +28,10 @@
 .kx-media-annotations ol { padding: 0; list-style: none; }
 .kx-media-annotations li { padding: 12px 0; border-bottom: 1px solid var(--kx-line); }
 /* An annotation's place (a time range, an image region) is a tag pill that reveals it. */
-.kx-media .kx-media-annotations .kx-media-anchor { height: 18px; padding: 0 8px; border-radius: var(--kx-radius-pill); background: var(--kx-fill); box-shadow: none; color: var(--kx-text-2); font: var(--kx-font-size-caption)/18px var(--kx-font); font-variant-numeric: tabular-nums; }
-.kx-media .kx-media-annotations .kx-media-anchor:hover:not(:disabled) { background: var(--kx-fill-2); color: var(--kx-text); }
+.kx-media-annotations .kx-media-anchor { height: 18px; padding: 0 8px; border-radius: var(--kx-radius-pill); background: var(--kx-fill); box-shadow: none; color: var(--kx-text-2); font: var(--kx-font-size-caption)/18px var(--kx-font); font-variant-numeric: tabular-nums; }
+/* An annotation's actions sit on its text's leading edge, inside its one separator. */
+.kx-media-annotations li .kx-media-toolbar { min-height: 0; margin-top: 8px; padding: 0; border-bottom: 0; }
+.kx-media-annotations .kx-media-anchor:hover:not(:disabled) { background: var(--kx-fill-2); color: var(--kx-text); }
 .kx-media-annotations blockquote { margin: 8px 0; white-space: pre-wrap; }
 .kx-media-annotations textarea { display: block; resize: vertical; min-height: 64px; width: 100%; box-sizing: border-box; font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-sm); padding: 8px; }
 .kx-media-caption-import { display: block; margin: 12px; }

@@ -4,7 +4,7 @@ import shellCases from '../apps/key/src/renderer/shell-specimen-cases.json' with
 /** The main views, then whole shell windows (shell-specimen.tsx). */
 export const mainSurfaces = [...Object.keys(mainCases), ...Object.keys(shellCases)];
 export const waveASurfaces = [
-  'web-reader', 'image-viewer', 'video-player',
+  'web-reader', 'image-viewer', 'video-player', 'media-annotations',
   'file-typescript', 'file-python', 'file-r', 'file-julia', 'file-markdown', 'file-yaml', 'file-search', 'file-conflict', 'large-file',
   'csv-table', 'terminal', 'run-chooser', 'run-exit',
   'citation-reference', 'citation-reference-mobile', 'citation-fallback', 'citation-explainer', 'citation-offer', 'citation-offer-mobile',
