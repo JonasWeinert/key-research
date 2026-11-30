@@ -326,6 +326,11 @@ title and the database's name as the detail.
 
 Contract changes:
 
+- Rollups may target stored, lookup or formula fields that do not depend on rollups.
+  A known target database is checked when saving the schema; unrestricted relations
+  and later target-schema changes are checked during batched projection. A target
+  rollup or a formula that reads one, directly or indirectly, produces a cell error
+  saying it reads another rollup. Formulas may still read their own row's rollups.
 - Formula checks reject list-valued and statically ambiguous results; the existing evaluator supports both, but the contract only admits scalar result types. Existing formulas with an unknown type omit `resultType` until corrected.
 - Relative-range boundary clarification: `nextDays:N` and `pastDays:N` require a positive
   integer N and include today as
@@ -384,6 +389,11 @@ what you touched until the last phase.
   you changed from the plan and why, and anything the reviewer should look at.
 
 ## Progress and deviations
+
+- Phase 6c.4 precomputes rollup-dependent target fields, rejects them for known target
+  schemas and returns an error for unrestricted or subsequently changed targets. Safe
+  target formulas remain batch-evaluated, and formulas may read rollups in their own
+  row. Twelve store rollup tests, ten formula tests and eight host rollup tests passed.
 
 - Phase 6c.1 follows the checklist's later clarification: the stale test now operates
   the icon picker, and integration tests create each layout and check its initial

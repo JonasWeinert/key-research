@@ -253,8 +253,29 @@ fn view_id(view: &Json) -> Result<&str> {
         .ok_or_else(|| "Invalid database view".into())
 }
 
+fn validate_rollup_targets(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Result<()> {
+    for column in schema.columns.iter().filter(|column| column.kind == "rollup") {
+        let Some(field) = column.config.get("field").and_then(Json::as_str) else { continue };
+        let Some(relation) = column.config.get("relation").and_then(Json::as_str) else { continue };
+        let target_id = if matches!(relation, "$parent" | "$subitems") { Some(id) } else {
+            schema.columns.iter().find(|item| item.id == relation && item.kind == "relation")
+                .and_then(|item| item.config.get("targetDatabase")).and_then(Json::as_str)
+        };
+        let Some(target_id) = target_id else { continue };
+        let target = if target_id == id { Some(schema.clone()) } else {
+            let raw: Option<String> = db.query_row("SELECT schema FROM db_databases WHERE id=?1", [target_id], |row| row.get(0)).optional().map_err(e)?;
+            raw.map(|value| serde_json::from_str::<Schema>(&value).map_err(e)).transpose()?
+        };
+        if target.as_ref().is_some_and(|target| super::RowFormulaPlan::rollup_dependent_fields(target).contains(field)) {
+            return Err(format!("{} cannot use this field because it reads another rollup. Choose a stored field or a formula that does not use a rollup.", column.name));
+        }
+    }
+    Ok(())
+}
+
 fn save_schema_in(db: &rusqlite::Connection, id: &str, schema: &Schema) -> Result<i64> {
     schema.validate()?;
+    validate_rollup_targets(db, id, schema)?;
     let old: String = db
         .query_row("SELECT schema FROM db_databases WHERE id=?", [id], |r| {
             r.get(0)
@@ -726,6 +747,7 @@ impl Store {
         }
         let db = self.db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
+        validate_rollup_targets(&tx, id, schema)?;
         let now = now_ms();
         tx.execute(
             "INSERT INTO db_databases(id,schema,updated_at) VALUES (?1,?2,?3)",

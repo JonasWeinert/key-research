@@ -216,8 +216,9 @@ impl super::Store {
                         .iter()
                         .filter_map(|&index| values[index].clone())
                         .collect::<Vec<_>>();
-                    row.cells
-                        .insert(column.id.clone(), aggregate_rollup(function, &present)?);
+                    let invalid = present.iter().any(|value| value.get("error").and_then(Json::as_str) == Some("This field reads another rollup"));
+                    let value = if invalid { serde_json::json!({"error":"This field reads another rollup"}) } else { aggregate_rollup(function, &present)? };
+                    row.cells.insert(column.id.clone(), value);
                 }
             }
         }
@@ -407,7 +408,7 @@ impl super::Store {
             let plan = super::RowFormulaPlan::new(schema);
             let needs_subjects = fields.iter().flatten().any(|field| {
                 schema.columns.iter().any(|column| {
-                    column.id == *field && matches!(column.kind.as_str(), "lookup" | "formula")
+                    column.id == *field && matches!(column.kind.as_str(), "lookup" | "formula") && !plan.reads_rollup(&column.id)
                 })
             });
             let subjects = if needs_subjects {
@@ -423,6 +424,7 @@ impl super::Store {
                     let column =
                         field.and_then(|name| schema.columns.iter().find(|c| c.id == name));
                     let value = match column {
+                        Some(c) if plan.reads_rollup(&c.id) => serde_json::json!({"error":"This field reads another rollup"}),
                         Some(c) if c.kind == "formula" => {
                             match plan.evaluate(&row, &subject, &c.id) {
                                 Ok(crate::formula::Value::List(_)) => {
@@ -590,6 +592,53 @@ impl super::Store {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn rollup_targets_reject_transitive_rollups_and_batch_safe_formulas() {
+        use super::super::{Column, DatabaseOp, RowFormulaPlan, Schema};
+        let root = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(root.path()).unwrap();
+        let column = |id: &str, name: &str, kind: &str, config: Json| Column { id:id.into(), name:name.into(), kind:kind.into(), config };
+        let target = Schema { title_column:"title".into(), done_column:None, views:vec![], columns:vec![
+            column("title", "Title", "title", json!({})),
+            column("score", "Score", "number", json!({})),
+            column("safe", "Safe", "formula", json!({"formula":"{Score} * 2"})),
+            column("count", "Count", "rollup", json!({"relation":"$subitems","field":null,"fn":"count"})),
+            column("dependent", "Dependent", "formula", json!({"formula":"{Count} + 1"})),
+            column("transitive", "Transitive", "formula", json!({"formula":"{Dependent} + 1"})),
+        ] };
+        store.create_database("target", &target).unwrap();
+        for (id, rank, score) in [("a", "A", 2), ("b", "B", 3)] {
+            store.save_database_row("target", Some(id), rank, None, json!({"score":score}).as_object().unwrap(), "").unwrap();
+        }
+        let mut source = Schema { title_column:"title".into(), done_column:None, views:vec![], columns:vec![
+            column("title", "Title", "title", json!({})), column("refs", "Refs", "relation", json!({})),
+        ] };
+        for field in ["safe", "count", "dependent", "transitive"] {
+            source.columns.push(column(field, field, "rollup", json!({"relation":"refs","field":field,"fn":"sum"})));
+        }
+        source.columns.push(column("own", "Own", "formula", json!({"formula":"{safe} + 1"})));
+        store.create_database("source", &source).unwrap();
+        let refs = json!([{"kind":"record","id":"target","anchor":"row:a"},{"kind":"record","id":"target","anchor":"row:b"}]);
+        store.save_database_row("source", Some("row"), "A", None, json!({"refs":refs}).as_object().unwrap(), "").unwrap();
+        let mut rows = store.database_rollup_rows(&[crate::ItemRef::new("record", "source", Some("row:row"))]).unwrap().into_iter().flatten().collect::<Vec<_>>();
+        store.hydrate_database_rollups(&source, &mut rows).unwrap();
+        assert_eq!(rows[0].cells["safe"], json!(10.0));
+        for field in ["count", "dependent", "transitive"] { assert_eq!(rows[0].cells[field], json!({"error":"This field reads another rollup"})); }
+        assert_eq!(RowFormulaPlan::new(&source).evaluate(&rows[0], &Default::default(), "own").unwrap().to_json(), json!(11));
+
+        let mut restricted = source.clone();
+        restricted.columns.iter_mut().find(|column| column.id == "refs").unwrap().config = json!({"targetDatabase":"target"});
+        let error = store.save_database_schema("source", &restricted).unwrap_err();
+        assert!(error.contains("reads another rollup") && error.contains("Choose"), "{error}");
+        restricted.columns.retain(|column| !["count", "dependent", "transitive"].contains(&column.id.as_str()));
+        store.save_database_schema("source", &restricted).unwrap();
+        let revision = store.database("source").unwrap().unwrap().revision;
+        let bad = column("bad", "Bad total", "rollup", json!({"relation":"refs","field":"transitive","fn":"sum"}));
+        let error = store.apply_database_ops("source", revision, &[DatabaseOp::AddColumn { column:bad, index:None }]).unwrap_err();
+        assert!(error.contains("reads another rollup"), "{error}");
+        assert!(store.database("source").unwrap().unwrap().schema.columns.iter().all(|column| column.id != "bad"));
+    }
 
     #[test]
     fn batches_source_fields_and_distinguishes_missing_sources() {

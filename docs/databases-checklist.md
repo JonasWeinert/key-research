@@ -323,7 +323,7 @@ interface was built against a mocked host; this phase makes it true against the 
       date-time to a local time that does not exist moves it forward to the next valid
       time; an ambiguous local time takes the earlier occurrence. Record it in
       `docs/databases-contract-2.md` and test it.
-- [ ] 6c.4 Finish rollups (was 6.3). Decision: a rollup's field may be a stored column, a
+- [x] 6c.4 Finish rollups (was 6.3). Decision: a rollup's field may be a stored column, a
       lookup field, or a formula column of the target that does not itself depend on a
       rollup; it may not be a rollup column. The schema check rejects anything else with a
       message a person can act on, so there are no transitive rollup chains and no cycle

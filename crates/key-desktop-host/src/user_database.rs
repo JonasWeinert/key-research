@@ -2338,6 +2338,32 @@ mod tests {
     }
 
     #[test]
+    fn rollup_targets_recheck_formulas_after_target_schema_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let target = lifecycle.create(&store, &library, "Target").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"score".into(), name:"Score".into(), kind:"number".into(), config:json!({}) });
+        schema.columns.push(Column { id:"total".into(), name:"Total".into(), kind:"rollup".into(), config:json!({"relation":"$subitems","field":null,"fn":"count"}) });
+        schema.columns.push(Column { id:"result".into(), name:"Result".into(), kind:"formula".into(), config:json!({"formula":"{Score} * 2"}) });
+        store.save_database_schema(&target.id, &schema).unwrap();
+        store.save_database_row(&target.id, Some("target-row"), "A", None, json!({"score":5}).as_object().unwrap(), "").unwrap();
+        let table = lifecycle.create(&store, &library, "Source").unwrap();
+        let mut source = default_schema();
+        source.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({"targetDatabase":target.id}) });
+        source.columns.push(Column { id:"sum".into(), name:"Sum".into(), kind:"rollup".into(), config:json!({"relation":"refs","field":"result","fn":"sum"}) });
+        store.save_database_schema(&table.id, &source).unwrap();
+        store.save_database_row(&table.id, Some("source-row"), "A", None, json!({"refs":[{"kind":"record","id":target.id,"anchor":"row:target-row"}]}).as_object().unwrap(), "").unwrap();
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap().rows[0].cells["sum"], json!(10.0));
+        schema.columns.iter_mut().find(|column| column.id == "result").unwrap().config = json!({"formula":"{Total} + 1"});
+        store.save_database_schema(&target.id, &schema).unwrap();
+        crate::events::library_changed();
+        assert_eq!(lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap().rows[0].cells["sum"], json!({"error":"This field reads another rollup"}));
+    }
+
+    #[test]
     fn rollup_first_window_does_not_wait_for_full_snapshot() {
         let root = tempfile::tempdir().unwrap();
         let store = Store::open(root.path()).unwrap();

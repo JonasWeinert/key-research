@@ -3,7 +3,7 @@ use super::{Json, Schema, SnapshotRow, Store, e};
 use crate::formula::{Scope, Value, dependencies, from_json, parse_date};
 use crate::formula_catalog::normalize;
 use crate::formula_scope::{Env, FormulaMemo, Related, SourceScope, definitions};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Typed values resolved for the fields of a bound row's subject.
 pub type SubjectFormulaFields = HashMap<String, std::result::Result<Value, String>>;
@@ -14,6 +14,7 @@ pub struct RowFormulaPlan {
     columns: Vec<usize>,
     schema: Schema,
     volatile: bool,
+    rollup_dependent: HashSet<String>,
 }
 
 /// A draft expression parsed once and evaluated in the normal row scope.
@@ -45,6 +46,27 @@ impl RowFormulaPreview {
 }
 
 impl RowFormulaPlan {
+    /// Precompute columns that read a rollup, directly or through another formula.
+    pub fn rollup_dependent_fields(schema: &Schema) -> HashSet<String> {
+        let mut forbidden: HashSet<String> = schema.columns.iter().filter(|column| column.kind == "rollup").map(|column| column.id.clone()).collect();
+        let formulas: Vec<_> = schema.columns.iter().filter(|column| column.kind == "formula").map(|column| {
+            let names = column.config.get("formula").and_then(Json::as_str).and_then(dependencies).map(|(names, _)| names).unwrap_or_default();
+            (column, names)
+        }).collect();
+        loop {
+            let mut changed = false;
+            for (column, names) in &formulas {
+                if forbidden.contains(&column.id) { continue; }
+                if names.iter().any(|name| schema.columns.iter().find(|candidate| candidate.id == *name || normalize(&candidate.name) == normalize(name)).is_some_and(|candidate| forbidden.contains(&candidate.id))) {
+                    changed |= forbidden.insert(column.id.clone());
+                }
+            }
+            if !changed { break; }
+        }
+        forbidden
+    }
+
+    pub fn reads_rollup(&self, column_id: &str) -> bool { self.rollup_dependent.contains(column_id) }
     /// Infer formula result types from the current schema, following dependencies.
     /// Ambiguous expressions retain the evaluator's `any` type.
     pub fn result_types(schema: &Schema) -> HashMap<String, &'static str> {
@@ -239,6 +261,7 @@ impl RowFormulaPlan {
             columns: formulas.into_iter().map(|(index, _)| index).collect(),
             schema: schema.clone(),
             volatile,
+            rollup_dependent: Self::rollup_dependent_fields(schema),
         }
     }
 
