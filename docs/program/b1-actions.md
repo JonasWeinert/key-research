@@ -553,6 +553,20 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   host bibliography test (import, copy/export formats, .bib upsert, keys, pattern, auto-export
   file written, undo); actions-biblio-views before (B1_LEGACY=1) and after; office/integration;
   renderer suite 761 cases; typecheck. Gate: /tmp/b1f-shots-5 at 878f6a80, 110 images, zero changed.
+- [x] 13f Citations: 10 typed actions (`library.cite.render/attribution/resolve/links/items/
+  styles/installStyle/removeStyle/check/citedIn`). Public links name the action's own workspace in
+  the handler's arguments (resolve, links, and render with `links: true`), so no caller can name
+  another. Citation settings, the style picker, notes' citations and checks, DOCX citations, the
+  citation finder, copy links, deep links, Cited in, quote attributions and the PDF toolbar (Mark
+  as read through library.reading.get/set, the Cite source lookup and attribution) call them.
+  cite.ts/public-citations helpers keep their callers' `invoke` argument (unused, `_invoke`) to
+  avoid touching some 20 call sites in item 12's files. Tests: key-actions library_cite (workspace
+  hand-on); host citations test (render with/without links, attribution, items, styles, links,
+  resolve both workspaces, checks, cited in, install errors); actions-cite-views before
+  (B1_LEGACY=1) and after; citation-link, public-citations, CiteFinder, office/integration,
+  actions-views; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-6 at 38af0fc5, 110 images, zero changed (the PDF specimen hides the Read
+  button, so its typed calls have type and suite coverage only).
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
