@@ -222,6 +222,22 @@
     "office.citation.remove",
     "office.document.close",
     "office.slide.delete",
-    "office.text.replaceAll"
+    "office.text.replaceAll",
+    "plugin.data.delete"
+  ],
+  "pluginCaller": [
+    "plugin.data.declare",
+    "plugin.data.field.get",
+    "plugin.data.field.list",
+    "plugin.data.field.set",
+    "plugin.data.field.setMany",
+    "plugin.data.field.delete",
+    "plugin.data.record.get",
+    "plugin.data.record.put",
+    "plugin.data.record.putMany",
+    "plugin.data.record.delete",
+    "plugin.data.record.list",
+    "plugin.data.query",
+    "plugin.data.cache.clear"
   ]
 }
