@@ -31,7 +31,11 @@ type RunId = { runId: string };
 type FillCellId = Id & { property: string };
 type FillSummary = import("./FillSheet").RunSummary;
 type FillReview = { accepted: number; rejected: number; changedSince: number; entry: JournalEntry | null };
+export type WorkspaceRecord = Omit<import("./WorkspaceContent").RecordItem, "documentHash"> & { documentHash: string | null; updatedAt: number };
 export interface LibraryActionContract {
+  "library.records.get": [{ id: string }, WorkspaceRecord | null];
+  "library.records.list": [{ projectId?: string | null; query?: string | null; limit?: number | null; offset?: number | null }, WorkspaceRecord[]];
+  "library.records.save": [{ id?: string | null; kind: string; title: string; properties: Record<string, unknown>; body: string; expectedRevision?: number | null }, WorkspaceRecord];
   "library.projects.list": [Empty, { id: string; name: string; folder: string }[]];
   "library.projects.create": [{ name: string }, { id: string; name: string; folder: string }];
   "library.projects.membership": [{ projectId: string; recordId: string; present: boolean }, null];

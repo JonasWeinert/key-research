@@ -339,9 +339,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
   and full workspace typecheck. No control or stylesheet changed.
-- [ ] 12z Add typed workspace record get/list/save contracts.
+- [x] 12z Add typed workspace record get/list/save contracts.
   Test: library_records closed/exact-JSON/default/schema/routes; real-host revision fences,
   failed-save atomicity, kinds, FTS/project/paging parity and unchanged bodies; typecheck.
+  Passed: all 52 portable tests and the real-host record test. Full workspace typecheck
+  passed. Existing kinds and size validation stay in key-library; no UI control changed.
 - [ ] 12aa Add typed analysis-options and source reanalysis contracts.
   Test: library_analysis closed/default/false/null/schema/routes; real-host layout-engine
   options/outdated counts/reanalysis queue and missing-source parity; full typecheck.

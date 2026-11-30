@@ -429,6 +429,135 @@ mod tests {
     }
 
     #[test]
+    fn actions_records_keep_revision_fences_atomic_failures_search_and_project_scopes() {
+        with_workspace_action_host(true, |_, legacy, reply| {
+            let run = |name: &str, args: Value| {
+                let result = reply(name, args);
+                assert_eq!(result["ok"], true, "{result}");
+                result["result"].clone()
+            };
+            assert_eq!(
+                run("library.records.get", json!({"id":"missing"})),
+                Value::Null
+            );
+            let original = json!({"id":"proof","kind":"page","title":"  Scarlet Heron  ","properties":{"reviewed":false,"future":{"value":null,"order":[3,1,3]}},"body":"# Reading\n\nHidden orchid\n"});
+            let record = run("library.records.save", original.clone());
+            assert_eq!(record["title"], "Scarlet Heron");
+            assert_eq!(record["body"], original["body"]);
+            assert_eq!(record["properties"], original["properties"]);
+            assert_eq!(record["revision"], 1);
+            assert_eq!(record, legacy("workspace_record", json!({"id":"proof"})));
+            for kind in ["note", "document", "database", "file"] {
+                let other = run(
+                    "library.records.save",
+                    json!({"kind":kind,"title":format!("Other {kind}"),"properties":{},"body":"","expectedRevision":null}),
+                );
+                assert_eq!(other["kind"], kind);
+            }
+            for args in [
+                json!({}),
+                json!({"projectId":null,"query":null,"limit":null,"offset":null}),
+                json!({"query":"hidden orchid"}),
+                json!({"query":"  "}),
+                json!({"query":"%_"}),
+                json!({"query":"\"quoted\""}),
+                json!({"limit":0}),
+                json!({"limit":501,"offset":2}),
+            ] {
+                assert_eq!(
+                    run("library.records.list", args.clone()),
+                    legacy("workspace_records", args)
+                );
+            }
+            assert_eq!(
+                run("library.records.list", json!({"query":"hidden orchid"})),
+                json!([record.clone()])
+            );
+            let project = run("library.projects.create", json!({"name":"Record proof"}));
+            run(
+                "library.projects.membership",
+                json!({"projectId":project["id"],"recordId":"proof","present":true}),
+            );
+            assert_eq!(
+                run("library.records.list", json!({"projectId":project["id"]})),
+                json!([record.clone()])
+            );
+            assert_eq!(
+                run("library.records.list", json!({"projectId":"missing"})),
+                json!([])
+            );
+            let mut edit = original.clone();
+            edit["title"] = json!("Golden Heron");
+            edit["body"] = json!("New synapse");
+            edit["expectedRevision"] = record["revision"].clone();
+            let saved = run("library.records.save", edit.clone());
+            assert_eq!(saved["revision"], 2);
+            assert_eq!(saved["body"], "New synapse");
+            assert_eq!(
+                run("library.records.list", json!({"query":"hidden orchid"})),
+                json!([])
+            );
+            assert_eq!(
+                run("library.records.list", json!({"query":"New synapse"})),
+                json!([saved.clone()])
+            );
+            let mut wrong_kind = edit.clone();
+            wrong_kind["expectedRevision"] = saved["revision"].clone();
+            wrong_kind["kind"] = json!("note");
+            let mut blank_title = edit.clone();
+            blank_title["expectedRevision"] = saved["revision"].clone();
+            blank_title["title"] = json!("  ");
+            let mut missing = edit.clone();
+            missing["id"] = json!("missing");
+            let mut oversized = edit.clone();
+            oversized["expectedRevision"] = saved["revision"].clone();
+            oversized["properties"] = json!({"large":"x".repeat(65536)});
+            let mut body_too_large = edit.clone();
+            body_too_large["expectedRevision"] = saved["revision"].clone();
+            body_too_large["body"] = json!("x".repeat(1024 * 1024 + 1));
+            for (args, message) in [
+                (original, "Record changed"),
+                (edit, "Record changed"),
+                (wrong_kind, "Record kind cannot be changed"),
+                (blank_title, "Name must contain"),
+                (missing, "Record no longer exists"),
+                (oversized, "Record requires object properties"),
+                (body_too_large, "Record requires object properties"),
+            ] {
+                let failure = reply("library.records.save", args);
+                assert_eq!(failure["ok"], false);
+                assert_eq!(failure["error"]["code"], "execution_failed");
+                assert!(
+                    failure["error"]["message"]
+                        .as_str()
+                        .unwrap()
+                        .contains(message),
+                    "{failure}"
+                );
+                assert_eq!(run("library.records.get", json!({"id":"proof"})), saved);
+            }
+            for kind in ["source", "future-kind"] {
+                assert_eq!(
+                    reply(
+                        "library.records.save",
+                        json!({"kind":kind,"title":"Rejected","properties":{},"body":""})
+                    )["error"]["code"],
+                    "execution_failed"
+                );
+            }
+            assert_eq!(
+                run("library.records.list", json!({"query":"Rejected"})),
+                json!([])
+            );
+            assert_eq!(
+                run("library.records.list", json!({"projectId":project["id"]})),
+                json!([saved.clone()])
+            );
+            assert_eq!(legacy("workspace_record", json!({"id":"proof"})), saved);
+        });
+    }
+
+    #[test]
     fn actions_query_real_sources_facets_and_indexed_notes_with_legacy_parity() {
         with_action_host(|legacy, run| {
             let source = run(

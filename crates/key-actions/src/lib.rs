@@ -18,5 +18,6 @@ pub mod projects;
 pub mod properties;
 pub mod queries;
 pub mod reading;
+pub mod records;
 pub mod tags;
 pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, desktop_routes, prepare};
