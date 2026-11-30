@@ -22,6 +22,7 @@ Status keys:
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes): done. Full harness run against the review's baseline: S2 147→23 unique (the rest are bare inline titles, by design), S5 7→2 (PRISMA SVG text, S1), S3 48→19 unique against the right-edge pass, P0-1, P0-4 and P0-6 fixed. Tests: vitest (renderer suites, anchored-overlay), key-plugin-api themes, test:ui-standards, typecheck, layers, ownership, ui-standards, theme-colors, build | done | `wave/ux-fix-a` |
 | UX fix batch B: S1 pane-sized overflow, remaining P0/P1 view fixes, S6 sheet and button unification, S7 shell state, the gaps (onboarding, quick capture, workspace switcher, launcher) | open | after the first area moves land |
+| Shell composition customisation: a layout model for the shell (sidebar left/right, tabs horizontal/vertical, an activity bar on either side or off, tab style attached/floating with padding and rounding, inspector side, status bar, title bar density). User settings in Appearance › Layout with live preview. Theme plugins can contribute layout presets and modes. Starts after F lands, before UX batch B (which then makes every layout fit narrow panes) | open | next |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
