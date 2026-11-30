@@ -161,7 +161,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/request.test.ts` (Host, Origin, peer, auth syntax, body limits).
 - [x] 3 Authorize shared catalogue calls with read-only, action, workspace and window limits.
   Test: `main/api/dispatch.test.ts` (real B1 service, forbidden calls, live ownership).
-- [ ] 4 Add REST discovery/invocation over the same validation and error envelopes.
+- [x] 4 Add REST discovery/invocation over the same validation and error envelopes.
   Test: `main/api/http.test.ts` (unknown/closed inputs, routing and identical replies).
 - [ ] 5 Add ordered, scoped SSE events with replay, backpressure and revocation cleanup.
   Test: `main/api/events.test.ts` and REST event-order assertions.

@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Readable } from "node:stream";
-import type { IncomingMessage } from "node:http";
 import { bearer, checkRequest, readJson } from "./request";
-export function request(body: string | Buffer = "", headers: Record<string, string> = {}, url = "/v1/actions", method = "GET"): IncomingMessage {
-  const stream = Readable.from([body]);
-  return Object.assign(stream, { headers: { host: "127.0.0.1:47616", ...headers }, rawHeaders: Object.entries(headers).flat(), url, method, socket: { remoteAddress: "127.0.0.1" } }) as unknown as IncomingMessage;
-}
+import { request } from "./http-testing";
 describe("local request boundary", () => {
   it("accepts exact loopback authority and refuses DNS rebinding, remote peers and browser origins", () => {
     expect(checkRequest(request(), 47616).pathname).toBe("/v1/actions");
-    for (const headers of [{ host: "localhost:47616" }, { host: "evil.test:47616" }, { host: "127.0.0.1:47617" }, { origin: "null" }, { origin: "https://evil.test" }]) expect(() => checkRequest(request("", headers), 47616)).toThrow();
+    for (const headers of [{ host: "localhost:47616" }, { host: "evil.test:47616" }, { host: "127.0.0.1:47617" }, { origin: "null" }, { origin: "https://evil.test" }] as Record<string, string>[]) expect(() => checkRequest(request("", headers), 47616)).toThrow();
     const remote = request(); Object.assign(remote.socket, { remoteAddress: "192.168.1.1" }); expect(() => checkRequest(remote, 47616)).toThrow("Loopback");
     for (const path of ["http://evil.test/v1/actions", "//evil.test/", "/\\evil.test/", "/v1/actions#x"]) expect(() => checkRequest(request("", {}, path), 47616)).toThrow();
     const duplicate = request(); duplicate.rawHeaders = ["Host", "127.0.0.1:47616", "host", "evil.test"];
