@@ -72,7 +72,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 1 Extract Highwire, Dublin Core and Open Graph metadata with deterministic precedence — test: `web_meta::tests::meta_tags`.
 - [x] 2 Extract schema.org JSON-LD articles, images and videos with structured creators — test: `web_meta::tests::json_ld`.
 - [x] 3 Read COinS, canonical/alternate and unAPI hints with safe URL resolution — test: `web_meta::tests::discovery`.
-- [ ] 4 Find fallback DOI/arXiv/PMID/ISBN identifiers without overriding explicit metadata; prove ingest preserves edits — test: `web_meta::tests::identifiers` and `web_meta::tests::ingest`.
+- [x] 4 Find fallback DOI/arXiv/PMID/ISBN identifiers without overriding explicit metadata; prove ingest preserves edits — test: `web_meta::tests::identifiers` and `web_meta::tests::ingest`.
 - [ ] 5 Validate time/region anchors and round-trip source links — test: `media::anchors::tests`.
 - [ ] 6 Parse WebVTT/SRT captions into safe ordered transcript cues — test: `media::captions::tests`.
 - [ ] 7 Persist media, validated annotations and indexed transcript text through ordinary sources — test: `media::tests`.

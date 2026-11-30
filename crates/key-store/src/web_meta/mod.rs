@@ -1,6 +1,7 @@
 //! Shared, offline web metadata extraction. Input HTML is data, never executable code.
 mod json_ld;
 mod discovery;
+mod identifiers;
 
 use crate::{html_dom::{Dom, ROOT}, ingest::Candidate, Result};
 use serde::Serialize;
@@ -128,14 +129,45 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
             b.put("year", json!(year), 50);
         }
     }
+    identifiers::extract(&dom, url, &mut b);
     let mut candidate = b.finish();
     candidate.attachments = discovery::attachments(&hints);
-    Ok(Extracted { candidate, hints, ..Default::default() })
+    let identifiers = ["doi", "arxivId", "pmid", "isbn"].into_iter().filter_map(|k| candidate.fields.get(k).and_then(Value::as_str).map(|v| (k.into(), v.into()))).collect();
+    Ok(Extracted { candidate, hints, identifiers })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn identifiers() {
+        let e = extract("<main><p>doi:10.1234/ABC</p><p>arXiv:2401.12345v2</p><p>PMID: 001234</p><p>ISBN: 978-0-262-03384-8</p><section id=references>doi:10.9999/wrong</section></main><script>doi:10.2222/script</script>", "https://e.org/article").unwrap();
+        assert_eq!(e.identifiers["doi"], "10.1234/abc");
+        assert_eq!(e.identifiers["arxivId"], "2401.12345");
+        assert_eq!(e.identifiers["pmid"], "1234");
+        assert_eq!(e.identifiers["isbn"], "9780262033848");
+        let e = extract("<meta name=citation_doi content='10.5555/explicit'><p>doi:10.1234/other</p>", "https://e.org/article").unwrap();
+        assert_eq!(e.identifiers["doi"], "10.5555/explicit");
+        assert!(extract("<p>doi:10.1234/one doi:10.1234/two</p>", "https://e.org").unwrap().identifiers.is_empty());
+        assert_eq!(extract("", "https://arxiv.org/abs/2401.12345v2").unwrap().identifiers["arxivId"], "2401.12345");
+        assert_eq!(extract("", "https://pubmed.ncbi.nlm.nih.gov/12345/").unwrap().identifiers["pmid"], "12345");
+    }
+    #[test]
+    fn ingest() {
+        use crate::{Store, BatchEdit, ingest::IngestRequest};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let request = || IngestRequest { candidate: extract("<meta name=citation_title content='Article'><meta name=citation_doi content='10.1234/article'>", "https://e.org/article").unwrap().candidate, origin: json!({"kind":"web-clip"}), ..Default::default() };
+        let first = store.ingest(&request()).unwrap();
+        let id = first.source_id.unwrap();
+        store.edit_sources(std::slice::from_ref(&id), &BatchEdit { patch: json!({"title":"Edited title"}).as_object().unwrap().clone(), by_hand: true, ..Default::default() }, None).unwrap();
+        let second = store.ingest(&request()).unwrap();
+        assert!(second.existed);
+        assert_eq!(second.source_id.as_deref(), Some(id.as_str()));
+        assert_eq!(store.source(&id).unwrap().unwrap().title(), "Edited title");
+        assert!(second.conflicts.iter().any(|c| c.field == "title" && c.edited));
+        assert_eq!(store.source_origins(&id).unwrap().records.len(), 2);
+    }
     #[test]
     fn discovery() {
         let html = r#"<base href='/journal/'>
