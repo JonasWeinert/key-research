@@ -32,7 +32,7 @@ pub fn preview(
     } else {
         String::new()
     };
-    key_store::web_meta::preview::preview(
+    let mut result = key_store::web_meta::preview::preview(
         store,
         &html,
         url,
@@ -54,6 +54,11 @@ pub fn preview(
                 };
                 if let Some((work, extra)) = web_search::identifiers::resolve(web, &id)? {
                     let mut candidate = source_move::from_work(&work);
+                    if work.kind.as_deref() == Some("software") {
+                        candidate
+                            .fields
+                            .insert("itemType".into(), serde_json::json!("computerProgram"));
+                    }
                     if let Some(extra) = extra.as_object() {
                         for (k, v) in extra {
                             if !v.is_null() {
@@ -73,7 +78,35 @@ pub fn preview(
             }
             Ok(None)
         },
-    )
+    )?;
+    if !page {
+        let kind = args["kind"].as_str().unwrap_or("link");
+        if let Some((physical, item_type)) = match kind {
+            "image" => Some(("image", "artwork")),
+            "video" => Some(("video", "videoRecording")),
+            _ => None,
+        } {
+            result.extracted.candidate.kind = Some(physical.into());
+            result
+                .extracted
+                .candidate
+                .fields
+                .insert("itemType".into(), serde_json::json!(item_type));
+        }
+        if let Some(title) = args["title"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty() && s.len() <= 2000)
+        {
+            result
+                .extracted
+                .candidate
+                .fields
+                .insert("title".into(), serde_json::json!(title));
+        }
+        result.matches =
+            store.match_identifiers(&[result.extracted.candidate.match_query("page")])?;
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -111,4 +144,40 @@ mod tests {
         );
         assert_eq!(p.extracted.candidate.fields["title"], "target.test");
     }
+}
+
+pub fn save(
+    library: &super::library_store::Library,
+    web: &web_search::WebSearch,
+    args: &Value,
+) -> Result<key_store::web_meta::save::Saved, String> {
+    let store = &library.store;
+    let draft: key_store::web_meta::save::Draft =
+        serde_json::from_value(args["draft"].clone()).map_err(|e| e.to_string())?;
+    draft.validate(store)?;
+    let p = preview(store, web, args)?;
+    let url = args["url"].as_str().ok_or("Missing URL")?;
+    let kind = args["kind"].as_str().unwrap_or("page");
+    let html = if matches!(kind, "page" | "selection") {
+        std::fs::read_to_string(args["htmlPath"].as_str().ok_or("Missing HTML")?)
+            .map_err(|e| e.to_string())?
+    } else {
+        String::new()
+    };
+    let result = key_store::web_meta::save::clip(store, &p, &html, url, kind, &draft, || {
+        let value = super::media_commands::dispatch_with_fetch(
+            store,
+            "store_source_import_url",
+            &serde_json::json!({"url":url}),
+            &super::media_fetch::fetch,
+        )
+        .ok_or("Import unavailable")??;
+        store
+            .source(value["id"].as_str().ok_or("No saved source")?)?
+            .ok_or("Saved source disappeared".into())
+    })?;
+    library.indexer.wake();
+    library.openalex.focus(&result.id);
+    library.openalex.wake();
+    Ok(result)
 }

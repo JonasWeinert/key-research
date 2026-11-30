@@ -5,10 +5,11 @@ export interface Clip {
 }
 export interface PreviewInput extends Clip { enrich: boolean }
 export interface ExtensionApi {
+  save?(clip: Clip & { draft: SaveDraft }): Promise<unknown>;
   preview?(clip: PreviewInput): Promise<unknown>;
   targets?(workspaceId?: string): Promise<unknown>;
   info(): Promise<{ workspace?: { id: string; name: string }; canClip: boolean; canCite: boolean }>;
-  pdf?(path: string, url: string, workspaceId?: string): Promise<{ id: string; title: string }>;
+  pdf?(path: string, url: string, workspaceId?: string, sourceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
   search(query: string, workspaceId?: string): Promise<unknown>;
   bibliography?(existing: string, incoming: string, workspaceId?: string): Promise<{ text: string }>;

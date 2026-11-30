@@ -42,7 +42,9 @@
     }
     const html = clone.outerHTML;
     if (new TextEncoder().encode(html).length > MAX_HTML) throw Error("This page is too large to save (8 MB maximum)");
-    return { kind, url: target, pageUrl, title: (doc.title || target).slice(0, 300), html, ...(anchor ? { anchor } : {}) };
+    const targetElement = kind === "image" ? [...doc.images].find(e => e.currentSrc === target || e.src === target) : kind === "link" ? [...doc.links].find(e => e.href === target) : kind === "video" ? [...doc.querySelectorAll("video")].find(e => e.currentSrc === target || e.src === target) : null;
+    const targetTitle = targetElement?.getAttribute("alt") || targetElement?.getAttribute("title") || (kind === "link" ? targetElement?.textContent : "");
+    return { kind, url: target, pageUrl, title: (["link","image","video"].includes(kind) ? targetTitle?.trim() || target : doc.title || target).slice(0, 300), html, ...(anchor ? { anchor } : {}) };
   };
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

@@ -1,0 +1,338 @@
+//! Explicit user edits after import, using the ordinary journal, origins, tags and notes.
+use crate::{BatchEdit, Result, Source, Store, ingest::Candidate};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Draft {
+    #[serde(default)]
+    pub patch: Map<String, Value>,
+    pub authors: Option<Vec<String>>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub note: String,
+    pub collection_id: Option<String>,
+    pub update_id: Option<String>,
+    #[serde(default)]
+    pub save_pdf: bool,
+}
+impl Draft {
+    pub fn validate(&self, store: &Store) -> Result<()> {
+        for (key, value) in &self.patch {
+            if ![
+                "itemType",
+                "title",
+                "containerTitle",
+                "date",
+                "volume",
+                "issue",
+                "pages",
+                "doi",
+                "isbn",
+                "issn",
+                "pmid",
+                "pmcid",
+                "arxivId",
+                "publisher",
+                "abstract",
+                "language",
+            ]
+            .contains(&key.as_str())
+                || value.as_str().is_none_or(|s| {
+                    s.chars().count() > if key == "abstract" { 20000 } else { 2000 }
+                })
+            {
+                return Err(format!("Invalid metadata edit: {key}"));
+            }
+            if key == "title" && value.as_str().is_none_or(|s| s.trim().is_empty()) {
+                return Err("Give this source a title".into());
+            }
+        }
+        if self
+            .authors
+            .as_ref()
+            .is_some_and(|a| a.len() > 200 || a.iter().any(|a| a.chars().count() > 500))
+            || self.tags.len() > 100
+            || self.tags.iter().any(|a| a.chars().count() > 500)
+            || self.note.chars().count() > 10000
+        {
+            return Err("Save draft exceeds its limits".into());
+        }
+        if let Some(id) = &self.collection_id {
+            if !store.collections()?.iter().any(|c| &c.id == id) {
+                return Err("That collection no longer exists. Choose another destination.".into());
+            }
+        }
+        if let Some(id) = &self.update_id {
+            if store.source(id)?.is_none() {
+                return Err("That source is no longer in this workspace".into());
+            }
+        }
+        Ok(())
+    }
+}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Saved {
+    pub id: String,
+    pub title: String,
+    pub note_id: Option<String>,
+    pub source: Source,
+}
+pub fn apply(
+    store: &Store,
+    id: &str,
+    candidate: &Candidate,
+    draft: &Draft,
+    url: &str,
+) -> Result<Saved> {
+    draft.validate(store)?;
+    store.reconcile(
+        id,
+        candidate,
+        &json!({"kind":"browser-clip","url":url}),
+        &[],
+    )?;
+    let mut patch = draft.patch.clone();
+    if let Some(authors) = &draft.authors {
+        let c = Candidate {
+            authors: authors.clone(),
+            ..Default::default()
+        };
+        patch.insert(
+            "creators".into(),
+            json!(
+                c.clean_creators()
+                    .iter()
+                    .map(|a| &a.creator)
+                    .collect::<Vec<_>>()
+            ),
+        );
+    }
+    store.edit_sources(
+        &[id.to_string()],
+        &BatchEdit {
+            patch,
+            tags_add: draft.tags.clone(),
+            collections_add: draft.collection_id.iter().cloned().collect(),
+            by_hand: true,
+            ..Default::default()
+        },
+        Some("Save from browser"),
+    )?;
+    let note_id = if draft.note.trim().is_empty() {
+        None
+    } else {
+        use sha2::{Digest, Sha256};
+        let origin = format!(
+            "browser-clip:{id}:{:x}",
+            Sha256::digest(draft.note.as_bytes())
+        );
+        Some(if let Some(note) = store.note_by_origin(&origin)? {
+            note.id
+        } else {
+            store
+                .save_note(None, Some(id), "Browser clip", &draft.note, Some(&origin))?
+                .id
+        })
+    };
+    let source = store.source(id)?.ok_or("Saved source disappeared")?;
+    Ok(Saved {
+        id: source.id.clone(),
+        title: source.title().to_string(),
+        note_id,
+        source,
+    })
+}
+/// Save one captured source; callers provide only network/media byte acquisition.
+pub fn clip(
+    store: &Store,
+    preview: &super::preview::Preview,
+    html: &str,
+    url: &str,
+    kind: &str,
+    draft: &Draft,
+    import: impl Fn() -> Result<Source>,
+) -> Result<Saved> {
+    draft.validate(store)?;
+    if preview.extracted.page_state != "page" {
+        return Err("Finish the check in this tab, then retry. No page was saved.".into());
+    }
+    if html.len() > super::MAX_HTML_BYTES {
+        return Err("Page exceeds 8 MiB".into());
+    }
+    let source = if let Some(id) = &draft.update_id {
+        let source = store.source(id)?.ok_or("Source disappeared")?;
+        let pdf_target = kind == "pdf"
+            && (source.kind == "pdf"
+                || source.fields.get("mime").and_then(Value::as_str) == Some("application/pdf"));
+        if !pdf_target
+            && !preview
+                .matches
+                .iter()
+                .any(|m| m.certain && &m.source_id == id)
+        {
+            return Err(
+                "The page no longer matches that source. Read it again before updating.".into(),
+            );
+        }
+        source
+    } else if preview.extracted.candidate.kind.as_deref() == Some("video") {
+        store.import_media_video_url(
+            url,
+            preview
+                .extracted
+                .candidate
+                .fields
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or(url),
+            json!({"kind":"browser-clip","url":url}),
+        )?
+    } else if matches!(kind, "page" | "selection") {
+        store.import_web_html(url, html)?
+    } else if kind == "pdf" {
+        return Err("Upload this PDF through the browser before saving its metadata".into());
+    } else {
+        import()?
+    };
+    let empty = Candidate::default();
+    apply(
+        store,
+        &source.id,
+        if kind == "pdf" {
+            &empty
+        } else {
+            &preview.extracted.candidate
+        },
+        draft,
+        url,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saves_a_real_snapshot_and_refuses_checks_and_unrelated_updates_before_mutation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let html = "<meta name=citation_title content='Work'><main><p>Evidence</p><script>attack()</script></main>";
+        let preview =
+            super::super::preview::preview(&store, html, "https://e.org/work", false, |_| panic!())
+                .unwrap();
+        let result = clip(
+            &store,
+            &preview,
+            html,
+            "https://e.org/work",
+            "page",
+            &Draft::default(),
+            || panic!("page does not fetch media"),
+        )
+        .unwrap();
+        assert_eq!(result.source.kind, "web");
+        let snapshot = std::fs::read_to_string(result.source.file_path().unwrap()).unwrap();
+        assert!(snapshot.contains("Evidence"));
+        assert!(!snapshot.contains("attack()"));
+        let blocked = super::super::preview::preview(
+            &store,
+            "<title>Just a moment...</title>",
+            "https://e.org/check",
+            false,
+            |_| panic!(),
+        )
+        .unwrap();
+        assert!(
+            clip(
+                &store,
+                &blocked,
+                "",
+                "https://e.org/check",
+                "page",
+                &Draft::default(),
+                || panic!()
+            )
+            .is_err()
+        );
+        let unrelated = super::super::preview::preview(
+            &store,
+            "<title>Other work</title>",
+            "https://other.test/",
+            false,
+            |_| panic!(),
+        )
+        .unwrap();
+        assert!(
+            clip(
+                &store,
+                &unrelated,
+                "",
+                "https://other.test/",
+                "page",
+                &Draft {
+                    update_id: Some(result.id),
+                    ..Default::default()
+                },
+                || panic!()
+            )
+            .is_err()
+        );
+        assert_eq!(store.summary().unwrap().0, 1);
+    }
+    #[test]
+    fn edited_fields_tags_collection_and_note_use_existing_models() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let collection = store.create_collection("Papers", None, None).unwrap();
+        let source = store
+            .insert_source(
+                serde_json::from_value(json!({"kind":"web","title":"Page","doi":"10.1234/work"}))
+                    .unwrap(),
+            )
+            .unwrap();
+        let candidate =
+            serde_json::from_value(json!({"title":"Registry","doi":"10.1234/work","year":2024}))
+                .unwrap();
+        let draft = Draft {
+            patch: json!({"title":"My title"}).as_object().unwrap().clone(),
+            authors: Some(vec!["Jane Doe".into()]),
+            tags: vec!["AI".into()],
+            note: "Evidence to revisit".into(),
+            collection_id: Some(collection.id.clone()),
+            ..Default::default()
+        };
+        let saved = apply(&store, &source.id, &candidate, &draft, "https://e.org/work").unwrap();
+        assert_eq!(saved.title, "My title");
+        assert_eq!(
+            store.notes(&source.id).unwrap()[0].body,
+            "Evidence to revisit"
+        );
+        assert!(saved.source.tags.iter().any(|s| s == "AI"));
+        assert!(saved.source.collections.contains(&collection.id));
+        let repeated = apply(&store, &source.id, &candidate, &draft, "https://e.org/work").unwrap();
+        assert_eq!(saved.note_id, repeated.note_id);
+        assert_eq!(store.notes(&source.id).unwrap().len(), 1);
+        assert!(store.source_origins(&source.id).unwrap().records.len() >= 2);
+    }
+    #[test]
+    fn rejects_missing_targets_and_foreign_fields_before_writing() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let draft = Draft {
+            collection_id: Some("missing".into()),
+            ..Default::default()
+        };
+        assert!(draft.validate(&store).is_err());
+        let draft = Draft {
+            patch: json!({"filePath":"/private/data"})
+                .as_object()
+                .unwrap()
+                .clone(),
+            ..Default::default()
+        };
+        assert!(draft.validate(&store).is_err());
+        assert_eq!(store.summary().unwrap().0, 0);
+    }
+}

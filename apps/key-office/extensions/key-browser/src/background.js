@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "save-model.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "save-model.js", "pdf-bytes.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -71,11 +71,7 @@ async function clipTab(tabId, intent = {}) {
     const url = KeyBrowser.pageCapabilities(tab).url;
     if (!url) throw Error("Choose a web PDF to save");
     const fetched = await fetch(url, { credentials: "include" });
-    if (!fetched.ok) throw Error(`The PDF could not be fetched (${fetched.status})`);
-    if (Number(fetched.headers?.get("content-length")) > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
-    const blob = await fetched.blob();
-    if (blob.size > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
-    if (new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer()) !== "%PDF-") throw Error("This response is not a PDF");
+    const blob = await KeyBrowser.readPdf(fetched);
     const params = new URLSearchParams({ url, ...(intent.workspaceId ? { workspaceId: intent.workspaceId } : {}) });
     response = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
   } else {
@@ -126,6 +122,30 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "save") {
+    const tab = await api.tabs.get(message.tabId);
+    const pageUrl = new URL(tab.url); pageUrl.hash = "";
+    const expected = new URL(message.url); expected.hash = "";
+    if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before saving.");
+    const draft = KeyBrowser.saveDraft(message.draft), pdfPage = KeyBrowser.pageCapabilities(tab).kind === "pdf";
+    const capture = pdfPage ? { kind: "pdf", url: tab.url, pageUrl: tab.url, title: tab.title || "PDF", html: "" } : await captureTab(tab.id, message.intent ?? {});
+    if (!capture) throw Error("Could not read this page. Reload it, then retry.");
+    if (pdfPage) { const imported = await clipTab(tab.id, { workspaceId: message.workspaceId }); draft.updateId = imported.id; }
+    const response = await key("/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, draft }) });
+    const result = await response.json(); if (!response.ok) throw Error(result.error || "Key could not save this page");
+    if (draft.savePdf && !pdfPage && message.pdfUrl) {
+      try {
+        const fetched = await fetch(message.pdfUrl, { credentials: "include" });
+        const blob = await KeyBrowser.readPdf(fetched);
+        const params = new URLSearchParams({ url: message.pdfUrl, workspaceId: message.workspaceId, sourceId: result.id });
+        const uploaded = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+        if (!uploaded.ok) throw Error("Key could not attach the PDF"); result.pdfSaved = true;
+      } catch (error) { result.pdfError = error.message; }
+    }
+    const { recent } = await api.storage.local.get("recent");
+    await api.storage.local.set({ recent: KeyBrowser.recentClips([{ id: result.id, title: result.title || capture.title, savedAt: Date.now() }, ...KeyBrowser.recentClips(recent).filter(c => c.id !== result.id)]) });
+    return result;
+  }
   if (message.keyUi === "panelDraft") return panel.draft(await api.tabs.get(message.tabId), message.url, message.draft);
   if (message.keyUi === "targets") {
     const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
@@ -141,7 +161,8 @@ async function uiRequest(message) {
     await api.storage.local.set({ targetPreferences: preferences }); return { ok: true };
   }
   if (message.keyUi === "preview") {
-    const capture = await captureTab(message.tabId, message.intent ?? {});
+    const tab = await api.tabs.get(message.tabId);
+    const capture = KeyBrowser.pageCapabilities(tab).kind === "pdf" ? { kind: "pdf", url: tab.url, pageUrl: tab.url, title: tab.title || "PDF", html: "" } : await captureTab(message.tabId, message.intent ?? {});
     if (!capture) throw Error("Could not read this page. Reload the tab, then retry.");
     const response = await key("/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, enrich: message.enrich !== false }) });
     const preview = await response.json();
@@ -155,7 +176,7 @@ async function uiRequest(message) {
   if (message.keyUi === "panelState") {
     const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab) throw Error("Choose a browser tab");
-    return { ...await panel.state(tab.id), tab: { id: tab.id, url: tab.url, title: tab.title } };
+    return { ...await panel.state(tab.id), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
   }
   if (["search", "cite"].includes(message.keyUi)) {
     const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };

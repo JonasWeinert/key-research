@@ -7,6 +7,7 @@ mod json_ld;
 mod microdata;
 mod platforms;
 pub mod preview;
+pub mod save;
 mod tags;
 
 use crate::{

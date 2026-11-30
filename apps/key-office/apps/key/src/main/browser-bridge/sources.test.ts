@@ -92,3 +92,17 @@ it("enumerates known workspaces and asks only the selected workspace for its col
  expect(await service.targets!('other')).toMatchObject({workspace:{id:'other'},workspaces:[{id:'w'},{id:'other'}],collections:[{id:'c'}]});
  expect(invoke).toHaveBeenCalledWith('store_collections',{},'other');await expect(service.targets!('missing')).rejects.toThrow('Unknown workspace');
 });
+
+it("sends explicit Save edits through Rust and attaches a PDF as the saved source's full text",async()=>{
+ const paths:string[]=[];const invoke=vi.fn(async(c:string,a:Record<string,unknown>)=>{if(c==='web_clip_save'){paths.push(String(a.htmlPath));expect(await readFile(String(a.htmlPath),'utf8')).toBe(clip.html);expect(a.draft).toEqual({patch:{title:'Edited'},tags:[],note:'',savePdf:true});return{id:'saved',title:'Edited'};}return{id:'saved',title:'Edited'};});const changed=vi.fn();const api=browserExtensionApi({invoke:invoke as any,workspace,changed});
+ expect(await api.save!({...clip,draft:{patch:{title:'Edited'},tags:[],note:'',savePdf:true}})).toMatchObject({id:'saved'});await expect(access(paths[0])).rejects.toThrow();
+ await api.pdf!('/tmp/Article.pdf','https://publisher.test/a.pdf','w','saved');expect(invoke).toHaveBeenCalledWith('store_full_text_add',{id:'saved',path:'/tmp/Article.pdf',primary:false},'w');expect(invoke).not.toHaveBeenCalledWith('store_import_files',expect.anything(),'w');
+});
+
+it("preserves selection capture through the new Save route's existing annotation intent",async()=>{
+ const anchor={version:1,kind:'web',selectors:[{type:'TextQuoteSelector',exact:'evidence',prefix:'',suffix:''},{type:'TextPositionSelector',start:0,end:8}]};
+ const invoke=vi.fn(async(c:string)=>c==='web_clip_save'?{id:'s',source:{id:'s',kind:'web',fileHash:'hash'}}:null);
+ const service=browserExtensionApi({invoke:invoke as any,workspace,changed(){}});
+ await service.save!({...clip,kind:'selection',anchor,draft:{patch:{},tags:[],note:'',savePdf:false}});
+ expect(invoke).toHaveBeenCalledWith('library_apply_annotations',{hash:'hash',deleted:[],upserts:[expect.objectContaining({documentId:'s',anchor,text:'evidence'})]},'w');
+});

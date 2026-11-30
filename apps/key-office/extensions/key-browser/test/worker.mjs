@@ -21,6 +21,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }), setup } =
   const context = vm.createContext({ KeyCommandRegistry: { CommandRegistry, browserCommands }, chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
+  vm.runInContext(readFileSync(new URL("../src/pdf-bytes.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/save-model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/panel-routing.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);

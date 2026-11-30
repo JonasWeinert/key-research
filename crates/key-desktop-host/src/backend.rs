@@ -3539,6 +3539,9 @@ impl Host {
             return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
+        if command == "web_clip_save" {
+            return tokio::task::block_in_place(|| browser_preview::save(&self.library, &self.web, args).and_then(json_output));
+        }
         if command == "web_clip_preview" {
             return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
         }

@@ -329,11 +329,33 @@ signed-in service checks are recorded separately, never called passing tests.
 - [x] 1 Inventory the real corpus and add a reproducible headless refresh command with explicit capture outcomes. Test: `node --test apps/key-office/extensions/key-browser/test/corpus.test.mjs` checks all inventory records, missing files and refresh arguments.
 - [x] 2 Route toolbar, shortcut, context-menu and content gestures to per-tab native panels before asynchronous work. Test: `node --test apps/key-office/extensions/key-browser/test/panel-routing.test.mjs` checks gesture ordering, Firefox, failures and navigation isolation; extension build checks both manifests.
 - [ ] 3 Build the token-based three-view panel shell with connection, skeleton, empty, error and check states. Test: `node --test apps/key-office/extensions/key-browser/test/panel.test.mjs` plus `test/panel-specimen.mjs` screenshots inspected at both widths/themes.
-  BLOCKED: Shell and its 10 focused DOM/routing tests pass; both packages build.
-  Headless Chromium aborts before creating a page: MachPortRendezvous bootstrap
-  permission denied (1100). The 36-shot shell matrix is planned at
-  `/tmp/key-a10-panel/manifest.json`, capture log `/tmp/key-a10-panel-capture.log`.
-  No PNG was produced or visually approved; item 3 stays unticked.
+  REVIEW (Claude, 10:58): Claude captured all 36 shell shots outside the sandbox
+  (`/tmp/key-a10-panel/*.png`) and looked at them. The structure is clean and on-token. Fix
+  these, then tick item 3:
+  (a) Save must read the page as soon as it opens: show the skeleton, then the item card.
+      Remove the "Read page information" button.
+  (b) Remove the footer ("Your library, where you work." / "Key"). It is filler and takes a
+      row.
+  (c) The settings control is a text glyph (⚙). Use a proper 16px line icon matching
+      Key's SF-Symbols-like icons, and the same for the empty-state glyphs ("K", arrows).
+  (d) The status dot is green for "Not paired" and "Connecting". Use green only for
+      Connected, amber for Connecting and Not paired, and grey for Offline.
+  (e) "Pair" and "Open Key" are both primary. Keep one primary per state, the rest
+      secondary.
+  (f) The dark segmented control's selected segment barely separates from the track.
+      Raise its contrast, as Key's own segmented control does in dark.
+  (g) The "nature.com … Research" row is unclear. Show the site with its favicon on the
+      left, and on the right the destination library or workspace as a compact picker
+      chip.
+  Chrome cannot start inside your sandbox. For every later visual item, write the
+  specimen, run it with `--build-only`, and put an "AWAITING CAPTURE:" line under the item
+  instead of BLOCKED. Claude captures, reviews and ticks it. Never stop on that: go on to
+  the next item.
+  AWAITING CAPTURE: Review fixes (a)–(g) implemented. Save reads automatically;
+  footer removed; original SVG line icons, status colors, one-primary states,
+  stronger dark segment and site favicon/destination picker added. DOM tests pass.
+  Rebuilt 52-shot matrix: `/tmp/key-a10-panel/manifest.json`; existing PNGs are the
+  earlier 36-shot shell reviewed at 10:58, not the new implementation.
 - [x] 4 Read every corpus page and commit trimmed fixtures plus independent expected metadata, including failed captures. Test: corpus fixture integrity tests and an audit report mapping each expectation to page evidence.
 - [x] 5 Expand Highwire, DC/DCTERMS, PRISM, BE Press, eprints, COinS and identifier extraction. Test: `cargo test -p key-store web_meta::tests` plus vocabulary and identifier regressions.
 - [x] 6 Add ranked schema.org JSON-LD/microdata types, OpenGraph media and software/video platform facts. Test: focused Rust structured-metadata fixtures and corpus type/creator expectations.
@@ -341,6 +363,10 @@ signed-in service checks are recorded separately, never called passing tests.
 - [x] 8 Add bounded preview, match and registry enrichment through the existing Rust ingestion rules. Test: socket-free bridge preview tests and focused Rust resolver merge tests.
 - [x] 9 Add workspace/collection targets, per-site recent destinations and edited Save drafts, tags/notes and PDF selection. Test: bridge validation/target tests and panel draft persistence tests.
 - [ ] 10 Complete Save preview, duplicate Open/Update and saved Open/Cite states with safe PDF upload. Test: panel Save interaction tests and bounded PDF regression tests.
+  AWAITING CAPTURE: Save card, duplicate/update, success and partial PDF states
+  are implemented; panel/controller, worker, bridge, PDF-stream and Rust save
+  tests pass. The four Save states at both widths/themes are in the 52-shot
+  matrix. Item 10 remains unticked for Claude's capture and visual review.
 - [ ] 11 Support style/locale search and grouped citation options with Rust formatting. Test: narrow bridge cite/style input tests and exact formatting host-call tests.
 - [ ] 12 Build keyboard-searchable Cite results, multi-select, per-item options and Mod+Enter insertion. Test: panel Cite DOM tests including stale async search and insert errors.
 - [ ] 13 Replace the large in-page picker with a minimal gesture-safe trigger/button and saved-cursor messaging. Test: content IME/typing/undo/shortcut and cross-frame routing tests.

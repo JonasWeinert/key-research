@@ -105,3 +105,9 @@ it("bounds edited metadata, authors, notes and tags and rejects filesystem edits
   expect(draftInput({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI','AI'],note:'Note',savePdf:true,collectionId:'c',token:'secret'})).toEqual({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI'],note:'Note',savePdf:true,collectionId:'c'});
   for(const value of [{patch:{filePath:'/private/data'}},{patch:{title:42}},{authors:Array(201).fill('x')},{tags:[42]},{note:'x'.repeat(10001)},{savePdf:'yes'}])expect(()=>draftInput(value)).toThrow();
 });
+
+it("saves only a validated explicit draft through the authenticated route",async()=>{
+ const service={...api(),save:vi.fn(async()=>({id:'s',title:'Saved'}))};const input={kind:'page',url:'https://publisher.test/',pageUrl:'https://publisher.test/',title:'Page',html:'<title>Page</title>',draft:{patch:{title:'Edited'},tags:['AI'],note:'Note',savePdf:true}};
+ expect((await route('/save',input,{origin:'https://evil.test'},service)).status).toBe(403);expect(service.save).not.toHaveBeenCalled();expect((await route('/save',input,{},service)).status).toBe(200);expect(service.save).toHaveBeenCalledWith(input);
+ expect((await route('/save',{...input,draft:{patch:{filePath:'/private/secret'}}},{},service)).status).toBe(400);
+});
