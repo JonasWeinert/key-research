@@ -198,6 +198,7 @@ export interface Contributions {
   statusItems?: StatusItem[];
   contextKeys?: ContextKey[];
   browser?: BrowserContributions | null;
+  hosts?: HostContribution[];
 }
 
 export interface ActionContribution {
@@ -387,6 +388,18 @@ export interface StatusItem {
 export interface ContextKey {
   key: string;
   description: string;
+}
+
+/** The places the shell offers for `hosts` contributions. */
+export type HostSlot = "app.start" | "app.end" | "sidebar.footer" | "pane.dock" | "web.chrome";
+
+/** What a plugin mounts at the app level, outside any one view. */
+export interface HostContribution {
+  id: string;
+  slot: HostSlot;
+  order?: number;
+  ui: UiSource;
+  when?: When | null;
 }
 
 export interface BrowserContributions {

@@ -250,6 +250,10 @@ impl Manifest {
             c.callable(format!("contributes.shareTargets[{i}].action"), &s.action);
             c.when(format!("contributes.shareTargets[{i}].when"), &s.when);
         }
+        for (i, h) in cx.hosts.iter().enumerate() {
+            c.ui(format!("contributes.hosts[{i}].ui"), &h.ui);
+            c.when(format!("contributes.hosts[{i}].when"), &h.when);
+        }
         for (i, p) in cx.panels.iter().enumerate() {
             c.ui(format!("contributes.panels[{i}].ui"), &p.ui);
             c.when(format!("contributes.panels[{i}].when"), &p.when);

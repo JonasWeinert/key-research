@@ -48,6 +48,42 @@ pub struct Contributions {
     pub context_keys: Vec<ContextKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser: Option<BrowserContributions>,
+    /// What the plugin mounts at the app level, outside any one view (the shell's `hosts` point).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hosts: Vec<HostContribution>,
+}
+
+/// The places the shell offers for `hosts` contributions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum HostSlot {
+    // Sheets, dialogs and overlays that open on an event, under the shell's own sheets.
+    #[serde(rename = "app.start")]
+    AppStart,
+    // The same, above the shell's own sheets.
+    #[serde(rename = "app.end")]
+    AppEnd,
+    // A quiet line above the sidebar's Settings row.
+    #[serde(rename = "sidebar.footer")]
+    SidebarFooter,
+    // The frame around a reader's docked panel; the first host that accepts the reader draws it.
+    #[serde(rename = "pane.dock")]
+    PaneDock,
+    // What sits over a browser tab's native page, in order.
+    #[serde(rename = "web.chrome")]
+    WebChrome,
+}
+
+/// A host: its id, the slot it mounts in and its order there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HostContribution {
+    pub id: String,
+    pub slot: HostSlot,
+    #[serde(default)]
+    pub order: i32,
+    pub ui: UiSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
 }
 
 /// A catalogue entry (B1's `Spec`), owned by this plugin. Its name starts with the plugin id;

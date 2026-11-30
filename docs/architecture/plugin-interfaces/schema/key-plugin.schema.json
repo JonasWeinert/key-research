@@ -921,6 +921,13 @@
               "type": "null"
             }
           ]
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostContribution"
+          },
+          "description": "What the plugin mounts at the app level, outside any one view (the shell's `hosts` point)."
         }
       }
     },
@@ -1947,6 +1954,49 @@
         "value",
         "label"
       ]
+    },
+    "HostContribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "slot": {
+          "$ref": "#/$defs/HostSlot"
+        },
+        "order": {
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "ui": {
+          "$ref": "#/$defs/UiSource"
+        },
+        "when": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "slot",
+        "ui"
+      ],
+      "description": "A host: its id, the slot it mounts in and its order there."
+    },
+    "HostSlot": {
+      "type": "string",
+      "enum": [
+        "app.start",
+        "app.end",
+        "sidebar.footer",
+        "pane.dock",
+        "web.chrome"
+      ],
+      "description": "The places the shell offers for `hosts` contributions."
     },
     "HookRegistration": {
       "type": "object",
