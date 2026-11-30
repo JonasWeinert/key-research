@@ -10,7 +10,7 @@ import { FEED_KIND_ICON, INTERVALS, KIND_GROUP, KIND_ORDER, feedsChanged, interv
 import { FollowFinder, errorText } from "./feeds-follow";
 import { Icon } from "./icons";
 import { toast } from "./item-actions";
-import { bridge, relativeDate, type Collection, type Invoke } from "./library-api";
+import { relativeDate, type Collection, type Invoke } from "./library-api";
 import "./inbox.css";
 import "./feeds.css";
 import { EmptyState, Explain, Hint } from "./explain";

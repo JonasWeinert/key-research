@@ -18,7 +18,7 @@ import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { followQuickLook, quickLookEntry, toggleQuickLookEntry, type LookEntry } from "./item-ui";
-import { bridge, type Invoke, type Source } from "./library-api";
+import { type Invoke, type Source } from "./library-api";
 import { addFromSource } from "./add-from-source";
 import { onLibraryChanged } from "./library-nav";
 import { SourceListItem, type ListWork } from "./source-list";

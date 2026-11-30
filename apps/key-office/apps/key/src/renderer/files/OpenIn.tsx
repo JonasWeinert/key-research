@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import "./files.css";
-import { bridge } from "../library-api";
 import { shellUi } from "../actions-shell";
 export default function OpenIn({ path }: { path: string }) {
   const [menu, setMenu] = useState<{ apps: { id: string; title: string }[]; preferred: string }>(); const [error, setError] = useState("");

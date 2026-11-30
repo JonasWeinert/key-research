@@ -71,7 +71,7 @@ export function ZoteroSettings({
   };
   const configure = (args: Record<string, unknown>) => libraryAction("library.zotero.configure", { workspaceId: workspace!.id, ...(args) });
   // Through main, so the status bar shows the sync running as it does for the scheduled ones.
-  const syncNow = () => act(() => (bridge().zoteroPlugin ? shellUi.zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
+  const syncNow = () => act(() => ("zoteroPlugin" in bridge() ? shellUi.zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
 
   const imported = !!status?.at;
   const report = status?.report;

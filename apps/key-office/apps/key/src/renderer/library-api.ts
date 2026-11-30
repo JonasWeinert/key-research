@@ -466,7 +466,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   /** Versioned catalogue and explicit-parameter action calls (B1). */
   actions(workspaceId: string): Promise<ActionCatalogue>;
   action<T = unknown>(name: string, params: Record<string, unknown>, options?: import("../shared/actions").ActionTransportOptions): Promise<T>;
-  addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
+  /** Kept for the smoke scripts; the renderer imports through ui.paths.import. */
   importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
   importZotero(options?: ZoteroOptions): Promise<{ workspace: WorkspaceSummary; report: ZoteroReport }>;
   /** The workspace Zotero imports into, created on first use. */
@@ -477,15 +477,8 @@ export interface Bridge extends Partial<RendererActionBridge> {
   /** The bundled Key Sync plugin file; "wake" checks Zotero now; "status", "install", "restart"
    *  and "open" report and drive installing the plugin into Zotero's profile. */
   zoteroPlugin(action?: "wake" | "status" | "install" | "restart" | "open"): Promise<{ file: string | null; install?: ZoteroInstall; error?: string } | null>;
-  /** A file chosen in an open or save panel, or null. */
-  choosePath(request: { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }): Promise<string | null>;
   /** Whether a source's PDF is being looked for because the reader asked to open it. */
   findPdfState?(workspaceId: string, sourceId: string): Promise<{ busy: boolean }>;
-  /** Several files (and folders, when allowed) at once; empty when cancelled. */
-  choosePaths?(request: { title?: string; allowFolders?: boolean }): Promise<string[]>;
-  fileOpenIn(path: string, application?: string): Promise<{ apps: { id: string; title: string }[]; preferred: string } | void>;
-  openPath(path: string): Promise<void>;
-  revealPath(path: string): Promise<void>;
   writeClipboard?(data: { text: string; html?: string; rtf?: string }): Promise<void>;
   /** A Quick Look thumbnail as a data URL, or null when the file has none. */
   thumbnail(path: string, size?: number): Promise<string | null>;

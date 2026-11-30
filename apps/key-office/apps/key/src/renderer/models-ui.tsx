@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import "./models.css";
-import { bridge, type Invoke } from "./library-api";
+import { type Invoke } from "./library-api";
 import { Group, Row } from "./Settings";
 import type { StatusItem } from "../shared/status-items";
 import { shellUi } from "./actions-shell";

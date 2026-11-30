@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
-import { bridge, type Collection, type Invoke, type Source } from "./library-api";
+import { type Collection, type Invoke, type Source } from "./library-api";
 import { EXPORT_FORMATS, openBibExport, type AutoExportTarget } from "./BiblioSheets";
 import { Group, Row } from "./Settings";
 import "./biblio.css";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { actionHost, ITEM13_ROUTES } from "./test-action-host";
+import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -32,6 +32,8 @@ let root: Root | undefined;
 let installed = false;
 let host: HTMLElement | undefined;
 const bridge = {
+  // Dialogs and Key Sync are ui.* actions naming this window (they reach these mocks, test-action-host).
+  actionWindowId: vi.fn(() => TEST_WINDOW_ID),
   workspaces: vi.fn(async () => [{ id: "zw", name: "Zotero", root: "/Users/someone/Key/Zotero" }]),
   zoteroWorkspace: vi.fn(async () => ({ id: "zw", name: "Zotero", root: "/Users/someone/Key/Zotero" })),
   importZotero: vi.fn(),
