@@ -45,12 +45,6 @@ pub struct Split {
     path: Vec<String>,
 }
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PropertyType {
-    Boolean,
-    Select,
-}
-#[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 #[allow(dead_code)]
 pub enum Plan {
@@ -70,7 +64,7 @@ pub enum Plan {
     Property {
         name: String,
         #[serde(rename = "propertyType")]
-        property_type: PropertyType,
+        property_type: String,
         values: Vec<(String, Value)>,
         #[serde(rename = "removeTags")]
         remove_tags: bool,
@@ -144,7 +138,7 @@ fn plan_schema() -> Value {
         ),
         (
             "property",
-            json!({"name":string,"propertyType":{"type":"string","enum":["boolean","select"]},"values":pairs(),"removeTags":{"type":"boolean"}}),
+            json!({"name":string,"propertyType":{"type":"string","description":"boolean creates a checkbox; other strings follow the existing select planner"},"values":pairs(),"removeTags":{"type":"boolean"}}),
             vec!["name", "propertyType", "values", "removeTags"],
         ),
         ("delete", json!({"tags":strings()}), vec!["tags"]),

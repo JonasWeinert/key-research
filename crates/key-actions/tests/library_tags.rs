@@ -45,6 +45,7 @@ fn all_tag_plan_variants_retain_explicit_values_and_order() {
         json!({"type":"hierarchy","splits":[{"tag":"Methods / Models","path":["Methods","Models"]}]}),
         json!({"type":"property","name":"Reviewed","propertyType":"boolean","values":[["Yes",true],["No",false]],"removeTags":false}),
         json!({"type":"property","name":"Method","propertyType":"select","values":[["a","A"],["b","B"]],"removeTags":true}),
+        json!({"type":"property","name":"Legacy","propertyType":"text","values":[["a","A"]],"removeTags":false}),
         json!({"type":"delete","tags":[]}),
         json!({"type":"rename","tag":"a","to":"é"}),
         json!({"type":"unnest","tags":["a"]}),
@@ -85,7 +86,7 @@ fn tag_inputs_reject_unknown_nested_keys_invalid_plans_and_malformed_pairs() {
         ),
         (
             "library.tags.plan",
-            json!({"plan":{"type":"property","name":"P","propertyType":"text","values":[],"removeTags":true}}),
+            json!({"plan":{"type":"property","name":"P","propertyType":false,"values":[],"removeTags":true}}),
         ),
         (
             "library.tags.plan",

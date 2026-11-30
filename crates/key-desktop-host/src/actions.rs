@@ -601,6 +601,13 @@ mod tests {
             // Existing boolean plans turn presence of a tag into true, regardless of
             // its supplied value. The action must retain that planner behavior.
             assert_eq!(change["operation"]["property"]["values"][0][1], true);
+            let legacy_plan = json!({"plan":{"type":"property","name":"Legacy","propertyType":"text","values":[["Read","Reviewed"]],"removeTags":false}});
+            let legacy_change = run("library.tags.plan", legacy_plan.clone());
+            assert_eq!(legacy_change, legacy("store_tag_plan", legacy_plan));
+            assert_eq!(
+                legacy_change["operation"]["property"]["config"]["type"],
+                "select"
+            );
             run(
                 "library.tags.apply",
                 json!({"operations":[change["operation"]],"withIndex":false}),

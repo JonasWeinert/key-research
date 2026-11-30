@@ -3123,10 +3123,7 @@
                     "type": "string"
                   },
                   "propertyType": {
-                    "enum": [
-                      "boolean",
-                      "select"
-                    ],
+                    "description": "boolean creates a checkbox; other strings follow the existing select planner",
                     "type": "string"
                   },
                   "removeTags": {
