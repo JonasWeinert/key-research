@@ -1,0 +1,69 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.paper-theme",
+  "name": "Paper",
+  "version": "1.0.0",
+  "publisher": { "id": "com.example", "name": "Example Software" },
+  "description": "Warm paper tones for long reading sessions, in light and dark.",
+  "license": "CC-BY-4.0",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "declarative" },
+  "contributes": {
+    "themes": [
+      {
+        "id": "paper-light",
+        "title": "Paper",
+        "appearance": "light",
+        "tokens": {
+          "kx-bg": "#f6f1e7",
+          "kx-bg-raised": "#fbf8f1",
+          "kx-bg-sunken": "#ece5d6",
+          "kx-text": "#2b2620",
+          "kx-text-2": "#5c5346",
+          "kx-text-3": "#8a7f70",
+          "kx-line": "rgb(60 45 20 / 0.12)",
+          "kx-fill": "rgb(60 45 20 / 0.06)",
+          "kx-accent": "#9a4a1f",
+          "kx-accent-soft": "rgb(154 74 31 / 0.14)",
+          "kx-accent-text": "#8a3f17",
+          "kx-on-accent": "#ffffff",
+          "kx-sidebar-tint": "rgb(236 226 206 / 0.72)",
+          "kx-sidebar-selected": "rgb(154 74 31 / 0.16)"
+        },
+        "slots": {
+          "sidebar": { "material": "solid", "background": "kx-sidebar-tint" },
+          "tab.active": { "background": "kx-bg-raised" },
+          "reader.canvas": { "background": "kx-bg-sunken" },
+          "button.primary": { "background": "kx-accent", "foreground": "kx-on-accent", "radius": "6px" }
+        }
+      },
+      {
+        "id": "paper-dark",
+        "title": "Paper",
+        "appearance": "dark",
+        "tokens": {
+          "kx-bg": "#1f1b16",
+          "kx-bg-raised": "#28231c",
+          "kx-bg-sunken": "#17140f",
+          "kx-text": "#ece3d3",
+          "kx-text-2": "#bfb3a0",
+          "kx-text-3": "#8d826f",
+          "kx-line": "rgb(255 240 210 / 0.12)",
+          "kx-fill": "rgb(255 240 210 / 0.07)",
+          "kx-accent": "#e0884f",
+          "kx-accent-soft": "rgb(224 136 79 / 0.2)",
+          "kx-accent-text": "#f0a273",
+          "kx-on-accent": "#1f1b16",
+          "kx-sidebar-tint": "rgb(40 34 26 / 0.8)",
+          "kx-sidebar-selected": "rgb(224 136 79 / 0.22)"
+        },
+        "slots": {
+          "sidebar": { "material": "solid", "background": "kx-sidebar-tint" },
+          "reader.canvas": { "background": "kx-bg-sunken" }
+        }
+      }
+    ]
+  },
+  "distribution": { "minKeyVersion": "0.9.0", "channel": "sideloaded", "categories": ["themes"], "icon": "icon.png" }
+}

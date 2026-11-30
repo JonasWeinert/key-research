@@ -1,0 +1,452 @@
+/**
+ * Key plugin API, sketch 0.1: the TypeScript shapes of crates/key-plugin-api. Hand-written
+ * for review, and checked against the Rust-exported JSON Schema by `check.mjs` (property
+ * names, optionality, enum members and tagged-union variants must match exactly).
+ */
+
+export const API_VERSION = "0.1.0";
+
+/** A when-condition: `item.kind == 'source' && item.hasFile`. See key-plugin-api `when.rs`. */
+export type When = string;
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+/** A JSON Schema document. */
+export type JsonSchema = { [key: string]: Json };
+
+// Manifest ---------------------------------------------------------------------------------
+
+export interface Manifest {
+  manifestVersion: number;
+  /** Lower-case reverse-DNS; also the namespace of actions, settings, context keys and data. */
+  id: string;
+  name: string;
+  version: string;
+  publisher: Publisher;
+  description: string;
+  license: string;
+  layer: Layer;
+  /** Semver requirement on the plugin API, e.g. `^0.1`. */
+  keyApi: string;
+  runtime: Runtime;
+  dependencies?: Record<string, string>;
+  provides?: SeamProvision[];
+  consumes?: SeamUse[];
+  permissions?: PermissionRequest[];
+  contributes?: Contributions;
+  hooks?: HookRegistration[];
+  events?: EventSubscription[];
+  data?: DataDeclaration | null;
+  scheduling?: SchedulerRequest | null;
+  distribution?: Distribution | null;
+}
+
+export interface Publisher {
+  id: string;
+  name: string;
+  url?: string | null;
+}
+
+export type Layer = "core" | "app" | "user";
+
+export type Runtime =
+  | { kind: "declarative" }
+  | { kind: "rust"; crate: string }
+  | { kind: "wasm"; component: string; world: string }
+  | { kind: "jsWorker"; entry: string };
+
+export interface Distribution {
+  minKeyVersion: string;
+  homepage?: string | null;
+  repository?: string | null;
+  icon?: string | null;
+  categories?: string[];
+  channel: Channel;
+  contentDigest?: string | null;
+  signature?: Signature | null;
+}
+
+export type Channel = "development" | "sideloaded" | "directory";
+
+export interface Signature {
+  algorithm: string;
+  keyId: string;
+  value: string;
+}
+
+// Seams, hooks, events ---------------------------------------------------------------------
+
+export interface SeamProvision {
+  seam: string;
+  version: string;
+  priority?: number;
+  when?: When | null;
+}
+
+export interface SeamUse {
+  seam: string;
+  version: string;
+  optional?: boolean;
+}
+
+export type HookMode = "waterfall" | "serial";
+
+export interface HookRegistration {
+  hook: string;
+  mode: HookMode;
+  priority?: number;
+  when?: When | null;
+}
+
+export interface EventSubscription {
+  event: string;
+  when?: When | null;
+  class?: Class;
+  batchMs?: number | null;
+}
+
+// Permissions ------------------------------------------------------------------------------
+
+export interface PermissionRequest {
+  permission: Permission;
+  reason: string;
+  optional?: boolean;
+}
+
+export type Permission =
+  | { kind: "actions"; patterns: string[] }
+  | { kind: "itemsRead"; kinds?: string[] }
+  | { kind: "itemsWrite"; kinds?: string[] }
+  | { kind: "filesRead"; mediaTypes?: string[] }
+  | { kind: "filesWrite" }
+  | { kind: "annotationsRead" }
+  | { kind: "annotationsWrite" }
+  | { kind: "pluginData"; plugin: string; write: boolean }
+  | { kind: "network"; hosts: string[] }
+  | { kind: "clipboardRead" }
+  | { kind: "clipboardWrite" }
+  | { kind: "openExternalUrl" }
+  | { kind: "systemShare" }
+  | { kind: "secrets" }
+  | { kind: "ai" }
+  | { kind: "intercept"; hooks: string[] }
+  | { kind: "provide"; seams: string[] }
+  | { kind: "resident" }
+  | { kind: "background" }
+  | { kind: "browserPage"; capabilities: PageCapability[]; sites: string[] };
+
+export type PageCapability =
+  | "readMetadata"
+  | "readSelection"
+  | "readDocument"
+  | "detectIdentifiers"
+  | "clip"
+  | "fetchPdf"
+  | "annotate"
+  | "editorCitations"
+  | "badge";
+
+// Contributions ----------------------------------------------------------------------------
+
+export interface Contributions {
+  actions?: ActionContribution[];
+  menus?: MenuItem[];
+  keybindings?: Keybinding[];
+  shareTargets?: ShareTarget[];
+  panels?: Panel[];
+  inspectorSections?: InspectorSection[];
+  views?: View[];
+  columnTypes?: ColumnType[];
+  itemKinds?: ItemKind[];
+  extractors?: Extractor[];
+  importers?: Converter[];
+  exporters?: Converter[];
+  searchProviders?: SearchProvider[];
+  citationStyles?: CitationStyle[];
+  settings?: SettingsPage[];
+  themes?: Theme[];
+  statusItems?: StatusItem[];
+  contextKeys?: ContextKey[];
+  browser?: BrowserContributions | null;
+}
+
+export interface ActionContribution {
+  name: string;
+  title: string;
+  description: string;
+  mutates: boolean;
+  destructive?: boolean;
+  params: JsonSchema;
+  result: JsonSchema;
+  when?: When | null;
+}
+
+export type MenuId =
+  | "item/context"
+  | "selection/context"
+  | "pdf/selection"
+  | "note/context"
+  | "tab/context"
+  | "database/row"
+  | "toolbar/view"
+  | "app/file"
+  | "app/edit"
+  | "app/view"
+  | "app/tools"
+  | "palette";
+
+export interface MenuItem {
+  menu: MenuId;
+  action: string;
+  title?: string | null;
+  icon?: string | null;
+  group?: string | null;
+  order?: number;
+  when?: When | null;
+  args?: Json;
+}
+
+export interface Keybinding {
+  action: string;
+  mac: string;
+  other?: string | null;
+  when?: When | null;
+}
+
+export type ShareInput = "item" | "file" | "citation" | "bibliography" | "text" | "link";
+
+export interface ShareTarget {
+  id: string;
+  title: string;
+  icon?: string | null;
+  action: string;
+  accepts: ShareInput[];
+  when?: When | null;
+}
+
+export type UiSource =
+  | { kind: "tree"; render: string }
+  | { kind: "webview"; entry: string }
+  | { kind: "native"; component: string };
+
+export type PanelLocation = "sidebar" | "inspector" | "drawer" | "agentSidebar";
+
+export interface Panel {
+  id: string;
+  title: string;
+  icon: string;
+  location: PanelLocation;
+  ui: UiSource;
+  when?: When | null;
+}
+
+export interface InspectorSection {
+  id: string;
+  title: string;
+  kinds?: string[];
+  ui: UiSource;
+  order?: number;
+  when?: When | null;
+}
+
+export interface View {
+  id: string;
+  title: string;
+  icon: string;
+  opens?: string[];
+  ui: UiSource;
+}
+
+export interface ColumnType {
+  id: string;
+  title: string;
+  icon: string;
+  value: JsonSchema;
+  cell?: UiSource | null;
+  editor?: UiSource | null;
+  sortKey?: string | null;
+}
+
+export interface ItemKind {
+  id: string;
+  title: string;
+  plural: string;
+  icon: string;
+  extends?: string | null;
+  fields: JsonSchema;
+  view: string;
+}
+
+export type ExtractorKind = "metadata" | "fulltext" | "identifiers";
+
+export interface Extractor {
+  id: string;
+  kind: ExtractorKind;
+  matches: string[];
+  export: string;
+  priority?: number;
+}
+
+export interface Converter {
+  id: string;
+  title: string;
+  mediaTypes: string[];
+  extensions: string[];
+  export: string;
+}
+
+export type SearchScope = "library" | "scholarly" | "web";
+
+export interface SearchProvider {
+  id: string;
+  title: string;
+  scope: SearchScope;
+  action: string;
+}
+
+export interface CitationStyle {
+  id: string;
+  title: string;
+  path: string;
+}
+
+export interface SettingsPage {
+  id: string;
+  title: string;
+  icon: string;
+  schema: JsonSchema;
+}
+
+export type Appearance = "light" | "dark";
+export type SlotProperty = "background" | "foreground" | "secondary" | "border" | "radius" | "shadow" | "material";
+
+export interface Theme {
+  id: string;
+  title: string;
+  appearance: Appearance;
+  /** `kx-*` token (without `--`) to a plain value. Never CSS. */
+  tokens?: Record<string, string>;
+  slots?: Record<string, Partial<Record<SlotProperty, string>>>;
+}
+
+export interface StatusItem {
+  id: string;
+  render: string;
+  action?: string | null;
+  when?: When | null;
+}
+
+export interface ContextKey {
+  key: string;
+  description: string;
+}
+
+export interface BrowserContributions {
+  sites?: SiteRule[];
+  pageActions?: PageAction[];
+  panelSections?: PanelSection[];
+}
+
+export interface SiteRule {
+  matches: string[];
+  capabilities: PageCapability[];
+  extractor?: string | null;
+}
+
+export type PagePlacement = "panel" | "contextMenu" | "toolbar";
+
+export interface PageAction {
+  id: string;
+  title: string;
+  placement: PagePlacement;
+  action: string;
+  matches: string[];
+}
+
+export interface PanelSection {
+  id: string;
+  title: string;
+  matches: string[];
+  render: string;
+}
+
+// Data -------------------------------------------------------------------------------------
+
+export interface DataDeclaration {
+  version: number;
+  itemFields?: ItemFields | null;
+  collections?: Collection[];
+  upgrade?: string | null;
+  quotaBytes?: number | null;
+}
+
+export interface ItemFields {
+  kinds?: string[];
+  schema: JsonSchema;
+  indexes?: JsonIndex[];
+}
+
+export type DataScope = "item" | "workspace" | "device";
+
+export interface Collection {
+  name: string;
+  scope: DataScope;
+  schema: JsonSchema;
+  indexes?: JsonIndex[];
+}
+
+export interface JsonIndex {
+  name: string;
+  /** `$.member.path` chains only. */
+  paths: string[];
+  unique?: boolean;
+}
+
+export interface PluginRecord {
+  plugin: string;
+  collection?: string | null;
+  id: string;
+  item?: string | null;
+  v: number;
+  revision: number;
+  data: Json;
+}
+
+export type UninstallChoice = "keep" | "exportThenDelete" | "delete";
+
+// Scheduler --------------------------------------------------------------------------------
+
+export type Class = "interactive" | "foreground" | "visible" | "background" | "idle";
+
+export interface SchedulerRequest {
+  share?: number;
+  idleUnloadSecs?: number;
+  resident?: Resident | null;
+  memoryMb?: number | null;
+  jobs?: ScheduledJob[];
+}
+
+export interface Resident {
+  reason: string;
+}
+
+export interface ScheduledJob {
+  id: string;
+  action: string;
+  everySecs: number;
+  class?: Class;
+  when?: When | null;
+}
+
+// UI kit -----------------------------------------------------------------------------------
+
+/** A handler prop: the shell calls the plugin back with this id. */
+export interface Handler {
+  $handler: string;
+}
+
+export interface Node {
+  component: string;
+  key?: string | null;
+  props?: Record<string, Json | Handler>;
+  children?: Node[];
+  slots?: Record<string, Node[]>;
+}

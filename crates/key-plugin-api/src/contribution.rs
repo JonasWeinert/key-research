@@ -1,0 +1,431 @@
+//! Contribution points (VS Code's `contributes`). Every point is data the shell can show
+//! before the plugin runs; the plugin is woken only when the user acts on one. Every
+//! user-visible contribution carries an optional when-condition.
+use crate::{PageCapability, When};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Contributions {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<ActionContribution>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub menus: Vec<MenuItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keybindings: Vec<Keybinding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub share_targets: Vec<ShareTarget>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<Panel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inspector_sections: Vec<InspectorSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub views: Vec<View>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_types: Vec<ColumnType>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub item_kinds: Vec<ItemKind>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extractors: Vec<Extractor>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub importers: Vec<Converter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exporters: Vec<Converter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub search_providers: Vec<SearchProvider>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub citation_styles: Vec<CitationStyle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<SettingsPage>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub themes: Vec<Theme>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub status_items: Vec<StatusItem>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub context_keys: Vec<ContextKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<BrowserContributions>,
+}
+
+/// A catalogue entry (B1's `Spec`), owned by this plugin. Its name starts with the plugin id;
+/// first-party plugins also own the short namespaces the kernel reserves for them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActionContribution {
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub mutates: bool,
+    /// Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.
+    #[serde(default)]
+    pub destructive: bool,
+    /// JSON Schema, `type: object`, closed.
+    pub params: Value,
+    pub result: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+/// Where a menu entry appears. Ids are stable API; the shell owns their placement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum MenuId {
+    #[serde(rename = "item/context")]
+    ItemContext,
+    #[serde(rename = "selection/context")]
+    SelectionContext,
+    #[serde(rename = "pdf/selection")]
+    PdfSelection,
+    #[serde(rename = "note/context")]
+    NoteContext,
+    #[serde(rename = "tab/context")]
+    TabContext,
+    #[serde(rename = "database/row")]
+    DatabaseRow,
+    #[serde(rename = "toolbar/view")]
+    ViewToolbar,
+    #[serde(rename = "app/file")]
+    AppFile,
+    #[serde(rename = "app/edit")]
+    AppEdit,
+    #[serde(rename = "app/view")]
+    AppView,
+    #[serde(rename = "app/tools")]
+    AppTools,
+    #[serde(rename = "palette")]
+    Palette,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MenuItem {
+    pub menu: MenuId,
+    pub action: String,
+    /// Defaults to the action's title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// A host icon name (the shell's SF-Symbol-style set) or a package path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Separator group, e.g. `share`, `navigation`. Sorted by the shell's group order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub order: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+    /// Fixed extra params merged under the menu's own context params.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub args: Option<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Keybinding {
+    pub action: String,
+    /// macOS chord, e.g. `cmd+shift+e`. The user's remap always wins.
+    pub mac: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ShareTarget {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Run with `{workspaceId, items: [...], payload}`.
+    pub action: String,
+    pub accepts: Vec<ShareInput>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ShareInput {
+    Item,
+    File,
+    Citation,
+    Bibliography,
+    Text,
+    Link,
+}
+
+/// What draws a contributed surface.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum UiSource {
+    /// A tree of kit components, rendered by the plugin (React in a worker, or WASM) and drawn
+    /// by the shell with Key's own components.
+    Tree { render: String },
+    /// A sandboxed webview from the package; the escape hatch.
+    Webview { entry: String },
+    /// A React component compiled into Key. First-party (`core`, `app`) only.
+    Native { component: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum PanelLocation {
+    Sidebar,
+    Inspector,
+    Drawer,
+    AgentSidebar,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Panel {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    pub location: PanelLocation,
+    pub ui: UiSource,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InspectorSection {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<String>,
+    pub ui: UiSource,
+    #[serde(default)]
+    pub order: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+/// A tab content type: opens items of the listed kinds, or stands alone (`opens` empty).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct View {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opens: Vec<String>,
+    pub ui: UiSource,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ColumnType {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    /// JSON Schema of one cell value. Stored as JSON in the row; never a new SQL column.
+    pub value: Value,
+    /// Cell display; defaults to the kit's text cell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<UiSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editor: Option<UiSource>,
+    /// JSON path into the value used for sorting and filtering, e.g. `$.score`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_key: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ItemKind {
+    /// `<pluginId>.<kind>` for third parties; short names (`source`, `note`) are first-party.
+    pub id: String,
+    pub title: String,
+    pub plural: String,
+    pub icon: String,
+    /// Behaves as this kind elsewhere (citations, search), e.g. `source`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extends: Option<String>,
+    /// JSON Schema of the kind's own fields, stored as the plugin's per-item JSON.
+    pub fields: Value,
+    /// The view that opens it.
+    pub view: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ExtractorKind {
+    /// Bibliographic metadata from a page snapshot or file (`metadata.extractors`).
+    Metadata,
+    /// Where the full text is (`metadata.fulltext`).
+    Fulltext,
+    /// Identifiers in text or files.
+    Identifiers,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Extractor {
+    pub id: String,
+    pub kind: ExtractorKind,
+    /// URL match patterns (`https://link.springer.com/*`) or media types (`application/pdf`).
+    pub matches: Vec<String>,
+    /// The exported function that runs it.
+    pub export: String,
+    #[serde(default)]
+    pub priority: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Converter {
+    pub id: String,
+    pub title: String,
+    pub media_types: Vec<String>,
+    pub extensions: Vec<String>,
+    pub export: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SearchScope {
+    Library,
+    Scholarly,
+    Web,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SearchProvider {
+    pub id: String,
+    pub title: String,
+    pub scope: SearchScope,
+    /// Run with `{query, limit, cursor}`; returns `{results, cursor}`.
+    pub action: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CitationStyle {
+    pub id: String,
+    pub title: String,
+    /// Package path to a CSL 1.0.2 file.
+    pub path: String,
+}
+
+/// A page in Settings; its form is generated from the JSON Schema with kit controls.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SettingsPage {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    pub schema: Value,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Appearance {
+    Light,
+    Dark,
+}
+
+/// A whole-app theme: token values plus named component slots, never CSS (user decision).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Theme {
+    pub id: String,
+    pub title: String,
+    pub appearance: Appearance,
+    /// `kx-*` token name (without `--`) to value. Unset tokens inherit Key's own theme.
+    #[serde(default)]
+    pub tokens: BTreeMap<String, String>,
+    /// Named component slot to its overrides; values are token references (`kx-accent`) or
+    /// values of the property's type.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slots: BTreeMap<String, BTreeMap<SlotProperty, String>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SlotProperty {
+    Background,
+    Foreground,
+    Secondary,
+    Border,
+    Radius,
+    Shadow,
+    Material,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StatusItem {
+    pub id: String,
+    /// Returns `{text, icon?, tooltip?}`; re-run when the plugin emits `<id>.changed`.
+    pub render: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ContextKey {
+    /// `<pluginId>.<key>`.
+    pub key: String,
+    pub description: String,
+}
+
+/// Declarative contributions the browser add-on interprets. No code reaches the add-on.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BrowserContributions {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sites: Vec<SiteRule>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub page_actions: Vec<PageAction>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panel_sections: Vec<PanelSection>,
+}
+
+/// On matching pages, run these capabilities and send the results to `extractor` in Key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SiteRule {
+    pub matches: Vec<String>,
+    pub capabilities: Vec<PageCapability>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extractor: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum PagePlacement {
+    Panel,
+    ContextMenu,
+    Toolbar,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageAction {
+    pub id: String,
+    pub title: String,
+    pub placement: PagePlacement,
+    /// The Key action run with the capability results the rule allows on this site.
+    pub action: String,
+    pub matches: Vec<String>,
+}
+
+/// A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PanelSection {
+    pub id: String,
+    pub title: String,
+    pub matches: Vec<String>,
+    pub render: String,
+}

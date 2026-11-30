@@ -1,0 +1,81 @@
+{
+  "manifestVersion": 1,
+  "id": "com.example.attach-email",
+  "name": "Attach as Email",
+  "version": "1.0.0",
+  "publisher": { "id": "com.example", "name": "Example Software" },
+  "description": "Starts a new email with a source's file attached and its reference in the body.",
+  "license": "MIT",
+  "layer": "user",
+  "keyApi": "^0.1",
+  "runtime": { "kind": "jsWorker", "entry": "dist/worker.js" },
+  "permissions": [
+    { "permission": { "kind": "itemsRead", "kinds": ["source"] }, "reason": "Reads the title and file of the sources you attach." },
+    { "permission": { "kind": "actions", "patterns": ["library.source.get", "cite.reference.format", "share.compose"] }, "reason": "Formats the reference and opens the mail composer." },
+    { "permission": { "kind": "systemShare" }, "reason": "Hands the file to Mail." }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "com.example.attach-email.compose",
+        "title": "Attach as Email",
+        "description": "Open a new email with the files of explicit sources attached and their references in the body.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 20 }
+          },
+          "required": ["workspaceId", "ids"],
+          "additionalProperties": false
+        },
+        "result": { "type": "object", "properties": { "attached": { "type": "integer" } }, "required": ["attached"] }
+      }
+    ],
+    "menus": [
+      {
+        "menu": "item/context",
+        "action": "com.example.attach-email.compose",
+        "icon": "envelope",
+        "group": "share",
+        "order": 20,
+        "when": "item.kind == 'source' && item.hasFile && selection.count <= 1"
+      },
+      {
+        "menu": "selection/context",
+        "action": "com.example.attach-email.compose",
+        "title": "Attach All as Email",
+        "icon": "envelope",
+        "group": "share",
+        "when": "selection.count > 1 && selection.count <= 20 && selection.allHaveFiles"
+      }
+    ],
+    "shareTargets": [
+      {
+        "id": "mail",
+        "title": "Email with Attachment",
+        "icon": "envelope",
+        "action": "com.example.attach-email.compose",
+        "accepts": ["item", "file"],
+        "when": "share.items.allHaveFiles"
+      }
+    ],
+    "settings": [
+      {
+        "id": "general",
+        "title": "Attach as Email",
+        "icon": "envelope",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "includeReference": { "type": "boolean", "default": true, "title": "Put the reference in the message" },
+            "style": { "type": "string", "default": "apa", "title": "Reference style", "x-key-control": "citationStyle" }
+          }
+        }
+      }
+    ]
+  },
+  "scheduling": { "share": 10, "idleUnloadSecs": 20 },
+  "distribution": { "minKeyVersion": "0.9.0", "channel": "sideloaded", "categories": ["sharing"] }
+}
