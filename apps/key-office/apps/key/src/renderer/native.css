@@ -60,6 +60,54 @@
   --kx-icon-tile-light-glyph: #4a4a4f;
   --kx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --kx-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
+  /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
+     repeated in every theme block so each block stays complete. */
+  --kx-space-0_5: 2px;
+  --kx-space-1: 4px;
+  --kx-space-1_5: 6px;
+  --kx-space-2: 8px;
+  --kx-space-3: 12px;
+  --kx-space-4: 16px;
+  --kx-space-5: 20px;
+  --kx-space-6: 24px;
+  --kx-space-8: 32px;
+  --kx-space-10: 40px;
+  --kx-space-12: 48px;
+  --kx-font-size-mini: 10px;
+  --kx-font-size-caption: 11px;
+  --kx-font-size-small: 12px;
+  --kx-font-size-body: 13px;
+  --kx-font-size-title3: 15px;
+  --kx-font-size-title2: 17px;
+  --kx-font-size-title1: 22px;
+  --kx-font-size-large: 26px;
+  --kx-weight-regular: 400;
+  --kx-weight-medium: 500;
+  --kx-weight-semibold: 600;
+  --kx-weight-bold: 700;
+  --kx-control-h-sm: 22px;
+  --kx-control-h: 28px;
+  --kx-control-h-lg: 32px;
+  --kx-row-h-compact: 24px;
+  --kx-row-h: 28px;
+  --kx-row-h-double: 44px;
+  --kx-header-h: 44px;
+  --kx-radius-hair: 2px;
+  --kx-radius-xs: 4px;
+  --kx-radius-sm: 6px;
+  --kx-radius-md: 8px;
+  --kx-radius-lg: 12px;
+  --kx-radius-xl: 16px;
+  --kx-radius-pill: 999px;
+  --kx-icon-sm: 12px;
+  --kx-icon: 16px;
+  --kx-icon-lg: 20px;
+  --kx-focus-width: 2px;
+  --kx-focus-offset: 1px;
+  --kx-duration-fast: 120ms;
+  --kx-duration: 180ms;
+  --kx-duration-slow: 240ms;
+  --kx-gutter: 24px;
 }
 :root[data-theme="dark"] {
   --kx-bg: #1e1e20;
@@ -109,6 +157,54 @@
   --kx-show-laser-glow: rgb(255 42 26 / 0.45);
   --kx-icon-tile-dark-glyph: #e9e9ec;
   --kx-icon-tile-light-glyph: transparent;
+  /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
+     repeated in every theme block so each block stays complete. */
+  --kx-space-0_5: 2px;
+  --kx-space-1: 4px;
+  --kx-space-1_5: 6px;
+  --kx-space-2: 8px;
+  --kx-space-3: 12px;
+  --kx-space-4: 16px;
+  --kx-space-5: 20px;
+  --kx-space-6: 24px;
+  --kx-space-8: 32px;
+  --kx-space-10: 40px;
+  --kx-space-12: 48px;
+  --kx-font-size-mini: 10px;
+  --kx-font-size-caption: 11px;
+  --kx-font-size-small: 12px;
+  --kx-font-size-body: 13px;
+  --kx-font-size-title3: 15px;
+  --kx-font-size-title2: 17px;
+  --kx-font-size-title1: 22px;
+  --kx-font-size-large: 26px;
+  --kx-weight-regular: 400;
+  --kx-weight-medium: 500;
+  --kx-weight-semibold: 600;
+  --kx-weight-bold: 700;
+  --kx-control-h-sm: 22px;
+  --kx-control-h: 28px;
+  --kx-control-h-lg: 32px;
+  --kx-row-h-compact: 24px;
+  --kx-row-h: 28px;
+  --kx-row-h-double: 44px;
+  --kx-header-h: 44px;
+  --kx-radius-hair: 2px;
+  --kx-radius-xs: 4px;
+  --kx-radius-sm: 6px;
+  --kx-radius-md: 8px;
+  --kx-radius-lg: 12px;
+  --kx-radius-xl: 16px;
+  --kx-radius-pill: 999px;
+  --kx-icon-sm: 12px;
+  --kx-icon: 16px;
+  --kx-icon-lg: 20px;
+  --kx-focus-width: 2px;
+  --kx-focus-offset: 1px;
+  --kx-duration-fast: 120ms;
+  --kx-duration: 180ms;
+  --kx-duration-slow: 240ms;
+  --kx-gutter: 24px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -159,6 +255,54 @@
     --kx-show-laser-glow: rgb(255 42 26 / 0.45);
     --kx-icon-tile-dark-glyph: #e9e9ec;
     --kx-icon-tile-light-glyph: transparent;
+    /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
+       repeated in every theme block so each block stays complete. */
+    --kx-space-0_5: 2px;
+    --kx-space-1: 4px;
+    --kx-space-1_5: 6px;
+    --kx-space-2: 8px;
+    --kx-space-3: 12px;
+    --kx-space-4: 16px;
+    --kx-space-5: 20px;
+    --kx-space-6: 24px;
+    --kx-space-8: 32px;
+    --kx-space-10: 40px;
+    --kx-space-12: 48px;
+    --kx-font-size-mini: 10px;
+    --kx-font-size-caption: 11px;
+    --kx-font-size-small: 12px;
+    --kx-font-size-body: 13px;
+    --kx-font-size-title3: 15px;
+    --kx-font-size-title2: 17px;
+    --kx-font-size-title1: 22px;
+    --kx-font-size-large: 26px;
+    --kx-weight-regular: 400;
+    --kx-weight-medium: 500;
+    --kx-weight-semibold: 600;
+    --kx-weight-bold: 700;
+    --kx-control-h-sm: 22px;
+    --kx-control-h: 28px;
+    --kx-control-h-lg: 32px;
+    --kx-row-h-compact: 24px;
+    --kx-row-h: 28px;
+    --kx-row-h-double: 44px;
+    --kx-header-h: 44px;
+    --kx-radius-hair: 2px;
+    --kx-radius-xs: 4px;
+    --kx-radius-sm: 6px;
+    --kx-radius-md: 8px;
+    --kx-radius-lg: 12px;
+    --kx-radius-xl: 16px;
+    --kx-radius-pill: 999px;
+    --kx-icon-sm: 12px;
+    --kx-icon: 16px;
+    --kx-icon-lg: 20px;
+    --kx-focus-width: 2px;
+    --kx-focus-offset: 1px;
+    --kx-duration-fast: 120ms;
+    --kx-duration: 180ms;
+    --kx-duration-slow: 240ms;
+    --kx-gutter: 24px;
   }
 }
 
@@ -167,15 +311,24 @@
 .key-shell .key-ui-root,
 .key-global-drawer.key-ui-root {
   --key-ui-font: var(--kx-font);
-  --key-ui-text-xs: 11px;
-  --key-ui-text-sm: 12px;
-  --key-ui-text-base: 13px;
-  --key-ui-text-lg: 15px;
-  --key-ui-text-title: 17px;
-  --key-ui-text-page: 22px;
-  --key-ui-control-compact: 28px;
-  --key-ui-control: 32px;
-  --key-ui-field: 32px;
+  --key-ui-text-xs: var(--kx-font-size-caption);
+  --key-ui-text-sm: var(--kx-font-size-small);
+  --key-ui-text-base: var(--kx-font-size-body);
+  --key-ui-text-lg: var(--kx-font-size-title3);
+  --key-ui-text-title: var(--kx-font-size-title2);
+  --key-ui-text-page: var(--kx-font-size-title1);
+  --key-ui-control-compact: var(--kx-control-h);
+  --key-ui-control: var(--kx-control-h-lg);
+  --key-ui-field: var(--kx-control-h-lg);
+  --key-ui-space-1: var(--kx-space-1);
+  --key-ui-space-2: var(--kx-space-2);
+  --key-ui-space-3: var(--kx-space-3);
+  --key-ui-space-4: var(--kx-space-4);
+  --key-ui-space-6: var(--kx-space-6);
+  --key-ui-space-8: var(--kx-space-8);
+  --key-ui-row: var(--kx-row-h);
+  --key-ui-row-double: var(--kx-row-h-double);
+  --key-ui-gutter: var(--kx-gutter);
   --key-ui-bg: var(--kx-bg);
   --key-ui-surface: var(--kx-bg-sunken);
   --key-ui-text: var(--kx-text);
@@ -190,10 +343,10 @@
   --key-ui-danger: var(--kx-red);
   --key-ui-success: var(--kx-green);
   --key-ui-warning: var(--kx-amber);
-  --key-ui-radius-sm: 6px;
-  --key-ui-radius: 8px;
-  --key-ui-radius-lg: 12px;
-  --key-ui-radius-dialog: 14px;
+  --key-ui-radius-sm: var(--kx-radius-sm);
+  --key-ui-radius: var(--kx-radius-md);
+  --key-ui-radius-lg: var(--kx-radius-lg);
+  --key-ui-radius-dialog: var(--kx-radius-lg);
   --key-ui-shadow: var(--kx-shadow-pop);
   --surface: var(--kx-bg);
   --surface-subtle: var(--kx-bg-sunken);
@@ -206,7 +359,7 @@
   --color-brand-secondary: var(--kx-accent);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-button, .kui-input, .kui-select) {
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
 }
 :is(.key-shell, .key-global-drawer) .kui-button {
   font-weight: 500;
@@ -227,8 +380,8 @@
   border-color: var(--kx-line-strong);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select)[data-density="default"] {
-  padding: 5px 10px;
-  font-size: 13px;
+  padding: 4px 12px;
+  font-size: var(--kx-font-size-body);
 }
 :is(.key-shell, .key-global-drawer) :is(.kui-input, .kui-select):focus {
   border-color: var(--kx-accent);
@@ -248,7 +401,7 @@ html.kx-vibrancy #root {
   background: transparent;
 }
 body {
-  font: 13px/1.4 var(--kx-font);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
   color: var(--kx-text);
   -webkit-font-smoothing: antialiased;
 }
@@ -279,10 +432,10 @@ body {
   min-height: 0;
   display: flex;
   background: var(--kx-bg);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-shell-body.key-ui-root {
-  font: 13px/1.45 var(--kx-font);
+  font: var(--kx-font-size-body)/1.45 var(--kx-font);
 }
 .kx-visually-hidden {
   position: absolute;
@@ -330,10 +483,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   width: var(--kx-sidebar-width, 240px);
   display: flex;
   flex-direction: column;
-  padding: 0 10px 10px;
+  padding: 0 12px 8px;
   background: transparent;
   color: var(--kx-text);
-  font: 13px/1.3 var(--kx-font);
+  font: var(--kx-font-size-body)/1.3 var(--kx-font);
   transition:
     opacity 160ms var(--kx-ease),
     transform 220ms var(--kx-ease);
@@ -354,7 +507,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 2px;
   margin-right: -2px;
   /* Clear of the traffic lights, with room to breathe. */
-  padding-left: 82px;
+  padding-left: 84px;
   -webkit-app-region: drag;
 }
 .key-sidebar-toggle {
@@ -366,7 +519,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   cursor: default;
@@ -391,7 +544,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
@@ -424,8 +577,8 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   overflow-y: auto;
   /* The scroller's room is kept, so rows never shift when it appears (a sheet opening). */
   scrollbar-gutter: stable;
-  margin: 0 -10px;
-  padding: 0 10px 12px;
+  margin: 0 -12px;
+  padding: 0 12px 12px;
   background: transparent;
   overscroll-behavior: contain;
   /* Overlay-style scroller: no track behind the translucent sidebar, thumb only while hovered. */
@@ -440,10 +593,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   justify-content: space-between;
   height: 26px;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 0 2px 0 8px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -461,7 +614,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   opacity: 0;
@@ -480,13 +633,13 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   margin: 2px 0 0;
   padding: 0 8px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.45;
 }
 .key-create-menu {
   margin: 2px 0 6px;
   padding: 4px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-lift);
   animation: kx-pop 140ms var(--kx-ease);
@@ -499,7 +652,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
@@ -541,7 +694,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 6px;
   padding: 4px 8px 0;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .key-sidebar-footer > small > svg {
   flex: none;
@@ -568,7 +721,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   height: 26px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
   font: inherit;
@@ -578,21 +731,21 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex: 0 1 auto;
   min-width: 0;
   gap: 6px;
-  padding: 0 6px 0 3px;
+  padding: 0 6px 0 4px;
 }
 .key-workspace-home strong {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .key-workspace-home .key-workspace-icon {
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  font-size: 12px;
+  border-radius: var(--kx-radius-sm);
+  font-size: var(--kx-font-size-small);
 }
 .key-workspace-trigger {
   flex: none;
@@ -621,7 +774,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-workspace-choice > p {
   margin: 2px 8px 6px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-workspace-choice > p strong {
   color: var(--kx-text);
@@ -638,8 +791,8 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex: none;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
-  font-size: 15px;
+  border-radius: var(--kx-radius-sm);
+  font-size: var(--kx-font-size-title3);
   line-height: 1;
 }
 /* The workspace menu rises from its item in the status bar. */
@@ -649,7 +802,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   left: 8px;
   z-index: 60;
   width: 280px;
-  font: 13px/1.4 var(--kx-font);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
 }
 .key-workspace-dropdown {
   position: relative;
@@ -658,7 +811,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   overflow: auto;
   -webkit-app-region: no-drag;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   animation: kx-pop 140ms var(--kx-ease);
@@ -676,13 +829,13 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 8px;
   width: 100%;
   min-height: 28px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   box-shadow: none;
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   text-align: left;
   cursor: default;
 }
@@ -701,8 +854,8 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-workspace-dropdown [role^="menuitem"] .key-workspace-icon {
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  font-size: 12px;
+  border-radius: var(--kx-radius-sm);
+  font-size: var(--kx-font-size-small);
 }
 /* A workspace row: switch this window in place, or the trailing button opens a new window. */
 .key-workspace-row {
@@ -722,7 +875,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: inherit;
   opacity: 0;
@@ -772,7 +925,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 600;
 }
 .key-workspace-dropdown label {
@@ -780,7 +933,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex-direction: column;
   gap: 6px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .key-workspace-icon-options,
 .key-workspace-colors {
@@ -790,12 +943,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-shell .key-workspace-icon-options .kui-button {
   justify-content: center;
-  font-size: 16px;
+  font-size: var(--kx-font-size-title3);
 }
 .key-shell .key-workspace-colors .kui-button {
   height: 22px;
   min-height: 22px;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
 }
 .key-workspace-dropdown .kui-button[aria-pressed="true"] {
   outline: 2px solid var(--kx-accent);
@@ -806,12 +959,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-workspace-no-results {
   margin: 6px 8px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Editor groups: one strip each, side by side in the title bar's band. */
@@ -836,7 +989,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   cursor: default;
@@ -883,7 +1036,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   top: 8px;
   width: 2px;
   height: 26px;
-  border-radius: 1px;
+  border-radius: var(--kx-radius-hair);
   background: var(--kx-accent);
   pointer-events: none;
 }
@@ -894,7 +1047,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   pointer-events: none;
   box-sizing: border-box;
   border: 2px solid var(--kx-accent);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: color-mix(in srgb, var(--kx-accent) 14%, transparent);
   transition:
     left 120ms ease-out,
@@ -916,12 +1069,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   gap: 12px;
   max-width: min(560px, calc(100% - 32px));
-  padding: 8px 8px 8px 14px;
-  border-radius: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   animation: kx-rise 220ms var(--kx-ease);
 }
 .key-shell-error > span {
@@ -954,18 +1107,18 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-eyebrow {
   margin: 0 0 6px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
 }
 .kx-home-hero h1 {
   margin: 0;
-  font: 700 30px/1.15 var(--kx-font-display);
+  font: 700 var(--kx-font-size-large)/1.15 var(--kx-font-display);
   letter-spacing: -0.022em;
 }
 .kx-home-sub {
   margin: 8px 0 0;
   color: var(--kx-text-2);
-  font-size: 14px;
+  font-size: var(--kx-font-size-title3);
 }
 .kx-pill-select {
   position: relative;
@@ -973,7 +1126,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   flex: none;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-sm);
   color: var(--kx-text-2);
@@ -981,12 +1134,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-pill-select select {
   appearance: none;
   height: 100%;
-  padding: 0 28px 0 10px;
+  padding: 0 28px 0 12px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: var(--kx-text);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
 }
 .kx-pill-select svg {
   position: absolute;
@@ -1007,9 +1160,9 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   column-gap: 12px;
   row-gap: 1px;
   align-items: center;
-  padding: 14px;
+  padding: 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
   font: inherit;
@@ -1047,17 +1200,17 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: color-mix(in srgb, var(--tone) 14%, transparent);
   color: var(--tone);
 }
 .kx-home-actions strong {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-home-actions button > span:last-child {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1069,27 +1222,27 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 16px;
   margin-bottom: 8px;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent-soft);
 }
 .kx-home-progress strong {
   display: block;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-home-progress span {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-home-progress small {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .kx-meter {
   height: 6px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: color-mix(in srgb, var(--kx-accent) 16%, transparent);
 }
 .kx-meter > span {
@@ -1135,7 +1288,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-panel {
   display: grid;
   gap: 12px;
-  padding: 14px 16px 12px;
+  padding: 12px 16px 12px;
 }
 .kx-activity-panel header {
   display: flex;
@@ -1148,17 +1301,17 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 2px;
 }
 .kx-activity-panel header strong {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-activity-panel header span {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .kx-activity-panel header span.kx-activity-backfill {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-activity-panel section {
   display: grid;
@@ -1167,7 +1320,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-panel h3 {
   margin: 0;
   color: var(--kx-text-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-activity-panel ul {
@@ -1180,8 +1333,8 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-job {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
+  gap: 8px;
+  padding: 4px 0;
   color: var(--kx-text-3);
 }
 .kx-activity-job > span {
@@ -1191,7 +1344,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-job strong {
   overflow: hidden;
   color: var(--kx-text);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1200,7 +1353,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: flex;
   gap: 6px;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .kx-activity-job em,
@@ -1211,24 +1364,24 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-activity-note {
   margin: 0;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--kx-line);
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.4;
 }
 .kx-activity-pause {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
 }
 .kx-activity-pause:hover {
   background: var(--kx-accent-soft);
@@ -1240,10 +1393,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-banner {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin-bottom: 12px;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   box-shadow: var(--kx-shadow-card);
 }
@@ -1259,20 +1412,20 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-activity-banner-text strong {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-activity-banner-text strong span {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .kx-activity-banner-text small {
   overflow: hidden;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1291,11 +1444,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   grid-template-columns: auto 1fr auto;
   grid-template-areas: "icon text percent" "icon meter meter";
   align-items: center;
-  column-gap: 14px;
-  row-gap: 10px;
+  column-gap: 16px;
+  row-gap: 8px;
   margin-bottom: 12px;
-  padding: 14px 18px;
-  border-radius: 12px;
+  padding: 12px 20px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent-soft);
 }
 .kx-model-icon {
@@ -1305,7 +1458,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent);
   color: var(--kx-accent-ink);
 }
@@ -1316,22 +1469,22 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   min-width: 0;
 }
 .kx-model-text strong {
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-model-text span {
   color: var(--kx-text);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .kx-model-text small {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-model-percent {
   grid-area: percent;
   color: var(--kx-accent);
-  font-size: 22px;
+  font-size: var(--kx-font-size-title1);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -1342,16 +1495,16 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-model-card[data-compact="true"] {
   margin: 8px 20px 0;
-  padding: 10px 14px;
+  padding: 8px 16px;
   row-gap: 8px;
 }
 .kx-model-card[data-compact="true"] .kx-model-icon {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
 }
 .kx-model-card[data-compact="true"] .kx-model-percent {
-  font-size: 17px;
+  font-size: var(--kx-font-size-title2);
 }
 .kx-model-card[data-failed="true"] {
   background: color-mix(in srgb, var(--kx-red) 9%, transparent);
@@ -1361,12 +1514,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-model-pill {
   display: grid;
-  gap: 5px;
+  gap: 4px;
   margin: 2px 4px 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-model-pill > span {
   display: flex;
@@ -1401,23 +1554,23 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin: 32px 0 14px;
+  margin: 32px 0 12px;
 }
 .kx-section-head h2 {
   margin: 0;
-  font: 600 15px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3) var(--kx-font-display);
   letter-spacing: -0.01em;
 }
 .kx-link-button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-accent);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
   cursor: default;
 }
 .kx-link-button:hover {
@@ -1426,7 +1579,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-cover-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
-  gap: 24px 18px;
+  gap: 24px 20px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1450,9 +1603,9 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex-direction: column;
   aspect-ratio: 3 / 4;
   margin-bottom: 8px;
-  padding: 14px 13px 12px;
+  padding: 12px 12px 12px;
   overflow: hidden;
-  border-radius: 6px 10px 10px 6px;
+  border-radius: var(--kx-radius-sm) var(--kx-radius-md) var(--kx-radius-md) var(--kx-radius-sm);
   background: var(--kx-cover-0);
   box-shadow: var(--kx-shadow-card);
   color: var(--kx-cover-ink);
@@ -1495,23 +1648,23 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   outline-offset: 2px;
 }
 .kx-cover-kind {
-  font: 600 9px/1 var(--kx-font);
+  font: 600 var(--kx-font-size-mini)/1 var(--kx-font);
   letter-spacing: 0.01em;
   opacity: 0.55;
 }
 .kx-cover-title {
   display: -webkit-box;
-  margin-top: 14px;
+  margin-top: 12px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
-  font: 500 14px/1.25 var(--kx-font-serif);
+  font: 500 var(--kx-font-size-title3)/1.25 var(--kx-font-serif);
   letter-spacing: -0.005em;
   overflow-wrap: anywhere;
 }
 .kx-cover-pages {
   margin-top: auto;
-  font-size: 10px;
+  font-size: var(--kx-font-size-mini);
   opacity: 0.55;
 }
 .kx-cover-card > strong {
@@ -1519,7 +1672,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -1530,7 +1683,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   gap: 6px;
   min-width: 0;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1541,7 +1694,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-skeleton-line {
   height: 10px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-bg-sunken);
 }
 .kx-skeleton-line.short {
@@ -1556,7 +1709,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   padding: 48px 24px;
   border: 1.5px dashed var(--kx-line-strong);
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   text-align: center;
 }
 .kx-empty-icon {
@@ -1564,20 +1717,20 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   place-items: center;
   width: 48px;
   height: 48px;
-  margin-bottom: 14px;
-  border-radius: 13px;
+  margin-bottom: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
 }
 .kx-empty-hero h3 {
   margin: 0 0 6px;
-  font: 600 15px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3) var(--kx-font-display);
 }
 .kx-empty-hero p {
   max-width: 380px;
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   color: var(--kx-text-2);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   line-height: 1.5;
 }
 .kx-button-primary {
@@ -1587,10 +1740,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
   color: var(--kx-accent-ink);
-  font: 500 13px var(--kx-font);
+  font: 500 var(--kx-font-size-body) var(--kx-font);
   box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
   cursor: default;
 }
@@ -1598,11 +1751,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   filter: brightness(1.06);
 }
 .kx-inline-error {
-  padding: 10px 14px;
-  border-radius: 10px;
+  padding: 8px 16px;
+  border-radius: var(--kx-radius-md);
   background: color-mix(in srgb, var(--kx-red) 10%, transparent);
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 @container (max-width: 760px) {
   .kx-home-inner {
@@ -1646,7 +1799,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   min-height: 0;
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 13px/1.4 var(--kx-font);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
 }
 .key-library .key-library-main {
   position: relative;
@@ -1670,7 +1823,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library-breadcrumb {
   overflow: hidden;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1678,7 +1831,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-page-title h1 {
   margin: 1px 0 0;
   overflow: hidden;
-  font: 700 22px/1.2 var(--kx-font-display);
+  font: 700 var(--kx-font-size-title1)/1.2 var(--kx-font-display);
   letter-spacing: -0.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1705,10 +1858,10 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   width: 100%;
   height: 28px;
   min-height: 28px;
-  padding: 0 34px 0 29px;
+  padding: 0 36px 0 28px;
   border-color: transparent;
   background: var(--kx-fill);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .key-shell .kx-search .kui-input:focus {
   background: var(--kx-bg);
@@ -1718,9 +1871,9 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   position: absolute;
   right: 8px;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   color: var(--kx-text-3);
-  font: 500 10px/16px var(--kx-font);
+  font: 500 var(--kx-font-size-mini)/16px var(--kx-font);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
   pointer-events: none;
 }
@@ -1734,11 +1887,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   clip-path: inset(50%);
 }
 .key-shell .key-library .key-primary.kui-button {
-  gap: 5px;
+  gap: 4px;
   height: 28px;
   min-height: 28px;
-  padding: 0 12px 0 9px;
-  font-size: 12.5px;
+  padding: 0 12px 0 8px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library-tools-menu {
   position: relative;
@@ -1748,7 +1901,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   color: var(--kx-text-2);
   list-style: none;
   cursor: default;
@@ -1769,24 +1922,24 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   display: flex;
   flex-direction: column;
   width: 248px;
-  padding: 5px;
-  border-radius: 10px;
+  padding: 4px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   animation: kx-pop 140ms var(--kx-ease);
 }
 .key-shell .key-library-tools-popover .kui-button {
   justify-content: flex-start;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
   min-height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   box-shadow: none;
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   cursor: default;
 }
 .key-library-tools-popover .kui-button svg {
@@ -1816,11 +1969,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-library-stats {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin: 0;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1834,14 +1987,14 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 24px 10px;
+  padding: 12px 24px 8px;
 }
 .kx-count {
   min-width: 16px;
-  padding: 0 5px;
-  border-radius: 999px;
+  padding: 0 4px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-fill-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   line-height: 16px;
   text-align: center;
@@ -1859,12 +2012,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   gap: 6px;
   height: 26px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
   cursor: default;
 }
 .key-library .kx-control:hover,
@@ -1892,7 +2045,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   appearance: none;
   height: 100%;
   margin: 0;
-  padding: 0 10px 0 28px;
+  padding: 0 12px 0 28px;
   border-radius: inherit;
   min-height: 0;
   border: 0;
@@ -1905,7 +2058,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .kx-segmented {
   display: inline-flex;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
 }
 .kx-segmented button {
@@ -1915,11 +2068,32 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   cursor: default;
 }
+/* Icon segments stay 28 × 22 even when they are design-system buttons. */
+.key-shell .kx-segmented > .kui-button {
+  flex: none;
+  min-height: 0;
+  width: 28px;
+  height: var(--kx-control-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--kx-text-2);
+}
+.key-shell .kx-segmented > .kui-button:hover:not(:disabled) {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-segmented svg {
+  flex: none;
+}
+.key-shell .kx-segmented > .kui-button[aria-pressed="true"],
 .kx-segmented button[aria-pressed="true"] {
   background: var(--kx-bg-raised);
   color: var(--kx-text);
@@ -1932,16 +2106,16 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   padding: 0 24px;
 }
 .key-library .key-filter-chips:not(:empty) {
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 .key-shell .key-filter-chips .kui-button {
   min-height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
+  padding: 0 12px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
   box-shadow: none;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-library-filters {
   display: grid;
@@ -1949,17 +2123,17 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: end;
   gap: 12px;
   margin: 0 24px 12px;
-  padding: 14px;
-  border-radius: 12px;
+  padding: 16px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   animation: kx-pop 160ms var(--kx-ease);
 }
 .key-library .key-library-filters label {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .key-library .key-library-filters :is(.kui-input, .kui-select) {
@@ -1969,12 +2143,12 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library :is(.key-library-error, .key-library-message) {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 24px 10px;
+  gap: 8px;
+  margin: 0 24px 8px;
   padding: 8px 12px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-library-error {
   background: color-mix(in srgb, var(--kx-red) 10%, transparent);
@@ -1991,45 +2165,45 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   max-width: 420px;
   padding: 40px 24px;
   border: 1.5px dashed var(--kx-line-strong);
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   color: var(--kx-text-2);
   text-align: center;
 }
 .key-library .key-library-empty h2 {
   margin: 0 0 6px;
   color: var(--kx-text);
-  font: 600 15px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3) var(--kx-font-display);
 }
 .key-library .key-library-empty p {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-library-pagination {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 0;
+  padding: 12px 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Source table: quiet, dense, row-oriented. */
 .key-library .key-source-grid.key-beui-table {
   border: 0;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-library .key-source-grid th {
   height: 30px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--kx-line);
   background: var(--kx-bg);
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .key-library .key-source-grid td {
-  padding: 0 10px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--kx-line);
   background: var(--kx-bg);
   color: var(--kx-text-2);
@@ -2082,7 +2256,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   width: 15px;
   height: 15px;
   border: 1px solid var(--kx-line-strong);
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-sm);
 }
@@ -2095,7 +2269,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-source-title {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   max-width: 100%;
   overflow: hidden;
   color: var(--kx-text);
@@ -2113,11 +2287,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex: none;
   width: 22px;
   height: 26px;
-  border-radius: 3px 6px 3px 3px;
+  border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
   background: color-mix(in srgb, var(--kx-red) 10%, var(--kx-bg));
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--kx-red) 30%, transparent);
   color: var(--kx-red);
-  font: 700 6.5px/1 var(--kx-font);
+  font: 700 var(--kx-font-size-mini)/1 var(--kx-font);
   letter-spacing: 0.02em;
 }
 .key-library tr[data-index] td:has(.kx-file-glyph) {
@@ -2126,23 +2300,23 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-open-badge {
   margin-left: 8px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-library .key-source-grid small {
-  margin: 2px 0 0 31px;
+  margin: 2px 0 0 32px;
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .key-library .key-source-status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-source-status.failed,
 .key-library .key-source-status.needs_source {
@@ -2151,7 +2325,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-source-grid progress {
   width: 120px;
   height: 3px;
-  margin: 4px 0 0 14px;
+  margin: 4px 0 0 16px;
   accent-color: var(--kx-accent);
 }
 .key-shell .key-library .key-table-actions .kui-button,
@@ -2160,7 +2334,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 24px;
   min-height: 24px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   box-shadow: none;
   color: var(--kx-text-2);
@@ -2198,11 +2372,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 32px);
-  padding: 5px 5px 5px 14px;
-  border-radius: 12px;
+  padding: 4px 4px 4px 16px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
   animation: kx-rise 240ms var(--kx-spring);
 }
@@ -2218,14 +2392,14 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   background: var(--kx-line-strong);
 }
 .key-shell .kx-bulk-bar .kui-button {
-  gap: 5px;
+  gap: 4px;
   min-height: 28px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
   box-shadow: none;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .key-shell .kx-bulk-bar .kui-button:hover:not(:disabled) {
   background: var(--kx-fill);
@@ -2246,7 +2420,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   padding: 0 8px;
   border-color: transparent;
   background: var(--kx-fill);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Inspector (details / activity / search metadata) */
@@ -2266,7 +2440,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   justify-content: space-between;
   gap: 8px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-shell .key-library-detail > header .kui-button {
@@ -2274,27 +2448,27 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   height: 24px;
   min-height: 24px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   box-shadow: none;
   color: var(--kx-text-2);
-  font-size: 16px;
+  font-size: var(--kx-font-size-title3);
 }
 .key-library .key-library-detail h2 {
-  margin: 14px 0 4px;
-  font: 600 17px/1.3 var(--kx-font-display);
+  margin: 12px 0 4px;
+  font: 600 var(--kx-font-size-title2)/1.3 var(--kx-font-display);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 .key-library .key-library-detail > p {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-library-detail h3 {
   margin: 20px 0 8px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-library .key-detail-actions {
@@ -2305,11 +2479,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-library-detail form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 16px 0;
-  padding: 14px;
+  padding: 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
@@ -2318,26 +2492,26 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   flex-direction: column;
   gap: 4px;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .key-library .key-library-detail :is(input:not([type="checkbox"]), select) {
   height: 28px;
   min-height: 28px;
-  padding: 0 9px;
-  font-size: 12.5px;
+  padding: 0 8px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-tag-editor > span {
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
   margin-bottom: 4px;
 }
 .key-library .key-tag-editor > div {
   min-height: 30px;
-  padding: 3px;
+  padding: 4px;
   border: 1px solid var(--kx-line-strong);
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
 }
 .key-library .key-tag-editor input:not([type="hidden"]) {
@@ -2349,8 +2523,8 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-shell .key-library .kui-button {
   min-height: 28px;
-  padding: 0 10px;
-  font-size: 12.5px;
+  padding: 0 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-shell .key-library .key-library-detail .kui-button:not([data-variant="primary"]) {
   background: var(--kx-bg);
@@ -2378,14 +2552,14 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 .key-library .key-activity-item {
   margin: 8px 0;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
 .key-library .key-activity-item p {
   margin: 4px 0 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-library .key-activity-item progress {
   width: 100%;
@@ -2402,24 +2576,24 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   padding: 4px 0 12px;
 }
 .key-library .key-library-results article h2 {
-  margin: 18px 0 8px;
-  font: 600 13px var(--kx-font);
+  margin: 16px 0 8px;
+  font: 600 var(--kx-font-size-body) var(--kx-font);
 }
 .key-shell .key-library .key-library-hit.kui-button {
   display: block;
   width: 100%;
-  margin: 0 0 6px;
-  padding: 10px 14px;
+  margin: 0;
+  padding: 8px 16px;
   border: 0;
-  border-radius: 10px;
-  background: var(--kx-bg-sunken);
-  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -0.5px 0 var(--kx-line);
   font-weight: 400;
   text-align: left;
   white-space: normal;
 }
 .key-shell .key-library .key-library-hit.kui-button:hover {
-  background: var(--kx-fill-2);
+  background: var(--kx-fill);
 }
 .key-shell .key-library .key-library-hit.preview-active {
   background: var(--kx-accent-soft);
@@ -2427,11 +2601,11 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .key-library .key-library-hit > span {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-library .key-library-hit mark {
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
   color: inherit;
 }
@@ -2443,7 +2617,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
     order: -1;
     width: 100%;
     max-height: 150px;
-    padding: 10px 16px;
+    padding: 8px 16px;
     border-left: 0;
     border-bottom: 1px solid var(--kx-line);
     animation: none;
@@ -2538,10 +2712,10 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 /* Position and size come from modal.css; this is the sheet's look. */
 .key-global-drawer.key-global-sheet {
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   box-shadow: var(--kx-shadow-pop), 0 30px 80px -20px rgb(0 0 0 / 0.3);
-  font: 13px/1.4 var(--kx-font);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
   color: var(--kx-text);
   transform-origin: 50% 0;
 }
@@ -2559,17 +2733,17 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-global-sheet .key-property-editor > header {
   position: relative;
-  padding: 20px 24px 14px;
+  padding: 20px 24px 12px;
   text-align: center;
 }
 .key-global-sheet .key-property-editor h2 {
   margin: 0;
-  font: 600 15px/1.3 var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3)/1.3 var(--kx-font-display);
 }
 .key-global-sheet .key-property-editor > header p {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-sheet-close {
   position: absolute;
@@ -2596,7 +2770,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   padding: 4px 24px 20px;
 }
 .kx-form-section {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
   min-width: 0;
@@ -2606,12 +2780,12 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   margin: 0 0 6px 2px;
   padding: 0;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-form-group {
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
@@ -2639,17 +2813,17 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   text-align: right;
 }
 .key-global-sheet .kx-form-row .kui-select {
   flex: 0 1 auto;
   text-align: right;
   text-align-last: right;
-  padding-right: 22px;
+  padding-right: 24px;
 }
 .key-global-sheet .kx-form-row :is(.kui-input, .kui-select):focus {
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-sunken);
   box-shadow: 0 0 0 3px var(--kx-accent-soft);
   outline: none;
@@ -2658,7 +2832,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   display: block;
   margin: 6px 2px 0;
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.45;
 }
 .key-global-sheet .key-property-types {
@@ -2666,7 +2840,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   grid-template-columns: repeat(5, 1fr);
   gap: 2px;
   padding: 2px;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill-2);
 }
 .key-global-sheet .key-property-types button {
@@ -2674,14 +2848,14 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   height: 50px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
-  font: 500 11.5px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   transition: background-color 120ms, color 120ms;
 }
 .key-global-sheet .key-property-types button:hover:not([aria-pressed="true"]) {
@@ -2700,15 +2874,15 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   display: grid;
   place-items: center;
   height: 14px;
-  font: 600 13px/1 var(--kx-font);
+  font: 600 var(--kx-font-size-body)/1 var(--kx-font);
 }
 .kx-formula-glyph {
-  font: italic 500 16px/1 var(--kx-font-serif);
+  font: italic 500 var(--kx-font-size-title3)/1 var(--kx-font-serif);
 }
 .kx-option-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 36px;
   padding: 0 8px 0 12px;
 }
@@ -2749,7 +2923,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-3);
   opacity: 0;
@@ -2774,14 +2948,14 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   outline: none;
 }
 .key-global-sheet .kx-option-row > button.kx-option-add {
   width: auto;
   padding: 0 8px;
   color: var(--kx-accent);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
   opacity: 1;
 }
 .kx-option-row > button.kx-option-add:disabled {
@@ -2795,7 +2969,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   border-radius: 0;
   background: transparent;
-  font: 12.5px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  font: var(--kx-font-size-small)/1.55 ui-monospace, "SF Mono", Menlo, monospace;
   resize: vertical;
 }
 .kx-formula .kui-textarea:focus {
@@ -2813,16 +2987,16 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-global-sheet .key-property-references small {
   margin-right: 4px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .key-global-sheet .key-property-references button {
   height: 20px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
-  font: 500 11px ui-monospace, "SF Mono", Menlo, monospace;
+  font: 500 var(--kx-font-size-caption) ui-monospace, "SF Mono", Menlo, monospace;
 }
 .key-global-sheet .key-property-preview {
   display: flex;
@@ -2837,10 +3011,10 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-global-sheet .key-property-preview small {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .key-global-sheet .key-property-preview strong {
-  font: 600 12.5px var(--kx-font);
+  font: 600 var(--kx-font-size-small) var(--kx-font);
   text-align: right;
 }
 .key-global-sheet .key-property-preview[data-state="error"] strong {
@@ -2850,7 +3024,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .kx-form-details {
   margin: 8px 2px 0;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   line-height: 1.5;
 }
 .kx-form-details summary {
@@ -2864,7 +3038,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   width: 32px;
   height: 19px;
   margin: 0;
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-line-strong);
   transition: background-color 160ms var(--kx-ease);
 }
@@ -2893,12 +3067,12 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   flex: 1;
 }
 .key-global-sheet .key-property-error {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: color-mix(in srgb, var(--kx-red) 10%, transparent);
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-global-sheet .key-property-editor > footer {
   display: flex;
@@ -2917,10 +3091,10 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-accent);
-  font: 500 12.5px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
 }
 .kx-footer-link:hover:not(:disabled) {
   background: var(--kx-accent-soft);
@@ -2931,8 +3105,8 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-global-sheet .key-property-editor > footer .kui-button {
   min-width: 76px;
   min-height: 28px;
-  padding: 0 14px;
-  font-size: 13px;
+  padding: 0 16px;
+  font-size: var(--kx-font-size-body);
 }
 .key-global-sheet .key-property-editor > footer .kui-button:not([data-variant="primary"]) {
   background: var(--kx-bg);
@@ -2941,9 +3115,9 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 12px 16px;
   box-shadow: inset 0 -1px 0 var(--kx-line);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-agent-drawer-back button {
   display: grid;
@@ -2952,7 +3126,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -2970,7 +3144,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 /* Legacy dialog content inside the modal host */
 .key-global-dialog.key-global-drawer {
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--kx-radius-lg);
   box-shadow: var(--kx-shadow-pop), 0 30px 80px -20px rgb(0 0 0 / 0.3);
 }
 .key-global-drawer :is(.key-roadmap, .key-shell-dialog, .key-agent-fill-dialog) {
@@ -2981,7 +3155,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-global-drawer .key-roadmap > header h2,
 .key-global-drawer .key-shell-dialog h2 {
-  font: 600 17px/1.3 var(--kx-font-display);
+  font: 600 var(--kx-font-size-title2)/1.3 var(--kx-font-display);
   letter-spacing: -0.01em;
 }
 .key-global-drawer :is(header, .key-roadmap > header) .kui-button:is([aria-label^="Close"], [aria-label^="close"]) {
@@ -2994,11 +3168,11 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   background: var(--kx-fill-2);
   box-shadow: none;
   color: var(--kx-text-2);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-global-sheet .key-agent-intro {
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
@@ -3006,7 +3180,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   gap: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
@@ -3014,9 +3188,9 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   float: left;
   width: 100%;
   margin: 0;
-  padding: 10px 12px 4px;
+  padding: 8px 12px 4px;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-global-sheet .key-agent-inputs label {
@@ -3071,7 +3245,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 @container (max-width: 480px) {
   .key-shell .key-library .key-primary.kui-button {
-    padding: 0 9px;
+    padding: 0 8px;
   }
 }
 .key-library .key-source-grid small {
@@ -3111,7 +3285,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   color: var(--kx-accent);
 }
 .key-library .key-activity-item {
-  padding: 10px 12px;
+  padding: 8px 12px;
 }
 
 /* Property manager popover */
@@ -3119,7 +3293,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   margin: 0 24px 12px;
   padding: 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-bg-sunken);
   animation: kx-pop 160ms var(--kx-ease);
 }
@@ -3128,7 +3302,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-shell .key-library .key-property-manager > .kui-input {
   width: 100%;
@@ -3137,7 +3311,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-library .key-property-manager-list {
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-card);
 }
@@ -3167,7 +3341,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   box-shadow: none;
   color: var(--kx-text-2);
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-shell .key-library .key-property-manager-row .kui-button:hover:not(:disabled) {
   background: var(--kx-fill-2);
@@ -3183,7 +3357,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   min-width: 0;
   padding: 0 4px;
   color: var(--kx-text);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 400;
   opacity: 1;
 }
@@ -3193,10 +3367,10 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   flex: none;
   width: 20px;
   height: 18px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
   color: var(--kx-text-2);
-  font: 600 10px/1 var(--kx-font);
+  font: 600 var(--kx-font-size-mini)/1 var(--kx-font);
 }
 .kx-property-label {
   min-width: 0;
@@ -3207,7 +3381,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-library .key-property-manager-name small {
   margin-left: auto;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 
 /* Records browser ("All items") and the page / note editor */
@@ -3218,39 +3392,39 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-record-editor > h1 {
   margin: 0 0 16px;
-  font: 700 22px/1.2 var(--kx-font-display);
+  font: 700 var(--kx-font-size-title1)/1.2 var(--kx-font-display);
   letter-spacing: -0.02em;
 }
 .key-shell .key-record-editor > .kui-input:not(.key-record-title) {
   width: min(360px, 100%);
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-color: transparent;
   background: var(--kx-fill);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .key-record-browser > p {
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-record-browser .key-source-table {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .key-record-browser .key-source-table th {
   height: 30px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--kx-line);
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
   text-align: left;
 }
 .key-record-browser .key-source-table td {
   height: 38px;
-  padding: 0 10px;
+  padding: 0 12px;
   overflow: hidden;
   border-bottom: 1px solid var(--kx-line);
   color: var(--kx-text-2);
@@ -3284,18 +3458,18 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   justify-content: space-between;
   gap: 16px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .key-shell .key-record-editor .key-record-title.kui-input {
   display: block;
   width: 100%;
   min-height: 0;
-  margin: 18px 0 10px;
+  margin: 16px 0 8px;
   padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
-  font: 700 28px/1.2 var(--kx-font-display);
+  font: 700 var(--kx-font-size-large)/1.2 var(--kx-font-display);
   letter-spacing: -0.02em;
 }
 .key-shell .key-record-editor .key-record-title.kui-input:focus {
@@ -3308,7 +3482,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   background: transparent;
   box-shadow: none;
-  font: 15px/1.7 var(--kx-font);
+  font: var(--kx-font-size-title3)/1.7 var(--kx-font);
   resize: vertical;
 }
 .key-shell .key-record-editor .kui-textarea:focus {
@@ -3325,7 +3499,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 }
 .key-library section[aria-label="Other sources"] h2 {
   margin: 0;
-  font: 600 15px var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3) var(--kx-font-display);
 }
 .key-library section[aria-label="Other sources"] h2 small {
   color: var(--kx-text-3);
@@ -3341,13 +3515,13 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border-collapse: collapse;
 }
 .key-library section[aria-label="Other sources"] .key-source-table :is(th, td) {
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--kx-line);
   text-align: left;
 }
 .key-library section[aria-label="Other sources"] .key-source-table th {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .key-library .key-property-manager-name .kx-property-label {
@@ -3379,13 +3553,14 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   gap: 1px;
 }
 .kx-tree-row {
+  /* ui-standards: allow the sidebar is a macOS source list with inset, rounded selection. */
   position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   height: 28px;
   padding-right: 4px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
 }
 .kx-tree-row:hover {
   background: var(--kx-fill);
@@ -3404,7 +3579,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   right: 4px;
   left: 18px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--kx-radius-hair);
   background: var(--kx-accent);
   pointer-events: none;
 }
@@ -3461,7 +3636,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   border: 0;
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   text-align: left;
 }
 .kx-tree-label > svg {
@@ -3481,7 +3656,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .kx-tree-label > small {
   flex: none;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-variant-numeric: tabular-nums;
 }
 .kx-tree-actions {
@@ -3502,7 +3677,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -3516,11 +3691,11 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   height: 22px;
   padding: 0 6px;
   border: 1px solid var(--kx-accent);
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: var(--kx-bg);
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 
 /* A note in its own tab */
@@ -3542,7 +3717,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   min-height: 28px;
   margin-bottom: 28px;
   color: var(--kx-text-muted);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-note-source {
   display: inline-flex;
@@ -3550,12 +3725,12 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
   gap: 6px;
   max-width: 70%;
   overflow: hidden;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -3619,7 +3794,7 @@ button.kx-note-source:hover {
     --ne-gutter: 26px;
   }
   .kx-note-page .kx-note-title {
-    font-size: 26px;
+    font-size: var(--kx-font-size-large);
   }
 }
 
@@ -3636,7 +3811,7 @@ button.kx-note-source:hover {
 .kx-search-row > kbd {
   flex: none;
   color: var(--kx-text-3);
-  font: 11px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
 }
 .key-sidebar-section > .kx-section-title.kx-nav-item {
   display: flex;
@@ -3647,7 +3822,7 @@ button.kx-note-source:hover {
   padding: 0 6px;
   opacity: 1;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .key-sidebar-section > .kx-section-title.kx-nav-item > svg {
@@ -3700,11 +3875,11 @@ button.kx-note-source:hover {
 }
 .kx-folder-empty {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-workspace-end {
   min-height: 28px;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
 }
 .kx-workspace-end[data-drop="after"] {
   box-shadow: inset 0 2px 0 var(--kx-accent);
@@ -3726,7 +3901,7 @@ button.kx-note-source:hover {
 }
 /* A drag of documents from Finder over the section's top level: the whole tree takes it. */
 .kx-workspace-tree[data-file-drop] {
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
   box-shadow: inset 0 0 0 2px var(--kx-accent);
 }
@@ -3749,12 +3924,12 @@ button.kx-note-source:hover {
   left: 0;
   z-index: 5;
   max-width: 240px;
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-red);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.35;
   white-space: normal;
 }
@@ -3777,7 +3952,7 @@ button.kx-note-source:hover {
   margin: 2px 0 4px;
   padding: 0 8px;
   gap: 6px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-3);
 }
@@ -3798,7 +3973,7 @@ button.kx-note-source:hover {
   margin-top: 16px;
   padding: 0 4px 0 6px;
   color: var(--kx-text-3);
-  font: 600 11px var(--kx-font);
+  font: 600 var(--kx-font-size-caption) var(--kx-font);
   letter-spacing: 0.01em;
 }
 .key-sidebar .key-sidebar-section.kx-top-section > .kx-top-title {
@@ -3855,10 +4030,10 @@ button.kx-note-source:hover {
   height: 24px;
   padding-right: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-accent);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   text-align: left;
 }
 .kx-tree-more:hover {
@@ -3898,7 +4073,7 @@ button.kx-note-source:hover {
   padding: 0 2px 0 0;
   background: none;
   color: var(--kx-text-3);
-  font: 11.5px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3907,7 +4082,7 @@ button.kx-note-source:hover {
   margin: 2px 0 6px;
   padding: 0 8px 0 calc(var(--sb-icon-x) + var(--sb-level));
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.4;
 }
 .key-sidebar .kx-tree-hint {
@@ -3919,9 +4094,9 @@ button.kx-note-source:hover {
   padding-left: var(--sb-icon-x);
 }
 .kx-menu-heading {
-  padding: 6px 10px 2px;
+  padding: 6px 12px 2px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 

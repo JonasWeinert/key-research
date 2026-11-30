@@ -4,7 +4,7 @@
 }
 .kx-models-links {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 .kx-models-links a {
   color: var(--kx-accent-text);
@@ -22,7 +22,7 @@
 }
 .kx-models-failed {
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
 }
 .kx-models-progress {
@@ -30,7 +30,7 @@
   align-items: center;
   gap: 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-models-progress b {
   font-weight: 500;
@@ -42,9 +42,9 @@
 .kx-onboarding-models {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
 }
 .kx-onboarding-models > div {
@@ -53,10 +53,10 @@
   gap: 2px;
 }
 .kx-onboarding-models strong {
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
 }
 .kx-onboarding-models small {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }

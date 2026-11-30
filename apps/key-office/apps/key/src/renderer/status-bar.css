@@ -21,7 +21,7 @@ html body .key-group-sash {
   border-top: 1px solid var(--kx-line);
   background: var(--kx-bg-sunken);
   color: var(--kx-text-2);
-  font: 11px/1 var(--kx-font);
+  font: var(--kx-font-size-caption)/1 var(--kx-font);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -41,15 +41,16 @@ html:not(.kx-vibrancy) .kx-status-bar {
   flex: 0 1 auto;
 }
 .kx-status-item {
+  /* ui-standards: allow status items are buttons in a bar, not list rows. */
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 18px;
   max-width: 320px;
   min-width: 0;
   padding: 0 6px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: none;
   color: inherit;
   font: inherit;
@@ -134,11 +135,11 @@ button.kx-status-item:active {
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 120px);
   overflow: auto;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-pop);
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   user-select: text;
   -webkit-user-select: text;
   transform-origin: bottom left;
@@ -164,10 +165,10 @@ button.kx-status-item:active {
 }
 .kx-status-count {
   padding: 1px 4px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
   color: var(--kx-text-2);
-  font-size: 10px;
+  font-size: var(--kx-font-size-mini);
 }
 .kx-status-dismiss {
   display: inline-grid;
@@ -176,7 +177,7 @@ button.kx-status-item:active {
   height: 16px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--kx-radius-xs);
   background: none;
   color: var(--kx-text-3);
 }

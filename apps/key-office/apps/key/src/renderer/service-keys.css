@@ -5,7 +5,7 @@
   flex: none;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
   color: var(--kx-text-3);
 }
@@ -27,23 +27,23 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-service-status {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
   padding: 0 8px;
-  border-radius: 11px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-fill-2);
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-service-status code {
-  font: 500 11.5px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
@@ -72,13 +72,13 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   margin-left: 4px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--kx-accent-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;
 }
 .kx-service-link:hover {
@@ -89,7 +89,7 @@
   min-height: 32px;
   padding-block: 6px;
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-service-result[data-ok] {
   color: var(--kx-green);
@@ -97,12 +97,12 @@
 .kx-service-usage {
   display: grid;
   gap: 6px;
-  padding-block: 10px;
+  padding-block: 8px;
 }
 .kx-service-usage dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 26px;
+  gap: 4px 28px;
   margin: 0;
 }
 .kx-service-usage dl > div {
@@ -111,18 +111,18 @@
 }
 .kx-service-usage dt {
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-service-usage dd {
   margin: 0;
   color: var(--kx-text);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-variant-numeric: tabular-nums;
 }
 .kx-service-error {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   color: var(--kx-amber) !important;
 }
 .kx-service-storage {
@@ -130,7 +130,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
   color: var(--kx-text-2);
 }

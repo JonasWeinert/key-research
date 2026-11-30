@@ -3,14 +3,14 @@
 /* ── Native full screen ─────────────────────────────── */
 /* No traffic lights: the sidebar's title bar and a leading tab strip start at the margin. */
 html[data-full-screen] .kx-sidebar-titlebar {
-  padding-left: 10px;
+  padding-left: 12px;
 }
 
 /* ── Secondary tab bars (SegmentedTabs) in the shell ── */
 /* Each takes the full width its row leaves; the row's other controls keep their size. */
 .kx-subnav {
   align-items: center;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 .kx-subnav > .kx-source-tabs,
 .kx-controls > .kx-scope-tabs,
@@ -19,10 +19,10 @@ html[data-full-screen] .kx-sidebar-titlebar {
 }
 .kx-scope-tabs .key-segmented-badge {
   min-width: 16px;
-  padding: 0 5px;
-  border-radius: 999px;
+  padding: 0 4px;
+  border-radius: var(--kx-radius-pill);
   background: var(--kx-fill-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   line-height: 16px;
   text-align: center;

@@ -5,12 +5,12 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px 0 12px;
+  gap: 8px;
+  padding: 0 12px 0 12px;
   border-bottom: 0.5px solid var(--kx-line);
   background: var(--kx-bg-raised);
   color: var(--kx-text);
-  font: 13px/1.35 var(--kx-font);
+  font: var(--kx-font-size-body)/1.35 var(--kx-font);
   overflow: hidden;
 }
 .kx-fpb-icon {
@@ -19,7 +19,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-accent);
 }
@@ -50,7 +50,7 @@
 }
 .kx-fpb-quiet {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-fpb-actions {
   flex: none;
@@ -70,11 +70,11 @@
   height: 24px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
 }
 .kx-fpb-link:hover {
@@ -89,13 +89,13 @@
   align-items: center;
   gap: 4px;
   height: 24px;
-  padding: 0 7px 0 8px;
+  padding: 0 8px 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   white-space: nowrap;
 }
 .kx-fpb-more:hover {
@@ -109,7 +109,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-3);
 }

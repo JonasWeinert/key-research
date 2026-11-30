@@ -29,7 +29,7 @@
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   box-shadow: var(--kx-shadow-sm);
   color: var(--kx-text-2);
@@ -56,7 +56,7 @@
 /* The note's own bar moves over for the button when the pane leaves no margin for it. */
 @container kx-note-main (max-width: 860px) {
   .kx-note-shell-main .kx-note-page-head {
-    padding-left: 34px;
+    padding-left: 36px;
   }
 }
 
@@ -73,7 +73,7 @@
   border-right: 0.5px solid var(--kx-line-strong);
   background: var(--kx-bg);
   color: var(--kx-text);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   animation: kx-library-in 0.18s var(--kx-ease);
 }
 @keyframes kx-library-in {
@@ -98,7 +98,7 @@
   justify-content: space-between;
   gap: 8px;
   height: 48px;
-  padding: 0 8px 0 14px;
+  padding: 0 8px 0 16px;
   box-sizing: border-box;
 }
 .kx-note-library-title {
@@ -114,7 +114,7 @@
 .kx-note-library-search {
   display: grid;
   gap: 8px;
-  padding: 0 10px 8px;
+  padding: 0 12px 8px;
   border-bottom: 0.5px solid var(--kx-line);
 }
 .kx-note-library-search > * {
@@ -157,9 +157,9 @@
 
 /* Compact rows: icon, one line of title, one of byline, at most two passages. */
 .kx-found-hit--compact {
-  gap: 9px;
-  padding: 7px 6px 7px 7px;
-  border-radius: 7px;
+  gap: 8px;
+  padding: 8px 6px 8px 8px;
+  border-radius: var(--kx-radius-sm);
   align-items: flex-start;
 }
 .kx-found-hit--compact + .kx-found-hit--compact,
@@ -169,7 +169,7 @@
 .kx-found-hit--compact .kx-row-kind {
   width: 24px;
   height: 28px;
-  border-radius: 3px 6px 3px 3px;
+  border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
 }
 .kx-found-hit--compact .kx-hit-body {
   gap: 1px;
@@ -179,7 +179,7 @@
 }
 .kx-found-hit--compact .kx-hit-title {
   display: block;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 560;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -193,8 +193,8 @@
 .kx-found-hit--compact .kx-passage {
   grid-template-columns: 1fr;
   gap: 1px;
-  padding: 4px 7px;
-  font-size: 12px;
+  padding: 4px 8px;
+  font-size: var(--kx-font-size-small);
   cursor: default;
 }
 .kx-found-hit--compact .kx-passage .kx-match-where {
@@ -221,7 +221,7 @@
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-muted);
   opacity: 0;
@@ -235,10 +235,10 @@
   color: var(--kx-text);
 }
 .kx-note-library-foot {
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-top: 0.5px solid var(--kx-line);
   color: var(--kx-text-muted);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

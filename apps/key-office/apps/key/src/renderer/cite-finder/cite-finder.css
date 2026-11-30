@@ -7,7 +7,7 @@
   align-items: baseline;
   gap: 12px;
   min-width: 0;
-  padding: 0 2px 10px;
+  padding: 0 2px 8px;
 }
 .kx-cf-mode {
   display: inline-flex;
@@ -15,7 +15,7 @@
   align-items: center;
   gap: 6px;
   color: var(--kx-text);
-  font: 600 13px var(--kx-font-display);
+  font: 600 var(--kx-font-size-body) var(--kx-font-display);
 }
 .kx-cf-mode > svg {
   color: var(--kx-accent);
@@ -23,10 +23,10 @@
 }
 .kx-cf-mode-note {
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font: 500 11px/18px var(--kx-font);
+  font: 500 var(--kx-font-size-caption)/18px var(--kx-font);
 }
 .kx-cf-context {
   flex: 1;
@@ -34,7 +34,7 @@
   margin: 0;
   overflow: hidden;
   color: var(--kx-text-2);
-  font: 12.5px/1.4 var(--kx-font-serif);
+  font: var(--kx-font-size-small)/1.4 var(--kx-font-serif);
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -43,8 +43,8 @@
   display: inline-block;
   width: 2px;
   height: 1.05em;
-  margin: 0 3px;
-  border-radius: 1px;
+  margin: 0 4px;
+  border-radius: var(--kx-radius-hair);
   background: var(--kx-accent);
   vertical-align: -0.15em;
 }
@@ -57,14 +57,14 @@
   gap: 6px;
   margin: 8px 2px 0;
   color: var(--kx-text-muted);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-cf-token {
-  padding: 0 7px;
-  border-radius: 5px;
+  padding: 0 8px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 20px;
 }
 .kx-cf-token > span {
@@ -76,7 +76,7 @@
 
 /* The basket: the citation's works, in order */
 .kx-cf-basket-wrap {
-  padding: 10px 0 8px;
+  padding: 8px 0 8px;
   border-bottom: 0.5px solid var(--kx-line);
 }
 .kx-cf-basket {
@@ -89,13 +89,13 @@
 .kx-cf-basket-empty {
   padding: 0 4px;
   color: var(--kx-text-muted);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-cf-chip {
   display: inline-flex;
   align-items: stretch;
   max-width: 100%;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent-soft);
   color: var(--kx-text);
   transition:
@@ -116,15 +116,15 @@
 .kx-cf-chip-main {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   height: 26px;
-  padding: 0 4px 0 9px;
+  padding: 0 4px 0 8px;
   border: 0;
-  border-radius: 7px 0 0 7px;
+  border-radius: var(--kx-radius-sm) 0 0 var(--kx-radius-sm);
   background: transparent;
   color: inherit;
-  font: 500 12.5px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;
   cursor: default;
 }
@@ -157,7 +157,7 @@
   width: 20px;
   padding: 0 4px 0 0;
   border: 0;
-  border-radius: 0 7px 7px 0;
+  border-radius: 0 var(--kx-radius-sm) var(--kx-radius-sm) 0;
   background: transparent;
   color: inherit;
   opacity: 0.55;
@@ -172,9 +172,9 @@
   flex-direction: column;
   gap: 8px;
   margin-top: 8px;
-  padding: 10px;
+  padding: 12px;
   border: 0.5px solid var(--kx-line);
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
   animation: kx-cf-in 160ms var(--kx-ease);
 }
@@ -192,9 +192,9 @@
 .kx-cf-editor-title {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
   font-weight: 600;
 }
 .kx-cf-editor-title > svg {
@@ -214,7 +214,7 @@
 .kx-cf-editor-fields :is(input, select) {
   min-width: 0;
   height: 26px;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-cf-editor-foot {
   display: flex;
@@ -225,7 +225,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-cf-check {
   white-space: nowrap;
@@ -266,7 +266,7 @@
 .kx-cf-preview {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   padding: 8px 4px;
   border-top: 0.5px solid var(--kx-line);
@@ -274,36 +274,36 @@
 .kx-cf-preview-label {
   flex: none;
   color: var(--kx-text-muted);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 .kx-cf-preview output {
   min-width: 0;
   overflow: hidden;
   color: var(--kx-text);
-  font: 14px/1.4 var(--kx-font-serif);
+  font: var(--kx-font-size-title3)/1.4 var(--kx-font-serif);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .kx-cf-preview[data-failed] output {
   color: var(--kx-text-muted);
   font-family: var(--kx-font);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Footer */
 .kx-cf-foot {
   gap: 8px;
-  padding-top: 10px;
+  padding-top: 8px;
 }
 .kx-cf-plain {
   height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text);
-  font: 500 13px var(--kx-font);
+  font: 500 var(--kx-font-size-body) var(--kx-font);
 }
 .kx-cf-plain:hover {
   background: var(--kx-fill);
@@ -316,7 +316,7 @@
 }
 .kx-cf-editor .kx-cf-plain {
   height: 24px;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-cf-foot .kx-button-primary:disabled {
   opacity: 0.45;

@@ -29,23 +29,23 @@
   --kx-menu-highlight-ink: var(--kx-accent-ink, var(--key-ui-primary-ink));
   --kx-menu-danger: var(--kx-red, var(--key-ui-danger));
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised, var(--key-ui-bg));
   box-shadow: var(--kx-shadow-pop, var(--key-ui-shadow)), inset 0 0 0 0.5px var(--kx-menu-line);
   color: var(--kx-menu-text);
   font-family: var(--kx-font, var(--key-ui-font));
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 /* Plain menus: a list of commands. */
 :root :is(.kx-menu-popover, .kx-item-menu, .key-create-menu, .key-library-tools-popover, .kx-tm-menu, .key-pdf-rail-menu, .ne-popover, .kx-suggest) {
-  padding: 5px;
+  padding: 4px;
   max-height: min(70vh, 520px);
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: kx-menu-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 :root .key-workspace-dropdown {
-  padding: 5px;
+  padding: 4px;
 }
 
 /* Rows */
@@ -64,13 +64,13 @@
   gap: 8px;
   padding: 2px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: transparent;
   box-shadow: none;
   color: var(--kx-menu-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 400;
   line-height: 20px;
   text-align: left;
@@ -96,18 +96,18 @@
 :root .key-shell .key-workspace-dropdown [role^="menuitem"] .key-workspace-icon {
   width: 18px;
   height: 18px;
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 /* Suggestion lists and the palette: a little taller, as their rows carry more. */
 :root .kx-suggest-item {
   height: 28px;
   padding: 0 8px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   color: var(--kx-menu-muted);
 }
 :root .kx-found-row,
 :root .ne-menu-item {
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
 }
 
 /* Highlight: hover, the keyboard's row, the open one. */
@@ -174,7 +174,7 @@
   padding-left: 16px;
   color: var(--kx-menu-faint, var(--kx-text-3));
   opacity: 1;
-  font: 12px var(--kx-font, var(--key-ui-font));
+  font: var(--kx-font-size-small) var(--kx-font, var(--key-ui-font));
   letter-spacing: 0.04em;
 }
 :root .kx-found-row[aria-selected="true"] .kx-palette-kbd {
@@ -197,7 +197,7 @@
 :root .kx-menu-hint {
   padding: 6px 8px 2px;
   color: var(--kx-menu-muted, var(--kx-text-2));
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
