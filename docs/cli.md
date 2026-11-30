@@ -178,8 +178,10 @@ key mcp --print-config        # {"mcpServers":{"key":{"command":"/…/key","args
 `key mcp` relays newline-delimited JSON-RPC between stdio and Key's streamable HTTP endpoint
 (`POST /mcp`), one HTTP request per message, so a tool waiting for approval doesn't block
 others. Tools, annotations, results and errors are Key's own (docs/api/README.md, "MCP
-availability"). It replaces the Node `key-mcp` launcher for people who have `key`; that
-launcher still works for Node setups.
+availability"). Tool names are the action ids with `_` for `.` (`library_source_search`), and
+`workspaceId` is optional: Key fills in the workspace `key mcp` serves (`--workspace`, or the
+default chosen at login). It replaces the Node `key-mcp` launcher for people who have `key`;
+that launcher still works for Node setups.
 
 ## JSON shapes
 

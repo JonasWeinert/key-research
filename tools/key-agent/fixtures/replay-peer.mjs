@@ -71,6 +71,8 @@ async function mcpCall(entry) {
   const { tools, hidden, isError, contains } = entry.expect;
   if (tools || hidden) {
     const names = result.tools.map((tool) => tool.name);
+    // What Claude's API, Claude Code and Claude Desktop accept as a tool name.
+    for (const name of names) if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name)) fail(`${entry.label}: ${name} is not a valid MCP tool name`);
     for (const name of tools ?? []) if (!names.includes(name)) fail(`${entry.label}: ${name} missing from ${names}`);
     for (const name of hidden ?? []) if (names.includes(name)) fail(`${entry.label}: ${name} should be hidden`);
   }

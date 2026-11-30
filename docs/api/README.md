@@ -136,6 +136,17 @@ wrapper and an exclusive error branch; text content contains the original result
 in structured content and text, with `isError:true`. `readOnlyHint` is `!mutates` and
 `destructiveHint` is the register's `destructive` fact.
 
+Tool names are the action ids with each `.` replaced by `_` (`library.source.search` is the
+tool `library_source_search`), because Claude's API, Claude Code, Claude Desktop and other
+clients accept only names matching `^[a-zA-Z0-9_-]{1,64}$`. No action id contains `_`, so the
+mapping is one-to-one; a catalogue test keeps it so. `tools/call` also accepts the dotted
+action id for older clients, but `tools/list` never lists it.
+
+Every MCP connection serves one workspace (`?workspaceId=`, or the workspace `key mcp` was
+given). An action's `workspaceId` parameter is optional over MCP: when a call leaves it out,
+Key fills in that workspace, as the `key` command line does. A `workspaceId` that names
+another workspace is refused.
+
 `POST /mcp?workspaceId=<id>` serves authenticated stateless streamable HTTP using the
 official MIT TypeScript SDK 1.32.2. Send the same bearer header as REST; SDK clients negotiate
 their protocol version. Standalone GET SSE and DELETE sessions are not supported (405);
