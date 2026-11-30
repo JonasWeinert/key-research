@@ -28,7 +28,9 @@ ordinary sources, existing attachments/properties, annotations and chunks.
 - New `crates/key-desktop-host/src/media_commands.rs` handles typed media commands;
   small dispatch/module lines in library_store.rs/backend.rs only as necessary.
 - New renderer `media-*`/`Media*` files implement viewers and import controls;
-  small routing lines in WorkspaceContent/SourcePage only as necessary. Existing
+  small routing lines in WorkspaceContent/SourcePage/ReferenceLibrary and item-links
+  only as necessary. The existing main/note-media.ts protocol gets a small
+  streaming plumbing change for video; it currently serves images only. Existing
   web reader files receive focused changes only where their behavior needs it.
 - This plan and `docs/program/web-meta.md` are owned coordination documents.
   No numbered migrations, new parallel source/annotation tables, or main-process
@@ -83,7 +85,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 10 Add image zoom/pan/fit/rotate and normalized region selection — test: `media-image.test.ts` and `MediaImageViewer.test.tsx`.
 - [x] 11 Add local video and allowlisted host playback, speed and keyboard controls — test: `media-video.test.ts` and `MediaVideoViewer.test.tsx`.
 - [x] 12 Follow and seek captions, create/edit/delete time and transcript annotations — test: `media-transcript.test.ts`.
-- [ ] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
+- [x] 13 Add shared annotation list, region/time comments and source links — test: `media-annotations.test.tsx`.
 - [ ] 14 Route source tabs/import/drop/paste into the media readers and register commands — test: `media-routing.test.ts`.
 - [ ] 15 Wire Rust HTML extraction into web import/clip ingestion and existing lookup — test: host extraction/ingest fixture and web import Vitest.
 - [ ] 16 Add searchable/citable anchors and note-link reveal for each medium — test: media search and anchor reveal fixtures.

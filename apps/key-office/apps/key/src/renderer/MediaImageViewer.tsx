@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { fitScale, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
+import { fitScale, focusRegion, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
 import type { MediaAnnotation, RegionAnchor } from "./media-types";
 import "./media.css";
-export function MediaImageViewer({ src, title, width = 800, height = 600, annotations = [], onSelect, onReveal }: { src: string; title: string; width?: number; height?: number; annotations?: MediaAnnotation[]; onSelect?: (a: RegionAnchor) => void; onReveal?: (a: MediaAnnotation) => void }) {
+export function MediaImageViewer({ src, title, width = 800, height = 600, annotations = [], focus, onSelect, onReveal }: { src: string; title: string; width?: number; height?: number; annotations?: MediaAnnotation[]; focus?: RegionAnchor; onSelect?: (a: RegionAnchor) => void; onReveal?: (a: MediaAnnotation) => void }) {
   const [view, setView] = useState(initialImageView), [size, setSize] = useState({width, height}), [viewport, setViewport] = useState({width:800,height:450});
   const [select, setSelect] = useState(false), [draft, setDraft] = useState<RegionAnchor>(), [error, setError] = useState("");
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{x:number;y:number;panX:number;panY:number;start:{x:number;y:number}} | undefined>(undefined);
   useEffect(() => { const el=element.current; if (!el) return; const observer=new ResizeObserver(() => { const r=el.getBoundingClientRect(); if(r.width&&r.height) setViewport({width:r.width,height:r.height}); }); observer.observe(el); return () => observer.disconnect(); }, []);
   useEffect(() => {setView(initialImageView);setError("");setSize({width,height});},[src,width,height]);
+  useEffect(()=>{if(focus)setView(v=>focusRegion(v,focus,size.width,size.height,viewport.width,viewport.height));},[focus,size.width,size.height,viewport.width,viewport.height]);
   const point = (event: React.PointerEvent) => { const r=element.current!.getBoundingClientRect(); return imagePoint(event.clientX-r.left,event.clientY-r.top,size.width,size.height,viewport.width,viewport.height,view); };
   const scale=fitScale(size.width,size.height,viewport.width,viewport.height,view.rotation)*view.zoom;
   return <section className="kx-media" aria-label="Image reader">

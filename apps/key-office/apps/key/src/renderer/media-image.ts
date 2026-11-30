@@ -17,3 +17,8 @@ export function regionBetween(a: { x: number; y: number }, b: { x: number; y: nu
   return { kind: "region", x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width, height };
 }
 export const zoomImage = (view: ImageView, factor: number): ImageView => ({ ...view, zoom: Math.max(.1, Math.min(16, view.zoom * factor)) });
+export function focusRegion(view:ImageView,region:RegionAnchor,width:number,height:number,vw:number,vh:number):ImageView {
+ const zoom=Math.max(1,Math.min(16,.8/Math.max(region.width,region.height))),scale=fitScale(width,height,vw,vh,view.rotation)*zoom,angle=view.rotation*Math.PI/180;
+ const dx=(region.x+region.width/2-.5)*width*scale,dy=(region.y+region.height/2-.5)*height*scale;
+ return{...view,zoom,panX:-dx*Math.cos(angle)+dy*Math.sin(angle),panY:-dx*Math.sin(angle)-dy*Math.cos(angle)};
+}

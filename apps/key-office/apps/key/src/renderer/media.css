@@ -15,3 +15,10 @@
 .kx-media-cues > div[aria-current="true"] { background: var(--kx-accent-soft); }
 .kx-media-cues span { white-space: pre-wrap; user-select: text; }
 .kx-media-cues button { font-size: 12px; }
+.kx-media-annotations { padding: 12px; border-top: 1px solid var(--kx-line-strong); }
+.kx-media-annotations h3 { font-size: 13px; margin: 0 0 12px; }
+.kx-media-annotations ol { padding: 0; list-style: none; }
+.kx-media-annotations li { padding: 12px 0; border-bottom: 1px solid var(--kx-line); }
+.kx-media-annotations blockquote { margin: 8px 0; white-space: pre-wrap; }
+.kx-media-annotations textarea { display: block; resize: vertical; min-height: 64px; width: 100%; box-sizing: border-box; font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 6px; padding: 8px; }
+.kx-media-caption-import { display: block; margin: 12px; }
