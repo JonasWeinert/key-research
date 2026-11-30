@@ -3855,6 +3855,298 @@
         "workspace"
       ],
       "target": "desktop"
+    },
+    {
+      "name": "library.properties.list",
+      "title": "List workspace properties",
+      "description": "Read shared property definitions, including their existing configuration and inferred formula types.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.properties.save",
+      "title": "Save workspace property",
+      "description": "Save an explicit property configuration through the existing validation, select-option and formula synchronization paths.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name",
+          "config"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.properties.rename",
+      "title": "Rename workspace property",
+      "description": "Rename an explicit property and its stored values, formula references, recipes and provenance through the existing store transaction.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "newName": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name",
+          "newName"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "attribute": {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "attribute"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.properties.delete",
+      "title": "Delete workspace property",
+      "description": "Delete an explicit property definition; deleteValues defaults to false and retains stored values.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "deleteValues": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.properties.options",
+      "title": "List property options",
+      "description": "Read an explicit select property's options in stored order, including source counts.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "count": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "position": {
+              "type": "integer"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "value",
+            "position",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "library.properties.renameOption",
+      "title": "Rename property option",
+      "description": "Rename one explicit select option, updating stored values; renaming to an existing option merges them through the existing transaction.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
     }
   ]
 }

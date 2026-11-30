@@ -174,6 +174,9 @@ tests and explicit reviewer integration checks for those.
   checklist entries; their original tests, commits and separate completion remain recorded.
   Remaining shell UI operations, source lookup/property controls and note/editor commands
   stay in 12; PDF toolbar/media controls stay in 13. Neither area is certified complete.
+- Run 6 isolates property contracts (12j) and shared property controls (12k) from 12.
+  Completed 12e/f/h are grouped with their original test/commit evidence retained above
+  and in run 5, keeping 25 checklist entries. No further area completion is implied.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -243,17 +246,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 249d9434 covers dc4dfddd and reports
   all 110 light/dark images matching, zero changed pixels at channel tolerance 8.
   Re-ran the real action/view and specimen suites: 26 tests passed.
-- [x] 12e Add portable Rust batch edit, duplicate/merge, metadata and retraction contracts.
-  Test: portable `library_hygiene` closed/nested input and exact argument tests, schema
-  fixture/route tests and real temporary-store merge/undo/manual-origin/notice parity.
-  Passed: 22 portable Rust tests, the real-host hygiene test and three TS contract/priority
-  cases. No renderer/control changes in this item; existing domain handlers are reused.
-- [x] 12f Add portable Rust tag index, suggestions, plans and journaled apply contracts.
-  Test: portable `library_tags` nested operation/plan validation and exact JSON tests,
-  schema fixture/route tests and real temporary-store plan/apply/undo/index parity.
-  Passed: 26 portable Rust tests and the real-host tag test. All eight plan variants are
-  typed; arbitrary property values/tree metadata remain JSON. Existing boolean plans
-  convert tag presence to true; explicit apply operations can set false. Both are tested.
+- [x] 12e/f/h Add portable batch/hygiene/metadata, tag-plan/apply and reading/related
+  contracts. Completed separately in bcc0952a, ae37a1c8 and 519cee16; run 5 records
+  their tests. Tests: portable library_hygiene/library_tags/library_reading validation,
+  exact JSON/schema/routes and real-host merge/origin/journal/hash/manual-status parity.
 - [x] 12g Migrate selection batch/overview, duplicate/merge, metadata, tag and notice
   controls to explicit catalogue calls, preserving debounce, optimistic updates and undo.
   Test: `actions-hygiene-views.test.tsx` before/after real-control behavior, action-view/
@@ -261,11 +257,6 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 28387b67 covers a7a4dfe9; all
   110 light/dark images match at channel tolerance 8, zero changed pixels. The real
   hygiene/reading controls and main reading reporter suites passed again (15 cases).
-- [x] 12h Add Rust reading-state/event/manual-status and related-source read/link actions.
-  Test: portable `library_reading` validation/argument tests and real-host hash/id parity,
-  manual-vs-automatic reading, reset, symmetric related links and journal undo.
-  Passed: all 28 portable Rust tests and the real-host reading/related test. Pages retain
-  zero-based/negative/null semantics and events reuse the existing manual-status rules.
 - [x] 12i Migrate reading-status and related-source library controls and picker calls.
   Test: real reading/menu/unlink/picker behavior before and after migration, action/view
   specimens, `src/main/reading-events.test.ts` before/after reporter behavior, full
@@ -273,6 +264,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 28387b67 covers 1b0d692a; all
   110 light/dark images match at channel tolerance 8, zero changed pixels. The real
   hygiene/reading controls and main reading reporter suites passed again (15 cases).
+- [x] 12j Add Rust workspace property definition and select-option contracts.
+  Test: portable `library_properties` exact JSON/configuration/default/invalid-input
+  cases, catalogue fixture/routes, real-host option merge/count, formula-reference rename
+  and retained/deleted values; full typecheck. All 30 portable tests and the focused
+  real-host property test passed; no renderer control changed in this item.
+- [ ] 12k Migrate shared property definition hooks, sheets and record-property controls.
+  Test: `actions-property-views.test.tsx` real controls before/after (create, rename,
+  explicit false, option changes, cancellation, errors and retained configuration),
+  hygiene/action/view/specimen regressions, full typecheck/theme/build and reviewer diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

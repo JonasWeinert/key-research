@@ -22,7 +22,14 @@ type Id = { id: string };
 type Ids = { ids: string[] };
 type Empty = Record<string, never>;
 type HistoryStep = { entry: JournalEntry | null; state: Record<string, unknown> };
+export type WorkspaceProperty = { name: string; type?: string; options?: string[]; formula?: string } & Record<string, unknown>;
 export interface LibraryActionContract {
+  "library.properties.list": [Empty, WorkspaceProperty[]];
+  "library.properties.save": [{ name: string; config: Record<string, unknown> }, null];
+  "library.properties.rename": [{ name: string; newName: string }, { attribute: WorkspaceProperty }];
+  "library.properties.delete": [{ name: string; deleteValues?: boolean | null }, number];
+  "library.properties.options": [{ name: string }, { id: string; value: string; position: number; count: number }[]];
+  "library.properties.renameOption": [{ name: string; from: string; to: string }, number];
   "library.source.get": [Id, Source | null];
   "library.summary": [Empty, { sources: number; notes: number }];
   "library.source.selection": [Ids, SelectionOverview];

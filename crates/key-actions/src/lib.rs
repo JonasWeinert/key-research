@@ -8,6 +8,7 @@ pub mod hygiene;
 pub mod library;
 pub mod mutations;
 pub mod notes;
+pub mod properties;
 pub mod queries;
 pub mod reading;
 pub mod tags;
