@@ -1,7 +1,7 @@
 # Key design explorer
 
-A self-contained page for choosing Key's next design direction. It renders four complete token
-sets, every shell component in every state, four whole screens and a side-by-side compare, all
+A self-contained page for choosing Key's next design direction. It renders six complete token
+sets, every shell component in every state, five whole screens and a side-by-side compare, all
 from the findings in [`../ux-review.md`](../ux-review.md) (systemic causes S1–S8, P0/P1).
 
 Open `index.html` in a browser straight from the repository. It is fully offline: no CDN, system
@@ -10,28 +10,34 @@ fonts, and Source Serif 4 loaded from `plugins/first-party/org.key.theme-paper/f
 | File | What it holds |
 |---|---|
 | `index.html` | Page shell and the SVG icon sprite |
-| `tokens.js` | The four directions: colours (light and dark), sizes, fonts, rationale, fixes |
+| `tokens.js` | The six directions: colours (light and dark), sizes, fonts, behaviour flags, rationale, fixes; the accent and background choices |
 | `explorer.css` | Every component, written only against `--kx-*` tokens |
-| `explorer.js` | Token resolution, WCAG maths, the shared overlay placement, the overflow primitives, all views |
-| `shots/` | Captures of each direction, light and dark, at 1440px and in a 360px pane |
+| `explorer.js` | Token resolution, background derivation, WCAG maths, the shared overlay placement, the overflow primitives, global search, all views |
+| `shots/` | Captures of each direction, light and dark, at 1440px and in a 360px pane; the search scenario; the background control |
 
 ## Controls
 
-- **Direction:** the A–D switcher, or the keys 1–4.
+- **Direction:** the A–F segmented control (the current name sits beside it), or the keys 1–6.
+- **Badges:** the direction's own kind badges, or force tinted or filled ones in any direction.
 - **Appearance:** Light, Dark or Auto (follows the system).
 - **Density:** Compact, Regular or Comfortable. This changes heights and gutters only; type sizes
   and the spacing scale stay fixed.
 - **Accent:** each direction's own, or one of seven system-style accents. Accent text is
   recomputed so it holds 4.5:1 on every surface.
+- **Background:** the direction's own window colour, six presets (White, Snow, Paper, Keycap,
+  Sage, Mist, each with its own light and dark value) or a custom colour from the `+` swatch.
+  See *Background control* below.
 - **Pane width:** 200–1400px. Every component demo sits in a pane frame of that width. The
   presets 20/80, 33/67 and 50/50 set the narrow side of a split in a 1280px window with a 240px
   sidebar (208, 343 and 520px). The edge of any frame can also be dragged, or moved with the
   arrow keys once focused.
 - **Views:** Overview (rationale, fixes, contrast table, tokens, type, sizes), Components,
-  Screens (library list, source page with inspector, database in a narrow split, Settings) and
-  Compare (any two directions side by side).
+  Screens (library list, Search everything, source page with inspector, database in a narrow
+  split, Settings) and Compare (any two directions side by side).
 
-State is kept in the URL hash, so a link reproduces a view: `index.html#view=screens&dir=C&theme=dark&pane=343`.
+State is kept in localStorage and the URL hash, so a link reproduces a view:
+`index.html#view=screens&dir=E&theme=dark&bg=keycap&badges=filled&pane=343`. A custom
+background is written as its hex value (`bg=%23c9d6c3`).
 
 ## The directions
 
@@ -58,8 +64,91 @@ at heavier weights, and the logo green (deepened to 5:1) is the accent. Kind bad
 list selection and status capsules are filled. Controls, menus and sheets stay standard macOS
 shapes. Cost: a non-blue default accent, and more colour density in long lists.
 
+### E. Bold dense
+D's palette and character in B's metrics: keycap shell, ink titles, leaf-green accent, filled
+badges, filled source-list selection and solid capsules, at 22px controls, 40px library rows,
+12px body and a 12px list gutter. Retuned rather than copied: view titles at 700 and 18px; badges
+shrunk to 20×24 with a 13px glyph; capsules at 11px semibold on fills darkened until their label
+holds 4.5:1; hairlines at 11% and 19% so dense regions group by line. Cost: B's smaller targets and
+12px body, and D's non-blue accent.
+
+### F. Refined + Key accent
+The first round's recommendation, built out: A's metrics, greys, grey source-list selection and
+tinted badges, with D's leaf green as the accent for selection, focus, the primary button and
+enabled quiet actions ("Add icon", "Edit"). Filled badges are available from the Badges control;
+the system blue stays available from the Accent control. Cost: a non-blue default accent.
+
 Each direction's Overview lists the audit findings it fixes and the impeccable principles it
 applies (Operate mode, Colorize strategy, Typeset, Layout, Adapt, Polish).
+
+## Direction flags
+
+Behaviour that used to be keyed on a direction id is now a flag on the direction object in
+`tokens.js`, read by `resolve()` and passed to the stylesheet as data attributes on each
+`.stage`. A new direction only sets flags; nothing in `explorer.js` or `explorer.css` names a
+direction.
+
+| Flag | Effect | Attribute | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|---|---|
+| `filledSelection` | Source-list selection follows the accent; its ink is computed | `data-selection="filled"` | | | | ✓ | ✓ | |
+| `filledBadges` | Kind badges filled, white glyph (overridable by the Badges control) | `data-badges="filled"` | | | | ✓ | ✓ | |
+| `solidCapsules` | Status capsules filled at an AA-safe fill, semibold label | `data-capsules="solid"` | | | | ✓ | ✓ | |
+| `greyInactive` | Inactive selection stays grey when the accent changes | (token only) | | ✓ | | | | |
+| `heavyRowTitles` | Library row and search titles at 600 | `data-row-titles="heavy"` | | | ✓ | ✓ | ✓ | |
+
+A direction whose `badge-fill` is `0%` (B) draws glyph-only badges (`data-badges="glyph"`), with
+kind colours raised to 3:1.
+
+## Background control
+
+A background replaces the window colour; `deriveSurfaces()` in `explorer.js` builds the other
+surfaces from it with one rule per mode, so any base keeps the same structure:
+
+| Token | Light | Dark |
+|---|---|---|
+| `bg` | the base | the base |
+| `bg-raised` | base mixed 70% toward white | base +5.5% lightness |
+| `bg-sunken` | base −3% lightness | base −2.5% lightness |
+| `sidebar-solid` | base −7.5% lightness, saturation ×1.15 (the deepest step, always distinct) | base +3% lightness |
+| `header-bg` | base, or −1.5% where the direction tints its toolbar band (B, E) | base, or +1.2% |
+
+- A custom colour is used as is in light mode. In dark mode it becomes a dark colour of the same
+  hue (lightness 11.5%, saturation capped), never the raw light value.
+- On any chosen background the field and search borders are raised until their edge holds 1.5:1
+  again, and secondary ink, placeholders, accent text and status text go through the same
+  `textSafe` paths as before.
+- Primary ink is never altered. When a background breaks AA, the Overview's contrast table opens
+  with a red banner that lists every failing pair and its ratio, and the top bar shows
+  "N below AA" beside the swatches. The table also gained ink on raised, ink on the toolbar band,
+  the sidebar step, the three capsule labels and the search match.
+
+## Global search
+
+A scenario in Screens (over the library, the window dimmed) and a component in Components, with
+a switcher for Search everything (⌘⇧F) or Quick open (⌘P) and for the Results, Empty field,
+Loading, No results and Error states. It is modelled on Key's own `CommandCenter` →
+`SearchPicker` (`search-picker/`, `search-field.tsx`, `search-sections.tsx`, `PickerDetail.tsx`):
+
+- **Field:** filter tokens (Year, Collection, a negated Tag) inside the field, a filter button that
+  adds Type, Year, Author, Tag or Collection, and the Library | Online control (⇥ switches).
+  `fitTokens` collapses tokens to "+N", then to "N filters", so the typed words keep 120px.
+  Clicking a token, or an entry in the "+N" menu, opens that filter's popover through the shared
+  `Overlay`/`place()`.
+- **Scopes:** All, Sources, Notes, Passages, Highlights, Collections, Databases, with counts. They
+  are a single-choice chip row on the same `fitChips` primitive: "+N", then one "Show: …"
+  pop-up under 300px.
+- **Results:** grouped by kind with counts and "Show all N"; matched terms in `<mark>` on the new
+  `--kx-match-bg`; passages show the source, the page and a two-line snippet in the reading face;
+  highlights show their own colour.
+- **Keyboard:** ↑ ↓ move the selection from the field (`aria-activedescendant`), ↩ opens, ⇥
+  switches to Online, ⌫ in an empty field removes the last token.
+- **Preview pane:** source, passage in context, highlight, note, collection or database row, with
+  Open, Beside and Copy citation. It narrows to 244px under 760px of panel width and leaves under
+  520px (container queries on `.gs`).
+- **States:** recent searches, suggestions with their syntax, recently opened and a syntax card
+  (empty field); skeletons and "Searching…" (loading); a filter-aware empty state with Clear
+  filters and Search online (no results); a warning banner with Passages unavailable and the
+  other kinds still listed (error).
 
 ## Token mapping
 
@@ -74,9 +163,9 @@ value update in the three theme blocks of
 |---|---|---|
 | `bg`, `bg-raised`, `bg-sunken` | `--kx-bg`, `--kx-bg-raised`, `--kx-bg-sunken` | Same roles |
 | `sidebar-solid` | `--kx-sidebar-solid` (and derive `--kx-sidebar-tint`) | D tints it khaki |
-| `header-bg` | **new** `--kx-header-bg` | Toolbar and status bar ground; B uses a light grey |
+| `header-bg` | **new** `--kx-header-bg` | Toolbar and status bar ground; B uses a light grey, E a light khaki |
 | `text`, `text-2`, `text-3` | `--kx-text`, `--kx-text-2`, `--kx-text-3` | `text-3` becomes disabled and decorative only (S2 rule) |
-| `title-ink` | **new** `--kx-title-ink` | Equal to `--kx-text` except in D |
+| `title-ink` | **new** `--kx-title-ink` | Equal to `--kx-text` except in D and E |
 | `line`, `line-strong`, `fill`, `fill-2` | same names | Values raised slightly in A, more in B |
 | `sidebar-selected` | `--kx-sidebar-selected` | D fills it with the accent |
 | `sidebar-selected-ink` | **new** `--kx-sidebar-selected-ink` | Text on that selection |
@@ -91,7 +180,9 @@ value update in the three theme blocks of
 | `shadow-sm`, `shadow-card`, `shadow-pop` | same names | |
 | `overlay` | `--color-bg-overlay` | The window dim behind sheets |
 | `kind-*` (from `KX.kinds`) | **new** `--kx-kind-*` | Kind badge colours (article, pdf, web, book…) |
-| `badge-fill`, `badge-ink-mix` | **new** | How a kind badge is drawn: tinted (A, C), glyph only (B), filled (D) |
+| `badge-fill`, `badge-ink-mix` | **new** | How a kind badge is drawn: tinted (A, C, F), glyph only (B), filled (D, E) |
+| (computed) `match-bg` | **new** `--kx-match-bg` | Matched search terms; Key's highlight yellow as a tint, so ink keeps its own contrast |
+| (computed) `cap-green`, `cap-amber`, `cap-red`, `cap-grey`, `cap-ink` | **new** `--kx-capsule-*` | Status capsule fills and label; with solid capsules each fill is darkened (light) or lightened (dark) until the label holds 4.5:1 |
 
 ### Size and type
 
@@ -106,6 +197,7 @@ value update in the three theme blocks of
 | `header-h`, `gutter` | `--kx-header-h`, `--kx-gutter` |
 | `gutter-list`, `sidebar-row-h`, `toolbar-gap` | **new** (today literal 20px, 28px, 8px) |
 | `radius-xs` … `radius-lg` | same names |
+| `badge-w`, `badge-h`, `badge-glyph` | **new** (today literal); E uses 20×24 with a 13px glyph |
 | `fonts.ui`, `fonts.display`, `fonts.reading` | `--kx-font`, `--kx-font-display`, `--kx-font-serif` |
 | `fonts.content` | **new** `--kx-font-content` (system in A, B, D; Source Serif 4 in C) |
 
@@ -131,7 +223,9 @@ prototypes; each is small and self-contained in `explorer.js`:
 - The Overview's contrast table is computed from the live tokens, with translucent values
   composited over their surface. Text targets 4.5:1, focus and primary fills 3:1, and field
   edges Key's own 1.5:1 floor from S2. Disabled text is exempt and is kept under 3:1 on purpose.
-- At the time of writing every pair passes in all eight direction and theme combinations.
+- At the time of writing every pair passes in all twelve direction and theme combinations, and
+  on every background preset. The only failure in a sweep of all presets plus a mid-tone custom
+  green is A's blue focus ring on that custom colour's sunken step (2.82:1), which the table flags.
 - The resolver guarantees AA for secondary ink, placeholders, accent text and status text,
   whatever accent is picked.
 - Focus is visible on every control (2px accent outline; fields use the accent border plus a
@@ -142,7 +236,8 @@ prototypes; each is small and self-contained in `explorer.js`:
 
 ## impeccable detector
 
-`impeccable detect --json docs/design/explorer/` reports 13 findings, all intentional and none
+`impeccable detect --json docs/design/explorer/` reports 13 findings (unchanged by E, F, the
+background control and search), all intentional and none
 of the AI-pattern kind (no gradients, side stripes, glass, eyebrows or nested cards):
 - Source Serif 4 is outside DESIGN.md: it is direction C's content face.
 - The macOS traffic-light colours.
@@ -150,6 +245,20 @@ of the AI-pattern kind (no gradients, side stripes, glass, eyebrows or nested ca
 - Five translucent neutrals in C and D: new direction values that DESIGN.md does not know yet.
 
 ## Recommendation
+
+### After this round: E and F
+
+- **F is the recommendation made concrete.** It costs what A costs and reads as Key at a glance:
+  the green does the jobs blue did, and nothing else moves. Ship F as the default.
+- **E is the strongest Key-specific look and the best dense one.** It beats B as a dense mode
+  because the filled badges and heavier titles keep rows scannable at 40px, where B's glyph-only
+  badges and 500 titles blur together. It is a lot of colour for a default, and it inherits B's
+  12px body.
+- Suggested shape: F as the default; E as an opt-in "Dense" look for large libraries
+  (metrics and filled marks together); the Background control as an appearance setting with the
+  presets, since every preset keeps AA.
+
+### First round
 
 Ship **A (Refined native)** as the base and take two things from D:
 - D's accent-text rule for enabled quiet actions.
