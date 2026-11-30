@@ -99,7 +99,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Reading list | `key-store/src/reading.rs`, `reading-ui.tsx` | app | `org.key.reading` |
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |
 | Systematic review | `key-review`, `renderer/review/` | app | `org.key.review` |
-| Canvas | `renderer/canvas/`, `store_canvas*` | app | `org.key.canvas` |
+| Canvas | `plugins/org.key.canvas` (package: `crates/key-canvas`, `ui/`), `store_canvas*` | app | `org.key.canvas` |
 | key-agent | wave/c-key-agent [C] | app | `org.key.agent` |
 | Local API and MCP | wave/b2-api [B2] | app | `org.key.api` |
 | CLI | B3 | app | `org.key.cli` |

@@ -190,3 +190,34 @@ Stayed, on purpose or for a decision:
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
   at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.
+
+## 10. org.key.canvas: what moved, what stayed
+
+Moved: the canvas's handlers and what a canvas document links (`crates/key-canvas`:
+`register!` with `store_canvases`, `store_canvas`, `store_canvas_save`, `store_canvas_delete`
+and a new `store_canvas_create`, and `links.rs`, the cards' and connectors' links); its five
+`library.canvas.*` actions, now the manifest's (`library.canvas.delete` destructive); the canvas
+page and cards, its toolbar and `canvas.*` surface commands, `canvas-chrome.css` and
+`canvas-content.css`, the document model, the palette's New canvas, Send to canvas and the
+open-canvas send targets (`ui/`); their tests (`tests/`, `crates/key-canvas/tests/`).
+
+Seams. The package provides `org.key.canvas.items` (`ui/api.ts`: list, create, rename, remove
+with undo, duplicate, send items as cards, describe for previews). The library's Workspace
+section lists canvases and creates, renames, deletes, duplicates and drops onto them through it;
+Home's New canvas tile, Send to's canvases and "New canvas with these", and item previews of a
+canvas use it too, and show nothing of canvases while it is off. The canvas takes the library's
+item dragging, drops and links from `org.key.library.items` and the note editor and its helpers
+from `org.key.notes.editing` (both added, in `renderer/plugins/library.tsx` and `notes.tsx`).
+
+Stayed, on purpose or for a decision:
+
+- **The `canvases` table** is key-store's: links, the link picker, search, smart queries,
+  databases' bound rows and plugin data read canvases' titles, and triggers keep database title
+  search current. `Store::save_canvas` now takes the links to write from its caller (the
+  plugin's `canvas_links`), so key-store no longer reads a canvas document.
+- **`content-colors.ts`** (was `canvas/canvas-colors.ts`): the content and highlight colour
+  tables are the shell's, used by the inspector, highlights and item previews as well.
+- **The `new-canvas` default binding (⌘⌥C)** stays in the shell's `commands/catalog.ts` with
+  every command's default keys; contributions cannot declare keys yet.
+- **Main's tab restore** still asks `store_canvas` whether a saved canvas tab exists; while the
+  plugin is off the host refuses it and the tab is not restored.
