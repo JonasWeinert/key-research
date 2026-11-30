@@ -38,6 +38,7 @@ Rules for this half:
       column adds a row with that value; columns can be hidden and collapsed. Sub-items
       show as a progress line on the parent's card when nested.
   Unblocked: the contract questions are answered in docs/databases-contract-2.md.
+  BLOCKED: With multiple relation refs, the contract says a drop into "No value" removes only the first ref; the next ref then determines a non-empty group. This cannot both preserve the remaining refs and put the card in that column. Clarification is requested below.
 - [x] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
@@ -74,6 +75,7 @@ Rules for this half:
 
 ## Contract requests
 
+- Resolve the relation-board "No value" drop when a cell has more than one ref: should it clear all refs, retain the remaining refs and land in their group, or use another behavior? The model currently follows round 2 and removes only the first ref.
 - Specify the calendar and timeline time zone for offset-bearing date-times and how visible civil-day bounds map to the host's offset-aware range comparisons. The unconnected calendar model currently uses the date prefix for placement and preserves the original offset when moving values.
 - For board sub-item progress, expose completed and total direct-child counts without requiring users to add a rollup column; meanwhile no progress line is rendered.
 - Specify the relation group's `value` shape, including how anchors are retained, so a card drop can write an exact relation reference. The board model currently assumes the value is an ItemRef or an array of ItemRefs; it is not yet wired into the UI.
@@ -85,6 +87,7 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.13: corrected relation group labels and drops to preserve anchored refs and the remaining relation values; added host-window-based rank preparation for unsorted group reordering and a bounded per-group window cache with stale-request protection. Five focused tests passed. These pieces are not connected to a board UI, so 6.13 remains open; the relation "No value" conflict above also needs a decision.
 - This run: extended the specimen with a nested task list and a gallery, inspected both in light and dark, and verified disclosure in the headless browser. The screenshots exposed table column controls on list/gallery and a group control on gallery that did not affect those layouts; those controls are now limited to layouts where they work. Two focused vitest files passed (6 tests), workspace typecheck and the theme-colour check passed, and the headless specimen passed. Screenshots do not establish real-host behavior, drag and keyboard interaction, responsiveness at other widths, or accessibility. Board, calendar and timeline remain unbuilt, and their visual review remains open. Repeat 6.21's checks after subsequent changes.
 
 - 6.18 started: New views can choose table, list or gallery. A view menu opens a sheet to switch among those layouts, select list/gallery properties and set gallery card size; the saved name, filter, sorts and other layout options are retained. The other three layouts remain unavailable until implemented. Three focused vitest files passed (5 tests), and Electron typecheck and the theme-colour check passed. These controls have not been visually inspected.
