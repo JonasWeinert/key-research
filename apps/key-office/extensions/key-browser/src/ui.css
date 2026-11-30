@@ -1,0 +1,34 @@
+html { color-scheme: light dark; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--kx-bg); color: var(--kx-text); }
+* { box-sizing: border-box; }
+body { margin: 0; }
+body.popup { width: 348px; }
+header { display: flex; align-items: center; gap: 9px; padding: 16px 20px; border-bottom: 1px solid var(--kx-line); }
+h1 { font-size: 16px; margin: 0; letter-spacing: -.02em; }
+.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--kx-accent); color: var(--kx-accent-ink); font-weight: 650; }
+header button { margin-left: auto; }
+main { padding: 4px 20px 20px; }
+h2 { font-size: 12px; font-weight: 600; margin: 0 0 8px; }
+section { padding: 16px 0; border-top: 1px solid var(--kx-line); }
+p { margin: 8px 0; }
+.title { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.muted { color: var(--kx-text-2); font-size: 12px; }
+button, select, input { font: inherit; color: inherit; border: 1px solid var(--kx-line); border-radius: 7px; background: var(--kx-bg-raised); padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover { background: var(--kx-bg-sunken); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 3px; }
+button.quiet { border-color: transparent; color: var(--kx-text-2); padding: 4px; }
+#clip { width: 100%; margin-top: 8px; }
+#connection { font-size: 12px; padding: 7px 0; color: var(--kx-text-2); }
+#connection[data-connected="true"] { color: var(--kx-text); }
+.recent { list-style: none; padding: 0; margin: 0; }
+.recent li { margin: 9px 0; overflow-wrap: anywhere; }
+.recent a { color: var(--kx-text); text-decoration: none; }
+.recent a:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+body.options { max-width: 640px; margin: 32px auto; }
+.options header { padding-left: 24px; padding-right: 24px; }
+.options main { padding: 8px 24px 24px; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 18px 0; }
+.field label { flex: 1; }
+.field select, .field input { width: 190px; }

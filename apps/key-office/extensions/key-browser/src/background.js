@@ -14,6 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
+if (typeof importScripts === "function") importScripts("model.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -32,6 +33,19 @@ async function key(path, init = {}) {
 const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
 
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (typeof message?.keyUi === "string") {
+    if (sender.id !== api.runtime.id || !sender.url?.startsWith(api.runtime.getURL(""))) return undefined;
+    if (message.keyUi === "state") {
+      void (async () => {
+        const paired = !!(await token());
+        const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+        const stored = await api.storage.local.get("settings");
+        respond({ paired, connected: !!info, canClip: !!info?.canClip, settings: stored.settings ?? {}, recent: [] });
+      })();
+      return true;
+    }
+    return undefined;
+  }
   // Only Key's own pairing page (pair.js runs nowhere else).
   if (typeof message?.keyPair !== "string" || !/^http:\/\/127\.0\.0\.1:47615\/pair\//.test(sender.url ?? "")) return undefined;
   api.storage.local.set({ token: message.keyPair }).then(() => {

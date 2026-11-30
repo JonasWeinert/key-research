@@ -322,6 +322,10 @@ export class BrowserBridge {
     const line = this.line(browser.id);
     line.seen = this.now();
 
+    if (kind === "info" && request.method === "GET") {
+      return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, canClip: false }));
+    }
+
     if (kind === "next" && request.method === "GET") {
       const version = at.searchParams.get("version")?.slice(0, 20);
       if (version && version !== browser.version) {

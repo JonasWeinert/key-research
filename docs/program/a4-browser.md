@@ -61,7 +61,7 @@ paths must be honest and leave the document untouched.
 
 - [x] 0 Plan written — test: inspect starting code, clean git status and disk space; verify this checklist has 10–25 named tests.
 - [x] 1 Add authenticated development reload jobs and safe worker handling — tests: reload.test.mjs and reload.test.ts (no sockets).
-- [ ] 2 Build popup with connection state and current-page capabilities — tests: popup.test.mjs and static package checks.
+- [x] 2 Build popup with connection state and current-page capabilities — tests: popup.test.mjs and static package checks.
 - [ ] 3 Add options for theme, citation format and recent clips with safe storage — tests: settings.test.mjs.
 - [ ] 4 Capture page, selection, PDF, image, video and link intents with bounded raw HTML — tests: capture.test.mjs on academic and media fixtures.
 - [ ] 5 Establish shared Rust metadata extraction and bridge source-save integration — tests: key-store web_meta tests and clip adapter tests.

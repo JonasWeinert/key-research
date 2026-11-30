@@ -4,9 +4,13 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const files = ["background.js", "pair.js", "find-pdf.js"];
+const files = ["background.js", "pair.js", "find-pdf.js", "model.js", "popup.html", "popup.js", "ui.css"];
 const fingerprint = createHash("sha256");
 for (const file of files) fingerprint.update(readFileSync(`${root}src/${file}`));
+const nativeCss = readFileSync(`${root}../../apps/key/src/renderer/native.css`, "utf8");
+// Copy only the token blocks, keeping Key's light/dark/system values as the source of truth.
+const tokenCss = nativeCss.slice(0, nativeCss.indexOf("\n}", nativeCss.indexOf("@media (prefers-color-scheme: dark)")) + 2);
+fingerprint.update(tokenCss);
 const build = fingerprint.digest("hex");
 for (const browser of ["chrome", "firefox"]) {
   const out = `${root}dist/${browser}`;
@@ -14,6 +18,7 @@ for (const browser of ["chrome", "firefox"]) {
   mkdirSync(out, { recursive: true });
   for (const file of files) cpSync(`${root}src/${file}`, `${out}/${file}`);
   cpSync(`${root}manifest.${browser}.json`, `${out}/manifest.json`);
+  writeFileSync(`${out}/tokens.css`, tokenCss);
   writeFileSync(`${out}/build.json`, JSON.stringify({ build }));
 }
 console.log("Key browser extension: dist/chrome and dist/firefox");
