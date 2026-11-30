@@ -92,7 +92,7 @@ hand-maintained duplicate desktop catalogue in TS. Breaking schemas require a ve
 
 Data functions take explicit `workspaceId`, IDs and payloads. Typed preparation validates
 closed envelopes and returns the existing command/arguments; host dispatch preserves all
-side effects. No arbitrary-command action. Main merges desktop, Office and UI specs,
+side effects. No arbitrary-command action. Main merges desktop, main, Office and UI specs,
 rejects duplicate names and routes only to the named workspace/window. Office schema and
 execution paths remain intact. Results stay unchanged JSON; portable errors carry
 `action`, `code`, `message` (unknown action, invalid input, unavailable target, execution).
@@ -105,6 +105,14 @@ parameters before catalogue calls. Do not relabel hidden-state closures as typed
 The `library.*` namespace is reserved for desktop actions, so library edits do not need
 to start Office engines for discovery. Full discovery requires a named workspace host;
 engine-only Office actions can run without inventing a workspace parameter.
+
+Main-owned workspace intents are described by Rust's separate `main_catalogue`.
+`actions_main_list` discovers them; `actions_main_prepare {action, params}` validates
+closed typed inputs and returns an internal `{ok, result: {workspaceId, command, args}}`
+without executing the intent. The fixed main adapter uses the existing Registry methods
+for mutations, preserving its serialized cache persistence and native refresh hooks.
+`workspace.*` is reserved alongside `library.*` and `ui.*`; these calls do not start
+Office for execution. Identity mutations retain the legacy shell-only IPC requirement.
 
 UI discovery is bootstrapped with `ui.context {}` (no engine startup): the response names
 the live numeric Electron `windowId`s, their actual focus state, workspaces, groups, tabs,
@@ -441,19 +449,26 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
   labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
+  BLOCKED: depends on the preceding area migrations and the unresolved visual gate in 3b.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
+  BLOCKED: 12–18 and the zero-image reviewer diff remain incomplete; a final audit cannot certify them.
 
 ## Progress
 
@@ -1192,5 +1207,96 @@ Still open: **12u, 12v, 12x, 12–19**.
   with `git reset --mixed HEAD` before clean-checkout captures; working files are preserved.
 
 New ticks this run: **12ac, 12ad, 12ae**.
+Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
+Still open: **12u, 12v, 12x, 12–19**.
+
+
+2026-11-30, run 10:
+
+- Started clean at `205d3b4b`; ran Git status/log and disk checks first, then read the
+  program, stream list, B1 brief, app guidance, Office actions and keyboard coverage.
+  `streams.md` still has no B1 section. Free space went from 120 to 119 GB. Retained
+  CARGO_TARGET_DIR and both supplied Cargo profile variables; all Rust builds used debug.
+  No dependency, licence, migration, vendor, API, MCP, CLI or deployment change.
+- Re-ran the immutable comparison of all 110 supplied images at `205d3b4b`: **30 images
+  change, with 33,695 material pixels**, exactly the run-9 totals. The comparison verified
+  all certified baseline hashes. Personally inspected magnified certified/current pairs
+  for extension-options light, timeline dark and database-details light; native select
+  arrows/borders and the previously noted text raster differences remain. The source-only
+  native replay from run 9 is still unexecuted outside the sandbox. The cause remains
+  unverified, so **12u/v/x stay unticked**. Baselines, masks, tolerance and browser flags
+  were not changed. Added explicit BLOCKED notes to the remaining UI/completeness items.
+- Completed 12af in `e826daff`: Rust main-action discovery and pure typed preparation,
+  plus `workspace.info`. The separate main catalogue uses the same version-1 spec shape;
+  it does not add executable aliases to the desktop catalogue. The host's request loop
+  answers `actions_main_list`/`actions_main_prepare` without dispatching mutations, and
+  the main adapter validates the returned workspace/command against its fixed handlers.
+  Closed inputs, binary/envelope rejection, namespace ownership, structured failures,
+  explicit workspace isolation, nullable/uninitialized identities, exact stored results,
+  transport hints, detached discovery metadata and Office-independent execution passed.
+- Completed 12ag in `1837bd48`: `workspace.rename` through the existing Registry. Main's
+  legacy rename IPC and the catalogue share the same implementation: serialized registry
+  rename/persistence, awaited workspace/menu refresh, then launcher notification. Real-host
+  fixtures verify trimming, UTF-8 name limits, stable id/root/appearance, rejected-write
+  behavior, unchanged journal and identity persistence after reopening. Real Registry tests
+  verify canonical cached roots, exact requests/results, serialization, detached copies,
+  refresh completion ordering, errors and recovery. IPC authorization receives the action
+  name and preserves the shell-only restriction before any preparation or mutation.
+- Completed 12ah in `9ded0d83`: `workspace.appearance.set`, retaining the Registry's
+  serialized appearance write and launcher-only hook. The legacy IPC delegates to that
+  same helper. Real-host tests cover trimmed/cleared icons, the 32-Unicode-scalar bound,
+  control-character rejection, exact mixed-case hex colours, invalid-write preservation,
+  stable identity/name/root, reopening and unchanged journal. Real Registry tests cover
+  canonical roots/cache persistence, ordering with rename, host failures/recovery and
+  launcher delivery only after persistence. The same shell-only IPC check applies.
+- Inspected and tested an existing failure limit in both mutations: SQLite and the in-memory
+  registry may already hold the change when registry-file persistence fails; rename may
+  also persist successfully before workspace/menu refresh fails. Those calls reject and do
+  not deliver the later launcher notification. The adapter retains this behavior rather
+  than inventing rollback or claiming a cross-file transaction. These tests use a real
+  temporary registry file/directory failure plus mocked host transport; separate Rust tests
+  exercise actual SQLite/host handlers. Native menus, WebContents transport and actual
+  launcher rendering remain integration limits.
+- The Rust desktop catalogue stays at **119** actions; its separate main catalogue now has
+  **three**. All schemas and preparation remain Rust-owned with type-only TS mirrors.
+  The `workspace.*` namespace cannot be shadowed by Office discovery, and desktop execution
+  rejects these names. No renderer command/control, markup, label, CSS or theme token was
+  migrated. Item 12 still includes main's fill provider driver, shell UI verbs, workspace
+  controls and note/editor commands. Grouped completed 12y–ae without losing their separate
+  evidence, keeping exactly 25 checklist entries. No whole-area completion is claimed.
+- Passed: all **68 portable Rust tests**, all **30 host action tests**, **58 Vitest cases
+  across nine focused main/contract/IPC/routing/Office files**, all **three Node inventory
+  tests**, deterministic inventory regeneration/check, full workspace typecheck for each
+  step, and each Electron main/preload/renderer bundle. Static main-view Vite build passed.
+  An early host test used the wrong legacy history command and was corrected to
+  `store_journal`; an initial TS run overlapped fixture generation and was rerun after the
+  fixture finished. A refresh callback's actual non-void result was reflected in its type.
+  All final checks passed. Existing key-review/dead-code, missing llama-server and Vite
+  chunk/dynamic-import warnings remain. No listening server, Electron/browser window,
+  user browser profile, native focus or Dock application was started.
+- Personally compared hashes of **all 26** `/tmp/key-b1-run10-specimen` build files with
+  `/tmp/key-action-specimen` from the supplied capture: every file is byte-identical.
+  This proves no new main-view specimen runtime/CSS output, not visual equivalence against
+  the certified baseline. Clipboard, IME, native accelerators and native undo retain their
+  earlier verification limits. The reviewer should still run the run-9 baseline-source
+  diagnostic from apps/key-office: `node scripts/specimen-native-replay.mjs --capture`,
+  inspect both source/theme pairs and provenance, then obtain a full zero-image diff.
+- Regenerated the static inventory: 481 distinct host commands, **1,116 invocation sites
+  (81 dynamic)**, 146 registrations (18 dynamic), and 152 typed library call sites.
+  These remain an audit aid, not completeness evidence.
+- Logs: `/tmp/key-b1-run10-diff.log`,
+  `/tmp/key-b1-workspace-info-{portable,host,verified,verified-typecheck,typecheck,build}.log`,
+  `/tmp/key-b1-workspace-rename-{portable,host,verified,typecheck,build}.log`,
+  `/tmp/key-b1-workspace-appearance-{portable,host,vitest,typecheck,build}.log`,
+  `/tmp/key-b1-run10-{final-host,final-vitest,specimen,inventory-check}.log`.
+  Inspected pairs: `/tmp/key-b1-run10-{extension-options-light,database-timeline-dark,
+  database-details-light}.png`.
+- Normal index locking is still denied. Commits use fresh temporary HEAD indexes,
+  unsigned commit-tree and compare-and-swap branch updates through the writable common
+  Git directory; fresh-index diffs/status verify the actual committed content. The normal
+  index is stale. The reviewer should refresh it outside the sandbox with
+  `git reset --mixed HEAD` before clean-checkout capture; working files are preserved.
+
+New ticks this run: **12af, 12ag, 12ah**.
 Unresolved visual regression / awaiting reviewer verification: **12u, 12v, 12x**.
 Still open: **12u, 12v, 12x, 12–19**.
