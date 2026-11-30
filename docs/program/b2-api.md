@@ -349,3 +349,7 @@ New ticks this run: **0–13, 15**. Still open: **14 (capture/inspection blocked
   `test:ui-standards`, script and launcher Node tests (21), reference `--check`, inventory
   `--check` and the Electron build all pass. Screenshots:
   `b2-local-api-{off,clients,scopes,token}-{light,dark}.png`, captured under the lock.
+- Run 3 final check: key-actions 106 and key-desktop-host 257 passed; vitest 1333 passed,
+  6 skipped; socket suite with `KEY_API_SOCKET_TESTS=1` 6 passed; typecheck, ownership,
+  layer lint (no new entries), ui-standards, theme, reference and inventory checks, script
+  and launcher tests (21) and the Electron build pass. Specimens recaptured and inspected.
