@@ -484,8 +484,11 @@
 .key-db-board-column header span, .key-db-board-card span, .key-db-board-card small { color: var(--kx-text-2); }
 .key-db-board-scroll { flex: 1; overflow-y: auto; min-height: 0; }
 .key-db-board-card { position: absolute; left: 0; right: 0; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow: hidden; text-align: left; padding: 10px; border: 1px solid var(--kx-line); border-radius: 6px; background: var(--kx-bg); color: var(--kx-text); }
+.key-ui-root .key-db-board-card.kui-button[data-size] { min-height: 0; display: flex; align-items: flex-start; justify-content: flex-start; padding: 10px; border: 1px solid var(--kx-line); background: var(--kx-bg); box-shadow: none; font-weight: 400; text-align: left; }
 .key-db-board-card strong, .key-db-board-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key-db-board-add { text-align: left; padding: 8px; }
+.key-ui-root .key-db-board-add.kui-button[data-size] { min-height: 0; justify-content: flex-start; padding: 8px; border: 0; background: transparent; box-shadow: none; color: var(--kx-text-2); font-weight: 400; }
+.key-ui-root .key-db-board-column header .kui-button[data-size] { min-width: 0; min-height: 0; padding: 4px; border: 0; background: transparent; box-shadow: none; }
 .key-db-board-hidden { display: flex; flex-direction: column; gap: 8px; min-width: 140px; }
 .key-db-layout-empty { padding: 24px; color: var(--kx-text-2); }
 
@@ -520,6 +523,7 @@
 .key-ui-root .key-db-calendar-card.kui-button[data-size] { justify-content: flex-start; min-height: 0; height: 21px; border: 0; border-radius: 4px; padding: 2px 6px; background: var(--kx-bg-sunken); box-shadow: none; color: var(--kx-text); font-weight: 400; text-align: left; }
 .key-ui-root .key-db-calendar-toolbar .kui-button[data-size], .key-ui-root .key-db-timeline-toolbar .kui-button[data-size] { min-width: 0; min-height: 0; padding: 4px 6px; border: 0; background: transparent; box-shadow: none; }
 .key-db-timeline-bar button { padding: 0; background: transparent; }
+.key-ui-root .key-db-timeline-bar .kui-button[data-size] { width: 8px; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .key-db-timeline-bar button:hover { background: var(--kx-bg-sunken); }
 .key-db-timeline-scroll { overflow-y: hidden; }
 .key-db-layout-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

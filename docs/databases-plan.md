@@ -385,6 +385,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.9 replaces the remaining raw controls in the user-database layouts and
+  sub-item editor with shared buttons, input and checkbox components. A regression
+  sweep and nine focused interaction tests passed, as did Electron typecheck, the
+  theme-colour check and the light/dark headless specimen. Bibliographic database
+  search and the shared source-library DatabaseView were outside this user-database
+  sweep. Native controls and sub-item editing remain visually unverified.
+
 - Phase 6c.8 aligns nested list properties, gives timeline dates and short bars readable
   labels, and presents nested titles with disclosure icons and property pills. Calendar
   rows span days, crowded days open a more menu, and today is marked. Board cards now

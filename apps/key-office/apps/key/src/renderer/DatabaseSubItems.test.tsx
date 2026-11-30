@@ -21,7 +21,7 @@ it("requests direct children and checks, opens and adds them through the host", 
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
   await vi.waitFor(() => expect(element.textContent).toContain("Child"));
   expect(requests[0].view).toEqual({ filter: { kind: "condition", column: "$parent", op: "is", value: "p" } });
-  await act(async () => { element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+  await act(async () => { element.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click(); });
   expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "c", columnId: "done", value: true }]);
   await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Child")!.click(); });
   expect(leave).toHaveBeenCalledOnce();
@@ -42,13 +42,13 @@ it("uses the designated checkbox and hides checks when none is designated", asyn
   const client = { databaseId: "db", schema, apply } as unknown as DatabaseClient;
   const leave = async () => {};
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
-  const check = element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  expect(check.checked).toBe(true);
+  const check = element.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+  expect(check.getAttribute("aria-checked")).toBe("true");
   await act(async () => { check.click(); });
   expect(apply).toHaveBeenCalledWith([{ type: "setCell", rowId: "c", columnId: "second", value: false }]);
   schema.doneColumn = null;
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
-  expect(element.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(element.querySelector('[role="checkbox"]')).toBeNull();
   expect(element.textContent).toContain("Sub-items (1)");
   await act(async () => root.unmount()); element.remove();
 });

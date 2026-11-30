@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "@key/design-system";
 import { DatabaseCalendar } from "./DatabaseCalendar";
 import { calendarRange, calendarViewSpec, moveCalendarDate } from "./database-calendar-model";
 import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindowRow } from "./database-client";
@@ -35,11 +36,11 @@ export function DatabaseCalendarView({ client, invoke, workspaceId, spec, dateCo
     void Promise.all([fetch(true, datedOffset), fetch(false, undatedOffset)]).catch(() => { if (active) onError(); });
     return () => { active = false; };
   }, [commands, client, valid, dateColumn, specKey, range.start, range.end, focused, generation, client.revision, datedOffset, undatedOffset]);
-  if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this calendar.</p><button type="button" onClick={onConfigure}>Choose date column</button> <button type="button" onClick={onCreateDate}>Create date column</button></div>;
+  if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this calendar.</p><Button type="button" onClick={onConfigure}>Choose date column</Button> <Button type="button" onClick={onCreateDate}>Create date column</Button></div>;
   const add = async (date: string) => { try { const ops = await prepareInsertDatabaseRow(commands, client); const op = ops[0]; if (op?.type !== "addRow") throw Error("Could not prepare row"); await client.apply([{ ...op, cells: { [dateColumn]: date } }]); setGeneration(n => n + 1); } catch { onError(); } };
   const move = async (row: DatabaseWindowRow, date: string, source?: string) => { const value = moveCalendarDate(row.cells[dateColumn], date, source); if (value === row.cells[dateColumn]) return; try { await client.apply([{ type: "setCell", rowId: row.id, columnId: dateColumn, value }]); setGeneration(n => n + 1); } catch { onError(); } };
   return <><DatabaseCalendar anchor={anchor} mode={mode} dateColumn={dateColumn} titleColumn={client.schema!.titleColumn} rows={dated.rows} undated={undated.rows} onAnchor={setAnchor} onMode={onMode} onAdd={date => void add(date)} onMove={(row, date, source) => void move(row, date, source)} onOpen={onOpen} />
-    {(datedOffset > 0 || datedOffset + PAGE < dated.total) && <div className="key-db-layout-pages"><span>Calendar rows {datedOffset + 1}–{Math.min(datedOffset + PAGE, dated.total)} of {dated.total}</span><button type="button" disabled={!datedOffset} onClick={() => setDatedOffset(n => Math.max(0, n - PAGE))}>Previous</button><button type="button" disabled={datedOffset + PAGE >= dated.total} onClick={() => setDatedOffset(n => n + PAGE)}>Next</button></div>}
-    {(undatedOffset > 0 || undatedOffset + PAGE < undated.total) && <div className="key-db-layout-pages"><span>Undated rows {undatedOffset + 1}–{Math.min(undatedOffset + PAGE, undated.total)} of {undated.total}</span><button type="button" disabled={!undatedOffset} onClick={() => setUndatedOffset(n => Math.max(0, n - PAGE))}>Previous</button><button type="button" disabled={undatedOffset + PAGE >= undated.total} onClick={() => setUndatedOffset(n => n + PAGE)}>Next</button></div>}
+    {(datedOffset > 0 || datedOffset + PAGE < dated.total) && <div className="key-db-layout-pages"><span>Calendar rows {datedOffset + 1}–{Math.min(datedOffset + PAGE, dated.total)} of {dated.total}</span><Button type="button" disabled={!datedOffset} onClick={() => setDatedOffset(n => Math.max(0, n - PAGE))}>Previous</Button><Button type="button" disabled={datedOffset + PAGE >= dated.total} onClick={() => setDatedOffset(n => n + PAGE)}>Next</Button></div>}
+    {(undatedOffset > 0 || undatedOffset + PAGE < undated.total) && <div className="key-db-layout-pages"><span>Undated rows {undatedOffset + 1}–{Math.min(undatedOffset + PAGE, undated.total)} of {undated.total}</span><Button type="button" disabled={!undatedOffset} onClick={() => setUndatedOffset(n => Math.max(0, n - PAGE))}>Previous</Button><Button type="button" disabled={undatedOffset + PAGE >= undated.total} onClick={() => setUndatedOffset(n => n + PAGE)}>Next</Button></div>}
   </>;
 }

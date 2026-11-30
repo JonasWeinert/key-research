@@ -377,7 +377,7 @@ interface was built against a mocked host; this phase makes it true against the 
       board starts further right than the page's left edge; use the page's edge.
       (e) All layouts: one left edge for title, tabs, toolbar and content, in every
       layout, light and dark.
-- [ ] 6c.9 Sweep the database UI again for raw `<button>`, `<input>`, `<select>` and
+- [x] 6c.9 Sweep the database UI again for raw `<button>`, `<input>`, `<select>` and
       `String(error)` that came back with the new layouts.
 - [ ] 6c.10 Typecheck, the full Electron vitest run, the theme-colour check, the store,
       library and host database tests, and "Progress and deviations" updated: what phase 6

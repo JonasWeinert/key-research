@@ -48,7 +48,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
     })().catch(() => { if (active) onError(); });
     return () => { active = false; };
   }, [commands, client, valid, specKey, startColumn, endColumn, range.start, range.end, focused, generation, client.revision, offset]);
-  if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this timeline.</p><button type="button" onClick={onConfigure}>Choose date column</button> <button type="button" onClick={onCreateDate}>Create date column</button></div>;
+  if (!valid) return <div className="key-db-layout-empty"><p>Choose a date column to use this timeline.</p><Button type="button" onClick={onConfigure}>Choose date column</Button> <Button type="button" onClick={onCreateDate}>Create date column</Button></div>;
   const axisRange = { start: dateString(axisStart), end: dateString(axisStart + DAYS - 1) };
   const title = columns.find(column => column.id === client.schema?.titleColumn)!;
   const propertyColumns = properties.flatMap(id => { const column = columns.find(item => item.id === id); return column ? [column] : []; });
@@ -82,11 +82,11 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
           <div className="key-db-timeline-ticks">{timelineTicks(axisRange, zoom).map((tick, index, ticks) => <span key={tick.start} style={{ left: tick.offset * width, width: tick.length * width }}>{timelineTickLabel(tick.start, ticks[index - 1]?.start)}</span>)}</div>
           {dayNumber(localToday())! >= axisStart && dayNumber(localToday())! < axisStart + DAYS && <div className="key-db-timeline-today" aria-label="Today" style={{ left: (dayNumber(localToday())! - axisStart) * width }} />}
           {result.rows.map((row, index) => { const bar = timelineBar(row.cells[startColumn], endColumn ? row.cells[endColumn] : undefined, axisRange); const text = displayCell(title, row, result.refs) || "Untitled"; const barWidth = bar ? Math.max(bar.length * width, 24) : 0; const outside = barWidth < text.length * 7 + 20; return bar && <div className={`key-db-timeline-bar${outside ? " has-outside-title" : ""}`} key={row.id} style={{ left: bar.offset * width, width: barWidth, top: 32 + index * ROW + 6 }} onPointerDown={event => begin(event, row, "move")}>
-            {!bar.clippedStart && <button type="button" aria-label={`Resize start of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "start")} />}
+            {!bar.clippedStart && <Button type="button" aria-label={`Resize start of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "start")} />}
             <span className="key-db-timeline-bar-label">{text}</span>
-            {!bar.clippedEnd && <button type="button" aria-label={`Resize end of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "end")} />}
+            {!bar.clippedEnd && <Button type="button" aria-label={`Resize end of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "end")} />}
           </div>; })}
         </div>
-      </div></div>{(offset > 0 || offset + PAGE < result.total) && <div className="key-db-layout-pages"><span>Rows {offset + 1}–{Math.min(offset + PAGE, result.total)} of {result.total}</span><button type="button" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - PAGE))}>Previous</button><button type="button" disabled={offset + PAGE >= result.total} onClick={() => setOffset(n => n + PAGE)}>Next</button></div>}
+      </div></div>{(offset > 0 || offset + PAGE < result.total) && <div className="key-db-layout-pages"><span>Rows {offset + 1}–{Math.min(offset + PAGE, result.total)} of {result.total}</span><Button type="button" disabled={!offset} onClick={() => setOffset(n => Math.max(0, n - PAGE))}>Previous</Button><Button type="button" disabled={offset + PAGE >= result.total} onClick={() => setOffset(n => n + PAGE)}>Next</Button></div>}
   </section>;
 }

@@ -39,7 +39,7 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
     void commands.window(client.databaseId, JSON.parse(specKey), 0, 1, focused ? "foreground" : "visible").then(value => { if (active) setMetadata(value); }).catch(() => { if (active) onError(); });
     return () => { active = false; };
   }, [commands, client, column?.id, specKey, focused, generation, client.revision]);
-  if (!column) return <div className="key-db-layout-empty"><p>Choose a select, checkbox or relation column to use this board.</p><button type="button" onClick={onConfigure}>Choose group column</button></div>;
+  if (!column) return <div className="key-db-layout-empty"><p>Choose a select, checkbox or relation column to use this board.</p><Button type="button" onClick={onConfigure}>Choose group column</Button></div>;
   const groups = boardGroups(column, metadata?.groups ?? [], metadata?.resolvedRefs);
   if (!groups.some(group => group.key === "")) groups.push({ key: "", label: "No value", value: null, count: 0 });
   const updateKeys = (field: "hiddenGroups" | "collapsedGroups", key: string, add: boolean) => onOptions({ ...options, [field]: add ? [...new Set([...options[field], key])] : options[field].filter(item => item !== key) });
@@ -70,7 +70,7 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
   return <section className="key-db-board" aria-label="Board">
     {groups.filter(group => !options.hiddenGroups.includes(group.key)).map(group => <BoardColumn key={group.key} group={group} commands={commands} client={client} specKey={specKey} focused={focused} generation={generation} options={options} nested={nested} drag={drag}
       collapsed={options.collapsedGroups.includes(group.key)} onCollapse={value => updateKeys("collapsedGroups", group.key, value)} onHide={() => updateKeys("hiddenGroups", group.key, true)} onMove={move} onAdd={add} onOpen={onOpen} />)}
-    {!!options.hiddenGroups.length && <div className="key-db-board-hidden"><strong>Hidden groups</strong>{groups.filter(group => options.hiddenGroups.includes(group.key)).map(group => <button key={group.key} type="button" onClick={() => updateKeys("hiddenGroups", group.key, false)}>Show {group.label}</button>)}</div>}
+    {!!options.hiddenGroups.length && <div className="key-db-board-hidden"><strong>Hidden groups</strong>{groups.filter(group => options.hiddenGroups.includes(group.key)).map(group => <Button key={group.key} type="button" onClick={() => updateKeys("hiddenGroups", group.key, false)}>Show {group.label}</Button>)}</div>}
   </section>;
 }
 
@@ -95,7 +95,7 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
     <header><strong>{group.label}</strong><span>{group.count}</span><Button type="button" aria-label={`${group.label} column menu`} onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); setMenu({ x: rect.left, y: rect.bottom }); }}><Icon name="more" size={14} /></Button></header>
     {menu && <ContextMenu x={menu.x} y={menu.y} label={`${group.label} column`} onClose={() => setMenu(undefined)}>{close => <><Button type="button" role="menuitem" onClick={() => { onCollapse(!collapsed); close(); }}>{collapsed ? "Expand" : "Collapse"}</Button><Button type="button" role="menuitem" onClick={() => { onHide(); close(); }}>Hide</Button></>}</ContextMenu>}
     {!collapsed && <><div className="key-db-board-scroll" ref={scroll}><div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-      {items.map(virtual => { const index = virtual.index; const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <button className="key-db-board-card" type="button" key={row.id} data-index={index} ref={virtualizer.measureElement} style={{ top: virtual.start }} draggable
+      {items.map(virtual => { const index = virtual.index; const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <Button className="key-db-board-card" type="button" key={row.id} data-index={index} ref={virtualizer.measureElement} style={{ top: virtual.start }} draggable
         onDragStart={event => { drag.current = { row, group: group.key }; event.dataTransfer.setData("text/plain", row.id); event.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { drag.current = null; }}
         onDrop={event => { if (!drag.current) return; event.preventDefault(); event.stopPropagation(); const moving = drag.current; drag.current = null; onMove(moving, group, { id: row.id, offset: index }); }} onClick={() => onOpen(row)}>
         <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>{properties.map(property => {
@@ -104,7 +104,7 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
           return <span className="key-db-board-property" key={property.id}>{progress ? <DatabaseProgress {...progress} label={`${property.name}: ${progress.done} of ${progress.total} done`} /> : option ? <span className="key-db-option-pill" data-color={option.color}>{option.name}</span> : displayCell(property, row, refs)}</span>;
         })}
         {nested && row.childCount > 0 && (client.schema?.doneColumn ? <DatabaseProgress done={row.childDone} total={row.childCount} label={`${row.childDone} of ${row.childCount} sub-items done`} /> : <small>{row.childCount} sub-items</small>)}
-      </button>; })}
-    </div></div><button type="button" className="key-db-board-add" onClick={() => onAdd(group)}>+ New</button></>}
+      </Button>; })}
+    </div></div><Button type="button" className="key-db-board-add" onClick={() => onAdd(group)}>+ New</Button></>}
   </div>;
 }

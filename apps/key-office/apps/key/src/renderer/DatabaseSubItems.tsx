@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@key/design-system";
+import { Button, Checkbox, Input } from "@key/design-system";
 import { toast } from "./item-actions";
 import { displayCell } from "./database-cell-model";
 import { databaseCommands, type DatabaseClient, type DatabaseWindowRow, type ResolvedDatabaseRef } from "./database-client";
@@ -44,14 +44,13 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, leave }: 
   return <section className="key-db-subitems" aria-label="Sub-items">
     <h3>Sub-items{page.total ? ` (${page.total})` : ""}</h3>
     {page.rows.map(row => <div className="key-db-subitem" key={row.id}>
-      {checkColumn && <input type="checkbox" aria-label={`Check ${titleColumn ? displayCell(titleColumn, row, page.refs) || "Untitled row" : "sub-item"}`} checked={row.cells[checkColumn.id] === true} onChange={event => {
-        const value = event.currentTarget.checked;
+      {checkColumn && <Checkbox label={`Check ${titleColumn ? displayCell(titleColumn, row, page.refs) || "Untitled row" : "sub-item"}`} checked={row.cells[checkColumn.id] === true} onChange={value => {
         setPage(previous => ({ ...previous, rows: previous.rows.map(item => item.id === row.id ? { ...item, cells: { ...item.cells, [checkColumn.id]: value } } : item) }));
         void client.apply([{ type: "setCell", rowId: row.id, columnId: checkColumn.id, value }]).catch(() => { toast("Could not update the sub-item. Try again."); void load(); });
       }} />}
       <Button type="button" onClick={() => void leave(() => openDatabaseReference({ kind: "record", id: client.databaseId, anchor: `row:${row.id}` }, [], invoke, workspaceId))}>{titleColumn ? displayCell(titleColumn, row, page.refs) || "Untitled row" : "Untitled row"}</Button>
     </div>)}
     {page.rows.length < page.total && <Button type="button" onClick={() => void load(page.rows.length).catch(() => toast("Could not load sub-items. Try again."))}>Show more</Button>}
-    <form onSubmit={event => { event.preventDefault(); void add(); }}><input aria-label="New sub-item title" value={title} onChange={event => setTitle(event.target.value)} placeholder="New sub-item" /><Button type="submit" disabled={busy || !title.trim()}>Add</Button></form>
+    <form onSubmit={event => { event.preventDefault(); void add(); }}><Input aria-label="New sub-item title" value={title} onChange={event => setTitle(event.target.value)} placeholder="New sub-item" /><Button type="submit" disabled={busy || !title.trim()}>Add</Button></form>
   </section>;
 }
