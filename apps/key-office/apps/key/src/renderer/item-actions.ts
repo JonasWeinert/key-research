@@ -11,7 +11,8 @@ import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
 import { itemFromHref, itemHref, markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
 import { noteSources } from "./note-sources";
-import { belowContent, layoutCards, normalizeDoc } from "./canvas/model";
+import { seam } from "./contributions/seams";
+import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { describeLinkedFile, openLinkedFile } from "./linked-files";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import { couldNot } from "../shared/plain-error";
@@ -177,18 +178,10 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "canvas": {
-      const canvas = await libraryAction("library.canvas.get", { workspaceId, id: item.id });
-      if (!canvas) return missing("Canvas");
-      const doc = normalizeDoc(canvas.doc);
-      return {
-        item,
-        title: canvas.title || "Untitled canvas",
-        kindLabel: "Canvas",
-        icon: "canvas",
-        subtitle: `${doc.nodes.filter((n) => n.type === "item").length} cards · ${doc.nodes.length} objects`,
-        canvas: { nodes: doc.nodes.map(({ x, y, w, h, type, ...rest }) => ({ x, y, w, h, type, color: (rest as { color?: string }).color })), cards: doc.nodes.length },
-        exists: true,
-      };
+      // Canvases are org.key.canvas's (its seam); while it is off they stay, unopened.
+      const canvases = seam<CanvasItems>("org.key.canvas.items");
+      if (!canvases) return { item, title: "Canvas", kindLabel: "Canvas", icon: "canvas", subtitle: "Canvas is turned off in Settings › Plugins", exists: false };
+      return (await canvases.describe(workspaceId, item)) ?? missing("Canvas");
     }
     case "source": {
       const source = await libraryAction("library.source.get", { workspaceId, id: item.id });
@@ -381,41 +374,13 @@ const pageLocator = (page?: number) => (page === undefined || page < 0 ? undefin
 
 export type InsertMode = "link" | "embed" | "cite";
 
-type CanvasTarget = (items: DraggedItem[]) => () => void;
+// Sending to a canvas is org.key.canvas's (its `org.key.canvas.items` seam).
 type NoteTarget = (markdown: string) => () => void;
-const openCanvases = new Map<string, CanvasTarget>();
 const openNotes = new Map<string, NoteTarget>();
-/** An open canvas takes sent items itself (and answers how to take them back). */
-export function registerCanvasTarget(id: string, add: CanvasTarget) {
-  openCanvases.set(id, add);
-  return () => {
-    if (openCanvases.get(id) === add) openCanvases.delete(id);
-  };
-}
 export function registerNoteTarget(id: string, append: NoteTarget) {
   openNotes.set(id, append);
   return () => {
     if (openNotes.get(id) === append) openNotes.delete(id);
-  };
-}
-
-/** Adds items as cards below what a canvas already shows. Answers an undo. */
-export async function sendToCanvas(invoke: Invoke, workspaceId: string, canvasId: string, items: DraggedItem[]): Promise<() => void> {
-  const placing = items.filter((item) => !(item.kind === "canvas" && item.id === canvasId));
-  const live = openCanvases.get(canvasId);
-  if (live) return live(placing);
-  const stored = await libraryAction("library.canvas.get", { workspaceId, id: canvasId });
-  if (!stored) throw Error("This canvas no longer exists");
-  const before = normalizeDoc(stored.doc);
-  const nodes = layoutCards(placing, belowContent(before));
-  await libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...before, nodes: [...before.nodes, ...nodes] } });
-  return () => {
-    const ids = new Set(nodes.map((n) => n.id));
-    void libraryAction("library.canvas.get", { workspaceId, id: canvasId }).then((now) => {
-      if (!now) return;
-      const doc = normalizeDoc(now.doc);
-      return libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...doc, nodes: doc.nodes.filter((n) => !ids.has(n.id)), edges: doc.edges.filter((e) => !ids.has(e.from.node) && !ids.has(e.to.node)) } });
-    });
   };
 }
 

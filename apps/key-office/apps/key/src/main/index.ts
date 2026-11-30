@@ -3346,7 +3346,8 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       if (!record) return undefined;
     }
     if (section === "note" && !(await registry.invoke("store_note", { id: saved.noteId }, workspaceId))) return undefined;
-    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId))) return undefined;
+    // A canvas tab comes back only while org.key.canvas is on (its host command is refused while it is off).
+    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId).catch(() => null))) return undefined;
     if ((section === "source" || section === "webpage") && !(await registry.invoke("store_source", { id: saved.sourceId }, workspaceId))) return undefined;
     if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;

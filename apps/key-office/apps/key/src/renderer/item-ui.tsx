@@ -23,7 +23,7 @@ import NoteEditor, { itemFromHref, itemHref, setEmbedRenderer, setMapCenterSearc
 import { EntityPopover, isEntityKind, type EntityRef } from "./entity-ui";
 import type { MapKind, MapNode } from "./library-api";
 import { noteSources } from "./note-sources";
-import { currentTheme, highlightColor } from "./canvas/canvas-colors";
+import { currentTheme, highlightColor } from "./content-colors";
 import type { MenuEntry } from "./contributions/menus";
 import { itemMenuEntries } from "./item-menu";
 import { useThumbnail } from "./thumbnails";
