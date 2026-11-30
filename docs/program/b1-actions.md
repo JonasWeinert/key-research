@@ -554,23 +554,44 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   capability check). Passed: main actions-shell-dialogs (2), renderer actions-shell-dialogs (2),
   full vitest 246 files/1221 tests, typecheck, Electron build; gate /tmp/b1l-shots-2 at 96b48685.
   The merged head has not had its own gate yet (see run 13).
-- [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
+  Renamed in item 12's last run: the dialogs and other apps are os.* actions (below); ui.files.add,
+  ui.paths.import and ui.folder.link became compositions of os.dialog.open with the existing
+  library.import.files / library.folder.link; only ui.zotero.plugin keeps its 12ay name.
+- [x] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-  REMAINING (after 12aw–12ay, at bcf3760a):
-  - Other legacy tab verbs still sent by renderer controls: panel-tab/pop-out/close/resize,
-    web-panel, web-page, find-pdf-banner, split (review full text), close-view (ReviewPage),
-    split-right (one App path), open-document/choose-document/save-document/autosave-document/
-    document-recovery/start-show (Office), link-folder, workspace-add-files, clipboard-files,
-    clipboard-write-files, file-rename, files-duplicate, files-trash, share-info,
-    full-screen-state. actions-shell-layout's activate/close/new/tab-menu/tab-context-menu/
-    tear-off/chrome-pressed stay legacy by the 12ar deviation (activation focus and close layout
-    differ from the catalogue helpers).
-  - media-open's `open-content` with section "source" (not a ui.content.open section).
-  - Deliberate fallbacks with no workspace: EntryTools' all-workspaces entries list and
-    reader-library-works' inbox calls when the reader has no typed workspace.
-  - Other legacy invokes outside the item-12 list (AI setup/fill cost, services/web-search keys,
-    feeds, web reflow, find-PDF pages, models, review AI extract/suggest and full-text bytes,
-    library_download_pdf in main) belong to item 19's coverage audit.
+  Done in 12a–12ay and the last run (see Progress, "item 12 finished"):
+  - Native OS services under plugin architecture §2.11's `os.*` names, main-target, explicit
+    windowId, one main function each shared with the legacy path: `os.dialog.open` {title,
+    defaultPath, buttonLabel, kinds, multiple, folders: true|"only"}, `os.dialog.save`, `os.file.open`,
+    `os.file.reveal`, `os.file.openWith` {app?}, `os.url.open` (the open-url verb) and `os.share.show`
+    (the share sheet). Electron's panel options come from one place (shared/actions-os.ts), also
+    used by Linked Folders' legacy chooser. Add files = os.dialog.open(ADD_SOURCES_DIALOG) +
+    library.import.files; import paths = library.import.files (main's notification now emits
+    library-changed for store_import_files, and main's own key:import-paths runs the same action);
+    Link a folder = os.dialog.open(LINK_FOLDER_DIALOG) + library.folder.link. The preload dialog
+    IPC handlers left without callers (choose-path(s), add-files, open-path, reveal-path,
+    file-open-in) are removed. The routers accept `os.` like `ui.`, and Office may not use it.
+  - The shell's last tab verbs as ui.* actions (shared/actions-ui-verbs.ts: action → verb,
+    payload and result): ui.panel.tab/popOut/close/resize, ui.web.panel/page/findPdf,
+    ui.browser.open/bounds/close/navigate/reject/history (review embedded browser),
+    ui.pane.split/close, ui.document.open/choose/save/autosave/recovery/print/export,
+    ui.slideShow.start, ui.project.linkFolder, ui.workspace.addFiles, ui.clipboard.readFiles/
+    writeFiles, ui.file.rename/duplicate/trash, ui.share.info/save/print/officeExport,
+    ui.window.fullScreen; ui.tab.splitRight takes an optional tabId (the palette with no tab);
+    ui.content.open gains section "source" (media-open). Main's key:tab-action handler became
+    `shellVerb(w, verb, payload)`, which both it and these actions run: one implementation each.
+  - Exceptions, as recorded: actions-shell-layout's activate/close/new/tab-menu/tab-context-menu/
+    tear-off/chrome-pressed (12ar deviation), binary pasted images, main-process engine calls
+    sharing the host command, and the no-workspace fallbacks (EntryTools' all-workspaces entries,
+    reader-library-works' inbox calls). Other legacy invokes (AI setup/cost, keys, feeds, web
+    reflow, find-PDF pages, models, review AI and full-text bytes) stay with item 19's audit.
+  Passed: renderer actions-shell-tail (7 real-control cases: links, Find PDF, media, web panel,
+  documents, File menu, workspace drops, Open in; B1_LEGACY=1 on 2dcab6dc, then strict),
+  share.test (before/after), actions-shell-remaining (typed request = legacy payload for every new
+  verb), actions-shell-dialogs main (os.* and verbs reach the shared host methods; panel options
+  equal the old literals; os.* routing and Office reservation) and renderer (dialogs, imports,
+  Link a folder); full Electron vitest 247 files/1234 tests, workspace typecheck, host action
+  tests (48); gate /tmp/b1m-shots-13: 110 images match target/key-baselines-recapture.
 - [x] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
   Done in 13a–13g: 121 typed desktop actions over the existing host commands (Rust specs in
@@ -1768,4 +1789,20 @@ Still open: **12al, 12am, 12an, 12–19**.
   writing in this worktree (untracked shared/actions-os.ts, shared/actions-ui-verbs.ts,
   renderer/actions-shell-tail.test.tsx and unstaged edits to actions-ui.ts in shared/ and main/);
   they were left untouched and uncommitted, so no gate could run on a clean tree at bcf3760a.
+
+2026-11-30, item 12 finished (Claude, b1-actions):
+
+- Reconciled the helper's 12ay (merged bcf3760a) with the lead's naming decision: dialog and
+  other-app actions are os.* (§2.11), and the remaining tab verbs are ui.* actions running main's
+  one `shellVerb`. Kept from the helper: its call-site migration (about 34 callers, unchanged
+  apart from what shellUi now sends), the zotero-sync `plugin()` split, ui.zotero.plugin and the
+  preload cleanup; its main test was rewritten for the new actions.
+- Before (B1_LEGACY=1) on a clean 2dcab6dc, actions-biblio-views, actions-export-views and
+  actions-folders-views each fail one case in legacy mode (stale legacy fixtures, not this
+  change); they pass strict, before and after.
+- Gate /tmp/b1m-shots-13 at the commit before this note: 110 images match the recapture; against
+  target/key-baselines only pdf-toolbar-dark's known 2-pixel corner differs. Inspected
+  file-markdown-light, app-settings-dark and web-reader-light.
+- The b1-lib12 worktree is not removed: it holds an uncommitted one-line change to
+  ZoteroSyncSettings.tsx (`"zoteroPlugin" in bridge()`), so its status is not clean.
 
