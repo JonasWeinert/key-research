@@ -1146,6 +1146,8 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
   accessNotifications.set(need.jobId, notification);
   notification.show();
 }
+/** Sources whose PDF is being looked for because the reader asked to open them (workspace:source). */
+const readerFinds = new Set<string>();
 /** No PDF came through the person's browser and the publisher's page was saved with the
  * source: the system says so, and a click brings Key forward, where the page is open for
  * them to choose the PDF themselves. */
@@ -4345,7 +4347,51 @@ else
         const v = bound(event.sender.id);
         if (v?.kind !== "pdf" || !v.workspaceId) throw Error("Not a PDF reader");
         if (v.temp) throw Error("Add this PDF to your library first");
-        await openSourcePage(shellOfView(v.id) ?? focusedShell(), { workspaceId: v.workspaceId, sourceId: String(sourceId) });
+        const w = shellOfView(v.id) ?? focusedShell();
+        const workspaceId = v.workspaceId;
+        const source: any = await registry.invoke("store_source", { id: String(sourceId) }, workspaceId).catch(() => null);
+        const findable = !!source && (!source.filePath || source.kind === "web") && !!(source.doi || source.url || source.arxivId || source.pmcid || source.oaUrl);
+        if (!findable || !webSearchService) return void (await openSourcePage(w, { workspaceId, sourceId: String(sourceId) }));
+        // Opened from the reader to be read, and it has no PDF yet: its page opens in a tab at
+        // once and says that the PDF is being looked for (and what is needed of the person,
+        // through the usual notices). With the PDF the tab becomes its reader; when the whole
+        // way brings none, the publisher's page opens in Key's browser in its place, where a
+        // PDF the person opens is attached to the source. This is the one place that page
+        // opens by itself.
+        const title = String(source.title || "").slice(0, 200);
+        const pageKey = JSON.stringify(["source", workspaceId, null, source.id]);
+        const hadPage = [...views.values()].some((view) => view.contentKey === pageKey);
+        const findKey = `${workspaceId}:${source.id}`;
+        readerFinds.add(findKey);
+        await openSourcePage(w, { workspaceId, sourceId: source.id, title });
+        emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: true });
+        void (async () => {
+          const result: any = await webSearchService!.handle("web_find_pdf", { id: source.id, title, through: "one" }, workspaceId).catch(() => undefined);
+          const now: any = await registry.invoke("store_source", { id: source.id }, workspaceId).catch(() => source);
+          // Only while the person is still on the tab that waits: after they moved on, nothing
+          // opens over what they are doing, and the page says what came of it.
+          const page = [...views.values()].find((view) => view.contentKey === pageKey);
+          const home = page && shellOfView(page.id);
+          const waiting = !!home && activeViewId(home) === page.id;
+          const landing = waiting && result?.status === "browser" ? webUrl(result.url) : undefined;
+          readerFinds.delete(findKey);
+          emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false, result, opened: !!landing });
+          if (waiting && (result?.status === "attached" || result?.status === "hasFile") && now?.fileHash && now.kind !== "web")
+            return openSourcePage(home, { workspaceId, sourceId: source.id, title, read: true, pdf: { documentHash: now.fileHash, documentId: now.fileHash, title, workspaceId } });
+          if (!landing || !home || !page) return;
+          openLink(landing, home, { pdfFor: { workspaceId, sourceId: source.id, title } });
+          // The tab opened for the wait gives way to the publisher's page.
+          if (!hadPage) await closeView(home, page.id);
+        })().catch((error) => {
+          readerFinds.delete(findKey);
+          emit("find-pdf-state", { workspaceId, sourceId: source.id, busy: false });
+          emitTo(w, "browser-notice", { message: couldNot("find the PDF", error) });
+        });
+      });
+      // Whether a source's PDF is being looked for on the reader's behalf (its page asks when it opens).
+      ipcMain.handle("key:find-pdf-state", (event, workspaceId: string, sourceId: string) => {
+        shell(event.sender.id);
+        return { busy: readerFinds.has(`${workspaceId}:${sourceId}`) };
       });
       // A highlight's "Used in" row: the note (at the quote) or canvas that uses it.
       ipcMain.handle("key:reader-open-item", async (event, item: { kind?: string; id?: string; title?: string; reveal?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string }) => {

@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("key", {
   readerAnalysis: () => ipcRenderer.invoke("key:reader-analysis"),
   readerReanalyze: () => ipcRenderer.invoke("key:reader-reanalyze"),
   readerOpenSource: (sourceId: string) => ipcRenderer.invoke("key:reader-open-source", sourceId),
+  findPdfState: (workspaceId: string, sourceId: string) => ipcRenderer.invoke("key:find-pdf-state", workspaceId, sourceId),
   readerOpenItem: (item: unknown) => ipcRenderer.invoke("key:reader-open-item", item),
   readerResult: (direction: number) =>
     ipcRenderer.invoke("key:reader-result", direction),
@@ -139,7 +140,7 @@ contextBridge.exposeInMainWorld("key", {
         "app-notice",
         "proxies-changed",
         "access-changed",
-        "access-needs-you",
+        "access-needs-you", "find-pdf-state",
         "embedded-browser",
         "add-from-source",
         "full-screen",

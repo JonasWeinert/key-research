@@ -28,7 +28,7 @@ import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
-import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser } from "./find-pdf";
+import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, type FindPdfResult } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroSync } from "./zotero-badge";
 import { FillCellsProvider } from "./fill-cells";
@@ -327,6 +327,29 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // The publisher's page the search ended on: opened when the person asks, not by itself.
   const [landingPage, setLandingPage] = useState("");
   const accessBrowser = useAccessBrowser();
+  // The reader asked to open this source and Key is looking for its PDF (main: key:reader-open-source):
+  // the card says so from the moment the page opens, and takes the outcome when it comes.
+  useEffect(() => {
+    let live = true;
+    const asked = (window as unknown as { key?: { findPdfState?(workspaceId: string, sourceId: string): Promise<{ busy: boolean }> } }).key?.findPdfState?.(workspaceId, sourceId);
+    void asked?.then((state) => live && state?.busy && setFinding("busy")).catch(() => undefined);
+    const off = bridge().on("find-pdf-state", (value) => {
+      const state = value as { workspaceId: string; sourceId: string; busy: boolean; result?: FindPdfResult; opened?: boolean };
+      if (state.workspaceId !== workspaceId || state.sourceId !== sourceId) return;
+      if (state.busy) return setFinding("busy");
+      const result = state.result;
+      if (result?.source) setSource(result.source);
+      setFinding(!result || result.status === "attached" ? "" : findPdfMessage(result, !!state.opened));
+      setOfferExtension(needsExtension(result));
+      setLandingPage(result?.status === "browser" && result.url ? result.url : "");
+      if (result && result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
+    });
+    return () => {
+      live = false;
+      off();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, sourceId]);
   const canFindPdf = !!(source?.doi || source?.url || source?.arxivId || source?.pmcid || source?.oaUrl);
   const findPdf = async () => {
     setError("");

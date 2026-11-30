@@ -117,7 +117,12 @@ source's page: its HTML is shown off screen with its scripts taken out and refus
 (`BrowserService.snapshotOf`), saved like any page Key loads itself, and made the source's
 full text (`FindPdfPages.keep`, `saveAsFullText`). A review's record keeps no page this way.
 
-Find PDF opens no tab by itself any more. The search runs in the background; when it ends on
+The one exception is a cited work opened from the reader (In library, on a work without a
+PDF): its page opens in a tab at once and says the PDF is being looked for; with the PDF the
+tab becomes its reader, and when the whole way brings none the publisher's page opens in
+Key's browser in its place. Both only while the person is still on that tab.
+
+Otherwise Find PDF opens no tab by itself any more. The search runs in the background; when it ends on
 the publisher's page the source's page and the notice offer **Open page**, which opens it in
 a Key tab where a PDF the person opens is attached to the source. What needs the person is
 said by the system's notifications: a sign-in or a check in their browser (a click brings

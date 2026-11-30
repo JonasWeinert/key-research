@@ -461,6 +461,8 @@ export interface Bridge {
   zoteroPlugin(action?: "wake" | "status" | "install" | "restart" | "open"): Promise<{ file: string | null; install?: ZoteroInstall; error?: string } | null>;
   /** A file chosen in an open or save panel, or null. */
   choosePath(request: { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }): Promise<string | null>;
+  /** Whether a source's PDF is being looked for because the reader asked to open it. */
+  findPdfState?(workspaceId: string, sourceId: string): Promise<{ busy: boolean }>;
   /** Several files (and folders, when allowed) at once; empty when cancelled. */
   choosePaths?(request: { title?: string; allowFolders?: boolean }): Promise<string[]>;
   openPath(path: string): Promise<void>;
