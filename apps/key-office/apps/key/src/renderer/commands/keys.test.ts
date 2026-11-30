@@ -18,6 +18,7 @@ it("matches exact modifiers and platform", () => {
   expect(matchesBinding("Mod+k", press("K", { metaKey: true, shiftKey: true }), "mac")).toBe(false);
   expect(matchesBinding("Mod+k", press("k", { ctrlKey: true }), "windows")).toBe(true);
   expect(matchesBinding("Mod+k", press("k", { ctrlKey: true, altKey: true }), "windows")).toBe(false);
+  expect(matchesBinding("Mod+a", press("q", { code: "KeyA", metaKey: true }), "mac")).toBe(false);
 });
 it("supports Option punctuation, shifted shortcuts and space", () => {
   expect(matchesBinding("Mod+Alt+,", press("≤", { code: "Comma", metaKey: true, altKey: true }), "mac")).toBe(true);

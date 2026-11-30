@@ -32,6 +32,7 @@ with no text operators synthesized into rich editors without a tested adapter.
   tests in `src/main/`; small additive changes to app settings and native menu wiring.
 - Small renderer integration changes to App, CommandCenter, Settings, settings-catalog,
   library-api, Palette and existing list/tree/reader/editor adapters as needed.
+- Small additive renderer build/type-resolution config fixes for shared reader imports.
 - Headless specimen config in `apps/key-office/apps/key/`, runner in
   `apps/key-office/scripts/`. Do not edit other streams' source modules or backends.
 
@@ -96,10 +97,29 @@ work (105 GB available); preserve cargo environment and use no release build.
   labels and rich-text Vim operators). This item stays open; the passing adapter subset
   does not prove the full requirement.
   Test: `commands/coverage.test.ts` inventories registered surfaces and verifies adapter command/context contracts.
-- [ ] 13 Build and inspect the mocked keyboard specimen in light and dark.
+- [x] 13 Build and inspect the mocked keyboard specimen in light and dark.
   Test: static Vite build plus `scripts/keyboard-specimen.cjs`; inspect `/tmp/keyboard-specimen-*.png`.
 - [ ] 14 Verify integrated commands, theme tokens and affected TypeScript; document limitations.
   Test: focused commands/settings/menu suites, `check:theme-colors`, typecheck diagnostics and clean git diff checks.
+
+## Headless inspection
+
+`keyboard-specimen.vite.config.ts` builds the mocked fixture to
+`/tmp/keyboard-specimen-dist`. Run from `apps/key-office`:
+`node scripts/keyboard-specimen.cjs`. It uses a fresh, headless Chromium shell,
+HTTPS request fulfilment and no server. Both themes pass remap/disable/reset, invalid
+JSON/conflict display, preference reload, Vim counts/ends, protected text input, visible
+focus, no-shift hint geometry and current palette bindings.
+
+Personally inspected all ten `/tmp/keyboard-specimen-{light,dark}-` screenshots:
+`settings.png`, `conflicts.png`, `navigation.png`, `hints.png`, `palette.png`.
+Fixed the JSON-open draft race, waited for the palette's opening animation, and removed
+a fixture selection-colour override that reduced contrast. The fixture uses the real
+settings, palette, hints, dispatch and virtual table components.
+
+Screenshots cannot prove native menu delivery, cross-WebContents focus, OS clipboard,
+IME or non-US keyboard behavior. Those limitations and remaining action/Vim coverage
+are recorded in `commands/coverage.md`; this is not a claim that item 12 is complete.
 
 ## Progress
 

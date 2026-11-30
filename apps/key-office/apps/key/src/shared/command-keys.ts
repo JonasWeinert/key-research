@@ -32,7 +32,7 @@ export function matchesBinding(value: string, event: KeyPress, platform: KeyPlat
   const key = event.key === " " ? "Space" : event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === (b.key === "Plus" ? "+" : b.key)) return true;
   // Option and Shift change event.key (⌥⌘, -> ≤); use physical codes only for shortcuts.
-  if (!b.modifiers.some(m => m !== "Shift")) return false;
+  if (!b.modifiers.some(m => m !== "Shift") || (!event.altKey && !event.shiftKey)) return false;
   const codeKey: Record<string, string> = { Slash: "/", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Comma: ",", Period: ".", Minus: "-", Equal: "=", Semicolon: ";", Quote: "'", Backquote: "`" };
   const base = event.code?.startsWith("Key") ? event.code.slice(3).toLowerCase() : event.code?.startsWith("Digit") ? event.code.slice(5) : codeKey[event.code ?? ""];
   return base === b.key;

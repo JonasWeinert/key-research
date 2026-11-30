@@ -1,0 +1,15 @@
+.a5-specimen { display: flex; height: 100vh; background: var(--kx-bg); color: var(--kx-text); font: 13px var(--kx-font); }
+.a5-specimen > aside { width: 190px; flex-shrink: 0; background: var(--kx-sidebar-solid); padding: 30px 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.a5-specimen > aside strong { font-size: 22px; padding: 0 8px; }
+.a5-specimen > aside span { color: var(--kx-text-2); padding: 0 8px 20px; }
+.a5-specimen button { color: var(--kx-text); background: var(--kx-bg-raised); border: 1px solid var(--kx-line-strong); border-radius: 5px; padding: 6px 10px; font: inherit; }
+.a5-specimen button[aria-current] { background: var(--kx-sidebar-selected); }
+.a5-specimen :focus-visible { outline: 2px solid var(--kx-accent); outline-offset: 2px; }
+.a5-specimen-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.a5-specimen header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--kx-line); padding: 16px 28px; gap: 12px; }
+.a5-specimen header > div { display: flex; gap: 8px; }
+.a5-specimen-content { overflow: auto; flex: 1; padding: 16px 32px 28px; }
+.a5-specimen h1 { font-size: 24px; font-weight: 600; letter-spacing: -.5px; margin: 8px 0 18px; }
+.a5-specimen footer { display: flex; justify-content: space-between; color: var(--kx-text-2); padding: 12px 28px; border-top: 1px solid var(--kx-line); }
+.a5-test-table { height: 420px; margin: 20px 0; border: 1px solid var(--kx-line-strong); border-radius: 7px; }
+.a5-test-table [data-focused="true"] { outline: 1px solid var(--kx-accent); outline-offset: -1px; }

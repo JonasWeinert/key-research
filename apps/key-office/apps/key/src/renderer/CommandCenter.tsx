@@ -148,7 +148,7 @@ export default function CommandCenter({
     };
   }, [invoke, workspaceId, commands, viewId]);
   if (!open || !workspaceId) return <ShortcutHints keymap={keyboard?.keymap ?? {}} context={context} />;
-  const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform());
+  const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform(), error => toast(String(error)));
   if (open.mode === "send") {
     const items = open.items;
     const created = async (kind: "canvas" | "note") => {

@@ -8,7 +8,8 @@ export function bindingFromPress(event: KeyPress): string | undefined {
   if (["Meta", "Control", "Alt", "Shift", "Dead", "Process", "Unidentified"].includes(event.key)) return;
   const codeKeys: Record<string, string> = { Comma: ",", Period: ".", Slash: "/", Backslash: "\\", BracketLeft: "[", BracketRight: "]", Equal: "=", Minus: "-", Semicolon: ";", Quote: "'", Backquote: "`" };
   const base = event.code?.startsWith("Key") ? event.code.slice(3) : event.code?.startsWith("Digit") ? event.code.slice(5) : codeKeys[event.code ?? ""];
-  const key = event.key === " " ? "Space" : event.key === "+" ? "Plus" : base ?? event.key;
+  const physical = event.altKey || (event.shiftKey && (codeKeys[event.code ?? ""] || event.code?.startsWith("Digit"))) ? base : undefined;
+  const key = event.key === " " ? "Space" : event.key === "+" ? "Plus" : physical ?? event.key;
   try { return normalizeBinding([event.metaKey && "Meta", event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", key].filter(Boolean).join("+")); }
   catch { return; }
 }
@@ -19,7 +20,7 @@ export function shortcutRows(commands: readonly CommandSpec[], query: string, pr
 function ShortcutRow({ spec, prefs, platform, onChange }: { spec: CommandSpec; prefs: Preferences; platform: Platform; onChange: (prefs: Preferences) => void }) {
   const [recording, setRecording] = useState(false);
   const keys = effectiveKeys(spec, prefs.keymap, platform);
-  return <div className="kx-keyboard-row" data-command-id={spec.id}>
+  return <div className="kx-keyboard-row" data-shortcut-command-id={spec.id}>
     <div><strong>{spec.title}</strong><small>{spec.category}</small></div>
     <button className="kx-keyboard-binding" aria-label={`Remap ${spec.title}`} aria-pressed={recording}
       onClick={() => setRecording(!recording)} onBlur={() => setRecording(false)}
@@ -53,7 +54,7 @@ export default function KeyboardSettings({ keyboard = { keymap: {}, vim: false }
     {!!conflicts.length && <div role="status" className="kx-keyboard-conflicts"><strong>Conflicting shortcuts</strong><p>These actions share keys in the same context. Assign different keys to use them.</p><ul>{conflicts.map(c => <li key={`${c.keys}:${c.first}:${c.second}`}><kbd>{displayBinding(c.keys, platform)}</kbd> — {title(c.first)} and {title(c.second)}</li>)}</ul></div>}
     <div className="kx-keyboard-list">{shortcutRows(commands, query, keyboard, platform).map(spec => <ShortcutRow key={spec.id} spec={spec} prefs={keyboard} platform={platform} onChange={onChange} />)}</div>
     {!shortcutRows(commands, query, keyboard, platform).length && <p role="status">No matching commands.</p>}
-    <details onToggle={event => { if (event.currentTarget.open) { setJson(JSON.stringify(keyboard.keymap, null, 2)); setErrors([]); } }}><summary>Edit JSON keymap</summary>
+    <details><summary onClick={event => { if (!(event.currentTarget.parentElement as HTMLDetailsElement).open) { setJson(JSON.stringify(keyboard.keymap, null, 2)); setErrors([]); } }}>Edit JSON keymap</summary>
       <p>Map command ids to arrays of keys, such as <code>{'{"search": ["Mod+Shift+f"]}'}</code>. An empty array disables shortcuts. Remove an entry to restore defaults.</p>
       <textarea aria-label="JSON keymap" spellCheck={false} value={json ?? JSON.stringify(keyboard.keymap, null, 2)} onChange={event => setJson(event.target.value)} />
       <button onClick={() => { const parsed = parseKeymap(json ?? JSON.stringify(keyboard.keymap)); setErrors(parsed.errors); if (!parsed.errors.length) onChange({ ...keyboard, keymap: parsed.keymap }); }}>Apply keymap</button>

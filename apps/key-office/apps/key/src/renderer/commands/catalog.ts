@@ -37,10 +37,10 @@ export function commandSpec(command: Command, enabled?: CommandSpec["enabled"]):
     icon: command.icon, keywords: command.keywords, enabled, run: command.run,
   };
 }
-export function paletteCommands(registry: CommandRegistry, context: CommandContext, keymap: Keymap, platform: Platform): Command[] {
+export function paletteCommands(registry: CommandRegistry, context: CommandContext, keymap: Keymap, platform: Platform, onError: (error: unknown) => void = error => console.error(error)): Command[] {
   return registry.list().filter(spec => registry.available(spec.id, context)).map(spec => ({
     id: spec.id, label: spec.title, icon: (spec.icon ?? "info") as Command["icon"], keywords: `${spec.category} ${spec.keywords ?? ""}`,
     shortcut: effectiveKeys(spec, keymap, platform).map(keys => displayBinding(keys, platform)).join(" / "),
-    run: () => { void registry.execute(spec.id, context); },
+    run: () => { void registry.execute(spec.id, context).catch(onError); },
   }));
 }
