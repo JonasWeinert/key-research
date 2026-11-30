@@ -19,6 +19,8 @@ export interface FindPdfResult {
   via?: "openalex" | "unpaywall" | "arxiv" | "pmc" | "source" | "browser";
   /** The browser the PDF came through (Settings › Web › Library access). */
   browser?: string;
+  /** That browser is set to download PDFs: a copy is in the person's Downloads folder too. */
+  alsoInDownloads?: boolean;
   /** The browser was tried and brought no PDF: why, in a sentence. */
   browserRoute?: { reason: string; browser?: string; message: string };
   url?: string;
@@ -67,7 +69,10 @@ const pageNote = (opened: boolean) => (opened ? "The publisher’s page is open:
 export function findPdfMessage(result: FindPdfResult, opened = false) {
   switch (result.status) {
     case "attached":
-      return result.via === "browser" ? `Found the PDF through ${result.browser ?? "your browser"}` : `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
+      if (result.via !== "browser") return `Found an open-access PDF via ${VIA[result.via ?? ""] ?? "the web"}`;
+      return result.alsoInDownloads
+        ? `Found the PDF through ${result.browser ?? "your browser"}. It is set to download PDFs, so a copy is in your Downloads folder too (Settings › Library access says how to change that).`
+        : `Found the PDF through ${result.browser ?? "your browser"}`;
     case "hasFile":
       return "This source has its file already";
     case "browser":

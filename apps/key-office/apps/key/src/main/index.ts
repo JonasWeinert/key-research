@@ -60,6 +60,7 @@ import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
 import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
 import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
+import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./browser-bridge/pdf-setting";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { WebSources } from "./web-sources";
@@ -3689,6 +3690,10 @@ else
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
         accessRoute: () => accessRoute,
+        savesPdfs: async (name) => {
+          const browser = installedBridgeBrowsers().find((b) => b.name === name);
+          return !!browser && (await downloadsPdfs(browser)) === true;
+        },
         keepPage: async (workspaceId, sourceId, page, title) => {
           try {
             if (!findPdfPages || !browserService) return false;
@@ -4201,7 +4206,15 @@ else
         if (action === "status") {
           const status = browserBridge?.status() ?? { listening: false, browsers: [] };
           const installed = installedBridgeBrowsers();
-          return { ...status, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
+          // A browser set to download PDFs also saves what Key fetches through it: said in Settings.
+          const browsers = await Promise.all(
+            status.browsers.map(async (b) => {
+              const known = bridgeBrowser(b.id);
+              const downloads = known ? await downloadsPdfs(known).catch(() => undefined) : undefined;
+              return downloads ? { ...b, downloadsPdfs: true, pdfSetting: PDF_SETTING_ADDRESS[known!.kind] } : b;
+            }),
+          );
+          return { ...status, browsers, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
         }
         if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
         if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);

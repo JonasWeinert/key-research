@@ -28,6 +28,7 @@ import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
+import { toast } from "./item-actions";
 import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroSync } from "./zotero-badge";
@@ -342,6 +343,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       const result = state.result;
       if (result?.source) setSource(result.source);
       setFinding(!result || result.status === "attached" ? "" : findPdfMessage(result, !!state.opened));
+      // The PDF is here; that the browser also saved a copy to Downloads is worth a notice.
+      if (result?.status === "attached" && result.alsoInDownloads) toast(findPdfMessage(result));
       setOfferExtension(needsExtension(result));
       setLandingPage(result?.status === "browser" && result.url ? result.url : "");
       if (result && result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
@@ -367,6 +370,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         side?.onChanged(result.source);
       }
       setFinding(result.status === "attached" ? "" : findPdfMessage(result));
+      // The PDF is here; that the browser also saved a copy to Downloads is worth a notice.
+      if (result?.status === "attached" && result.alsoInDownloads) toast(findPdfMessage(result));
       if (result.status !== "attached" && result.status !== "hasFile") setPdfMissing(true);
     } catch (e) {
       setFinding("");

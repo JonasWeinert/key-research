@@ -33,6 +33,9 @@ export class WebSearch {
        * (`page.path`, HTML in a folder of its own, removed here) becomes the source's page.
        * Answers whether it did. */
       keepPage?(workspaceId: string, sourceId: string, page: { path: string; url: string }, title: string): Promise<boolean>;
+      /** Whether the browser of that name saves PDFs to disk instead of showing them: what Key
+       * fetched through it is then in the person's Downloads folder too, and they are told. */
+      savesPdfs?(browser: string): Promise<boolean>;
     },
   ) {}
 
@@ -78,7 +81,8 @@ export class WebSearch {
     const fetched = typeof rest.id === "string" && this.deps.attachPdf ? await this.throughBrowser(result, workspaceId, through, title) : undefined;
     if (fetched?.status === "fetched") {
       await this.deps.attachPdf!(workspaceId, rest.id!, fetched.path, typeof title === "string" ? title : "");
-      result = { ...result, status: "attached", via: "browser", browser: fetched.browser };
+      const alsoSaved = await this.deps.savesPdfs?.(fetched.browser).catch(() => false);
+      result = { ...result, status: "attached", via: "browser", browser: fetched.browser, ...(alsoSaved ? { alsoInDownloads: true } : {}) };
     } else if (fetched) {
       // The page the browser showed is saved with the source; said only when it was.
       const page = "page" in fetched ? fetched.page : undefined;

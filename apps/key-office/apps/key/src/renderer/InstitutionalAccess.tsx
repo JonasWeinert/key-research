@@ -13,7 +13,9 @@ import "./institutional-access.css";
 interface AccessStatus {
   listening: boolean;
   available: boolean;
-  browsers: { id: string; name: string; connected: boolean; version?: string }[];
+  /** `downloadsPdfs`: the browser saves PDFs to disk instead of showing them, so what Key
+   * fetches through it also lands in Downloads; `pdfSetting` is where that is changed. */
+  browsers: { id: string; name: string; connected: boolean; version?: string; downloadsPdfs?: boolean; pdfSetting?: string }[];
   installed: { id: string; name: string }[];
 }
 type AccessApi = { access?(action: string, payload?: unknown): Promise<any>; proxies?(action: string, payload?: unknown): Promise<any>; on(event: string, cb: (v: unknown) => void): () => void };
@@ -230,6 +232,19 @@ export function InstitutionalAccess({ settings, onSettings }: { settings: AppSet
               Disconnect
             </button>
           </Row>
+        ))}
+        {paired
+          .filter((browser) => browser.downloadsPdfs)
+          .map((browser) => (
+            <Row
+              key={`${browser.id}-downloads`}
+              label={`${browser.name} is set to download PDFs`}
+              detail={`Every PDF Key fetches through it is also saved to your Downloads folder. To stop that, open ${browser.pdfSetting} in ${browser.name} and choose to open PDFs in the browser. Or leave it and clear those files yourself.`}
+            >
+              <button className="kx-settings-button" onClick={() => void navigator.clipboard.writeText(browser.pdfSetting ?? "")}>
+                Copy address
+              </button>
+            </Row>
         ))}
         {!!others.length && (
           <Row

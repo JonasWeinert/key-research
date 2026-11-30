@@ -22,4 +22,8 @@ describe("Find PDF's wording", () => {
     expect(needsExtension({ status: "notFound" })).toBe(false);
     expect(needsExtension(undefined)).toBe(false);
   });
+  it("says when the browser also saved the PDF to Downloads", () => {
+    expect(findPdfMessage({ status: "attached", via: "browser", browser: "Google Chrome" })).toBe("Found the PDF through Google Chrome");
+    expect(findPdfMessage({ status: "attached", via: "browser", browser: "Google Chrome", alsoInDownloads: true })).toMatch(/set to download PDFs, so a copy is in your Downloads folder too/);
+  });
 });

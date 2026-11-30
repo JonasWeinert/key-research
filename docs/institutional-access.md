@@ -136,6 +136,13 @@ a Key tab where a PDF the person opens is attached to the source. What needs the
 said by the system's notifications: a sign-in or a check in their browser (a click brings
 that tab forward), and a page saved because no PDF came (a click brings Key forward).
 
+A browser set to download PDFs instead of showing them also saves what Key fetches through it
+to the person's Downloads folder. Key reads that one setting from the browser's profile
+(`main/browser-bridge/pdf-setting.ts`: Chromium's `plugins.always_open_pdf_externally`,
+Firefox's handler for `application/pdf`), going by the profile that has Key's extension when
+that can be told. Settings › Library access then says so under the browser, with the address
+of the setting to copy, and the notice after such a fetch mentions the extra copy.
+
 With no browser connected the route then answers `not-connected`: the publisher's page opens
 in a Key tab as before, and Key offers its browser extension (the source's page, the notice
 after Find PDF). When a tab in the person's browser needs them and Key is not the app in
