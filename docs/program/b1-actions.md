@@ -296,6 +296,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
   cell provenance/refill controls; action/view/specimen regressions, full typecheck,
   theme/build and reviewer pixel diff. Main's provider driver remains in item 12.
+  AWAITING DIFF: eight real-control cases passed on the original handlers and then
+  after migration with supported legacy calls rejected. All 84 focused regressions,
+  command dispatch/registry checks, full typecheck/theme check, Electron bundle and
+  static main-view build passed. No CSS, labels or rendered markup changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
