@@ -82,6 +82,13 @@ export function createDatabaseSpecimen(): Invoke {
       sorts: [],
       columns: viewColumns(["title", "status", "url", "lookup", "text", "created", "updated"]),
     },
+    {
+      id: "manual",
+      name: "Manual",
+      layout: "table",
+      sorts: [],
+      columns: viewColumns(["title", "status", "tags", "done", "amount", "date", "relation"]),
+    },
   ];
   const filtered = (view: DatabaseViewSpec) => {
     const condition = view.filter as Extract<DatabaseFilter, { kind: "condition" }> | null | undefined;

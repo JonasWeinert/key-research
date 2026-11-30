@@ -263,13 +263,16 @@ export default function WorkspaceContent({
   docked?: DockedPanel;
 }) {
   const host = useRef<HTMLElement>(null);
+  const saveTableRef = useRef<(() => void) | null>(null);
   useEffect(
     () =>
       api().on("save-content", (id) => {
-        if (id === viewId)
-          host.current
+        if (id === viewId) {
+          if (saveTableRef.current) saveTableRef.current();
+          else host.current
             ?.querySelector<HTMLButtonElement>("[data-save-record]")
             ?.click();
+        }
       }),
     [viewId],
   );
@@ -287,6 +290,8 @@ export default function WorkspaceContent({
   const [title, setTitle] = useState(spec.record?.title || ""),
     [body, setBody] = useState(spec.record?.body || ""),
     [dirty, setDirty] = useState(false);
+  const latestDraft = useRef({ title, propertiesText, body });
+  latestDraft.current = { title, propertiesText, body };
   const [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
@@ -404,8 +409,13 @@ export default function WorkspaceContent({
         );
       await api().tabAction("content-saved", { viewId, recordId: saved.id });
       setRecord(saved);
-      setPropertiesText(JSON.stringify(saved.properties, null, 2));
-      setDirty(false);
+      const unchanged = latestDraft.current.title === title && latestDraft.current.propertiesText === propertiesText && latestDraft.current.body === body;
+      if (unchanged) {
+        setPropertiesText(JSON.stringify(saved.properties, null, 2));
+        setDirty(false);
+      } else {
+        void api().tabAction("content-state", { viewId, dirty: true, title: latestDraft.current.title || "Untitled", recordId: saved.id });
+      }
       setMessage("Saved");
       setRefreshKey((k) => k + 1);
     } catch (e) {
@@ -414,6 +424,12 @@ export default function WorkspaceContent({
       setBusy(false);
     }
   };
+  saveTableRef.current = record && isTableDatabase(record) ? () => { if (dirty && title.trim()) void save(); } : null;
+  useEffect(() => {
+    if (!record || !isTableDatabase(record) || !dirty || busy || error || !title.trim()) return;
+    const timer = setTimeout(() => void save(), 300);
+    return () => clearTimeout(timer);
+  }, [record, dirty, busy, error, title, propertiesText]);
   const renameProperty = async (name: string, newName: string) => {
     if (!workspaceId || !record || busy)
       throw new Error("This item is busy. Try again shortly.");
@@ -536,17 +552,15 @@ export default function WorkspaceContent({
               else appearance[key] = value;
             }
             setPropertiesText(JSON.stringify({ ...properties, appearance }));
+            setError("");
             setDirty(true);
           }}
           defaultIcon="database"
           bar={<div className="key-record-top">
             <span>{selectedWorkspace?.name} / {selectedProject?.name || "Pages"} / database</span>
-            <Button variant="primary" data-save-record disabled={busy || !title.trim()} onClick={() => void save()}>
-              {busy ? "Saving…" : dirty ? "Save changes" : "Save"}
-            </Button>
           </div>}
           title={<Input className="key-record-title" aria-label="Page title" placeholder="Untitled" value={title}
-            onChange={(event) => { setTitle(event.target.value); setDirty(true); }} />}
+            onChange={(event) => { setTitle(event.target.value); setError(""); setDirty(true); }} />}
         >
           <UserDatabasePage viewId={viewId} record={record} workspaceId={workspaceId} invoke={invoke} on={api().on} visible={visible} focused={visible && tabs.activeViewId === viewId} reveal={spec.rowReveal} />
         </ItemPage>

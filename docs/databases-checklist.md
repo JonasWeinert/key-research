@@ -196,7 +196,7 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 
 ## Phase 6: formulas, rollups, find
 
-- [ ] 6.0 Visual fixes from the reviewer's look at `/tmp/database-specimen-*.png`. Re-shoot
+- [x] 6.0 Visual fixes from the reviewer's look at `/tmp/database-specimen-*.png`. Re-shoot
       the specimen headlessly after each and look again.
       (a) Header column dividers sit about 8 px right of the body's cell dividers; header
       and body must share one column grid.

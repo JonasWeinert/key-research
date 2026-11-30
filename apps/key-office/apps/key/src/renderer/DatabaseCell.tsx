@@ -120,6 +120,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
     {column.type === "relation" && editable && <Button type="button" className="key-db-relation-edit" aria-label={`Edit ${column.name}`} onMouseDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); begin(); }} onKeyDown={event => event.stopPropagation()}>+</Button>}
   </span>;
   return <Button ref={button} type="button" className="key-db-cell-button" data-db-row={position.row} data-db-column={position.column} onFocus={onSelect} onKeyDown={key}
+    title={column.type === "createdAt" || column.type === "updatedAt" ? new Date(column.type === "createdAt" ? row.createdAt : row.updatedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : undefined}
     onDoubleClick={event => { event.stopPropagation(); begin(); }} onClick={() => { if (column.type === "checkbox" && editable) void onCommit(!value).catch(() => toast("Could not save this cell. Try again.")); }}
     aria-label={`${column.name}: ${displayCell(column, row, refs) || "Empty"}${editable ? "" : ", read only"}`}>
     {column.type === "select" || column.type === "multiSelect" ? (Array.isArray(value) ? value : value == null ? [] : [value]).map(id => {

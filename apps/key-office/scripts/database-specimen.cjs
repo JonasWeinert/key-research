@@ -54,8 +54,19 @@ async function main() {
           title: title?.getBoundingClientRect().toJSON(),
           pill: pill?.getBoundingClientRect().toJSON(),
           plus: plus?.getBoundingClientRect().width,
+          heads: [...document.querySelectorAll('.kx-db-head-cell')].map(el => el.getBoundingClientRect().toJSON()),
+          cells: [...(document.querySelector('.kx-table-row')?.querySelectorAll('.kx-db-cell') ?? [])].map(el => el.getBoundingClientRect().toJSON()),
+          buttonStyle: (() => { const s = getComputedStyle(title); return { border: s.border, shadow: s.boxShadow, outline: s.outline }; })(),
+          leftEdges: ['.key-record-title', '.key-db-view-tabs > button', '.key-db-toolbar > div', '.key-db-filter-chip', '.kx-table-head'].map(selector => document.querySelector(selector)?.getBoundingClientRect().left),
         };
       });
+      assert.equal(geometry.heads.length, geometry.cells.length);
+      geometry.heads.forEach((head, index) => {
+        assert.equal(head.left, geometry.cells[index].left, "header and body columns must align");
+        assert.equal(head.right, geometry.cells[index].right, "header and body columns must align");
+      });
+      assert.equal(geometry.buttonStyle.shadow, "none", "cell controls must not draw false dividers");
+      assert.ok(geometry.leftEdges.every(left => left === geometry.leftEdges[0]), "page sections must share a left edge");
       assert.ok(geometry.tabs >= 28, "view tabs must not be clipped");
       assert.ok(
         geometry.scrollHeight > geometry.tableHeight && geometry.rows < 60,
@@ -72,6 +83,8 @@ async function main() {
       assert.ok(geometry.plus >= 12, "add-column icon must not be squeezed");
       assert.equal(await page.locator('[data-broken="true"]').count(), 1);
       assert.equal(await page.locator(".key-db-filter-chips").count(), 1);
+      assert.equal(await page.locator(".key-db-add-column").evaluate(el => getComputedStyle(el).boxShadow), "none");
+      assert.equal(await page.locator('[aria-label^="Remove filter"]').evaluate(el => getComputedStyle(el).boxShadow), "none");
       await page.screenshot({ path: `/tmp/database-specimen-${theme}.png` });
       await page.getByRole("tab", { name: "Details" }).click();
       await page.locator('[data-column="url"] a').first().waitFor();
@@ -91,6 +104,13 @@ async function main() {
       });
       assert.notEqual(focus.outline, "none", "focused cell must have a visible outline");
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-focus.png` });
+      await page.getByRole("tab", { name: "Manual" }).click();
+      const row = page.locator('.kx-table-row').first();
+      await row.locator('[data-column="title"]').hover();
+      await page.getByRole("button", { name: "Drag row" }).first().waitFor();
+      assert.equal(await row.locator('.key-db-row-affordances').evaluate(el => getComputedStyle(el).opacity), "1");
+      assert.equal(await row.getByRole("button", { name: "Open row" }).count(), 1);
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-hover.png` });
       console.log(`${theme}: grouped and filtered table, missing relation, details, focus and scrolling verified`);
     }
     assert.deepEqual(errors, []);

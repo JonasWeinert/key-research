@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cellEditable, dateParts, displayCell, formatDatabaseDate, formatDatabaseNumber, safeDatabaseUrl, moveCell, parseCellDraft } from "./database-cell-model";
+import { cellEditable, dateParts, displayCell, formatDatabaseDate, formatDatabaseNumber, formatDatabaseTimestamp, safeDatabaseUrl, moveCell, parseCellDraft } from "./database-cell-model";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 const row: DatabaseRow = { id: "r", rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0 };
 const col = (type: string, config: unknown = {}): DatabaseColumn => ({ id: "c", name: "Column", type, config });
 describe("database cell model", () => {
+  it("shows a short date or today's time without seconds", () => {
+    const now = new Date(2026, 10, 30, 15, 42, 33);
+    expect(formatDatabaseTimestamp(new Date(2026, 10, 30, 9, 12, 58).getTime(), now, "en-US")).toBe("9:12 AM");
+    expect(formatDatabaseTimestamp(new Date(2026, 10, 29, 9, 12, 58).getTime(), now, "en-US")).toBe("Nov 29, 2026");
+    expect(formatDatabaseTimestamp(NaN, now, "en-US")).toBe("");
+  });
   it("moves between cells and clamps at the grid edges", () => {
     expect(moveCell({ row: 1, column: 1 }, "Tab", false, 3, 2)).toEqual({ row: 2, column: 0 });
     expect(moveCell({ row: 1, column: 0 }, "Tab", true, 3, 2)).toEqual({ row: 0, column: 1 });

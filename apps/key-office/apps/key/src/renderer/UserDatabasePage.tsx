@@ -474,9 +474,6 @@ export default function UserDatabasePage(
           onClose={() => setViewDialog(false)}
         />
       )}
-      <div className="key-db-row-actions">
-        <Button type="button" disabled={!client?.schema} onClick={() => setBoundOpen(true)}>Add from library…</Button>
-      </div>
       {boundOpen && client && (
         <DatabaseBoundSheet
           invoke={invoke}
@@ -548,6 +545,7 @@ export default function UserDatabasePage(
           onViewChange={updateView}
           onFilter={(filter) => saveView({ ...savedView, filter })}
           filterRequest={filterRequest}
+          onAddFromLibrary={() => setBoundOpen(true)}
         />
       )}
       {columnEditor && client && (
@@ -851,6 +849,7 @@ export default function UserDatabasePage(
                 empty={client?.databaseRowCount === 0 && !(spec.filter || spec.search?.trim()) && total === 0}
                 focused={focused}
                 onCreate={(title) => addRow(undefined, title)}
+                onAddFromLibrary={() => setBoundOpen(true)}
               />
             }
             onDragStart={manualOrder

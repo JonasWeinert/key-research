@@ -77,6 +77,13 @@ export function safeDatabaseUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try { const url = new URL(value); return ["http:", "https:", "mailto:"].includes(url.protocol) ? url.href : null; } catch { return null; }
 }
+/** Compact local timestamp, with time only for today. */
+export function formatDatabaseTimestamp(value: number, now = new Date(), locale?: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const today = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate();
+  return today ? date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : date.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+}
 export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: ResolvedDatabaseRef[] = []): string {
   const label = (item: { kind: string; id: string; anchor?: string | null }) => {
     const end = refs.find(ref => ref.kind === item.kind && ref.id === item.id && (ref.anchor ?? null) === (item.anchor ?? null));
@@ -85,7 +92,7 @@ export function displayCell(column: DatabaseColumn, row: DatabaseRow, refs: Reso
   if (column.type === "title" && row.subject) return label(row.subject);
   const value = column.type === "createdAt" ? row.createdAt : column.type === "updatedAt" ? row.updatedAt : row.cells[column.id];
   if (value == null) return "";
-  if (column.type === "createdAt" || column.type === "updatedAt") return new Date(Number(value)).toLocaleString();
+  if (column.type === "createdAt" || column.type === "updatedAt") return formatDatabaseTimestamp(Number(value));
   if (column.type === "date") { const { start, end } = dateParts(value); return end ? `${formatDatabaseDate(start)} – ${formatDatabaseDate(end)}` : formatDatabaseDate(start); }
   if (column.type === "number" && typeof value === "number") return formatDatabaseNumber(value, column.config);
   if (column.type === "select" || column.type === "multiSelect") {

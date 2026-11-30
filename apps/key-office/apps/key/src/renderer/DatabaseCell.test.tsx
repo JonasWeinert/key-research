@@ -132,6 +132,7 @@ describe("database cells", () => {
     await act(async () => { const input = host.querySelector("input")!; setInput(input, " "); keyboard(input, "Enter"); });
     expect(result.commit).toHaveBeenCalledWith(null);
     result = await render("createdAt", null);
+    expect(host.querySelector("button")!.title).toBe(new Date(row.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
     expect(host.querySelector("input")).toBeNull();
     expect(result.commit).not.toHaveBeenCalled();

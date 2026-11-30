@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button, Input } from "@key/design-system";
+import { Input } from "@key/design-system";
 import { ItemPage } from "./ItemPage";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
@@ -40,7 +40,6 @@ function Specimen() {
         bar={
           <div className="key-record-top">
             <span>Workspace / Pages / database</span>
-            <Button variant="primary">Save</Button>
           </div>
         }
         title={

@@ -9,8 +9,9 @@ import type { DatabaseColumn as StoredColumn, DatabaseFilter } from "./database-
 import type { DatabaseViewState } from "./database-view-model";
 import type { Invoke } from "./library-api";
 import { Icon } from "./icons";
+import { DatabaseAddMenu } from "./DatabaseAddMenu";
 
-export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest }: {
+export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary }: {
   columns: DatabaseColumn<T>[];
   storedColumns: StoredColumn[];
   viewState: DatabaseViewState;
@@ -23,6 +24,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
   onViewChange: (patch: Partial<DatabaseViewState>) => void;
   onFilter: (filter: DatabaseFilter | null) => void;
   filterRequest?: { columnId: string; token: number };
+  onAddFromLibrary: () => void;
 }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -56,6 +58,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
         onBlur={() => { if (!search) setSearchOpen(false); }} onKeyDown={event => { if (event.key === "Escape") { onSearch(""); setSearchOpen(false); } }} /> :
         <Button type="button" className="kx-control" aria-label="Search database" onClick={() => setSearchOpen(true)}><Icon name="search" size={14} /></Button>}
     </div>
+    <DatabaseAddMenu label="Database options" onAddFromLibrary={onAddFromLibrary} />
   </div>
   <DatabaseFilterChips filter={filter} columns={storedColumns} operators={operators} invoke={invoke} workspaceId={workspaceId} onChange={onFilter} />
   </>;

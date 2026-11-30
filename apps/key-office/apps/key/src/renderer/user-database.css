@@ -75,7 +75,7 @@
 .key-db-row-actions {
   display: flex;
   gap: 6px;
-  padding: 0 20px 12px;
+  padding: 0 0 12px;
 }
 .key-db-row-actions button {
   border: 1px solid var(--kx-line);
@@ -129,7 +129,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 0 20px 12px;
+  padding: 0 0 12px;
   overflow-x: auto;
 }
 .key-db-view-tabs button {
@@ -211,6 +211,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: inherit;
   font: inherit;
   text-align: left;
@@ -268,7 +269,7 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  padding: 0 20px 8px;
+  padding: 0 0 8px;
 }
 .key-ui-root .key-db-toolbar .kx-control.kui-button[data-size] {
   min-height: 26px;
@@ -332,8 +333,10 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--kx-text-3);
+  box-shadow: none;
+  color: var(--kx-text-2);
 }
+.key-ui-root .key-db-row-affordances .kui-button[data-size]:hover { background: var(--kx-fill); }
 .key-ui-root .key-db-new-row.kui-button[data-size] {
   justify-content: flex-start;
   width: 100%;
@@ -345,6 +348,9 @@
   color: var(--kx-text-3);
   font: 12px var(--kx-font);
 }
+.key-db-new-row-wrap { display: flex; align-items: center; }
+.key-db-new-row-wrap .key-db-new-row { flex: 1; }
+.key-ui-root .key-db-add-menu.kui-button[data-size] { min-width: 28px; min-height: 26px; padding: 0 6px; border: 0; background: transparent; box-shadow: none; color: var(--kx-text-2); }
 
 .key-ui-root .key-db-add-column.kui-button[data-size] {
   width: 34px;
@@ -353,6 +359,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--kx-text-3);
 }
 .key-ui-root .kx-db-head-label .kui-input {
@@ -413,9 +420,9 @@
 .key-db-select-editor .kui-button[data-size] { display: flex; justify-content: space-between; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 5px; color: var(--kx-text); background: transparent; font: 12px var(--kx-font); }
 .key-db-select-editor .kui-button[data-size]:hover { background: var(--kx-fill); }
 
-.key-db-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 20px 8px; }
+.key-db-filter-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
 .key-db-filter-chip { position: relative; display: inline-flex; align-items: center; border-radius: 6px; background: var(--kx-accent-soft); }
-.key-ui-root .key-db-filter-chip > .kui-button[data-size] { min-height: 24px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--kx-accent-text); font: 12px var(--kx-font); }
+.key-ui-root .key-db-filter-chip > .kui-button[data-size] { min-height: 24px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--kx-accent-text); font: 12px var(--kx-font); }
 .key-ui-root .key-db-filter-chip > .kui-button[data-size] + .kui-button[data-size] { padding-left: 2px; }
 .key-db-filter-context { color: var(--kx-text-3); }
 .key-db-filter-date { display: inline-flex; align-items: center; gap: 4px; }
