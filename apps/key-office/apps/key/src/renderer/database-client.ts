@@ -11,13 +11,15 @@ export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
-export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string }
+export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[] }
 export interface DatabaseWindow { revision: number; rows: DatabaseRow[]; groups: { value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
 export interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
 export interface DatabaseRecord { id: string; kind: string; documentHash: string | null; title: string; properties: Record<string, unknown>; body: string; revision: number; updatedAt: number }
 export type DatabaseOp =
   | { type: "setCell"; rowId: string; columnId: string; value: unknown }
-  | { type: "addRow"; rowId?: string; rank: string; subject?: DatabaseRef | null; cells?: Record<string, unknown>; body?: string }
+  | { type: "addRow"; rowId?: string; rank: string; subject?: DatabaseRef | null; cells?: Record<string, unknown>; body?: string; parentId?: string | null }
+  | { type: "setParent"; rowId: string; parentId: string | null; after?: string | null }
+  | { type: "indent" | "outdent"; rowId: string }
   | { type: "deleteRow"; rowId: string } | { type: "moveRow"; rowId: string; rank: string }
   | { type: "setBody"; rowId: string; body: string }
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }

@@ -63,6 +63,7 @@ Rules for this half:
 ## Contract requests
 
 - For unrestricted relations, provide a way to enumerate compatible target database fields; meanwhile the rollup editor accepts a field ID when the relation has no target database.
+- To offer FormulaBuilder's block mode and row previews for database formulas, provide a database-scoped parsed block tree and preview command; meanwhile its database mode uses text and does not show source previews.
 
 ## Progress
 
@@ -72,3 +73,8 @@ Rules for this half:
   or row previews. The rollup controls use a sheet for the multi-step configuration. The
   specimen formula checker is deliberately limited to its `{Title}` fixture. Seven focused
   vitest files (19 tests) passed. Formula and rollup interactions remain visually unverified.
+- 6.11 started: nested and collapsed-row settings are passed through in the host view spec,
+  and parent/indent/outdent operations are typed. The disclosure-state model test passed.
+  Table interactions, host-shaped window fixtures, row pages and the rest of 6.11 remain open.
+- Electron typecheck passed after restoring ignored local symlinks to the installed shared
+  reader dependencies, as in the earlier run. The theme-colour check passed.
