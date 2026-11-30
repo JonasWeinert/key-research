@@ -567,6 +567,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   actions-views; renderer+main suites 1,087 cases; typecheck.
   Gate: /tmp/b1f-shots-6 at 38af0fc5, 110 images, zero changed (the PDF specimen hides the Read
   button, so its typed calls have type and suite coverage only).
+- [x] 13g Reference managers and file imports: 25 typed actions (`library.zotero.*` for the
+  database and the Key Sync plugin, `library.endnote.*`, `library.bibFile.*`,
+  `library.import.files`, `library.source.attachFile`). The Zotero sheet, Zotero sync settings,
+  the Zotero badge and status item, Workspace Settings, the Add sheet's manager panels and the
+  EndNote/.bib panels call them; "not available" detection also recognises a missing action.
+  Choosing files, the plugin's install/wake and the timers stay main's. Tests: key-actions
+  library_managers; host reference-manager test (status parity, failing previews, a linked .bib
+  file linked/paused/synced/unlinked, file import, attach errors); ZoteroImport and AddSheet
+  before (B1_LEGACY=1) and after; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-7 at 99e7ef7b, 110 images, zero changed.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
