@@ -314,6 +314,11 @@ pub fn build_params(
     Ok(params)
 }
 
+/// The confirmation for an action that answered nothing: "Delete collection: done".
+pub fn done_line(title: &str) -> String {
+    format!("{}: done", title.trim_end_matches('.'))
+}
+
 pub fn run(ctx: &mut Ctx, args: Run) -> Result<()> {
     let mut run = split_run_args(&args.args);
     // `key run x --json '{…}'`: clap takes `--json` as the output flag when it comes first, and
@@ -351,6 +356,13 @@ pub fn run(ctx: &mut Ctx, args: Run) -> Result<()> {
     let result = ctx.invoke(&spec, Value::Object(params))?;
     match ctx.out.mode {
         Mode::Json => println!("{}", output::json_text(&result, ctx.out.tty)),
+        // An action that answers nothing (null, "" or {}) is confirmed on a terminal and
+        // prints nothing into a pipe.
+        Mode::Human if output::no_content(&result) => {
+            if ctx.out.tty {
+                ctx.out.success(done_line(&spec.title));
+            }
+        }
         Mode::Human => println!("{}", output::human_value(&result)),
         Mode::Quiet => {}
     }
@@ -374,6 +386,23 @@ mod tests {
 
     fn strings(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn confirms_actions_that_answer_nothing() {
+        assert_eq!(done_line("Delete collection"), "Delete collection: done");
+        for empty in [Value::Null, json!(""), json!({})] {
+            assert!(output::no_content(&empty), "{empty}");
+        }
+        for some in [
+            json!(0),
+            json!(false),
+            json!([]),
+            json!({"deleted": 1}),
+            json!("ok"),
+        ] {
+            assert!(!output::no_content(&some), "{some}");
+        }
     }
 
     #[test]

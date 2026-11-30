@@ -16,7 +16,7 @@ Status keys:
 | Item | Status | Where |
 |---|---|---|
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
-| CLI and MCP bugs from the live test: dotted MCP tool names rejected by Claude clients; MCP default workspace; hybrid search misses new sources; `key open` not-found code; "null" after a confirmed delete | active | `wave/b3-fixes` |
+| CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
@@ -35,6 +35,9 @@ Status keys:
 | Vim layer on real keyboards and non-US layouts | verify |
 
 ## Known bugs and gaps (not yet assigned)
+
+- key-index: `a_pdf_without_a_doi_is_looked_up_by_its_title_only_when_its_metadata_is_thin` and `older_pdfs_are_identified_in_the_background_once_and_looked_up_last` fail on `enrichStatus` (already failing on main 336c703d).
+- Re-run the CLI live test after the fixes: the null-result line on a real terminal, and Claude Code with Key tools through MCP.
 
 - `key bib export` for read-only clients falls back to the copy action (bibtex, biblatex, ris and csl-json only).
 - `key add` with an ISBN probably fails the lookup; the ids it reports for URLs and files come from guessed result shapes.

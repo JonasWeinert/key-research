@@ -17,6 +17,7 @@ import type { ActionCatalogue } from "../../shared/actions";
 import { ExternalActions } from "./dispatch";
 import { OfficeScope } from "./office-scope";
 import { ApiMcp } from "./mcp";
+import { mcpToolName } from "./tools";
 import { ApiHttpHandler } from "./http";
 import { fixture, grant } from "./testing";
 import { request, MemoryResponse } from "./http-testing";
@@ -70,14 +71,14 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     const stdio = new Client({ name: "stdio-contract", version: "1" });
     await stdio.connect(new StdioServerTransport(output, input));
     try {
-      expect((await stdio.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => spec.name));
-      expect((await sdk.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => spec.name));
+      expect((await stdio.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => mcpToolName(spec.name)));
+      expect((await sdk.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => mcpToolName(spec.name)));
       for (const spec of catalogue.actions) {
         const params = cases.get(spec.name)!, res = new MemoryResponse();
         await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${spec.name}?workspaceId=w1`, "POST"), res.response, 47616);
         const reply = res.body as any; expect(reply.ok, spec.name).toBe(false); expect(reply.error?.message, spec.name).toContain("$b2_unknown");
-        expect(await sdk.callTool({ name: spec.name, arguments: params }), spec.name).toEqual(toolResult(reply));
-        expect(await stdio.callTool({ name: spec.name, arguments: params }), spec.name).toEqual(toolResult(reply));
+        expect(await sdk.callTool({ name: mcpToolName(spec.name), arguments: params }), spec.name).toEqual(toolResult(reply));
+        expect(await stdio.callTool({ name: mcpToolName(spec.name), arguments: params }), spec.name).toEqual(toolResult(reply));
       }
       expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
     } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
@@ -91,18 +92,19 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     try {
       const listed = new MemoryResponse(); await handler.handle(request("", { authorization: `Bearer ${token}` }, "/v1/actions?workspaceId=w1", "GET"), listed.response, 47616);
       const names = (listed.body as { actions: { name: string; mutates: boolean }[] }).actions.map(action => action.name), tools = (await sdk.listTools()).tools.map(tool => tool.name);
-      expect(tools).toEqual(names); expect(names).toContain("library.summary.get"); expect(names).toContain("note.get");
+      expect(tools).toEqual(names.map(mcpToolName)); expect(names).toContain("library.summary.get"); expect(names).toContain("note.get");
       expect(names.filter(name => name in ACTION_ALIASES)).toEqual([]);
       expect(names.some(name => name.startsWith("database.") || name.startsWith("os.") || name === "note.delete")).toBe(false);
       // An alias runs the current action with the same reply over both transports.
       const viaAlias = await rest("library.summary", { workspaceId: "w1" }); expect(viaAlias.statusCode).toBe(200);
       expect(await sdk.callTool({ name: "library.summary", arguments: { workspaceId: "w1" } })).toEqual(toolResult(viaAlias.body as never));
+      expect(await sdk.callTool({ name: "library_summary", arguments: { workspaceId: "w1" } })).toEqual(toolResult(viaAlias.body as never));
       expect(f.desktop).toHaveBeenCalledWith("actions_run", { action: "library.summary.get", params: { workspaceId: "w1" } }, "w1");
       // Validation and scope refusals are the same body over HTTP and MCP.
       for (const [name, params, status] of [["library.noSuchAction", { workspaceId: "w1" }, 404], ["note.delete", { workspaceId: "w1", id: "n" }, 403], ["library.note.delete", { workspaceId: "w1", id: "n" }, 403], ["database.open", { workspaceId: "w1", databaseId: "d" }, 403], ["os.share.show", { windowId: 1 }, 403], ["ui.content.open", { windowId: 1, workspaceId: "w1", content: { section: "sources" } }, 403]] as const) {
         const res = await rest(name, params); expect(res.statusCode, name).toBe(status);
         const body = res.body as { ok?: false; error: { code: string; message: string } };
-        const tool = await sdk.callTool({ name, arguments: params });
+        const tool = await sdk.callTool({ name: mcpToolName(name), arguments: params });
         expect(tool, name).toEqual(body.ok === false ? toolResult(body as never) : { isError: true, content: [{ type: "text", text: JSON.stringify({ error: body.error }) }], structuredContent: { error: body.error } });
       }
     } finally { await sdk.close(); }

@@ -147,6 +147,53 @@ fn search_reports_matching_fields_and_follows_typing() {
     assert!(result.hits[0].passages.is_empty());
 }
 
+/// A source added a moment ago (by DOI: metadata and an abstract, no embeddings yet) must be
+/// found by hybrid search, above sources whose embedded passages match its words and meaning.
+#[test]
+fn hybrid_search_finds_a_new_unembedded_source_by_its_exact_title() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for i in 0..30 {
+        let other = store
+            .insert_source(input(json!({"kind": "pdf", "title": format!("Scientific programming study {i}"), "abstract": "Array programming in Python"})))
+            .unwrap();
+        let chunks: Vec<ChunkInput> = (0..6)
+            .map(|p| ChunkInput { page: Some(p), text: format!("Array programming with NumPy and Python arrays, part {p}."), embedding: Some(unit(1)), ..Default::default() })
+            .collect();
+        store.replace_chunks(&other.id, &chunks).unwrap();
+    }
+    let numpy = store
+        .insert_source(input(json!({"kind": "reference", "title": "Array programming with NumPy", "abstract": "Array programming provides a powerful syntax for NumPy users."})))
+        .unwrap();
+    store
+        .replace_chunks(&numpy.id, &[ChunkInput { text: "Array programming provides a powerful syntax for NumPy users.".into(), embedding: None, ..Default::default() }])
+        .unwrap();
+
+    for text in ["Array programming with NumPy", "array programming with numpy", "Array programming"] {
+        let query = SearchQuery { text: text.into(), filter: ListQuery { limit: Some(10), ..Default::default() }, ..Default::default() };
+        let hybrid = store.search(&query, Some(&unit(1))).unwrap();
+        assert!(hybrid.semantic);
+        assert_eq!(hybrid.hits[0].source_id, numpy.id, "{text}: {:?}", hybrid.hits.iter().map(|h| &h.title).collect::<Vec<_>>());
+        let keyword = store.search(&SearchQuery { mode: Some("keyword".into()), ..query }, None).unwrap();
+        assert_eq!(keyword.hits[0].source_id, numpy.id, "{text}");
+    }
+
+    // With no passage at all (metadata only), the exact title still comes first.
+    store.replace_chunks(&numpy.id, &[]).unwrap();
+    let query = SearchQuery { text: "Array programming with NumPy".into(), filter: ListQuery { limit: Some(10), ..Default::default() }, ..Default::default() };
+    assert_eq!(store.search(&query, Some(&unit(1))).unwrap().hits[0].source_id, numpy.id);
+}
+
+#[test]
+fn title_closeness_tiers() {
+    use crate::search::tests_support::{closeness, normalized};
+    assert_eq!(closeness(&normalized("Array programming with NumPy"), &normalized("Array Programming with NumPy.")), 1.0);
+    assert_eq!(closeness(&normalized("attention is all you need"), &normalized("Attention Is All You Need: a study")), 0.5);
+    assert_eq!(closeness(&normalized("all you need"), &normalized("Attention Is All You Need")), 0.25);
+    assert_eq!(closeness(&normalized("numpy"), &normalized("NumPy arrays")), 0.0);
+    assert_eq!(closeness(&normalized("array prog"), &normalized("Array programming")), 0.0);
+}
+
 #[test]
 fn hybrid_search_works_with_filters() {
     let dir = tempfile::tempdir().unwrap();

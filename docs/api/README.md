@@ -75,7 +75,8 @@ Content-Type: application/json
 Discovery returns `{version:1, actions:[…]}` with input/result JSON Schemas. Successful
 invocation returns `{ok:true,result:<the action result>}`. B1 action failures are preserved
 as `{ok:false,error:{action,code,message}}`: `invalid_params` (400), `unknown_action` (404),
-`target_unavailable` (409), `execution_failed` (422). Transport/auth failures return
+`not_found` (404: the action exists, the item it names doesn't), `target_unavailable` (409),
+`execution_failed` (422). Transport/auth failures return
 `{error:{code,message}}`: 401 for invalid/revoked tokens, 403 for scope/confirmation denial,
 400 for malformed requests, 413 for bodies larger than 1 MiB, 415 for unsupported media.
 No transport options or scheduling controls belong inside the closed action parameters.
@@ -135,6 +136,17 @@ an object even for scalar, array or null action results. Its output schema descr
 wrapper and an exclusive error branch; text content contains the original result JSON. Action failures preserve the error
 in structured content and text, with `isError:true`. `readOnlyHint` is `!mutates` and
 `destructiveHint` is the register's `destructive` fact.
+
+Tool names are the action ids with each `.` replaced by `_` (`library.source.search` is the
+tool `library_source_search`), because Claude's API, Claude Code, Claude Desktop and other
+clients accept only names matching `^[a-zA-Z0-9_-]{1,64}$`. No action id contains `_`, so the
+mapping is one-to-one; a catalogue test keeps it so. `tools/call` also accepts the dotted
+action id for older clients, but `tools/list` never lists it.
+
+Every MCP connection serves one workspace (`?workspaceId=`, or the workspace `key mcp` was
+given; a client whose grant covers exactly one workspace may leave the query out). An action's `workspaceId` parameter is optional over MCP: when a call leaves it out,
+Key fills in that workspace, as the `key` command line does. A `workspaceId` that names
+another workspace is refused.
 
 `POST /mcp?workspaceId=<id>` serves authenticated stateless streamable HTTP using the
 official MIT TypeScript SDK 1.32.2. Send the same bearer header as REST; SDK clients negotiate
