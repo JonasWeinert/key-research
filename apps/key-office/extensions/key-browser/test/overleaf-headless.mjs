@@ -16,8 +16,8 @@ await withExtension(async (context, worker) => {
     const page = await context.newPage(); await page.emulateMedia({ colorScheme: theme });
     await page.goto(`https://www.overleaf.com/project/fixture/overleaf.html?theme=${theme}`);
     await page.locator('.cm-content').waitFor(); await page.evaluate(() => overleafFixture.view.focus()); await page.locator('[data-key-browser="button"]').waitFor(); await page.keyboard.type('@key/');
-    const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.getByRole('option').waitFor();
-    await picker.getByLabel('Project bibliography').selectOption('references.bib'); await picker.getByRole('combobox').press('Enter');
+    const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.locator('[id^="source-"][role="option"]').first().waitFor();
+    await picker.getByLabel('Project bibliography').selectOption('references.bib'); await picker.getByRole('combobox', { name: 'Search your library' }).press('Enter');
     await page.screenshot({ path: `${output}/overleaf-picker-${theme}.png`, fullPage: true });
     await picker.getByRole('button', { name: 'Insert citation', exact: true }).click(); await page.locator('iframe[data-key-browser="picker"]').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => overleafFixture.current()), 'main.tex');

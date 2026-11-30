@@ -19,3 +19,4 @@
 .kx-run-control { min-height: 36px; margin-bottom: 8px; }
 .kx-run-control label { display: flex; gap: 8px; align-items: center; }
 .kx-run-control select { max-width: 260px; background: var(--kx-bg); color: var(--kx-text); border: 1px solid var(--kx-line-strong); border-radius: 5px; font: inherit; }
+.kx-terminal-mount .xterm .xterm-viewport { background-color: var(--kx-bg) !important; }

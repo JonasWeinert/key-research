@@ -10,7 +10,7 @@ const profile = await mkdtemp(join(tmpdir(), "key-extension-headless-"));
 const extension = fileURLToPath(new URL("../dist/chrome", import.meta.url));
 let context;
 try {
-  context = await chromium.launchPersistentContext(profile, { executablePath, headless: true, ignoreDefaultArgs: ["--disable-extensions"], args: ["--headless=new", "--no-startup-window", "--single-process", "--no-zygote", "--disable-background-networking", `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+  context = await chromium.launchPersistentContext(profile, { executablePath, headless: true, ignoreDefaultArgs: ["--disable-extensions"], args: ["--headless=new", "--single-process", "--no-zygote", "--disable-background-networking", `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker", { timeout: 10000 });
   const id = new URL(worker.url()).hostname;
   assert.ok(id);
@@ -43,5 +43,5 @@ try {
   console.log(`New-headless extension: MV3 worker ${id}, popup, real content-script/frame messaging and citation insertion passed`);
 } finally {
   await context?.close();
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

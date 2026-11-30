@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { WebPageReader, type WebAnnotation } from "./WebPageReader";
 import type { Invoke } from "./library-api";
 import "./native.css";
+import "./reference-library.css";
 import "./web-specimen.css";
 const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = theme;

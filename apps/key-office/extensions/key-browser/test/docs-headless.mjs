@@ -14,8 +14,8 @@ await withExtension(async (context, worker) => {
     await page.goto(`https://docs.google.com/document/d/fixture/google-docs.html?theme=${theme}`); await page.waitForFunction(() => !!globalThis.docsFixture);
     for (const mode of ['citation', 'bibliography']) {
       await page.locator('.kix-appview-editor').click(); await page.locator('[data-key-browser="button"]').click();
-      const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.getByRole('option').waitFor();
-      await picker.getByLabel('Google Docs insertion').selectOption(mode); await picker.getByRole('combobox').press('Enter');
+      const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.locator('[id^="source-"][role="option"]').first().waitFor();
+      await picker.getByLabel('Google Docs insertion').selectOption(mode); await picker.getByRole('combobox', { name: 'Search your library' }).press('Enter');
       assert.match(await picker.locator('#docs-note').textContent(), /Docs API/);
       await page.screenshot({ path: `${output}/docs-picker-${mode}-${theme}.png`, fullPage: true });
       await picker.getByRole('button', { name: mode === 'bibliography' ? 'Insert bibliography' : 'Insert citation', exact: true }).click();

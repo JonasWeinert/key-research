@@ -13,7 +13,7 @@ await withExtension(async (context, worker) => {
       const page = await context.newPage(); await page.goto(`https://editors.test/generic-editors.html?theme=${theme}`);
       const editor = page.getByRole('textbox', { name: surface === 'textarea' ? 'Draft' : 'Rich draft', exact: true });
       await editor.focus(); await page.locator('[data-key-browser="button"]').waitFor(); await editor.fill('Before @key/');
-      const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.getByRole('option').waitFor(); await picker.getByRole('combobox').press('Enter');
+      const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.locator('[id^="source-"][role="option"]').first().waitFor(); await picker.getByRole('combobox', { name: 'Search your library' }).press('Enter');
       await page.screenshot({ path: harness.shot(`picker-${surface}`, theme), fullPage: true });
       await picker.getByRole('button', { name: 'Insert citation', exact: true }).click(); await page.locator('iframe[data-key-browser="picker"]').waitFor({ state: 'detached' });
       if (surface === 'textarea') assert.equal(await editor.inputValue(), 'Before [(Doe, 2024)](https://cite.test/r/-?k=s&w=w&m=e30)');

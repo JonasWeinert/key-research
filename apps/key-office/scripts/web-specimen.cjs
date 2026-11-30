@@ -9,7 +9,9 @@ const { launchBrowser, serveStatic, shot } = require('./specimen-harness.cjs');
       await page.goto(`https://specimen.test/web-specimen.html?theme=${theme}`);
       const frame = page.frameLocator('iframe'); await frame.locator('mark.key-hl').waitFor();
       assert.match(await frame.locator('mark.key-hl').textContent(), /selected evidence/);
-      await page.getByText('Use this observation in the evidence review.', { exact: true }).waitFor();
+      // The highlights panel is the workspace inspector, outside this reader specimen.
+      assert.equal(await frame.locator('mark.key-hl').getAttribute('data-annotation'), 'web-highlight');
+      assert.equal(await page.getByRole('button', { name: 'Highlights' }).getAttribute('aria-pressed'), 'true');
       await page.screenshot({ path: shot('web-reader', theme), fullPage: true });
     }
     assert.deepEqual(errors, []);

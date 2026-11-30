@@ -9,10 +9,10 @@ export async function withExtension(run) {
   let context;
   try {
     const extension = fileURLToPath(new URL('../dist/chrome', import.meta.url));
-    context = await chromium.launchPersistentContext(profile, { ...(process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1200, height: 900 }, args: ['--headless=new', '--no-startup-window', '--disable-background-networking', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
+    context = await chromium.launchPersistentContext(profile, { ...(process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1200, height: 900 }, args: ['--headless=new', '--disable-background-networking', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
     await run(context, worker, new URL(worker.url()).hostname);
-  } finally { await context?.close(); await rm(profile, { recursive: true, force: true }); }
+  } finally { await context?.close(); await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 }
 export async function mockLibrary(worker, theme, existing = '', patched = '') {
   await worker.evaluate(async ({ theme, existing, patched }) => {
