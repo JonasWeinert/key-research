@@ -52,10 +52,34 @@ const plugin: MainPlugin = {
       "agent:thread": (_e, id) => agent().thread(text(id, "id")),
       "agent:create": (_e, options) => agent().create({ ...(options as AgentCreate), cwd: (options as AgentCreate).cwd || app.getPath("documents") }),
       "agent:send": (_e, id, message) => agent().send(text(id, "id"), text(message, "message")),
+      // Web links in a thread open in the user's browser.
+      "agent:open-external": (_e, url) => {
+        if (typeof url !== "string" || !/^(https?:|mailto:)/.test(url)) throw new Error("Unknown link");
+        return shell.openExternal(url);
+      },
       "agent:interrupt": (_e, id) => agent().interrupt(text(id, "id")),
-      "agent:respond": (_e, id, requestId, decision) => {
+      "agent:respond": (_e, id, requestId, decision, options) => {
         if (decision !== "allow" && decision !== "deny") throw new Error("Unknown decision");
-        return agent().respond(text(id, "id"), text(requestId, "requestId"), decision);
+        const o = (options ?? {}) as { scope?: unknown; note?: unknown };
+        return agent().respond(text(id, "id"), text(requestId, "requestId"), decision, {
+          scope: o.scope === "thread" ? "thread" : "once",
+          ...(typeof o.note === "string" ? { note: o.note } : {}),
+        });
+      },
+      "agent:rename": (_e, id, title) => agent().rename(text(id, "id"), text(title, "title")),
+      "agent:archive": (_e, id, archived) => agent().archive(text(id, "id"), archived === true),
+      "agent:delete": (_e, id) => agent().delete(text(id, "id")),
+      "agent:configure": (_e, id, settings) => {
+        const s = (settings ?? {}) as { model?: unknown; access?: unknown };
+        return agent().configure(text(id, "id"), {
+          ...(s.model === null || typeof s.model === "string" ? { model: s.model ? s.model.slice(0, 200) : null } : {}),
+          ...(s.access === "ask" || s.access === "auto" || s.access === "full" ? { access: s.access } : {}),
+        });
+      },
+      // key:// links in a thread open as Key tabs, through the same path as links from other apps.
+      "agent:open-link": (_e, url) => {
+        if (typeof url !== "string" || !/^key:\/\/[a-z]+\//.test(url)) throw new Error("Unknown link");
+        app.emit("open-url", { preventDefault() {} }, url);
       },
       "agent:context": (_e, id, revision, ctx) => agent().setContext(text(id, "id"), Number(revision), ctx as AgentContext),
       "agent:install-help": (_e, url) => {

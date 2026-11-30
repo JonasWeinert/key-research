@@ -6,7 +6,19 @@ import type { AgentContext, AgentSession, AgentTranscriptEntry } from "./protoco
 import type { AgentCore } from "./tools";
 import type { AgentAccess, AgentProviderId, AgentProviderStatus, AgentRuntime, AgentRuntimeEvent } from "./runtime";
 
-export type AgentThreadSummary = { id: string; title: string; provider: AgentProviderId | null; updatedAt: number | null; workspaceId: string };
+/** What a thread is doing now: its turn runs, it waits on the user, or it is quiet. */
+export type AgentThreadStatus = "running" | "waiting" | "idle" | "failed";
+export type AgentThreadSummary = {
+  id: string; title: string; provider: AgentProviderId | null; model: string | null; updatedAt: number | null; workspaceId: string;
+  status: AgentThreadStatus; archived: boolean; preview: string | null;
+};
+/** How far an approval reaches: this call, or every like call in the thread. */
+export type AgentApprovalScope = "once" | "thread";
+/** One call of Key's tools, for the thread's tool row (labels come from the catalogue). */
+export type AgentKeyCall = {
+  name: string; title: string | null; input: unknown; ok: boolean; count: number | null; itemTitle: string | null;
+  error: string | null; output: string | null; startedAt: number; endedAt: number;
+};
 export type AgentThread = { session: AgentSession; entries: AgentTranscriptEntry[]; running: boolean };
 export type AgentCreate = {
   title?: string; provider: AgentProviderId; access: AgentAccess; model?: string; command?: string[];
@@ -15,11 +27,28 @@ export type AgentCreate = {
 /** Key's tools for a running session: an MCP endpoint, closed when the session ends. */
 export type AgentToolsSession = { mcp: { url: string; headers: Record<string, string> }; close(): Promise<void> };
 export type AgentToolsOpener = (threadId: string, workspaceId: string, title: string, folder: string | null) => Promise<AgentToolsSession | null>;
-/** A question for the user on the thread's approval card. */
-export type AgentApprovalCard = { title: string; detail: string | null };
-export type AgentBroadcast = (event: { threadId: string; event: AgentRuntimeEvent | { type: "thread.changed" } }) => void;
+/** A question for the user on the thread's approval card; `action` and `input` name one of
+ *  Key's actions, so the card can show its arguments as a preview. */
+export type AgentApprovalCard = { title: string; detail: string | null; action?: string; input?: Record<string, unknown>; destructive?: boolean };
+/** Events the service adds to the runtime's: thread changes and Key's tool calls. */
+export type AgentServiceEvent =
+  | { type: "thread.changed" }
+  | ({ type: "key.call"; sessionId: string } & AgentKeyCall)
+  | { type: "approval.rule"; sessionId: string; rule: string; label: string };
+export type AgentBroadcast = (event: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }) => void;
 
-const RECORDED = new Set(["session.ready", "message.completed", "tool.started", "tool.completed", "diff", "approval.requested", "approval.resolved", "turn.completed", "session.exited"]);
+const RECORDED = new Set(["session.ready", "message.completed", "tool.started", "tool.completed", "diff", "approval.requested", "approval.resolved", "turn.completed", "session.exited", "key.call", "approval.rule"]);
+
+/** The rule "allow for this thread" records: edits, one program, or one tool. Destructive
+ *  actions never get one. */
+export function approvalRule(kind: string, title: string, action?: string): { rule: string; label: string } {
+  if (kind === "fileChange") return { rule: "fileChange", label: "File edits" };
+  if (kind === "command") {
+    const program = title.trim().split(/\s+/)[0]?.split("/").pop() ?? "";
+    return { rule: `command:${program}`, label: program ? `Commands starting with ${program}` : "Commands" };
+  }
+  return { rule: `tool:${action ?? title}`, label: title };
+}
 
 export class AgentService {
   private readonly live = new Set<string>();
@@ -28,6 +57,14 @@ export class AgentService {
   private readonly tools = new Map<string, AgentToolsSession>();
   /** Approvals Key asks itself (its tools), as opposed to the provider's own. */
   private readonly asking = new Map<string, { threadId: string; answer: (allow: boolean) => void }>();
+  /** Questions waiting on the user, per thread, with what "allow for this thread" would allow. */
+  private readonly pending = new Map<string, { threadId: string; rule: { rule: string; label: string } | null }>();
+  /** "Allow for this thread" rules, per thread (recorded in the transcript, read back on start). */
+  private readonly rules = new Map<string, Set<string>>();
+  /** A note the user wrote when declining, sent to the agent once its turn ends. */
+  private readonly notes = new Map<string, string[]>();
+  private readonly turns = new Set<string>();
+  private readonly failed = new Set<string>();
   /** Opens Key's tools for a session; set by org.key.agent once org.key.api is there. */
   openTools?: AgentToolsOpener;
   constructor(
@@ -43,16 +80,23 @@ export class AgentService {
 
   async threads(): Promise<AgentThreadSummary[]> {
     const sessions = await this.core.invoke("sessions.list", {});
-    const summaries = await Promise.all(sessions.map(async (session) => {
+    const summaries = await Promise.all(sessions.map(async (session): Promise<AgentThreadSummary> => {
       const entries = await this.core.invoke("transcript.read", { sessionId: session.id });
       const setup = entries.find((entry) => entry.type === "thread");
+      const settings = entries.filter((entry) => entry.type === "settings" || entry.type === "thread.meta");
+      const model = settings.findLast((entry) => "model" in entry)?.model ?? setup?.model;
       const last = entries.at(-1);
+      const user = entries.findLast((entry) => entry.type === "user");
       return {
         id: session.id,
         title: session.title,
         provider: (setup?.provider as AgentProviderId | undefined) ?? null,
+        model: typeof model === "string" ? model : null,
         updatedAt: typeof last?.at === "number" ? last.at : null,
         workspaceId: session.grant.workspaceId,
+        status: this.status(session.id),
+        archived: settings.findLast((entry) => "archived" in entry)?.archived === true,
+        preview: typeof user?.text === "string" ? user.text.slice(0, 160) : null,
       };
     }));
     return summaries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
@@ -64,6 +108,58 @@ export class AgentService {
       this.core.invoke("transcript.read", { sessionId: id }),
     ]);
     return { session, entries, running: this.live.has(id) };
+  }
+
+  private status(id: string): AgentThreadStatus {
+    if ([...this.pending.values()].some((p) => p.threadId === id)) return "waiting";
+    if (this.turns.has(id)) return "running";
+    return this.failed.has(id) ? "failed" : "idle";
+  }
+
+  private changed(id: string) {
+    this.broadcast({ threadId: id, event: { type: "thread.changed" } });
+  }
+
+  async rename(id: string, title: string): Promise<AgentSession> {
+    const session = await this.core.invoke("sessions.rename", { sessionId: id, title });
+    this.changed(id);
+    return session;
+  }
+
+  async archive(id: string, archived: boolean) {
+    await this.append(id, [{ type: "thread.meta", archived }]);
+    this.changed(id);
+    return { archived };
+  }
+
+  /** Deletes a thread for good: its agent stops first. */
+  async delete(id: string) {
+    if (this.live.has(id)) await this.stop(id).catch(() => undefined);
+    this.turns.delete(id);
+    this.failed.delete(id);
+    this.rules.delete(id);
+    this.notes.delete(id);
+    await this.core.invoke("sessions.delete", { sessionId: id });
+    this.changed(id);
+    return { deleted: true };
+  }
+
+  /** The thread's model or permissions from now on; a running agent restarts on the next
+   *  message (resuming the provider's own thread). */
+  async configure(id: string, settings: { model?: string | null; access?: AgentAccess }) {
+    const entry: AgentTranscriptEntry = { type: "settings" };
+    if (settings.model !== undefined) entry.model = settings.model;
+    if (settings.access) entry.access = settings.access;
+    if (Object.keys(entry).length === 1) throw new Error("Nothing to change");
+    if (this.turns.has(id)) throw new Error("Wait for the agent to finish, or stop it, before changing this");
+    await this.append(id, [entry]);
+    if (this.live.has(id)) {
+      this.live.delete(id);
+      await this.closeTools(id);
+      await this.runtime.invoke("session.stop", { sessionId: id }).catch(() => undefined);
+    }
+    this.changed(id);
+    return this.thread(id);
   }
 
   async create(options: AgentCreate): Promise<AgentThread> {
@@ -91,6 +187,14 @@ export class AgentService {
   requestApproval(threadId: string, card: AgentApprovalCard, signal?: AbortSignal): Promise<boolean> {
     if (signal?.aborted) return Promise.resolve(false);
     const requestId = `key-${randomUUID()}`;
+    const rule = card.destructive ? null : approvalRule("tool", card.title, card.action);
+    const extra = { ...(card.action ? { action: card.action } : {}), ...(card.input ? { input: card.input } : {}), ...(card.destructive ? { destructive: true } : {}) };
+    // An "allow for this thread" rule answers at once; the card still shows what ran.
+    if (rule && this.rules.get(threadId)?.has(rule.rule)) {
+      void this.onRuntimeEvent({ type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent)
+        .then(() => this.onRuntimeEvent({ type: "approval.resolved", sessionId: threadId, requestId, decision: "allow", auto: true } as AgentRuntimeEvent));
+      return Promise.resolve(true);
+    }
     return new Promise((resolve) => {
       const aborted = () => answer(false);
       const answer = (allow: boolean) => {
@@ -101,27 +205,48 @@ export class AgentService {
       };
       this.asking.set(requestId, { threadId, answer });
       signal?.addEventListener("abort", aborted, { once: true });
-      void this.onRuntimeEvent({ type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null });
+      void this.onRuntimeEvent({ type: "approval.requested", sessionId: threadId, requestId, kind: "tool", title: card.title, detail: card.detail, cwd: null, ...extra } as AgentRuntimeEvent);
     });
+  }
+
+  /** A call of Key's tools finished: its row in the thread shows it in words. */
+  noteKeyCall(threadId: string, call: AgentKeyCall) {
+    void this.onRuntimeEvent({ type: "key.call", sessionId: threadId, ...call } as unknown as AgentRuntimeEvent);
   }
 
   private withdraw(threadId: string) {
     for (const pending of [...this.asking.values()]) if (pending.threadId === threadId) pending.answer(false);
   }
 
-  async send(id: string, text: string): Promise<{ turnId: string }> {
+  /** `note`: the service sends it (a declined call's note), so the windows are told of it. */
+  async send(id: string, text: string, options: { note?: boolean } = {}): Promise<{ turnId: string }> {
     const message = text.trim();
     if (!message) throw new Error("Write a message first");
     await this.ensureStarted(id);
-    await this.append(id, [{ type: "user", text: message }]);
-    return this.runtime.invoke("turn.send", { sessionId: id, text: message });
+    await this.append(id, [{ type: "user", text: message, ...(options.note ? { note: true } : {}) }]);
+    if (options.note) this.broadcast({ threadId: id, event: { type: "user", sessionId: id, text: message, note: true } as unknown as AgentRuntimeEvent });
+    this.turns.add(id);
+    this.failed.delete(id);
+    this.changed(id);
+    try {
+      return await this.runtime.invoke("turn.send", { sessionId: id, text: message });
+    } catch (error) {
+      this.turns.delete(id);
+      this.changed(id);
+      throw error;
+    }
   }
 
   interrupt(id: string) {
     return this.runtime.invoke("turn.interrupt", { sessionId: id });
   }
 
-  async respond(id: string, requestId: string, decision: "allow" | "deny") {
+  async respond(id: string, requestId: string, decision: "allow" | "deny", options: { scope?: AgentApprovalScope; note?: string } = {}) {
+    const question = this.pending.get(requestId);
+    if (question && question.threadId !== id) throw new Error("That approval belongs to another thread");
+    if (decision === "allow" && options.scope === "thread" && question?.rule) await this.addRule(id, question.rule);
+    const note = options.note?.trim();
+    if (decision === "deny" && note) this.notes.set(id, [...(this.notes.get(id) ?? []), note.slice(0, 4000)]);
     const pending = this.asking.get(requestId);
     if (pending) {
       if (pending.threadId !== id) throw new Error("That approval belongs to another thread");
@@ -130,6 +255,14 @@ export class AgentService {
     }
     if (requestId.startsWith("key-")) throw new Error("This approval is no longer pending");
     return this.runtime.invoke("approval.respond", { sessionId: id, requestId, decision });
+  }
+
+  private async addRule(id: string, rule: { rule: string; label: string }) {
+    const rules = this.rules.get(id) ?? new Set<string>();
+    if (rules.has(rule.rule)) return;
+    rules.add(rule.rule);
+    this.rules.set(id, rules);
+    await this.onRuntimeEvent({ type: "approval.rule", sessionId: id, ...rule } as unknown as AgentRuntimeEvent);
   }
 
   async stop(id: string) {
@@ -153,7 +286,41 @@ export class AgentService {
   /** Called with every runtime event: records the durable ones, then tells the windows. */
   async onRuntimeEvent(event: AgentRuntimeEvent): Promise<void> {
     const id = event.sessionId;
-    if (event.type === "session.exited") { this.live.delete(id); void this.closeTools(id); }
+    let statusChanged = false;
+    if (event.type === "session.exited") { this.live.delete(id); void this.closeTools(id); statusChanged = this.turns.delete(id); }
+    if (event.type === "turn.started") { this.turns.add(id); this.failed.delete(id); statusChanged = true; }
+    if (event.type === "approval.requested") {
+      const card = event as AgentRuntimeEvent & { action?: string; destructive?: boolean };
+      const rule = card.destructive ? null : approvalRule(event.kind, event.title, card.action);
+      // The provider's own question, already allowed for this thread: answered at once.
+      if (rule && !event.requestId.startsWith("key-") && this.rules.get(id)?.has(rule.rule)) {
+        await this.record(id, event);
+        this.broadcast({ threadId: id, event });
+        await this.runtime.invoke("approval.respond", { sessionId: id, requestId: event.requestId, decision: "allow" }).catch(() => undefined);
+        return this.onRuntimeEvent({ type: "approval.resolved", sessionId: id, requestId: event.requestId, decision: "allow", auto: true } as AgentRuntimeEvent);
+      }
+      this.pending.set(event.requestId, { threadId: id, rule });
+      statusChanged = true;
+    }
+    if (event.type === "approval.resolved") statusChanged = this.pending.delete(event.requestId);
+    if (event.type === "turn.completed") {
+      this.turns.delete(id);
+      for (const [requestId, p] of this.pending) if (p.threadId === id) this.pending.delete(requestId);
+      if (event.status === "failed") this.failed.add(id);
+      statusChanged = true;
+    }
+    await this.record(id, event);
+    this.broadcast({ threadId: id, event });
+    if (statusChanged) this.changed(id);
+    // What the user told the agent when declining goes to it once the turn is over.
+    if (event.type === "turn.completed" && this.notes.has(id)) {
+      const notes = this.notes.get(id)!;
+      this.notes.delete(id);
+      void this.send(id, notes.join("\n\n"), { note: true }).catch(() => undefined);
+    }
+  }
+
+  private async record(id: string, event: AgentRuntimeEvent) {
     if (event.type === "tool.output") this.output.set(event.itemId, ((this.output.get(event.itemId) ?? "") + event.text).slice(-64_000));
     if (RECORDED.has(event.type)) {
       const entry: AgentTranscriptEntry = { ...event };
@@ -162,7 +329,6 @@ export class AgentService {
       if (event.type === "tool.completed") this.output.delete(event.itemId);
       await this.append(id, [entry]).catch(() => undefined);
     }
-    this.broadcast({ threadId: id, event });
   }
 
   private async append(id: string, entries: AgentTranscriptEntry[]) {
@@ -175,8 +341,11 @@ export class AgentService {
     if (pending) return pending;
     const start = (async () => {
       const { session, entries } = await this.thread(id);
-      const setup = entries.find((entry) => entry.type === "thread");
-      if (!setup) throw new Error("This thread has no agent");
+      const first = entries.find((entry) => entry.type === "thread");
+      if (!first) throw new Error("This thread has no agent");
+      // Later model and permission choices override the thread's first ones.
+      const setup = entries.filter((entry) => entry.type === "settings").reduce<AgentTranscriptEntry>((all, entry) => ({ ...all, ...entry, type: "thread" }), first);
+      this.rules.set(id, new Set(entries.filter((entry) => entry.type === "approval.rule").map((entry) => String(entry.rule))));
       const ready = entries.findLast((entry) => entry.type === "session.ready");
       // Key's tools: the session's own API caller, served to the agent over MCP.
       const tools = this.openTools ? await this.openTools(id, session.grant.workspaceId, session.title, typeof setup.cwd === "string" ? setup.cwd : null).catch(() => null) : null;
