@@ -18,7 +18,7 @@ Status keys:
 | K3 scheduler and activity monitor (see below) | active | `wave/k3-sched` |
 | Plugin architecture, the whole implementation (see `kernel.md`): kernel, shell, every area rebuilt as a plugin package, runtimes, themes, data, scheduler, extension contributions | active | `wave/k*` |
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
-| Agent UI and UX polish: resizable sidebar, no overlaps, model picker, chat, streaming, tool rows, approvals, composer, threads, panes | active | `wave/agent-ux` |
+| Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K3 scheduler and activity (wave/k3-sched)
@@ -51,6 +51,8 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 | Vim layer on real keyboards and non-US layouts | verify |
 
 ## Known bugs and gaps (not yet assigned)
+
+- Agent: model lists are defaults plus typed or used names (a real list needs a runtime command in the fork). Provider slash commands are not forwarded (only Key's /new /retry /stop /window). Edit-and-resend can't rewind the provider conversation. Per-file revert is impossible after the provider writes (Copy patch instead). "Allow for thread" on a Key action allows that action for the rest of the thread.
 
 - key-index: `a_pdf_without_a_doi_is_looked_up_by_its_title_only_when_its_metadata_is_thin` and `older_pdfs_are_identified_in_the_background_once_and_looked_up_last` fail on `enrichStatus` (already failing on main 336c703d).
 - Re-run the CLI live test after the fixes: the null-result line on a real terminal, and Claude Code with Key tools through MCP.
