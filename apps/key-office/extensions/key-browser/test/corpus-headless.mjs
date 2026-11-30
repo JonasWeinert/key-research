@@ -69,6 +69,8 @@ try {
           if (!/needs you|paywall|wasn’t found|refused access/.test(title)) failures.push(`${name}: check page showed “${title}”`);
         } else {
           await panel.locator('form.save-form').waitFor({ timeout: 10000 });
+          // A long byline is collapsed behind “+N more”; open it to read every name.
+          if (await panel.locator('.token-more').count()) await panel.locator('.token-more').click();
           const shown = await panel.evaluate(() => ({
             title: document.querySelector('textarea[name=title]').value,
             type: document.querySelector('select[aria-label="Item type"]').value,
@@ -87,7 +89,12 @@ try {
           if (shown.date !== undefined) expect('date', shown.date, candidate.date); else if (candidate.date) failures.push(`${name}: date not shown`); if (candidate.doi) expect('doi', shown.doi, candidate.doi);
           if (!/Save to Research/.test(shown.submit)) failures.push(`${name}: submit reads “${shown.submit}”`);
         }
-        if (shots) await panel.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+        if (shots) {
+          // The whole panel at once, with the sticky action bar resting at its end.
+          const height = await panel.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+          if (height > 900) await panel.setViewportSize({ width: 400, height });
+          await panel.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+        }
         checked.push(name);
       } finally { await panel.close(); }
     } catch (error) { failures.push(`${name}: ${error.message.split('\n')[0]}`); }

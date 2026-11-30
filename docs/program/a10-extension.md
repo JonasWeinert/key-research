@@ -430,8 +430,20 @@ signed-in service checks are recorded separately, never called passing tests.
   capture.js read it, answers `/preview` with Rust's preview and checks the Save panel's title,
   type, authors, container, date, DOI, button and font size, or the check/paywall state. All 59
   pass; `--shots` writes `/tmp/key-a10-panel/corpus/<name>.png` (sampled and reviewed).
-  Extraction quality seen there (Rust, not panel): dates keep their time (`2017-10-05T08:11…`),
-  some author names stay “Family, Given”, Wikipedia's fixture yields “Citation”/Purdue OWL.
+  Follow-up (Claude, a10-panel, after merging a10-insert/a10-icons): extraction fixed in Rust
+  with corpus checks: dates are ISO dates at their own precision (time of day kept as
+  `publishedAt` for news, posts and media and shown beside the date); byline names go through
+  one parser (`web_meta/names.rs`: “Family, Given” = “Given Family”, particles, groups whole);
+  COinS count only when a page has exactly one that matches it, so Wikipedia's cited sources no
+  longer leak (Purdue OWL); wikipedia.org/wiki pages are encyclopedia entries in Wikipedia; video
+  and image pages keep og:image as a thumbnail. The Save card shows each type's own fields (CSL
+  set within Key's columns, edition/series/place/institution/genre/url now editable) with “Add
+  field”, video thumbnails and durations, and long bylines as six chips plus “+N more”. Tests:
+  `cargo test -p key-store --lib` (337; the 50 000-row tree timing test fails only under load and
+  passes alone), `panel-save.test.mjs` (10), `corpus-headless.mjs` (59/59), full extension suite
+  (129 pass, 27 real-editor tests skip without `test/editors` installed), bridge vitest (55).
+  Not storable in Key's source columns, so not shown: news section, software/dataset version,
+  chapter editors.
 - [x] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
   Done (Claude, a10-panel): 39 states × light/dark × 360/480 = 156 shots in
   `/tmp/key-a10-panel/*.png` (manifest `/tmp/key-a10-panel/manifest.json`, status captured, no
