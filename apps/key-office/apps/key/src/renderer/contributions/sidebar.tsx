@@ -25,6 +25,8 @@ export interface SidebarContext {
   projectId?: string;
   /** The focused tab's content (its `section` and ids). */
   content?: { section?: string; [key: string]: unknown };
+  /** Changes when the library does (an import, another window's edit). */
+  refreshKey: number;
   /** The sidebar's scrolling height in points (0 until measured). */
   height: number;
   /** Opens content in this window (`ui.content.open`). */

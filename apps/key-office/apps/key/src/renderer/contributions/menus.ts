@@ -42,6 +42,8 @@ type AnyBinding = MenuBinding<never>;
 /** What the command palette gives the rows contributed to `palette`. */
 export interface PaletteContext {
   workspaceId?: string;
+  /** The project the focused view belongs to, if any. */
+  projectId?: string;
   panelOpen(id: string): boolean;
   togglePanel(id: string): void;
 }

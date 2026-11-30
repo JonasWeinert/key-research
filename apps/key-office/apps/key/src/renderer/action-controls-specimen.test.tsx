@@ -8,6 +8,9 @@ import WorkspaceSettings from "./WorkspaceSettings";
 import FillSheet from "./FillSheet";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
+// Record pages are the databases and library plugins' views.
+import "./plugins/databases";
+import "./plugins/library";
 import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-specimen-model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

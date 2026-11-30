@@ -1,0 +1,120 @@
+// org.key.library in the renderer: Home, the library list, source pages and records that are
+// sources, highlights, the Inbox page, entity pages, and the sidebar's collections and
+// Workspace list. The shell draws each through its contribution points.
+import type { ReactNode } from "react";
+import { lazyComponent } from "../lazy";
+import { shellUi } from "../actions-shell";
+import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
+import { contributeSidebarSection } from "../contributions/sidebar";
+import type { ContentSpec } from "../WorkspaceContent";
+import HomeView from "../HomeView";
+import ReferenceLibrary from "../ReferenceLibrary";
+import SourcePage, { type DockedPanel } from "../SourcePage";
+import { EntryDetails } from "../EntryTools";
+import type { LibrarySource } from "../LibraryHome";
+import CollectionTree from "../CollectionTree";
+import { WorkspaceSidebar } from "../WorkspaceSection";
+import { ROW_PX } from "../sidebar-budget";
+
+const OWNER = "org.key.library";
+// Pages that load with their first tab (the entity pages are large).
+const HighlightsPage = lazyComponent(() => import("../HighlightsPage").then((m) => m.default));
+const InboxPage = lazyComponent(() => import("../InboxPage").then((m) => m.default));
+const EntityPage = lazyComponent(() => import("../EntityPage").then((m) => m.default));
+
+type Spec = ContentSpec & { docked?: DockedPanel; panelTab?: string };
+const bridge = () => (window as unknown as { key: { openSource(source: LibrarySource): Promise<void>; openSources(workspaceId?: string): Promise<void> } }).key;
+const view = (id: string, title: string, icon: string, opens: string[], render: (cx: ViewContext<Spec>) => ReactNode, options?: ViewOptions<Spec>) =>
+  contributeView<Spec>(OWNER, { id, title, icon, opens, ui: { kind: "native", component: id } }, render, options);
+
+view("home", "Home", "home", [], ({ invoke, workspaces, visible, refreshKey, task }) => (
+  <HomeView
+    workspaces={workspaces as Parameters<typeof HomeView>[0]["workspaces"]}
+    active={visible}
+    invoke={invoke}
+    openContent={(payload) => task(() => shellUi.openContent(payload))}
+    openSource={(source) => task(() => bridge().openSource(source))}
+    importSources={(id) => task(() => bridge().openSources(id))}
+    refreshKey={refreshKey}
+  />
+), { workspaceless: true });
+
+view("sources", "Library", "books", [], ({ invoke, workspaceId, workspaces, viewId, visible, refreshKey, task }) => {
+  // Each workspace has its own library; without a choice, use the first one.
+  const library = workspaces.find((w) => w.id === workspaceId) ?? workspaces[0];
+  if (!library) return null;
+  return (
+    <ReferenceLibrary
+      active={visible}
+      viewId={viewId}
+      invoke={invoke}
+      workspaceId={library.id}
+      workspaceName={library.name}
+      refreshKey={refreshKey}
+      // A source opens as its page; a PDF opens beside its reader.
+      onOpen={(source) =>
+        task(() =>
+          shellUi.openSource({
+            workspaceId: library.id,
+            sourceId: source.id,
+            title: source.title || "Untitled",
+            read: !!source.filePath && source.kind === "pdf",
+            pdf: { documentId: source.fileHash, documentHash: source.fileHash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId: library.id },
+          }),
+        )
+      }
+      onOpenNote={(note) => task(() => shellUi.openContent({ section: "note", workspaceId: library.id, noteId: note.id, title: note.title }))}
+      onOpenHit={({ source, passage, results, query }) => {
+        const hash = "documentHash" in source ? source.documentHash : (source.fileHash ?? source.id);
+        task(() =>
+          shellUi.searchPreview({
+            sourceViewId: viewId,
+            source: { documentHash: hash, documentId: hash, title: source.title, workspaceId: library.id },
+            hit: { id: passage.id, documentHash: hash, documentTitle: source.title, page: passage.page ?? 0, workspaceId: library.id },
+            results: results.map((r) => ({ ...r, workspaceId: library.id })),
+            query,
+          }),
+        );
+      }}
+    />
+  );
+}, { workspaceless: true });
+
+view("source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
+view("highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
+view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+for (const kind of ["person", "venue", "topic", "tag"] as const)
+  view(kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
+
+// A record that is a source: its details, as a page.
+view("source-record", "Source details", "doc", [], ({ invoke, workspaceId, viewId, spec }) => {
+  const record = spec.record!;
+  return (
+    <EntryDetails
+      embedded
+      entry={record}
+      invoke={invoke}
+      workspaceId={workspaceId}
+      projectId={spec.projectId}
+      onClose={() => {}}
+      onSaved={() => void shellUi.paneSaved(viewId, record.id)}
+      onState={(dirty, title) => void shellUi.paneState({ viewId, dirty, title, recordId: record.id })}
+    />
+  );
+}, { section: "record", accepts: (spec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true) });
+
+// The sidebar: the library row with its collections (at most half the sidebar's height before
+// "Show more"), then the workspace's notes, canvases, pages and documents.
+contributeSidebarSection(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {
+  render: (cx) => (
+    <CollectionTree
+      invoke={cx.invoke}
+      workspaceId={cx.workspaceId!}
+      sourcesCurrent={cx.content?.section === "sources"}
+      budget={cx.height ? Math.max(0, cx.height / 2 - 2 * ROW_PX) : undefined}
+      onOpenLibrary={() => cx.openContent({ section: "sources", workspaceId: cx.workspaceId, projectId: cx.projectId })}
+      onShowSources={() => cx.openContent({ section: "sources", workspaceId: cx.workspaceId, projectId: cx.projectId })}
+    />
+  ),
+});
+contributeSidebarSection(OWNER, { id: "workspace", title: "Workspace", icon: "folder", order: 400 }, { render: (cx) => <WorkspaceSidebar cx={cx} /> });
