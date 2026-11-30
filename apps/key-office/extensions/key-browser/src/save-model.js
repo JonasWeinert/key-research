@@ -35,5 +35,16 @@
     append(null,0);for(const c of all)if(!seen.has(c.id)&&visible.has(c.id))result.push({...c,depth:0});
     return result;
   };
+  /** Where per-document citation settings are kept: the page without query or fragment. */
+  K.documentKey=url=>{try{const u=new URL(url);if(!/^https?:$/.test(u.protocol))return '';return `${u.origin}${u.pathname}`.slice(0,2000);}catch{return '';}};
+  /** Per-document style, locale, LaTeX command and .bib file; anything else is dropped. */
+  K.documentSettings=function(raw={}){
+    const out={},v=raw&&typeof raw==='object'?raw:{};
+    if(typeof v.style==='string'&&v.style.length<=500&&v.style)out.style=v.style;
+    if(typeof v.locale==='string'&&/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(v.locale))out.locale=v.locale;
+    if(['cite','citep','citet','parencite','textcite','autocite'].includes(v.citeCommand))out.citeCommand=v.citeCommand;
+    if(typeof v.bibliography==='string'&&v.bibliography.length<=512&&(!v.bibliography||/\.bib$/i.test(v.bibliography)))out.bibliography=v.bibliography;
+    return out;
+  };
   if(typeof module!=='undefined')module.exports=K;
 })(globalThis);

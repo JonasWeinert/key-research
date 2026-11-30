@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "save-model.js", "pdf-bytes.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -126,18 +126,36 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
-  if (message.keyUi === "panelInsert") {
+  if (message.keyUi === "page") {
+    // One request from the panel to the page's editor, in the frame that reported the cursor.
     const tab = await api.tabs.get(message.tabId), expected = new URL(message.url), current = new URL(tab.url); expected.hash = ""; current.hash = "";
-    if (expected.href !== current.href) throw Error("The document changed. Place the cursor again before inserting.");
+    if (expected.href !== current.href) throw Error("The document changed. Click in it again, then retry.");
+    const request = KeyBrowser.panelProtocol.request(message.op, message.args);
     let context = await panel.state(tab.id);
-    if (!context.editor) {
-      const captured = await api.tabs.sendMessage(tab.id, { keyPanelCapture: true }, { frameId: context.frameId ?? 0 });
-      if (!captured?.ok) throw Error(captured?.error || "Place the cursor in your editor first.");
+    const ask = (body, frameId) => api.tabs.sendMessage(tab.id, body, { frameId }).catch(() => undefined);
+    if (!context.editor && message.op !== "scan") {
+      const captured = KeyBrowser.panelProtocol.normalizeResponse("capture", await ask(KeyBrowser.panelProtocol.request("capture"), context.frameId ?? 0));
+      if (!captured.ok) throw Error(captured.error === "The page did not answer. Reload it, then try again." ? "Click in your document where the citation goes, then try again." : captured.error);
       context = await panel.state(tab.id);
     }
-    const result = await api.tabs.sendMessage(tab.id, { keyPanelInsert: true, citation: message.citation, settings: message.settings }, { frameId: context.editor?.frameId ?? context.frameId ?? 0 });
-    if (!result?.ok) throw Error(result?.error || "The editor did not answer. Place the cursor again, or copy the citation.");
+    const answer = KeyBrowser.panelProtocol.normalizeResponse(message.op, await ask(request, context.editor?.frameId ?? context.frameId ?? 0));
+    if (!answer.ok) throw Error(answer.error);
+    return answer;
+  }
+  if (message.keyUi === "document") {
+    const response = await key("/document", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...message.document, workspaceId: message.workspaceId, ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) }) });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error ?? "Key could not read this document’s citations");
     return result;
+  }
+  if (message.keyUi === "documentSettings") {
+    const tab = await api.tabs.get(message.tabId), key = KeyBrowser.documentKey(tab.url);
+    if (!key || key !== KeyBrowser.documentKey(message.url)) throw Error("The document changed. Open its panel again.");
+    const { documentSettings = {} } = await api.storage.local.get("documentSettings");
+    const value = KeyBrowser.documentSettings(message.settings);
+    const entries = Object.entries(documentSettings).filter(([k]) => k !== key).slice(-199);
+    await api.storage.local.set({ documentSettings: Object.fromEntries([...entries, [key, value]]) });
+    return { ok: true, settings: value };
   }
   if (message.keyUi === "save") {
     const tab = await api.tabs.get(message.tabId);
@@ -198,7 +216,8 @@ async function uiRequest(message) {
   if (message.keyUi === "panelState") {
     const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
     if (!tab) throw Error("Choose a browser tab");
-    return { ...await panel.state(tab.id), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
+    const { documentSettings = {} } = await api.storage.local.get("documentSettings");
+    return { ...await panel.state(tab.id), documentSettings: KeyBrowser.documentSettings(documentSettings[KeyBrowser.documentKey(tab.url)]), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
   }
   if (["search", "cite"].includes(message.keyUi)) {
     const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };

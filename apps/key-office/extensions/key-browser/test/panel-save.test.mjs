@@ -1,14 +1,96 @@
-import {test}from'node:test';import assert from'node:assert/strict';import {createRequire}from'node:module';import {JSDOM}from'jsdom';
-const require=createRequire(import.meta.url);const K=require('../src/save-model.js');Object.assign(K,require('../src/panel-save.js'));
-const base=()=>({tab:{id:1,url:'https://publisher.test/article'},workspace:{id:'w',name:'Research'},preview:{candidate:{itemType:'journalArticle',title:'Work',authors:['Jane Doe'],containerTitle:'Journal',date:'2024'},pageState:'page',matches:[],hints:[{url:'https://publisher.test/article.pdf',mediaType:'application/pdf'}]},targets:{workspaces:[{id:'w',name:'Research'}],collections:[{id:'c',name:'Papers',parentId:null}]}});
-function fixture(state=base(),send=async()=>({id:'s',title:'Saved work'})){const dom=new JSDOM('<main></main>');const changes=[],calls=[];const form=K.createSaveView({doc:dom.window.document,state,send:async m=>{calls.push(m);return send(m);},changed:(draft,saved)=>changes.push({draft,saved}),reload(){},cite(){}});dom.window.document.querySelector('main').append(form);return{dom,form,changes,calls};}
-test('Save submits explicit edits, a chosen collection, tags, a note and PDF choice',async()=>{
- const f=fixture();try{const input=f.form.elements;input.title.value='Edited title';input.title.dispatchEvent(new f.dom.window.Event('input'));input.collection.value='c';input.collection.dispatchEvent(new f.dom.window.Event('change'));input.tags.value='AI, papers';input.tags.dispatchEvent(new f.dom.window.Event('input'));input.note.value='Read methods';input.note.dispatchEvent(new f.dom.window.Event('input'));input.savePdf.checked=true;input.savePdf.dispatchEvent(new f.dom.window.Event('change'));
- f.form.dispatchEvent(new f.dom.window.KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));await new Promise(setImmediate);
- assert.equal(f.calls[0].keyUi,'save');assert.deepEqual(f.calls[0].draft,{patch:{title:'Edited title'},tags:['AI','papers'],note:'Read methods',savePdf:true,collectionId:'c'});assert.equal(f.calls[0].pdfUrl,'https://publisher.test/article.pdf');assert.equal(f.changes.at(-1).saved.id,'s');assert.equal(f.calls[1].keyUi,'rememberTarget');
- }finally{f.dom.window.close();}
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { JSDOM } from 'jsdom';
+const require = createRequire(import.meta.url);
+const K = require('../src/save-model.js');
+for (const file of ['panel-icons.js', 'panel-kit.js', 'panel-save.js']) require(`../src/${file}`);
+const base = () => ({ tab: { id: 1, url: 'https://publisher.test/article' }, workspace: { id: 'w', name: 'Research' }, preview: { candidate: { itemType: 'journalArticle', title: 'Work', authors: ['Jane Doe'], containerTitle: 'Journal', date: '2024', abstract: 'What the article found.' }, pageState: 'page', matches: [], hints: [{ url: 'https://publisher.test/article.pdf', mediaType: 'application/pdf' }] }, targets: { workspaces: [{ id: 'w', name: 'Research' }], collections: [{ id: 'c', name: 'Papers', parentId: null }, { id: 'd', name: 'Methods', parentId: 'c' }], preferences: { recent: [{ workspaceId: 'w', collectionId: 'd' }] } } });
+const tick = () => new Promise(setImmediate);
+function fixture(state = base(), send = async () => ({ id: 's', title: 'Saved work' })) {
+  const dom = new JSDOM('<main></main>', { pretendToBeVisual: true }); const changes = [], calls = [];
+  const form = K.createSaveView({ doc: dom.window.document, state, send: async m => { calls.push(m); return send(m); }, changed: (draft, saved) => changes.push({ draft, saved }), reload() {}, cite() { calls.push('cite'); } });
+  dom.window.document.querySelector('main').append(form);
+  const key = (target, init) => target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+  return { dom, form, changes, calls, key, close() { dom.window.close(); } };
+}
+test('Save submits explicit edits, a chosen collection, tags, a note and the PDF choice', async () => {
+  const f = fixture();
+  try {
+    const input = f.form.elements; input.title.value = 'Edited title'; input.title.dispatchEvent(new f.dom.window.Event('input'));
+    f.form.querySelector('.collection-current').click();
+    const options = [...f.form.querySelectorAll('.collection-option')]; assert.deepEqual(options.map(o => o.textContent), ['Research (no collection)', 'Papers', 'Methods']);
+    assert.equal(options[2].style.getPropertyValue('--depth'), '1');
+    options[1].click(); assert.match(f.form.querySelector('.collection-path').textContent, /Research › Papers/);
+    assert.match(f.form.querySelector('[type=submit]').textContent, /Save to Papers/);
+    const tags = f.form.querySelector('[aria-label="Tags"]'); for (const t of ['AI', 'papers']) { tags.value = t; f.key(tags, { key: 'Enter' }); }
+    input.note.value = 'Read methods'; input.note.dispatchEvent(new f.dom.window.Event('input'));
+    assert.equal(input.savePdf.checked, true); input.savePdf.checked = false; input.savePdf.dispatchEvent(new f.dom.window.Event('change')); input.savePdf.checked = true; input.savePdf.dispatchEvent(new f.dom.window.Event('change'));
+    f.key(f.form, { key: 'Enter', metaKey: true }); await tick();
+    assert.equal(f.calls[0].keyUi, 'save');
+    assert.deepEqual(f.calls[0].draft, { patch: { title: 'Edited title' }, tags: ['AI', 'papers'], note: 'Read methods', savePdf: true, collectionId: 'c' });
+    assert.equal(f.calls[0].pdfUrl, 'https://publisher.test/article.pdf'); assert.equal(f.changes.at(-1).saved.id, 's');
+    assert.deepEqual(f.calls[1], { keyUi: 'rememberTarget', tabId: 1, target: { workspaceId: 'w', collectionId: 'c' } });
+  } finally { f.close(); }
 });
-test('a certain duplicate presents Open and submits an explicit update id',async()=>{const state=base();state.preview.matches=[{sourceId:'existing',certain:true}];const f=fixture(state);try{assert.match(f.form.textContent,/Already in your library/);assert.match(f.form.querySelector('a').href,/existing/);f.form.dispatchEvent(new f.dom.window.Event('submit',{cancelable:true}));await new Promise(setImmediate);assert.equal(f.calls[0].draft.updateId,'existing');}finally{f.dom.window.close();}});
-test('refused saves retain edits and unlock Retry without adding another source',async()=>{const f=fixture(base(),async()=>{throw Error('Key is offline');});try{f.form.elements.title.value='Kept title';f.form.elements.title.dispatchEvent(new f.dom.window.Event('input'));f.form.dispatchEvent(new f.dom.window.Event('submit',{cancelable:true}));await new Promise(setImmediate);assert.match(f.form.querySelector('[role=alert]').textContent,/Your edits are kept/);assert.equal(f.form.querySelector('[type=submit]').disabled,false);assert.equal(f.form.elements.title.value,'Kept title');assert.equal(f.calls.length,1);}finally{f.dom.window.close();}});
-test('author chips preserve the original metadata and do not consume IME Enter',()=>{const state=base(),f=fixture(state);try{f.form.querySelector('[aria-label="Remove Jane Doe"]').click();assert.deepEqual(state.preview.candidate.authors,['Jane Doe']);const add=f.form.querySelector('[aria-label="Add an author"]');add.value='Alex Smith';add.dispatchEvent(new f.dom.window.KeyboardEvent('keydown',{key:'Enter',isComposing:true,cancelable:true}));assert.equal(add.value,'Alex Smith');add.dispatchEvent(new f.dom.window.KeyboardEvent('keydown',{key:'Enter',cancelable:true}));assert.equal(f.changes.at(-1).draft.authors[0],'Alex Smith');}finally{f.dom.window.close();}});
-test('saved and partially saved states offer Open and Cite and explain PDF failure',()=>{const state={...base(),saved:{id:'s',title:'Saved work',pdfError:'Publisher requires sign-in'}};const f=fixture(state);try{assert.match(f.form.textContent,/Saved to Key/);assert.match(f.form.textContent,/PDF not attached/);assert.equal(f.form.querySelector('a').textContent,'Open in Key');assert.ok([...f.form.querySelectorAll('button')].some(b=>b.textContent==='Cite'));}finally{f.dom.window.close();}});
+test('collection search, recent destinations and type changes update the card', () => {
+  const f = fixture();
+  try {
+    assert.equal(f.form.querySelector('.recent-targets .btn').textContent, 'Methods');
+    f.form.querySelector('.recent-targets .btn').click(); assert.match(f.form.querySelector('.collection-path').textContent, /Methods/); assert.equal(f.form.querySelector('.recent-targets'), null);
+    f.form.querySelector('.collection-current').click(); const find = f.form.querySelector('[aria-label="Find a collection"]');
+    find.value = 'zzz'; find.dispatchEvent(new f.dom.window.Event('input')); assert.match(f.form.querySelector('.collection-list').textContent, /No collection matches/);
+    const type = f.form.querySelector('select[aria-label="Item type"]'); type.value = 'videoRecording'; type.dispatchEvent(new f.dom.window.Event('change'));
+    assert.equal(f.form.querySelector('.type-chip .chip-value').textContent, 'Video'); assert.equal(f.changes.at(-1).draft.patch.itemType, 'videoRecording');
+    assert.match(f.form.querySelector('.excerpt').textContent, /What the article found/); assert.ok(f.form.querySelector('.badge'));
+  } finally { f.close(); }
+});
+test('a certain duplicate offers Open and Update and submits an explicit update id', async () => {
+  const state = base(); state.preview.matches = [{ sourceId: 'existing', certain: true, title: 'Work (2024)' }];
+  const f = fixture(state);
+  try {
+    assert.match(f.form.textContent, /Already in your library/); assert.match(f.form.querySelector('.match a').href, /existing/);
+    const update = f.form.querySelector('.match button'); assert.equal(update.getAttribute('aria-pressed'), 'true'); assert.match(f.form.querySelector('[type=submit]').textContent, /Update in Key/);
+    update.click(); assert.match(f.form.querySelector('[type=submit]').textContent, /Save to Research/); update.click();
+    f.form.dispatchEvent(new f.dom.window.Event('submit', { cancelable: true })); await tick();
+    assert.equal(f.calls[0].draft.updateId, 'existing'); assert.equal(f.changes.at(-1).saved.updated, true);
+  } finally { f.close(); }
+});
+test('a possible duplicate does not update unless asked', async () => {
+  const state = base(); state.preview.matches = [{ sourceId: 'maybe', certain: false }];
+  const f = fixture(state);
+  try {
+    assert.match(f.form.textContent, /Possibly in your library/); assert.equal(f.form.querySelector('.match button').getAttribute('aria-pressed'), 'false');
+    f.form.dispatchEvent(new f.dom.window.Event('submit', { cancelable: true })); await tick(); assert.equal(f.calls[0].draft.updateId, undefined);
+  } finally { f.close(); }
+});
+test('refused saves keep edits and unlock Retry without adding another source', async () => {
+  const f = fixture(base(), async () => { throw Error('Key is offline.'); });
+  try {
+    f.form.elements.title.value = 'Kept title'; f.form.elements.title.dispatchEvent(new f.dom.window.Event('input'));
+    f.form.dispatchEvent(new f.dom.window.Event('submit', { cancelable: true })); await tick();
+    assert.match(f.form.querySelector('[role=alert]').textContent, /Your edits are kept/); assert.equal(f.form.querySelector('[type=submit]').disabled, false);
+    assert.equal(f.form.elements.title.value, 'Kept title'); assert.equal(f.calls.length, 1);
+    f.form.elements.title.value = ' '; f.form.elements.title.dispatchEvent(new f.dom.window.Event('input'));
+    f.form.dispatchEvent(new f.dom.window.Event('submit', { cancelable: true })); await tick(); assert.equal(f.calls.length, 1); assert.match(f.form.querySelector('[role=alert]').textContent, /Add a title/);
+  } finally { f.close(); }
+});
+test('author chips keep the original metadata and ignore IME Enter', () => {
+  const state = base(), f = fixture(state);
+  try {
+    f.form.querySelector('[aria-label="Remove Jane Doe"]').click(); assert.deepEqual(state.preview.candidate.authors, ['Jane Doe']); assert.deepEqual(f.changes.at(-1).draft.authors, []);
+    const add = f.form.querySelector('input[aria-label="Authors"]'); add.value = 'Alex Smith';
+    f.key(add, { key: 'Enter', isComposing: true }); assert.equal(add.value, 'Alex Smith');
+    f.key(add, { key: 'Enter' }); assert.deepEqual(f.changes.at(-1).draft.authors, ['Alex Smith']);
+    f.key(add, { key: 'Backspace' }); assert.deepEqual(f.changes.at(-1).draft.authors, []);
+  } finally { f.close(); }
+});
+test('saved and partially saved states offer Open in Key and Cite and explain a missing PDF', () => {
+  const state = { ...base(), draft: { collectionId: 'c' }, saved: { id: 's', title: 'Saved work', pdfError: 'The publisher needs you to sign in.' } };
+  const f = fixture(state);
+  try {
+    assert.match(f.form.textContent, /Saved to Papers/); assert.match(f.form.textContent, /saved without its PDF/);
+    assert.equal(f.form.querySelector('a.primary').textContent, 'Open in Key'); assert.equal(f.form.querySelectorAll('.primary').length, 1);
+    [...f.form.querySelectorAll('button')].find(b => b.textContent === 'Cite').click(); assert.deepEqual(f.calls, ['cite']);
+  } finally { f.close(); }
+});

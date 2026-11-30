@@ -1,69 +1,104 @@
-/* Trusted panel rendering. Metadata and formatting come from Key, never page scripts. */
+/* The side panel shell: connection, page context, views and their shared states.
+ * Metadata, matching and formatting come from Key; the panel only renders and sends intents. */
 (function (root) {
   const K = root.KeyBrowser ??= {};
+  const VIEWS = ['document', 'cite', 'save'];
+  const CHECK_STATES = ['bot-check', 'access-denied', 'paywall', 'not-found'];
   K.mountPanel = function (doc, api) {
-    let state = { view: 'save', phase: 'loading' }, sequence = 0, disposed = false, draftTimer;
+    const ui = K.panelKit(doc), { el, button, link, state: stateView, chipSelect, siteIcon, skeleton } = ui;
     const $ = s => doc.querySelector(s);
-    const node = (tag, text, className) => { const e = doc.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; };
+    let state = { view: 'save', phase: 'loading' }, sequence = 0, disposed = false, draftTimer, noticeTimer;
     const send = async message => { const result = await api.runtime.sendMessage(message); if (result?.ok === false) throw Error(result.error); return result; };
-    function action(label, run, primary = false) { const e = node('button', label, primary ? 'primary' : ''); e.type = 'button'; e.onclick = run; return e; }
-    function message(icon, title, detail, actions = []) {
-      const section = node('section', '', 'state'); const symbol = node('div', '', 'state-icon'); if (K.panelIcon) symbol.append(K.panelIcon(doc, ({ '↔':'link', '↗':'open', '!':'alert', '↻':'refresh', 'K':'open', '≡':'document', '“':'quote', '↓':'save' })[icon] || 'document')); symbol.setAttribute('aria-hidden', 'true');
-      section.append(symbol, node('h1', title), node('p', detail));
-      if (actions.length) { const row = node('div', '', 'actions'); row.append(...actions); section.append(row); }
-      return section;
+    const web = () => /^https?:\/\//.test(state.tab?.url ?? '');
+
+    function notice(text, tone = '') {
+      const n = $('#notice'); n.textContent = text; n.dataset.tone = tone; n.hidden = !text;
+      clearTimeout(noticeTimer); if (text) noticeTimer = setTimeout(() => { n.hidden = true; }, 6000);
     }
-    function openKey(label = 'Open Key', primary = false) { const a = node('a', label, primary ? 'button primary' : 'button'); a.href = 'key://'; return a; }
-    function pair() {
-      const help = node('p', 'In Key, open Settings → Library access → Connect browser. Return here after pairing.', 'pair-help'); $('#view').append(help);
+    function connection() {
+      const s = state;
+      const [label, tone] = s.phase === 'loading' && s.connected === undefined ? ['Connecting', 'connecting']
+        : !s.paired ? ['Not paired', 'attention'] : s.connected ? ['Connected', 'connected'] : ['Offline', 'offline'];
+      $('#connection-label').textContent = label; $('#connection').dataset.state = tone;
+    }
+    function context() {
+      const identity = $('#site-identity'), slot = $('#destination');
+      identity.replaceChildren(); slot.replaceChildren();
+      let host = ''; try { host = new URL(state.tab?.url).hostname.replace(/^www\./, ''); } catch {}
+      $('#context').hidden = !web();
+      if (!web()) return;
+      identity.append(siteIcon(state.preview?.siteIcon?.dataUrl, state.tab?.favIconUrl), el('span', 'site-host', host));
+      identity.title = state.tab?.title ?? host;
+      const workspaces = state.targets?.workspaces ?? (state.workspace ? [state.workspace] : []);
+      if (!state.paired || !state.connected || !state.workspace || !workspaces.length) return;
+      const chip = chipSelect({ label: 'Library', icon: 'library', options: workspaces.map(w => [w.id, w.name]), value: state.workspace.id, className: 'destination',
+        onChange: id => { const workspace = workspaces.find(w => w.id === id); if (state.view === 'save') void loadPage(id, state.draft); else render({ ...state, workspace, citeDraft: undefined, documentState: undefined }); } });
+      chip.title = 'Library for saving and citing'; slot.append(chip);
+    }
+    function loadingView() {
+      const box = el('section', 'loading'); box.setAttribute('aria-label', state.view === 'save' ? 'Reading this page' : 'Loading');
+      if (state.view === 'save') box.append(skeleton(['chip', 'title', 'title short', 'line short', 'group', 'group-tall']));
+      else box.append(skeleton(['field', 'row', 'row', 'row', 'row']));
+      return box;
+    }
+    function pairSteps() {
+      const list = el('ol', 'steps');
+      for (const step of ['Open Key on this Mac.', 'Choose Settings › Library access › Connect browser.', 'Approve this browser on the page Key opens.']) list.append(el('li', '', step));
+      return list;
+    }
+    function body() {
+      const s = state;
+      if (s.phase === 'loading') return loadingView();
+      if (s.phase === 'error') return stateView({ icon: 'alert', tone: 'error', title: s.connected ? 'Couldn’t read this page' : 'Couldn’t reach Key', detail: s.error || 'Check that Key is open, then try again.',
+        actions: [button('Try again', { kind: 'primary', icon: 'refresh', onClick: () => void (s.connected && s.view === 'save' ? loadPage(s.workspace?.id, s.draft) : refresh()) })] });
+      if (!s.paired) return stateView({ icon: 'link', title: 'Connect Key to this browser', detail: 'Pair once to save pages to your library and cite your sources while you write.', extra: pairSteps(),
+        actions: [link('Open Key', 'key://', { kind: 'primary', icon: 'open' }), button('Check again', { onClick: () => void refresh() })] });
+      if (!s.connected) return stateView({ icon: 'open', title: 'Key isn’t running', detail: 'Open Key to reach your library. This tab’s place in the panel is kept.',
+        actions: [link('Open Key', 'key://', { kind: 'primary', icon: 'open' }), button('Try again', { icon: 'refresh', onClick: () => void refresh() })] });
+      if (!web()) return stateView({ icon: 'globe', title: 'Open a web page', detail: 'Key works on articles, documents and pages you open in this browser. Browser pages like settings and new tabs can’t be read.' });
+      if (s.view === 'save' && (s.phase === 'check' || CHECK_STATES.includes(s.preview?.pageState))) return checkState();
+      if (s.view === 'document' && K.createDocumentView) return K.createDocumentView({ doc, state: s, send, cite: query => void changeView('cite', query ? { citeDraft: { ...(s.citeDraft ?? {}), query } } : {}), changed: patch => { state = { ...state, ...patch }; } });
+      if (s.view === 'cite' && K.createCiteView) return K.createCiteView({ doc, state: s, send, notice, changed: citeDraft => { state = { ...state, citeDraft }; } });
+      if (s.view === 'save' && s.preview && K.createSaveView) return K.createSaveView({ doc, state: s, send, reload: loadPage, cite: () => void changeView('cite'), changed: saveChanged });
+      return loadingView();
+    }
+    function checkState() {
+      const kind = state.preview?.pageState;
+      const [title, detail] = kind === 'paywall' ? ['This page is behind a paywall', 'Sign in or use your institution’s access in this tab, then try again. Key can still save what the page shows.']
+        : kind === 'not-found' ? ['This page wasn’t found', 'The publisher returned an error page. Check the address, then try again.']
+        : kind === 'access-denied' ? ['The site refused access', 'Sign in to the site in this tab, then try again.']
+        : ['This page needs you first', 'Finish the check in this tab, then try again.'];
+      const actions = [button('Try again', { kind: 'primary', icon: 'refresh', onClick: () => void loadPage(state.workspace?.id, state.draft) })];
+      const doi = state.preview?.candidate?.doi;
+      return stateView({ icon: 'lock', tone: 'attention', title, detail: doi ? `${detail} Its DOI, ${doi}, was found in the address.` : detail, actions });
+    }
+    function saveChanged(draft, saved) {
+      state = { ...state, draft, ...(saved ? { saved } : {}) };
+      clearTimeout(draftTimer); const tab = state.tab;
+      draftTimer = setTimeout(() => { void send({ keyUi: 'panelDraft', tabId: tab.id, url: tab.url, draft }).catch(() => {}); }, 200);
+      if (saved) render();
     }
     function render(next = state) {
       state = next;
       doc.documentElement.dataset.theme = state.settings?.theme ?? 'system';
-      $('#connection').textContent = state.phase === 'loading' && !state.connected ? 'Connecting' : !state.paired ? 'Not paired' : state.connected ? 'Connected' : 'Offline';
-      $('#connection').dataset.state = $('#connection').textContent === 'Connected' ? 'connected' : $('#connection').textContent === 'Offline' ? 'offline' : 'connecting';
-      const picker = $('#workspace'); picker.replaceChildren();
-      for (const w of state.targets?.workspaces ?? (state.workspace ? [state.workspace] : [])) { const option = node('option', w.name); option.value = w.id; picker.append(option); }
-      picker.value = state.workspace?.id ?? ''; picker.hidden = !state.connected || !state.workspace;
-      picker.onchange = () => { state.view = 'save'; void loadPage(picker.value, state.draft); };
-      const siteIcon = $('#site-icon'); siteIcon?.replaceChildren();
-      if (siteIcon && K.panelIcon) siteIcon.append(K.panelIcon(doc, 'globe'));
-      if (siteIcon && /^https?:|^data:image\//.test(state.tab?.favIconUrl ?? '')) { const favicon = node('img'); favicon.src = state.tab.favIconUrl; favicon.width = 16; favicon.height = 16; favicon.alt = ''; favicon.onerror = () => favicon.remove(); siteIcon.append(favicon); }
-
-      let site = 'Current tab'; try { site = new URL(state.tab?.url).hostname.replace(/^www\./, ''); } catch {}
-      $('#site').textContent = site;
+      connection(); context();
       $('#view').setAttribute('aria-labelledby', `tab-${state.view}`);
       for (const tab of doc.querySelectorAll('[data-view]')) { const selected = tab.dataset.view === state.view; tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; }
-      const main = $('#view'); main.firstElementChild?.dispose?.(); main.replaceChildren(); main.setAttribute('aria-busy', String(state.phase === 'loading'));
-      if (state.phase === 'loading') {
-        const card = node('section', '', 'card'); card.setAttribute('aria-label', 'Loading page information');
-        for (const c of ['title', '', 'short', 'group', '', 'short']) { const bar = node('div', '', `skeleton ${c}`); bar.setAttribute('aria-hidden', 'true'); card.append(bar); } main.append(card);
-      } else if (state.phase === 'error') main.append(message('!', state.connected ? 'Couldn’t read this page' : 'Couldn’t connect', state.error || 'Check that Key is running, then try again.', [action('Retry', () => void (state.connected ? loadPage(state.workspace?.id, state.draft) : refresh()), true), openKey()]));
-      else if (!state.paired) main.append(message('↔', 'Connect your library', 'Pair this browser with Key to save pages and cite your sources while you write.', [action('Pair', pair, true), openKey()]));
-      else if (!state.connected) main.append(message('K', 'Key is not running', 'Open Key to reach your library. Your place in this tab will be kept.', [openKey('Open Key', true), action('Retry', () => void refresh())]));
-      else if (!/^https?:\/\//.test(state.tab?.url ?? '')) main.append(message('↗', 'Choose a web page', 'Open an article or a document in your browser, then return to Key.'));
-      else if (state.phase === 'check' || ['bot-check','access-denied','paywall','not-found'].includes(state.preview?.pageState)) main.append(message('↻', 'This page needs you', 'Finish the check in this tab, then retry.', [action('Retry', () => void loadPage(state.workspace?.id, state.draft), true)]));
-      else if (state.view === 'document') main.append(message('≡', 'Citations in this document', 'Citations from Key will appear here in document order.', [action('Find a source', () => void changeView('cite'), true)]));
-      else if (state.view === 'cite' && K.createCiteView) main.append(K.createCiteView({doc,state,send,changed: citeDraft => { state = {...state,citeDraft}; }}));
-      else if (state.view === 'cite') main.append(message('“', 'Cite from your library', 'Place the cursor in your document, then choose a source from Key.'));
-      else if (state.preview && K.createSaveView) main.append(K.createSaveView({ doc, state, send, reload: loadPage, cite: () => void changeView('cite'), changed: (draft, saved) => {
-        state = { ...state, draft, ...(saved ? { saved } : {}) };
-        clearTimeout(draftTimer); const tab = state.tab;
-        draftTimer = setTimeout(() => { void send({ keyUi: 'panelDraft', tabId: tab.id, url: tab.url, draft }).catch(() => {}); }, 200);
-        if (saved) render();
-      } }));
-      else main.append(message('↓', 'Save this page', 'Reading this page’s metadata…'));
+      const main = $('#view'); main.firstElementChild?.dispose?.(); main.replaceChildren(); main.dataset.view = state.view;
+      main.setAttribute('aria-busy', String(state.phase === 'loading'));
+      main.append(body());
       return state;
     }
     async function refresh() {
       const request = ++sequence;
       try {
-        const [connection, context] = await Promise.all([send({ keyUi: 'state' }), send({ keyUi: 'panelState' })]);
+        const [connected, context] = await Promise.all([send({ keyUi: 'state' }), send({ keyUi: 'panelState' })]);
         if (disposed || request !== sequence) return;
         const same = state.tab?.id === context.tab?.id && state.tab?.url === context.tab?.url;
-        const citeDraft = same && context.editor?.trigger && context.editor.query !== state.editor?.query ? { ...(state.citeDraft ?? {}), query: context.editor.query } : state.citeDraft;
-        render({ ...(same ? state : {}), ...connection, ...context, ...(same && citeDraft ? {citeDraft} : {}), ...(same && state.draft ? { draft: state.draft } : {}), phase: 'ready', view: context.view ?? state.view });
-        if (state.view === 'save' && state.connected && !state.preview && /^https?:/.test(state.tab?.url ?? '')) await loadPage();
+        const kept = same ? state : {};
+        const citeDraft = same && context.editor?.trigger && context.editor.query !== state.editor?.query ? { ...(state.citeDraft ?? {}), query: context.editor.query } : kept.citeDraft;
+        render({ ...kept, ...connected, ...context, citeDraft, draft: same ? state.draft ?? context.draft : context.draft, phase: same && state.phase === 'check' ? 'check' : 'ready', view: VIEWS.includes(context.view) ? context.view : 'save' });
+        if (state.view === 'save' && state.connected && !state.preview && web()) await loadPage();
       } catch (error) { if (!disposed && request === sequence) render({ ...state, phase: 'error', error: error.message }); }
     }
     async function loadPage(workspaceId, draft = state.draft) {
@@ -73,25 +108,22 @@
       try {
         let targets = await send({ keyUi: 'targets', workspaceId });
         const remembered = targets.preferences?.sites?.[new URL(tab.url).origin];
-        if (!workspaceId && remembered && targets.workspaces.some(w => w.id === remembered.workspaceId)) {
-          targets = await send({ keyUi: 'targets', workspaceId: remembered.workspaceId });
-          if (!draft && remembered.collectionId && targets.collections.some(c => c.id === remembered.collectionId)) draft = { collectionId: remembered.collectionId };
-        }
+        if (!workspaceId && remembered && remembered.workspaceId !== targets.workspace.id && targets.workspaces.some(w => w.id === remembered.workspaceId)) targets = await send({ keyUi: 'targets', workspaceId: remembered.workspaceId });
         draft = K.saveDraft(draft);
+        if (!draft.collectionId && remembered?.collectionId && remembered.workspaceId === targets.workspace.id) draft.collectionId = remembered.collectionId;
         if (draft.collectionId && !targets.collections.some(c => c.id === draft.collectionId)) delete draft.collectionId;
         if (workspaceId && workspaceId !== state.workspace?.id) delete draft.updateId;
         const preview = await send({ keyUi: 'preview', tabId: tab.id, intent: state.intent, workspaceId: targets.workspace.id });
         if (disposed || request !== sequence) return;
-        render({ ...state, preview, targets, workspace: targets.workspace, draft, phase: ['bot-check','access-denied','paywall','not-found'].includes(preview.pageState) ? 'check' : 'ready' });
+        render({ ...state, preview, targets, workspace: targets.workspace, draft, phase: CHECK_STATES.includes(preview.pageState) ? 'check' : 'ready' });
       } catch (error) { if (!disposed && request === sequence) render({ ...state, phase: 'error', error: error.message }); }
     }
-    async function changeView(view) {
-      if (!['document','cite','save'].includes(view)) return;
-      render({ ...state, view });
-      if (view === 'save' && state.connected && !state.preview) void loadPage();
+    async function changeView(view, patch = {}) {
+      if (!VIEWS.includes(view)) return;
+      render({ ...state, ...patch, view, phase: state.phase === 'check' && view !== 'save' ? 'ready' : state.phase });
+      if (view === 'save' && state.connected && !state.preview && web()) void loadPage();
       if (state.tab?.id !== undefined) {
-        try { await send({ keyUi: 'panelView', tabId: state.tab.id, view }); }
-        catch (error) { $('#notice').hidden = false; $('#notice').textContent = error.message; }
+        try { await send({ keyUi: 'panelView', tabId: state.tab.id, view }); } catch (error) { notice(error.message, 'error'); }
       }
     }
     const tabs = [...doc.querySelectorAll('[data-view]')];
@@ -103,14 +135,14 @@
         if (next >= 0) { event.preventDefault(); tabs[next].focus(); void changeView(tabs[next].dataset.view); }
       };
     }
-    if (K.panelIcon) $('#settings').append(K.panelIcon(doc, 'settings'));
-    $('#settings').onclick = () => void api.runtime.openOptionsPage();
-    const onMessage = message => { if (Number.isInteger(message?.keyPanelChanged)) void refresh(); };
-    const onTab = () => { render({ view: 'save', phase: 'loading' }); void refresh(); };
+    $('#settings').append(ui.icon('settings'));
+    $('#settings').onclick = () => void api.runtime.openOptionsPage?.();
+    const onMessage = message => { if (Number.isInteger(message?.keyPanelChanged) && message.keyPanelChanged === state.tab?.id) void refresh(); else if (Number.isInteger(message?.keyPanelChanged) && !state.tab) void refresh(); };
+    const onTab = () => { render({ view: state.view, phase: 'loading', paired: state.paired, connected: state.connected, settings: state.settings }); void refresh(); };
     api.runtime.onMessage.addListener(onMessage); api.tabs.onActivated.addListener(onTab);
     render(); void refresh();
-    return { render, refresh, changeView, get state() { return state; }, dispose() { $('#view').firstElementChild?.dispose?.(); clearTimeout(draftTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); } };
+    return { render, refresh, changeView, notice, get state() { return state; }, dispose() { $('#view').firstElementChild?.dispose?.(); clearTimeout(draftTimer); clearTimeout(noticeTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); } };
   };
-  if (root.document && (root.browser ?? root.chrome)) root.keyPanel = K.mountPanel(root.document, root.browser ?? root.chrome);
+  if (root.document && (root.browser ?? root.chrome)?.runtime?.id && root.document.querySelector('#view')) root.keyPanel = K.mountPanel(root.document, root.browser ?? root.chrome);
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

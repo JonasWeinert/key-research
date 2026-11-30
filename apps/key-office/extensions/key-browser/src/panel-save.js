@@ -1,53 +1,182 @@
-(function(root){
- const K=root.KeyBrowser??={};
- K.createSaveView=function({doc,state,send,changed,reload,cite}){
-  const el=(tag,text,cls)=>{const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
-  const link=(label,id)=>{const a=el('a',label,'button');a.href=`key://source/${encodeURIComponent(id)}?w=${encodeURIComponent(state.workspace.id)}`;return a;};
-  if(state.saved){const box=el('section','','state');const icon=el('div','','state-icon');if(K.panelIcon)icon.append(K.panelIcon(doc,'check'));box.append(icon,el('h1','Saved to Key'),el('p',state.saved.title));
-   if(state.saved.pdfError)box.append(el('p',`Page saved. PDF not attached: ${state.saved.pdfError}`,'detail'));
-   const row=el('div','','actions');row.append(link('Open in Key',state.saved.id));const button=el('button','Cite','primary');button.onclick=cite;row.append(button);box.append(row);return box;
-  }
-  const candidate=state.preview.candidate??{},draft=K.saveDraft(state.draft),targets=state.targets??{},form=el('form','','save-form');
-  const hit=state.preview.matches?.find(m=>m.certain),possible=state.preview.matches?.find(m=>!m.certain);
-  if(hit){draft.updateId=hit.sourceId;const banner=el('div','','duplicate');banner.append(el('strong','Already in your library'),link('Open',hit.sourceId));form.append(banner);}
-  else if(possible){const banner=el('div','','duplicate');banner.append(el('span','Possibly in your library'),link('Open',possible.sourceId));form.append(banner);}
-  if(state.preview.enrichment?.status==='unavailable')form.append(el('p',state.preview.enrichment.message,'detail'));
-  const field=(label,key,{tag='input',parent=form,rows,placeholder}={})=>{const wrap=el('label','','edit-field');wrap.append(el('span',label));const input=el(tag);input.name=key;input.value=draft.patch[key]??candidate[key]??'';if(rows)input.rows=rows;if(placeholder)input.placeholder=placeholder;
-   input.oninput=()=>{draft.patch[key]=input.value;persist();};wrap.append(input);parent.append(wrap);return input;};
-  const persist=()=>{try{changed(K.saveDraft(draft));}catch(error){errorBox.textContent=error.message;}};
-  const type=el('label','','edit-field');type.append(el('span','Type'));const select=el('select');select.name='itemType';
-  for(const [value,label]of [['journalArticle','Journal article'],['preprint','Preprint'],['conferencePaper','Conference paper'],['book','Book'],['bookSection','Book chapter'],['thesis','Thesis'],['report','Report'],['dataset','Dataset'],['computerProgram','Software'],['newspaperArticle','News article'],['blogPost','Blog post'],['encyclopediaArticle','Encyclopedia entry'],['videoRecording','Video'],['podcast','Podcast episode'],['artwork','Image'],['webpage','Web page']]){const o=el('option',label);o.value=value;select.append(o);}
-  const chosenType=draft.patch.itemType??candidate.itemType??'webpage';if(![...select.options].some(o=>o.value===chosenType)){const o=el('option',({article:'Journal article',chapter:'Book chapter','conference-paper':'Conference paper',software:'Software'})[chosenType]??chosenType);o.value=chosenType;select.append(o);}
-  select.value=chosenType;select.onchange=()=>{draft.patch.itemType=select.value;persist();};type.append(select);form.append(type);
-  const title=field('Title','title',{tag:'textarea',rows:2});title.required=true;title.maxLength=2000;
-  const authors=el('div','','edit-field');authors.append(el('span','Authors'));const chips=el('div','','author-chips'),names=[...(draft.authors??K.creatorNames(candidate))];const authorInput=el('input');authorInput.placeholder='Add an author';authorInput.setAttribute('aria-label','Add an author');
-  const renderAuthors=()=>{chips.replaceChildren();names.forEach((name,i)=>{const chip=el('span','','author-chip');chip.append(el('span',name));const remove=el('button','×');remove.type='button';remove.setAttribute('aria-label',`Remove ${name}`);remove.onclick=()=>{names.splice(i,1);draft.authors=[...names];persist();renderAuthors();};chip.append(remove);chips.append(chip);});};renderAuthors();
-  authorInput.onkeydown=event=>{if(event.key==='Enter'&&!event.metaKey&&!event.ctrlKey&&!event.isComposing){event.preventDefault();const name=authorInput.value.trim();if(name){names.push(name);draft.authors=[...names];authorInput.value='';persist();renderAuthors();}}};authors.append(chips,authorInput);form.append(authors);
-  field('Journal or container','containerTitle');const bibliographic=el('div','','field-grid');form.append(bibliographic);
-  for(const [label,key]of [['Date','date'],['Volume','volume'],['Issue','issue'],['Pages','pages']])field(label,key,{parent:bibliographic});
-  field('Publisher','publisher');const identifiers=el('details','','metadata-details');identifiers.append(el('summary','Identifiers & language'));form.append(identifiers);
-  for(const [label,key]of [['DOI','doi'],['ISBN','isbn'],['ISSN','issn'],['PubMed ID','pmid'],['PMC ID','pmcid'],['arXiv ID','arxivId'],['Language','language']])field(label,key,{parent:identifiers});
-  const abstract=el('details','','metadata-details');abstract.append(el('summary','Abstract or description'));form.append(abstract);field('Abstract or description','abstract',{tag:'textarea',rows:6,parent:abstract});
-  const destination=el('section','','destination');destination.append(el('h2','Save to'));form.append(destination);
-  const workspaceLabel=el('label','','edit-field');workspaceLabel.append(el('span','Library'));const workspace=el('select');workspace.name='workspace';for(const w of targets.workspaces??[state.workspace]){const o=el('option',w.name);o.value=w.id;workspace.append(o);}workspace.value=state.workspace.id;workspace.onchange=()=>void reload(workspace.value,draft);workspaceLabel.append(workspace);destination.append(workspaceLabel);
-  const collectionLabel=el('label','','edit-field');collectionLabel.append(el('span','Collection'));const search=el('input');search.type='search';search.placeholder='Find a collection';search.setAttribute('aria-label','Find a collection');const collections=el('select');collections.name='collection';collections.size=4;collections.setAttribute('aria-label','Collection');
-  const drawCollections=()=>{collections.replaceChildren();const all=el('option','All sources');all.value='';collections.append(all);for(const c of K.collectionTree(targets.collections,search.value)){const o=el('option',`${'\u00a0\u00a0'.repeat(c.depth)}${c.name}`);o.value=c.id;collections.append(o);}collections.value=draft.collectionId??'';};drawCollections();search.oninput=drawCollections;
-  collections.onchange=()=>{if(collections.value)draft.collectionId=collections.value;else delete draft.collectionId;persist();labelButton();};collectionLabel.append(search,collections);destination.append(collectionLabel);
-  const recent=(targets.preferences?.recent??[]).filter(t=>(targets.workspaces??[]).some(w=>w.id===t.workspaceId)).slice(0,3);if(recent.length){const row=el('div','','recent-targets');row.append(el('span','Recent','detail'));for(const t of recent){const w=targets.workspaces.find(w=>w.id===t.workspaceId);const c=targets.collections?.find(c=>t.workspaceId===state.workspace.id&&c.id===t.collectionId);const button=el('button',c?.name??w.name,'quiet');button.type='button';button.onclick=()=>{if(t.workspaceId!==state.workspace.id)void reload(t.workspaceId,{...draft,collectionId:t.collectionId});else{draft.collectionId=t.collectionId;drawCollections();persist();labelButton();}};row.append(button);}destination.append(row);}
-  const tags=el('label','','edit-field');tags.append(el('span','Tags'));const tagsInput=el('input');tagsInput.name='tags';tagsInput.placeholder='Add tags, separated by commas';tagsInput.value=draft.tags.join(', ');tagsInput.oninput=()=>{draft.tags=tagsInput.value.split(',').map(s=>s.trim()).filter(Boolean);persist();};tags.append(tagsInput);form.append(tags);
-  const note=el('label','','edit-field');note.append(el('span','Note'));const noteInput=el('textarea');noteInput.name='note';noteInput.rows=2;noteInput.value=draft.note;noteInput.oninput=()=>{draft.note=noteInput.value;persist();};note.append(noteInput);form.append(note);
-  const pdfUrl=state.preview.hints?.find(h=>h.mediaType==='application/pdf')?.url;
-  if(pdfUrl){const label=el('label','','check-field');const checkbox=el('input');checkbox.type='checkbox';checkbox.name='savePdf';checkbox.checked=draft.savePdf;checkbox.onchange=()=>{draft.savePdf=checkbox.checked;persist();};label.append(checkbox,el('span','Save PDF with this page'));form.append(label);}
-  const errorBox=el('p','','form-error');errorBox.role='alert';form.append(errorBox);
-  const button=el('button','','primary save-button');button.type='submit';const labelButton=()=>{const name=targets.collections?.find(c=>c.id===draft.collectionId)?.name??state.workspace.name;button.textContent=`${hit?'Update in':'Save to'} ${name}`;};labelButton();form.append(button,el('p','⌘ / Ctrl + Enter to save','shortcut-help'));
-  const save=async()=>{if(button.disabled||!form.reportValidity())return;button.disabled=true;button.textContent='Saving…';errorBox.textContent='';
-   try {const result=await send({keyUi:'save',tabId:state.tab.id,url:state.tab.url,workspaceId:state.workspace.id,intent:state.intent,draft:K.saveDraft(draft),pdfUrl});
-    await send({keyUi:'rememberTarget',tabId:state.tab.id,target:{workspaceId:state.workspace.id,...(draft.collectionId?{collectionId:draft.collectionId}:{})}}).catch(()=>{});
-    changed(K.saveDraft(draft),result);
-   }catch(error){errorBox.textContent=`${error.message} Your edits are kept. Retry when ready.`;button.disabled=false;labelButton();}
+/* Save: the detected item as an editable card, its destination, and the saved state. */
+(function (root) {
+  const K = root.KeyBrowser ??= {};
+  const typeLabel = type => (K.itemTypes?.find(t => t[0] === (K.typeAliases?.[type] ?? type)) ?? [])[1];
+  K.createSaveView = function ({ doc, state, send, changed, reload, cite }) {
+    const ui = K.panelKit(doc), { el, button, link, chipSelect, disclosure, tokenField, autosize, icon } = ui;
+    const sourceHref = id => `key://source/${encodeURIComponent(id)}?w=${encodeURIComponent(state.workspace.id)}`;
+    const targets = state.targets ?? {}, collections = targets.collections ?? [];
+    const collectionName = id => collections.find(c => c.id === id)?.name;
+
+    if (state.saved) {
+      const saved = state.saved, where = collectionName(state.draft?.collectionId) ?? state.workspace.name;
+      const box = ui.state({ icon: 'checkCircle', tone: 'success', title: saved.updated ? `Updated in ${where}` : `Saved to ${where}`, detail: saved.title,
+        actions: [link('Open in Key', sourceHref(saved.id), { kind: 'primary', icon: 'open' }), button('Cite', { icon: 'quote', onClick: cite })] });
+      if (saved.pdfError) { const warn = el('p', 'inline-note attention'); warn.append(icon('alert'), el('span', '', `The page was saved without its PDF. ${saved.pdfError}`)); box.querySelector('.actions').before(warn); }
+      else if (saved.pdfSaved) { const ok = el('p', 'inline-note'); ok.append(icon('pdf'), el('span', '', 'PDF attached')); box.querySelector('.actions').before(ok); }
+      return box;
+    }
+
+    const preview = state.preview, candidate = preview.candidate ?? {}, draft = K.saveDraft(state.draft);
+    const form = el('form', 'save-form'); form.noValidate = true; form.setAttribute('aria-label', 'Source to save');
+    const errorBox = el('p', 'form-error'); errorBox.setAttribute('role', 'alert');
+    const persist = () => { try { changed(K.saveDraft(draft)); } catch (error) { errorBox.textContent = error.message; } };
+    const value = key => draft.patch[key] ?? candidate[key] ?? '';
+    const setValue = (key, v) => { if (v === (candidate[key] ?? '')) delete draft.patch[key]; else draft.patch[key] = v; persist(); };
+
+    // Matches: one certain match turns Save into Update; a possible match offers it.
+    const hit = preview.matches?.find(m => m.certain), possible = !hit && preview.matches?.find(m => !m.certain);
+    if (hit && draft.updateId === undefined) draft.updateId = hit.sourceId;
+    const match = hit ?? possible;
+    if (match) {
+      const banner = el('div', `match ${hit ? 'certain' : ''}`.trim()); banner.setAttribute('role', 'note');
+      const text = el('div', 'match-text'); text.append(el('strong', '', hit ? 'Already in your library' : 'Possibly in your library'));
+      if (match.title) text.append(el('span', 'match-title', match.title));
+      const updating = () => draft.updateId === match.sourceId;
+      const update = button(updating() ? 'Updating' : 'Update', { kind: 'quiet small', icon: updating() ? 'check' : 'refresh', onClick: () => {
+        if (updating()) delete draft.updateId; else draft.updateId = match.sourceId;
+        update.querySelector('.btn-label').textContent = updating() ? 'Updating' : 'Update'; update.setAttribute('aria-pressed', String(updating())); labelSubmit(); persist();
+      } });
+      update.setAttribute('aria-pressed', String(updating())); update.title = 'Update the library source with this page instead of saving a copy';
+      const actions = el('div', 'match-actions'); actions.append(link('Open', sourceHref(match.sourceId), { kind: 'quiet small' }), update);
+      const glyph = el('span', 'match-icon'); glyph.append(icon(hit ? 'checkCircle' : 'library'));
+      banner.append(glyph, text, actions); form.append(banner);
+    }
+
+    // The item card.
+    const card = el('section', 'item-card'); card.setAttribute('aria-label', 'Detected item');
+    const head = el('div', 'item-head');
+    const chosenType = K.typeAliases?.[value('itemType')] ?? (value('itemType') || 'webpage');
+    const types = K.itemTypes.map(([v, label]) => [v, label]);
+    if (!types.some(t => t[0] === chosenType)) types.push([chosenType, typeLabel(chosenType) ?? chosenType]);
+    const type = chipSelect({ label: 'Item type', icon: K.typeIcon(chosenType), options: types, value: chosenType, className: 'type-chip', onChange: v => {
+      draft.patch.itemType = v; type.querySelector('svg').replaceWith(icon(K.typeIcon(v))); persist();
+    } });
+    head.append(type);
+    const pdfUrl = preview.hints?.find(h => h.mediaType === 'application/pdf')?.url;
+    if (pdfUrl) { const badge = el('span', 'badge'); badge.append(icon('pdf', 12), el('span', '', 'PDF')); badge.title = 'A PDF was found for this page'; head.append(badge); }
+    card.append(head);
+
+    const title = el('textarea', 'title-input'); title.name = 'title'; title.rows = 1; title.value = value('title'); title.placeholder = 'Title'; title.required = true; title.maxLength = 2000;
+    title.setAttribute('aria-label', 'Title'); title.addEventListener('input', () => setValue('title', title.value)); card.append(autosize(title));
+
+    const authors = tokenField({ values: draft.authors ?? K.creatorNames(candidate), label: 'Authors', placeholder: 'Add author', className: 'authors', onChange: list => { draft.authors = list; persist(); } });
+    authors.setAttribute('role', 'group'); authors.setAttribute('aria-label', 'Authors'); card.append(authors);
+
+    const rows = el('div', 'field-list');
+    const row = (label, key, { placeholder = '', parent = rows, wide = false, inputMode } = {}) => {
+      const r = el('label', `field-row${wide ? ' wide' : ''}`); r.append(el('span', 'field-label', label));
+      const input = el('input'); input.name = key; input.value = value(key); input.placeholder = placeholder; input.maxLength = 2000; if (inputMode) input.inputMode = inputMode;
+      input.addEventListener('input', () => setValue(key, input.value)); r.append(input); parent.append(r); return input;
+    };
+    const containerLabel = ['newspaperArticle', 'blogPost', 'webpage'].includes(chosenType) ? 'Publication' : ['videoRecording', 'podcast'].includes(chosenType) ? 'Platform' : chosenType === 'bookSection' ? 'Book' : 'Journal';
+    row(containerLabel, 'containerTitle', { placeholder: 'Add' });
+    row('Date', 'date', { placeholder: 'YYYY-MM-DD' });
+    const triple = el('div', 'field-row triple');
+    for (const [label, key] of [['Volume', 'volume'], ['Issue', 'issue'], ['Pages', 'pages']]) {
+      const cell = el('label', 'mini-field'); cell.append(el('span', 'field-label', label));
+      const input = el('input'); input.name = key; input.value = value(key); input.maxLength = 200; input.placeholder = '—';
+      input.addEventListener('input', () => setValue(key, input.value)); cell.append(input); triple.append(cell);
+    }
+    rows.append(triple);
+    row('Publisher', 'publisher', { placeholder: 'Add' });
+    row('DOI', 'doi', { placeholder: 'Add' });
+    card.append(rows);
+
+    const ids = ['isbn', 'issn', 'pmid', 'pmcid', 'arxivId', 'language'].filter(k => value(k));
+    const more = disclosure('More identifiers', { meta: ids.length ? ids.map(k => ({ isbn: 'ISBN', issn: 'ISSN', pmid: 'PMID', pmcid: 'PMCID', arxivId: 'arXiv', language: 'Language' })[k]).join(', ') : '' });
+    const moreRows = el('div', 'field-list'); more.append(moreRows);
+    for (const [label, key] of [['ISBN', 'isbn'], ['ISSN', 'issn'], ['PubMed', 'pmid'], ['PMC', 'pmcid'], ['arXiv', 'arxivId'], ['Language', 'language']]) row(label, key, { parent: moreRows, placeholder: 'Add' });
+    card.append(more);
+
+    const abstractText = value('abstract');
+    const abstract = disclosure(['newspaperArticle', 'blogPost', 'webpage', 'videoRecording', 'podcast'].includes(chosenType) ? 'Description' : 'Abstract', { className: 'abstract' });
+    if (abstractText) { const excerpt = el('p', 'excerpt', abstractText); abstract.querySelector('summary').after(excerpt); }
+    const abstractInput = el('textarea'); abstractInput.name = 'abstract'; abstractInput.rows = 5; abstractInput.value = abstractText; abstractInput.maxLength = 20000; abstractInput.placeholder = 'Add an abstract or description';
+    abstractInput.setAttribute('aria-label', 'Abstract or description'); abstractInput.addEventListener('input', () => setValue('abstract', abstractInput.value)); abstract.append(autosize(abstractInput));
+    abstract.addEventListener('toggle', () => { abstract.querySelector('.excerpt')?.toggleAttribute('hidden', abstract.open); if (abstract.open) { abstractInput.style.height = 'auto'; abstractInput.style.height = `${abstractInput.scrollHeight + 2}px`; } });
+    card.append(abstract);
+    if (preview.enrichment?.status === 'unavailable' && preview.enrichment.message) { const n = el('p', 'card-note'); n.append(icon('alert', 12), el('span', '', preview.enrichment.message)); card.append(n); }
+    form.append(card);
+
+    // Destination.
+    const destination = el('section', 'save-to'); destination.setAttribute('aria-labelledby', 'save-to-title');
+    const heading = el('h2', 'section-title', 'Save to'); heading.id = 'save-to-title'; destination.append(heading);
+    const picker = el('div', 'collection-picker');
+    const current = el('button', 'collection-current'); current.type = 'button'; current.setAttribute('aria-expanded', 'false'); current.setAttribute('aria-controls', 'collection-list');
+    const drawCurrent = () => {
+      const name = collectionName(draft.collectionId);
+      current.replaceChildren(icon(name ? 'folder' : 'library'), el('span', 'collection-path', name ? `${state.workspace.name} › ${name}` : state.workspace.name), icon('chevronDown', 12));
+    };
+    const panel = el('div', 'collection-panel'); panel.hidden = true;
+    const find = el('input'); find.type = 'search'; find.placeholder = 'Find a collection'; find.setAttribute('aria-label', 'Find a collection');
+    const list = el('div', 'collection-list'); list.id = 'collection-list'; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Collections');
+    const choose = id => { if (id) draft.collectionId = id; else delete draft.collectionId; persist(); drawCurrent(); drawList(); labelSubmit(); };
+    const drawList = () => {
+      list.replaceChildren();
+      const option = (id, name, depth, glyph) => {
+        const o = el('button', 'collection-option'); o.type = 'button'; o.setAttribute('role', 'option'); o.setAttribute('aria-selected', String((draft.collectionId ?? '') === id));
+        o.style.setProperty('--depth', String(depth)); o.append(icon(glyph), el('span', 'collection-name', name));
+        if ((draft.collectionId ?? '') === id) o.append(icon('check'));
+        o.addEventListener('click', () => { choose(id); panel.hidden = true; current.setAttribute('aria-expanded', 'false'); current.focus(); });
+        list.append(o);
+      };
+      if (!find.value.trim()) option('', `${state.workspace.name} (no collection)`, 0, 'library');
+      const tree = K.collectionTree(collections, find.value);
+      for (const c of tree) option(c.id, c.name, c.depth, 'folder');
+      if (!tree.length && find.value.trim()) list.append(el('p', 'empty-line', 'No collection matches'));
+    };
+    find.addEventListener('input', drawList);
+    find.addEventListener('keydown', e => { if (e.key === 'Escape') { panel.hidden = true; current.setAttribute('aria-expanded', 'false'); current.focus(); } if (e.key === 'ArrowDown') { e.preventDefault(); list.querySelector('button')?.focus(); } });
+    list.addEventListener('keydown', e => {
+      const items = [...list.querySelectorAll('button')], i = items.indexOf(doc.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (items[i + (e.key === 'ArrowDown' ? 1 : -1)] ?? (e.key === 'ArrowUp' ? find : undefined))?.focus(); }
+      if (e.key === 'Escape') { panel.hidden = true; current.setAttribute('aria-expanded', 'false'); current.focus(); }
+    });
+    current.addEventListener('click', () => { panel.hidden = !panel.hidden; current.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) { drawList(); find.focus(); } });
+    panel.append(find, list); picker.append(current, panel); destination.append(picker); drawCurrent();
+    const recent = (targets.preferences?.recent ?? []).filter(t => t.workspaceId === state.workspace.id && t.collectionId && collectionName(t.collectionId) && t.collectionId !== draft.collectionId).slice(0, 3);
+    if (recent.length) {
+      const chips = el('div', 'recent-targets'); chips.append(el('span', 'recent-label', 'Recent'));
+      for (const t of recent) chips.append(button(collectionName(t.collectionId), { kind: 'chip', icon: 'folder', onClick: () => { choose(t.collectionId); chips.remove(); } }));
+      destination.append(chips);
+    }
+    const tags = tokenField({ values: draft.tags, label: 'Tags', placeholder: 'Add tags', className: 'tags', max: 100, onChange: list => { draft.tags = list; persist(); } });
+    const tagsRow = el('div', 'stack-row'); tagsRow.append(icon('tag'), tags); destination.append(tagsRow);
+    const note = el('textarea', 'note-input'); note.name = 'note'; note.rows = 1; note.value = draft.note; note.placeholder = 'Add a note'; note.maxLength = 10000; note.setAttribute('aria-label', 'Note');
+    note.addEventListener('input', () => { draft.note = note.value; persist(); });
+    const noteRow = el('div', 'stack-row'); noteRow.append(icon('note'), autosize(note)); destination.append(noteRow);
+    if (pdfUrl) {
+      const toggle = el('label', 'switch-row'); const text = el('span', 'switch-text'); text.append(el('span', '', 'Save PDF'));
+      let host = ''; try { host = new URL(pdfUrl).hostname.replace(/^www\./, ''); } catch {}
+      text.append(el('span', 'switch-detail', `Downloaded through this browser${host ? ` from ${host}` : ''}`));
+      const checkbox = el('input', 'switch'); checkbox.type = 'checkbox'; checkbox.name = 'savePdf'; checkbox.setAttribute('role', 'switch'); checkbox.checked = state.draft?.savePdf === undefined ? true : draft.savePdf;
+      draft.savePdf = checkbox.checked; checkbox.addEventListener('change', () => { draft.savePdf = checkbox.checked; persist(); });
+      const glyph = icon('pdf'); toggle.append(glyph, text, checkbox); destination.append(toggle);
+    }
+    form.append(destination, errorBox);
+
+    const footer = el('div', 'action-bar');
+    const submit = button('', { kind: 'primary wide', type: 'submit', shortcut: 'Mod+Enter' });
+    function labelSubmit() {
+      const name = collectionName(draft.collectionId) ?? state.workspace.name;
+      submit.querySelector('.btn-label')?.remove();
+      submit.prepend(el('span', 'btn-label', draft.updateId ? 'Update in Key' : `Save to ${name}`));
+    }
+    labelSubmit(); footer.append(submit); form.append(footer);
+    async function save() {
+      if (submit.disabled) return;
+      if (!(draft.patch.title ?? candidate.title ?? '').trim()) { errorBox.textContent = 'Add a title before saving.'; title.focus(); return; }
+      submit.disabled = true; submit.querySelector('.btn-label').textContent = draft.updateId ? 'Updating…' : 'Saving…'; errorBox.textContent = '';
+      try {
+        const result = await send({ keyUi: 'save', tabId: state.tab.id, url: state.tab.url, workspaceId: state.workspace.id, intent: state.intent, draft: K.saveDraft(draft), ...(pdfUrl && draft.savePdf ? { pdfUrl } : {}) });
+        await send({ keyUi: 'rememberTarget', tabId: state.tab.id, target: { workspaceId: state.workspace.id, ...(draft.collectionId ? { collectionId: draft.collectionId } : {}) } }).catch(() => {});
+        changed(K.saveDraft(draft), { ...result, ...(draft.updateId ? { updated: true } : {}) });
+      } catch (error) { errorBox.textContent = `${error.message} Your edits are kept.`; submit.disabled = false; labelSubmit(); }
+    }
+    form.addEventListener('submit', event => { event.preventDefault(); void save(); });
+    form.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); void save(); } });
+    return form;
   };
-  form.onsubmit=event=>{event.preventDefault();void save();};form.onkeydown=event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)&&!event.isComposing){event.preventDefault();void save();}};
-  return form;
- };
- if(typeof module!=='undefined')module.exports=K;
+  if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);
