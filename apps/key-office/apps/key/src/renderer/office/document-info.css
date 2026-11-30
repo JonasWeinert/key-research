@@ -1,13 +1,13 @@
 /* The inspector's Document section (DocumentInfo.tsx). Tokens only. */
 .kx-doc-props {
-  margin: 0 0 10px;
-  border-radius: 8px;
+  margin: 0 0 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 1px var(--kx-line);
 }
 .kx-doc-props .kx-field-row {
   grid-template-columns: 78px 1fr;
-  padding: 0 6px 0 10px;
+  padding: 0 6px 0 8px;
 }
 .kx-doc-props .kx-field-row + .kx-field-row {
   box-shadow: inset 0 1px 0 var(--kx-line);
@@ -28,7 +28,7 @@
   cursor: pointer;
 }
 .kx-doc-protect {
-  margin: 10px 4px 0;
+  margin: 8px 4px 0;
 }
 .kx-doc-protect-state {
   display: flex;
@@ -36,7 +36,7 @@
   gap: 6px;
   margin: 0 0 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-doc-actions {
   display: flex;
@@ -45,12 +45,12 @@
 }
 .kx-doc-actions button {
   height: 24px;
-  padding: 0 9px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
   cursor: pointer;
 }
 .kx-doc-actions button:hover:not(:disabled) {
@@ -68,11 +68,11 @@
   height: 26px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: var(--kx-bg-sunken);
   color: var(--kx-text);
-  font: 12.5px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-doc-password input:focus {
   box-shadow: 0 0 0 2px var(--kx-accent-soft);
@@ -80,10 +80,10 @@
 .kx-doc-note {
   margin: 0;
   color: var(--kx-text-3);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-doc-info-error {
   margin: 6px 4px 0;
   color: var(--kx-red);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }

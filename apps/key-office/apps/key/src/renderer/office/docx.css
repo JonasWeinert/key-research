@@ -14,22 +14,22 @@
 .kx-docx-banner {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
+  gap: 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--kx-line);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 .kx-docx-banner button,
 .kx-docx-message button {
   margin-left: auto;
-  padding: 3px 10px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-accent);
   color: var(--kx-accent-ink);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
 }
 .kx-docx-message {
   flex: 1;
@@ -39,17 +39,17 @@
   justify-content: center;
   gap: 6px;
   color: var(--kx-text-2);
-  font: 14px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 .kx-docx-message p {
   margin: 0;
 }
 .kx-docx-message .kx-docx-hint {
   color: var(--kx-text-muted);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-docx-message button {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
 }
 
 /* The Citations pane (references.tsx): the readers' side panel and reference list, filling the
@@ -89,7 +89,7 @@
 .kx-docx-refs-empty {
   margin: 16px;
   color: var(--kx-text-2);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-docx-refs-head {
   display: flex;
@@ -116,10 +116,10 @@
   height: 22px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 500 11px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   white-space: nowrap;
 }
 .kx-docx-refs-origins button span,
@@ -142,7 +142,7 @@
   gap: 6px;
   margin: 0;
   color: var(--kx-text-2);
-  font: 11px/1.4 var(--kx-font);
+  font: var(--kx-font-size-caption)/1.4 var(--kx-font);
 }
 .kx-docx-refs-note svg {
   flex: none;
@@ -153,10 +153,10 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
   color: var(--kx-text);
-  font: 11px/1.35 var(--kx-font);
+  font: var(--kx-font-size-caption)/1.35 var(--kx-font);
 }
 .kx-docx-refs-filter {
   display: flex;
@@ -164,7 +164,7 @@
   gap: 6px;
   height: 26px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   color: var(--kx-text-2);
 }
@@ -175,7 +175,7 @@
   outline: 0;
   background: transparent;
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-docx-refs-bulk {
   display: flex;
@@ -183,9 +183,9 @@
   align-items: center;
   gap: 4px;
   min-height: 30px;
-  padding: 4px 12px 0 14px;
+  padding: 4px 12px 0 12px;
   color: var(--kx-text-2);
-  font: 11px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
 }
 .kx-docx-refs-bulk:not([data-active]) button {
   background: transparent;
@@ -262,7 +262,7 @@
 }
 /* The library action lines up with the text above it. */
 .kx-docx-refs .key-ref-aside > :is(.key-work-add-row, .key-work-possible):first-child {
-  margin-left: -7px;
+  margin-left: -8px;
 }
 .kx-docx-refs .key-work-possible {
   flex-wrap: wrap;
@@ -273,7 +273,7 @@
 }
 .kx-docx-refs-rest {
   color: var(--kx-text-muted);
-  font: 11px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
   line-height: 20px;
   white-space: nowrap;
 }
@@ -285,13 +285,13 @@
 .kx-docx-refs-badge {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font: 500 10.5px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   white-space: nowrap;
 }
 .kx-docx-refs-badge[data-tone="in"] {
@@ -315,7 +315,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-text-2);
 }
@@ -334,8 +334,8 @@
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
-  padding: 5px 8px 6px;
-  border-radius: 7px;
+  padding: 4px 8px 6px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   color: var(--kx-text-2);
 }
@@ -382,10 +382,10 @@
   flex: none;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 12px 10px;
+  padding: 8px 12px 8px;
   border-top: 1px solid var(--kx-line);
   background: var(--kx-bg);
-  font: 11px var(--kx-font);
+  font: var(--kx-font-size-caption) var(--kx-font);
 }
 .kx-docx-refs-foot label {
   display: flex;
@@ -398,10 +398,10 @@
   min-width: 0;
   height: 24px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-docx-refs-foot > div {
   display: flex;

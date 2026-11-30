@@ -3,9 +3,12 @@
 // one plugin, plus, for first-party code registered in-process, a native binding (what runs,
 // or the React component that draws it). Every point filters through `accepts` (when.ts), so
 // when-conditions are evaluated in one place. Registration returns its disposer (Cordis's
-// `ctx.effect()`): a plugin switched off takes its entries away again.
+// `ctx.effect()`): a plugin switched off takes its entries away again. A plugin switched off in
+// Settings › Plugins (lifecycle.ts) keeps its entries registered but hidden from every point, so
+// they come back without a reload when it is switched on.
 import { useSyncExternalStore } from "react";
 import { accepts, checkWhen, type When, type WhenContext } from "./when";
+import { isPluginEnabled, pluginsRevision, subscribePlugins } from "./lifecycle";
 
 /** A first-party plugin id (`org.key.library`) or the shell's own (`org.key.shell`). */
 export type PluginId = string;
@@ -49,21 +52,29 @@ export class ContributionPoint<D extends object, B = undefined> {
     };
   }
 
-  /** Every entry, by `order` then registration. */
+  /** Every entry of a running plugin, by `order` then registration. */
   all = (): readonly Contributed<D, B>[] => this.sorted();
+  /** Every entry, a switched-off plugin's too (Settings › Plugins lists what each contributes). */
+  registered = (): readonly Contributed<D, B>[] => this.entries;
   /** The entries whose when-condition accepts this context. */
   visible(context: WhenContext, filter: (data: D) => boolean = () => true): Contributed<D, B>[] {
     return this.sorted().filter((e) => filter(e.data) && accepts(whenOf(e.data), context));
   }
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
+    const off = subscribePlugins(listener);
+    return () => {
+      this.listeners.delete(listener);
+      off();
+    };
   };
-  snapshot = () => this.revision;
+  /** Changes when an entry comes or goes, or a plugin is switched on or off. */
+  snapshot = () => `${this.revision}:${pluginsRevision()}`;
 
-  private cache?: { revision: number; list: Contributed<D, B>[] };
+  private cache?: { revision: number; plugins: number; list: Contributed<D, B>[] };
   private sorted() {
-    if (this.cache?.revision !== this.revision) this.cache = { revision: this.revision, list: [...this.entries].sort((a, b) => this.order(a.data) - this.order(b.data) || a.seq - b.seq) };
+    if (this.cache?.revision !== this.revision || this.cache.plugins !== pluginsRevision())
+      this.cache = { revision: this.revision, plugins: pluginsRevision(), list: this.entries.filter((e) => isPluginEnabled(e.owner)).sort((a, b) => this.order(a.data) - this.order(b.data) || a.seq - b.seq) };
     return this.cache.list;
   }
   private changed() {
@@ -73,6 +84,6 @@ export class ContributionPoint<D extends object, B = undefined> {
 }
 
 /** Re-renders when a point's entries change. */
-export function useContributionPoint(point: { subscribe: (listener: () => void) => () => void; snapshot: () => number }) {
+export function useContributionPoint(point: { subscribe: (listener: () => void) => () => void; snapshot: () => number | string }) {
   return useSyncExternalStore(point.subscribe, point.snapshot, point.snapshot);
 }

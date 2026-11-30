@@ -7,7 +7,6 @@ import { Icon, type IconName } from "./icons";
 import { ModelProgressPill, useModelProgress } from "./model-progress";
 import { lazyComponent } from "./lazy";
 import { notesChanged } from "./note-events";
-import { markdownToPlainText } from "./note-editor";
 import { settingsTarget, type SettingsSection, type SettingsTarget, type WorkspaceSettingsSection } from "./settings-catalog";
 import { bridge, type AppInfo, type AppSettings, type Note } from "./library-api";
 import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
@@ -19,13 +18,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { type LibrarySource, type LibraryHit } from "./LibraryHome";
 import "./shell.css";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
-import CollectionTree from "./CollectionTree";
-import { sidebarClick } from "./sidebar-intent";
-import { dismissAll, useDismiss, within } from "@key-reader/ui/dismiss";
-import { ROW_PX } from "./sidebar-budget";
-import WorkspaceSection, { type WorkspaceEntry } from "./WorkspaceSection";
-import { hasExternalDrop, hasItemDrag, importDrop, inboxCollection, readItemDrag, setItemDrag } from "./item-links";
-import { describeCount, endToast, sendToCanvas, sendToNote, setShellContext, stayingToast, toast } from "./item-actions";
+import { dismissAll } from "@key-reader/ui/dismiss";
+import { hasExternalDrop, importDrop, inboxCollection, setItemDrag } from "./item-links";
+import { endToast, setShellContext, stayingToast, toast } from "./item-actions";
+import { ContributedSidebar } from "./contributions/sidebar";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
 import { EdgePanels, usePanels } from "./contributions/panels";
@@ -48,14 +44,12 @@ import { ShareButton, ShareHost } from "./share/SharePopover";
 import { MarkdownExportHost } from "./markdown-export";
 import { FileRenameHost } from "./file-names";
 import { offerTagCleanup, openTagManager, TagManagerHost } from "./tag-manager-open";
-import { newReview, openReviewFile, ReviewSheetsHost, ReviewsRow } from "./review/review-entry";
+import { newReview, openReviewFile, ReviewSheetsHost } from "./review/review-entry";
 import { openDatabaseSearch } from "./db-search-entry";
-import { createTableDatabase } from "./database-record-model";
 import { libraryChanged, selectLibrary } from "./library-nav";
 import { GROUP_GAP, MAX_GROUPS, TAB_STRIP_HEIGHT, dragGroupSash, groupBody, layoutGroups, layoutPanel, type Rect } from "../shared/tab-model";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { StatusBar } from "./status-bar";
-import { InboxRow } from "./inbox-row";
 import { zoteroWorkspaceOf } from "./zotero-workspace";
 import TrackedFileSheetHost from "./TrackedFileSheet";
 import { dragDocumentKind, dragPassedOn, dropFiles, onDragEnded } from "./workspace-files";
@@ -225,8 +219,7 @@ export default function App() {
     [workspaceId, setWorkspaceId] = useState<string>();
   const [projects, setProjects] = useState<Project[]>([]),
     [projectId, setProjectId] = useState<string>();
-  const [records, setRecords] = useState<RecordItem[]>([]),
-    [tabs, setTabs] = useState<TabState>(emptyTabs);
+  const [tabs, setTabs] = useState<TabState>(emptyTabs);
   const [section, setSection] = useState("sources"),
     [record, setRecord] = useState<RecordItem>();
   const [error, setError] = useState(""),
@@ -288,16 +281,8 @@ export default function App() {
         sashPending.current?.();
       });
   };
-  const [createMenu, setCreateMenu] = useState(false),
-    [dialog, setDialog] = useState<"project" | "folder" | null>(null),
+  const [dialog, setDialog] = useState<"project" | "folder" | null>(null),
     [dialogValue, setDialogValue] = useState("");
-
-  useDismiss(createMenu, {
-    refs: [],
-    inside: (target) => within(target, ".key-create-menu, [aria-label='Create item']"),
-    anchor: () => document.querySelector("[aria-label='Create item']"),
-    onDismiss: () => setCreateMenu(false),
-  });
   const invoke = useCallback(
     <T,>(command: string, args?: Record<string, unknown>, id?: string) =>
       api().invoke<T>(command, args, id),
@@ -405,17 +390,10 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     setProjects([]);
-    setRecords([]);
     if (!workspaceId) return;
-    void Promise.all([
-      libraryAction("library.project.list", { workspaceId }),
-      libraryAction("library.record.list", { workspaceId, projectId: projectId || null, limit: 500, offset: 0 }),
-    ])
-      .then(([p, r]) => {
-        if (!cancelled) {
-          setProjects(p);
-          setRecords(r);
-        }
+    void libraryAction("library.project.list", { workspaceId })
+      .then((p) => {
+        if (!cancelled) setProjects(p);
       })
       .catch((e) => {
         if (!cancelled) setError(String(e));
@@ -433,102 +411,23 @@ export default function App() {
       projectId: project,
     });
   };
-  const selectRecord = (r: RecordItem) => {
-    if (r.documentHash) {
-      void task(() =>
-        api().openSource({
-          documentId: r.documentHash!,
-          documentHash: r.documentHash!,
-          title: r.title,
-          status: "indexed",
-          pageCount: 0,
-          completed: 0,
-          total: 0,
-          workspaceId: r.workspaceId || workspaceId,
-        }),
-      );
-      return;
-    }
-    if (r.properties?.path && r.properties?.editor) {
-      layoutTask(() => shellUi.openRecordFile(r.workspaceId || workspaceId, r.id));
-      return;
-    }
-    openContent({
-      section: "record",
-      workspaceId: r.workspaceId || workspaceId,
-      projectId,
-      record: r,
-    });
-  };
-  // Standalone notes (key-store), listed in the sidebar and opened as tabs.
-  const [notes, setNotes] = useState<Note[]>([]);
-  useEffect(() => {
-    if (!workspaceId) return setNotes([]);
-    const load = () => void libraryAction("note.list", { workspaceId }).then(setNotes).catch(() => setNotes([]));
-    load();
-    window.addEventListener("key:notes-changed", load);
-    return () => window.removeEventListener("key:notes-changed", load);
-  }, [invoke, workspaceId, refreshKey]);
   const openNote = (note: Pick<Note, "id" | "title">) =>
     openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
-  const newNote = async () => {
-    setCreateMenu(false);
-    if (!workspaceId) throw Error("Choose a workspace to create a note.");
-    const note = await libraryAction("note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
-    notesChanged();
-    openNote(note);
-    return note;
-  };
-  const createNote = () => void task(async () => void (await newNote()));
-  // Canvases (key-store), listed under the notes and opened as tabs.
-  const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
-  useEffect(() => {
-    if (!workspaceId) return setCanvases([]);
-    const load = () => void libraryAction("library.canvas.list", { workspaceId }).then(setCanvases).catch(() => setCanvases([]));
-    load();
-    window.addEventListener("key:canvases-changed", load);
-    return () => window.removeEventListener("key:canvases-changed", load);
-  }, [invoke, workspaceId, refreshKey]);
-  const openCanvas = (canvas: { id: string; title: string }) =>
-    openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
+  const createNote = () =>
+    void task(async () => {
+      if (!workspaceId) throw Error("Choose a workspace to create a note.");
+      const note = await libraryAction("note.save", { id: null, sourceId: null, title: "", body: "", workspaceId });
+      notesChanged();
+      openNote(note);
+    });
   const createCanvas = () =>
     void task(async () => {
-      setCreateMenu(false);
       if (!workspaceId) throw Error("Choose a workspace to create a canvas.");
       const canvas = await libraryAction("library.canvas.create", { workspaceId });
       window.dispatchEvent(new Event("key:canvases-changed"));
-      openCanvas(canvas);
+      openContent({ section: "canvas", workspaceId, canvasId: canvas.id, title: canvas.title });
     });
-  const createRecord = (kind: string) => {
-    if (kind === "note") return createNote();
-    if (kind === "canvas") return createCanvas();
-    setCreateMenu(false);
-    if (!workspaceId) {
-      setError("Choose a workspace to create an item.");
-      return;
-    }
-    if (kind === "database") {
-      void task(async () => {
-        const record = await createTableDatabase(workspaceId, projectId);
-        setRefreshKey(k => k + 1);
-        await shellUi.openContent({ section: "record", workspaceId, projectId, record });
-      });
-      return;
-    }
-    openContent({
-      section: "record",
-      workspaceId,
-      projectId,
-      record: {
-        id: "",
-        kind,
-        title: "",
-        body: "",
-        properties: {},
-        revision: 0,
-      },
-    });
-  };
+
   // The model is shared by every workspace, so any host can report it.
   const model = useModelProgress(invoke, workspaceId || workspaces[0]?.id);
   const selectedWorkspace = workspaces.find((w) => w.id === workspaceId),
@@ -559,34 +458,11 @@ export default function App() {
       setSection("");
     }
   }, [activeView?.id, activeView?.content?.record?.id, tabs.workspaceId]);
-  // A sidebar canvas or note takes dropped items without being opened.
-  const [dropOver, setDropOver] = useState<string>();
   const [inboxDrop, setInboxDrop] = useState<false | "inbox" | "documents">(false);
   // The window's drop overlay goes when the drag ends anywhere (a sidebar row stops the drop it
   // takes, so the window's own onDrop never hears of it), and while a target inside takes the drag.
   useEffect(() => onDragEnded(() => setInboxDrop(false)), []);
   const inboxPassed = useMemo(() => dragPassedOn(() => setInboxDrop(false)), []);
-  const dropTarget = (target: { kind: "canvas" | "note"; id: string; title: string }) => ({
-    "data-drop-over": dropOver === `${target.kind}:${target.id}` || undefined,
-    "data-drop-label": target.kind === "canvas" ? `Add to ${target.title}` : `Link in ${target.title} · ⌥ embed · ⌘ cite`,
-    onDragOver: (e: React.DragEvent) => {
-      if (!hasItemDrag(e.dataTransfer)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      setDropOver(`${target.kind}:${target.id}`);
-    },
-    onDragLeave: (e: React.DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropOver(undefined),
-    onDrop: (e: React.DragEvent) => {
-      setDropOver(undefined);
-      const items = readItemDrag(e.dataTransfer).filter((item) => !(item.kind === target.kind && item.id === target.id));
-      if (!items.length || !workspaceId) return;
-      e.preventDefault();
-      const mode = e.altKey ? "embed" : e.metaKey || items.every((i) => i.anchor?.startsWith("highlight:")) ? "cite" : "link";
-      void (target.kind === "canvas" ? sendToCanvas(invoke, workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode))
-        .then((undo) => toast(`${target.kind === "canvas" ? "Added" : mode === "embed" ? "Embedded" : mode === "cite" ? "Cited" : "Linked"} ${describeCount(items)} ${target.kind === "canvas" ? "to" : "in"} ${target.title}`, undo))
-        .catch((error) => toast(String(error)));
-    },
-  });
   // The shared item layer acts in this window's workspace and focused pane.
   useEffect(() => setShellContext({ invoke, workspaceId, viewId: tabs.activeViewId }), [invoke, workspaceId, tabs.activeViewId]);
   // Switching a group's tab (by keyboard, menu or code) closes menus and popovers.
@@ -756,48 +632,12 @@ export default function App() {
     }
   };
   const totalTabs = tabs.tabs.length;
-  const recordIcon = (r: RecordItem): IconName =>
-    r.kind === "note" ? "note" : r.kind === "database" ? "database" : "doc";
-  // The Workspace section lists notes, canvases, pages and documents together.
-  const noteTitle = (n: Note) => n.title || markdownToPlainText(n.body).split("\n")[0] || "Untitled note";
-  const workspaceEntries: WorkspaceEntry[] = [
-    ...notes.map((n): WorkspaceEntry => ({
-      key: `note:${n.id}`,
-      kind: "note",
-      id: n.id,
-      title: noteTitle(n),
-      icon: "note",
-      type: "note",
-      updatedAt: n.updatedAt,
-      // Dropped into another app, a note is its text.
-      text: [n.title && `# ${n.title}`, n.body].filter(Boolean).join("\n\n"),
-    })),
-    ...canvases.map((c): WorkspaceEntry => ({ key: `canvas:${c.id}`, kind: "canvas", id: c.id, title: c.title || "Untitled canvas", icon: "canvas", type: "canvas", updatedAt: c.updatedAt })),
-    ...records
-      .filter((r) => r.kind !== "source")
-      .map((r): WorkspaceEntry => ({
-        key: `record:${r.id}`,
-        kind: "record",
-        id: r.id,
-        title: r.title || "Untitled",
-        icon: recordIcon(r),
-        type: r.properties?.editor ? "document" : "page",
-      })),
-  ];
-  const currentEntry = activeView?.content?.noteId
-    ? `note:${activeView.content.noteId}`
-    : activeView?.content?.canvasId
-      ? `canvas:${activeView.content.canvasId}`
-      : record?.id
-        ? `record:${record.id}`
-        : undefined;
-  // Collections take at most half the sidebar's height before "Show more" (steady sidebar).
+  // Sections measure against the sidebar's height (the collections take at most half of it).
   const [sidebarHeight, setSidebarHeight] = useState(0);
   const sidebarScroll = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     new ResizeObserver(([entry]) => setSidebarHeight(entry.contentRect.height)).observe(el);
   }, []);
-  const collectionsBudget = sidebarHeight ? Math.max(0, sidebarHeight / 2 - 2 * ROW_PX) : undefined;
   const sidebarToggle = (
     <button
       className="key-sidebar-toggle"
@@ -885,7 +725,7 @@ export default function App() {
           { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
           // Rows plugins contribute to the palette (contributions/menus.ts).
           ...(() => {
-            const cx: PaletteContext = { workspaceId, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
+            const cx: PaletteContext = { workspaceId, projectId, panelOpen: edgePanels.isOpen, togglePanel: edgePanels.toggle };
             return contributedMenu("palette", { view: String(activeView?.content?.section ?? "home") }).map((entry) => ({
               id: entry.data.action, label: entryLabel(entry, cx), icon: (entry.data.icon ?? "info") as "info",
               ...(entryBinding(entry).keywords ? { keywords: entryBinding(entry).keywords } : {}),
@@ -1005,107 +845,19 @@ export default function App() {
                 Choose a workspace to see its library and pages.
               </p>
             )}
-            {/* Library: the row opens the library; its disclosure folds the collections. */}
-            {workspaceId && (
-              <CollectionTree
-                invoke={invoke}
-                workspaceId={workspaceId}
-                sourcesCurrent={section === "sources"}
-                budget={collectionsBudget}
-                onOpenLibrary={() => openContent({ section: "sources", workspaceId, projectId })}
-                onShowSources={() => openContent({ section: "sources", workspaceId, projectId })}
-              />
-            )}
-            {workspaceId && <InboxRow invoke={invoke} workspaceId={workspaceId} current={section === "inbox"} onOpen={() => openContent({ section: "inbox", workspaceId })} />}
-            {workspaceId && <ReviewsRow invoke={invoke} workspaceId={workspaceId} currentId={section === "review" ? activeView?.content?.entityId : undefined} />}
-            <WorkspaceSection
-              invoke={invoke}
-              workspaceId={workspaceId}
-              name={selectedWorkspace?.name ?? "Workspace"}
-              entries={workspaceEntries}
-              currentKey={currentEntry}
-              onOpen={(entry) =>
-                sidebarClick({ kind: entry.kind as "note" | "canvas" | "record", id: entry.id, title: entry.title }, () => {
-                  if (entry.kind === "note") openNote(entry);
-                  else if (entry.kind === "canvas") openCanvas(entry);
-                  else {
-                    const r = records.find((r) => r.id === entry.id);
-                    if (r) selectRecord(r);
-                  }
-                })
-              }
-              itemDrop={(entry) => dropTarget({ kind: entry.kind as "note" | "canvas", id: entry.id, title: entry.title })}
-              onNewNote={() => newNote().catch((e) => void setError(String(e)))}
-              createMenu={
-                <>
-                  <button
-                    disabled={!workspaceId}
-                    aria-label="Create item"
-                    title="New note, canvas, page, database or document"
-                    aria-expanded={createMenu}
-                    onClick={() => setCreateMenu(!createMenu)}
-                  >
-                    <Icon name="plus" size={14} />
-                  </button>
-                  {createMenu && (
-                    <div className="key-create-menu">
-                      {(
-                        [
-                          ["note", "Note", "note"],
-                          ["canvas", "Canvas", "canvas"],
-                          ["page", "Page", "doc"],
-                          ["database", "Database", "database"],
-                        ] as const
-                      ).map(([kind, label, icon]) => (
-                        <button
-                          key={kind}
-                          onClick={() => createRecord(kind)}
-                        >
-                          <Icon name={icon} />
-                          New {label.toLowerCase()}
-                        </button>
-                      ))}
-                      <button
-                        onClick={() => {
-                          setCreateMenu(false);
-                          window.dispatchEvent(new Event("key:link-folder"));
-                        }}
-                      >
-                        <Icon name="link" />
-                        Link a folder…
-                      </button>
-                      <hr />
-                      <button
-                        onClick={() => {
-                          setCreateMenu(false);
-                          layoutTask(() => shellUi.openDocument({ workspaceId }));
-                        }}
-                      >
-                        <Icon name="fileDoc" />
-                        New document
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCreateMenu(false);
-                          layoutTask(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
-                        }}
-                      >
-                        <Icon name="fileSlides" />
-                        New presentation
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCreateMenu(false);
-                          layoutTask(() => shellUi.chooseDocument());
-                        }}
-                      >
-                        <Icon name="folder" />
-                        Open a document or presentation…
-                      </button>
-                    </div>
-                  )}
-                </>
-              }
+            {/* Plugins' sections and items: the library, the Inbox, reviews, the Workspace list. */}
+            <ContributedSidebar
+              cx={{
+                invoke,
+                workspaceId,
+                workspaceName: selectedWorkspace?.name,
+                projectId,
+                content: activeView?.content as { section?: string } | undefined,
+                refreshKey,
+                height: sidebarHeight,
+                openContent,
+                fail: (e) => setError(String(e)),
+              }}
             />
           </div>
           <div className="key-sidebar-footer">

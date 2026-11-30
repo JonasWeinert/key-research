@@ -96,7 +96,8 @@ export function FoundList({
   const { collapsed, toggle } = useCollapsedGroups();
   const visible = visibleFound(found, collapsed);
   const any = GROUPS.some((g) => found[g].length) || found.pending;
-  if (!any) return <div className="kx-found-empty">{empty ?? "Nothing matches"}</div>;
+  // `empty: null` says the caller shows something else (the palette's commands): nothing here.
+  if (!any) return empty === null ? null : <div className="kx-found-empty">{empty ?? "Nothing matches"}</div>;
   return (
     <div className="kx-found" role="listbox">
       {GROUPS.map((group) => {

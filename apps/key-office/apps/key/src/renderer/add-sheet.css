@@ -336,6 +336,12 @@
   text-align: center;
   transition: background-color 140ms var(--kx-ease), border-color 140ms var(--kx-ease);
 }
+/* Sized to what it holds, at the top of its column beside the managers' list, never a
+   window-tall empty box; a file dropped anywhere on the sheet still lands (the veil). */
+.kx-add-columns > .kx-add-drop {
+  align-self: start;
+  padding: 32px 28px;
+}
 .kx-add-drop[data-dropping] {
   border-color: var(--kx-accent);
   background: var(--kx-accent-soft);
@@ -537,7 +543,7 @@
   display: grid;
   place-items: center;
   width: 19px;
-  height: 19px;
+  height: 20px;
   border-radius: 50%;
   background: var(--kx-fill);
   color: var(--kx-text-2);

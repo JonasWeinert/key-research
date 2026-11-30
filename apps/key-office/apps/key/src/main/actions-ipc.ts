@@ -7,8 +7,9 @@ import type { ActionTransportOptions } from "../shared/actions";
 export function registerActionIpc(ipc: Pick<IpcMain, "handle">, catalogue: ActionCatalogueService, authorize: (sender: number, workspaceId?: string, action?: string) => number | void): void {
   ipc.handle("key:actions", (event, workspaceId: unknown) => {
     const workspace = actionWorkspace("actions.list", workspaceId);
-    authorize(event.sender.id, workspace);
-    return catalogue.list(workspace);
+    const windowId = authorize(event.sender.id, workspace);
+    // Only what this window may run: a switched-off plugin's actions are not offered anywhere.
+    return catalogue.listFor({ kind: "ui", windowId: windowId ?? 0 }, workspace);
   });
   ipc.handle("key:action", (event, name: unknown, params: unknown, options?: ActionTransportOptions) => {
     const input = params as Record<string, unknown>;
