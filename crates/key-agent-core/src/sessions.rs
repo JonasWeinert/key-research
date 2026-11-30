@@ -275,6 +275,41 @@ impl Store {
         self.commit(next)?;
         Ok(result)
     }
+    /// Renames a thread; the title is what lists and the API's session list show.
+    pub fn rename_session(&mut self, id: &str, title: String) -> Result<Session, String> {
+        let title = title.trim().to_string();
+        if title.is_empty() || title.len() > 512 {
+            return Err("A thread title is 1 to 512 bytes".into());
+        }
+        self.session(id)?;
+        let mut next = self.state.clone();
+        let session = next.sessions.get_mut(id).unwrap();
+        session.title = title;
+        let result = session.clone();
+        self.commit(next)?;
+        Ok(result)
+    }
+    /// Removes a thread: its metadata, its approvals (which can no longer be used) and
+    /// its transcript. The state is committed first, so a failed file removal leaves an
+    /// orphaned transcript that no session can read, never a session without its file.
+    pub fn delete_session(&mut self, id: &str) -> Result<(), String> {
+        self.session(id)?;
+        let mut next = self.state.clone();
+        next.sessions.remove(id);
+        next.approvals
+            .retain(|_, approval| approval.session_id != id);
+        self.commit(next)?;
+        let path = self
+            .directory
+            .join("transcripts")
+            .join(format!("{id}.jsonl"));
+        no_symlink(&path)?;
+        match std::fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
     /// Replaces a session's grant within its workspace. Pending and allowed approvals are
     /// revoked: they were decided under the old grant.
     pub fn set_grant(&mut self, id: &str, grant: Grant) -> Result<Session, String> {
@@ -446,6 +481,41 @@ pub(crate) mod tests {
             &expected
         );
     }
+    #[test]
+    fn sessions_rename_and_delete_with_transcript_and_approvals() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::open(dir.path()).unwrap();
+        store
+            .open_session("s1".into(), "First".into(), grant(), context())
+            .unwrap();
+        store
+            .transcript_append("s1", &[serde_json::json!({"type":"user","text":"hi"})])
+            .unwrap();
+        assert_eq!(
+            store
+                .rename_session("s1", "  Renamed ".into())
+                .unwrap()
+                .title,
+            "Renamed"
+        );
+        assert!(store.rename_session("s1", " ".into()).is_err());
+        drop(store);
+        let mut store = Store::open(dir.path()).unwrap();
+        assert_eq!(store.session("s1").unwrap().title, "Renamed");
+        store.delete_session("s1").unwrap();
+        assert!(store.session("s1").is_err());
+        assert!(store.transcript_read("s1").is_err());
+        assert!(
+            !std::fs::canonicalize(dir.path())
+                .unwrap()
+                .join("key-agent/transcripts/s1.jsonl")
+                .exists()
+        );
+        assert!(store.delete_session("s1").is_err());
+        drop(store);
+        assert!(Store::open(dir.path()).unwrap().list().is_empty());
+    }
+
     #[test]
     fn sessions_grant_changes_stay_in_the_workspace() {
         let root = tempdir().unwrap();
