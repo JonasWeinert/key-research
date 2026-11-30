@@ -10,8 +10,6 @@ export async function withExtension(run) {
   try {
     const extension = fileURLToPath(new URL('../dist/chrome', import.meta.url));
     context = await chromium.launchPersistentContext(profile, { ...(process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE ? { executablePath: process.env.KEY_EXTENSION_CHROMIUM_EXECUTABLE } : { channel: 'chromium' }), headless: true, ignoreDefaultArgs: ['--disable-extensions'], viewport: { width: 1200, height: 900 }, args: ['--headless=new', '--disable-background-networking', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
-    // A blinking caret in the picker's frame makes captures differ; hide it in every frame.
-    await context.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '*{caret-color:transparent!important}' }))));
     const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 10000 });
     await run(context, worker, new URL(worker.url()).hostname);
   } finally { await context?.close(); await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
@@ -29,4 +27,12 @@ export async function mockLibrary(worker, theme, existing = '', patched = '') {
     };
     await chrome.storage.local.set({ token: 'fixture-token', settings: { theme, plainFormat: 'markdown', citeCommand: 'cite', floatingButton: true } });
   }, { theme, existing, patched });
+}
+
+// A blinking caret in the picker's frame makes captures differ. Page init scripts do not reach
+// the extension's own frames, so hide carets in every frame just before a capture.
+export async function hideCarets(page) {
+  await Promise.all(page.frames().map(frame => frame.evaluate(() => {
+    const style = document.createElement('style'); style.textContent = '*{caret-color:transparent!important}'; document.documentElement.append(style);
+  }).catch(() => {})));
 }

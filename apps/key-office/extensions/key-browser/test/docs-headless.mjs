@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { withExtension, mockLibrary } from './extension-harness.mjs';
+import { withExtension, mockLibrary, hideCarets } from './extension-harness.mjs';
 import harness from '../../../scripts/specimen-harness.cjs';
 const output = process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-specimens'; await mkdir(output, { recursive: true });
 await withExtension(async (context, worker) => {
@@ -17,14 +17,14 @@ await withExtension(async (context, worker) => {
       const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.locator('[id^="source-"][role="option"]').first().waitFor();
       await picker.getByLabel('Google Docs insertion').selectOption(mode); await picker.getByRole('combobox', { name: 'Search your library' }).press('Enter');
       assert.match(await picker.locator('#docs-note').textContent(), /Docs API/);
-      await page.screenshot({ path: `${output}/docs-picker-${mode}-${theme}.png`, fullPage: true });
+      await hideCarets(page); await page.screenshot({ path: `${output}/docs-picker-${mode}-${theme}.png`, fullPage: true });
       await picker.getByRole('button', { name: mode === 'bibliography' ? 'Insert bibliography' : 'Insert citation', exact: true }).click();
       await page.locator('iframe[data-key-browser="picker"]').waitFor({ state: 'detached' });
       const pasted = await page.evaluate(() => docsFixture.pastes.at(-1)); assert.equal(pasted.focused, true);
       if (mode === 'citation') { assert.equal(pasted.text, '(Doe, 2024)'); assert.ok(pasted.html.includes('https://cite.test/r/')); }
       else assert.ok(pasted.text.includes('Doe (2024)'));
       assert.equal(await page.locator('.kix-reference-list').textContent(), 'Existing reference list');
-      await page.screenshot({ path: `${output}/docs-pasted-${mode}-${theme}.png`, fullPage: true });
+      await hideCarets(page); await page.screenshot({ path: `${output}/docs-pasted-${mode}-${theme}.png`, fullPage: true });
     }
     await page.close();
   }

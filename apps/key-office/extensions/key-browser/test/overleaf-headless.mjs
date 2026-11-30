@@ -1,6 +1,6 @@
 import { readFile, mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import { withExtension, mockLibrary } from './extension-harness.mjs';
+import { withExtension, mockLibrary, hideCarets } from './extension-harness.mjs';
 import harness from '../../../scripts/specimen-harness.cjs';
 const output = process.env.KEY_SPECIMEN_SHOTS || '/tmp/key-specimens'; await mkdir(output, { recursive: true });
 const html = await readFile(new URL('fixtures/overleaf.html', import.meta.url), 'utf8'), documents = JSON.parse(/id="fixture-documents">([^<]*)<\/script>/.exec(html)[1]);
@@ -18,11 +18,11 @@ await withExtension(async (context, worker) => {
     await page.locator('.cm-content').waitFor(); await page.evaluate(() => overleafFixture.view.focus()); await page.locator('[data-key-browser="button"]').waitFor(); await page.keyboard.type('@key/');
     const picker = page.frameLocator('iframe[data-key-browser="picker"]'); await picker.locator('[id^="source-"][role="option"]').first().waitFor();
     await picker.getByLabel('Project bibliography').selectOption('references.bib'); await picker.getByRole('combobox', { name: 'Search your library' }).press('Enter');
-    await page.screenshot({ path: `${output}/overleaf-picker-${theme}.png`, fullPage: true });
+    await hideCarets(page); await page.screenshot({ path: `${output}/overleaf-picker-${theme}.png`, fullPage: true });
     await picker.getByRole('button', { name: 'Insert citation', exact: true }).click(); await page.locator('iframe[data-key-browser="picker"]').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => overleafFixture.current()), 'main.tex');
     assert.ok((await page.evaluate(() => overleafFixture.view.state.doc.toString())).includes('\\cite{doe2024}'));
-    await page.screenshot({ path: `${output}/overleaf-restored-${theme}.png`, fullPage: true });
+    await hideCarets(page); await page.screenshot({ path: `${output}/overleaf-restored-${theme}.png`, fullPage: true });
     await page.locator('[data-file-name="references.bib"] button').click(); assert.equal(await page.evaluate(() => overleafFixture.view.state.doc.toString()), patched);
     await page.close();
   }
