@@ -53,7 +53,7 @@ it("labels and collapses anchored relation groups separately", async () => {
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
     if (command === "store_database_operators") return {} as T;
     if (command === "store_database_open") return { revision: 1, rowCount: 2, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "relation", name: "Related", type: "relation", config: {} }], titleColumn: "title", views: [view] } } as T;
-    if (command === "store_database_window") return { revision: 1, total: 2, groups: refs.map((ref, index) => ({ key: `record:db2#${ref.anchor}`, value: { kind: ref.kind, id: ref.id, anchor: ref.anchor }, offset: index, count: 1 })), resolvedRefs: refs, rows: refs.map((ref, index) => ({ id: `r${index}`, rank: `${index}`, subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false })) } as T;
+    if (command === "store_database_window") return { revision: 1, total: 2, groups: refs.map((ref, index) => ({ key: `record:db2#${ref.anchor}`, value: { kind: ref.kind, id: ref.id, anchor: ref.anchor }, offset: index, count: 1 })), resolvedRefs: refs, rows: refs.map((_, index) => ({ id: `r${index}`, rank: `${index}`, subject: null, cells: { title: `Row ${index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false })) } as T;
     if (command === "store_database_apply") { view = (args!.ops as { view: Record<string, unknown> }[])[0].view; return { revision: 1, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);
   };

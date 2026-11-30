@@ -9,13 +9,6 @@ export interface DatabaseColumn { id: string; name: string; type: string; config
 export interface DatabaseRollupField { id: string; name: string; type: string; of: "database" | "source" }
 export interface DatabaseFormulaCheck { ok: boolean; resultType?: "text" | "number" | "date" | "boolean"; error?: { message: string; from: number; to: number }; fields: { id: string; name: string; type: string }[]; blocks?: import("./FormulaBuilder").Block | null }
 export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar" | "timeline";
-export interface DatabaseLayoutOptions {
-  board?: { groupColumn: string; subGroupColumn?: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
-  list?: { properties: string[] };
-  gallery?: { properties: string[]; size: "small" | "medium" | "large" };
-  calendar?: { dateColumn: string; mode: "month" | "week" };
-  timeline?: { startColumn: string; endColumn?: string; zoom: "day" | "week" | "month" | "quarter"; properties: string[] };
-}
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
@@ -23,7 +16,7 @@ export interface DatabasePageRow extends DatabaseRow { databaseId: string; body:
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
 export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[]; utcOffsetMinutes?: number }
 export interface DatabaseWindow { revision: number; rows: DatabaseWindowRow[]; groups: { key: string; value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
-export interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
+interface DatabaseOpen { schema: DatabaseSchema; revision: number; rowCount: number }
 export interface DatabaseRecord { id: string; kind: string; documentHash: string | null; title: string; properties: Record<string, unknown>; body: string; revision: number; updatedAt: number }
 export type DatabaseOp =
   | { type: "setCell"; rowId: string; columnId: string; value: unknown }
@@ -36,9 +29,9 @@ export type DatabaseOp =
   | { type: "addColumn"; column: DatabaseColumn; index?: number } | { type: "updateColumn"; column: DatabaseColumn }
   | { type: "deleteColumn"; columnId: string } | { type: "reorderColumns"; columnIds: string[] }
   | { type: "addView" | "updateView"; view: Record<string, unknown> } | { type: "deleteView"; viewId: string };
-export interface DatabaseJournalEntry { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean }
+interface DatabaseJournalEntry { seq: number; kind: string; label: string; count: number; createdAt: number; ids: string[]; undone: boolean }
 export interface DatabaseApply { revision: number; rows: DatabasePageRow[]; deletedRowIds: string[]; entry: DatabaseJournalEntry | null }
-export type DatabaseResidency = "shown" | "warm" | "putAway";
+type DatabaseResidency = "shown" | "warm" | "putAway";
 
 /** Typed command surface. The host controls ordering, filtering and grouping. */
 export function databaseCommands(invoke: Invoke, workspaceId: string) {

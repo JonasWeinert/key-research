@@ -6,7 +6,7 @@ import { Icon } from "./icons";
 import { DatabaseBoardWindow } from "./database-board-window";
 import { boardCellValue, boardGroups, prepareBoardReorder, type BoardGroup } from "./database-board-model";
 import { cellOptions, displayCell } from "./database-cell-model";
-import { databaseCommands, type DatabaseClient, type DatabaseColumn, type DatabaseViewSpec, type DatabaseWindow, type DatabaseWindowRow } from "./database-client";
+import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindow, type DatabaseWindowRow } from "./database-client";
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";

@@ -346,7 +346,7 @@ describe("database client", () => {
   });
 
   it("aligns an insertion to the host's manual position after leaving a sorted view", async () => {
-    const { client, commands } = fixture();
+    const { client } = fixture();
     client.setViewport({}, 0, 5); await client.open(); await settled();
     const preparation = deferred<DatabaseOp[]>();
     const pending = client.stageRow({ kind: "insert", before: null, row: row(60_000) }, () => preparation.promise);

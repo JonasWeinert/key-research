@@ -408,8 +408,10 @@ them outside the sandbox.
       All non-socket tests passed (920 across the workspace); the nine tests in
       `src/main/ai/client.test.ts` could not bind loopback and need an outside rerun.
       Typecheck, theme validation and the Electron build passed.
-- [ ] 7.3 Compiler warnings introduced by this work are gone; dead code, leftover debug
+- [x] 7.3 Compiler warnings introduced by this work are gone; dead code, leftover debug
       output and unused exports from earlier phases are removed.
+      Focused tests and workspace typecheck passed. React imports needed by the classic
+      JSX test transform remain; the Rust warnings reported by the host predate this work.
 - [ ] 7.4 Read the whole diff against `main` once as a reviewer would. Look for: anything
       that sorts, filters or searches rows in TypeScript; any query per cell or per row in
       a window path; any place a snapshot or resolved data can be retained after its

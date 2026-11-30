@@ -160,7 +160,7 @@ export default function UserDatabasePage(
       setPosition({ row: index, column: 0 });
       client.setViewport(spec, index, 40, focused ? "foreground" : "visible");
       setRevealScroll(index);
-    }).catch((error) => {
+    }).catch(() => {
       if (active) reportError();
     });
     return () => {

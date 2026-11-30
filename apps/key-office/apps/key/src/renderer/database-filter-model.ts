@@ -2,7 +2,7 @@ import { cellOptions, dateParts, formatDatabaseDate } from "./database-cell-mode
 import type { DatabaseColumn, DatabaseFilter } from "./database-client";
 
 type Condition = Extract<DatabaseFilter, { kind: "condition" }>;
-export type FilterPath = (number | "not")[];
+type FilterPath = (number | "not")[];
 export interface FilterChip { path: FilterPath; condition: Condition; context: string[] }
 
 /** A chip points into the saved tree, preserving the surrounding group semantics. */

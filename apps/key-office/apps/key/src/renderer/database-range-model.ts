@@ -1,6 +1,6 @@
 /** A group header sits immediately before its host-provided row offset. */
 export interface RangeGroup { value: unknown; count: number; offset: number }
-export type RangeSlot = { kind: "group"; group: RangeGroup } | { kind: "row"; index: number };
+type RangeSlot = { kind: "group"; group: RangeGroup } | { kind: "row"; index: number };
 
 /** Select-option groups keep their identity when the option is renamed. */
 export function rangeGroupKey(value: unknown): string {

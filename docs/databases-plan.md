@@ -390,6 +390,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.3 removes unused database declarations, imports and parameters. Thirteen
+  focused renderer test files (67 tests) and workspace typecheck passed. The extra
+  unused-declaration check flags React imports required by the classic JSX test
+  transform; removing them caused runtime failures, so they remain. The host build's
+  key-review and `library_removed_documents` warnings also exist on `main`. Database
+  benchmark output and production error/oversize diagnostics are intentional.
+
 - Phase 7.2: workspace tests passed 920 tests outside the socket-dependent AI client
   file; its nine tests failed with `listen EPERM` and need an outside rerun. Workspace
   typecheck, theme-colour validation and the Electron production build passed headlessly.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
 import * as React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import WorkspaceContent from "./WorkspaceContent";
 
 vi.mock("./UserDatabasePage", () => ({ default: () => <p>Table database route</p> }));

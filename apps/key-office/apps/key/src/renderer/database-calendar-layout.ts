@@ -1,7 +1,7 @@
 import { calendarDays } from "./database-calendar-model";
 import type { DatabaseWindowRow } from "./database-client";
 
-export interface CalendarSegment { row: DatabaseWindowRow; start: number; end: number; lane: number }
+interface CalendarSegment { row: DatabaseWindowRow; start: number; end: number; lane: number }
 
 /** Place each host-ordered span in the first lane free for all its days of a week. */
 export function calendarWeekSegments(rows: DatabaseWindowRow[], column: string, days: string[]): CalendarSegment[] {

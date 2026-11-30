@@ -44,7 +44,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
       writer.current = new DatabaseRowBodyWriter(commands, client, rowId, full.body);
       setParent(parentId && parentEnd ? { id: parentId, title: parentEnd.anchorLabel || parentEnd.title || "Untitled row" } : undefined);
       setRefs(ends); setRow(merged);
-    })().catch(reason => { if (active) toast("Could not open this row. Try again."); });
+    })().catch(() => { if (active) toast("Could not open this row. Try again."); });
     return () => { active = false; alive.current = false; };
   }, [client, rowId, index, commands]);
   const leave = async (action: () => void | Promise<void>) => {

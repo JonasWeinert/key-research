@@ -51,7 +51,7 @@ export function columnOfType(id: string, type: string): DatabaseColumn {
 }
 
 /** Remove conditions referencing a column; an empty group has no condition. */
-export function withoutColumnFilter(filter: import("./database-client").DatabaseFilter | null, columnId: string): import("./database-client").DatabaseFilter | null {
+function withoutColumnFilter(filter: import("./database-client").DatabaseFilter | null, columnId: string): import("./database-client").DatabaseFilter | null {
   if (!filter) return null;
   if (filter.kind === "condition") return filter.column === columnId ? null : filter;
   if (filter.kind === "not") {
