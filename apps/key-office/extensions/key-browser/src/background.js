@@ -2,7 +2,8 @@
 //
 // A job from Key is an article's address. It opens in a background tab inside a collapsed "Key"
 // tab group. A PDF answer is handed to Key and the tab closed. An article page is searched for
-// its PDF (find-pdf.js) and the tab sent on to it, twice at most; a page that points to none
+// its PDF (find-pdf.js) and the tab sent on to it, twice at most (a page that answers in the
+// PDF's place gets a moment to send the tab on by itself first); a page that points to none
 // is sent on, once, to the PDF's own address when Key knows it (`job.pdf`, on the site the tab
 // is on). The article's page goes to Key as it stands (its HTML), so that Key can keep it as
 // the source's page when no PDF comes. A page that asks the person
@@ -179,6 +180,8 @@ function ownPdf(job, tabUrl) {
     const here = new URL(tabUrl);
     if (here.protocol !== "https:") return undefined;
     if (here.hostname !== pdf.hostname) pdf.host = here.host;
+    // Shown in the tab, where its answer is read: not sent to the person's Downloads folder.
+    pdf.searchParams.delete("download");
     return pdf.href === here.href ? undefined : pdf.href;
   } catch {
     return undefined;
@@ -274,8 +277,17 @@ async function look(tabId) {
 api.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (change.status !== "complete") return;
   void (async () => {
-    const job = (await jobs())[tabId];
+    let job = (await jobs())[tabId];
     if (!job || job.delivering) return;
+    // A page where a PDF's address was asked for is often a stop on the way (ScienceDirect's
+    // "redirecting" page sends the tab on to the file by itself): it is given a moment to
+    // do that before anything is decided about it.
+    if (job.followed > 0 || job.direct) {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      job = (await jobs())[tabId];
+      const now = await api.tabs.get(tabId).catch(() => undefined);
+      if (!job || job.delivering || !now || now.status !== "complete" || now.url !== tab.url) return;
+    }
     const host = (() => {
       try {
         return new URL(tab.url ?? "").hostname;
