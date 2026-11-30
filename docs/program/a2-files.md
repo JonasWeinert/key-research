@@ -81,7 +81,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 9 Implement workspace-scoped Rust PTY lifecycle — test: headless shell input/output, resize, exit, close and session isolation tests.
 - [ ] 10 Add themed xterm pane and folder terminal entry points — test: mocked terminal lifecycle tests and static headless specimen interaction.
   BLOCKED: @xterm/xterm and @xterm/addon-fit are absent from node_modules and the npm cache; registry lookup fails ENOTFOUND. The cached @xterm/headless is a parser without a browser renderer and cannot supply this pane. No terminal UI substitute is shipped.
-- [ ] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
+- [x] 11 Detect cached project interpreters and environment candidates — test: Rust environment fixture tests for venv, uv, Poetry, Pipenv, pyenv, conda/mamba, renv and package.json.
 - [ ] 12 Build run argv and persist per-folder environment choices — test: Rust run tests for filenames with shell metacharacters, unavailable tools and stored choices; renderer run/exit tests.
 - [ ] 13 Register file and terminal commands using the D2 shim — test: registration tests for contexts/enabled/run and existing shortcut preservation.
 - [ ] 14 Inspect light/dark static specimens and complete targeted integration checks — test: headless Chromium screenshots personally inspected, focused build/theme checks and all touched-module tests.

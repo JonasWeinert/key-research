@@ -11,10 +11,18 @@ pub fn folder(library: &Library, id: &str, dir: &str) -> Result<PathBuf, String>
     Ok(path)
 }
 pub fn dispatch(library: &Library, command: &str, args: &Value) -> Option<Result<Output, String>> {
-    if !matches!(command, "file_terminal_open" | "file_terminal_input" | "file_terminal_resize" | "file_terminal_poll" | "file_terminal_close") { return None; }
+    if !matches!(command, "file_environments" | "file_terminal_open" | "file_terminal_input" | "file_terminal_resize" | "file_terminal_poll" | "file_terminal_close") { return None; }
     let run = || -> Result<Output, String> {
         let owner = library.store.root().to_string_lossy(); let terminals = &library.file_terminals;
         match command {
+            "file_environments" => {
+                let id: String=arg(args,"folderId")?;
+                let dir=arg::<Option<String>>(args,"dir")?.unwrap_or_default();
+                let cwd=folder(library,&id,&dir)?;
+                let root=folder(library,&id,"")?;
+                let home=std::env::var_os("HOME").map(PathBuf::from).ok_or("Home directory unavailable")?;
+                json_output(library.file_environments.get(&root,&cwd,&home,&std::env::var_os("PATH").unwrap_or_default(),arg::<Option<bool>>(args,"refresh")?.unwrap_or(false))?)
+            }
             "file_terminal_open" => {
                 let dir = arg::<Option<String>>(args,"dir")?.unwrap_or_default();
                 let cwd = folder(library, &arg::<String>(args,"folderId")?, &dir)?;
