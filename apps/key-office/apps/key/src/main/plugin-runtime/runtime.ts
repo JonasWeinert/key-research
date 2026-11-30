@@ -7,8 +7,7 @@
 // A crashed renderer's plugins re-activate on demand: surfaces still mounted are mounted again.
 import type { Manifest } from "@key/plugin-api";
 import type { FromPlugin, Patch, ToPlugin } from "../../../../../packages/plugin-ui/src/protocol";
-import type { ActionReply } from "../../shared/actions";
-import { pluginCaller, type KernelBridge } from "./kernel-bridge";
+import { pluginCaller, type KernelBridge, type KernelReply } from "./kernel-bridge";
 import type { RendererPool, Tier } from "./pool";
 
 /** A port as both ends use it (Electron's MessagePortMain, Node's MessagePort in tests). */
@@ -56,7 +55,7 @@ interface Connection {
   pluginId: string;
   port: PortEnd;
   ready: Promise<void>;
-  pending: Map<number, { resolve(reply: ActionReply): void; timer: ReturnType<typeof setTimeout> }>;
+  pending: Map<number, { resolve(reply: KernelReply): void; timer: ReturnType<typeof setTimeout> }>;
   closed: boolean;
 }
 interface MountedSurface { pluginId: string; sink: SurfaceSink; render: string; props: unknown }
@@ -157,7 +156,7 @@ export class PluginRuntime {
   }
 
   /** Runs one of the plugin's own actions in its worker. */
-  async runAction(pluginId: string, name: string, params: unknown): Promise<ActionReply> {
+  async runAction(pluginId: string, name: string, params: unknown): Promise<KernelReply> {
     const action = `${pluginId}.${name}`;
     try {
       await this.activate(pluginId);
@@ -167,7 +166,7 @@ export class PluginRuntime {
     const connection = this.connections.get(pluginId);
     if (!connection) return { ok: false, error: { action, code: "target_unavailable", message: "The plugin stopped" } };
     const id = ++this.seq;
-    return new Promise<ActionReply>((resolve) => {
+    return new Promise<KernelReply>((resolve) => {
       const timer = setTimeout(() => {
         connection.pending.delete(id);
         resolve({ ok: false, error: { action, code: "execution_failed", message: `${action} ran longer than ${this.budget} ms; the plugin was stopped` } });
@@ -215,9 +214,38 @@ export class PluginRuntime {
     }
   }
 
+  /** Connects another runtime's port as this plugin (a webview): the same calls and logs as
+   *  a worker's port. Returns its disconnect. */
+  connectPort(pluginId: string, port: PortEnd): () => void {
+    let closed = false;
+    port.listen((raw) => {
+      const message = raw as FromPlugin;
+      if (closed || !message || typeof message !== "object") return;
+      if (message.t === "log") this.options.log?.(pluginId, String(message.level), String(message.message).slice(0, 4000));
+      if (message.t !== "call" || typeof message.id !== "number") return;
+      void this.call(pluginId, String(message.method), message.params).then((reply) => {
+        if (!closed) port.post(reply.ok ? { t: "reply", id: message.id, ok: true, result: reply.result ?? null } : { t: "reply", id: message.id, ok: false, error: { code: reply.error.code, message: reply.error.message } });
+      });
+    });
+    return () => { closed = true; port.close(); };
+  }
+
+  /** A shell control's direct action (`Button.action`): run as the plugin, from a gesture. */
+  surfaceAction(surface: string, sink: SurfaceSink, name: string, params: Record<string, unknown>): Promise<KernelReply> {
+    const pluginId = this.surfacePlugin(surface, sink);
+    if (!pluginId) return Promise.resolve({ ok: false, error: { action: name, code: "target_unavailable", message: "No such surface" } });
+    return this.options.kernel.reply(pluginCaller(pluginId), name, params, { gesture: true, ...(typeof params.workspaceId === "string" ? { workspaceId: params.workspaceId } : {}) });
+  }
+
+  /** A menu entry the plugin declared, chosen by the person. */
+  menuAction(pluginId: string, name: string, params: Record<string, unknown>): Promise<KernelReply> {
+    if (!this.packages.has(pluginId)) return Promise.resolve({ ok: false, error: { action: name, code: "unknown_action", message: `No plugin ${pluginId}` } });
+    return this.options.kernel.reply(pluginCaller(pluginId), name, params, { gesture: true, ...(typeof params.workspaceId === "string" ? { workspaceId: params.workspaceId } : {}) });
+  }
+
   /** A worker's API call: `actions.run` goes to the kernel as this plugin; the kernel services
    *  that land later (`data.*`, `settings.*`, `net.fetch`) answer unknown until then. */
-  private async call(pluginId: string, method: string, params: unknown): Promise<ActionReply> {
+  private async call(pluginId: string, method: string, params: unknown): Promise<KernelReply> {
     if (method !== "actions.run") return { ok: false, error: { action: method, code: "unknown_action", message: `The kernel has no method ${method} yet` } };
     const p = params as { name?: unknown; params?: unknown } | null;
     const args = p?.params ?? {};

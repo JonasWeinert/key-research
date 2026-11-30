@@ -7,6 +7,11 @@
 // Wiring K1 means one class: `KernelBridge.reply` becomes `gate.reply` (same arguments), and
 // `gate.useRuntime(runtime.runAction)` takes over the `<pluginId>.*` route; nothing else changes.
 import type { ActionReply, ActionErrorCode } from "../../shared/actions";
+
+/** B1's reply, plus the authority's refusals (B2's REST codes; K1's shared/kernel.ts types
+ *  them for every caller when it lands). */
+export type KernelErrorCode = ActionErrorCode | "scope_denied" | "confirmation_required";
+export type KernelReply = Extract<ActionReply, { ok: true }> | { ok: false; error: { action: string; code: KernelErrorCode; message: string } };
 import type { Manifest, Permission } from "@key/plugin-api";
 
 /** A plugin caller, as K1's kernel types it (`plugin:<id>` is only its audit-log text). */
@@ -22,7 +27,7 @@ export interface CallOptions {
 
 /** K1's `KernelGate.reply` (main/kernel/gate.ts): decide, run on the decision's route, report. */
 export interface KernelBridge {
-  reply(caller: PluginCaller, action: string, params: Record<string, unknown>, options: CallOptions): Promise<ActionReply>;
+  reply(caller: PluginCaller, action: string, params: Record<string, unknown>, options: CallOptions): Promise<KernelReply>;
 }
 
 /** What the interim kernel needs from main. */
@@ -35,12 +40,12 @@ export interface InterimKernelDeps {
   /** Whether an action is destructive (the register's fact). */
   destructive(name: string): boolean;
   /** A sandboxed plugin's own action, run in its worker. */
-  pluginAction(pluginId: string, name: string, params: unknown): Promise<ActionReply>;
+  pluginAction(pluginId: string, name: string, params: unknown): Promise<KernelReply>;
   /** Plugin ids with a running runtime (to route `<id>.*` names to their owner). */
   pluginIds(): string[];
 }
 
-const refuse = (action: string, code: ActionErrorCode, message: string): ActionReply => ({ ok: false, error: { action, code, message } });
+const refuse = (action: string, code: KernelErrorCode, message: string): KernelReply => ({ ok: false, error: { action, code, message } });
 export const patternMatches = (pattern: string, name: string) => (pattern.endsWith(".*") ? name.startsWith(pattern.slice(0, -1)) : pattern === name);
 
 /** Whether a plugin may call an action: its own namespace always, others by `actions` grant. */
@@ -52,7 +57,7 @@ export function actionGranted(manifest: Manifest, name: string): boolean {
 export class InterimKernel implements KernelBridge {
   constructor(private readonly deps: InterimKernelDeps) {}
 
-  async reply(caller: PluginCaller, name: string, args: Record<string, unknown>, { gesture }: CallOptions): Promise<ActionReply> {
+  async reply(caller: PluginCaller, name: string, args: Record<string, unknown>, { gesture }: CallOptions): Promise<KernelReply> {
     const manifest = this.deps.manifest(caller.pluginId);
     if (!manifest) return refuse(name, "unknown_action", `${callerText(caller)} is not a running plugin`);
     if (!actionGranted(manifest, name)) return refuse(name, "scope_denied", `${callerText(caller)} has no grant for ${name}`);

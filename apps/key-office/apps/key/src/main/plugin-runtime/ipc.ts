@@ -1,0 +1,133 @@
+// Sets up sandboxed JS plugins in main: the pool, the router, the kernel bridge, webviews and
+// the IPC the shell's plugin surfaces use. The shell may mount only a component the plugin's
+// manifest contributes, and events reach a surface only from the window that mounted it.
+import { app, ipcMain, type BrowserWindow, type WebContents } from "electron";
+import { readFile, stat } from "node:fs/promises";
+import { extname } from "node:path";
+import type { Manifest, UiSource } from "@key/plugin-api";
+import type { ActionReply } from "../../shared/actions";
+import type { KernelReply } from "./kernel-bridge";
+import { InterimKernel, type KernelBridge } from "./kernel-bridge";
+import { RendererPool, type PoolOptions } from "./pool";
+import { PluginRuntime, type SurfaceSink } from "./runtime";
+import { ElectronSandbox, electronChannel } from "./sandbox";
+import { packageFile, WebviewHost } from "./webview";
+import type { DevPlugin } from "./dev-loader";
+
+export interface PluginHostDeps {
+  preloadDir: string;
+  run(name: string, params: Record<string, unknown>, options: { gesture?: boolean }): Promise<ActionReply>;
+  destructive(name: string): boolean;
+  window(contents: WebContents): BrowserWindow | null;
+  pool?: Partial<PoolOptions>;
+  /** K1's gate when it lands; the interim kernel otherwise. */
+  kernel?: KernelBridge;
+  log?(pluginId: string, level: string, message: string): void;
+}
+
+/** What the shell is told about a running third-party plugin. */
+export interface PluginSummary { id: string; name: string; version: string; contributes: Manifest["contributes"] }
+
+const tree = (ui: UiSource | null | undefined) => (ui?.kind === "tree" ? ui.render : undefined);
+/** Every component name a manifest lets the shell mount. */
+export function mountableComponents(manifest: Manifest): Set<string> {
+  const c = manifest.contributes ?? {};
+  const names = [...(c.panels ?? []).map((p) => tree(p.ui)), ...(c.inspectorSections ?? []).map((s) => tree(s.ui)), ...(c.views ?? []).map((v) => tree(v.ui)), ...(c.columnTypes ?? []).flatMap((t) => [tree(t.cell), tree(t.editor)])];
+  return new Set(names.filter((n): n is string => !!n));
+}
+export function webviewEntries(manifest: Manifest): Set<string> {
+  const c = manifest.contributes ?? {};
+  return new Set([...(c.panels ?? []), ...(c.inspectorSections ?? []), ...(c.views ?? [])].flatMap((x) => (x.ui.kind === "webview" ? [x.ui.entry] : [])));
+}
+
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
+
+export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
+  const sandboxes = new Set<ElectronSandbox>();
+  const pool = new RendererPool((tier, _solo, label) => {
+    const sandbox = new ElectronSandbox({ tier, label, preloadDir: deps.preloadDir });
+    sandbox.workerError = (id, message) => deps.log?.(id, "error", message);
+    sandboxes.add(sandbox);
+    sandbox.onExit(() => sandboxes.delete(sandbox));
+    return sandbox;
+  }, deps.pool, { crashed: (_renderer, lost, reason) => runtime.lost(lost, reason) });
+  const kernel = deps.kernel ?? new InterimKernel({
+    manifest: (id) => runtime.manifest(id),
+    run: deps.run,
+    destructive: deps.destructive,
+    pluginAction: (id, name, params) => runtime.runAction(id, name, params),
+    pluginIds: () => runtime.pluginIds(),
+  });
+  const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, log: deps.log });
+  const roots = new Map<string, string>();
+  for (const plugin of plugins) {
+    runtime.register(plugin);
+    roots.set(plugin.manifest.id, plugin.root);
+  }
+  const webviews = new WebviewHost({ preloadDir: deps.preloadDir, packageRoot: (id) => roots.get(id), connect: (id, port) => runtime.connectPort(id, port) });
+
+  const sinks = new WeakMap<WebContents, SurfaceSink>();
+  const sinkOf = (contents: WebContents) => {
+    let sink = sinks.get(contents);
+    if (!sink) {
+      const created: SurfaceSink = { send: (m) => !contents.isDestroyed() && contents.send("plugin-ui:message", m), alive: () => !contents.isDestroyed() };
+      sinks.set(contents, created);
+      contents.once("destroyed", () => runtime.forget(created));
+      contents.on("did-start-navigation", (_e, _url, inPlace, isMainFrame) => { if (isMainFrame && !inPlace) runtime.forget(created); });
+      sink = created;
+    }
+    return sink;
+  };
+  const str = (v: unknown, max = 512) => typeof v === "string" && v.length > 0 && v.length <= max;
+  const json = (v: unknown) => { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } };
+
+  ipcMain.handle("plugin-ui:plugins", (): PluginSummary[] => runtime.pluginIds().map((id) => {
+    const m = runtime.manifest(id)!;
+    return { id, name: m.name, version: m.version, contributes: m.contributes ?? {} };
+  }));
+  ipcMain.on("plugin-ui:mount", (event, surface, pluginId, render, props) => {
+    const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
+    if (!str(surface) || !manifest || !mountableComponents(manifest).has(render)) return;
+    void runtime.mount(surface, pluginId, render, json(props), sinkOf(event.sender));
+  });
+  ipcMain.on("plugin-ui:update", (event, surface, props) => {
+    if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.update(surface, json(props));
+  });
+  ipcMain.on("plugin-ui:unmount", (event, surface) => {
+    if (str(surface) && runtime.surfacePlugin(surface, sinkOf(event.sender))) runtime.unmount(surface);
+  });
+  ipcMain.on("plugin-ui:event", (event, surface, handler, args) => {
+    if (str(surface) && str(handler, 128) && Array.isArray(args)) runtime.event(surface, sinkOf(event.sender), handler, json(args));
+  });
+  ipcMain.handle("plugin-ui:action", (event, surface, name, params) =>
+    str(surface) && str(name, 256) ? runtime.surfaceAction(surface, sinkOf(event.sender), name, (json(params) ?? {}) as Record<string, unknown>) : { ok: false, error: { action: String(name), code: "invalid_params", message: "Bad action" } });
+  ipcMain.handle("plugin-ui:menu", (_event, pluginId, name, params) => {
+    const manifest = str(pluginId) ? runtime.manifest(pluginId) : undefined;
+    // Only an action one of the plugin's own menu entries names.
+    if (!manifest || !(manifest.contributes?.menus ?? []).some((m) => m.action === name)) return { ok: false, error: { action: String(name), code: "unknown_action", message: "Not a menu action of this plugin" } };
+    return runtime.menuAction(pluginId, name, (json(params) ?? {}) as Record<string, unknown>);
+  });
+  ipcMain.on("plugin-ui:restart", (_event, pluginId) => { if (str(pluginId) && runtime.manifest(pluginId)) runtime.restart(pluginId); });
+  ipcMain.handle("plugin-ui:asset", async (_event, pluginId, path) => {
+    const root = str(pluginId) ? roots.get(pluginId) : undefined;
+    const file = root && str(path) ? await packageFile(root, path) : undefined;
+    const type = file && IMAGE_TYPES[extname(file).toLowerCase()];
+    if (!file || !type || (await stat(file)).size > 2 * 1024 * 1024) return null;
+    return `data:${type};base64,${(await readFile(file)).toString("base64")}`;
+  });
+  ipcMain.on("plugin-ui:webview", (event, op, id, payload) => {
+    if (!str(id)) return;
+    const p = (payload ?? {}) as { pluginId?: string; entry?: string; bounds?: Electron.Rectangle; tokens?: Record<string, string> };
+    const bounds = p.bounds && ["x", "y", "width", "height"].every((k) => Number.isFinite((p.bounds as unknown as Record<string, number>)[k])) ? { x: Math.round(p.bounds.x), y: Math.round(p.bounds.y), width: Math.max(0, Math.round(p.bounds.width)), height: Math.max(0, Math.round(p.bounds.height)) } : undefined;
+    if (op === "close") webviews.close(id);
+    else if (op === "move" && bounds) webviews.move(id, bounds);
+    else if (op === "show" && bounds && str(p.pluginId) && str(p.entry)) {
+      const manifest = runtime.manifest(p.pluginId!);
+      const window = deps.window(event.sender);
+      if (manifest && window && webviewEntries(manifest).has(p.entry!)) webviews.show(id, window, p.pluginId!, p.entry!, bounds, (json(p.tokens) ?? {}) as Record<string, string>);
+    }
+  });
+
+  app.on("before-quit", () => { webviews.closeAll(); runtime.dispose(); pool.dispose(); });
+  return { runtime, pool, sandboxes, webviews };
+}

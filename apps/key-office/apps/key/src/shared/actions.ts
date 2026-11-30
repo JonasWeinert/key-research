@@ -21,8 +21,7 @@ export interface ActionTransportOptions {
   background?: boolean;
   supersede?: string;
 }
-/** `scope_denied` and `confirmation_required` come from the authority (a caller's grant). */
-export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed" | "scope_denied" | "confirmation_required";
+export type ActionErrorCode = "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed";
 export interface ActionFailure { action: string; code: ActionErrorCode; message: string }
 /** Internal host/IPC envelope; public action calls unwrap successes to the existing JSON. */
 export interface ActionDispatch { command: string; args: Record<string, unknown> }

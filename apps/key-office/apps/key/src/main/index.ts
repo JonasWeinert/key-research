@@ -45,7 +45,7 @@ import { startBibSync } from "./bib-sync";
 import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
-import { ActionCatalogueService } from "./actions";
+import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
 import { MainPlugins } from "./app-plugins";
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
@@ -69,6 +69,10 @@ import { fatal, installErrorHandlers, notify, serveNotices, isTestRun } from "./
 import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
+import { devPluginFolders, loadDevPlugin } from "./plugin-runtime/dev-loader";
+import { startPluginHost } from "./plugin-runtime/ipc";
+import { POOL_SCHEME_PRIVILEGES } from "./plugin-runtime/sandbox";
+import { WEBVIEW_SCHEME_PRIVILEGES } from "./plugin-runtime/webview";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
 import { citationTarget } from "./citation-deep-links";
 import { BrowserService, creatingPage } from "./browser/pages";
@@ -526,6 +530,7 @@ function dismissSearchPreview(sourceViewId: string) {
   if (w) layout(w);
 }
 const preload = join(__dirname, "../preload/index.js");
+let pluginHost: ReturnType<typeof startPluginHost> | undefined;
 const renderer = join(__dirname, "../renderer");
 /** The icon kind a view's tab shows. */
 function viewKind(v: OwnedView | undefined) {
@@ -3777,7 +3782,7 @@ function baseMenu() {
 }
 startupMark("main-evaluated");
 app.setName("Key");
-registerMediaScheme();
+registerMediaScheme(POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES);
 listenForDeepLinks();
 if (process.env.KEY_USER_DATA)
   app.setPath("userData", process.env.KEY_USER_DATA);
@@ -3952,6 +3957,21 @@ else
         },
       });
       if (testMode) (globalThis as { __keyShows?: () => unknown }).__keyShows = () => slideShows.list();
+      // Third-party JS plugins: off unless the developer flag names packages (plugin-runtime/).
+      const devFolders = devPluginFolders();
+      if (devFolders.length) {
+        const loaded = await Promise.allSettled(devFolders.map((folder) => loadDevPlugin(folder)));
+        for (const failed of loaded) if (failed.status === "rejected") console.error(`[plugins] ${failed.reason instanceof Error ? failed.reason.message : failed.reason}`);
+        const catalogue = actionCatalogue;
+        pluginHost = startPluginHost({
+          preloadDir: dirname(preload),
+          run: (name, params, options) => catalogue.reply(name, params, options),
+          destructive: (name) => DESTRUCTIVE_ACTIONS.has(name),
+          window: (contents) => BrowserWindow.fromWebContents(contents),
+          log: (pluginId, level, message) => console.log(`[plugin ${pluginId}] ${level}: ${message}`),
+        }, loaded.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
+        if (testMode) (globalThis as { __keyPlugins?: unknown }).__keyPlugins = pluginHost;
+      } else ipcMain.handle("plugin-ui:plugins", () => []);
       ipcMain.on("key:native-edit-history", (event, undo: unknown) => {
         if (undo === true) event.sender.undo();
         else if (undo === false) event.sender.redo();
