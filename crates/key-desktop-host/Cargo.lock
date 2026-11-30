@@ -2356,6 +2356,7 @@ dependencies = [
  "key-connectors",
  "key-embed",
  "key-endnote",
+ "key-files",
  "key-index",
  "key-library",
  "key-models",
@@ -2401,6 +2402,16 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "key-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
  "tempfile",
 ]
 

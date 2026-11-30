@@ -72,7 +72,7 @@ Dependency fetch failures are recorded per affected item; no substitute editor/P
 - [x] 1 Detect text content and preserve UTF-8/UTF-16 encodings — test: `content` Rust tests with extensionless, misleading extensions, BOMs and binary controls.
 - [x] 2 Read bounded windows of large files with revision checks — test: `windows` Rust tests on a sparse 100 MB file and split Unicode characters.
 - [x] 3 Save complete text atomically with disk conflict protection — test: `save` Rust tests for same-size external edits, permissions, BOM/newlines and partial-save refusal.
-- [ ] 4 Expose file operations through workspace-scoped host commands — test: file dispatch tests for unknown IDs, escaped paths and read/save round trips.
+- [x] 4 Expose file operations through workspace-scoped host commands — test: file dispatch tests for unknown IDs, escaped paths and read/save round trips.
 - [ ] 5 Add CodeMirror editing, language modes and themed controls — test: focused editor Vitest/headless editing tests for find/replace, folding, multicursor, indentation and wrap.
 - [ ] 6 Integrate detected text and lazy paging in linked file tabs — test: file controller tests for stale loads, save queues, external reload and conflicts.
 - [ ] 7 Offer bounded CSV/TSV table views alongside source text — test: Rust delimited tests for quotes/newlines and limits; renderer table tests.

@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 use std::path::{Path, PathBuf};
 
 pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> Option<Result<Output, String>> {
+    if let Some(result) = super::file_commands::dispatch(library, command, args) { return Some(result); }
     let store = &library.store;
     let result = match command {
         "store_linked_folders" => store.linked_folders().and_then(json_output),

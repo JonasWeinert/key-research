@@ -2,3 +2,4 @@
 pub mod content;
 pub mod windows;
 pub mod save;
+pub mod commands;
