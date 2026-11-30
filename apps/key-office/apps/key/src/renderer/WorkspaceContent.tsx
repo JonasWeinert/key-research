@@ -12,7 +12,8 @@ import { EntryDetails } from "./EntryTools";
 import { RecordProperties } from "./RecordProperties";
 import { ItemPage } from "./ItemPage";
 import { readAppearance } from "./page-appearance";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ContributedView, contributeView, type ViewContext } from "./contributions/views";
 import LibraryHome, {
   type LibrarySource,
   type LibraryHit,
@@ -253,6 +254,26 @@ export interface ContentSpec {
   /** A document tab's editor: "pptx" for a deck. */
   format?: "docx" | "pptx";
 }
+type ViewSpec = ContentSpec & { docked?: DockedPanel; panelTab?: string };
+const view = (owner: string, id: string, title: string, icon: string, opens: string[], render: (cx: ViewContext<ViewSpec>) => ReactNode) =>
+  contributeView<ViewSpec>(owner, { id, title, icon, opens, ui: { kind: "native", component: id } }, render);
+view("org.key.library", "source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
+view("org.key.web", "webpage", "Web page", "globe", [], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <WebPageReader invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} panelTab={spec.panelTab as "details" | undefined} />);
+view("org.key.canvas", "canvas", "Canvas", "canvas", ["canvas"], ({ invoke, workspaceId, viewId, spec }) => spec.canvasId && <CanvasPage invoke={invoke} workspaceId={workspaceId} canvasId={spec.canvasId} viewId={viewId} />);
+view("org.key.library", "highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
+view("org.key.library", "inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+view("org.key.review", "review", "Review", "checklist", ["review"], ({ invoke, workspaceId, viewId, spec, active }) => spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={active} />);
+view("org.key.literature", "databases", "Database search", "database", [], ({ invoke, workspaceId, viewId, active }) => <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+view("org.key.search", "search", "Search", "search", [], ({ invoke, workspaceId, viewId, active }) => <SearchPage invoke={invoke} workspaceId={workspaceId} active={active} viewId={viewId} />);
+view("org.key.files", "terminal", "Terminal", "terminal", [], ({ workspaceId, spec }) => spec.folderId && <TerminalPane workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />);
+view("org.key.files", "file", "File", "doc", ["file"], ({ invoke, workspaceId, spec }) => spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />);
+view("org.key.office", "document", "Document", "doc", [], ({ invoke, workspaceId, viewId, spec, suspended }) => (
+  <DocumentPane invoke={invoke} workspaceId={workspaceId} viewId={viewId} path={spec.path} template={spec.template} recovered={spec.recovered} hostDoc={spec.hostDoc} format={spec.format} suspended={suspended} />
+));
+for (const kind of ["person", "venue", "topic", "tag"] as const)
+  view("org.key.library", kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
+view("org.key.notes", "note", "Note", "note", ["note"], ({ invoke, workspaceId, viewId, spec }) => spec.noteId && <NotePage invoke={invoke} workspaceId={workspaceId} noteId={spec.noteId} viewId={viewId} />);
+
 export default function WorkspaceContent({
   viewId,
   spec,
@@ -785,38 +806,20 @@ export default function WorkspaceContent({
           />
         </section>
       )}
-      {section === "source" && workspaceId && spec.sourceId && (
-        <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={docked} />
-      )}
-      {section === "webpage" && workspaceId && spec.sourceId && <WebPageReader invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} panelTab={tabs.tabs.find((t) => t.views[0]?.id === viewId)?.panel?.tab as "details" | undefined} />}
-      {section === "canvas" && workspaceId && spec.canvasId && (
-        <CanvasPage invoke={invoke} workspaceId={workspaceId} canvasId={spec.canvasId} viewId={viewId} />
-      )}
-      {section === "highlights" && workspaceId && <HighlightsPage invoke={invoke} workspaceId={workspaceId} />}
-      {section === "inbox" && workspaceId && <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "review" && workspaceId && spec.entityId && <ReviewPage invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "databases" && workspaceId && <DatabaseSearchPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={visible && tabs.activeViewId === viewId} />}
-      {section === "search" && workspaceId && <SearchPage invoke={invoke} workspaceId={workspaceId} active={visible && tabs.activeViewId === viewId} viewId={viewId} />}
-      {section === "terminal" && workspaceId && spec.folderId && <TerminalPane workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />}
-      {section === "file" && workspaceId && spec.fileId && <LinkedFileView invoke={invoke} workspaceId={workspaceId} fileId={spec.fileId} />}
-      {section === "document" && workspaceId && (
-        <DocumentPane
-          invoke={invoke}
-          workspaceId={workspaceId}
-          viewId={viewId}
-          path={spec.path}
-          template={spec.template}
-          recovered={spec.recovered}
-          hostDoc={spec.hostDoc}
-          format={spec.format}
-          suspended={!visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended))}
+      {/* Tab content types are view contributions (contributions/views.tsx). */}
+      {workspaceId && (
+        <ContributedView
+          section={section}
+          cx={{
+            invoke,
+            workspaceId,
+            viewId,
+            spec: { ...spec, docked, panelTab: tabs.tabs.find((t) => t.views[0]?.id === viewId)?.panel?.tab },
+            visible,
+            active: visible && tabs.activeViewId === viewId,
+            suspended: !visible && !!tabs.tabs.some((t) => t.views.some((v) => v.id === viewId && v.suspended)),
+          }}
         />
-      )}
-      {(section === "person" || section === "venue" || section === "topic" || section === "tag") && workspaceId && spec.entityId && (
-        <EntityPage invoke={invoke} workspaceId={workspaceId} kind={section} id={spec.entityId} viewId={viewId} />
-      )}
-      {section === "note" && workspaceId && spec.noteId && (
-        <NotePage invoke={invoke} workspaceId={workspaceId} noteId={spec.noteId} viewId={viewId} />
       )}
       {section === "home" && <HomeView workspaces={workspaces} active={visible} invoke={invoke}
         openContent={openContent} openSource={source => void task(() => api().openSource(source))}
