@@ -1,6 +1,7 @@
 //! Ordinary sources with typed anchors and media properties; no parallel library.
 pub mod anchors;
 pub mod captions;
+pub mod import;
 
 use crate::{Result, Store, e, now_ms};
 use anchors::Anchor;

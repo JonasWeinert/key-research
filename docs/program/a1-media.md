@@ -63,6 +63,8 @@ Check free disk space before builds; stop below 25 GB.
   typed validated media payloads through that store without changing web/PDF
   payloads. Existing snapshots are captured by Electron; extraction moves to
   Rust while capture stays shell plumbing.
+- URL video imports retain the remote link; image URL downloading and web snapshot
+  ingestion are wired in item 15. Item 9 establishes local copies and URL video policy.
 - unAPI/link discovery produces hints; fetching arbitrary hint endpoints belongs
   to the host's safe HTTP layer, never the parser.
 
@@ -77,7 +79,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 6 Parse WebVTT/SRT captions into safe ordered transcript cues — test: `media::captions::tests`.
 - [x] 7 Persist media, validated annotations and indexed transcript text through ordinary sources — test: `media::tests`.
 - [x] 8 Expose shared extractor and media operations through host dispatch — test: `media_commands::tests`.
-- [ ] 9 Import local images/videos and URL media with stored copies, matching and provenance — test: `media::import::tests`.
+- [x] 9 Import local images/videos and URL media with stored copies, matching and provenance — test: `media::import::tests`.
 - [ ] 10 Add image zoom/pan/fit/rotate and normalized region selection — test: `media-image.test.ts` and `MediaImageViewer.test.tsx`.
 - [ ] 11 Add local video and allowlisted host playback, speed and keyboard controls — test: `media-video.test.ts` and `MediaVideoViewer.test.tsx`.
 - [ ] 12 Follow and seek captions, create/edit/delete time and transcript annotations — test: `media-transcript.test.ts`.
