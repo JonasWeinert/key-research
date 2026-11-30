@@ -96,6 +96,37 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
 
 ## K5 JS UI runtime (`wave/k5-jsui`)
+## Plugin data (K2, `wave/k2-data`)
+
+Built: key-store `plugin_data` (fields, collections, indexes, versions, scopes, bundle export
+and import, CSL-JSON carry, uninstall, queryable fields in filters, search syntax, sorts and
+column values), the `plugin.data.*` actions with a kernel-stamped caller, and the host commands.
+Wired to K1's kernel: `runAs` stamps a plugin caller as `$plugin`; the kernel's decide lets a
+plugin use its own data and checks `pluginData {plugin, write}` for export, column values,
+import, uninstall and delete (`policy::plugin_data_verdict`); main declares each enabled
+plugin's data in every host (host prelude, and on `plugin.stateChanged`) through
+`main/kernel/plugin-data.ts`; the kernel's ledger holds its idle jobs (`KERNEL_JOBS`:
+`plugin.data.upgrade.step` hourly, `plugin.data.sweep` daily), which main runs in each running
+workspace, along with plugins' due manifest jobs.
+Open:
+- K8/K5: register each runtime's `upgrade` export as the host's `Upgrader`
+  (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
+- The host prelude's declarations are stamped by main for the kernel's lifecycle without a
+  per-call kernel decision (the prelude is synchronous); calls after start go through `runAs`.
+- K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
+  field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
+  sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
+- B1 databases: a plugin-field column type in `databases/column_types.rs` (database views run on
+  snapshots, not on the library filter SQL).
+- Search: free-text search does not read plugin fields (only the field syntax `replication:failed`
+  does); adding text fields to `sources_fts` needs a declared `searchable` flag.
+- Sync: Key has no sync engine yet; scopes `item` and `plugin` are what it must carry, `cache` never.
+- Library backup: there is no library backup feature; the `key.pluginData` bundle
+  (`plugin.data.export`) is the format it should include.
+- Item kinds other than sources (notes, canvases, files, database rows) lose their plugin data
+  through `plugin.data.sweep`, not at deletion.
+
+## Structural UI (after B1 item 18)
 
 Done: pooled sandboxed renderers, `@key/plugin-ui`, the shell's kit renderer, webviews, the
 escape suite (108 checks, no escapes, pooling kept), Q11 measured (plugins.md §3.3), the

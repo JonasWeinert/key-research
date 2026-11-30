@@ -88,6 +88,19 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 /// The ledger's registration for a plugin, from its manifest.
+/// The kernel's own idle jobs on the app-wide ledger (K2): plugin data upgrades in bulk and
+/// the sweep that purges deletions past undo. Main runs each in every open workspace.
+pub const KERNEL_JOBS: &[(&str, &str, u32)] = &[("pluginDataUpgrade", "plugin.data.upgrade.step", 3_600), ("pluginDataSweep", "plugin.data.sweep", 86_400)];
+
+fn kernel_jobs() -> key_scheduler::Registration {
+    let mut r = key_scheduler::Registration::new("org.key.kernel", "Kernel", Layer::Kernel);
+    r.request.jobs = KERNEL_JOBS
+        .iter()
+        .map(|(id, action, every)| key_plugin_api::ScheduledJob { id: (*id).into(), action: (*action).into(), every_secs: *every, class: key_plugin_api::Class::Idle, when: None })
+        .collect();
+    r
+}
+
 fn registration(m: &key_plugin_api::Manifest) -> key_scheduler::Registration {
     let mut r = key_scheduler::Registration::new(&m.id, &m.name, m.layer);
     if let Some(request) = &m.scheduling {
@@ -129,8 +142,26 @@ impl Kernel {
                 kernel.registry.set_state(&id, PluginState::Disabled);
             }
         }
+        kernel.scheduler.register(kernel_jobs(), now_ms());
         kernel.events.clear();
         kernel
+    }
+
+    /// The enabled plugins' data declarations (manifest `data`), for main to declare in each
+    /// open workspace (`plugin.data.declare`, run as the plugin) when a plugin is enabled or a
+    /// workspace opens.
+    pub fn data_declarations(&self) -> Vec<Value> {
+        self.registry
+            .list()
+            .iter()
+            .filter(|p| self.registry.is_on(&p.id))
+            .filter_map(|p| self.registry.manifest(&p.id).and_then(|m| m.data.as_ref().map(|d| json!({"plugin": m.id, "data": d}))))
+            .collect()
+    }
+
+    /// A due job ran (main reports it): the ledger waits a full period for the next run.
+    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool) -> Result<(), String> {
+        self.scheduler.job_done(plugin, job, ok, now_ms()).map_err(|e| e.to_string())
     }
 
     fn wanted(&self, id: &str) -> bool {
@@ -433,6 +464,13 @@ impl Kernel {
                 _ => refuse(401, "unauthorized", "API client has been revoked"),
             };
         };
+        let manifest = match &call.caller {
+            Caller::Plugin { plugin_id } => self.registry.manifest(plugin_id),
+            _ => None,
+        };
+        if let Some(verdict) = policy::plugin_data_verdict(call, action, params, manifest) {
+            return verdict;
+        }
         policy::decide_granted(call, &grant, action, params, facts, route)
     }
 
@@ -484,7 +522,7 @@ impl Kernel {
     pub fn tick(&mut self) -> key_scheduler::Tick {
         let tick = self.scheduler.tick(now_ms());
         for id in &tick.unload {
-            if self.registry.state(id) == Some(PluginState::Active) {
+            if self.registry.state(id) == Some(PluginState::Active) && !self.registry.manifest(id).is_some_and(|m| registry::always_on(m.layer)) {
                 self.registry.set_state(id, PluginState::Idle);
                 self.changed(id);
             }

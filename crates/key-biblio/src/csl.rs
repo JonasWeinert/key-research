@@ -9,6 +9,8 @@ use key_store::Creator;
 use serde_json::{Map, Value as Json, json};
 
 const NS: &str = "csl";
+/// The key under CSL's `custom` that carries Key's per-item plugin data.
+pub const PLUGIN_DATA: &str = "keyPluginData";
 
 const NAME_VARIABLES: &[&str] = &[
     "author", "editor", "translator", "container-author", "collection-editor", "director", "interviewer", "recipient", "reviewed-author", "composer",
@@ -89,7 +91,21 @@ pub fn record(item: &Map<String, Json>, index: usize) -> Record {
         keep(&mut input, NS, "type", csl_type);
     }
     let mut record = Record { line: index + 1, ..Default::default() };
+    // Key's plugin data rides in CSL's `custom` (export.rs); the rest of `custom` is kept.
+    let mut custom = item.get("custom").cloned();
+    if let Some(Json::Object(object)) = custom.as_mut() {
+        record.plugin_data = object.remove(PLUGIN_DATA);
+    }
     for (variable, value) in item {
+        let value = if variable == "custom" {
+            match &custom {
+                Some(Json::Object(rest)) if rest.is_empty() => continue,
+                Some(rest) => rest,
+                None => value,
+            }
+        } else {
+            value
+        };
         if NAME_VARIABLES.contains(&variable.as_str()) {
             let role = role_from_csl_variable(variable);
             for n in value.as_array().into_iter().flatten() {

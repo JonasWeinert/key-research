@@ -293,6 +293,7 @@ pub const DESTRUCTIVE: &[&str] = &[
     "office.text.replaceAll",
     "office.slide.delete",
     "office.citation.remove",
+    "plugin.data.delete",
 ];
 
 /// Whether a current action name is destructive.
@@ -308,6 +309,8 @@ pub struct RegisterTable {
     pub aliases: std::collections::BTreeMap<&'static str, &'static str>,
     pub parameter_mapped: Vec<&'static str>,
     pub destructive: Vec<&'static str>,
+    /// Actions that run as the calling plugin: main or the kernel stamps the caller.
+    pub plugin_caller: Vec<&'static str>,
 }
 
 /// The table as the TypeScript federation reads it.
@@ -320,5 +323,6 @@ pub fn register_table() -> RegisterTable {
         aliases: ALIASES.iter().copied().collect(),
         parameter_mapped: PARAMETER_MAPPED.to_vec(),
         destructive,
+        plugin_caller: crate::plugin_data::PLUGIN_CALLER.to_vec(),
     }
 }

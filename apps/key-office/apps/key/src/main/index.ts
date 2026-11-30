@@ -30,6 +30,7 @@ import { tmpdir } from "node:os";
 import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, kernel, useKernel } from "./kernel/client";
+import { PluginDataLifecycle } from "./kernel/plugin-data";
 import { registerKernelIpc } from "./kernel/ipc";
 import { preferredBackend } from "./secrets";
 import { AppSettingsStore, appInfo } from "./app-settings";
@@ -314,6 +315,7 @@ function focusedShell(): ShellWindow {
   );
 }
 let registry: Registry;
+let pluginData: PluginDataLifecycle;
 const databaseResidency = new DatabaseResidencyController(databaseResidencyAction((name, params) => actionCatalogue.run(name, params)));
 function syncDatabaseResidency() {
   if (!registry || !actionCatalogue) return;
@@ -3861,9 +3863,13 @@ else
           void appPlugins.stateChanged(result as { id: string; state: string });
           // Every window's shell shows or hides the plugin's contributions and actions.
           emit("plugin-state-changed", result);
+          void pluginData.stateChanged(result as { id: string; state: string });
         },
       });
       useKernel(kernelClient);
+      // Plugin data: declarations ahead of everything in each host, and the ledger's due jobs.
+      pluginData = new PluginDataLifecycle({ kernel, actions: () => actionCatalogue, running: () => registry?.running() ?? [] });
+      if (kernelClient.available()) pluginData.start();
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
@@ -3894,7 +3900,7 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest()],
+        prelude: () => [...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         onHostEvent: (workspaceId, name, result) => {
           if (!["database-changed", "library-changed"].includes(name)) appPlugins.workspaceChanged(workspaceId, name);

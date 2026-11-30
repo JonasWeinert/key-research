@@ -268,7 +268,8 @@ a test keeps this block equal to it and validates both.
         "type": "object",
         "properties": { "state": { "type": "string" }, "checkedAt": { "type": "string", "format": "date-time" }, "studies": { "type": "array" } }
       },
-      "indexes": [{ "name": "byState", "paths": ["$.state"] }]
+      "indexes": [{ "name": "byState", "paths": ["$.state"] }],
+      "queryable": [{ "field": "state", "label": "Replication", "type": "select", "options": ["replicated", "failed", "pending"] }]
     },
     "collections": [
       {
@@ -455,24 +456,28 @@ Types: [`permission.rs`](../../crates/key-plugin-api/src/permission.rs).
 
 ### 2.8 Plugin data
 
-JSON only; never schema changes to core tables [U]. Types: [`data.rs`](../../crates/key-plugin-api/src/data.rs).
+JSON only; never schema changes to core tables [U]. Types: [`data.rs`](../../crates/key-plugin-api/src/data.rs);
+built in key-store's [`plugin_data`](../../crates/key-store/src/plugin_data/mod.rs) (K2).
 
-| Store | Shape | Table (kernel-owned, one migration) |
+| Store | Shape | Table (kernel-owned, migration 022) |
 |---|---|---|
-| Per-item fields | one JSON object per (item, plugin) | `plugin_fields(item_id, plugin_id, v, revision, data)` |
-| Collections | named record sets with a scope | `plugin_records(plugin_id, collection, id, item_id NULL, scope, v, revision, data)` |
-| JSON-path indexes | declared in the manifest, `$.a.b` chains only | `CREATE INDEX … ON plugin_records(plugin_id, collection, json_extract(data, '$.doi')) WHERE plugin_id = ? AND collection = ?`; created and dropped by the kernel, never by plugin SQL |
+| Per-item fields | one JSON value per (plugin, field, item) | `plugin_fields(plugin_id, field, item_id, item_kind, v, revision, data)` |
+| Collections | named record sets with a scope | `plugin_records(plugin_id, collection, id, scope, item_kind, item_id NULL, v, revision, data)` |
+| JSON-path indexes | declared in the manifest, `$.a.b` chains only; item-field paths start with the field (`$.state`, `$.state.code`) | `CREATE INDEX plugin_data_ix_… ON plugin_records(json_extract(data, '$.doi'), id) WHERE plugin_id = '…' AND collection = '…'`; created and dropped by the store from declarations (`plugin_data_indexes`), never by plugin SQL |
+| Declarations and state | the manifest's `data` section; `active`, `dormant` or `deleted` | `plugin_data_plugins(plugin_id, version, declaration, state)` |
 
 | Rule | Detail |
 |---|---|
-| Versions | each record stores `v`; the manifest's `data.version` is current. On read the kernel runs the plugin's `upgrade-record` export once per step and hands over the upgraded record; the upgraded form is written back on the next write, never on read (lazy) [U] |
-| Writes | optimistic: `put` names the expected `revision`; journaled like core edits, so undo and history cover them |
-| Validation | the kernel validates each write against the declared JSON Schema |
-| Scope `item` | exported, synced, trashed, restored and merged with its item [U] |
-| Scope `workspace` | exported and synced with the workspace |
-| Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `workspace` [Q9] |
-| Quota | soft `quotaBytes`; over it, writes still succeed and the monitor warns |
-| Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall), **Export, then delete** (JSON next to the library), **Delete** (undoable until journal compaction) |
+| Identity | the plugin is never a parameter of its own data calls: the kernel stamps the caller (`$plugin` on the host request, `callerPlugin` in the prepared call; `key_actions::prepare_as`). The `plugin.data.*` actions a plugin calls for itself fail without it |
+| Versions | each record stores `v`; the manifest's `data.version` is current. On read the store runs the plugin's `upgrade` export once per step (`Upgrader`) and hands over the upgraded record with `v` as stored; the upgraded form is written back on the next write, never on read (lazy) [U]. The scheduler's idle job `plugin.data.upgrade.step` upgrades in bulk. A plugin older than its stored data cannot declare |
+| Writes | optimistic: a write may name the expected `revision` (0: only when absent). A plugin's own writes are not journaled; a write marked `undoable` (the user's edit, an inspector field) is, so undo and history cover it |
+| Validation | each write is checked against the declared JSON Schema (`type`, `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`, lengths and bounds) |
+| Scope `item` | exported (the bundle, CSL-JSON `custom.keyPluginData`), synced, trashed, restored, merged and deleted with its item [U] |
+| Scope `plugin` | the plugin's own data: exported and synced with the workspace (`workspace` in early sketches, still read) |
+| Scope `cache` | rebuildable cache data only (API responses, thumbnails, derived lookups); stays on this device, never synced or exported, may be dropped at any time. Anything that cannot be rebuilt must use `item` or `plugin` [Q9] |
+| Queryable fields | `itemFields.queryable` fields appear as properties: the search bar's field syntax, filters (`field: "plugin"`, `key: "<plugin>#<field>"`), sorts and groups (`plugin:<plugin>#<field>`) and table columns (`plugin.data.columns`, `plugin.data.columnValues`) |
+| Quota | soft `quotaBytes`; over it, writes still succeed and `plugin.data.list` says so |
+| Uninstall | a sheet offers **Keep** (default; data stays dormant, still exported and synced, reattached on reinstall; its indexes and cache go), **Export, then delete** (JSON in `<library>/Plugin data/`), **Delete** (`plugin.data.delete`, destructive; undoable until the journal entry is compacted, then purged by `plugin.data.sweep`) |
 
 ### 2.9 Scheduler
 

@@ -31,6 +31,9 @@ export interface KernelClientOptions {
   backoff?: [number, number];
 }
 
+export interface PluginDataDeclaration { plugin: string; data: Record<string, unknown> }
+export interface DueJob { plugin: string; job: string; action: string; class: string }
+
 export class KernelUnavailableError extends Error {
   readonly code = KERNEL_UNAVAILABLE;
   constructor(cause?: string) { super(`Key's kernel is not running${cause ? ` (${cause})` : ""}; nothing runs until it restarts`); this.name = "KernelUnavailableError"; }
@@ -156,6 +159,11 @@ export class KernelClient {
     await this.invoke("callers.close", { caller }).catch(() => undefined);
   }
   plugins(): Promise<{ plugins: PluginInfo[]; issues: { file: string; message: string }[] }> { return this.invoke("plugins.list"); }
+  /** The enabled plugins' data declarations (manifest `data`), for each workspace (K2). */
+  async dataDeclarations(): Promise<PluginDataDeclaration[]> { return (await this.invoke<{ declarations: PluginDataDeclaration[] }>("plugins.data")).declarations; }
+  /** Jobs the app-wide ledger says are due now; report each with `jobDone`. */
+  async dueJobs(): Promise<DueJob[]> { return (await this.invoke<{ jobs: DueJob[] }>("scheduler.jobs.due")).jobs; }
+  jobDone(plugin: string, job: string, ok: boolean): Promise<void> { return this.invoke("scheduler.jobs.done", { plugin, job, ok }); }
   async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }
