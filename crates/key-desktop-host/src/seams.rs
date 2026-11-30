@@ -29,6 +29,13 @@
 // `literature.runs`: database search runs (databases.rs), by their `db_*` command's name:
 //   connectors | runs | run | results | strategy {…the command's arguments} → its answer
 //
+// `library.databases`: user databases as a plugin builds on them (org.key.review's records,
+// extraction and risk-of-bias databases); writes go through the host's database lifecycle so
+// open views refresh and `database.changed` fires:
+//   create {title, schema} → {id}: a new database item with that schema
+//   apply {id, ops, actor?} → the apply result, at the database's current revision; `actor`
+//     names who made audited changes
+//
 // `bibtex.records`: records files read by key-biblio:
 //   read {content, fileName?} → {format (null when unknown), medline, records: [source input], warnings}
 use super::databases::Databases;
@@ -186,5 +193,25 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.import has no method {other}"))),
+    })
+}
+
+pub fn library_databases(databases: super::user_database::Lifecycle, store: key_store::Store, library: key_library::Library) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "create" => {
+            let schema: key_store::databases::Schema = serde_json::from_value(args["schema"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
+            schema.validate().map_err(ServiceError::from)?;
+            let record = databases.create(&store, &library, text(args, "title")?)?;
+            store.save_database_schema(&record.id, &schema).map_err(ServiceError::from)?;
+            Ok(json!({ "id": record.id }))
+        }
+        "apply" => {
+            let id = text(args, "id")?;
+            let ops: Vec<key_store::databases::DatabaseOp> = serde_json::from_value(args["ops"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
+            let revision = store.database(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No database {id}")))?.revision;
+            let result = databases.apply_by(&store, &library, id, revision, &ops, args["actor"].as_str())?;
+            serde_json::to_value(result).map_err(|e| ServiceError::from(e.to_string()))
+        }
+        other => Err(missing("library.databases", other)),
     })
 }

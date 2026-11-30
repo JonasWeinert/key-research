@@ -3206,6 +3206,7 @@ impl Host {
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
             .provide("literature.runs", seams::literature_runs(databases.clone(), web.clone(), library.clone(), root.clone()))
             .provide("bibtex.records", seams::bibtex_records())
+            .provide("library.databases", seams::library_databases(user_databases.clone(), library.store.clone(), search.library().clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()));
         let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
         let host = Self {

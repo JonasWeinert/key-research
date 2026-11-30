@@ -1,0 +1,164 @@
+{
+  "id": "robins-i",
+  "name": "ROBINS-I",
+  "title": "Risk Of Bias In Non-randomised Studies – of Interventions",
+  "version": "2016",
+  "design": "Non-randomised studies of interventions",
+  "level": "result",
+  "url": "https://www.riskofbias.info/",
+  "citation": {
+    "token": "[@sterne2016robinsi]",
+    "reference": "Sterne JAC, Hernán MA, Reeves BC, Savović J, Berkman ND, Viswanathan M, et al. ROBINS-I: a tool for assessing risk of bias in non-randomised studies of interventions. BMJ. 2016;355:i4919. doi:10.1136/bmj.i4919",
+    "csl": {
+      "id": "sterne2016robinsi",
+      "type": "article-journal",
+      "title": "ROBINS-I: a tool for assessing risk of bias in non-randomised studies of interventions",
+      "author": [
+        {
+          "family": "Sterne",
+          "given": "Jonathan A. C."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel A."
+        },
+        {
+          "family": "Reeves",
+          "given": "Barnaby C."
+        },
+        {
+          "family": "Savović",
+          "given": "Jelena"
+        }
+      ],
+      "container-title": "BMJ",
+      "volume": "355",
+      "page": "i4919",
+      "issued": {
+        "date-parts": [
+          [
+            2016
+          ]
+        ]
+      },
+      "DOI": "10.1136/bmj.i4919"
+    }
+  },
+  "licence": {
+    "name": "CC BY-NC-ND 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://www.riskofbias.info/",
+    "checked": "2026-11-30",
+    "wording": "verbatim",
+    "attribution": "ROBINS-I © the ROBINS-I development group, riskofbias.info, licensed CC BY-NC-ND 4.0 (paper CC BY-NC 3.0, the tool not to be modified for use). Official wording is reproduced unmodified once vendored; Key's labels and help are its own."
+  },
+  "answers": {
+    "yn5": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "PY",
+        "label": "Probably yes"
+      },
+      {
+        "id": "PN",
+        "label": "Probably no"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "NI",
+        "label": "No information"
+      }
+    ]
+  },
+  "levels": [
+    {
+      "id": "low",
+      "label": "Low",
+      "tone": "green",
+      "symbol": "+"
+    },
+    {
+      "id": "moderate",
+      "label": "Moderate",
+      "tone": "amber",
+      "symbol": "−"
+    },
+    {
+      "id": "serious",
+      "label": "Serious",
+      "tone": "red",
+      "symbol": "×"
+    },
+    {
+      "id": "critical",
+      "label": "Critical",
+      "tone": "darkred",
+      "symbol": "!"
+    },
+    {
+      "id": "ni",
+      "label": "No information",
+      "tone": "grey",
+      "symbol": "?"
+    }
+  ],
+  "itemsPending": "The signalling questions arrive with the vendored official template (rob-tools/wording, scripts/review-rob-wording.mjs); until then each domain is judged directly.",
+  "domains": [
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Bias due to confounding",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Bias in selection of participants into the study",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Bias in classification of interventions",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Bias due to deviations from intended interventions",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d5",
+      "short": "D5",
+      "label": "Bias due to missing data",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d6",
+      "short": "D6",
+      "label": "Bias in measurement of outcomes",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d7",
+      "short": "D7",
+      "label": "Bias in selection of the reported result",
+      "algorithm": "none",
+      "items": []
+    }
+  ],
+  "overall": "worst"
+}

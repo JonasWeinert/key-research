@@ -1,0 +1,158 @@
+{
+  "id": "robins-e",
+  "name": "ROBINS-E",
+  "title": "Risk Of Bias In Non-randomized Studies – of Exposures",
+  "version": "2024-03-24",
+  "design": "Non-randomised studies of exposures",
+  "level": "result",
+  "url": "https://www.riskofbias.info/",
+  "citation": {
+    "token": "[@higgins2024robinse]",
+    "reference": "Higgins JPT, Morgan RL, Rooney AA, Taylor KW, Thayer KA, Silva RA, et al. A tool to assess risk of bias in non-randomized follow-up studies of exposure effects (ROBINS-E). Environ Int. 2024;186:108602. doi:10.1016/j.envint.2024.108602",
+    "csl": {
+      "id": "higgins2024robinse",
+      "type": "article-journal",
+      "title": "A tool to assess risk of bias in non-randomized follow-up studies of exposure effects (ROBINS-E)",
+      "author": [
+        {
+          "family": "Higgins",
+          "given": "Julian P. T."
+        },
+        {
+          "family": "Morgan",
+          "given": "Rebecca L."
+        },
+        {
+          "family": "Rooney",
+          "given": "Andrew A."
+        },
+        {
+          "family": "Taylor",
+          "given": "Kyla W."
+        }
+      ],
+      "container-title": "Environment International",
+      "volume": "186",
+      "page": "108602",
+      "issued": {
+        "date-parts": [
+          [
+            2024
+          ]
+        ]
+      },
+      "DOI": "10.1016/j.envint.2024.108602"
+    }
+  },
+  "licence": {
+    "name": "CC BY-NC-ND 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://www.riskofbias.info/",
+    "checked": "2026-11-30",
+    "wording": "verbatim",
+    "attribution": "ROBINS-E © the ROBINS-E development group, riskofbias.info, licensed CC BY-NC-ND 4.0 (paper CC BY-NC 4.0). Official wording is reproduced unmodified once vendored; Key's labels and help are its own."
+  },
+  "answers": {
+    "yn5": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "PY",
+        "label": "Probably yes"
+      },
+      {
+        "id": "PN",
+        "label": "Probably no"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "NI",
+        "label": "No information"
+      }
+    ]
+  },
+  "levels": [
+    {
+      "id": "low",
+      "label": "Low",
+      "tone": "green",
+      "symbol": "+"
+    },
+    {
+      "id": "some",
+      "label": "Some concerns",
+      "tone": "amber",
+      "symbol": "−"
+    },
+    {
+      "id": "high",
+      "label": "High",
+      "tone": "red",
+      "symbol": "×"
+    },
+    {
+      "id": "veryHigh",
+      "label": "Very high",
+      "tone": "darkred",
+      "symbol": "!"
+    }
+  ],
+  "itemsPending": "The signalling questions arrive with the vendored official template (rob-tools/wording, scripts/review-rob-wording.mjs); until then each domain is judged directly.",
+  "domains": [
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Bias due to confounding",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Bias arising from measurement of the exposure",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Bias in selection of participants into the study (or into the analysis)",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Bias due to post-exposure interventions",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d5",
+      "short": "D5",
+      "label": "Bias due to missing data",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d6",
+      "short": "D6",
+      "label": "Bias arising from measurement of the outcome",
+      "algorithm": "none",
+      "items": []
+    },
+    {
+      "id": "d7",
+      "short": "D7",
+      "label": "Bias in selection of the reported result",
+      "algorithm": "none",
+      "items": []
+    }
+  ],
+  "overall": "worst"
+}

@@ -1159,13 +1159,26 @@ impl Lifecycle {
         base_revision: i64,
         ops: &[DatabaseOp],
     ) -> Result<DatabaseApplyResult, String> {
+        self.apply_by(store, library, id, base_revision, ops, None)
+    }
+
+    /// `apply`, naming who made the change for audited columns' history.
+    pub fn apply_by(
+        &self,
+        store: &Store,
+        library: &key_library::Library,
+        id: &str,
+        base_revision: i64,
+        ops: &[DatabaseOp],
+        actor: Option<&str>,
+    ) -> Result<DatabaseApplyResult, String> {
         let lifecycle = self
             .0
             .lifecycle
             .lock()
             .map_err(|_| "Database lifecycle lock poisoned")?;
         Self::ensure_schema(store, library, id)?;
-        let result = store.apply_database_ops(id, base_revision, ops)?;
+        let result = store.apply_database_ops_by(id, base_revision, ops, actor)?;
         {
             let mut cache = self
                 .0

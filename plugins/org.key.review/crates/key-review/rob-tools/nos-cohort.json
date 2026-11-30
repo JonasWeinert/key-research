@@ -1,0 +1,153 @@
+{
+  "id": "nos-cohort",
+  "name": "Newcastle–Ottawa Scale (cohort)",
+  "title": "Newcastle–Ottawa quality assessment scale, cohort studies",
+  "version": "unversioned",
+  "design": "Cohort studies",
+  "level": "study",
+  "url": "https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale",
+  "citation": {
+    "token": "[@wells_nos]",
+    "reference": "Wells GA, Shea B, O'Connell D, Peterson J, Welch V, Losos M, Tugwell P. The Newcastle-Ottawa Scale (NOS) for assessing the quality of nonrandomised studies in meta-analyses. Ottawa Hospital Research Institute. https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale",
+    "csl": {
+      "id": "wells_nos",
+      "type": "webpage",
+      "title": "The Newcastle-Ottawa Scale (NOS) for assessing the quality of nonrandomised studies in meta-analyses",
+      "author": [
+        {
+          "family": "Wells",
+          "given": "G. A."
+        },
+        {
+          "family": "Shea",
+          "given": "B."
+        },
+        {
+          "family": "O'Connell",
+          "given": "D."
+        },
+        {
+          "family": "Peterson",
+          "given": "J."
+        },
+        {
+          "family": "Welch",
+          "given": "V."
+        },
+        {
+          "family": "Losos",
+          "given": "M."
+        },
+        {
+          "family": "Tugwell",
+          "given": "P."
+        }
+      ],
+      "publisher": "Ottawa Hospital Research Institute",
+      "URL": "https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale"
+    }
+  },
+  "licence": {
+    "name": "All rights reserved",
+    "url": "https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale",
+    "source": "https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale",
+    "checked": "2026-11-30",
+    "wording": "labels",
+    "attribution": "Newcastle–Ottawa Scale © Ottawa Hospital Research Institute. Key ships only its own short labels and the star counting; use the official scale and manual for the response options."
+  },
+  "answers": {
+    "star": [
+      {
+        "id": "star",
+        "label": "Star"
+      },
+      {
+        "id": "none",
+        "label": "No star"
+      }
+    ],
+    "stars2": [
+      {
+        "id": "2",
+        "label": "Two stars"
+      },
+      {
+        "id": "1",
+        "label": "One star"
+      },
+      {
+        "id": "0",
+        "label": "No star"
+      }
+    ]
+  },
+  "levels": [],
+  "scored": true,
+  "domains": [
+    {
+      "id": "selection",
+      "short": "S",
+      "label": "Selection",
+      "algorithm": "nos.stars",
+      "items": [
+        {
+          "id": "S1",
+          "label": "Representativeness of the exposed cohort",
+          "answers": "star"
+        },
+        {
+          "id": "S2",
+          "label": "Selection of the non-exposed cohort",
+          "answers": "star"
+        },
+        {
+          "id": "S3",
+          "label": "Ascertainment of exposure",
+          "answers": "star"
+        },
+        {
+          "id": "S4",
+          "label": "Outcome not present at the start of the study",
+          "answers": "star"
+        }
+      ]
+    },
+    {
+      "id": "comparability",
+      "short": "C",
+      "label": "Comparability",
+      "algorithm": "nos.stars",
+      "items": [
+        {
+          "id": "C1",
+          "label": "Comparability of cohorts on design or analysis",
+          "answers": "stars2"
+        }
+      ]
+    },
+    {
+      "id": "outcome",
+      "short": "O",
+      "label": "Outcome",
+      "algorithm": "nos.stars",
+      "items": [
+        {
+          "id": "O1",
+          "label": "Assessment of outcome",
+          "answers": "star"
+        },
+        {
+          "id": "O2",
+          "label": "Follow-up long enough for outcomes to occur",
+          "answers": "star"
+        },
+        {
+          "id": "O3",
+          "label": "Adequacy of follow-up of cohorts",
+          "answers": "star"
+        }
+      ]
+    }
+  ],
+  "overall": "nos.stars"
+}
