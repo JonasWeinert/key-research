@@ -14,10 +14,15 @@ vi.mock("@key-reader/pdfjs/PdfJsBenchmarkApp", () => ({ default: ({ onChromeStat
 import { ActionSpecimen, actionSpecimenBuilders, installActionSpecimenHost, type ActionSpecimenSurface } from "./action-specimen-builders";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// Plugin packages' .tsx sit outside this package and are compiled with the classic JSX runtime under vitest.
+(globalThis as { React?: typeof React }).React = React;
 let root: Root | undefined, container: HTMLDivElement;
 beforeAll(async () => {
   // Settings › Plugins loads on first open; load it up front so its specimen draws in one pass.
   await import("./PluginsSettings");
+  // As the specimen page does (shell-specimen.tsx): the plugins' contributions, the reference
+  // managers' sections of Workspace Settings › Zotero among them.
+  await import("./plugin-index");
   vi.stubGlobal("ResizeObserver", class {
     constructor(private callback: ResizeObserverCallback) {}
     observe(element: HTMLElement) { this.callback([{ target: element, contentRect: element.getBoundingClientRect(), borderBoxSize: [{ inlineSize: 1000, blockSize: 700 }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver); }
