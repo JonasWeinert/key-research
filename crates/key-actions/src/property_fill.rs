@@ -9,10 +9,24 @@ input!(RecipeSave, recipe_save, "workspace_save_agent_property", {
     #[serde(deserialize_with = "Value::deserialize")]
     config: Value,
 });
+input!(Context, context, "workspace_agent_context", { hash: String, inputs: Vec<String>, });
 
 pub(crate) fn definitions() -> Vec<Definition> {
     let string = json!({"type":"string"});
     vec![
+        Definition {
+            spec: spec(
+                "library.propertyFill.context",
+                "Read property fill inputs",
+                "Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.",
+                false,
+                json!({"hash":string,"inputs":{"type":"array","items":string}}),
+                &["hash", "inputs"],
+                json!({"type":"object"}),
+            ),
+            command: "workspace_agent_context",
+            prepare: context,
+        },
         Definition {
             spec: spec(
                 "library.propertyFill.recipe.get",

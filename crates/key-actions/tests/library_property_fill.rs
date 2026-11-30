@@ -5,6 +5,51 @@ fn params(mut args: Value) -> Value {
     args
 }
 #[test]
+fn property_fill_context_keeps_order_duplicates_and_original_handler_limits() {
+    for inputs in [
+        vec![],
+        vec!["year", "title", "year"],
+        vec!["title"; 17],
+        vec!["future-input"],
+    ] {
+        let args = json!({"hash":"file-hash-or-source-id","inputs":inputs});
+        let call = prepare("library.propertyFill.context", params(args.clone())).unwrap();
+        assert_eq!(call.command, "workspace_agent_context");
+        assert_eq!(call.args, args);
+    }
+    for args in [
+        json!({"hash":"h"}),
+        json!({"inputs":[]}),
+        json!({"hash":null,"inputs":[]}),
+        json!({"hash":"h","inputs":null}),
+        json!({"hash":"h","inputs":[null]}),
+        json!({"hash":"h","inputs":[],"current":true}),
+    ] {
+        assert_eq!(
+            prepare("library.propertyFill.context", params(args))
+                .unwrap_err()
+                .code,
+            ErrorCode::InvalidParams
+        );
+    }
+    let spec = key_actions::desktop_catalogue()
+        .actions
+        .into_iter()
+        .find(|s| s.name == "library.propertyFill.context")
+        .unwrap();
+    assert!(!spec.mutates);
+    assert_eq!(spec.params["additionalProperties"], false);
+    assert_eq!(
+        spec.params["required"],
+        json!(["workspaceId", "hash", "inputs"])
+    );
+    assert!(
+        spec.params["properties"]["inputs"]
+            .get("maxItems")
+            .is_none()
+    );
+}
+#[test]
 fn property_fill_recipes_keep_exact_configuration_json_and_explicit_names() {
     let args = json!({"name":"  Topic  "});
     let get = prepare("library.propertyFill.recipe.get", params(args.clone())).unwrap();

@@ -7152,6 +7152,50 @@
       "target": "desktop"
     },
     {
+      "name": "library.propertyFill.context",
+      "title": "Read property fill inputs",
+      "description": "Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "hash": {
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "hash",
+          "inputs"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "library.propertyFill.recipe.get",
       "title": "Read property fill instructions",
       "description": "Read the legacy per-property fill configuration by its exact name; a missing configuration returns null. This is separate from the newer fill-run recipes.",

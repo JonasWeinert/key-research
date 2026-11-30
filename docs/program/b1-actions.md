@@ -373,9 +373,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   normalization/invalid-save atomicity/extension/rename/persistence parity; typecheck.
   Passed: all 61 portable tests, three focused contract cases, the real-host recipe
   test and full workspace typecheck. No control or stylesheet changed.
-- [ ] 12ad Add typed explicit legacy property-fill input context contracts.
+- [x] 12ad Add typed explicit legacy property-fill input context contracts.
   Test: library_property_fill context closed/exact-JSON/schema/routes; real-host source
   id/hash/legacy fallback, text bounds, ordered limits and invalid-input parity; typecheck.
+  Passed: all 62 portable tests, two real-host context tests and full workspace
+  typecheck. Stored Unicode text fixtures exercise both handlers; no extraction ran.
 - [ ] 12ae Add typed guarded property proposals and deterministic known-metadata copies.
   Test: library_property_fill required-null/exact-JSON/schema/routes; real-host compare
   guards, scalar/provenance/choice effects, missing/duplicate/capped inputs and history
