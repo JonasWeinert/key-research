@@ -18,9 +18,41 @@ runs the script outside the sandbox and looks at the images.
 
 Release builds of key-store and key-desktop-host tests are allowed in this phase.
 
+## Plan and design
+
+Reconcile the merged implementations in place, in checklist order. Preserve Rust ownership
+of metadata, citation links, file I/O, PTYs and environment/run planning. Replace renderer
+command shims with focus-scoped registrations in A5's registry; keep browser-process
+commands as transport adapters. Consolidate static specimen loading and screenshot output.
+Finish installed CodeMirror language support and the xterm/run surfaces, then service-editor
+adapters and release database measurements. Keep library identities and existing wire formats.
+
+Scope: the Wave A paths listed in streams.md, feature documentation and this record. No
+network, package installation, deployment, visible apps or user browser profiles.
+
+## Dependencies and licences
+
+Use only installed dependencies: CodeMirror 6 and legacy modes (MIT), xterm and its fit/
+web-links addons (MIT), React/Vite/Vitest (MIT), Playwright (Apache-2.0), existing Rust
+crates and portable-pty (MIT). No new dependencies or vendored code are planned.
+
+## Headless test approach
+
+Run the initial integration suites, record socket-binding exclusions, then run only tests
+for each touched feature. Build static specimens and the screenshot script without launching
+Chrome in this sandbox. The reviewer captures and inspects light/dark PNGs outside it.
+Release host tests measure the existing 20,000-child/six-level fixture and its budgets.
+Preserve supplied Cargo target/profile variables and stop if free space drops below 25 GB.
+
+## Deviations
+
+- The supplied A9 checklist already has ten items; retain its numbering (no new item 0).
+- The A9 brief supersedes earlier streams' screenshot requirements: build and validate the
+  capture scripts here, and explicitly defer image capture/inspection to the reviewer.
+
 ## Checklist
 
-- [ ] 1 After the merge: `npm run typecheck`, the full `npm test` in `apps/key-office`,
+- [x] 1 After the merge: `npm run typecheck`, the full `npm test` in `apps/key-office`,
       `npm run check:theme-colors`, and `cargo test` for key-store, key-library,
       key-cite and key-desktop-host build and pass (socket-binding tests noted, not failed).
       Fix whatever the merge broke.
@@ -75,3 +107,25 @@ Release builds of key-store and key-desktop-host tests are allowed in this phase
 (none)
 
 ## Progress
+
+### 2026-11-30 — integration baseline (item 1)
+
+Started clean at cbd1bba3 with 92 GB free. Read all stream plans, program decisions,
+app guidance and Office actions. Preserved Cargo profile/target variables. Corrected the
+host lockfile's missing edge to key-store's existing `url` dependency; no package added.
+
+Observed passing checks: workspace typecheck, theme tokens, all three editor-package
+suites (261 tests), 191 Electron test files (853 tests), key-cite/key-library suites,
+key-store's four media host integration tests and doc tests. The first parallel store
+run passed 307/310; its tree RSS and two timing checks all passed together in an isolated
+serial rerun (3/3), without changing limits or implementation. The tree rerun measured
+46.94 MB loaded and 91.11 MB peak above baseline, 0.74 ms cached window.
+
+Socket exceptions: Electron browser-bridge/bridge.test.ts fails EPERM on listen and
+ai/client.test.ts cannot finish its listener hook; excluded those two files for the
+complete socket-free Electron run. Host: 201 passed, one ignored; only
+web_search::http::tests::a_mock_is_reached_only_through_an_override fails at TcpListener
+bind with EPERM. These remain outside-sandbox reruns, not product regressions. Initial
+unbounded npm run was interrupted; bounded four-worker runs cover every socket-free file.
+Logs: /tmp/a9-{typecheck,npm-test,electron-no-sockets,cargo-test,store-retest,host-test,
+store-integration,cite-library,store-doc-tests}.log. No Chrome/Electron window launched.
