@@ -397,9 +397,12 @@ The sandbox cannot bind loopback sockets, so tests that start a local server fai
 When a full suite fails only for that reason, note the failing files; the reviewer reruns
 them outside the sandbox.
 
-- [ ] 7.1 Full `cargo test -p key-store`, `cargo test -p key-library` and
+- [x] 7.1 Full `cargo test -p key-store`, `cargo test -p key-library` and
       `cargo test --manifest-path crates/key-desktop-host/Cargo.toml`. Fix what fails,
       including failures this work did not cause.
+      Store: 291 passed in release with one test thread; library: 45 passed in release.
+      Host: 181 passed, one ignored; `web_search/http.rs::a_mock_is_reached_only_through_an_override`
+      could not bind loopback in the sandbox and requires an outside rerun.
 - [ ] 7.2 Full `npm test` and `npm run typecheck` in `apps/key-office`, the theme-colour
       check, and `npm run build -w @key/electron` (a build, not a launch).
 - [ ] 7.3 Compiler warnings introduced by this work are gone; dead code, leftover debug

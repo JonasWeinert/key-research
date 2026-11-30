@@ -624,7 +624,7 @@ mod tests {
             let triggers: Vec<String> = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'db_bound_%'").unwrap()
                 .query_map([], |row| row.get(0)).unwrap().collect::<std::result::Result<_, _>>().unwrap();
             for trigger in triggers { db.execute_batch(&format!("DROP TRIGGER \"{}\"", trigger.replace('"', "\"\""))).unwrap(); }
-            db.execute_batch("DROP TABLE db_bound_subject_fts; DROP TABLE db_bound_subject_titles; DROP INDEX db_rows_bound_subject; PRAGMA user_version=18;").unwrap();
+            db.execute_batch("DROP TABLE db_bound_subject_fts; DROP TABLE db_bound_subject_titles; DROP INDEX db_rows_bound_subject; DROP INDEX db_rows_parent_fk; PRAGMA user_version=18;").unwrap();
         }
         drop(store);
         let store = Store::open(dir.path()).unwrap();

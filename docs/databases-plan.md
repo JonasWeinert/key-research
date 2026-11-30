@@ -390,6 +390,14 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.1: the full store suite passed 291 tests in release with one test thread,
+  and the library suite passed 45 in release. The host debug suite passed 181 tests,
+  ignored one, and could not bind loopback for `web_search/http.rs`'s
+  `a_mock_is_reached_only_through_an_override`; that test needs an outside rerun.
+  A migration fixture now removes migration 20's parent index before simulating a
+  version-18 database. The initial concurrent store run also exceeded two performance
+  assertions under load; both passed in the serial full-suite rerun.
+
 - The final 6c verification was repeated after the picker and rollup fixes: 662 Electron
   tests passed in 139 files with the socket-blocked AI client file excluded; the prior
   full run confirmed its nine `listen EPERM` failures. Workspace typecheck and theme
