@@ -13,6 +13,7 @@ pub mod permission;
 pub mod scheduler;
 pub mod schema;
 pub mod seam;
+pub mod theme;
 pub mod ui;
 pub mod validate;
 pub mod when;
