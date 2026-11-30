@@ -326,6 +326,9 @@
 }
 .key-user-database .kx-db-cell { position: relative; }
 .key-db-cell-content { display: contents; }
+.key-user-database .key-db-list-row { display: flex; align-items: center; width: 100%; }
+.key-db-list-title { flex: 1; min-width: 0; }
+.key-db-list-property { flex: 0 1 180px; min-width: 0; color: var(--kx-text-2); }
 .key-db-nested-title { display: flex; align-items: center; height: 100%; min-width: 0; }
 .key-db-row-indent { flex: none; }
 .key-db-row-disclosure-space { flex: none; width: 18px; }

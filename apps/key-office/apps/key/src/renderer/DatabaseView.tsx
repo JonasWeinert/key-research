@@ -398,6 +398,8 @@ interface Props<T> {
   rowAttrs?: (row: T) => Record<string, string | undefined>;
   /** List layout: the row element itself, absolutely placed at `top`. */
   renderListRow: (row: T, top: number, state: RowState) => ReactNode;
+  /** Let the shared view position and attach row interactions to list content. */
+  managedListRows?: boolean;
   listRowHeight?: number;
   /** Grid layout: the card's cover and caption. */
   renderCard: (row: T, state: RowState) => ReactNode;
@@ -446,6 +448,7 @@ function DatabaseViewInner<T>(
     onColumnRenameStarted,
     rowAttrs,
     renderListRow,
+    managedListRows,
     listRowHeight = 58,
     renderCard,
     onRange,
@@ -482,7 +485,7 @@ function DatabaseViewInner<T>(
     });
     return out;
   }, [rows, range, groupOf, layout]);
-  const rangeGroups = layout === "table" ? range?.groups ?? [] : [];
+  const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
   const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
   const size = layout === "grid" ? CARD_HEIGHT : layout === "table" ? TABLE_ROW : listRowHeight;
@@ -566,7 +569,7 @@ function DatabaseViewInner<T>(
       aria-multiselectable
       data-layout={layout}
     >
-      {!rowCount && empty && !(range && table) ? (
+      {!rowCount && empty && !(range && (table || managedListRows)) ? (
         empty
       ) : (
         <>
@@ -592,7 +595,7 @@ function DatabaseViewInner<T>(
               }
               if (rangeGroups.length) {
                 const entry = groupedLayout.slotAt(item.index);
-                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: tableWidth }}>
+                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
                   {range?.onToggleGroup ? <Button type="button" className="kx-db-group-toggle" aria-expanded={!range.collapsedGroups?.has(rangeGroupKey(entry.group.value))} onClick={() => range.onToggleGroup?.(entry.group)}>
                     <Icon name={range.collapsedGroups?.has(rangeGroupKey(entry.group.value)) ? "chevronRight" : "chevronDown"} size={14} />
                     {range.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
@@ -609,7 +612,9 @@ function DatabaseViewInner<T>(
                     {renderGroup ? renderGroup(slot.header, row) : slot.header}
                   </div>
                 );
-              if (layout === "list") return <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
+              if (layout === "list") return managedListRows
+                ? <div key={rowId(row)} className="kx-table-row key-db-list-row" {...rowProps(row)} style={{ transform: `translateY(${item.start}px)`, height: listRowHeight }}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</div>
+                : <ListSlot key={rowId(row)}>{renderListRow(row, item.start, { selected: isSelected(row), focused: isFocused(row) })}</ListSlot>;
               return (
                 <div
                   key={rowId(row)}
@@ -632,7 +637,7 @@ function DatabaseViewInner<T>(
               );
             })}
           </div>
-          {table && tableFooter}
+          {(table || managedListRows) && tableFooter}
         </>
       )}
     </div>

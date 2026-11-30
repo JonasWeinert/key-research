@@ -40,7 +40,7 @@ Rules for this half:
   BLOCKED: The window supplies child counts but no completed-child count, so the requested
   progress line cannot be populated without a configured rollup or an additional host result.
   Relation group values also need a specified reference shape to support dropping safely.
-- [ ] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
+- [x] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
       trailing text and pills), sub-items nested with disclosure triangles, the same
       selection, context menu, keyboard and "New" row as the table.
 - [ ] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
@@ -75,6 +75,7 @@ Rules for this half:
 
 ## Progress
 
+- 6.14: Saved list views use the shared range virtualizer, host ordering and hierarchy, with title and configured properties, disclosure controls, row selection and menus, the existing cell keyboard handling, and the New row control. Group headers and collapsed ranges also use the host windows. Three focused vitest files passed (12 tests); the theme-colour check passed. Property configuration controls remain part of 6.18, and the list has not yet been visually inspected.
 - 6.4: Added Formula and Rollup column creation and editing, database formula checking,
   read-only computed cell rendering, and related-database field selection. FormulaBuilder
   uses its text mode with database columns; the contract does not return a parsed block tree

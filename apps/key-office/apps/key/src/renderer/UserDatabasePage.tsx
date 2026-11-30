@@ -380,8 +380,12 @@ export default function UserDatabasePage(
     }).filter((view, index) => JSON.stringify(view) !== JSON.stringify(client?.schema?.views[index]));
   type IndexedRow = DatabaseRow & { index: number; refs: ResolvedDatabaseRef[]; parentId?: string | null; depth?: number; childCount?: number; context?: boolean };
   const columnList = client?.schema?.columns ?? [];
-  const visibleColumns = resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
-    .filter((column) => !column.hidden).map((column) => column.column.id);
+  const listOptions = (savedView?.options as { list?: { properties?: unknown } } | undefined)?.list;
+  const listProperties = Array.isArray(listOptions?.properties) ? listOptions.properties.filter((id): id is string => typeof id === "string") : [];
+  const visibleColumns = viewState.layout === "list"
+    ? [...new Set([client?.schema?.titleColumn, ...listProperties])].filter((id): id is string => !!id && columnList.some(column => column.id === id))
+    : resolveColumns(columnList.map((column) => ({ id: column.id, width: 180 })), viewState.columns)
+      .filter((column) => !column.hidden).map((column) => column.column.id);
   const columns: DatabaseColumn<IndexedRow>[] = columnList.map((column) => {
     const index = visibleColumns.indexOf(column.id);
     return ({
@@ -982,7 +986,14 @@ export default function UserDatabasePage(
               }
             }}
             onRanges={(ranges) => client?.setViewportRanges(spec, ranges, focused ? "foreground" : "visible")}
-            renderListRow={() => null}
+            managedListRows
+            listRowHeight={34}
+            renderListRow={(row) => <>
+              {visibleColumns.map((id, index) => {
+                const column = columns.find(item => item.id === id);
+                return column && <span key={id} className={`kx-db-cell ${index === 0 ? "key-db-list-title" : "key-db-list-property"}`}>{column.render(row)}</span>;
+              })}
+            </>}
             renderCard={() => null}
           />
         </>
