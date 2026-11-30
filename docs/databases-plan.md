@@ -390,6 +390,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4's whole-diff review is complete. It found and fixed the lifecycle,
+  optimistic-update, refresh, backlink, picker and filter issues listed in the
+  checklist; each fix has passing focused tests recorded below. Window ordering,
+  searching and filtering remain host-side in production. Phase 6c.7's known unbounded
+  relation projection is still open and must not be mistaken for the now-paged row sheet.
+
 - Phase 7.4 gives the target-database relation picker a temporary suggestion request.
   Concurrent requests share the target snapshot and release it when the last request
   finishes unless a pane is shown or warm. Three lifecycle tests, dispatch and priority

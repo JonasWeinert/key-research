@@ -410,11 +410,19 @@ them outside the sandbox.
       output and unused exports from earlier phases are removed.
       Focused tests and workspace typecheck passed. React imports needed by the classic
       JSX test transform remain; the Rust warnings reported by the host predate this work.
-- [ ] 7.4 Read the whole diff against `main` once as a reviewer would. Look for: anything
+- [x] 7.4 Read the whole diff against `main` once as a reviewer would. Look for: anything
       that sorts, filters or searches rows in TypeScript; any query per cell or per row in
       a window path; any place a snapshot or resolved data can be retained after its
       database is put away; error paths that leave the optimistic client out of step.
       Fix what you find and list it.
+      Fixed hidden-pane window, selection and drag retention; temporary target-table
+      suggestion and rollup-field snapshot retention; workspace-scoped refreshes and
+      bounded sub-item sheet pages; overlapping optimistic cell rollback; first-row
+      retry; row-anchor picker and backlink labels; bound calendar titles; specimen
+      operator drift; and ordinary date-range filter value shapes. Focused tests for
+      each change passed. Production rows are ordered and filtered by the host; the
+      specimen's TypeScript implementation is only a mock. The previously identified
+      6c.7 unbounded relation projection remains open separately.
 - [ ] 7.5 Write `docs/databases.md`: what was built, the data model, the commands, how to
       add a column type, memory and scheduling behaviour with the measured numbers, and
       what is visually unverified. Delete `docs/databases-plan.md` and
