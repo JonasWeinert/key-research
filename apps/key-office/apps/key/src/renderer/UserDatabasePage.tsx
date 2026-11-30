@@ -272,7 +272,7 @@ export default function UserDatabasePage(
           },
         );
       }
-      const ops = await prepareInsertDatabaseRow(commands, client, undefined, id);
+      const ops = await prepareInsertDatabaseRow(commands, client, id);
       if (initialTitle && ops[0]?.type === "addRow") ops[0] = { ...ops[0], cells };
       return ops;
     });
@@ -310,7 +310,7 @@ export default function UserDatabasePage(
     const expanded = viewRef.current && setRowCollapsed({ ...viewRef.current, nested: true }, parentId, false);
     if (expanded) saveView(expanded);
     void rowAction(async () => {
-      const ops = await prepareInsertDatabaseRow(commands, client, undefined, id);
+      const ops = await prepareInsertDatabaseRow(commands, client, id);
       const add = ops[0];
       if (add?.type !== "addRow") throw new Error("Could not prepare the sub-item");
       await client.apply([{ ...add, parentId }]);
@@ -565,7 +565,7 @@ export default function UserDatabasePage(
                 updatedAt: now,
               };
               return client.stageRow({ kind: "insert", before: null, row }, async () => {
-                const [operation] = await prepareInsertDatabaseRow(commands, client, undefined, id);
+                const [operation] = await prepareInsertDatabaseRow(commands, client, id);
                 return [{ ...operation, subject } as typeof operation];
               });
             });

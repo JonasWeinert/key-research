@@ -38,5 +38,3 @@ export function rangeLayout(groups: RangeGroup[], collapsed: ReadonlySet<string>
   return { count: slots, slotAt, slotFor };
 }
 
-export function slotForRow(row: number, groups: RangeGroup[]): number { return groups.length ? rangeLayout(groups).slotFor(row) : row; }
-export function rangeSlot(slot: number, groups: RangeGroup[]): RangeSlot { return groups.length ? rangeLayout(groups).slotAt(slot) : { kind: "row", index: slot }; }

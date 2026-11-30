@@ -390,6 +390,11 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- The 7.4 review found more phase 7.3 leftovers: an unused column sheet and row/range
+  wrappers used only by their own tests. They were removed, and tests now exercise the
+  active preparation and range APIs. Eleven focused files (37 tests) and Electron
+  typecheck passed.
+
 - Phase 7.4 also fixes overlapping optimistic cell edits in the row sheet and
   sub-item checklist: failed writes now reveal the latest pending or confirmed value,
   rather than restoring a value from another failed edit. Eight focused tests and

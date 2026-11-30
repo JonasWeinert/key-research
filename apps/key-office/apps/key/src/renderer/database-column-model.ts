@@ -4,7 +4,6 @@ import { cellOptions, type CellOption } from "./database-cell-model";
 
 export const DATABASE_COLUMN_TYPES = ["text", "number", "date", "checkbox", "select", "multiSelect", "url", "relation", "lookup", "createdAt", "updatedAt", "formula", "rollup"] as const;
 export const OPTION_COLORS = ["gray", "red", "orange", "yellow", "green", "blue", "purple", "pink"] as const;
-export function newColumn(id: string): DatabaseColumn { return { id, name: "", type: "text", config: {} }; }
 export function optionsOf(column: DatabaseColumn): CellOption[] { return cellOptions(column); }
 export function withOptions(column: DatabaseColumn, options: CellOption[]): DatabaseColumn {
   const config = column.config && typeof column.config === "object" && !Array.isArray(column.config) ? column.config as Record<string, unknown> : {};
@@ -26,10 +25,6 @@ export function columnViewState(view: Record<string, unknown> | undefined): Data
     .map(entry => ({ field: entry.column, descending: !!entry.descending })) : [];
   return { layout: view?.layout === "list" ? "list" : view?.layout === "gallery" ? "grid" : "table", columns, sorts, group: typeof view?.group === "string" ? view.group : undefined };
 }
-export function withColumnSettings(view: Record<string, unknown>, columns: ColumnSetting[]): Record<string, unknown> {
-  return { ...view, columns };
-}
-
 export const COLUMN_TYPE_LABELS: Record<string, string> = {
   title: "Title", text: "Text", number: "Number", date: "Date", checkbox: "Checkbox", select: "Select",
   multiSelect: "Multiple select", url: "URL", relation: "Relation", lookup: "Lookup", createdAt: "Created time", updatedAt: "Updated time", formula: "Formula", rollup: "Rollup",

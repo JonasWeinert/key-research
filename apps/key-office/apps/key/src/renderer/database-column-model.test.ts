@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { columnOfType, columnTypeIcon, columnViewState, createDatabaseOption, moveOption, newColumn, removeColumnFromView, withColumnSettings, withOptions } from "./database-column-model";
+import { columnOfType, columnTypeIcon, columnViewState, createDatabaseOption, moveOption, removeColumnFromView, withOptions } from "./database-column-model";
 describe("database column model", () => {
   it("keeps stable option ids, colors and unrelated configuration when options move", () => {
-    const column = { ...newColumn("c1"), type: "select", config: { other: true } };
+    const column = { id: "c1", name: "Status", type: "select", config: { other: true } };
     const options = [{ id: "a", name: "Ready", color: "green" }, { id: "b", name: "Done", color: "blue" }];
     const updated = withOptions(column, moveOption(options, 1, -1));
     expect(updated.config).toEqual({ other: true, options: [options[1], options[0]] });
@@ -33,9 +33,8 @@ describe("database column model", () => {
     expect(removeColumnFromView(view, "a", true)).toEqual({ id: "v", columns: [{ id: "b" }], sorts: [{ column: "b" }], group: null, filter: { kind: "all", filters: [{ kind: "condition", column: "b", op: "is", value: 2 }] } });
     expect(removeColumnFromView(view, "a", false)).toMatchObject({ columns: view.columns, sorts: view.sorts, group: "a", filter: { kind: "all", filters: [{ kind: "condition", column: "b", op: "is", value: 2 }] } });
   });
-  it("updates view column settings while preserving the rest of the view", () => {
+  it("reads saved view column settings", () => {
     const view = { id: "all", name: "All", layout: "table", sorts: [], columns: [{ id: "a", width: 120 }] };
     expect(columnViewState(view).columns).toEqual([{ id: "a", width: 120 }]);
-    expect(withColumnSettings(view, [{ id: "a", width: 160, hidden: true, pinned: true }])).toEqual({ ...view, columns: [{ id: "a", width: 160, hidden: true, pinned: true }] });
   });
 });
