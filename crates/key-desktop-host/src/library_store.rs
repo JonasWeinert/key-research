@@ -800,6 +800,7 @@ impl Library {
                     .or_else(|| super::export_commands::dispatch(self, command, args, root))
                     .or_else(|| super::endnote_commands::dispatch(self, command, args))
                     .or_else(|| super::workspace_settings::dispatch(self, command, args))
+                    .or_else(|| super::plugin_data_commands::dispatch(self, command, args))
                     .or_else(|| super::power::dispatch(self, command, args));
             }
         };
