@@ -155,7 +155,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 
 - [x] 0 Plan written. Test: `node --test scripts/b2-plan.test.mjs` validates scope,
   required design sections and 10–25 concrete tested checklist entries.
-- [ ] 1 Add per-client bearer credentials with atomic hashed storage and revocation.
+- [x] 1 Add per-client bearer credentials with atomic hashed storage and revocation.
   Test: `main/api/credentials.test.ts` (reload, corruption, concurrent writes, permissions).
 - [ ] 2 Add strict loopback request gates and bounded JSON parsing.
   Test: `main/api/request.test.ts` (Host, Origin, peer, auth syntax, body limits).
