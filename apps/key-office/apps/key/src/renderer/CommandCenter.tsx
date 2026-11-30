@@ -13,6 +13,7 @@ import ShortcutHints from "./commands/ShortcutHints";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { commandRegistry } from "./commands/registry";
 import { commandSpec, paletteCommands } from "./commands/catalog";
+import { setEffectiveKeymap } from "./contributions/shortcuts";
 import { currentPlatform } from "./commands/keys";
 import { installShortcuts } from "./commands/dispatcher";
 import type { KeyboardSettings } from "../shared/keyboard-settings";
@@ -51,6 +52,8 @@ export default function CommandCenter({
   const current = () => selectedItems();
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
   const context = () => ({ view: viewId, editor: activeEditorKind(), surface: activeSurface(), workspace: !!workspaceId, selected: current().length > 0 });
+  // Menus and buttons label their shortcuts from the same keymap (contributions/shortcuts.ts).
+  setEffectiveKeymap(keyboard?.keymap);
   useEffect(() => installShortcuts(document, commandRegistry, {
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),

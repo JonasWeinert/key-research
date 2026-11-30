@@ -1,0 +1,39 @@
+{
+  "comment": "Shared by key-plugin-api (tests/when_fixtures.rs) and the shell's TS mirror (renderer/contributions/when.test.ts). Each case evaluates `when` against `context`; `error: true` means it must not parse.",
+  "cases": [
+    { "when": "item.kind == 'source' && item.hasFile && selection.count >= 1", "context": { "item.kind": "source", "item.hasFile": true, "selection.count": 2 }, "result": true },
+    { "when": "item.kind == 'source' && item.hasFile && selection.count >= 1", "context": { "item.kind": "source", "item.hasFile": false, "selection.count": 2 }, "result": false },
+    { "when": "view in 'library' || !(platform != 'mac')", "context": { "platform": "mac" }, "result": true },
+    { "when": "selection.count == 2", "context": { "selection.count": 2 }, "result": true },
+    { "when": "selection.count == 2.5", "context": { "selection.count": 2.5 }, "result": true },
+    { "when": "selection.count != 1", "context": { "selection.count": 1 }, "result": false },
+    { "when": "selection.count > 1", "context": {}, "result": false },
+    { "when": "selection.count < -1", "context": { "selection.count": -2 }, "result": true },
+    { "when": "item.kind in selection.kinds", "context": { "item.kind": "note", "selection.kinds": ["source", "note"] }, "result": true },
+    { "when": "item.kind in selection.kinds", "context": { "item.kind": "canvas", "selection.kinds": ["source", "note"] }, "result": false },
+    { "when": "share.kind in share.kinds", "context": { "share.kind": "pdf", "share.kinds": { "pdf": true } }, "result": true },
+    { "when": "!item.anchor", "context": {}, "result": true },
+    { "when": "!item.anchor", "context": { "item.anchor": "page:3" }, "result": false },
+    { "when": "item.title", "context": { "item.title": "" }, "result": false },
+    { "when": "selection.kinds", "context": { "selection.kinds": [] }, "result": false },
+    { "when": "a || b && c", "context": { "a": true, "b": false, "c": false }, "result": true },
+    { "when": "(a || b) && c", "context": { "a": true, "b": false, "c": false }, "result": false },
+    { "when": "name == 'it\\'s'", "context": { "name": "it's" }, "result": true },
+    { "when": "editing == false", "context": { "editing": false }, "result": true },
+    { "when": "editing == false", "context": {}, "result": false },
+    { "when": "true", "context": {}, "result": true },
+    { "when": "", "error": true },
+    { "when": "a &&", "error": true },
+    { "when": "(a", "error": true },
+    { "when": "a == 'x", "error": true },
+    { "when": "a = b", "error": true },
+    { "when": "in x", "error": true },
+    { "when": "a $ b", "error": true }
+  ],
+  "equalities": [
+    { "object": { "view": "library", "editing": false }, "when": "!editing && view == 'library'" },
+    { "object": { "surface": "media.image" }, "when": "surface == 'media.image'" },
+    { "object": { "name": "it's" }, "when": "name == 'it\\'s'" },
+    { "object": {}, "when": "true" }
+  ]
+}

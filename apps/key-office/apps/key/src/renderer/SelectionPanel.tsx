@@ -22,7 +22,7 @@ import { FindPdfResultsList } from "./find-pdf-results";
 import { copyCitation, copyInTextCitation } from "./item-actions";
 import { openBibExport } from "./BiblioSheets";
 import { selectionActionsFor, useSelectionActions, type SelectionGroup } from "./selection-actions";
-import { ActionButton, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
+import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { InboxSelection, type InboxSelectionProps } from "./selection-inbox";
 import { libraryAction } from "./actions-library";
 
@@ -189,10 +189,7 @@ function LibrarySelection({
   // Sources Find PDFs works on: no file, or a saved web page without its PDF yet.
   const withoutFile = loaded.length >= total ? loaded.filter(wantsPdf).length : overview ? total - overview.withFile : loaded.filter(wantsPdf).length;
   const registered = (group: SelectionGroup) => selectionActionsFor(ctx, group);
-  const actionButtons = (group: SelectionGroup) =>
-    registered(group).map((a) => (
-      <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
-    ));
+  const actionButtons = (group: SelectionGroup) => selectionActionButtons(ctx, group, attempt);
 
   const sendToInbox = () =>
     void attempt("Sending to Inbox…", async () => {

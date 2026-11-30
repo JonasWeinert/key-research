@@ -18,7 +18,7 @@ import { libraryChanged } from "./library-nav";
 import { renderCitations, writeRichClipboard } from "./cite";
 import { workspaceSettings } from "./workspace-settings-api";
 import { selectionActionsFor, useSelectionActions, type SelectionContext, type SelectionGroup } from "./selection-actions";
-import { ActionButton, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
+import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { ITEM_TYPES } from "./library-api";
 import { shellUi } from "./actions-shell";
 
@@ -103,10 +103,7 @@ export function InboxSelection({ invoke, workspaceId, ids, loaded, onTriage, onD
   const allSaved = !!overview && overview.saved === total;
   const allRead = !!overview && overview.unread === 0;
   const ctx: SelectionContext = { workspaceId, kind: "inbox", sourceIds: sources.map((s) => s.id), itemIds: ids };
-  const actionButtons = (group: SelectionGroup) =>
-    selectionActionsFor(ctx, group).map((a) => (
-      <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
-    ));
+  const actionButtons = (group: SelectionGroup) => selectionActionButtons(ctx, group, attempt);
 
   /** Read / saved for all, with Undo putting back what each one was. */
   const triage = async (change: { read?: boolean; saved?: boolean }, done: string) => {

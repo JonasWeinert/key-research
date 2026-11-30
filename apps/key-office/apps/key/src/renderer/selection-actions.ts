@@ -1,13 +1,16 @@
 // Actions on a selection that other features add: the library's "N sources selected" panel,
-// the sources' context menu and the Inbox's "N works selected" panel render every registered
-// action whose `kinds` include the selection's kind and whose `when` accepts it. A feature
-// registers once at module load (or in an effect, using the returned function to take it
-// away again):
+// the sources' context menu and the Inbox's "N works selected" panel render every
+// `selection/context` menu contribution whose when-condition accepts the selection
+// (contributions/menus.ts). A feature registers once at module load (or in an effect, using
+// the returned function to take it away again):
 //
-//   registerSelectionAction({ id: "review.send", label: "Send to review…", icon: "checklist",
-//     group: "organise", kinds: ["library", "inbox"], run: ({ workspaceId, sourceIds }) => … });
-import { useSyncExternalStore } from "react";
+//   registerSelectionAction("org.key.review", { id: "review.send", label: "Send to review…",
+//     icon: "checklist", group: "organise", kinds: ["library", "inbox"], run: ({ workspaceId, sourceIds }) => … });
 import type { IconName } from "./icons";
+import { contributedMenu, contributeMenu, entryBinding, entryLabel } from "./contributions/menus";
+import { useContributionPoint, type PluginId } from "./contributions/registry";
+import { menus } from "./contributions/menus";
+import type { WhenContext } from "./contributions/when";
 
 /** What is selected: library sources, or Inbox works that are not in the library yet. */
 export type SelectionKind = "library" | "inbox";
@@ -35,51 +38,53 @@ export interface SelectionAction {
   title?: string;
   /** The selections it is offered for (default: library sources only). */
   kinds?: SelectionKind[];
-  /** Shown only when this answers true (default: always). */
-  when?: (ctx: SelectionContext) => boolean;
+  /** A when-condition over `selection.kind`, `selection.count` (sources) and `selection.items`
+   *  (Inbox works); shown only when it holds (default: always). */
+  when?: string;
   run: (ctx: SelectionContext) => void | Promise<unknown>;
 }
 
-let actions: SelectionAction[] = [];
-const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+/** The context keys a selection's when-conditions see. */
+export const selectionWhenContext = (ctx: SelectionContext): WhenContext => ({
+  "selection.kind": ctx.kind ?? "library",
+  "selection.count": ctx.sourceIds.length,
+  "selection.items": ctx.itemIds?.length ?? 0,
+});
 
-/** Adds (or replaces) an action; the returned function removes it. */
-export function registerSelectionAction(action: SelectionAction): () => void {
-  actions = [...actions.filter((a) => a.id !== action.id), action];
-  notify();
-  return () => {
-    if (!actions.includes(action)) return;
-    actions = actions.filter((a) => a !== action);
-    notify();
-  };
+/** Adds (or replaces) an action owned by `owner`; the returned function removes it. */
+export function registerSelectionAction(owner: PluginId, action: SelectionAction): () => void {
+  const kinds = (action.kinds ?? ["library"]).map((k) => `selection.kind == '${k}'`).join(" || ");
+  return contributeMenu<SelectionContext>(
+    owner,
+    { menu: "selection/context", action: action.id, title: action.label, icon: action.icon ?? null, group: action.group ?? "other", when: action.when ? `(${kinds}) && (${action.when})` : kinds },
+    { run: action.run, hint: action.title, shortcut: false },
+  );
 }
 
+const asAction = (entry: ReturnType<typeof contributedMenu>[number], ctx: SelectionContext): SelectionAction => {
+  const binding = entryBinding<SelectionContext>(entry);
+  return {
+    id: entry.data.action,
+    label: entryLabel(entry, ctx),
+    ...(entry.data.icon ? { icon: entry.data.icon as IconName } : {}),
+    group: (entry.data.group ?? "other") as SelectionGroup,
+    ...(binding.hint ? { title: binding.hint } : {}),
+    run: binding.run as SelectionAction["run"],
+  };
+};
+
 /** Every registered action, in registration order. */
-export function selectionActions(): readonly SelectionAction[] {
-  return actions;
+export function selectionActions(): SelectionAction[] {
+  const ctx = { workspaceId: "", sourceIds: [] };
+  return menus.all().filter((e) => e.data.menu === "selection/context").map((e) => asAction(e, ctx));
 }
 
 /** The actions that apply to this selection, optionally of one group. */
 export function selectionActionsFor(ctx: SelectionContext, group?: SelectionGroup): SelectionAction[] {
-  const kind = ctx.kind ?? "library";
-  return actions.filter((a) => (a.kinds ?? ["library"]).includes(kind) && (!group || (a.group ?? "other") === group) && (!a.when || safely(() => a.when!(ctx))));
-}
-
-function safely(test: () => boolean) {
-  try {
-    return test();
-  } catch {
-    return false;
-  }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return contributedMenu("selection/context", selectionWhenContext(ctx), group ? { groups: [group] } : {}).map((e) => asAction(e, ctx));
 }
 
 /** The registered actions, re-rendering when one is added or removed. */
-export function useSelectionActions(): readonly SelectionAction[] {
-  return useSyncExternalStore(subscribe, selectionActions, selectionActions);
+export function useSelectionActions() {
+  return useContributionPoint(menus);
 }

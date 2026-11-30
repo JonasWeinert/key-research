@@ -32,6 +32,7 @@ import { secrets as secretStore } from "./services/setup";
 import { AppSettingsStore, appInfo } from "./app-settings";
 import { SpellingService, spellingEnv } from "./spelling";
 import { DEFAULT_SPELLING } from "../shared/spelling";
+import { NATIVE_ACCELERATORS } from "../shared/command-keys";
 import { downloadPdf } from "./download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
 import { LinkedFolders } from "./linked-folders";
@@ -3576,7 +3577,7 @@ function baseMenu() {
             },
           },
           // One Share for every tab (renderer/share): what the focused tab shows, or what is selected in it.
-          { label: "Share…", accelerator: "Alt+CmdOrCtrl+S", click: () => emitTo(focusedShell(), "share", {}) },
+          { label: "Share…", accelerator: NATIVE_ACCELERATORS.share, click: () => emitTo(focusedShell(), "share", {}) },
           {
             // ⌘P is Open Quickly in Key; the editor's own ⌘P prints when it has the focus.
             label: "Print Document…",

@@ -150,7 +150,7 @@ export default function ReferenceLibrary({
   fillTargets.current = (ids) => items.filter((s) => ids.includes(s.id));
   useEffect(
     () =>
-      registerSelectionAction({
+      registerSelectionAction("org.key.fill", {
         id: "fill.run",
         label: "Fill with AI…",
         icon: "sparkle",

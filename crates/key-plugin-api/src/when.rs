@@ -88,9 +88,14 @@ fn eval(expr: &Expr, cx: &BTreeMap<String, Value>) -> Value {
         Expr::Compare(a, op, b) => {
             let (a, b) = (eval(a, cx), eval(b, cx));
             let num = |v: &Value| v.as_f64();
+            // Numbers compare by value: the literal `2` parses as 2.0, a context count is 2.
+            let same = |a: &Value, b: &Value| match (num(a), num(b)) {
+                (Some(x), Some(y)) => x == y,
+                _ => a == b,
+            };
             Value::Bool(match op {
-                Op::Eq => a == b,
-                Op::Ne => a != b,
+                Op::Eq => same(&a, &b),
+                Op::Ne => !same(&a, &b),
                 Op::In => match &b {
                     Value::Array(items) => items.contains(&a),
                     Value::Object(map) => a.as_str().is_some_and(|k| map.contains_key(k)),

@@ -52,7 +52,7 @@ export function openReviewFile(invoke: Invoke, workspaceId: string) {
 }
 
 // The library's and the Inbox's selection panels and the sources' context menu offer it.
-registerSelectionAction({
+registerSelectionAction("org.key.review", {
   id: "review.send",
   label: "Send to review…",
   icon: "checklist",

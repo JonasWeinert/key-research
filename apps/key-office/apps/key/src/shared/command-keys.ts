@@ -48,3 +48,5 @@ export function electronAccelerator(value: string, platform: KeyPlatform): strin
   if (platform === "mac") names.Meta = "Command";
   return [...b.modifiers, b.key].map(p => names[p] ?? (p.length === 1 ? p.toUpperCase() : p)).join("+");
 }
+/** Accelerators of main's own menu items (no renderer command); renderer menus label from these. */
+export const NATIVE_ACCELERATORS = { share: "Alt+CmdOrCtrl+S" } as const;

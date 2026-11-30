@@ -12,6 +12,8 @@ import { Icon, type IconName } from "./icons";
 import { openItemAt, shellContext } from "./item-actions";
 import { creatorName, type PersonPageData, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
 import { itemHref } from "./note-editor";
+import { itemMenuSubset } from "./item-menu";
+import type { MenuEntry } from "./contributions/menus";
 import type { SearchFilter } from "./search-suggest";
 import "./entity.css";
 import { useDismiss } from "@key-reader/ui/dismiss";
@@ -49,12 +51,9 @@ export function searchEntity(entity: EntityRef, from?: Element | null) {
 }
 export const openOverview = (entity: EntityRef, placement: "tab" | "split" = "tab") => openItemAt({ kind: entity.kind, id: entity.id }, placement, entity.name);
 
-/** The two choices as menu entries (right-click, the map's nodes). */
+/** The two choices as menu entries (right-click, the map's nodes): the item menu's own. */
 export function entityChoices(entity: EntityRef, from?: Element | null) {
-  return [
-    { label: "Search library", icon: "search" as const, run: () => searchEntity(entity, from) },
-    { label: "Open overview", icon: "external" as const, shortcut: "↩", run: () => openOverview(entity) },
-  ];
+  return itemMenuSubset([{ item: { kind: entity.kind, id: entity.id }, title: entity.name }], ["entity.search", "entity.overview"], from) as MenuEntry[];
 }
 
 /** Marks an element as showing an entity, for hover previews and the right-click menu. */
