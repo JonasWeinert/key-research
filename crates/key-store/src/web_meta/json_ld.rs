@@ -208,6 +208,13 @@ fn apply(v: &Value, index: &BTreeMap<String, &Value>, b: &mut Builder, rank: u8)
             ("name", "containerTitle"),
             ("issn", "issn"),
         ] {
+            if key == "name"
+                && values(&p["@type"])
+                    .iter()
+                    .any(|t| t.as_str() == Some("Product"))
+            {
+                continue;
+            }
             if let Some(s) = values(&p[key]).into_iter().find_map(text) {
                 b.put(field, s, rank);
             }
@@ -277,7 +284,7 @@ fn apply(v: &Value, index: &BTreeMap<String, &Value>, b: &mut Builder, rank: u8)
         b.properties.remove("mediaMetadata");
     }
 }
-pub(super) fn extract(dom: &Dom, b: &mut Builder) {
+pub(super) fn extract(dom: &Dom, page: &url::Url, b: &mut Builder) {
     let mut docs = Vec::new();
     for id in dom.descendants(ROOT) {
         if dom.tag(id) == "script"
@@ -305,7 +312,48 @@ pub(super) fn extract(dom: &Dom, b: &mut Builder) {
         .enumerate()
         .map(|(i, v)| (v, if i < json_count { 30 } else { 34 }))
         .collect();
-    objects.sort_by_key(|(v, rank)| (priority(v), *rank));
+    let title = b
+        .fields
+        .get("title")
+        .and_then(|(_, v)| v.as_str())
+        .map(crate::normalize::title_key);
+    let page_key = crate::normalize::page_key(page.as_str());
+    objects.sort_by_key(|(v, rank)| {
+        let at_page = [
+            v["@id"].as_str(),
+            v["url"].as_str(),
+            v["mainEntityOfPage"].as_str(),
+            v["mainEntityOfPage"]["@id"].as_str(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|raw| {
+            page.join(raw)
+                .ok()
+                .is_some_and(|u| crate::normalize::page_key(u.as_str()) == page_key)
+        });
+        let title_matches = ["headline", "name"]
+            .iter()
+            .filter_map(|k| text(&v[*k]))
+            .any(|s| {
+                title
+                    .as_ref()
+                    .is_some_and(|t| crate::normalize::title_key(&s) == *t)
+            });
+        (
+            if title_matches && at_page {
+                0
+            } else if title_matches {
+                1
+            } else if at_page {
+                2
+            } else {
+                3
+            },
+            priority(v),
+            *rank,
+        )
+    });
     let Some(&(v, rank)) = objects.first() else {
         return;
     };
@@ -313,7 +361,11 @@ pub(super) fn extract(dom: &Dom, b: &mut Builder) {
     if b.fields.get("itemType").is_none_or(|(old, _)| *old >= rank) {
         b.kind = Some(source_kind.into());
     }
-    b.put("itemType", item_type, rank);
+    b.put(
+        "itemType",
+        item_type,
+        if item_type == "webpage" { 80 } else { rank },
+    );
     apply(v, &index, b, rank);
     // YouTube publishes two partial VideoObjects for one identity. Merge only that work.
     if let Some(id) = identity(v) {

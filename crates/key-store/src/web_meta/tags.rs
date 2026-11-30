@@ -92,7 +92,11 @@ pub(super) fn extract(name: &str, value: &str, b: &mut Builder) {
             ("institution", rank)
         }
         "citation_technical_report_number" => ("reportNumber", rank),
-        "citation_publication_date" | "citation_date" => ("date", rank),
+        "citation_publication_date" => ("date", rank),
+        "citation_date" => {
+            b.put("_citationDate", &*value, rank);
+            ("date", rank)
+        }
         "citation_online_date" => ("date", 35),
         "citation_volume" => ("volume", rank),
         "citation_issue" => ("issue", rank),

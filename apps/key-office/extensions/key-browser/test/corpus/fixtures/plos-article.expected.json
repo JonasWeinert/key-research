@@ -9,7 +9,7 @@
       "title": "Why Most Published Research Findings Are False",
       "containerTitle": "PLOS Medicine",
       "date": "30 Aug 2005",
-      "abstract": "Summary There is increasing concern that most current published research findings are false. The probability that a research claim is true may depend on study p"
+      "abstract": "There is increasing concern that most current published research findings are false. The probability that a research claim is true may depend on study p"
     },
     "authors": [
       "John P. A. Ioannidis"
@@ -27,5 +27,5 @@
     "authors": "citation_author",
     "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
   },
-  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article. Abstract/Summary headings are labels and are excluded from the prose prefix."
 }

@@ -91,7 +91,9 @@ pub(super) fn extract(dom: &Dom, url: &str, b: &mut Builder) {
             }
         }
     }
-    if let Some(doi) = normalize::doi(url) {
+    if let Some(doi) = normalize::doi(url)
+        .or_else(|| unique(crate::identify::find_dois(url).into_iter().map(|h| h.doi)))
+    {
         b.put("doi", doi, 85);
     }
     let visible = visible(dom);

@@ -9,7 +9,7 @@
       "title": "A SARS-CoV-2-Human Protein-Protein Interaction Map Reveals Drug Targets and Potential Drug-Repurposing",
       "containerTitle": "bioRxiv",
       "date": "2020-03-27",
-      "abstract": "ABSTRACT An outbreak of the novel coronavirus SARS-CoV-2, the causative agent of COVID-19 respiratory disease, has infected over 290,000 people since the end of"
+      "abstract": "An outbreak of the novel coronavirus SARS-CoV-2, the causative agent of COVID-19 respiratory disease, has infected over 290,000 people since the end of"
     },
     "authors": [
       "David E. Gordon",
@@ -125,5 +125,5 @@
     "authors": "citation_author",
     "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
   },
-  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article. Abstract/Summary headings are labels and are excluded from the prose prefix."
 }

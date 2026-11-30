@@ -1,5 +1,7 @@
 //! Shared, offline web metadata extraction. Input HTML is data, never executable code.
+mod dates;
 mod discovery;
+mod heuristics;
 mod identifiers;
 mod json_ld;
 mod microdata;
@@ -23,6 +25,7 @@ pub struct Extracted {
     pub candidate: Candidate,
     pub hints: Vec<Hint>,
     pub identifiers: BTreeMap<String, String>,
+    pub page_state: String,
 }
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +46,27 @@ struct Builder {
 }
 impl Builder {
     fn put(&mut self, key: &str, value: impl Into<Value>, rank: u8) {
-        let value = value.into();
+        let mut value = value.into();
+        if key == "abstract" {
+            let Some(text) = value.as_str().and_then(heuristics::description) else {
+                return;
+            };
+            value = json!(text);
+        }
+        if key == "date" {
+            if let Some((old_rank, old)) = self.fields.get(key) {
+                if rank <= 34
+                    && *old_rank <= 34
+                    && old
+                        .as_str()
+                        .zip(value.as_str())
+                        .is_some_and(|(a, b)| dates::refines(a, b))
+                {
+                    self.fields.insert(key.into(), (*old_rank, value));
+                    return;
+                }
+            }
+        }
         if value.is_null() || value.as_str().is_some_and(|s| s.trim().is_empty()) {
             return;
         }
@@ -53,7 +76,9 @@ impl Builder {
     }
     fn author(&mut self, value: &str, rank: u8) {
         let value = clean(value);
-        if value.is_empty() {
+        if value.is_empty()
+            || ["staff", "by staff", "admin"].contains(&value.to_ascii_lowercase().as_str())
+        {
             return;
         }
         let list = self.authors.entry(rank).or_default();
@@ -120,18 +145,17 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
         }
     }
     tags::finish(&mut b);
-    json_ld::extract(&dom, &mut b);
+    json_ld::extract(&dom, &page, &mut b);
     platforms::extract(&dom, &page, &mut b);
     let hints = discovery::extract(&dom, &page, &mut b);
+    let page_state = heuristics::extract(&dom, &page, &mut b);
+    b.fields.retain(|key, _| !key.starts_with('_'));
     if let Some((_, Value::String(date))) = b.fields.get("date") {
-        if let Some(year) = date
-            .get(..4)
-            .and_then(|y| y.parse::<u16>().ok())
-            .filter(|y| (1000..=2999).contains(y))
-        {
-            b.put("year", json!(year), 50);
+        if let Some(date) = dates::parse(date) {
+            b.put("year", json!(date.year), 50);
         }
     }
+
     identifiers::extract(&dom, url, &mut b);
     let mut candidate = b.finish();
     candidate.attachments = discovery::attachments(&hints);
@@ -149,12 +173,157 @@ pub fn extract(html: &str, url: &str) -> Result<Extracted> {
         candidate,
         hints,
         identifiers,
+        page_state,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn primary_work_outranks_recommendations_on_real_book_pages() {
+        let c=extract(r#"<meta property=og:title content='Primary book'><script type=application/ld+json>[{"@type":"ScholarlyArticle","name":"Recommended paper","url":"https://e.org/other"},{"@type":"WebPage","url":"https://e.org/book","name":"Wrapper"},{"@type":"Book","name":"Primary book","author":{"name":"Author"},"copyrightYear":"2009"}]</script>"#,"https://e.org/book").unwrap().candidate;
+        assert_eq!(c.fields["itemType"], "book");
+        assert_eq!(c.fields["title"], "Primary book");
+        assert_eq!(c.creators[0].creator.literal.as_deref(), Some("Author"));
+    }
+    #[test]
+    fn readable_fallbacks_and_page_states() {
+        let c=extract("<title>Browser</title><main><h1>Visible title</h1><div class=byline>By Jane Doe and Alex Smith</div><time datetime=2024-02-29>29 February</time><div class=abstract>An actual abstract with evidence.</div></main><aside><div class=byline>Wrong Author</div></aside><meta name=description content='Read the full article on this site'>","https://e.org/work").unwrap().candidate;
+        assert_eq!(c.fields["title"], "Visible title");
+        assert_eq!(c.authors, ["Jane Doe", "Alex Smith"]);
+        assert_eq!(c.fields["abstract"], "An actual abstract with evidence.");
+        assert_eq!(c.fields["year"], 2024);
+        assert_eq!(
+            extract("<meta name=author content='By Staff'>", "https://e.org")
+                .unwrap()
+                .candidate
+                .authors
+                .len(),
+            0
+        );
+        for (title, state) in [
+            ("Just a moment...", "bot-check"),
+            ("Checking your browser – reCAPTCHA", "bot-check"),
+            ("Let's confirm you are human", "bot-check"),
+            ("403 Forbidden", "access-denied"),
+            ("Join your group subscription", "paywall"),
+            ("Page Not Found", "not-found"),
+        ] {
+            assert_eq!(
+                extract(&format!("<title>{title}</title>"), "https://e.org")
+                    .unwrap()
+                    .page_state,
+                state
+            );
+        }
+        for (raw, year) in [
+            ("30 Aug 2005", 2005),
+            ("2005 Aug 30", 2005),
+            ("15 October 2021", 2021),
+            ("1958-6-1", 1958),
+            ("2024/02", 2024),
+            ("20261127", 2026),
+        ] {
+            assert_eq!(dates::parse(raw).unwrap().year, year);
+        }
+        assert!(dates::parse("2023-02-29").is_none());
+        assert!(dates::parse("2024-13-01").is_none());
+        assert!(dates::parse("2024-02-30").is_none());
+    }
+    #[test]
+    fn complete_offline_corpus() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apps/key-office/extensions/key-browser/test/corpus/fixtures");
+        let mut failures = Vec::new();
+        let mut count = 0;
+        for path in std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.to_string_lossy().ends_with(".expected.json"))
+        {
+            let e: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            if e["expected"].is_null() {
+                continue;
+            }
+            count += 1;
+            let name = e["name"].as_str().unwrap();
+            let html_root = std::env::var_os("KEY_WEB_META_CORPUS")
+                .map(|p| {
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../..")
+                        .join(p)
+                })
+                .unwrap_or_else(|| root.clone());
+            let result = extract(
+                &std::fs::read_to_string(html_root.join(format!("{name}.html"))).unwrap(),
+                e["url"].as_str().unwrap(),
+            )
+            .unwrap();
+            let c = result.candidate;
+            for (key, value) in e["expected"]["fields"].as_object().unwrap() {
+                if value.is_null() {
+                    continue;
+                }
+                let actual = c.fields.get(key).cloned().unwrap_or(Value::Null);
+                let matches = if key == "abstract" {
+                    actual
+                        .as_str()
+                        .is_some_and(|s| s.starts_with(value.as_str().unwrap()))
+                } else if key == "date" {
+                    actual.as_str().and_then(dates::parse) == value.as_str().and_then(dates::parse)
+                } else {
+                    actual == *value
+                };
+                if !matches {
+                    failures.push(format!("{name} {key}: {actual} != {value}"));
+                }
+            }
+            let authors: Vec<String> = if !c.authors.is_empty() {
+                c.authors
+            } else {
+                c.creators
+                    .iter()
+                    .map(|a| {
+                        a.creator.literal.clone().unwrap_or_else(|| {
+                            [a.creator.given.as_deref(), a.creator.family.as_deref()]
+                                .into_iter()
+                                .flatten()
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        })
+                    })
+                    .collect()
+            };
+            if json!(authors) != e["expected"]["authors"] {
+                failures.push(format!(
+                    "{name} authors: {:?} != {}",
+                    authors, e["expected"]["authors"]
+                ));
+            }
+            for (key, value) in e["expected"]["identifiers"].as_object().unwrap() {
+                if result.identifiers.get(key).map(String::as_str) != value.as_str() {
+                    failures.push(format!(
+                        "{name} {key}: {:?} != {value}",
+                        result.identifiers.get(key)
+                    ));
+                }
+            }
+            let outcome = e["outcome"].as_str().unwrap();
+            if ["bot-check", "paywall", "not-found", "access-denied"].contains(&outcome)
+                && result.page_state != outcome
+            {
+                failures.push(format!("{name} state: {} != {outcome}", result.page_state));
+            }
+        }
+        assert_eq!(count, 59);
+        assert!(
+            failures.is_empty(),
+            "{}\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
     #[test]
     fn structured_types_and_graph_references() {
         for (ty, expected) in [
@@ -222,12 +391,12 @@ mod tests {
                 .fields["itemType"],
             "computerProgram"
         );
-        assert!(
-            !extract("", "https://github.com.evil.test/pytorch/pytorch")
+        assert_eq!(
+            extract("", "https://github.com.evil.test/pytorch/pytorch")
                 .unwrap()
                 .candidate
-                .fields
-                .contains_key("title")
+                .fields["title"],
+            "github.com.evil.test"
         );
     }
     #[test]
@@ -483,7 +652,7 @@ mod tests {
             assert_eq!(c.kind.as_deref(), Some(kind));
             assert_eq!(c.properties["mediaMetadata"]["transcript"], "Speech");
         }
-        assert!(!extract(r#"<script type=application/ld+json>{"@type":"BreadcrumbList","name":"Wrong"}</script>"#, "https://e.org").unwrap().candidate.fields.contains_key("title"));
+        assert_ne!(extract(r#"<script type=application/ld+json>{"@type":"BreadcrumbList","name":"Wrong"}</script>"#, "https://e.org").unwrap().candidate.fields["title"], "Wrong");
     }
     #[test]
     fn meta_tags() {
