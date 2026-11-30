@@ -49,10 +49,14 @@ Rules for this half:
       (spanning days when the date has an end), "+" on a day adds a row with that date,
       dragging a row to another day changes the date, rows without a date listed in a
       "No date" tray. Only the visible range is requested.
+  BLOCKED: Correct placement and host range bounds for offset-bearing date-times require
+  the civil-day/time-zone decision requested below. The calendar UI remains unbuilt.
 - [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
       with day / week / month / quarter zoom, a title column at the left (nested when the
       view is nested), drag a bar to move it and its ends to resize, today marked. Only
       the visible range is requested.
+  BLOCKED: Correct placement and host range bounds for offset-bearing date-times require
+  the same civil-day/time-zone decision. The timeline UI remains unbuilt.
 - [ ] 6.18 Layout picker: adding a view offers the six layouts with icons; a view's menu
       has Layout and the layout's options; switching layout keeps the view's filter, sorts
       and name. Each layout handles its empty state and a missing required column (a
@@ -76,6 +80,12 @@ Rules for this half:
 
 ## Progress
 
+- 6.17 started: Added a timeline model for host-side overlap filters with one date column
+  or separate start and end columns, and for clipping inclusive bars to a visible range.
+  An empty end is treated as a point at the start. The calendar and timeline model tests
+  passed (2 files, 10 tests), as did Electron typecheck. This is not connected to a view; zoom, gestures, paging,
+  nested titles and visual verification remain open. Placement currently uses date prefixes
+  pending the time-zone contract decision.
 - 6.16 started: Added and tested civil-day calculations for Monday-first month and week ranges, host `between`/`empty` view filters, clipping a date span to displayed days, and moving date values while retaining time and offset suffixes. The calendar UI, paged host requests and gestures are still open; no calendar is displayed yet. The focused model test passed (4 tests). Offset-aware host comparisons need the time-zone decision requested above.
 - 6.15: Saved gallery views use the shared grid virtualizer, configured properties and small, medium or large card dimensions. A focused test verifies row-of-cards windowing over 50,000 rows; three vitest files passed (13 tests), and the theme-colour check passed. Gallery option controls remain in 6.18; its appearance and interactions have not yet been visually inspected.
 - 6.14: Saved list views use the shared range virtualizer, host ordering and hierarchy, with title and configured properties, disclosure controls, row selection and menus, the existing cell keyboard handling, and the New row control. Group headers and collapsed ranges also use the host windows. Three focused vitest files passed (12 tests); the theme-colour check passed. Property configuration controls remain part of 6.18, and the list has not yet been visually inspected.

@@ -3,7 +3,7 @@ import { dateParts } from "./database-cell-model";
 
 const DAY = 86_400_000;
 /** Treat date prefixes as civil days, independent of the machine's time zone. */
-function dayNumber(value: string): number | undefined {
+export function dayNumber(value: string): number | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value);
   if (!match) return undefined;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
