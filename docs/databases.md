@@ -201,6 +201,10 @@ Phase 7 items were already ticked before the checklist was removed. No product c
 or tests changed in that run; the outside-sandbox reruns and phase 6c.7 remain open
 as described below.
 
+The current handoff rechecked the final retired checklist at `372a80e3`: all five
+Phase 7 items are checked and none are open. No product code changed or test suite
+was rerun; the outstanding work and verification limitations remain those below.
+
 **Open: phase 6c.7, high-fan-out relation paging.** A parent with 20,000 direct children
 and a six-level chain exposed a 6.32 MB window because every `$subitems` ref and label is
 currently projected, even if the column is hidden. The debug test measured first / collapse /
