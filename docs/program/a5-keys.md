@@ -72,7 +72,7 @@ work (105 GB available); preserve cargo environment and use no release build.
   Test: `commands/keys.test.ts` covers macOS/Windows/Linux, punctuation, modifier exactness and invalid bindings.
 - [x] 3 Validate JSON keymaps and report overlapping-context conflicts.
   Test: `commands/keymap.test.ts` covers remap/disable/reset, invalid JSON, unknown ids and conflicts.
-- [ ] 4 Dispatch shortcuts with editable, modal, IME, repeat and ambiguity guards.
+- [x] 4 Dispatch shortcuts with editable, modal, IME, repeat and ambiguity guards.
   Test: `commands/dispatcher.test.ts` proves a single guarded execution and no stolen typing.
 - [ ] 5 Persist keyboard preferences through the existing app settings store.
   Test: `shared/keyboard-settings.test.ts` and `main/keyboard-settings.test.ts` prove sanitization and disk round trips.
