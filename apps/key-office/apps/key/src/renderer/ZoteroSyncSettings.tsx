@@ -8,6 +8,7 @@ import { Conflicts } from "./ZoteroImport";
 import { syncLine, type Mode } from "./zotero-sheet-model";
 
 import { zoteroWorkspaceOf } from "./zotero-workspace";
+import { shellUi } from "./actions-shell";
 export { zoteroWorkspaceOf };
 
 export function ZoteroSettings({
@@ -70,7 +71,7 @@ export function ZoteroSettings({
   };
   const configure = (args: Record<string, unknown>) => libraryAction("library.zotero.configure", { workspaceId: workspace!.id, ...(args) });
   // Through main, so the status bar shows the sync running as it does for the scheduled ones.
-  const syncNow = () => act(() => (bridge().zoteroPlugin ? bridge().zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
+  const syncNow = () => act(() => ("zoteroPlugin" in bridge() ? shellUi.zoteroPlugin("wake") : libraryAction("library.zotero.pluginSync", { workspaceId: workspace!.id, force: true })));
 
   const imported = !!status?.at;
   const report = status?.report;
@@ -158,7 +159,7 @@ export function ZoteroSettings({
             onChange={(e) => {
               const on = e.target.checked;
               if (on && !window.confirm("Send changes you make in Key back to Zotero?\n\nFrom now on, what you edit by hand in Key on items that came from Zotero (fields, authors, tags and collections) is written into your Zotero library. Notes, files, new items and deletions are not sent. You can choose below to also send what Key updates on its own.")) return;
-              void act(() => configure({ writeBack: on }).then(() => bridge().zoteroPlugin?.("wake")));
+              void act(() => configure({ writeBack: on }).then(() => shellUi.zoteroPlugin("wake")));
             }}
           />
         </Row>
@@ -180,7 +181,7 @@ export function ZoteroSettings({
             value={sync!.options?.writeBackAll ? "all" : "hand"}
             onChange={(e) => {
               const all = e.target.value === "all";
-              void act(() => configure({ writeBackAll: all }).then(() => bridge().zoteroPlugin?.("wake")));
+              void act(() => configure({ writeBackAll: all }).then(() => shellUi.zoteroPlugin("wake")));
             }}
           >
             <option value="hand">Only what I edit by hand</option>
@@ -194,7 +195,7 @@ export function ZoteroSettings({
             className="kx-settings-button"
             disabled={busy}
             onClick={() => {
-              if (window.confirm("Stop keeping this library in sync with Zotero? What came from Zotero stays in Key.")) void act(() => configure({ remove: true }).then(() => bridge().zoteroPlugin?.("wake")));
+              if (window.confirm("Stop keeping this library in sync with Zotero? What came from Zotero stays in Key.")) void act(() => configure({ remove: true }).then(() => shellUi.zoteroPlugin("wake")));
             }}
           >
             Stop syncing

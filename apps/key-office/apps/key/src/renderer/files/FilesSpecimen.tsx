@@ -28,8 +28,10 @@ const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) =>
 };
 // The views call typed actions (item 13); each answers like the command it adapts.
 const ROUTES:Record<string,string>={"library.file.text.read":"file_text_read","library.file.text.save":"file_text_save","library.file.table.read":"file_table_read","library.file.run.plan":"file_run_plan","library.file.run":"file_run","library.terminal.open":"file_terminal_open","library.terminal.input":"file_terminal_input","library.terminal.resize":"file_terminal_resize","library.terminal.poll":"file_terminal_poll","library.terminal.close":"file_terminal_close"};
-const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
-Object.assign(window,{key:{on:()=>()=>{},action,fileOpenIn:async(_path:string,application?:string)=>application?undefined:{apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"}},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
+// Open in (ui.file.openIn, main's): the applications menu, and nothing to answer once one is chosen.
+const openInMenu={apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"};
+const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(name==="ui.file.openIn") return {menu:args.application===undefined?openInMenu:null}; if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
+Object.assign(window,{key:{on:()=>()=>{},action,actionWindowId:()=>1},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
 function Specimen() {
   const [mode,setMode]=useState("code");
   document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";

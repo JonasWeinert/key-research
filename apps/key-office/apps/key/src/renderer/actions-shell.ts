@@ -1,5 +1,5 @@
 /** The shell's content verbs as explicit ui.* catalogue calls from this window's own views. */
-import { bridge } from "./library-api";
+import { bridge, type ZoteroInstall } from "./library-api";
 import { validateUiAction, type UiActionName, type UiActionParams, type UiPlacement, type UiShellContent, type UiWindow } from "../shared/actions-ui";
 
 let ownWindow: number | undefined;
@@ -50,4 +50,21 @@ export const shellUi = {
   searchPreview: (preview: Omit<UiActionParams["ui.search.preview"], "windowId">) => run("ui.search.preview", defined(preview)),
   readerFocus: (target: Omit<UiActionParams["ui.reader.focus"], "windowId">) => run("ui.reader.focus", defined(target)),
   runCommand: (viewId: string, commandId: string) => run("ui.command.run", { viewId, commandId }),
+  // Dialogs and other apps, over this window. Each answers what its legacy IPC answered.
+  addFiles: async (workspaceId: string, collectionId?: string | null) =>
+    (await run<"ui.files.add", { sources: unknown[] }>("ui.files.add", { workspaceId, ...(collectionId ? { collectionId } : {}) })).sources,
+  importPaths: async (workspaceId: string, paths: string[], collectionId?: string | null) =>
+    (await run<"ui.paths.import", { sources: unknown[] }>("ui.paths.import", { workspaceId, paths, ...(collectionId ? { collectionId } : {}) })).sources,
+  choosePath: async (request: Omit<UiActionParams["ui.path.choose"], "windowId">) => (await run<"ui.path.choose", { path: string | null }>("ui.path.choose", defined(request))).path,
+  choosePaths: async (request: Omit<UiActionParams["ui.paths.choose"], "windowId">) => (await run<"ui.paths.choose", { paths: string[] }>("ui.paths.choose", defined(request))).paths,
+  zoteroPlugin: async (op?: UiActionParams["ui.zotero.plugin"]["op"]) =>
+    (await run<"ui.zotero.plugin", { plugin: { file: string | null; install?: ZoteroInstall; error?: string } | null }>("ui.zotero.plugin", op ? { op } : {})).plugin,
+  fileOpenIn: async (path: string, application?: string) =>
+    (await run<"ui.file.openIn", { menu: { apps: { id: string; title: string }[]; preferred: string } | null }>("ui.file.openIn", { path, ...(application === undefined ? {} : { application }) })).menu ?? undefined,
+  openPath: async (path: string) => void (await run("ui.file.open", { path })),
+  revealPath: async (path: string) => void (await run("ui.file.reveal", { path })),
+  linkFolder: async <T,>(workspaceId: string) => (await run<"ui.folder.link", { folder: T | null }>("ui.folder.link", { workspaceId })).folder,
+  /** A link, as the legacy open-url verb's payload: placement "split"/"here" beside fromViewId. */
+  openUrl: ({ placement, fromViewId, ...link }: Omit<UiActionParams["ui.url.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
+    run("ui.url.open", { ...defined(link), ...(link.pdfFor ? { pdfFor: defined(link.pdfFor) } : {}), ...placementOf(placement, fromViewId) }),
 };

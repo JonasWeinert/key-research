@@ -4,9 +4,10 @@
 import { useState } from "react";
 import { Icon } from "./icons";
 import "./models.css";
-import { bridge, type Invoke } from "./library-api";
+import { type Invoke } from "./library-api";
 import { Group, Row } from "./Settings";
 import type { StatusItem } from "../shared/status-items";
+import { shellUi } from "./actions-shell";
 
 export interface ModelInfo {
   id: string;
@@ -136,7 +137,7 @@ export function ModelsGroup({
   };
   const addFromFile = () =>
     act("import", async () => {
-      const path = await bridge().choosePath({ mode: "open", title: "Add model from file", filterName: "Models", extensions: ["onnx", "gguf", "json"], allowFolders: true });
+      const path = await shellUi.choosePath({ mode: "open", title: "Add model from file", filterName: "Models", extensions: ["onnx", "gguf", "json"], allowFolders: true });
       if (!path) return;
       const result = await invoke<{ added: string[] }>("store_model_import", { path }, workspaceId);
       const names = result.added.map((id) => listing?.models.find((m) => m.id === id)?.name ?? id);
@@ -204,7 +205,7 @@ export function ModelsGroup({
         <button className="kx-settings-button" disabled={busy === "import"} onClick={addFromFile}>
           Add model from file…
         </button>
-        <button className="kx-settings-button" disabled={!root} onClick={() => void bridge().revealPath(root)}>
+        <button className="kx-settings-button" disabled={!root} onClick={() => void shellUi.revealPath(root)}>
           Show in Finder
         </button>
       </Row>

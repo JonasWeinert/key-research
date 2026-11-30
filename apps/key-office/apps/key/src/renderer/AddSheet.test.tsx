@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { actionHost, ITEM13_ROUTES } from "./test-action-host";
+import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -51,6 +51,8 @@ let root: Root | undefined;
 let host: HTMLElement | undefined;
 let calls: [string, Args][] = [];
 const bridge = {
+  // Dialogs and Key Sync are ui.* actions naming this window (they reach these mocks, test-action-host).
+  actionWindowId: vi.fn(() => TEST_WINDOW_ID),
   importPaths: vi.fn(async (_ws: string, paths: string[]) => paths.map((p, i) => ({ id: `new${i}`, title: p }))),
   pathForFile: vi.fn((file: File) => (file as unknown as { path: string }).path),
   choosePath: vi.fn(async (): Promise<string | null> => null),

@@ -842,7 +842,7 @@ export default function ReferenceLibrary({
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>
-                void bridge()
+                void shellUi
                   .addFiles(workspaceId, collectionId)
                   .then((created) => {
                     if (created.length) {
@@ -943,7 +943,7 @@ export default function ReferenceLibrary({
             onChange={setViewState}
             columns={columns}
             label={`${title}, ${total} items`}
-            empty={!loading && <EmptyState scope={scope} inCollection={!!collectionId} filtered={!!(kind || tag || filters.length)} onAdd={() => void bridge().addFiles(workspaceId, collectionId).then(() => void load(0))} />}
+            empty={!loading && <EmptyState scope={scope} inCollection={!!collectionId} filtered={!!(kind || tag || filters.length)} onAdd={() => void shellUi.addFiles(workspaceId, collectionId).then(() => void load(0))} />}
             isSelected={(source) => selected.has(source.id) || (!selected.size && focusId === source.id)}
             isFocused={(source) => focusId === source.id}
             onPointer={(source, e) => {

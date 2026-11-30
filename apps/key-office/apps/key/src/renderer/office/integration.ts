@@ -20,6 +20,7 @@ import type { WorkCards } from "./work-card";
 import { SHOW_DOCUMENT_INFO } from "./editors";
 import { getSpelling, openSpellingSettings, setSpelling } from "../spelling/client";
 import { cleanEntries } from "../../shared/spelling";
+import { shellUi } from "../actions-shell";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -261,8 +262,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     // The Citations pane is the readers' reference list and sidebar (references.tsx).
     ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),
     files: {
-      open: (options) => bridge().choosePath({ mode: "open", ...filters(options.filters) }),
-      save: (options) => bridge().choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),
+      open: (options) => shellUi.choosePath({ mode: "open", ...filters(options.filters) }),
+      save: (options) => shellUi.choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),
     },
     openLink: (href) => {
       if (href.startsWith("key://")) {
@@ -273,7 +274,7 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
         if (item) return openItemAt(item, "tab", undefined, workspaceId, invoke);
         return;
       }
-      void bridge().tabAction("open-url", { url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
+      void shellUi.openUrl({ url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
     },
     onStatus: context.onStatus,
     file: (request) => filePage(context, request.page, request.params),

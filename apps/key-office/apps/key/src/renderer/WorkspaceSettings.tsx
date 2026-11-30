@@ -24,6 +24,7 @@ import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
 import type { Mode as ZoteroMode } from "./zotero-sheet-model";
 import { libraryAction } from "./actions-library";
 import { workspaceAction } from "./actions-workspace";
+import { shellUi } from "./actions-shell";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -241,7 +242,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
       </Group>
       <Group title="Location" footer="Move… takes the folder and everything in it to another folder on the same disk; its tabs close and reopen.">
         <Row label="Folder" path detail={home(workspace.root)}>
-          <button className="kx-settings-button" onClick={() => void bridge().revealPath(workspace.root)}>
+          <button className="kx-settings-button" onClick={() => void shellUi.revealPath(workspace.root)}>
             Show in Finder
           </button>
           <button

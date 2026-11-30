@@ -39,6 +39,17 @@ export interface UiWindowHost {
   searchPreview(preview: Omit<UiActionParams["ui.search.preview"], "windowId">): Promise<void>;
   readerFocus(target: Omit<UiActionParams["ui.reader.focus"], "windowId">): void;
   runCommand(viewId: string, commandId: string): void;
+  /** Dialogs and other apps the shell's controls open, each shared with its legacy IPC. */
+  addFiles(workspaceId: string, collectionId?: string): Promise<unknown[]>;
+  importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
+  choosePath(request: Omit<UiActionParams["ui.path.choose"], "windowId">): Promise<string | null>;
+  choosePaths(request: Omit<UiActionParams["ui.paths.choose"], "windowId">): Promise<string[]>;
+  zoteroPlugin(op?: UiActionParams["ui.zotero.plugin"]["op"]): Promise<unknown>;
+  fileOpenIn(path: string, application?: string): Promise<unknown>;
+  openPath(path: string): Promise<void>;
+  revealPath(path: string): void;
+  linkFolder(workspaceId: string): Promise<unknown>;
+  openUrl(request: Omit<UiActionParams["ui.url.open"], "windowId">): Promise<void>;
 }
 export interface UiHosts {
   windows(): UiWindowHost[];
@@ -169,6 +180,38 @@ export class UiActions {
       case "ui.command.run": {
         const input = p as UiActionParams["ui.command.run"];
         window.runCommand(input.viewId, input.commandId); return window.snapshot();
+      }
+      case "ui.files.add": {
+        const input = p as UiActionParams["ui.files.add"];
+        return { sources: await window.addFiles(input.workspaceId, input.collectionId) };
+      }
+      case "ui.paths.import": {
+        const input = p as UiActionParams["ui.paths.import"];
+        return { sources: await window.importPaths(input.workspaceId, input.paths, input.collectionId) };
+      }
+      case "ui.path.choose": {
+        const { windowId: _, ...request } = p as UiActionParams["ui.path.choose"];
+        return { path: await window.choosePath(request) };
+      }
+      case "ui.paths.choose": {
+        const { windowId: _, ...request } = p as UiActionParams["ui.paths.choose"];
+        return { paths: await window.choosePaths(request) };
+      }
+      case "ui.zotero.plugin":
+        return { plugin: (await window.zoteroPlugin((p as UiActionParams["ui.zotero.plugin"]).op)) ?? null };
+      case "ui.file.openIn": {
+        const input = p as UiActionParams["ui.file.openIn"];
+        return { menu: (await window.fileOpenIn(input.path, input.application)) ?? null };
+      }
+      case "ui.file.open":
+        await window.openPath((p as UiActionParams["ui.file.open"]).path); return window.snapshot();
+      case "ui.file.reveal":
+        window.revealPath((p as UiActionParams["ui.file.reveal"]).path); return window.snapshot();
+      case "ui.folder.link":
+        return { folder: (await window.linkFolder((p as UiActionParams["ui.folder.link"]).workspaceId)) ?? null };
+      case "ui.url.open": {
+        const { windowId: _, ...request } = p as UiActionParams["ui.url.open"];
+        await window.openUrl(request); return window.snapshot();
       }
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;

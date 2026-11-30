@@ -65,6 +65,16 @@ export interface UiActionParams {
   "ui.search.preview": { windowId: number; sourceViewId: string; hit: Record<string, unknown>; results?: Record<string, unknown>[]; query?: string; beside?: boolean; source?: Record<string, unknown> | null };
   "ui.reader.focus": { windowId: number; workspaceId: string; documentHash: string; page?: number; top?: number; annotationId?: string; text?: string };
   "ui.command.run": { windowId: number; viewId: string; commandId: string };
+  "ui.files.add": { windowId: number; workspaceId: string; collectionId?: string };
+  "ui.paths.import": { windowId: number; workspaceId: string; paths: string[]; collectionId?: string };
+  "ui.path.choose": { windowId: number; mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean };
+  "ui.paths.choose": { windowId: number; title?: string; allowFolders?: boolean };
+  "ui.zotero.plugin": { windowId: number; op?: "wake" | "status" | "install" | "restart" | "open" };
+  "ui.file.openIn": { windowId: number; path: string; application?: string };
+  "ui.file.open": { windowId: number; path: string };
+  "ui.file.reveal": { windowId: number; path: string };
+  "ui.folder.link": { windowId: number; workspaceId: string };
+  "ui.url.open": { windowId: number; url: string; external?: boolean; background?: boolean; pdfFor?: { workspaceId?: string; sourceId: string; title?: string }; placement?: UiPlacement };
 }
 /** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
 export interface UiPlacement { mode: "split" | "here"; fromViewId: string }
@@ -103,6 +113,9 @@ const inputIds: Schema = { ...ids, maxItems: 10_000 };
 const array = (items: Schema): Schema => ({ type: "array", items });
 const literal = (...values: string[]): Schema => ({ type: "string", enum: values });
 const placement = object({ mode: literal("split", "here"), fromViewId: id });
+/** A file path or link as the system takes it: any nonblank string. */
+const path: Schema = { type: "string", pattern: "\\S" };
+const bool: Schema = { enum: [true, false] };
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 export const rendererUiContextSchema = object({
@@ -165,6 +178,16 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
   "ui.search.preview": { title: "Preview a search result", description: "Opens a search hit (and its neighbours from results, for stepping) in the preview beside the named search view.", params: object({ windowId, sourceViewId: id, hit: {}, results: array({}), query: text, beside: { enum: [true, false] }, source: {} }, ["windowId", "sourceViewId", "hit"]), result: windowState, target: "main" },
   "ui.reader.focus": { title: "Focus a place in an open PDF", description: "Queues a page, position, highlight or passage in the workspace's open reader of the document (Show in PDF). The reader must already be open.", params: object({ windowId, workspaceId: id, documentHash: id, page: { type: "number" }, top: { type: "number" }, annotationId: text, text }, ["windowId", "workspaceId", "documentHash"]), result: windowState, target: "main" },
   "ui.command.run": { title: "Run a view's command", description: "Runs a command a pane registered (its palette entries) in that pane, when the pane belongs to the named window.", params: object({ windowId, viewId: id, commandId: id }), result: windowState, target: "main" },
+  "ui.files.add": { title: "Add files as sources", description: "Asks for files (PDFs, web pages, text, media and images) in a dialog over the named window and imports the chosen ones into the workspace, in a collection when given. Returns the new sources (none when cancelled).", params: object({ windowId, workspaceId: id, collectionId: id }, ["windowId", "workspaceId"]), result: object({ sources: array({}) }), target: "main" },
+  "ui.paths.import": { title: "Import files as sources", description: "Imports explicit file paths (dropped or chosen) into the workspace, in a collection when given, and returns the new sources.", params: object({ windowId, workspaceId: id, paths: array(path), collectionId: id }, ["windowId", "workspaceId", "paths"]), result: object({ sources: array({}) }), target: "main" },
+  "ui.path.choose": { title: "Choose a file or folder", description: "Asks in a dialog over the named window for one file to open (allowFolders: or a folder), a file to save, or a folder; extensions filter the files (filterName labels them). Returns the path, or null when cancelled.", params: object({ windowId, mode: literal("open", "save", "folder"), title: text, defaultPath: text, extensions: array(text), filterName: text, allowFolders: bool }, ["windowId", "mode"]), result: object({ path: { anyOf: [text, { type: "null" }] } }), target: "main" },
+  "ui.paths.choose": { title: "Choose files", description: "Asks in a dialog over the named window for several files (allowFolders: and folders). Returns their paths, none when cancelled.", params: object({ windowId, title: text, allowFolders: bool }, ["windowId"]), result: object({ paths: array(text) }), target: "main" },
+  "ui.zotero.plugin": { title: "Key Sync in Zotero", description: "The Key Sync plugin for Zotero: wake (sync now; plugin is null), status, install, restart or open Zotero; without op, only the plugin file. Returns the plugin file, its install state and any error.", params: object({ windowId, op: literal("wake", "status", "install", "restart", "open") }, ["windowId"]), result: object({ plugin: { anyOf: [object({ file: { anyOf: [text, { type: "null" }] }, install: {}, error: text }, ["file"]), { type: "null" }] } }), target: "main" },
+  "ui.file.openIn": { title: "Open a file in an application", description: "Without application, lists the applications that can open the file and the one last chosen for its type (menu). With an application id from that list, opens the file in it (finder reveals it) and remembers the choice; menu is then null.", params: object({ windowId, path, application: id }, ["windowId", "path"]), result: object({ menu: { anyOf: [object({ apps: array(object({ id, title: text })), preferred: text }), { type: "null" }] } }), target: "main" },
+  "ui.file.open": { title: "Open a file in its default app", description: "Opens an explicit file or folder path in the system's default application for it.", params: object({ windowId, path }), result: windowState, target: "main" },
+  "ui.file.reveal": { title: "Show a file in Finder", description: "Shows an explicit file or folder path selected in a Finder window.", params: object({ windowId, path }), result: windowState, target: "main" },
+  "ui.folder.link": { title: "Link a folder", description: "Asks for a folder in a dialog over the named window and links it to the workspace, listing its files; the window's watcher follows it. Returns the linked folder, or null when cancelled.", params: object({ windowId, workspaceId: id }), result: object({ folder: {} }), target: "main" },
+  "ui.url.open": { title: "Open a link", description: "Opens a web link in the named window's browser tab (in the background, or beside or in place of placement.fromViewId), or in the system browser (external). pdfFor opens a source's landing page set to attach the PDF captured there. Zotero item links select the item in Zotero; other system links open in their app.", params: object({ windowId, url: path, external: bool, background: bool, pdfFor: object({ workspaceId: id, sourceId: id, title: text }, ["sourceId"]), placement }, ["windowId", "url"]), result: windowState, target: "main" },
 };
 
 /** The small schema vocabulary above is validated from the published schema itself. */

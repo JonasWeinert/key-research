@@ -15,6 +15,7 @@ import { bridge, type Collection, type Invoke } from "./library-api";
 import type { StatusItem } from "../shared/status-items";
 import "./biblio.css";
 import { Explain } from "./explain";
+import { shellUi } from "./actions-shell";
 
 // The formats key-biblio reads (`Format`); it writes all but PubMed (MEDLINE) and MODS.
 export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml" | "endnote-tagged" | "medline" | "mods";
@@ -268,7 +269,7 @@ function ImportFlow({ invoke, workspaceId, request, onClose, onBusy }: { invoke:
   useEffect(() => onBusy(running || undoing), [running, undoing, onBusy]);
 
   const chooseFile = async () => {
-    const path = await bridge().choosePath?.({ mode: "open", title: "Import references", extensions: IMPORT_EXTENSIONS });
+    const path = await shellUi.choosePath({ mode: "open", title: "Import references", extensions: IMPORT_EXTENSIONS });
     if (path) {
       setFormat("");
       setInput({ path, name: path.split("/").pop() });
@@ -725,7 +726,7 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
         setNotice(`Copied ${plural(result.count, "reference")}`);
         return;
       }
-      const path = await bridge().choosePath?.({ mode: "save", title: what === "keep" ? "Keep exported to" : "Export references", defaultPath: `${baseName}.${extension}`, extensions: [extension] });
+      const path = await shellUi.choosePath({ mode: "save", title: what === "keep" ? "Keep exported to" : "Export references", defaultPath: `${baseName}.${extension}`, extensions: [extension] });
       if (!path) return;
       if (what === "save") {
         const result = await libraryAction("library.bibliography.export", { workspaceId, ...args(), path });

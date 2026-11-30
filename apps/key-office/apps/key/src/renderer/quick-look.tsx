@@ -13,7 +13,6 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
-import { bridge } from "./library-api";
 import { itemFromHref } from "./note-editor";
 import { openShare, selectionTarget } from "./share/share";
 import { prefetchThumbnail } from "./thumbnails";
@@ -38,6 +37,7 @@ import {
 import "./quick-look.css";
 // Add to library / Inbox for web results and linked files (the source move).
 import "./source-move-look";
+import { shellUi } from "./actions-shell";
 
 type Frame = { id: string; image: string; x: number; y: number; width: number; height: number };
 
@@ -339,7 +339,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         </button>
       )}
       {path && (
-        <button type="button" className="kx-look-action kx-look-icon" aria-label="Show in Finder" title="Show in Finder" onMouseDown={keep} onClick={() => void bridge().revealPath(path)}>
+        <button type="button" className="kx-look-action kx-look-icon" aria-label="Show in Finder" title="Show in Finder" onMouseDown={keep} onClick={() => void shellUi.revealPath(path)}>
           <Icon name="folder" size={13} />
         </button>
       )}

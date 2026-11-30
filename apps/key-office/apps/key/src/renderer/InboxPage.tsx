@@ -18,7 +18,7 @@ import type { SourceCandidate } from "./source-move";
 import { Icon } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { followQuickLook, quickLookEntry, toggleQuickLookEntry, type LookEntry } from "./item-ui";
-import { bridge, type Invoke, type Source } from "./library-api";
+import { type Invoke, type Source } from "./library-api";
 import { addFromSource } from "./add-from-source";
 import { onLibraryChanged } from "./library-nav";
 import { SourceListItem, type ListWork } from "./source-list";
@@ -28,6 +28,7 @@ import { copyWorkBibtex, copyWorkReferences, openWorkPages, type Triage } from "
 import { selectionActionsFor } from "./selection-actions";
 import "./inbox.css";
 import { EmptyState, Explain, FirstUseTip, Hint } from "./explain";
+import { shellUi } from "./actions-shell";
 
 type View = "unread" | "all" | "saved";
 type Grouping = "none" | "day" | "from";
@@ -256,7 +257,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
     if (!url) return toast("This item has no page to open");
     patch([item.id], { read: true });
     void set([item.id], { read: true }).catch(() => {});
-    void bridge().tabAction("open-url", { url, placement: "split", fromViewId: viewId });
+    void shellUi.openUrl({ url, placement: "split", fromViewId: viewId });
   };
   // Space or ⌘Y: Quick Look on the row, stepping through the Inbox with ↑↓ (the cursor follows).
   const lookEntryOf = (item: FeedItem): LookEntry => ({

@@ -23,6 +23,7 @@ import SpellingSettings from "./SpellingSettings";
 import { APP_GROUPS, APP_SECTIONS, WORKSPACE_SECTIONS, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
+import { shellUi } from "./actions-shell";
 
 export type { SettingsSection } from "./settings-catalog";
 
@@ -619,7 +620,7 @@ function About({ info }: { info: AppInfo }) {
           ["Search model", info.modelDir],
         ].map(([label, path]) => (
           <Row key={label} label={label} path detail={home(path)}>
-            <button className="kx-settings-button" onClick={() => void bridge().revealPath(path)}>
+            <button className="kx-settings-button" onClick={() => void shellUi.revealPath(path)}>
               Show in Finder
             </button>
           </Row>
@@ -628,7 +629,7 @@ function About({ info }: { info: AppInfo }) {
       <Group title="Licences">
         <Row label="Key" detail="MIT licence." />
         <Row label="Acknowledgements" detail="Open-source software, fonts, models and citation styles Key includes.">
-          <button className="kx-settings-button" disabled={!info.notices} onClick={() => info.notices && void bridge().openPath(info.notices)}>
+          <button className="kx-settings-button" disabled={!info.notices} onClick={() => info.notices && void shellUi.openPath(info.notices)}>
             Open
           </button>
         </Row>

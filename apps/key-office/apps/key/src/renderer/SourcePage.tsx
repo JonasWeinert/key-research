@@ -648,7 +648,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <FullTextList invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} fullTexts={fullTexts} onChanged={() => void loadSource()} onRead={() => openFile?.()} />
               <span className="kx-file-card-actions">
                 {source.filePath && (
-                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void libraryBridge().revealPath(source.filePath!)}>
+                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void shellUi.revealPath(source.filePath!)}>
                     <Icon name="folder" size={13} />
                   </button>
                 )}
@@ -747,7 +747,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <span className="kx-page-action-label">Read</span>
             </button>
           ) : source.filePath ? (
-            <button className="kx-icon-button" title="Open file" aria-label="Open file" onClick={() => void libraryBridge().openPath(source.filePath!)}>
+            <button className="kx-icon-button" title="Open file" aria-label="Open file" onClick={() => void shellUi.openPath(source.filePath!)}>
               <Icon name="external" size={14} />
             </button>
           ) : (
@@ -787,7 +787,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {isPdf && <button onClick={openReaderTab}>Open PDF in its own tab</button>}
               {!hasPdf && canFindPdf && <button onClick={() => void findPdf()}>Find PDF</button>}
               {!source.filePath && (source.doi || source.url) && <button onClick={() => void saveWebPage()}>Save web page</button>}
-              {source.filePath && <button onClick={() => void libraryBridge().revealPath(source.filePath!)}>Show in Finder</button>}
+              {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
               <button onClick={() => void enrich()}>Look up in OpenAlex</button>
               {source.openalexId && (
                 <button onClick={() => void follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>

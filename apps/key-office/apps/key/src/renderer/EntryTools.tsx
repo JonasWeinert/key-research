@@ -12,6 +12,7 @@ import { openBibImport } from "./BiblioSheets";
 import type { LibraryHomeProps } from "./LibraryHome";
 import "./actions-files";
 import { libraryAction, type LibraryActionContract } from "./actions-library";
+import { shellUi } from "./actions-shell";
 type Invoke = LibraryHomeProps["invoke"];
 type EntryAction = "library.entries.list" | "library.entries.get" | "library.entries.save" | "library.scholarly.lookup";
 /** A typed call in the named workspace. LibraryHome's all-workspaces scope can leave it open:
@@ -679,8 +680,8 @@ export function EntriesList({
                 {typeof e.properties.url === "string" && e.properties.url && (
                   <Button
                     onClick={() =>
-                      void (window as any).key.tabAction("open-url", {
-                        url: e.properties.url,
+                      void shellUi.openUrl({
+                        url: e.properties.url as string,
                       })
                     }
                   >

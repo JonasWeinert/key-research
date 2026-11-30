@@ -31,6 +31,8 @@ const routes: Record<string, string> = {
   "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set",
   "library.index.status": "store_status", "library.history.undo": "store_undo",
   "library.folder.list": "store_linked_folders",
+  // The canvas palette's search may still run after a test ends; it finds nothing.
+  "library.find": "store_find",
 };
 const migrated = new Set(["store_canvases", "store_canvas", "store_canvas_save", "store_canvas_delete", "library_metadata_details", "semantic_library_page", "store_note_save", "store_notes", "store_note", "library_annotations", "workspace_record", "store_source"]);
 const ws = "canvas-workspace";
@@ -40,7 +42,7 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
   const calls: Call[] = [];
   const answer = async <T,>(command: string, args: Record<string, unknown> = {}, workspace?: string): Promise<T> => {
     calls.push({ command, args: structuredClone(args), workspace });
-    const reply = command in replies ? replies[command] : command === "store_links" ? { outgoing: [], backlinks: [] } : command === "store_link_targets" || command === "store_linked_folders" || command === "store_notes" || command === "library_annotations" ? [] : null;
+    const reply = command in replies ? replies[command] : command === "store_links" ? { outgoing: [], backlinks: [] } : command === "store_find" ? { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 } : command === "store_link_targets" || command === "store_linked_folders" || command === "store_notes" || command === "library_annotations" ? [] : null;
     return structuredClone(typeof reply === "function" ? await (reply as (args: Record<string, unknown>) => unknown)(args) : reply) as T;
   };
   const invoke: Invoke = (command, args, workspace) => {

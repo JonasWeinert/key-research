@@ -16,6 +16,7 @@ import { itemFromHref } from "./note-editor/types";
 import { Group, Row } from "./Settings";
 import type { StatusItem } from "../shared/status-items";
 import "./markdown-export.css";
+import { shellUi } from "./actions-shell";
 
 type Mode = "off" | "change" | "demand";
 export interface MarkdownConfig {
@@ -106,7 +107,7 @@ export const describe = (s: Summary) =>
     .join(" · ");
 
 async function chooseFolder(title: string, current?: string | null) {
-  return bridge().choosePath?.({ mode: "folder", title, defaultPath: current ?? undefined });
+  return shellUi.choosePath({ mode: "folder", title, defaultPath: current ?? undefined });
 }
 
 /** Workspace Settings › Markdown export. */
@@ -204,7 +205,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
       >
         <Row label="Folder" detail={config.folder ? home(config.folder) : "Choose your vault or a folder in it"} path>
           {config.folder && (
-            <button className="kx-settings-button" aria-label="Show the folder in Finder" onClick={() => void bridge().revealPath(config.folder!)}>
+            <button className="kx-settings-button" aria-label="Show the folder in Finder" onClick={() => void shellUi.revealPath(config.folder!)}>
               <Icon name="folder" size={12} />
             </button>
           )}
@@ -255,7 +256,7 @@ export function MarkdownExportSettings({ invoke, workspaceId }: { invoke: Invoke
         <Group title="Conflicts" footer="Key's section of these files was edited by hand, so Key left them as they are and wrote its new version beside them (.conflict.md). Merge by hand, or let Key's version replace its section; your text outside it stays either way.">
           {status.conflicts.map((c) => (
             <Row key={c.id} label={c.title} detail={home(c.path)} path>
-              <button className="kx-settings-button" onClick={() => c.conflict && void bridge().revealPath(c.conflict)}>
+              <button className="kx-settings-button" onClick={() => c.conflict && void shellUi.revealPath(c.conflict)}>
                 Show
               </button>
               <button className="kx-settings-button" onClick={() => void libraryAction("library.export.markdown.run", { workspaceId: workspaceId!, ids: [c.id], force: true }).then(() => (loadStatus(), changed()))}>
@@ -400,7 +401,7 @@ function HighlightExportSheet({ invoke, workspaceId, request, onClose }: { invok
         setNotice(`Copied the highlights of ${plural(r.count, "source")} as Markdown`);
       } else if (how === "save") {
         const name = (request.title ?? "Highlights").replace(/[/:]/g, "-");
-        const path = await bridge().choosePath?.({ mode: "save", title: "Export highlights", defaultPath: `${name}.md`, extensions: ["md"] });
+        const path = await shellUi.choosePath({ mode: "save", title: "Export highlights", defaultPath: `${name}.md`, extensions: ["md"] });
         if (!path) return;
         const r = (await libraryAction("library.export.markdown.render", { workspaceId, ...scope, path })) as { count: number };
         setNotice(`Saved the highlights of ${plural(r.count, "source")}`);

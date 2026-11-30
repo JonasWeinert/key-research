@@ -28,6 +28,7 @@ import {
 import { ago, blocker, choiceOf, filterItems, optionsOf, syncLine, type Choice, type Mode, type Scope } from "./zotero-sheet-model";
 import "./zotero-import.css";
 import { Explain, Hint } from "./explain";
+import { shellUi } from "./actions-shell";
 
 
 type Collection = ZoteroPreview["collections"][number];
@@ -263,7 +264,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
       });
       const outcome = await (libraryAction("library.zotero.pluginSync", { workspaceId: workspace.id, force: true }) as Promise<ZoteroSyncOutcome>);
       if (outcome.connection !== "ok" || !outcome.report) throw new Error(outcome.message || "Zotero did not answer. Key will try again on its own.");
-      void bridge().zoteroPlugin?.("wake").catch(() => {});
+      void shellUi.zoteroPlugin("wake").catch(() => {});
       zoteroChanged();
       if (proxies) void (window as unknown as { key: { proxies?(action: string, payload?: unknown): Promise<unknown> } }).key.proxies?.("import", { follow: true }).catch(() => {});
       setResult({ workspace, report: outcome.report });
@@ -410,7 +411,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
             onClick={() => {
               if (!syncing) return change("sync");
               if (window.confirm("Stop keeping this library in sync with Zotero? What came from Zotero stays in Key."))
-                void act("stop", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, remove: true }).then(() => bridge().zoteroPlugin?.("wake")));
+                void act("stop", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, remove: true }).then(() => shellUi.zoteroPlugin("wake")));
             }}
           >
             {syncing ? "Stop syncing" : "Keep in sync instead…"}
@@ -431,7 +432,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
               <Button
                 type="button"
                 disabled={!!acting}
-                onClick={() => void act("pause", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, paused: !existing.sync!.paused }).then(() => bridge().zoteroPlugin?.("wake")))}
+                onClick={() => void act("pause", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, paused: !existing.sync!.paused }).then(() => shellUi.zoteroPlugin("wake")))}
               >
                 {existing.sync!.paused ? "Resume" : "Pause"}
               </Button>
@@ -675,8 +676,8 @@ function PluginInstall({ probe, onCheck }: { probe?: ZoteroProbe; onCheck: () =>
   useEffect(() => {
     if (busy) return;
     let stale = false;
-    void bridge()
-      .zoteroPlugin?.("status")
+    void shellUi
+      .zoteroPlugin("status")
       .then((r) => !stale && r?.install && setInstall(r.install))
       .catch(() => {});
     return () => {
@@ -687,7 +688,7 @@ function PluginInstall({ probe, onCheck }: { probe?: ZoteroProbe; onCheck: () =>
     setBusy(action);
     setError("");
     try {
-      const r = await bridge().zoteroPlugin?.(action);
+      const r = await shellUi.zoteroPlugin(action);
       if (r?.install) setInstall(r.install);
       if (r?.error) {
         setError(r.error);
@@ -702,8 +703,8 @@ function PluginInstall({ probe, onCheck }: { probe?: ZoteroProbe; onCheck: () =>
     }
   };
   const reveal = async () => {
-    const plugin = await bridge().zoteroPlugin?.();
-    if (plugin?.file) await bridge().revealPath(plugin.file);
+    const plugin = await shellUi.zoteroPlugin();
+    if (plugin?.file) await shellUi.revealPath(plugin.file);
   };
   const running = probe?.connection === "plugin-missing" || !!install?.running;
   const s = install?.state;

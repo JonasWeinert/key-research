@@ -107,8 +107,8 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
     if (Date.now() - lastRun < 5_000) return;
     void tick();
   });
-  ipcMain.handle("key:zotero-plugin", async (event, action: unknown) => {
-    deps.check(event.sender.id);
+  /** The plugin's controls (Settings, the Zotero sheet), for the legacy IPC and ui.zotero.plugin. */
+  const plugin = async (action: unknown) => {
     if (action === "wake") {
       await wake();
       return null;
@@ -124,7 +124,11 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
       }
     }
     return { file };
+  };
+  ipcMain.handle("key:zotero-plugin", async (event, action: unknown) => {
+    deps.check(event.sender.id);
+    return plugin(action);
   });
   timer = setTimeout(() => void tick(), 4_000);
-  return { wake };
+  return { wake, plugin };
 }

@@ -2,6 +2,7 @@
 // decks in its presentation editor (both a document tab), everything else in its default app.
 // Light on purpose: it never loads the editor itself.
 import { bridge } from "../library-api";
+import { shellUi } from "../actions-shell";
 
 /** The files a document tab opens (main/office-host.ts has the same lists). */
 export const DOCUMENT_FILE = /\.(docx|dotx|docm|dotm|doc|odt|rtf|pptx|potx|ppsx|pptm|ppt)$/i;
@@ -16,12 +17,12 @@ export async function openDocumentFile(path: string, workspaceId?: string, place
   try {
     await bridge().tabAction("open-document", { path, workspaceId, ...where, ...(place.anchor ? { anchor: place.anchor } : {}), ...(place.text ? { text: place.text } : {}) });
   } catch {
-    await bridge().openPath(path);
+    await shellUi.openPath(path);
   }
 }
 
 /** Opens a file the way Key opens it: a document in the editor, anything else in its default app. */
-export const openFile = (path: string, workspaceId?: string) => (isDocumentFile(path) ? openDocumentFile(path, workspaceId) : bridge().openPath(path));
+export const openFile = (path: string, workspaceId?: string) => (isDocumentFile(path) ? openDocumentFile(path, workspaceId) : shellUi.openPath(path));
 
 // Where a document should open (renderer/office/reveal.ts acts on it). Listened for here, with
 // the app, because the editor loads only once its tab shows, after the announcement.

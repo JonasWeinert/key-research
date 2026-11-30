@@ -32,6 +32,7 @@ import {
   type SyncProgress,
 } from "./reference-managers-api";
 import { ago, syncLine, type Mode } from "./zotero-sheet-model";
+import { shellUi } from "./actions-shell";
 
 export type ManagerId = "zotero" | "endnote" | "bib" | "mendeley" | "other";
 /** The tiles, in order: a short badge (initials, never a logo), a name and what Key offers. */
@@ -88,7 +89,7 @@ function ChooseExported({ onImportFile, primary = true }: { onImportFile: PanelP
       type="button"
       variant={primary ? "primary" : undefined}
       onClick={async () => {
-        const path = await bridge().choosePath?.({ mode: "open", title: "Choose the exported file", extensions: BIB_EXPORT_EXTENSIONS });
+        const path = await shellUi.choosePath({ mode: "open", title: "Choose the exported file", extensions: BIB_EXPORT_EXTENSIONS });
         if (path) onImportFile(path);
       }}
     >
@@ -266,7 +267,7 @@ function EndNotePanel({ invoke, workspaceId, path: dropped, onImportFile, onBusy
     }
   };
   const choose = async () => {
-    const chosen = await bridge().choosePath?.({ mode: "open", title: "Choose an EndNote library", extensions: ["enl", "enlp"], filterName: "EndNote libraries" });
+    const chosen = await shellUi.choosePath({ mode: "open", title: "Choose an EndNote library", extensions: ["enl", "enlp"], filterName: "EndNote libraries" });
     if (chosen) setPath(chosen);
   };
 
@@ -425,7 +426,7 @@ function BibPanel({ invoke, workspaceId, collectionId, path: dropped, onImportFi
   useEffect(() => onBusy(running), [running, onBusy]);
 
   const choose = async () => {
-    const chosen = await bridge().choosePath?.({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" });
+    const chosen = await shellUi.choosePath({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" });
     if (chosen) {
       setPath(chosen);
       setDone("");
@@ -470,7 +471,7 @@ function BibPanel({ invoke, workspaceId, collectionId, path: dropped, onImportFi
       <>
         <p>JabRef and BibDesk keep your library in a .bib file. Linking it so both stay in step is not available in this version of Key yet. You can import the file once instead.</p>
         <div className="kx-add-actions">
-          <Button type="button" variant="primary" onClick={() => (path ? onImportFile(path) : void bridge().choosePath?.({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" }).then((p) => p && onImportFile(p)))}>
+          <Button type="button" variant="primary" onClick={() => (path ? onImportFile(path) : void shellUi.choosePath({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" }).then((p) => p && onImportFile(p)))}>
             Import a .bib file…
           </Button>
         </div>
@@ -535,7 +536,7 @@ function BibPanel({ invoke, workspaceId, collectionId, path: dropped, onImportFi
       )}
       {error && <p className="kx-inline-error">{error}</p>}
       <div className="kx-add-actions">
-        <Button type="button" disabled={running} onClick={() => (path ? onImportFile(path) : void bridge().choosePath?.({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" }).then((p) => p && onImportFile(p)))}>
+        <Button type="button" disabled={running} onClick={() => (path ? onImportFile(path) : void shellUi.choosePath({ mode: "open", title: "Choose a .bib file", extensions: ["bib", "bibtex"], filterName: "BibTeX files" }).then((p) => p && onImportFile(p)))}>
           Import once instead…
         </Button>
         <Button type="button" variant="primary" disabled={!path || running} onClick={() => void link()}>

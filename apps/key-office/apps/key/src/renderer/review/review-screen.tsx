@@ -920,12 +920,12 @@ function Ids({ view, stage }: { view: RecordView; stage: Stage }) {
   return (
     <div className="kx-rv-ids">
       {m.doi && (
-        <button type="button" className="kx-link-button" onClick={() => void bridge().tabAction("open-url", { url: `https://doi.org/${m.doi}` })}>
+        <button type="button" className="kx-link-button" onClick={() => void shellUi.openUrl({ url: `https://doi.org/${m.doi}` })}>
           doi:{m.doi}
         </button>
       )}
       {m.pmid && (
-        <button type="button" className="kx-link-button" onClick={() => void bridge().tabAction("open-url", { url: `https://pubmed.ncbi.nlm.nih.gov/${m.pmid}/` })}>
+        <button type="button" className="kx-link-button" onClick={() => void shellUi.openUrl({ url: `https://pubmed.ncbi.nlm.nih.gov/${m.pmid}/` })}>
           PMID {m.pmid}
         </button>
       )}

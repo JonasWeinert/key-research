@@ -34,15 +34,8 @@ contextBridge.exposeInMainWorld("key", {
   zoteroWorkspace: (workspaceId?: string) => ipcRenderer.invoke("key:zotero-workspace", workspaceId),
   syncZotero: () => ipcRenderer.invoke("key:sync-zotero"),
   zoteroPlugin: (action?: "wake" | "status" | "install" | "restart" | "open") => ipcRenderer.invoke("key:zotero-plugin", action),
-  addFiles: (workspaceId: string, collectionId?: string) =>
-    ipcRenderer.invoke("key:add-files", workspaceId, collectionId),
   importPaths: (workspaceId: string, paths: string[], collectionId?: string) =>
     ipcRenderer.invoke("key:import-paths", workspaceId, paths, collectionId),
-  choosePath: (request: unknown) => ipcRenderer.invoke("key:choose-path", request),
-  choosePaths: (request: unknown) => ipcRenderer.invoke("key:choose-paths", request),
-  fileOpenIn: (path: string, application?: string) => ipcRenderer.invoke("key:file-open-in", path, application),
-  openPath: (path: string) => ipcRenderer.invoke("key:open-path", path),
-  revealPath: (path: string) => ipcRenderer.invoke("key:reveal-path", path),
   writeClipboard: (data: { text: string; html?: string; rtf?: string }) => ipcRenderer.invoke("key:write-clipboard", data),
   thumbnail: (path: string, size?: number) => ipcRenderer.invoke("key:thumbnail", path, size),
   pathForFile: (file: File) => webUtils.getPathForFile(file),
