@@ -35,4 +35,6 @@ export async function hideCarets(page) {
   await Promise.all(page.frames().map(frame => frame.evaluate(() => {
     const style = document.createElement('style'); style.textContent = '*{caret-color:transparent!important}'; document.documentElement.append(style);
   }).catch(() => {})));
+  const picker = page.locator('iframe[data-key-browser="picker"]');
+  if (await picker.count()) await page.frameLocator('iframe[data-key-browser="picker"]').locator('input, textarea').evaluateAll(fields => fields.forEach(field => { field.style.caretColor = 'transparent'; }));
 }
