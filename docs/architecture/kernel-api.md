@@ -98,6 +98,18 @@ Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, e
 `actions.decide` and `scope.workspace` take `via` (`rest`, `mcp`, `events`, `agent`): how an external call arrived. It is kept in the audit entry and its result; a `scope.workspace` naming `action` audits its refusal as that call's decision, so one trail (`clients.activity`) covers REST, MCP, the CLI and agents, refusals before a decision included. A client's write is the fact `action.changed` with `{caller, via}` as its data.
 Events (id-0 frames): `plugin.stateChanged {id, state}`, `events.wake {plugin, event, cursor}`, `scheduler.permit.granted {host, ticket, task}`, `scheduler.held {held, backgroundLimit}`, `theme.changed {theme, density}` (a choice, or the active theme's plugin turned off or on; main sends it on as the live event `theme.changed`, never a fact: the choice is kept in `plugins.json` and audited).
 
+## Sandboxed runtimes (K8)
+
+| Command | Args → result |
+|---|---|
+| `net.decide` | `{pluginId, url}` → a verdict: HTTPS to a host the `network` permission lists |
+| `browser.decide` | `{pluginId, capability, url, confirmed?}` → declared for the site, then `confirm` until the person allows the site (persisted in `site-grants.json`) |
+| `browser.sites` / `browser.revoke` | → `{sites}` / `{pluginId, site?}` |
+| `plugins.usage` | `{id, wallMs, memoryBytes, ok}` → `{overrun}`: booked in the ledger, checked against the limits |
+| `plugins.limits` / `plugins.limits.set` | `{id}` → `{limits}` / `{id, callMs, memoryMb}` (never below K3's defaults) |
+
+`key-kernel-host --first-party-package <dir>` declares Key's own WASM packages (`plugins/packages`) like first-party manifests. The WASM host itself is `crates/key-plugin-host` (`main/plugin-runtime/wasm-host.ts`).
+
 ## Events and hooks (K6)
 
 **Facts** (`crates/key-kernel/src/bus.rs`) are journaled in `<data-dir>/events.jsonl` with a

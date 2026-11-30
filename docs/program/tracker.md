@@ -39,7 +39,7 @@ Done: `crates/key-kernel` and `key-kernel-host` (docs/architecture/kernel-api.md
 | `action.run` interceptors are listed by the kernel (`actions.owner` → `interceptors`) but not called yet; hooks dispatch is K6 | done (K6, wave/k6-events) |
 | Settings › Plugins: main answers `key:kernel-status`, `key:kernel-plugins`, `key:kernel-plugin-set`; the preload bridge and the page are K4's. Main's app plugins start and stop with `plugin.stateChanged` | done (wave/k4-ui: preload bridge, the page, live contributions, `plugin-state-changed` to every window) |
 | The renderer's catalogue (`key:actions`) still lists a disabled plugin's actions (calls are refused); filter discovery through `actions.visible` for the UI too | done (wave/k4-ui: `ActionCatalogueService.listFor`) |
-| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool; WASM (K8) next | open (K5, K8) |
+| Plugin runtime executor: `KernelGate.useRuntime` takes K5's worker pool and K8's WASM host (`useRuntime(run, owns)`, one gate) | done (K5, K8 wave/k8-wasm) |
 | The Keychain path of `kernel.secrets` is untested headless (tests use the local backend); verify a signed build asks at most once, after the migration from Electron's safeStorage | verify |
 | The packaged app ships `key-kernel-host` and `plugins/*.json` (package.json extraResources); a `dist:mac` run has not been done | verify |
 
@@ -54,6 +54,23 @@ Done: `kernel.permissions` (`crates/key-kernel/src/permissions.rs`): API and CLI
 | `client.revoked` reaches the API's streams as a live event on main's `EventBus`; a client's write (`action.changed`) carries `{caller, via}` | done |
 | No Settings editor yet for an existing client's grant (`clients.update` exists) | open |
 
+## K8 WASM plugin host and browser contributions (wave/k8-wasm)
+
+Done: `crates/key-plugin-host` (wasmtime 45 component model; worlds `plugin`, `listener`, `extractor` in `wit/plugin.wit`; `key:api` = untyped `actions.run` plus 79 typed per-namespace interfaces generated from the catalogue, `wit/deps/api/catalogue.wit`, linked dynamically; only granted interfaces are linked, no WASI; K3's limits as epoch deadline (plugin time only, host calls excluded), fuel and per-instance memory; packages verified against pinned content digests (`digests.json`, `key-extension-package`); traps end the instance only, three crashes in 10 min quarantine; on-demand instances and idle unload through the kernel ledger; every outside call leaves as `plugin:<id>` through main). Kernel: `--first-party-package`, `net.decide`, `browser.decide`/`sites`/`revoke` (per plugin and per site, asked in Key), `plugins.usage`, `plugins.limits(.set)`. Main: `plugin-runtime/wasm-host.ts` (supervised, `net` service with re-decided redirects, hooks and facts), `browser-contributions.ts` and the bridge's `/contributions`, `/contribute`. Retired: the GPUI reader experiment and 10 crates (`key-editor-core/-gpui`, `key-extension-api/-gpui/-host`, `key-pdf-extension-api`, `key-pdf-gpui`, `key-ui-core/-gpui`, `key-workspace-core`), `extensions/key-pdf-toc` and the reference packages, the GPUI e2e scripts, bundle scripts and vendor patches (gpui, cbindgen, option-ext, dwrote); all in history before 1f055dc2. `web_meta` calls the `metadata.extractors` seam (`extractors.rs`, socket `KEY_PLUGIN_HOST_SOCKET`); Springer moved to `plugins/wasm/springer` → `plugins/packages/org.key.springer`. The add-on: `contributions.js` (fixed kit, fixed capabilities `readSelection`, `readMetadata`, `insertAtCursor`, `clip` (capture), `readCaptions`), panel sections and actions, pill and context-menu actions, Save-card fields. Example: `plugins/examples/wordcount` (Rust). Contract: `saveFields`, `pill` placement, page-action `capabilities`/`icon`, `insertAtCursor`, `hosts`. Tests: `cargo test -p key-plugin-host` (host 10, extractors 4, wit 2), `crates/key-kernel` `tests/runtime.rs` (4), key-plugin-api contract (16), key-store `web_meta` (seam), `wasm-host.test.ts` (5, real kernel and host), `browser-contributions.test.ts` (5), extension `contributions.test.ts` (4), panel specimens `save-plugins` (360/480, light/dark).
+
+| Item | Status |
+|---|---|
+| The example plugin is Rust: no wasm C toolchain, TinyGo or AssemblyScript is installed and fetching one needs a download. The contract is plain WIT; `componentize` wraps any wasm32 core module with a `component-type` section | open |
+| Guests build with `+stable` (the pinned 1.97.0 has no wasm32 target): `rustup target add wasm32-unknown-unknown` for 1.97 makes it uniform | open |
+| `catalogue.wit` must be regenerated when the catalogue changes (`KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit`); a guest using a changed typed function needs a rebuild | open |
+| Plugin secrets: `secrets.has` answers false and a request naming a secret is refused (needs `kernel.secrets` per plugin) | open |
+| Plugin `data` interface not linked (K2's plugin data store is not reachable from WASM yet); `render`/`on-ui-event` for kit surfaces in Key's own UI not in the world yet (the add-on's panel sections render through actions) | open |
+| Third-party WASM packages in developer mode: the K5 dev loader takes `jsWorker` only; WASM dev folders and install-time digest pinning come with K7 | open (K7) |
+| Site grants have no page to review or withdraw them (`browser.sites`/`browser.revoke` exist); Settings › Plugins should list them | open (K4) |
+| `readCaptions` returns the page's `<track>` list; the add-on's richer caption readers (YouTube, TED panels) are not offered to plugins | open |
+| This worktree's `node_modules` lacks K5's `@key/plugin-ui` link and `react-reconciler` (an `npm install` is needed): typecheck shows 12 errors there, two K5 test files fail to import and the renderer build stops at `PluginSurface.tsx`. Not K8 code | verify |
+| The extension's Save card, pill and context-menu contributions are tested headless with a mocked worker; check on real Chrome with a paired Key | verify |
+
 ## K6 events and hooks (wave/k6-events)
 
 Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.jsonl`, consumer cursors persisted, each fact once per consumer per process, replay from the acknowledged cursor after a restart, `replay_unavailable` past the 4,096-fact window; manifest filters with `when` and `batchMs` evaluated by the kernel, waking only matching plugins; lifecycle changes are facts; live events never journaled), `hooks.rs` (waterfall and serial by priority then install order, budgets, fail-closed vetoes, before-only out-of-process listeners, first-party Rust around listeners, sealed seams never intercepted, every step and outcome audited), `facts.rs` (what was `actions-events.ts`, and the host-event mapping). Main's `EventBus` (`main/kernel/bus.ts`) carries command facts, host events (held while the kernel is down), every `emit`, app plugins' changes (`onWorkspaceChange`, `context.events`), B2's `/v1/events` (client writes are the fact `action.changed`) and the agent's thread events and context changes. `actions.decide` lists `interceptors`; `ActionCatalogueService` runs `action.run` before executing (`useHooks`), the kernel decides rewritten params again, a veto is the `vetoed` error (403). Tests: `cargo test` in `crates/key-kernel` (`tests/events.rs`, 12), `main/kernel/bus.test.ts`, `actions-events.test.ts`, B2's events and socket suites and the CLI watch test (`KEY_API_SOCKET_TESTS=1`).
@@ -63,7 +80,7 @@ Done: `crates/key-kernel` `bus.rs` (facts journaled with cursors in `events.json
 | Facts come from host commands and host events as main sees them; the store journal and `source_input_changes` (`changes.rs`) do not publish to the bus themselves yet, so item-level facts (`item.created` with `item.kind`, `file.attached`, …) have no producer. Move the producers into `key-desktop-host` (after commit) | open |
 | B2's SSE keeps its own 256-event replay window and ids (its contract); it is fed from the bus. Resuming `/v1/events` from kernel cursors across app restarts would change the contract | open |
 | Private `action-result` events stay on the API's own stream (they are replies to one client, not events) | decided |
-| Plugin runtimes have no event delivery or hook runner yet: `events.wake` reaches main but nothing hands facts to K5 workers or K8 WASM; `KernelGate.useHooks` has no runtime behind it, so a sandboxed `action.run` listener answers `error` and is skipped (fail-open) | open (K5, K8) |
+| Plugin runtimes have no event delivery or hook runner yet. WASM done (K8): `KernelGate.useHooks(run, owns)` composes runners; WASM listeners (world `listener`, export `listeners`) run before-hooks and take their filtered facts on `events.wake` (`events.read` → `events.deliver` → `events.ack`). K5 workers still open | done for WASM (wave/k8-wasm); open (K5) |
 | Kernel-dispatched hooks other than `action.run` (`item.create`, `export.write`, `metadata.merge`, …) are defined and dispatchable (`hooks.begin`/`step`, `run_hook`) but no operation calls them yet; they come with each area's plugin move | open |
 | Scheduled jobs' `when` conditions (K3) are still not evaluated | open |
 | `key.events` in the JS worker API (K5) should read through `events.read`/`ack` with the plugin's id | open (K5) |
@@ -136,9 +153,9 @@ Done: themes are plugin contributions. `key_plugin_api::theme` types every thema
 - Review screening: AI suggestions and full-text bytes still on legacy calls (they need main-side actions).
 - The PDF and web reader tooltips hard-code shortcuts (⇧⌘ order differs from the formatter).
 - Save card: no columns for news section, software/dataset version or chapter editors (needs store fields).
-- The Springer book page yields "SpringerLink" as its container.
+- ~~The Springer book page yields "SpringerLink" as its container.~~ Fixed by the `org.key.springer` WASM extractor (K8).
 - The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
-- 12 GPUI-era crates sit outside ownership coverage (to retire with Q3).
+- ~~12 GPUI-era crates sit outside ownership coverage.~~ Retired in K8 (Q3); `key-extension-wasm` and `-package` reused and owned by `org.key.kernel`.
 - `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
 - B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
@@ -191,7 +208,7 @@ Reading Time example and the developer loader, all on K1's gate and ledger. Open
 | A shared renderer crash charges every plugin in it, so a neighbour that crashed with a culprit twice is re-homed too (conservative) | parked |
 | The activity monitor shows no JS-worker rows (renderer total, per-worker estimates) | open |
 | Developer mode turning a package on persists in the kernel's `plugins.json` | parked |
-| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | open |
+| One `KernelGate` is made in `index.ts` for plugins; K8 should share it (`useRuntime(run, owns)` composes runtimes) | done (wave/k8-wasm: `runtimeGate`, with K9's workspace sheet) |
 | Re-run `measure.cjs` on an idle machine (the recorded numbers were taken under load 8–15) | verify |
 | Phase 3: sideloading, the install sheet and grants UI, the directory, signing | parked |
 
@@ -213,7 +230,7 @@ Done in K4b (`wave/k4b-shell`):
 - Pixel gate: `target/key-baselines-k4b` at f85c22c3 (action, shell, media, files and keyboard specimens, 66 PNGs). Structural moves: every action and shell shot identical; deliberate changes reviewed as before/after sheets in `target/k4b-sheets`.
 
 Open:
-- `hosts` has no key-plugin-api shape yet (the TS data is local to the shell: id, slot, order, `ui`); add `Host` to `key-plugin-api` and the manifest schema with K8's declarative contributions.
+- ~~`hosts` has no key-plugin-api shape yet~~: `HostContribution`/`HostSlot` in key-plugin-api, the schema and `@key/plugin-api` (K8). The shell's `hosts.tsx` can import the TS type.
 - Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
 - Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
 - `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
