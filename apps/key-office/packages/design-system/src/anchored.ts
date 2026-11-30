@@ -195,6 +195,16 @@ export function useAnchoredOverlay(open: boolean, floating: RefObject<HTMLElemen
   useLayoutEffect(() => handle.current?.update(), [at]);
 }
 
+/** The side the stylesheet put a panel on, read from where it landed against its container
+ *  (computed insets are resolved to pixels, so `right: 0` cannot be read back as such). */
+function authoredPlacement(panel: HTMLElement, container: Element): Placement {
+  const p = panel.getBoundingClientRect();
+  const c = container.getBoundingClientRect();
+  const side = p.bottom <= c.top + 1 && p.height > 0 ? "top" : "bottom";
+  const align = Math.abs(p.right - c.right) + 1 < Math.abs(p.left - c.left) ? "end" : "start";
+  return `${side}-${align}`;
+}
+
 /** `<details>` menus whose panel is absolutely positioned under the summary hang from the
  *  summary instead: flipped, kept on screen and lifted out of clipping panes. Their side
  *  follows the stylesheet (`right: 0` aligns trailing edges). Call once per document. */
@@ -214,10 +224,7 @@ export function anchorDetailsMenus(root: Document = document) {
       const summary = [...details.children].find((c) => c.tagName === "SUMMARY");
       const panel = [...details.children].find((c): c is HTMLElement => c !== summary && c instanceof HTMLElement && getComputedStyle(c).position === "absolute");
       if (!summary || !panel) return;
-      const css = getComputedStyle(panel);
-      const side = css.top === "auto" && css.bottom !== "auto" ? "top" : "bottom";
-      const align = css.left === "auto" && css.right !== "auto" ? "end" : "start";
-      const stop = anchorTo(summary, panel, { placement: `${side}-${align}` });
+      const stop = anchorTo(summary, panel, { placement: authoredPlacement(panel, details) });
       // Closing (by any means) or leaving the page lets it go at once, before the next paint.
       const watch = new MutationObserver(() => {
         if (!details.open || !details.isConnected) release(details);
@@ -244,4 +251,33 @@ export function liveAnchor(rect: DOMRect): Element | DOMRect {
     if (near(r.left, rect.left) && near(r.top, rect.top) && near(r.width, rect.width) && near(r.height, rect.height)) return el;
   }
   return rect;
+}
+
+/** The same for menus built as `<div class="kx-menu"><button/>{open && <panel/>}</div>`: a
+ *  panel that appears absolutely positioned beside its trigger hangs from that trigger.
+ *  Panels a component anchors itself (data-floating) are left alone. Call once per document. */
+export function anchorMenuPanels(container = ".kx-menu", root: Document = document) {
+  const live = new Map<HTMLElement, () => void>();
+  const consider = (node: Node) => {
+    if (!(node instanceof HTMLElement) || live.has(node) || node.hasAttribute("data-floating")) return;
+    const menu = node.parentElement;
+    if (!menu || menu instanceof HTMLDetailsElement || !menu.matches(container)) return;
+    const css = getComputedStyle(node);
+    if (css.position !== "absolute") return;
+    const trigger = [...menu.children].find((c) => c !== node && c.matches("button, [role='button']"));
+    if (!trigger) return;
+    live.set(node, anchorTo(trigger, node, { placement: authoredPlacement(node, menu) }));
+  };
+  const watch = new MutationObserver((records) => {
+    for (const r of records) {
+      r.addedNodes.forEach(consider);
+      r.removedNodes.forEach((n) => {
+        if (!(n instanceof HTMLElement)) return;
+        for (const [panel, stop] of live) if (panel === n || n.contains(panel)) (stop(), live.delete(panel));
+      });
+    }
+  });
+  const start = () => watch.observe(root.body, { childList: true, subtree: true });
+  if (root.body) start();
+  else root.addEventListener("DOMContentLoaded", start, { once: true });
 }

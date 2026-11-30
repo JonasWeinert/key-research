@@ -734,7 +734,7 @@ function TableHead<T>({
   const cells = useRef<Record<string, HTMLElement | null>>({});
   const [drag, setDrag] = useState<{ id: string; drop: number; offset: number }>();
   const [resizing, setResizing] = useState<{ id: string; width: number }>();
-  const [menu, setMenu] = useState<{ id: string; x: number; y: number }>();
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number; anchor?: Element }>();
   const [renaming, setRenaming] = useState<string>();
   const [name, setName] = useState("");
   const renameInput = useRef<HTMLInputElement>(null);
@@ -884,7 +884,7 @@ function TableHead<T>({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                setMenu(menu?.id === r.column.id ? undefined : { id: r.column.id, x: rect.left, y: rect.bottom + 4 });
+                setMenu(menu?.id === r.column.id ? undefined : { id: r.column.id, x: rect.left, y: rect.bottom + 4, anchor: e.currentTarget });
               }}
             >
               <Icon name="chevronDown" size={10} />
@@ -911,7 +911,7 @@ function TableHead<T>({
       {headerEnd}
       {drag && drag.drop === resolved.length && <span className="kx-db-drop-end" />}
       {menu && menuColumn && (
-        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(undefined)} label={`${menuColumn.column.label} column`}>
+        <ContextMenu x={menu.x} y={menu.y} anchor={menu.anchor} onClose={() => setMenu(undefined)} label={`${menuColumn.column.label} column`}>
           {(close) => {
             const field = menuColumn.column.sortField;
             const item = (text: string, icon: IconName, run: () => void, disabled = false) => (
@@ -957,7 +957,7 @@ function buttonAbove(x: number, y: number): Element | null {
     const control = el.closest("button, [role='button'], summary");
     if (!control) continue;
     const r = control.getBoundingClientRect();
-    if (Math.abs(r.left - x) < 1.5 && Math.abs(r.bottom + 4 - y) < 1.5) return control;
+    if (Math.abs(r.left - x) < 1.5 && y - r.bottom > -1.5 && y - r.bottom < 8) return control;
   }
   return null;
 }
