@@ -22,6 +22,8 @@ import { ZoteroSettings, zoteroWorkspaceOf } from "./ZoteroSyncSettings";
 import { openTagManager } from "./tag-manager-open";
 import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
 import type { Mode as ZoteroMode } from "./zotero-sheet-model";
+import { libraryAction } from "./actions-library";
+import { workspaceAction } from "./actions-workspace";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -168,7 +170,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
     if (!next || next === workspace.name) return setName(workspace.name);
     setError("");
     try {
-      await invoke("workspace_rename", { name: next }, workspace.id);
+      await workspaceAction("workspace.rename", { workspaceId: workspace.id, name: next });
       onChanged();
     } catch (e) {
       setError(String(e).replace(/^Error: /, ""));
@@ -178,7 +180,7 @@ function General({ invoke, workspace, ws, onClose, onChanged, onRemoved }: { inv
   const look = async (icon: string, color: string) => {
     setError("");
     try {
-      await invoke("workspace_set_appearance", { icon, color }, workspace.id);
+      await workspaceAction("workspace.appearance.set", { workspaceId: workspace.id, icon, color });
       onChanged();
     } catch (e) {
       setError(String(e).replace(/^Error: /, ""));
@@ -406,12 +408,12 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   useEffect(() => setPausing(undefined), [status?.activity?.paused]);
   const setPaused = (value: boolean) => {
     setPausing(value);
-    void invoke("store_index_control", { action: value ? "pause" : "resume" }, workspaceId);
+    void libraryAction("library.index.control", { workspaceId, action: value ? "pause" : "resume" });
   };
   // PDFs read before the current analysis (or with the other layout setting).
   const [outdated, setOutdated] = useState<number>();
   useEffect(() => {
-    void invoke<{ outdated: number }>("store_analysis_options", {}, workspaceId)
+    void libraryAction("library.analysis.options", { workspaceId })
       .then((o) => setOutdated(o.outdated))
       .catch(() => setOutdated(undefined));
   }, [invoke, workspaceId]);
@@ -476,7 +478,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!failed}
             onClick={async () => {
-              const count = await invoke<number>("store_index_control", { action: "retry_failed" }, workspaceId);
+              const count = await libraryAction("library.index.control", { workspaceId, action: "retry_failed" });
               setMessage(count ? `Queued ${count} ${count === 1 ? "source" : "sources"} again.` : "Nothing to retry.");
             }}
           >
@@ -497,7 +499,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
             className="kx-settings-button"
             disabled={!outdated}
             onClick={async () => {
-              const result = await invoke<{ outdated: number }>("store_analysis_options", { reanalyzeOutdated: true }, workspaceId);
+              const result = await libraryAction("library.analysis.options", { workspaceId, reanalyzeOutdated: true });
               setMessage(`Queued ${outdated?.toLocaleString()} PDFs for analysis.`);
               setOutdated(result.outdated);
             }}

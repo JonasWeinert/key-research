@@ -171,7 +171,8 @@ tests and explicit reviewer integration checks for those.
   existing workspace namespace; the existing main AI service retains credentials,
   throttling, cancellation and restart/automatic scheduling. Active discovery advertises
   mutation because its first call resumes persisted runs. Completed 12u/v/x and 12af–ah
-  are grouped with their separate test/commit evidence retained, keeping 25 entries.
+  and 12ai/aj are grouped with their separate test/commit evidence retained, keeping
+  25 entries. Item 12am isolates the actual workspace settings control migration.
 
 - `streams.md` has A0–A5 only, no uppercase B1 section. This existing B1 brief is the scope.
 - The brief explicitly says headless Chrome cannot launch in this sandbox. Capture and
@@ -414,17 +415,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   nullability/validation/persistence/history; real Registry isolation/serialization/cache/
   native-hook ordering/failures; shell-only IPC authorization; full typecheck and bundle.
   Passed: all 68 portable tests, four host main-action tests and 25 focused Vitest cases.
-- [x] 12ai Add typed main fill start through the existing provider driver.
-  Test: main_fill closed nested recipe/scope/schema/fixture/ownership; actions-fill
-  legacy/typed rule and mocked-provider traces, tokens/events, rejected-create and
-  unavailable-provider parity; full typecheck and Electron bundle.
-  Passed: all 69 portable Rust tests, 28 focused main Vitest cases, full workspace
-  typecheck and Electron bundle. No renderer control changed.
-- [x] 12aj Add typed main fill pause/resume/cancel with abort and persistence ordering.
-  Test: main_fill exact/closed/schema inputs; actions-fill in-flight abort, workspace
-  isolation, duplicate resume, failures and progress parity; full typecheck.
-  Passed: six portable main contract tests, 31 focused main Vitest cases and full
-  workspace typecheck. Existing abort-before-write failure behavior is retained.
+- [x] 12ai–aj Add typed main fill start and pause/resume/cancel through the existing driver.
+  Completed separately in 2d0c70b6 and 8159a0cd. Tests: main_fill closed recipe/scope/
+  control/schema/fixture/ownership; actions-fill legacy/typed rule and injected-provider
+  traces, tokens/events, abort-before-status ordering, workspace isolation, duplicate
+  resume, unavailable-provider and failed-create/status parity. All 69 portable Rust
+  tests, then six focused main contracts, five host main-action tests, 31 main Vitest
+  cases, full workspace typecheck and Electron bundle passed. No control changed.
 - [x] 12ak Add typed main active-fill discovery retaining restart/automatic-fill effects.
   Test: main_fill closed/mutates/ownership; actions-fill restart filtering, one-time
   resumption, configured-provider failures and automatic candidates; full typecheck.
@@ -437,6 +434,15 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   AWAITING DIFF: all 10 real-control cases passed before/after migration; 38 focused
   main/control/specimen cases, full workspace typecheck, theme check and Electron bundle
   passed. The UI item remains unticked until the reviewer captures this commit.
+- [ ] 12am Migrate workspace settings identity/preferences/indexing/reanalysis controls.
+  Test: before/after actions-workspace-views real rename/appearance/optimistic preferences,
+  helper empty/false/null scope, pause/reanalysis and errors; supplemental production
+  control specimens; touched regressions, typecheck/theme/build and reviewer diff.
+  AWAITING DIFF: all four real-control/helper cases passed before/after migration
+  with supported legacy calls rejected afterward. All 101 focused main/renderer/contract
+  regressions, 32 host action/priority tests, full workspace typecheck, theme check,
+  Electron bundle and both static specimen builds passed. Four supplemental real-control
+  specimens have passing headless fixture tests; their eight light/dark PNGs await capture.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
