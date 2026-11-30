@@ -210,7 +210,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 1 Extract a reproducible upstream kernel and localize its contracts/imports;
   test: `node --test tools/key-agent/kernel.test.mjs` executes real transition,
   environment-path and process-group behavior without Effect or UI dependencies.
-- [ ] 2 Add version/checksum records and safe upstream check/update/verify commands;
+- [x] 2 Add version/checksum records and safe upstream check/update/verify commands;
   test: `node --test tools/key-agent/update.test.mjs` covers reproducibility,
   upstream movement, a clean rebase, conflict preservation and drift rejection.
 - [ ] 3 Audit the retained kernel's licences and branding, publish its notices and
