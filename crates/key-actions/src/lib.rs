@@ -45,6 +45,7 @@ pub mod property_fill;
 pub mod queries;
 pub mod reading;
 pub mod records;
+pub mod scheduler;
 pub mod settings;
 pub mod tags;
 pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, desktop_routes, prepare};

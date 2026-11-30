@@ -52,7 +52,8 @@ fn mode(library: &Library) -> String {
 pub fn apply(library: &Library) -> Option<&'static str> {
     let state = STATE.lock().map(|s| *s).unwrap_or_default();
     let reason = hold_reason(&mode(library), &state, CONTINUED.load(Ordering::SeqCst));
-    library.indexer.set_held(reason.is_some());
+    // The scheduler holds indexing too: paused by the user, or under critical pressure.
+    library.indexer.set_held(reason.is_some() || super::scheduler_host::holds("org.key.search"));
     reason
 }
 

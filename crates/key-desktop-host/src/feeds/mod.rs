@@ -161,8 +161,12 @@ impl Feeds {
             inner.wait(Duration::from_millis(env_ms("KEY_FEEDS_START_DELAY_MS", 20_000)));
             loop {
                 if !inner.paused() {
-                    inner.poll_due();
-                    inner.purge();
+                    // A ledger slot for org.key.feeds: paused by the user, behind better work,
+                    // wider while the Mac is idle (crates/key-scheduler).
+                    crate::backend::scheduler_host::background("org.key.feeds", || {
+                        inner.poll_due();
+                        inner.purge();
+                    });
                 }
                 inner.wait(Duration::from_millis(env_ms("KEY_FEEDS_TICK_MS", 60_000).max(200)));
             }

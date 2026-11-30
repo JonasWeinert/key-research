@@ -172,7 +172,7 @@ impl OpenAlex {
             };
             match next {
                 Ok(Some(job)) => {
-                    let result = enrich(&store, &job, &options);
+                    let result = super::scheduler_host::background("org.key.metadata", || enrich(&store, &job, &options));
                     // Open library views refresh (throttled) as lookups fill sources in.
                     crate::events::library_changed();
                     if let Err(fail) = result {

@@ -17,6 +17,7 @@
 //! tested without sleeping. [`live::Live`] wraps it for a process: real clocks, the Mac's
 //! signals and blocking background permits.
 pub mod activity;
+pub mod first_party;
 pub mod lifecycle;
 pub mod live;
 pub mod signals;

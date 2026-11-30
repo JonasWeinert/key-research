@@ -222,6 +222,8 @@
     "office.citation.remove",
     "office.document.close",
     "office.slide.delete",
-    "office.text.replaceAll"
+    "office.text.replaceAll",
+    "scheduler.limits.set",
+    "scheduler.resident.set"
   ]
 }
