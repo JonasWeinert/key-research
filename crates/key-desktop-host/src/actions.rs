@@ -723,32 +723,100 @@ mod tests {
     #[test]
     fn actions_properties_keep_real_options_formula_renames_and_delete_values() {
         with_action_host(|legacy, run| {
-            let source = run("library.source.create", json!({"source":{"kind":"reference","title":"Property proof","indexStatus":"metadata","properties":{"Status":"Later","Score":3}}}));
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Property proof","indexStatus":"metadata","properties":{"Status":"Later","Score":3}}}),
+            );
             let id = source["id"].as_str().unwrap();
-            assert_eq!(run("library.properties.save", json!({"name":"Status","config":{"type":"select","options":["Later","Read"],"display":"badge","custom":{"enabled":false}}})), Value::Null);
-            assert_eq!(run("library.properties.list", json!({})), legacy("workspace_attributes", json!({})));
+            assert_eq!(
+                run(
+                    "library.properties.save",
+                    json!({"name":"Status","config":{"type":"select","options":["Later","Read"],"display":"badge","custom":{"enabled":false}}})
+                ),
+                Value::Null
+            );
+            assert_eq!(
+                run("library.properties.list", json!({})),
+                legacy("workspace_attributes", json!({}))
+            );
             let options = run("library.properties.options", json!({"name":"Status"}));
-            assert_eq!(options, legacy("store_property_options", json!({"name":"Status"})));
+            assert_eq!(
+                options,
+                legacy("store_property_options", json!({"name":"Status"}))
+            );
             assert_eq!(options[0]["value"], "Later");
             assert_eq!(options[0]["count"], 1);
             assert_eq!(options[1]["value"], "Read");
-            assert_eq!(run("library.properties.renameOption", json!({"name":"Status","from":"Later","to":"Read"})), 1);
-            assert_eq!(run("library.properties.options", json!({"name":"Status"})).as_array().unwrap().len(), 1);
-            assert_eq!(run("library.source.get", json!({"id":id}))["properties"]["Status"], "Read");
-            run("library.properties.save", json!({"name":"Score","config":{"type":"number"}}));
-            run("library.properties.save", json!({"name":"Double","config":{"type":"formula","formula":"{Score} * 2"}}));
-            let renamed = run("library.properties.rename", json!({"name":"Score","newName":"Rating"}));
+            assert_eq!(
+                run(
+                    "library.properties.renameOption",
+                    json!({"name":"Status","from":"Later","to":"Read"})
+                ),
+                1
+            );
+            assert_eq!(
+                run("library.properties.options", json!({"name":"Status"}))
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                1
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["properties"]["Status"],
+                "Read"
+            );
+            run(
+                "library.properties.save",
+                json!({"name":"Score","config":{"type":"number"}}),
+            );
+            run(
+                "library.properties.save",
+                json!({"name":"Double","config":{"type":"formula","formula":"{Score} * 2"}}),
+            );
+            let renamed = run(
+                "library.properties.rename",
+                json!({"name":"Score","newName":"Rating"}),
+            );
             assert_eq!(renamed["attribute"]["name"], "Rating");
             let definitions = run("library.properties.list", json!({}));
-            let formula = definitions.as_array().unwrap().iter().find(|d| d["name"] == "Double").unwrap();
+            let formula = definitions
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|d| d["name"] == "Double")
+                .unwrap();
             assert_eq!(formula["formula"], "{Rating} * 2");
-            assert_eq!(legacy("store_formula_evaluate", json!({"id":id,"formula":"{Double}"}))["value"], 6.0);
-            assert_eq!(run("library.properties.delete", json!({"name":"Status"})), 0);
-            assert_eq!(run("library.source.get", json!({"id":id}))["properties"]["Status"], "Read");
-            run("library.properties.save", json!({"name":"Status","config":{"type":"text"}}));
-            assert_eq!(run("library.properties.delete", json!({"name":"Status","deleteValues":true})), 1);
-            assert!(run("library.source.get", json!({"id":id}))["properties"].get("Status").is_none());
+            assert_eq!(
+                legacy(
+                    "store_formula_evaluate",
+                    json!({"id":id,"formula":"{Double}"})
+                )["value"],
+                6.0
+            );
+            assert_eq!(
+                run("library.properties.delete", json!({"name":"Status"})),
+                0
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":id}))["properties"]["Status"],
+                "Read"
+            );
+            run(
+                "library.properties.save",
+                json!({"name":"Status","config":{"type":"text"}}),
+            );
+            assert_eq!(
+                run(
+                    "library.properties.delete",
+                    json!({"name":"Status","deleteValues":true})
+                ),
+                1
+            );
+            assert!(
+                run("library.source.get", json!({"id":id}))["properties"]
+                    .get("Status")
+                    .is_none()
+            );
         });
     }
-
 }

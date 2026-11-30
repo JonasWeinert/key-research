@@ -6,6 +6,7 @@ import type { SelectionOverview } from "./SelectionPanel";
 import type { Suggestion, TagIndex } from "./tag-analysis";
 import type { ApplyResult, ManagerPlan, PlannedChange, TagOperation } from "./tag-plan";
 import type { Reading, ReadingStatus } from "./reading-ui";
+import type { PropertyDefinition } from "./PropertySheets";
 export interface LibraryFilter {
   field: string; value: string; op?: string | null; key?: string | null;
   negate?: boolean; any?: LibraryFilter[]; valueType?: string | null;
@@ -24,7 +25,7 @@ type Empty = Record<string, never>;
 type HistoryStep = { entry: JournalEntry | null; state: Record<string, unknown> };
 export type WorkspaceProperty = { name: string; type?: string; options?: string[]; formula?: string } & Record<string, unknown>;
 export interface LibraryActionContract {
-  "library.properties.list": [Empty, WorkspaceProperty[]];
+  "library.properties.list": [Empty, PropertyDefinition[]];
   "library.properties.save": [{ name: string; config: Record<string, unknown> }, null];
   "library.properties.rename": [{ name: string; newName: string }, { attribute: WorkspaceProperty }];
   "library.properties.delete": [{ name: string; deleteValues?: boolean | null }, number];

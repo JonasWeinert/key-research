@@ -273,6 +273,10 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Test: `actions-property-views.test.tsx` real controls before/after (create, rename,
   explicit false, option changes, cancellation, errors and retained configuration),
   hygiene/action/view/specimen regressions, full typecheck/theme/build and reviewer diff.
+  AWAITING DIFF: six real-control tests passed before and after migration; 50 focused
+  renderer cases, full typecheck, theme check, Electron build and static main-view build
+  passed. The next reviewer diff must include this property-control migration. No CSS,
+  visible labels or rendered structure changed. TagManager's definition read is included.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

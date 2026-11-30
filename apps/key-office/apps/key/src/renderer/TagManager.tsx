@@ -115,7 +115,7 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
   useEffect(() => () => clearTimeout(movingTimer.current), []);
 
   const loadJournal = useCallback(() => libraryAction("library.history.list", { limit: 100, workspaceId }).then(setJournal, () => {}), [invoke, workspaceId]);
-  const loadProperties = useCallback(() => invoke<PropertyInfo[]>("workspace_attributes", {}, workspaceId).then(setProperties, () => {}), [invoke, workspaceId]);
+  const loadProperties = useCallback(() => libraryAction("library.properties.list", { workspaceId }).then(setProperties, () => {}), [invoke, workspaceId]);
   const load = useCallback(async () => {
     const next = await libraryAction("library.tags.index", { workspaceId });
     setIndex(next);

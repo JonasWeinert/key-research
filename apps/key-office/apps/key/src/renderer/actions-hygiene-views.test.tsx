@@ -62,7 +62,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
   Object.assign((window as unknown as { key: object }).key, { action: <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions) => {
     actions.push(structuredClone({ name, params, options }));
     const routes: Record<string, string> = {
-      "library.source.selection": "store_selection_overview", "library.source.edit": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
+      "library.properties.list": "workspace_attributes", "library.source.selection": "store_selection_overview", "library.source.edit": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
       "library.history.undo": "store_undo", "library.history.list": "store_journal", "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set",
       "library.duplicates.list": "store_duplicates", "library.duplicates.summary": "store_duplicates_summary", "library.duplicates.distinct": "store_mark_distinct",
       "library.merge.preview": "store_merge_preview", "library.merge.apply": "store_merge_sources", "library.merge.exact": "store_merge_exact", "library.versions.link": "store_link_versions",
@@ -79,8 +79,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
   } });
   // Controls receive this bridge: migrated calls must not quietly use legacy IPC.
   const legacy: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspace?: string): Promise<T> => {
-    if (command !== "workspace_attributes") throw Error(`Legacy control call ${command}`);
-    return invoke<T>(command, args, workspace);
+    throw Error(`Legacy control call ${command}`);
   };
   return { invoke: legacy, calls, replies, actions };
 }
