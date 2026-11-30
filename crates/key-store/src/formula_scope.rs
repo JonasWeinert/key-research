@@ -93,31 +93,41 @@ pub(crate) struct SourceScope<'a> {
     pub source: &'a Source,
     pub related: &'a Related,
     pub env: &'a Env,
-    memo: RefCell<HashMap<usize, std::result::Result<Value, String>>>,
+    memo: FormulaMemo,
+}
+
+/// Dependency memo shared by scopes. Recursive references are reported as errors.
+#[derive(Default)]
+pub(crate) struct FormulaMemo {
+    values: RefCell<HashMap<usize, std::result::Result<Value, String>>>,
     stack: RefCell<Vec<usize>>,
+}
+
+impl FormulaMemo {
+    pub(crate) fn formula(&self, index: usize, env: &Env, scope: &dyn Scope) -> std::result::Result<Value, String> {
+        if let Some(value) = self.values.borrow().get(&index) { return value.clone(); }
+        if let Some(at) = self.stack.borrow().iter().position(|i| *i == index) {
+            let path: Vec<&str> = self.stack.borrow()[at..].iter().map(|i| env.formulas[*i].0.as_str()).collect();
+            return Err(format!("“{}” refers back to itself ({} → {})", env.formulas[index].0, path.join(" → "), env.formulas[index].0));
+        }
+        self.stack.borrow_mut().push(index);
+        let result = parse(&env.formulas[index].1)
+            .and_then(|node| evaluate_node(&node, scope))
+            .map_err(|e: FormulaError| if e.message.contains("refers back to itself") { e.message } else { format!("“{}” has a problem: {}", env.formulas[index].0, e.message) });
+        self.stack.borrow_mut().pop();
+        self.values.borrow_mut().insert(index, result.clone());
+        result
+    }
 }
 
 impl<'a> SourceScope<'a> {
     pub(crate) fn new(source: &'a Source, related: &'a Related, env: &'a Env) -> Self {
-        SourceScope { source, related, env, memo: RefCell::default(), stack: RefCell::default() }
+        SourceScope { source, related, env, memo: FormulaMemo::default() }
     }
 
     /// The value of formula property `index` here (each once; a loop is an error).
     pub(crate) fn formula(&self, index: usize) -> std::result::Result<Value, String> {
-        if let Some(v) = self.memo.borrow().get(&index) {
-            return v.clone();
-        }
-        if let Some(at) = self.stack.borrow().iter().position(|i| *i == index) {
-            let path: Vec<&str> = self.stack.borrow()[at..].iter().map(|i| self.env.formulas[*i].0.as_str()).collect();
-            return Err(format!("“{}” refers back to itself ({} → {})", self.env.formulas[index].0, path.join(" → "), self.env.formulas[index].0));
-        }
-        self.stack.borrow_mut().push(index);
-        let result = parse(&self.env.formulas[index].1)
-            .and_then(|node| evaluate_node(&node, self))
-            .map_err(|e: FormulaError| if e.message.contains("refers back to itself") { e.message } else { format!("“{}” has a problem: {}", self.env.formulas[index].0, e.message) });
-        self.stack.borrow_mut().pop();
-        self.memo.borrow_mut().insert(index, result.clone());
-        result
+        self.memo.formula(index, self.env, self)
     }
 
     fn property(&self, name: &str) -> Option<&'a Json> {
