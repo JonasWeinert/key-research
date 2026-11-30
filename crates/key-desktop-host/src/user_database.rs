@@ -199,7 +199,13 @@ impl Lifecycle {
             let column = schema.columns.iter().find(|column| column.id == relation && column.kind == "relation")
                 .ok_or("Unknown relation column")?;
             match column.config.get("targetDatabase").and_then(serde_json::Value::as_str) {
-                Some(target) => Some(self.open(store, library, target)?.schema),
+                Some(target) => {
+                    // Field discovery needs only the schema; opening the target would
+                    // retain its rows even if its tab has already been put away.
+                    let _guard = self.0.lifecycle.lock().map_err(|_| "Database lifecycle lock poisoned")?;
+                    Self::ensure_schema(store, library, target)?;
+                    Some(store.database(target)?.ok_or("Unknown database")?.schema)
+                },
                 None => None,
             }
         };
@@ -1992,6 +1998,30 @@ mod tests {
         let sources = lifecycle.rollup_fields(&store, &library, &source.id, "items").unwrap();
         assert!(sources["fields"].as_array().unwrap().iter().any(|field| field["id"] == "$property:Score" && field["of"] == "source"));
         assert!(lifecycle.rollup_fields(&store, &library, &source.id, "missing").is_err());
+    }
+
+    #[test]
+    fn rollup_field_discovery_does_not_reload_a_put_away_target() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let source = lifecycle.create(&store, &library, "Source").unwrap();
+        let target = lifecycle.create(&store, &library, "Target").unwrap();
+        let revision = store.database(&target.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &target.id, revision, &[DatabaseOp::AddColumn {
+            column: Column { id: "score".into(), name: "Score".into(), kind: "number".into(), config: json!({}) }, index: None,
+        }]).unwrap();
+        lifecycle.open(&store, &library, &target.id).unwrap();
+        lifecycle.set_residency(&library, &target.id, Residency::PutAway).unwrap();
+        let revision = store.database(&source.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &source.id, revision, &[DatabaseOp::AddColumn {
+            column: Column { id: "refs".into(), name: "Refs".into(), kind: "relation".into(), config: json!({"targetDatabase":target.id}) }, index: None,
+        }]).unwrap();
+        let fields = lifecycle.rollup_fields(&store, &library, &source.id, "refs").unwrap();
+        assert!(fields["fields"].as_array().unwrap().iter().any(|field| field["id"] == "score"));
+        assert!(!lifecycle.0.cache.lock().unwrap().entries.contains_key(&target.id));
     }
 
     #[test]

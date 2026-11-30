@@ -390,6 +390,10 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 changes rollup field discovery to read a related database's schema without
+  opening its row snapshot. A put-away target stays out of the cache; two rollup-field
+  tests and the host contract fixture passed. The broader review remains open.
+
 - Phase 7.4 fixes the ordinary date filter editor: relative ranges now use the host's
   named range values, and between and single-bound operators send their required shapes.
   Four focused files (10 tests) and Electron typecheck passed. The review remains open.
