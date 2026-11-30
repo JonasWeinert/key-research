@@ -548,7 +548,7 @@ function PossibleDuplicates({ invoke, workspaceId }: { invoke: Invoke; workspace
   const [count, setCount] = useState<number>();
   const [open, setOpen] = useState(false);
   const load = useCallback(() => {
-    void invoke<MergeSuggestion[]>("store_merge_suggestions", {}, workspaceId)
+    void libraryAction("library.people.mergeSuggestions", { workspaceId })
       .then((list) => setCount(list.length))
       .catch(() => setCount(0));
   }, [invoke, workspaceId]);

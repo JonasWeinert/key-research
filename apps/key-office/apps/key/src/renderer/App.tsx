@@ -1,3 +1,4 @@
+import { workspaceAction } from "./actions-workspace";
 import { groupTabsApi, shellLayoutApi } from "./actions-shell-layout";
 import { libraryAction } from "./actions-library";
 import { Button, Input } from "@key/design-system";
@@ -972,11 +973,7 @@ export default function App() {
                 return added;
               }}
               onSave={async (id, icon, color) => {
-                await api().invoke(
-                  "workspace_set_appearance",
-                  { icon, color },
-                  id,
-                );
+                await workspaceAction("workspace.appearance.set", { workspaceId: id, icon, color });
                 setWorkspaces(await api().workspaces());
               }}
             />

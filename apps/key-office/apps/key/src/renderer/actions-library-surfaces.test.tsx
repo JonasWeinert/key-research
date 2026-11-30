@@ -9,6 +9,8 @@ const toasts = vi.hoisted(() => [] as { message: string; undo?: () => void }[]);
 vi.mock("./item-actions", async original => ({ ...(await original<typeof import("./item-actions")>()), toast: (message: string, undo?: () => void) => { toasts.push({ message, undo }); } }));
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
 import HomeView from "./HomeView";
+import RelationMap from "./RelationMap";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import EntityPage from "./EntityPage";
 import MergeReview from "./MergeReview";
 import HighlightsPage from "./HighlightsPage";
@@ -24,8 +26,12 @@ const routes: Record<string, string> = {
   "library.source.list": "store_sources", "library.note.save": "store_note_save", "library.note.delete": "store_note_delete",
   "library.source.trash": "store_trash", "library.index.control": "store_index_control", "library.index.status": "store_status",
   "library.records.get": "workspace_record", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.note.get": "store_note", "library.links.get": "store_links",
+  "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag",
+  "library.people.mergeSuggestions": "store_merge_suggestions", "library.people.merge": "store_merge_people", "library.people.dismissMerge": "store_merge_dismiss",
+  "library.relations.map": "store_relation_map", "library.highlights.list": "library_annotations",
 };
-const migrated = new Set(["store_sources", "store_note_save", "store_note_delete", "store_trash", "store_index_control", "store_status", "workspace_record"]);
+const refreshAction: Record<string, string> = { "library.person.refresh": "person", "library.venue.refresh": "venue" };
+const migrated = new Set(["store_sources", "store_note_save", "store_note_delete", "store_trash", "store_index_control", "store_status", "workspace_record", "store_person", "store_venue", "store_topic", "store_tag", "store_refresh", "store_merge_suggestions", "store_merge_people", "store_merge_dismiss", "store_relation_map", "library_annotations"]);
 const source = specimenSources[0], ws = "surface-workspace";
 let root: Root, container: HTMLDivElement;
 function host(replies: Record<string, unknown | ((args: Record<string, unknown>) => unknown)> = {}) {
@@ -40,8 +46,9 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
     return answer(command, args, workspace);
   };
   const action = vi.fn(<T,>(name: string, params: Record<string, unknown>) => {
-    if (!routes[name]) throw Error(`Unexpected action ${name}`);
     const { workspaceId, ...args } = params;
+    if (refreshAction[name]) return answer<T>("store_refresh", { kind: refreshAction[name], ...args }, workspaceId as string);
+    if (!routes[name]) throw Error(`Unexpected action ${name}`);
     return answer<T>(routes[name], args, workspaceId as string);
   });
   const tabAction = vi.fn().mockResolvedValue(undefined);
@@ -133,4 +140,76 @@ it("record items are described from the explicit workspace's record", async () =
   expect(await describeItem(fixture.invoke, ws, { kind: "record", id: "r1" })).toMatchObject({ title: "Untitled", kindLabel: "Database", icon: "database", body: "Body", exists: true });
   expect(await describeItem(fixture.invoke, ws, { kind: "record", id: "gone" })).toMatchObject({ exists: false });
   expect(fixture.calls).toEqual([{ command: "workspace_record", args: { id: "r1" }, workspace: ws }, { command: "workspace_record", args: { id: "gone" }, workspace: ws }]);
+});
+
+it("entity pages refresh cached counts by explicit kind", async () => {
+  const fixture = host({ store_person: { person: { id: "p1", name: "Ada Lovelace", sourceCount: 1 }, coauthors: [], venues: [], topics: [], suggestions: [] }, store_sources: { items: [], total: 0, nextOffset: null }, store_refresh: (args: Record<string, unknown>) => ({ person: { id: args.id, name: "Ada Lovelace (refreshed)", sourceCount: 1 }, coauthors: [], venues: [], topics: [], suggestions: [], refreshing: false }) });
+  await act(async () => root.render(<EntityPage invoke={fixture.invoke} workspaceId={ws} kind="person" id="p1" />));
+  await flush();
+  expect(fixture.of("store_person")).toEqual([{ command: "store_person", args: { id: "p1" }, workspace: ws }]);
+  expect(fixture.of("store_refresh")).toEqual([{ command: "store_refresh", args: { kind: "person", id: "p1" }, workspace: ws }]);
+  expect(container.textContent).toContain("Ada Lovelace (refreshed)");
+});
+
+it("merge review merges the kept person and dismisses the next pair", async () => {
+  const person = (id: string, name: string) => ({ id, name, names: [], sourceCount: 2 });
+  const fixture = host({ store_merge_suggestions: [{ person: person("a", "A"), other: person("b", "B"), reason: "Same name" }, { person: person("c", "C"), other: person("d", "D"), reason: "Similar name" }], store_person: null, store_sources: { items: [], total: 0, nextOffset: null }, store_merge_people: person("a", "A"), store_merge_dismiss: null });
+  await act(async () => root.render(<MergeReview invoke={fixture.invoke} workspaceId={ws} first="c" onClose={() => {}} />));
+  await flush();
+  expect(fixture.of("store_merge_suggestions")).toEqual([{ command: "store_merge_suggestions", args: {}, workspace: ws }]);
+  expect(fixture.of("store_person").map(call => call.args.id).sort()).toEqual(["c", "d"]);
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })); }); await flush();
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "m" })); }); await flush();
+  expect(fixture.of("store_merge_people")).toEqual([{ command: "store_merge_people", args: { keep: "d", other: "c" }, workspace: ws }]);
+  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "n" })); }); await flush();
+  expect(fixture.of("store_merge_dismiss")).toEqual([{ command: "store_merge_dismiss", args: { personId: "a", otherId: "b" }, workspace: ws }]);
+});
+
+it("item previews read each entity kind's page and a source's highlights", async () => {
+  const fixture = host({
+    store_person: { person: { id: "p", name: "Ada", sourceCount: 1, institution: null, orcid: null }, coauthors: [], venues: [], topics: [], suggestions: [], firstYear: 2020, lastYear: 2020 },
+    store_venue: { venue: { id: "v", name: "Memory", type: "journal", sourceCount: 2 } },
+    store_topic: { topic: { id: "t", name: "Sleep", level: "topic", path: [], sourceCount: 3 } },
+    store_tag: null,
+    store_source: source, library_annotations: [{ id: "h1", text: "Quoted", anchor: { pages: [{ page: 0 }] } }],
+  });
+  expect(await describeItem(fixture.invoke, ws, { kind: "person", id: "p" })).toMatchObject({ title: "Ada", kindLabel: "Person", exists: true });
+  expect(await describeItem(fixture.invoke, ws, { kind: "venue", id: "v" })).toMatchObject({ title: "Memory", kindLabel: "Journal" });
+  expect(await describeItem(fixture.invoke, ws, { kind: "topic", id: "t" })).toMatchObject({ title: "Sleep", kindLabel: "Topic" });
+  expect(await describeItem(fixture.invoke, ws, { kind: "tag", id: "gone" })).toMatchObject({ exists: false });
+  expect(await describeItem(fixture.invoke, ws, { kind: "source", id: source.id, anchor: "highlight:h1" })).toMatchObject({ title: "Quoted", exists: true });
+  expect(fixture.calls.map(call => [call.command, call.args, call.workspace])).toEqual([
+    ["store_person", { id: "p" }, ws], ["store_venue", { id: "v" }, ws], ["store_topic", { id: "t" }, ws], ["store_tag", { id: "gone" }, ws],
+    ["store_source", { id: source.id }, ws], ["library_annotations", { hash: source.id }, ws],
+  ]);
+});
+
+it("relation maps load their explicit center, mapping fields to topics", async () => {
+  const fixture = host({ store_relation_map: null });
+  vi.stubGlobal("IntersectionObserver", class { constructor(private callback: IntersectionObserverCallback) {} observe() { this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver); } disconnect() {} unobserve() {} });
+  await act(async () => root.render(<RelationMap invoke={fixture.invoke} workspaceId={ws} center={{ kind: "field", id: "f1", name: "Field" }} />));
+  await flush();
+  expect(fixture.of("store_relation_map")).toEqual([{ command: "store_relation_map", args: { kind: "topic", id: "f1", limit: expect.any(Number) }, workspace: ws }]);
+});
+
+it("the workspace switcher renames through the explicit workspace before saving its appearance", async () => {
+  const fixture = host();
+  const calls: unknown[][] = [];
+  const legacy = fixture.invoke;
+  (window as unknown as { key: Record<string, unknown> }).key.invoke = (command: string, args: Record<string, unknown>, workspace?: string) => {
+    if (strict && command === "workspace_rename") throw Error("Legacy surface call workspace_rename");
+    calls.push(["invoke", command, args, workspace]); return legacy(command, args, workspace);
+  };
+  (window as unknown as { key: Record<string, unknown> }).key.action = async (name: string, params: Record<string, unknown>) => { calls.push(["action", name, params]); return { id: params.workspaceId, name: params.name }; };
+  const onSave = vi.fn(async (...args: unknown[]) => { calls.push(["save", ...args]); });
+  const props = { workspaces: [{ id: "w1", name: "Research", root: "/fixture/Research", icon: "📚", color: "#2563eb" }], selectedId: "w1", onSelect: () => {}, onAdd: async () => null, onSave, onHome: () => {}, onSettings: () => {} };
+  await act(async () => root.render(<WorkspaceSwitcher {...props} openRequest={0} />));
+  await act(async () => root.render(<WorkspaceSwitcher {...props} openRequest={1} />));
+  await act(async () => ([...document.querySelectorAll("button")].find(b => b.textContent?.includes("Customize workspace")) as HTMLButtonElement).click());
+  const input = document.querySelector('form[aria-label="Workspace appearance"] input') as HTMLInputElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "  Thesis  "); input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { input.form!.requestSubmit(); }); await flush();
+  expect(calls).toEqual(strict
+    ? [["action", "workspace.rename", { workspaceId: "w1", name: "Thesis" }], ["save", "w1", "📚", "#2563eb"]]
+    : [["invoke", "workspace_rename", { name: "Thesis" }, "w1"], ["save", "w1", "📚", "#2563eb"]]);
 });

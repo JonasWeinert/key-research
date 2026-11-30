@@ -1,3 +1,4 @@
+import { entityPage } from "./actions-library";
 // People, journals, topics and tags wherever they appear. Everywhere the same choice: a
 // click shows a small popover (who or what it is, and what the library holds of it) with
 // "Search library", which filters the library by it, and "Open overview", its own page;
@@ -19,7 +20,6 @@ export type EntityKind = "person" | "venue" | "topic" | "tag";
 export const ENTITY_KINDS: readonly EntityKind[] = ["person", "venue", "topic", "tag"];
 export const isEntityKind = (kind: string): kind is EntityKind => (ENTITY_KINDS as readonly string[]).includes(kind);
 export const ENTITY_ICON: Record<EntityKind, IconName> = { person: "person", venue: "journal", topic: "topic", tag: "tag" };
-export const ENTITY_COMMAND: Record<EntityKind, string> = { person: "store_person", venue: "store_venue", topic: "store_topic", tag: "store_tag" };
 
 export interface EntityRef {
   kind: EntityKind;
@@ -129,7 +129,7 @@ export function EntityPopover({
     if (!invoke || !workspaceId) return;
     let live = true;
     setData(undefined);
-    void invoke<PageData | null>(ENTITY_COMMAND[current.kind], { id: current.id }, workspaceId)
+    void (entityPage(workspaceId, current.kind, current.id) as Promise<PageData | null>)
       .then((page) => live && setData(page ? facts(current.kind, page) : null))
       .catch(() => live && setData(null));
     return () => {

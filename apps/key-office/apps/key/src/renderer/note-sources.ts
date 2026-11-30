@@ -145,7 +145,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         if (!source) return;
         if(source.kind==="image"||source.kind==="video") {
           const {openMediaSource,focusMediaSource}=await import("./media-open");
-          if(annotationId){const annotations=await invoke<{id:string;anchor:import("./media-types").MediaAnchor}[]>("library_annotations",{hash:source.id},workspaceId);const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
+          if(annotationId){const annotations=await libraryAction("library.highlights.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
           await openMediaSource(invoke,workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;

@@ -181,7 +181,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [invoke, workspaceId, sourceId, storedPath, source?.title, source?.year]);
   const loadHighlights = useCallback(
     () =>
-      invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId)
+      (libraryAction("library.highlights.list", { workspaceId, hash: sourceId }) as unknown as Promise<Highlight[]>)
         .then((list) => setHighlights(list.filter((h) => h.anchor?.kind !== "time" && h.anchor?.kind !== "region" && (h.text?.trim() || h.comment?.trim()))))
         .catch(() => setHighlights([])),
     [invoke, workspaceId, sourceId],

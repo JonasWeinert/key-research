@@ -1,3 +1,4 @@
+import { workspaceAction } from "./actions-workspace";
 // First-run welcome: four short steps (welcome, the library, Zotero, appearance), each with
 // one primary action and a drawing of the app beside it. Every step can be skipped; nothing
 // here is needed to start working. Styles in onboarding.css.
@@ -50,7 +51,7 @@ export default function Onboarding({
   const setColor = (next: string) => {
     if (!library) return;
     setLibrary({ ...library, color: next });
-    void invoke("workspace_set_appearance", { icon: library.icon ?? "", color: next }, library.id).catch(() => {});
+    void workspaceAction("workspace.appearance.set", { workspaceId: library.id, icon: library.icon ?? "", color: next }).catch(() => {});
   };
   const run = async (kind: "zotero" | "files", work: () => Promise<void>) => {
     setImporting(kind);

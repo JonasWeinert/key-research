@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // A calm map of how the things in a library relate around one of them: the centre in the
 // middle, its strongest topics, fields, people, journals, tags and collections around it,
 // each kind in its own sector, colour and shape, nearer and larger the more sources they
@@ -63,7 +64,7 @@ function load(invoke: Invoke, workspaceId: string, center: MapCenter, cap: numbe
   const kind = center.kind === "field" ? "topic" : center.kind;
   const key = `${workspaceId}|${kind}:${center.id}|${cap}`;
   if (!cache.has(key)) {
-    const answer = invoke<RelationMapData | null>("store_relation_map", { kind, id: center.id, limit: cap }, workspaceId);
+    const answer = libraryAction("library.relations.map", { workspaceId, kind, id: center.id, limit: cap });
     answer.catch(() => cache.delete(key));
     cache.set(key, answer);
   }

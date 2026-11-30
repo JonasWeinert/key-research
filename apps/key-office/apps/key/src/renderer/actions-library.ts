@@ -52,6 +52,19 @@ export interface LibraryActionContract {
   "library.projects.membership": [{ projectId: string; recordId: string; present: boolean }, null];
   "library.links.get": [{ kind: string; id: string }, import("./item-links").ItemLinks];
   "library.links.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, import("./item-links").LinkTarget[]];
+  "library.person.get": [Id, import("./library-api").PersonPageData | null];
+  "library.venue.get": [Id, import("./library-api").VenuePageData | null];
+  "library.topic.get": [Id, import("./library-api").TopicPageData | null];
+  "library.tag.get": [Id, import("./library-api").TagPageData | null];
+  "library.person.refresh": [Id & { force?: boolean | null }, (import("./library-api").PersonPageData & { refreshing: boolean }) | null];
+  "library.venue.refresh": [Id & { force?: boolean | null }, (import("./library-api").VenuePageData & { refreshing: boolean }) | null];
+  "library.openalex.extra": [{ kind: "person" | "venue" | "source"; id: string }, import("./library-api").OpenAlexExtra];
+  "library.people.mergeSuggestions": [Empty, import("./library-api").MergeSuggestion[]];
+  "library.people.merge": [{ keep: string; other: string }, import("./library-api").Person];
+  "library.people.dismissMerge": [{ personId: string; otherId: string }, null];
+  "library.relations.map": [{ kind: string; id: string; limit?: number | null }, import("./library-api").RelationMapData | null];
+  "library.relations.centers": [{ text: string }, import("./library-api").MapNode[]];
+  "library.highlights.list": [{ hash: string }, import("./item-actions").Highlight[]];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
   "library.fill.recipes": [Empty, Recipe[]];
   "library.fill.starters": [Empty, Recipe[]];
@@ -156,4 +169,9 @@ export interface LibraryActionContract {
 type Params<K extends keyof LibraryActionContract> = { workspaceId: string } & (LibraryActionContract[K][0] extends Empty ? object : LibraryActionContract[K][0]);
 export function libraryAction<K extends keyof LibraryActionContract>(name: K, params: Params<K>, options?: ActionTransportOptions): Promise<LibraryActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>, options);
+}
+/** One entity page read for every caller (pages, hover cards, item previews). */
+const ENTITY_ACTION = { person: "library.person.get", venue: "library.venue.get", topic: "library.topic.get", tag: "library.tag.get" } as const;
+export function entityPage(workspaceId: string, kind: keyof typeof ENTITY_ACTION, id: string) {
+  return libraryAction(ENTITY_ACTION[kind], { workspaceId, id }) as Promise<LibraryActionContract[(typeof ENTITY_ACTION)[typeof kind]][1]>;
 }

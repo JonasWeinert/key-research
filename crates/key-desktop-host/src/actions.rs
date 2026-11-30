@@ -2017,4 +2017,89 @@ mod tests {
         assert_eq!(binary["ok"], false);
         assert!(binary.get("dispatch").is_none());
     }
+    #[test]
+    fn actions_entities_keep_pages_maps_merges_and_highlights_on_the_real_store() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let source = |title: &str, given: &str, tags: Value| {
+                run(
+                    "library.source.create",
+                    json!({"source":{"kind":"reference","title":title,"indexStatus":"metadata","year":2020,"containerTitle":"Journal of Memory","tags":tags,"creators":[{"family":"Lovelace","given":given}]}}),
+                )["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+            };
+            let first = source("Analytical engines", "Ada", json!(["methods"]));
+            let second = source("Notes on engines", "A.", json!(["methods", "history"]));
+            let suggestions = run("library.people.mergeSuggestions", json!({}));
+            assert_eq!(suggestions, legacy("store_merge_suggestions", json!({})));
+            assert_eq!(suggestions.as_array().unwrap().len(), 1, "{suggestions}");
+            let (keep, other) = (
+                suggestions[0]["person"]["id"].as_str().unwrap().to_string(),
+                suggestions[0]["other"]["id"].as_str().unwrap().to_string(),
+            );
+            assert_eq!(suggestions[0]["reason"], "Similar name");
+            // Pages: exact legacy results, null for unknown ids.
+            for (action, command, id) in [
+                ("library.person.get", "store_person", keep.as_str()),
+                ("library.person.get", "store_person", "missing"),
+                ("library.tag.get", "store_tag", "methods"),
+                ("library.tag.get", "store_tag", "absent"),
+                ("library.topic.get", "store_topic", "missing"),
+            ] {
+                assert_eq!(run(action, json!({"id":id})), legacy(command, json!({"id":id})), "{action} {id}");
+            }
+            assert_eq!(run("library.person.get", json!({"id":"missing"})), Value::Null);
+            assert_eq!(run("library.tag.get", json!({"id":"methods"}))["sourceCount"], 2);
+            let venue = run("library.source.get", json!({"id":first}))["venueId"].clone();
+            if let Some(venue) = venue.as_str() {
+                assert_eq!(run("library.venue.get", json!({"id":venue})), legacy("store_venue", json!({"id":venue})));
+                let refreshed = run("library.venue.refresh", json!({"id":venue}));
+                assert_eq!(refreshed["refreshing"], false);
+            }
+            // No OpenAlex identity: nothing is fetched, the page comes back with refreshing false.
+            for force in [json!(null), json!(false), json!(true)] {
+                let refreshed = run("library.person.refresh", json!({"id":keep,"force":force}));
+                assert_eq!(refreshed, legacy("store_refresh", json!({"kind":"person","id":keep,"force":force})));
+                assert_eq!(refreshed["refreshing"], false);
+                assert_eq!(refreshed["person"]["id"], keep.as_str());
+            }
+            let extra = reply("library.openalex.extra", json!({"kind":"person","id":keep}));
+            assert_eq!(extra["ok"], false);
+            assert_eq!(extra["error"]["message"], "Not in OpenAlex yet");
+            // Relation maps and their centers.
+            for (kind, id) in [("person", keep.as_str()), ("tag", "methods"), ("source", first.as_str()), ("person", "missing")] {
+                assert_eq!(
+                    run("library.relations.map", json!({"kind":kind,"id":id,"limit":3})),
+                    legacy("store_relation_map", json!({"kind":kind,"id":id,"limit":3})),
+                    "{kind}"
+                );
+            }
+            assert_eq!(run("library.relations.map", json!({"kind":"tag","id":"methods"})), legacy("store_relation_map", json!({"kind":"tag","id":"methods"})));
+            // An unknown kind has no named center: null, exactly like the legacy command.
+            assert_eq!(run("library.relations.map", json!({"kind":"grant","id":"g"})), Value::Null);
+            assert_eq!(legacy("store_relation_map", json!({"kind":"grant","id":"g"})), Value::Null);
+            for text in ["love", "meth", " "] {
+                assert_eq!(run("library.relations.centers", json!({"text":text})), legacy("store_map_centers", json!({"text":text})));
+            }
+            assert!(run("library.relations.centers", json!({"text":"love"})).as_array().unwrap().iter().any(|node| node["kind"] == "person"));
+            // Highlights by source id: the same (empty) list as the legacy command.
+            assert_eq!(run("library.highlights.list", json!({"hash":second})), legacy("library_annotations", json!({"hash":second})));
+            // Dismissing works in either order; a merge folds the other person into keep.
+            assert_eq!(run("library.people.dismissMerge", json!({"personId":other,"otherId":keep})), Value::Null);
+            assert_eq!(run("library.people.mergeSuggestions", json!({})), json!([]));
+            let merged = run("library.people.merge", json!({"keep":keep,"other":other}));
+            assert_eq!(merged["id"], keep.as_str());
+            assert_eq!(run("library.person.get", json!({"id":other})), Value::Null);
+            let page = run("library.person.get", json!({"id":keep}));
+            assert_eq!(page, legacy("store_person", json!({"id":keep})));
+            let people = run("library.source.get", json!({"id":second}))["creators"][0]["personId"].clone();
+            assert_eq!(people, json!(keep));
+        });
+    }
 }

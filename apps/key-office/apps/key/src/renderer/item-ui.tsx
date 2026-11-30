@@ -294,7 +294,7 @@ setEmbedRenderer((item, depth, label, view) => (view?.view === "map" ? <MapEmbed
 setMapCenterSearch(async (query) => {
   const { invoke, workspaceId } = shellContext();
   if (!invoke || !workspaceId || !query.trim()) return [];
-  const found = await invoke<MapNode[]>("store_map_centers", { text: query }, workspaceId).catch(() => []);
+  const found = await libraryAction("library.relations.centers", { workspaceId, text: query }).catch((): MapNode[] => []);
   const label: Record<string, string> = { person: "Person", venue: "Journal", topic: "Topic", tag: "Tag" };
   return found.map((n) => ({ id: n.id, title: n.name, itemKind: n.kind as ItemLink["kind"], detail: `${label[n.kind] ?? ""} · ${n.count} ${n.count === 1 ? "source" : "sources"}` }));
 });

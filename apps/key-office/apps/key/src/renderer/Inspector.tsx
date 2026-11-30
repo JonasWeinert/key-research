@@ -26,7 +26,7 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
     let current = true;
     const load = () => {
       void libraryAction("library.note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
-      void invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId).then((h) => current && setHighlights(h)).catch(() => {});
+      void libraryAction("library.highlights.list", { workspaceId, hash: sourceId }).then((h) => current && setHighlights(h)).catch(() => {});
     };
     load();
     const stop = bridge().on("annotations-changed", load);

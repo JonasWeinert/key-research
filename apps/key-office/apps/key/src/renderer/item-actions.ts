@@ -113,7 +113,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
     case "file":
       return (await describeLinkedFile(invoke, workspaceId, item)) ?? missing("File");
     case "person": {
-      const page = await invoke<PersonPageData | null>("store_person", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.person.get", { workspaceId, id: item.id });
       if (!page) return missing("Person");
       const { person } = page;
       return {
@@ -134,7 +134,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "venue": {
-      const page = await invoke<VenuePageData | null>("store_venue", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.venue.get", { workspaceId, id: item.id });
       if (!page) return missing("Journal");
       const { venue } = page;
       return {
@@ -150,7 +150,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "topic": {
-      const page = await invoke<TopicPageData | null>("store_topic", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.topic.get", { workspaceId, id: item.id });
       if (!page) return missing("Topic");
       return {
         item,
@@ -163,7 +163,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "tag": {
-      const page = await invoke<TagPageData | null>("store_tag", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.tag.get", { workspaceId, id: item.id });
       if (!page) return missing("Tag");
       const span = page.firstYear && page.lastYear ? (page.firstYear === page.lastYear ? `${page.firstYear}` : `${page.firstYear}–${page.lastYear}`) : "";
       return {
@@ -195,7 +195,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       const byline = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
       if (item.anchor?.startsWith("highlight:")) {
         const id = item.anchor.slice("highlight:".length);
-        const all = await invoke<Highlight[]>("library_annotations", { hash: source.id }, workspaceId).catch(() => []);
+        const all = await libraryAction("library.highlights.list", { workspaceId, hash: source.id }).catch(() => []);
         const found = all.find((h) => h.id === id);
         if (!found) return missing("Highlight");
         const page = highlightPage(found);
