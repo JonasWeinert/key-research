@@ -4,6 +4,7 @@ import ConnectedTextFile from "./ConnectedTextFile";
 import TerminalPane from "./TerminalPane";
 import OpenIn from "./OpenIn";
 import type { Invoke } from "../library-api";
+import "@key/design-system/styles.css";
 import "../native.css";
 import "./files.css";
 import "./specimen.css";
