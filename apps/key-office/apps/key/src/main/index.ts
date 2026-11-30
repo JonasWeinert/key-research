@@ -3546,7 +3546,7 @@ else
       // The DOCX editor's engine; library hosts run it too, to read documents for search
       // (`key-office-host --extract`, key-index).
       // Agent threads (main/agent-ipc.ts): nothing starts until a window asks.
-      registerAgent(root);
+      registerAgent(root, { renderer, webPreferences: WINDOW_OPTIONS.webPreferences });
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).

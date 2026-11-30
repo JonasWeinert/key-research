@@ -29,7 +29,28 @@ const text = (value: unknown, name: string) => {
   return value;
 };
 
-export function registerAgent(repo: string) {
+let agentWindow: BrowserWindow | undefined;
+/** The agent window: threads, conversation, changes and commands (renderer index.html#agent). */
+function openAgentWindow(rendererDir: string, webPreferences: Electron.WebPreferences, workspaceId: string, threadId: string | null) {
+  const hash = ["agent", workspaceId, threadId ?? ""].map(encodeURIComponent).join("/");
+  if (agentWindow && !agentWindow.isDestroyed()) {
+    agentWindow.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}; location.reload();`).catch(() => undefined);
+    agentWindow.focus();
+    return;
+  }
+  const window = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 900, minHeight: 560, title: "Agent", show: false,
+    titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 14 },
+    webPreferences,
+  });
+  agentWindow = window;
+  window.once("ready-to-show", () => window.show());
+  if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
+  else void window.loadFile(join(rendererDir, "index.html"), { hash });
+}
+
+export function registerAgent(repo: string, windows: { renderer: string; webPreferences: Electron.WebPreferences }) {
+  ipcMain.handle("agent:open-window", (_e, workspaceId, threadId) => openAgentWindow(windows.renderer, windows.webPreferences, typeof workspaceId === "string" ? workspaceId : "", typeof threadId === "string" ? threadId : null));
   ipcMain.handle("agent:providers", () => agent(repo).providers());
   ipcMain.handle("agent:threads", () => agent(repo).threads());
   ipcMain.handle("agent:thread", (_e, id) => agent(repo).thread(text(id, "id")));

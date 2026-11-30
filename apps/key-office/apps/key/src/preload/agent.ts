@@ -11,6 +11,7 @@ export const agentApi = {
   respond: (id: string, requestId: string, decision: "allow" | "deny") => ipcRenderer.invoke("agent:respond", id, requestId, decision),
   context: (id: string, revision: number, context: unknown) => ipcRenderer.invoke("agent:context", id, revision, context),
   installHelp: (url: string) => ipcRenderer.invoke("agent:install-help", url),
+  openWindow: (workspaceId: string, threadId: string | null) => ipcRenderer.invoke("agent:open-window", workspaceId, threadId),
   onEvent: (callback: (message: unknown) => void) => {
     const listener = (_: unknown, message: unknown) => callback(message);
     ipcRenderer.on("agent-event", listener);
