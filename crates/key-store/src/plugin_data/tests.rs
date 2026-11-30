@@ -390,9 +390,13 @@ fn uninstall_keeps_exports_or_deletes_undoably() {
     assert!(store.plugin_field(&p, &a, "state", &NoUpgrader).is_err());
     assert!(store.export_plugin_data(&BundleScope::default()).unwrap().plugins.is_empty());
 
-    // Delete is undoable while its journal entry lasts.
+    // Delete is undoable while its journal entry lasts, indexes and all.
     store.undo().unwrap();
     assert_eq!(store.plugin_field(&p, &a, "state", &NoUpgrader).unwrap().unwrap().data, json!("failed"));
+    assert_eq!(store.plugin_data_indexes(&p).unwrap().len(), 3);
+    store.redo().unwrap();
+    assert!(store.plugin_data_indexes(&p).unwrap().is_empty());
+    store.undo().unwrap();
     let deleted = store.uninstall_plugin_data(&p, UninstallChoice::Delete).unwrap();
     assert!(deleted.entry.is_some());
     assert!(store.plugin_columns().unwrap().is_empty());

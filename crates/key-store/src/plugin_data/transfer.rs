@@ -173,6 +173,45 @@ impl Store {
         Ok(out.into_iter().map(|(k, v)| (k, Json::Object(v))).collect())
     }
 
+    /// Takes in one source's plugin data in the shape `plugin_data_by_item` gives it (an
+    /// imported CSL-JSON entry's `custom.keyPluginData`). A plugin not installed here is kept
+    /// dormant, with a placeholder declaration its install replaces.
+    pub fn import_item_plugin_data(&self, item_id: &str, data: &Json) -> Result<ImportReport> {
+        let item = ItemRef { kind: "source".into(), id: item_id.into(), anchor: None };
+        let object = data.as_object().ok_or("Plugin data should be an object by plugin id")?;
+        let mut plugins = Vec::new();
+        for (plugin, entry) in object {
+            let number = |value: &Json| value.get("v").and_then(Json::as_u64).unwrap_or(1).max(1) as u32;
+            let fields: Vec<BundleField> = entry
+                .get("fields")
+                .and_then(Json::as_object)
+                .into_iter()
+                .flatten()
+                .map(|(field, value)| BundleField { item: item.clone(), field: field.clone(), v: number(value), data: value.get("data").cloned().unwrap_or(Json::Null) })
+                .collect();
+            let records: Vec<BundleRecord> = entry
+                .get("records")
+                .and_then(Json::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|value| {
+                    Some(BundleRecord {
+                        collection: value.get("collection")?.as_str()?.into(),
+                        id: value.get("id")?.as_str()?.into(),
+                        scope: Scope::Item,
+                        item: Some(item.clone()),
+                        v: number(value),
+                        data: value.get("data").cloned().unwrap_or(Json::Null),
+                    })
+                })
+                .collect();
+            let version = fields.iter().map(|f| f.v).chain(records.iter().map(|r| r.v)).max().unwrap_or(1);
+            let declaration = Declaration { version, upgrade: (version > 1).then(|| "upgrade".into()), ..Default::default() };
+            plugins.push(BundlePlugin { plugin: plugin.clone(), state: "dormant".into(), declaration, fields, records });
+        }
+        self.import_plugin_data(&Bundle { format: BUNDLE_FORMAT.into(), version: BUNDLE_VERSION, exported_at: now_ms(), plugins }, &HashMap::new())
+    }
+
     /// Takes a bundle in. `item_ids` maps the bundle's item ids to this library's (an
     /// import that created new sources); unmapped ids are used as they are. A plugin that
     /// is not installed here is kept dormant with its declaration until it is installed.

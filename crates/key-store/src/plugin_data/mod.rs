@@ -646,6 +646,16 @@ fn purge_unrecoverable(db: &Connection) -> Result<usize> {
     Ok(gone.len())
 }
 
+/// Undo or redo changed a plugin's state: an active plugin's indexes are rebuilt from its
+/// declaration, anything else has none.
+pub(crate) fn after_undo(db: &Connection, plugin: &str) -> Result<()> {
+    let id = PluginId::new(plugin)?;
+    match installed(db, &id)? {
+        Some(i) if i.state == "active" => build_indexes(db, &id, &i.declaration),
+        _ => drop_indexes(db, &id, &BTreeSet::new()),
+    }
+}
+
 /// Opening the store: data of plugins deleted beyond undo goes for good.
 pub(crate) fn on_open(db: &Connection) -> Result<()> {
     purge_unrecoverable(db).map(|_| ())
