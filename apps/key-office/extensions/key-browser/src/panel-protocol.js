@@ -21,7 +21,12 @@
  *     Replace the text (and link) of scanned citations after a style change.
  *   bibliography  ({ bibliography: Bibliography, mode: "insert" | "replace", settings })
  *                                                      → { notice? }
- *     Insert a bibliography at the saved cursor, or replace the existing one.
+ *     Insert a bibliography at the saved cursor, or replace the existing one. Google Docs
+ *     without the Docs API answers { needsSelection: true, notice } first: the person selects
+ *     the old list in the document, and the next "replace" pastes over that selection.
+ *   insert results may carry `verified` (the editor's model shows the change) and, on Docs,
+ *   `confirming: true`; the worker later broadcasts { keyDocumentEvent: "confirmed" |
+ *   "unconfirmed", op, tabId } once the Docs export shows (or does not show) the paste.
  *
  * Content scripts report the editor to the worker with
  *   { keyContent: true, action: "editorContext", context: EditorContext }.
@@ -92,6 +97,11 @@
     const out = { ok: true };
     if (typeof raw.notice === 'string') out.notice = raw.notice.slice(0, 500);
     if (raw.fallback === true) out.fallback = true;
+    // Insert: whether the editor's own model shows the change; Docs confirms later by export.
+    if (typeof raw.verified === 'boolean') out.verified = raw.verified;
+    if (raw.confirming === true) out.confirming = true;
+    // Replace without the Docs API is guided: first select the old list, then replace again.
+    if (raw.needsSelection === true) out.needsSelection = true;
     if (op === 'scan') out.document = normalizeDocument(raw.document);
     if (op === 'refresh') out.updated = Number.isInteger(raw.updated) && raw.updated >= 0 ? raw.updated : 0;
     if (op === 'capture' && raw.context && typeof raw.context === 'object') out.context = raw.context;

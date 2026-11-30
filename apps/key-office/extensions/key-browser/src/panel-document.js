@@ -31,9 +31,10 @@
     function draw() {
       box.replaceChildren();
       if (cached?.error) {
-        const editorless = !state.editor || /editor|cursor|document/i.test(cached.error);
-        box.append(ui.state({ icon: editorless ? 'document' : 'alert', tone: editorless ? '' : 'error', title: editorless ? 'No document here yet' : 'Couldn’t read this document',
-          detail: editorless ? 'Open a Google Doc, an Overleaf project or another editor, click in the text, then read its citations.' : cached.error,
+        const editorless = !state.editor || /editor|cursor|click in/i.test(cached.error);
+        const known = /^https:\/\/(docs\.google\.com\/document\/|www\.overleaf\.com\/project\/)/.test(state.tab.url);
+        box.append(ui.state({ icon: editorless ? 'cursor' : 'alert', tone: editorless ? '' : 'error', title: !editorless ? 'Couldn’t read this document' : known ? 'Click in your document' : 'No document here yet',
+          detail: !editorless ? cached.error : known ? 'Key reads citations through the editor you are writing in. Click anywhere in the text, then read again.' : 'Open a Google Doc, an Overleaf project or another editor, click in the text, then read its citations.',
           actions: [button('Read again', { kind: 'primary', icon: 'refresh', onClick: () => void load() }), button('Find a source', { icon: 'search', onClick: () => cite() })] }));
         return;
       }
@@ -60,7 +61,7 @@
         const r = citations[index] ?? { items: c.items.map(i => ({ ...i, missing: true })), text: c.text };
         const li = el('li', 'citation-row');
         const reveal = el('button', 'citation-reveal'); reveal.type = 'button'; reveal.title = 'Show in the document';
-        reveal.append(el('span', 'citation-number', String(index + 1)), el('span', 'citation-text', c.text || r.text));
+        reveal.append(el('span', 'citation-number', String(index + 1)), el('span', `citation-text${overleaf ? ' latex' : ''}`, c.text || r.text));
         if (r.changed) { const badge = el('span', 'badge accent', 'Will update'); badge.title = `New text: ${r.text}`; reveal.append(badge); }
         reveal.addEventListener('click', async () => { try { await page('reveal', { citationId: c.id }); } catch (error) { flash(error.message); } });
         li.append(reveal);
@@ -98,12 +99,25 @@
       const glyph = el('span', `bib-glyph ${(!present && !overleaf) || changes.bibliography ? 'pending' : 'ok'}`); glyph.append(icon((!present && !overleaf) || changes.bibliography ? 'list' : 'checkCircle'));
       const top = el('div', 'bib-top'); top.append(glyph, title); card.append(top);
       const actions = el('div', 'actions compact');
-      const write = async (button, mode) => {
-        button.disabled = true;
+      const write = async (control, mode, extra = {}) => {
+        control.disabled = true;
         try {
-          const result = await page('bibliography', { mode, bibliography: resolved.bibliography, settings: K.serviceSettings(state, settings) });
+          const result = await page('bibliography', { mode, bibliography: resolved.bibliography, settings: K.serviceSettings(state, settings), ...extra });
+          if (result.needsSelection) { guide(card, result.notice); return; }
           await load(); flash(result.notice || (mode === 'insert' ? 'Bibliography inserted' : 'Bibliography updated'), result.fallback ? 'attention' : 'success');
-        } catch (error) { button.disabled = false; flash(`${error.message} The document was not changed.`); }
+        } catch (error) { control.disabled = false; flash(`${error.message} The document was not changed.`); }
+      };
+      // Docs without its API: the person selects the old list, then Key pastes over it.
+      const guide = (target, text) => {
+        target.querySelector('.actions')?.remove();
+        const step = el('div', 'guide');
+        const list = el('ol', 'steps');
+        for (const t of ['In the document, select the whole old bibliography.', 'Come back here and choose Replace selection.']) list.append(el('li', '', t));
+        if (text) step.append(el('p', 'bib-detail', text));
+        const row = el('div', 'actions compact');
+        const replace = button('Replace selection', { kind: 'primary', icon: 'refresh', onClick: () => void write(replace, 'replace', { selected: true }) });
+        row.append(replace, button('Cancel', { onClick: () => draw() }));
+        step.append(list, row); target.append(step);
       };
       if (overleaf) {
         if (changes.bibliography) { const b = button(`Add ${plural(changes.bibliography, 'entry', 'entries')}`, { kind: 'primary', icon: 'plus', onClick: () => void write(b, 'replace') }); actions.append(b); }
@@ -138,8 +152,7 @@
       };
       const select = (label, options, value, onChange) => {
         const row = el('label', 'field-row'); row.append(el('span', 'field-label', label));
-        const s = el('select'); for (const [v, t] of options) { const o = el('option', '', t); o.value = v; s.append(o); } s.value = value; s.addEventListener('change', () => onChange(s.value));
-        row.append(s); rows.append(row); return s;
+        const wrap = ui.select({ label, options, value, onChange }); row.append(wrap); rows.append(row); return wrap.select;
       };
       if (overleaf) {
         select('Command', COMMANDS.map(c => [c, `\\${c}{…}`]), settings.citeCommand ?? state.editor?.command ?? 'cite', v => void save({ citeCommand: v }));

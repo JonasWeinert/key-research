@@ -1,55 +1,164 @@
-// Static panel shell. Runtime end-to-end checks load the actual extension separately.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+// Panel specimens: every panel state, light and dark, at 360 and 480px. The real panel code
+// runs against a mocked worker; nothing talks to Key or a page. `--build-only` writes the
+// manifest without starting Chromium. `--only=<state>` captures a subset while iterating.
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import harness from '../../../scripts/specimen-harness.cjs';
-const out = '/tmp/key-a10-panel';
-const states = ['loading','unpaired','offline','error','check','restricted','save-empty','cite-empty','document-empty','save-ready','save-duplicate','save-saved','save-pdf-error','cite-ready','cite-selected','cite-insert-error'];
-const records = [];
+const out = process.env.KEY_PANEL_SPECIMENS || '/tmp/key-a10-panel';
+const favicon = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#e2001a"/><text x="16" y="23" font-family="Georgia" font-size="21" font-weight="700" fill="#fff" text-anchor="middle">n</text></svg>').toString('base64')}`;
+const nature = { id: 1, title: 'Highly accurate protein structure prediction with AlphaFold | Nature', url: 'https://www.nature.com/articles/s41586-021-03819-2', favIconUrl: favicon };
+const docs = { id: 2, title: 'Thesis chapter 2 - Google Docs', url: 'https://docs.google.com/document/d/1x2y3z/edit', favIconUrl: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M7 2h13l7 7v21H7z" fill="#4285f4"/><path d="M11 15h12M11 19h12M11 23h8" stroke="#fff" stroke-width="2"/></svg>').toString('base64')}` };
+const overleaf = { id: 3, title: 'Protein folding review - Overleaf', url: 'https://www.overleaf.com/project/64f0c2', favIconUrl: `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#138a07"/><path d="M10 22c2-7 6-10 12-12-1 7-5 11-12 12z" fill="#fff"/></svg>').toString('base64')}` };
+const guardian = { id: 4, title: 'Scientists hail AI breakthrough in predicting protein shapes | The Guardian', url: 'https://www.theguardian.com/science/2020/nov/30/deepmind-ai-cracks-50-year-old-problem-of-biology-research', favIconUrl: undefined };
+const workspaces = [{ id: 'w', name: 'Research' }, { id: 't', name: 'Teaching' }];
+const collections = [{ id: 'c1', name: 'Protein structure', parentId: null }, { id: 'c2', name: 'Deep learning', parentId: 'c1' }, { id: 'c3', name: 'Reviews', parentId: null }, { id: 'c4', name: 'Thesis chapter 2', parentId: null }, { id: 'c5', name: 'Reading group', parentId: null }];
+const targets = { workspace: workspaces[0], workspaces, collections, preferences: { sites: {}, recent: [{ workspaceId: 'w', collectionId: 'c4' }, { workspaceId: 'w', collectionId: 'c3' }] } };
+const article = { itemType: 'journalArticle', title: 'Highly accurate protein structure prediction with AlphaFold', authors: ['John Jumper', 'Richard Evans', 'Alexander Pritzel', 'Tim Green', 'Michael Figurnov'], containerTitle: 'Nature', date: '2021-07-15', volume: '596', issue: '7873', pages: '583–589', doi: '10.1038/s41586-021-03819-2', issn: '1476-4687', publisher: 'Springer Nature', language: 'en', abstract: 'Proteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function. Through an enormous experimental effort, the structures of around 100,000 unique proteins have been determined, but this represents a small fraction of the billions of known protein sequences.' };
+const news = { itemType: 'newspaperArticle', title: 'DeepMind AI cracks 50-year-old problem of protein folding', authors: ['Ian Sample'], containerTitle: 'The Guardian', date: '2020-11-30', publisher: 'Guardian News & Media', language: 'en', abstract: 'Program solves scientific problem in ‘stunning advance’ for understanding machinery of life.' };
+const pdf = [{ mediaType: 'application/pdf', url: 'https://www.nature.com/articles/s41586-021-03819-2.pdf' }];
+const preview = (candidate = article, extra = {}) => ({ candidate, pageState: 'page', matches: [], hints: pdf, ...extra });
+const library = [
+  { id: 's1', title: 'Highly accurate protein structure prediction with AlphaFold', creators: [{ family: 'Jumper' }, { family: 'Evans' }, { family: 'Pritzel' }], year: 2021, collections: ['c1'] },
+  { id: 's2', title: 'Accurate prediction of protein structures and interactions using a three-track neural network', creators: [{ family: 'Baek' }, { family: 'DiMaio' }], year: 2021, collections: ['c1'] },
+  { id: 's3', title: 'Attention is all you need', creators: [{ family: 'Vaswani' }, { family: 'Shazeer' }, { family: 'Parmar' }], year: 2017, collections: ['c2'] },
+  { id: 's4', title: 'Protein structure prediction: the next generation', creators: [{ family: 'Kryshtafovych' }], year: 2019, collections: ['c3'] },
+  { id: 's5', title: 'Critical assessment of methods of protein structure prediction (CASP)—Round XIV', creators: [{ family: 'Kryshtafovych' }, { family: 'Schwede' }], year: 2021 },
+];
+const styles = { styles: [['apa', 'American Psychological Association 7th edition'], ['chicago-author-date', 'Chicago Manual of Style 17th edition (author-date)'], ['harvard-cite-them-right', 'Cite Them Right 12th edition - Harvard'], ['modern-language-association', 'Modern Language Association 9th edition'], ['ieee', 'IEEE'], ['vancouver', 'Vancouver'], ['nature', 'Nature'], ['acs', 'American Chemical Society'], ['ama', 'American Medical Association 11th edition'], ['cell', 'Cell'], ['elife', 'eLife'], ['pnas', 'Proceedings of the National Academy of Sciences']].map(([id, title]) => ({ id, title })), locales: [{ code: 'en-US', name: 'English (US)' }, { code: 'en-GB', name: 'English (UK)' }, { code: 'de-DE', name: 'Deutsch' }, { code: 'fr-FR', name: 'Français' }], style: 'apa', locale: 'en-US' };
+const scannedDocs = { service: 'google-docs', title: 'Thesis chapter 2', citations: [
+  { id: 'c1', text: '(Jumper et al., 2021)', items: [{ id: 's1' }] },
+  { id: 'c2', text: '(Baek et al., 2021; Jumper et al., 2021, p. 585)', items: [{ id: 's2' }, { id: 's1', locator: '585' }] },
+  { id: 'c3', text: '(Vaswani et al., 2017)', items: [{ id: 's3' }] },
+  { id: 'c4', text: '(Senior et al., 2020)', items: [{ id: 'gone' }] },
+], bibliography: { present: true, entries: ['Jumper, J., et al. (2021). Highly accurate protein structure prediction with AlphaFold. Nature, 596, 583–589.'] } };
+const resolvedDocs = { citations: [
+  { id: 'c1', text: '(Jumper et al., 2021)', changed: false, items: [{ id: 's1', title: library[0].title, authors: ['Jumper', 'Evans', 'Pritzel'], year: 2021 }] },
+  { id: 'c2', text: '(Baek et al., 2021; Jumper et al., 2021, p. 585)', changed: false, items: [{ id: 's2', title: library[1].title, authors: ['Baek', 'DiMaio'], year: 2021 }, { id: 's1', title: library[0].title, authors: ['Jumper', 'Evans', 'Pritzel'], year: 2021 }] },
+  { id: 'c3', text: '(Vaswani et al., 2017)', changed: true, items: [{ id: 's3', title: library[2].title, authors: ['Vaswani', 'Shazeer', 'Parmar'], year: 2017 }] },
+  { id: 'c4', text: '(Senior et al., 2020)', changed: false, items: [{ id: 'gone', missing: true }] },
+], missing: ['gone'], bibliography: { text: '', html: '', entries: ['a', 'b', 'c'] }, changes: { citations: 1, bibliography: 2 }, style: { id: 'apa', title: 'American Psychological Association 7th edition' } };
+const scannedOverleaf = { service: 'overleaf', title: 'Protein folding review', citations: [
+  { id: 'o1', text: '\\citep{jumper2021}', items: [{ key: 'jumper2021' }] },
+  { id: 'o2', text: '\\citep[see][ch.~3]{baek2021,senior2020}', items: [{ key: 'baek2021', prefix: 'see', locator: 'ch. 3' }, { key: 'senior2020' }] },
+  { id: 'o3', text: '\\citet{vaswani2017}', items: [{ key: 'vaswani2017' }] },
+], bibliography: { present: true, entries: ['jumper2021'] }, bibFiles: ['references.bib', 'extra.bib'] };
+const resolvedOverleaf = { citations: [
+  { id: 'o1', text: '\\citep{jumper2021}', changed: false, items: [{ id: 's1', key: 'jumper2021', title: library[0].title, authors: ['Jumper', 'Evans', 'Pritzel'], year: 2021 }] },
+  { id: 'o2', text: '\\citep[see][ch.~3]{baek2021,senior2020}', changed: false, items: [{ id: 's2', key: 'baek2021', title: library[1].title, authors: ['Baek', 'DiMaio'], year: 2021 }, { key: 'senior2020', missing: true }] },
+  { id: 'o3', text: '\\citet{vaswani2017}', changed: false, items: [{ id: 's3', key: 'vaswani2017', title: library[2].title, authors: ['Vaswani', 'Shazeer', 'Parmar'], year: 2017 }] },
+], missing: ['senior2020'], bibliography: { text: '@article{…}', entries: ['jumper2021', 'baek2021', 'vaswani2017'] }, changes: { citations: 0, bibliography: 2 } };
+const connected = { paired: true, connected: true, workspace: workspaces[0], settings: { theme: 'light' } };
+const docsEditor = { kind: 'google-docs', frameId: 0 }, overleafEditor = { kind: 'cm6', frameId: 0, overleaf: { files: ['references.bib', 'extra.bib'] }, command: 'citep' };
+const chosen = [{ source: library[0], options: { locator: '585', label: 'page' } }, { source: library[1], options: { prefix: 'see' } }];
+
+/** Each scenario: worker answers, then the steps a person would take. */
+const scenarios = {
+  'shell-connecting': { connection: 'hang' },
+  'shell-unpaired': { connection: { paired: false, connected: false, settings: {} } },
+  'shell-offline': { connection: { paired: true, connected: false, settings: {} } },
+  'shell-error': { connection: { paired: true, connected: true, workspace: workspaces[0], settings: {} }, previewError: 'Key could not read this page. Retry after it finishes loading.' },
+  'shell-restricted': { tab: { id: 9, title: 'Settings', url: 'chrome://settings/' } },
+  'save-loading': { preview: 'hang' },
+  'save-ready': { preview: preview() },
+  'save-collections': { preview: preview(), steps: [['click', '.collection-current']] },
+  'save-details-open': { preview: preview(), steps: [['click', '.abstract summary'], ['click', '.item-card .disclosure summary']] },
+  'save-duplicate': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true, title: 'Jumper et al. (2021) · Protein structure' }] }) },
+  'save-possible': { preview: preview(article, { matches: [{ sourceId: 's1', certain: false, title: 'Jumper et al. (2021)' }] }) },
+  'save-news': { tab: guardian, preview: preview(news, { hints: [] }) },
+  'save-video': { tab: { id: 5, title: 'AlphaFold: The making of a scientific breakthrough - YouTube', url: 'https://www.youtube.com/watch?v=gg7WjuFs8F4' }, preview: preview({ itemType: 'videoRecording', title: 'AlphaFold: The making of a scientific breakthrough', authors: ['Google DeepMind'], containerTitle: 'YouTube', date: '2020-11-30', abstract: 'The inside story of the AlphaFold team’s work on the protein folding problem.' }, { hints: [] }) },
+  'save-error': { preview: preview(), save: { error: 'Key couldn’t write to the library. Check that Key is open.' }, steps: [['press', 'Meta+Enter']] },
+  'save-check': { preview: preview({ title: 'Just a moment…', doi: '10.1016/S0140-6736(20)30183-5' }, { pageState: 'bot-check', hints: [] }) },
+  'save-paywall': { tab: { id: 6, title: 'Financial Times', url: 'https://www.ft.com/content/protein' }, preview: preview({ title: 'Subscribe to read' }, { pageState: 'paywall', hints: [] }) },
+  'save-saved': { preview: preview(), draft: { collectionId: 'c1' }, save: { id: 's1', title: article.title, pdfSaved: true }, steps: [['press', 'Meta+Enter']] },
+  'save-updated': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true }] }), save: { id: 's1', title: article.title }, steps: [['press', 'Meta+Enter']] },
+  'save-pdf-error': { preview: preview(), draft: { collectionId: 'c1' }, save: { id: 's1', title: article.title, pdfError: 'The publisher asked you to sign in.' }, steps: [['press', 'Meta+Enter']] },
+  'cite-loading': { view: 'cite', editor: docsEditor, search: 'hang' },
+  'cite-results': { view: 'cite', tab: docs, editor: docsEditor },
+  'cite-selected': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen } },
+  'cite-style': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: chosen.slice(0, 1) }, steps: [['click', '.preview-chips .btn.chip']] },
+  'cite-inserted': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: chosen.slice(0, 1) }, insert: { ok: true, notice: 'Paste sent to Google Docs. Check that the citation appears in the document.' }, steps: [['press', 'Meta+Enter']] },
+  'cite-copied': { view: 'cite', tab: { id: 7, title: 'Notion', url: 'https://www.notion.so/Reading-notes-12ab' }, editor: { kind: 'richtext' }, citeDraft: { query: 'attention', chosen: [{ source: library[2], options: {} }] }, insert: { ok: true, fallback: true, notice: 'Notion did not accept the edit. The citation is on the clipboard: paste it with ⌘V.' }, steps: [['press', 'Meta+Enter']] },
+  'cite-error': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: chosen.slice(0, 1) }, insert: { error: 'The document changed. Click in it again, then retry.' }, steps: [['press', 'Meta+Enter']] },
+  'cite-no-editor': { view: 'cite', editor: undefined },
+  'cite-overleaf': { view: 'cite', tab: overleaf, editor: overleafEditor, citeDraft: { query: 'jumper', chosen: chosen.slice(0, 1) } },
+  'cite-empty': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'quantum gravity' }, library: [] },
+  'document-loading': { view: 'document', tab: docs, editor: docsEditor, scan: 'hang' },
+  'document-docs': { view: 'document', tab: docs, editor: docsEditor },
+  'document-overleaf': { view: 'document', tab: overleaf, editor: overleafEditor, scanned: scannedOverleaf, resolved: resolvedOverleaf },
+  'document-settings': { view: 'document', tab: docs, editor: docsEditor, steps: [['click', '.doc-settings summary']] },
+  'document-insert-bib': { view: 'document', tab: docs, editor: docsEditor, scanned: { ...scannedDocs, bibliography: { present: false, entries: [] } }, resolved: { ...resolvedDocs, changes: { citations: 0, bibliography: 3 } } },
+  'document-partial': { view: 'document', tab: docs, editor: docsEditor, refresh: { ok: true, updated: 0, notice: 'Google Docs refused the edit.' }, steps: [['click', '.bib-card .btn:not(.primary)']] },
+  'document-guided': { view: 'document', tab: docs, editor: docsEditor, bibliography: { ok: true, needsSelection: true, notice: 'Without the Google Docs API, Key replaces the list by pasting over your selection.' }, steps: [['click', '.bib-card .btn.primary']] },
+  'cite-confirming': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: chosen.slice(0, 1) }, insert: { ok: true, confirming: true, notice: 'Sent to Google Docs. Key is checking that the citation appears.' }, steps: [['press', 'Meta+Enter']] },
+  'document-empty': { view: 'document', tab: docs, editor: docsEditor, scanned: { service: 'google-docs', title: 'Untitled document', citations: [], bibliography: { present: false, entries: [] } } },
+  'document-no-editor': { view: 'document', editor: undefined, scanError: 'Click in your document where the citation goes, then try again.' },
+};
+const only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+const records = [], failures = [];
 await mkdir(out, { recursive: true });
-for (const width of [360,480]) for (const theme of ['light','dark']) for (const state of states) records.push({ width, theme, state, path: `${out}/${state}-${width}-${theme}.png` });
+for (const state of Object.keys(scenarios)) for (const width of [360, 480]) for (const theme of ['light', 'dark']) records.push({ state, width, theme, path: `${out}/${state}-${width}-${theme}.png` });
 await writeFile(`${out}/manifest.json`, JSON.stringify({ status: 'planned', records }, null, 2));
+
+function mock({ scenario, theme, data }) {
+  const { connected, nature, targets, library, styles, scannedDocs, resolvedDocs } = data;
+  const s = scenario, hang = () => new Promise(() => {}), event = { addListener() {}, removeListener() {} };
+  const tab = s.tab ?? (s.view && s.view !== 'save' ? data.docs : nature);
+  const answers = {
+    state: () => s.connection === 'hang' ? hang() : { ...(s.connection ?? connected), settings: { theme } },
+    panelState: () => s.connection === 'hang' ? hang() : { view: s.view ?? 'save', tab, editor: s.editor, documentSettings: {}, draft: s.draft },
+    targets: () => targets,
+    preview: () => s.previewError ? { ok: false, error: s.previewError } : s.preview === 'hang' ? hang() : s.preview,
+    save: () => s.save?.error ? { ok: false, error: s.save.error } : s.save,
+    rememberTarget: () => ({ ok: true }), panelDraft: () => ({ ok: true }), panelView: () => ({ ok: true }), documentSettings: m => ({ ok: true, settings: m.settings }),
+    styles: () => styles,
+    search: m => s.search === 'hang' ? hang() : { workspace: targets.workspace, items: (s.library ?? library).filter(i => !m.query || i.title.toLowerCase().includes(m.query.toLowerCase().split(' ')[0]) || i.creators.some(c => c.family.toLowerCase().startsWith(m.query.toLowerCase()))) },
+    cite: m => ({ ids: m.items.map(i => i.id), workspace: { id: 'w' }, text: m.items.length > 1 ? '(Jumper et al., 2021, p. 585; see Baek et al., 2021)' : m.style === 'ieee' ? '[1, p. 585]' : ({ s1: '(Jumper et al., 2021, p. 585)', s2: '(Baek et al., 2021)', s3: '(Vaswani et al., 2017)' })[m.items[0].id] ?? '(Kryshtafovych, 2019)', href: `https://cite.test/r/-?k=${m.items[0].id}&w=w&m=e30` }),
+    page: m => {
+      if (m.op === 'scan') return s.scan === 'hang' ? hang() : s.scanError ? { ok: false, error: s.scanError } : { ok: true, document: s.scanned ?? scannedDocs };
+      if (m.op === 'insert') return s.insert?.error ? { ok: false, error: s.insert.error } : s.insert ?? { ok: true };
+      if (m.op === 'refresh') return s.refresh ?? { ok: true, updated: 1 };
+      if (m.op === 'bibliography') return s.bibliography ?? { ok: true };
+      return { ok: true };
+    },
+    document: () => s.resolved ?? resolvedDocs,
+  };
+  const sendMessage = async m => { const answer = await (answers[m.keyUi]?.(m) ?? hang()); return answer; };
+  globalThis.KeyBrowser.citationHref = c => c.href;
+  const panel = KeyBrowser.mountPanel(document, { runtime: { onMessage: event, sendMessage, openOptionsPage() {} }, tabs: { onActivated: event } });
+  if (s.citeDraft) setTimeout(() => panel.render({ ...panel.state, citeDraft: s.citeDraft }), 150);
+}
 if (!process.argv.includes('--build-only')) {
   const browser = await harness.launchBrowser();
+  const data = { connected, nature, docs, targets, library, styles, scannedDocs, resolvedDocs };
   try {
     for (const record of records) {
-      const context = await browser.newContext({ colorScheme: record.theme, viewport: { width: record.width, height: 720 } });
+      if (only && !only.includes(record.state)) continue;
+      const scenario = scenarios[record.state];
+      const context = await browser.newContext({ colorScheme: record.theme, viewport: { width: record.width, height: 760 }, deviceScaleFactor: 2 });
       const page = await context.newPage(); await harness.serveStatic(page, fileURLToPath(new URL('../dist/chrome', import.meta.url)));
+      await page.addInitScript(() => { Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }); });
       await page.goto('https://specimen.test/panel.html');
-      await page.evaluate(({ state, theme }) => {
-        const event = { addListener() {}, removeListener() {} };
-        const sources = [{ id: 's', title: 'Highly accurate protein structure prediction with AlphaFold', creators: [{ family: 'Jumper' }, { family: 'Evans' }], year: 2021, collections: ['c'] }, { id: 't', title: 'Attention Is All You Need', creators: [{ family: 'Vaswani' }], year: 2017 }];
-        const sendMessage = async message => {
-          if (message.keyUi === 'styles') return { styles: [{id:'apa',title:'American Psychological Association 7th edition'},{id:'chicago-author-date',title:'Chicago (author-date)'},{id:'ieee',title:'IEEE'}], locales: [{code:'en-GB',name:'English (UK)'}] };
-          if (message.keyUi === 'targets') return { workspaces: [{id:'w',name:'Research'}], collections: [{id:'c',name:'Protein research'}] };
-          if (message.keyUi === 'search') return { workspace: {id:'w',name:'Research'}, items: state === 'cite-empty' ? [] : sources };
-          if (message.keyUi === 'cite') { const ids=message.items.map(i=>i.id); return { ids, workspace:{id:'w'}, text:'(Jumper et al., 2021, p. 583)', href:`https://cite.test/r/-?k=${ids[0]}&w=w&m=e30&cite=${encodeURIComponent(JSON.stringify(message.items))}` }; }
-          if (message.keyUi === 'panelInsert') return { ok:false,error:'The editor changed while choosing the citation. Place the cursor again.' };
-          return new Promise(() => {});
-        };
-        const panel = KeyBrowser.mountPanel(document, { runtime: { onMessage: event, sendMessage, openOptionsPage() {} }, tabs: { onActivated: event } });
-        const value = { view: state.startsWith('document') ? 'document' : state.startsWith('cite') ? 'cite' : 'save', phase: 'ready', paired: true, connected: true, workspace: { id: 'w', name: 'Research' }, tab: { id: 1, title: 'Highly accurate protein structure prediction with AlphaFold', url: 'https://www.nature.com/articles/s41586-021-03819-2' }, settings: { theme } };
-        if (state === 'loading' || state === 'error' || state === 'check') value.phase = state;
-        if (state === 'error') value.error = 'Key didn’t answer. Check that it is running, then retry.';
-        if (state === 'unpaired') value.paired = false;
-        if (state === 'offline') value.connected = false;
-        if (state === 'restricted') value.tab.url = 'chrome://settings';
-        if (state.startsWith('save-') && state !== 'save-empty') {
-          value.workspace = { id: 'w', name: 'Research' };
-          value.preview = { candidate: { itemType: 'journalArticle', title: 'Highly accurate protein structure prediction with AlphaFold', authors: ['John Jumper', 'Richard Evans'], containerTitle: 'Nature', date: '2021/08', volume: '596', issue: '7873', pages: '583–589', doi: '10.1038/s41586-021-03819-2', abstract: 'Proteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function.' }, pageState: 'page', matches: state === 'save-duplicate' ? [{ sourceId: 's', certain: true }] : [], hints: [{ mediaType: 'application/pdf', url: 'https://www.nature.com/article.pdf' }] };
-          value.targets = { workspace: value.workspace, workspaces: [value.workspace], collections: [{ id: 'c', name: 'Protein research', parentId: null }], preferences: { sites: {}, recent: [] } };
-          value.draft = { collectionId: 'c' };
-          if (state === 'save-saved' || state === 'save-pdf-error') value.saved = { id: 's', title: value.preview.candidate.title, ...(state === 'save-pdf-error' ? { pdfError: 'The publisher needs you to sign in.' } : {}) };
-        }
-        if (state === 'cite-selected' || state === 'cite-insert-error') value.citeDraft = { workspaceId:'w',style:'apa',locale:'en-GB',query:'',chosen:[{source:sources[0],options:{locator:'583',label:'page',prefix:'see'}}] };
-        panel.render(value);
-      }, record);
-      if (record.state.startsWith('cite-')) { await page.waitForTimeout(180); if (record.state === 'cite-insert-error') { await page.getByRole('button',{name:'Insert citation',exact:true}).click(); await page.waitForTimeout(30); } }
-      await page.addStyleTag({ content: '* { caret-color: transparent !important; }' });
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), JSON.stringify(record));
-      await page.screenshot({ path: record.path, fullPage: true, animations: 'disabled' }); await context.close();
+      await page.evaluate(mock, { scenario, theme: record.theme, data });
+      await page.waitForTimeout(400);
+      for (const [kind, arg] of scenario.steps ?? []) {
+        if (kind === 'click') await page.locator(arg).first().click({ timeout: 5000 }).catch(error => failures.push(`${record.state}: ${error.message.split('\n')[0]}`));
+        if (kind === 'press') await page.keyboard.press(arg);
+        await page.waitForTimeout(350);
+      }
+      await page.addStyleTag({ content: '*, *::before, *::after { caret-color: transparent !important; animation: none !important; transition: none !important; }' });
+      await page.evaluate(() => document.activeElement?.blur?.());
+      const overflow = await page.evaluate(() => { const wide = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5 && getComputedStyle(e).position !== 'fixed').map(e => e.className || e.tagName); return document.documentElement.scrollWidth > innerWidth ? wide.slice(0, 5) : null; });
+      if (overflow) failures.push(`horizontal overflow in ${record.state} ${record.width} ${record.theme}: ${overflow.join(', ')}`);
+      // The panel scrolls inside the browser's side panel; a tall viewport shows all of it with
+      // the sticky action bar where it rests at the end.
+      const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+      if (height > 760) { await page.setViewportSize({ width: record.width, height }); await page.waitForTimeout(100); }
+      await page.screenshot({ path: record.path, fullPage: true });
+      await context.close();
     }
-    await writeFile(`${out}/manifest.json`, JSON.stringify({ status: 'captured', records }, null, 2));
+    await writeFile(`${out}/manifest.json`, JSON.stringify({ status: failures.length ? 'failed' : 'captured', records, failures }, null, 2));
+    assert.deepEqual(failures, []);
   } finally { await browser.close(); }
 }
 console.log(`${out}/manifest.json`);

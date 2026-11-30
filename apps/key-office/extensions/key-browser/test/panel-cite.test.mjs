@@ -98,3 +98,11 @@ test('IME Enter leaves query text and selection alone', async () => {
     assert.equal(f.form.querySelectorAll('[role=option][aria-selected=true]').length, 0); assert.equal(q.value, '研究');
   } finally { f.close(); }
 });
+test('a Docs paste is reported as pending until the export confirms it', async () => {
+  const f = await fixture(m => m.keyUi === 'page' ? { ok: true, confirming: true, verified: false } : undefined, { editor: { kind: 'google-docs' } });
+  try {
+    f.form.querySelector('[role=option]').click(); f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick();
+    assert.equal(f.form.querySelector('.outcome').dataset.tone, 'pending');
+    f.form.documentEvent({ keyDocumentEvent: 'unconfirmed', op: 'insert', tabId: 1 }); assert.equal(f.form.querySelector('.outcome').dataset.tone, 'attention');
+  } finally { f.close(); }
+});

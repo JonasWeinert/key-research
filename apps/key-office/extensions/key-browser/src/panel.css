@@ -81,6 +81,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offs
 /* Main */
 main { flex: 1; display: flex; flex-direction: column; padding: 12px 16px 16px; min-width: 0; }
 main:focus { outline: none; }
+main > * { min-width: 0; }
+.save-form, .cite-form, .document-view, .item-card, .save-to, .citation-group { grid-template-columns: minmax(0, 1fr); }
+.select-wrap { position: relative; display: block; min-width: 0; }
+.select-wrap select { appearance: none; width: 100%; padding-right: 24px; }
+.select-wrap > .icon { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--kx-text-2); pointer-events: none; }
 .section-title { font-size: 11px; font-weight: 600; color: var(--kx-text-2); text-transform: uppercase; letter-spacing: .05em; }
 
 /* States */
@@ -142,7 +147,7 @@ main:focus { outline: none; }
 .disclosure > summary .icon { color: var(--kx-text-3); }
 .disclosure[open] > summary > .icon:first-child { transform: rotate(90deg); }
 @media (prefers-reduced-motion: no-preference) { .disclosure > summary > .icon:first-child { transition: transform 150ms var(--kx-ease); } }
-.disclosure-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disclosure-title { flex-shrink: 0; max-width: 75%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .disclosure-meta { margin-left: auto; min-width: 0; color: var(--kx-text-3); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8px; }
 .form-error { color: var(--kx-red); font-size: 12px; overflow-wrap: anywhere; }
 .form-error:empty { display: none; }
@@ -255,7 +260,6 @@ main:focus { outline: none; }
 .group-head { display: flex; align-items: center; justify-content: space-between; height: 24px; }
 .cited-item { border-radius: 8px; background: var(--kx-bg-sunken); box-shadow: inset 0 0 0 1px var(--kx-line); padding: 0 6px 0 10px; }
 .cited-item > summary { height: 36px; }
-.cited-item > summary .disclosure-title { flex: 0 1 auto; font-size: 12px; }
 .cited-item > summary .disclosure-meta { flex: 1 1 auto; }
 .cited-item[open] { padding-bottom: 10px; }
 .option-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin: 0 0 0 -8px; }
@@ -273,6 +277,9 @@ main:focus { outline: none; }
 .list-heading { padding: 8px 8px 2px; color: var(--kx-text-3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 .outcome { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; font-size: 12px; background: var(--kx-fill); }
 .outcome[data-tone="success"] .icon { color: var(--kx-green); }
+.outcome[data-tone="pending"] .icon { color: var(--kx-accent-text); }
+.guide { margin-top: 12px; padding-top: 12px; box-shadow: 0 -1px var(--kx-line); }
+.guide .steps { margin-top: 8px; }
 .outcome[data-tone="attention"] { background: color-mix(in srgb, var(--kx-amber), transparent 88%); }
 .outcome[data-tone="attention"] .icon { color: var(--kx-amber); }
 
@@ -298,6 +305,8 @@ main:focus { outline: none; }
 .citation-reveal:focus-visible { outline-offset: -2px; }
 .citation-number { color: var(--kx-text-3); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
 .citation-text { font: 14px/1.4 var(--kx-font-serif); overflow-wrap: anywhere; }
+.citation-text.latex { font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+.cited-item > summary .disclosure-title { flex-shrink: 0; max-width: 60%; font-weight: 600; }
 .citation-reveal .badge { align-self: center; }
 .citation-parts { list-style: none; display: grid; gap: 2px; padding: 0 8px 0 38px; }
 .citation-part { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; font-size: 12px; color: var(--kx-text-2); }

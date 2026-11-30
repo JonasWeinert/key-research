@@ -54,6 +54,7 @@
     } });
     head.append(type);
     const pdfUrl = preview.hints?.find(h => h.mediaType === 'application/pdf')?.url;
+    if (!pdfUrl) draft.savePdf = false;
     if (pdfUrl) { const badge = el('span', 'badge'); badge.append(icon('pdf', 12), el('span', '', 'PDF')); badge.title = 'A PDF was found for this page'; head.append(badge); }
     card.append(head);
 
@@ -78,9 +79,11 @@
       const input = el('input'); input.name = key; input.value = value(key); input.maxLength = 200; input.placeholder = '—';
       input.addEventListener('input', () => setValue(key, input.value)); cell.append(input); triple.append(cell);
     }
-    rows.append(triple);
+    // Volume, issue, pages and DOI belong to scholarly items; web items show them only when found.
+    const scholarly = !['newspaperArticle', 'blogPost', 'webpage', 'videoRecording', 'podcast', 'artwork', 'computerProgram'].includes(chosenType);
+    if (scholarly || ['volume', 'issue', 'pages'].some(k => value(k))) rows.append(triple);
     row('Publisher', 'publisher', { placeholder: 'Add' });
-    row('DOI', 'doi', { placeholder: 'Add' });
+    if (scholarly || value('doi')) row('DOI', 'doi', { placeholder: 'Add' });
     card.append(rows);
 
     const ids = ['isbn', 'issn', 'pmid', 'pmcid', 'arxivId', 'language'].filter(k => value(k));
@@ -150,8 +153,7 @@
       const toggle = el('label', 'switch-row'); const text = el('span', 'switch-text'); text.append(el('span', '', 'Save PDF'));
       let host = ''; try { host = new URL(pdfUrl).hostname.replace(/^www\./, ''); } catch {}
       text.append(el('span', 'switch-detail', `Downloaded through this browser${host ? ` from ${host}` : ''}`));
-      const checkbox = el('input', 'switch'); checkbox.type = 'checkbox'; checkbox.name = 'savePdf'; checkbox.setAttribute('role', 'switch'); checkbox.checked = state.draft?.savePdf === undefined ? true : draft.savePdf;
-      draft.savePdf = checkbox.checked; checkbox.addEventListener('change', () => { draft.savePdf = checkbox.checked; persist(); });
+      const checkbox = el('input', 'switch'); checkbox.type = 'checkbox'; checkbox.name = 'savePdf'; checkbox.setAttribute('role', 'switch'); checkbox.checked = draft.savePdf; checkbox.addEventListener('change', () => { draft.savePdf = checkbox.checked; persist(); });
       const glyph = icon('pdf'); toggle.append(glyph, text, checkbox); destination.append(toggle);
     }
     form.append(destination, errorBox);

@@ -135,13 +135,22 @@
         if (next >= 0) { event.preventDefault(); tabs[next].focus(); void changeView(tabs[next].dataset.view); }
       };
     }
+    // Mod+Enter submits the current view from anywhere in the panel, not only inside its form.
+    const onKey = event => {
+      if (event.defaultPrevented || event.isComposing || event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+      const form = $('#view form'); if (!form) return;
+      event.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new doc.defaultView.Event('submit', { cancelable: true }));
+    };
+    doc.addEventListener('keydown', onKey);
     $('#settings').append(ui.icon('settings'));
     $('#settings').onclick = () => void api.runtime.openOptionsPage?.();
-    const onMessage = message => { if (Number.isInteger(message?.keyPanelChanged) && message.keyPanelChanged === state.tab?.id) void refresh(); else if (Number.isInteger(message?.keyPanelChanged) && !state.tab) void refresh(); };
+    const onMessage = message => {
+      if (typeof message?.keyDocumentEvent === 'string' && message.tabId === state.tab?.id) { $('#view').firstElementChild?.documentEvent?.(message); return; }
+      if (Number.isInteger(message?.keyPanelChanged) && message.keyPanelChanged === state.tab?.id) void refresh(); else if (Number.isInteger(message?.keyPanelChanged) && !state.tab) void refresh(); };
     const onTab = () => { render({ view: state.view, phase: 'loading', paired: state.paired, connected: state.connected, settings: state.settings }); void refresh(); };
     api.runtime.onMessage.addListener(onMessage); api.tabs.onActivated.addListener(onTab);
     render(); void refresh();
-    return { render, refresh, changeView, notice, get state() { return state; }, dispose() { $('#view').firstElementChild?.dispose?.(); clearTimeout(draftTimer); clearTimeout(noticeTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); } };
+    return { render, refresh, changeView, notice, get state() { return state; }, dispose() { $('#view').firstElementChild?.dispose?.(); clearTimeout(draftTimer); clearTimeout(noticeTimer); disposed = true; ++sequence; api.runtime.onMessage.removeListener?.(onMessage); api.tabs.onActivated.removeListener?.(onTab); doc.removeEventListener('keydown', onKey); } };
   };
   if (root.document && (root.browser ?? root.chrome)?.runtime?.id && root.document.querySelector('#view')) root.keyPanel = K.mountPanel(root.document, root.browser ?? root.chrome);
   if (typeof module !== 'undefined') module.exports = K;

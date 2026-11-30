@@ -50,6 +50,13 @@
       sync(); wrap.append(shown, icon('chevronDown', 12), select);
       wrap.select = select; return wrap;
     }
+    /** A native <select> with Key's own chevron, for form rows. */
+    function select({ label, options, value, onChange, className = '' }) {
+      const wrap = el('span', `select-wrap ${className}`.trim()), s = el('select'); s.setAttribute('aria-label', label);
+      for (const [v, text] of options) { const o = el('option', '', text); o.value = v; s.append(o); }
+      s.value = value ?? options[0]?.[0] ?? ''; if (onChange) s.addEventListener('change', () => onChange(s.value));
+      wrap.append(s, icon('chevronDown', 12)); wrap.select = s; return wrap;
+    }
     function disclosure(summary, { open = false, meta, className = '' } = {}) {
       const d = el('details', `disclosure ${className}`.trim()); d.open = open;
       const s = el('summary'); s.append(icon('chevronRight', 12), el('span', 'disclosure-title', summary));
@@ -95,7 +102,7 @@
       if (src) { const img = el('img'); img.alt = ''; img.width = 16; img.height = 16; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.addEventListener('load', () => box.classList.add('loaded')); img.addEventListener('error', () => img.remove()); img.src = src; box.append(img); }
       return box;
     }
-    return { el, icon, kbd, button, link, state, chipSelect, disclosure, skeleton, autosize, tokenField, siteIcon, mac };
+    return { el, icon, kbd, button, link, state, chipSelect, select, disclosure, skeleton, autosize, tokenField, siteIcon, mac };
   };
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

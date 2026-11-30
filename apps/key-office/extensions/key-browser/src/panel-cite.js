@@ -86,12 +86,12 @@
       head.append(button('Clear', { kind: 'quiet small', onClick: () => { chosen.clear(); updateSelection(); query.focus(); } })); group.append(head);
       for (const [id, value] of chosen) {
         const has = ['locator', 'prefix', 'suffix'].some(k => value.options[k]) || value.options.suppressAuthor;
-        const part = disclosure(value.source.title || 'Untitled source', { open: has, className: 'cited-item', meta: [authorsOf(value.source), value.source.year].filter(Boolean).join(', ') });
+        const short = [authorsOf(value.source), value.source.year].filter(Boolean).join(', ');
+        const part = disclosure(short || value.source.title || 'Untitled source', { open: has, className: 'cited-item', meta: short ? value.source.title : '' });
         part.querySelector('summary').append(button('', { kind: 'icon small', icon: 'close', title: `Remove ${value.source.title || 'source'}`, onClick: event => { event.preventDefault(); chosen.delete(id); updateSelection(); } }));
         const fields = el('div', 'option-grid');
         const label = el('label', 'mini-field'); label.append(el('span', 'field-label', 'Locator'));
-        const kind = el('select'); kind.setAttribute('aria-label', 'Locator type'); for (const [v, t] of LABELS) { const o = el('option', '', t); o.value = v; kind.append(o); } kind.value = value.options.label ?? 'page';
-        kind.addEventListener('change', () => { value.options.label = kind.value; persist(); scheduleFormat(); });
+        const kind = ui.select({ label: 'Locator type', options: LABELS, value: value.options.label ?? 'page', onChange: v => { value.options.label = v; persist(); scheduleFormat(); } });
         const locatorRow = el('span', 'locator'); locatorRow.append(kind);
         const locator = optionField(value, 'locator', 'Locator', { placeholder: '12–14' }).querySelector('input'); locator.setAttribute('aria-label', 'Locator'); locatorRow.append(locator);
         label.append(locatorRow); fields.append(label, optionField(value, 'prefix', 'Prefix', { placeholder: 'see' }), optionField(value, 'suffix', 'Suffix', { placeholder: 'emphasis added' }));
@@ -184,7 +184,9 @@
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
       else if (event.key === 'Enter' && event.target.dataset?.citeOption) event.preventDefault();
     });
-    function report(text, tone) { outcome.hidden = !text; outcome.dataset.tone = tone; outcome.replaceChildren(icon(tone === 'success' ? 'checkCircle' : 'alert'), el('span', '', text)); }
+    function report(text, tone) { outcome.hidden = !text; outcome.dataset.tone = tone; outcome.replaceChildren(icon(tone === 'success' ? 'checkCircle' : tone === 'pending' ? 'refresh' : 'alert'), el('span', '', text)); }
+    // Docs confirms a paste later, from its own export of the document.
+    form.documentEvent = event => { if (event.op !== 'insert' || outcome.dataset.tone !== 'pending') return; if (event.keyDocumentEvent === 'confirmed') report('Google Docs shows the citation.', 'success'); else report('Google Docs did not show the citation. Click in the document and insert again, or use Copy.', 'attention'); };
     async function submit() {
       if (!chosen.size || insert.disabled) return;
       insert.disabled = true; error.textContent = ''; report('');
@@ -195,6 +197,7 @@
         citation.href = K.citationHref(citation);
         const result = await send({ keyUi: 'page', op: 'insert', tabId: state.tab.id, url: state.tab.url, args: { citation, settings: K.serviceSettings(state) } });
         if (result.fallback) report(result.notice || 'The editor refused the citation. It is on the clipboard; paste it.', 'attention');
+        else if (result.confirming) report(result.notice || 'Sent to Google Docs. Key is checking that the citation appears.', 'pending');
         else { report(result.notice || 'Citation inserted', 'success'); notice(''); }
       } catch (e) { error.textContent = `${e.message} Your sources are kept. Click in the document and try again, or copy the citation.`; }
       finally { if (!disposed) insert.disabled = !chosen.size; }

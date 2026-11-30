@@ -100,7 +100,18 @@ test('no editor and empty documents each offer a next step', async () => {
   let f = await fixture({ page: { scan: { ok: false } }, state: { editor: undefined } });
   try { assert.match(f.view.textContent, /Couldn’t read this document|No document here yet/); assert.ok(f.view.querySelector('.btn.primary')); } finally { f.close(); }
   f = await fixture({ page: { scan: Error('Click in your document where the citation goes, then try again.') }, state: { editor: undefined } });
-  try { assert.match(f.view.textContent, /No document here yet/); assert.equal(f.view.querySelectorAll('.btn.primary').length, 1); } finally { f.close(); }
+  try { assert.match(f.view.textContent, /Click in your document/); assert.equal(f.view.querySelectorAll('.btn.primary').length, 1); } finally { f.close(); }
   f = await fixture({ page: { scan: { ok: true, document: { ...scanned, citations: [] } } } });
   try { assert.match(f.view.textContent, /No citations yet/); f.view.querySelector('.state .btn.primary').click(); assert.deepEqual(f.cites, [undefined]); assert.equal(f.calls.some(m => m.keyUi === 'document'), false); } finally { f.close(); }
+});
+test('Docs without its API guides the person to select the old list, then replaces the selection', async () => {
+  let calls = 0;
+  const f = await fixture({ page: { bibliography: () => (++calls === 1 ? { ok: true, needsSelection: true, notice: 'Select the old bibliography in Google Docs.' } : { ok: true, notice: 'Bibliography replaced' }) } });
+  try {
+    f.view.querySelector('.bib-card .btn.primary').click(); await tick(6);
+    assert.equal(f.view.querySelectorAll('.guide .steps li').length, 2); assert.match(f.view.querySelector('.guide').textContent, /Select the old bibliography/);
+    f.view.querySelector('.guide .btn.primary').click(); await tick(6);
+    const requests = f.calls.filter(m => m.op === 'bibliography'); assert.equal(requests.length, 2); assert.equal(requests[1].args.selected, true); assert.equal(requests[1].args.mode, 'replace');
+    assert.match(f.view.querySelector('.doc-outcome').textContent, /Bibliography replaced/);
+  } finally { f.close(); }
 });

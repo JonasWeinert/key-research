@@ -28,4 +28,6 @@ test('responses without ok:true become errors with a next step', () => {
   assert.deepEqual(P.normalizeResponse('insert', { ok: true, fallback: true, notice: 'Copied' }), { ok: true, fallback: true, notice: 'Copied' });
   assert.equal(P.normalizeResponse('refresh', { ok: true, updated: -1 }).updated, 0);
   assert.equal(P.normalizeResponse('scan', { ok: true }).document.citations.length, 0);
+  assert.deepEqual(P.normalizeResponse('bibliography', { ok: true, needsSelection: true, notice: 'Select it' }), { ok: true, needsSelection: true, notice: 'Select it' });
+  assert.deepEqual(P.normalizeResponse('insert', { ok: true, verified: false, confirming: true }), { ok: true, verified: false, confirming: true });
 });
