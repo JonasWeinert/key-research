@@ -20,6 +20,7 @@ import { workspaceSettings } from "./workspace-settings-api";
 import { selectionActionsFor, useSelectionActions, type SelectionContext, type SelectionGroup } from "./selection-actions";
 import { ActionButton, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { ITEM_TYPES } from "./library-api";
+import { shellUi } from "./actions-shell";
 
 export interface InboxOverview {
   total: number;
@@ -411,6 +412,6 @@ async function addBatch(workspaceId: string, ids: string[], collections: string[
 export function openWorkPages(items: FeedItem[], viewId?: string) {
   for (const item of items) {
     const url = item.work.landingUrl || (item.work.doi ? `https://doi.org/${item.work.doi}` : "");
-    if (url) void bridge().tabAction("open-url", { url, placement: "tab", fromViewId: viewId });
+    if (url) void shellUi.openUrl({ url, placement: "tab", fromViewId: viewId });
   }
 }

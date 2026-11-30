@@ -375,7 +375,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
         <Icon name="doc" size={32} />
         <p>The {noun} editor isn't built in this copy of Key.</p>
         <p className="kx-docx-hint">Run npm run build:backend in apps/key-office/apps/key, then open the {noun} again.</p>
-        {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
+        {path && <button onClick={() => void shellUi.openPath(path)}>Open in default app</button>}
       </div>
     );
   if (available === null) return <div className="kx-docx-pane" aria-busy="true" />;
@@ -428,7 +428,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
       {error && !stopped && (
         <div className="kx-docx-banner" role="alert">
           <span>{error}</span>
-          {path && <button onClick={() => void bridge().openPath(path)}>Open in default app</button>}
+          {path && <button onClick={() => void shellUi.openPath(path)}>Open in default app</button>}
         </div>
       )}
       {!stopped &&

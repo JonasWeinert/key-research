@@ -32,8 +32,39 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
     case "ui.pane.saved": return ["content-saved", p];
     case "ui.search.preview": return ["preview-result", p];
     case "ui.reader.focus": return ["reader-focus", p];
+    case "ui.url.open": { const { placement, ...link } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-url", { ...link, ...placementOf(placement) }]; }
     default: throw Error(`Unexpected UI action ${name}`);
   }
+}
+/** A typed dialog or other-app ui.* request as its legacy preload call (method and arguments),
+ *  and the legacy answer wrapped as the action's result. Undefined for the shell's tab verbs. */
+export function legacyBridgeCall(name: string, params: Record<string, unknown>): { method: string; args: unknown[]; result: (reply: unknown) => unknown } | undefined {
+  const { windowId, ...p } = params;
+  const call = (method: string, args: unknown[], result: (reply: unknown) => unknown = () => null) => {
+    if (windowId !== TEST_WINDOW_ID) throw Error(`${name} must name this window`);
+    return { method, args, result };
+  };
+  switch (name) {
+    case "ui.files.add": return call("addFiles", [p.workspaceId, p.collectionId], (sources) => ({ sources }));
+    case "ui.paths.import": return call("importPaths", [p.workspaceId, p.paths, p.collectionId], (sources) => ({ sources }));
+    case "ui.path.choose": return call("choosePath", [p], (path) => ({ path }));
+    case "ui.paths.choose": return call("choosePaths", [p], (paths) => ({ paths }));
+    case "ui.zotero.plugin": return call("zoteroPlugin", p.op === undefined ? [] : [p.op], (plugin) => ({ plugin: plugin ?? null }));
+    case "ui.file.openIn": return call("fileOpenIn", p.application === undefined ? [p.path] : [p.path, p.application], (menu) => ({ menu: menu ?? null }));
+    case "ui.file.open": return call("openPath", [p.path]);
+    case "ui.file.reveal": return call("revealPath", [p.path]);
+    // Link a folder was main's intercepted invoke command.
+    case "ui.folder.link": return call("invoke", ["linked_folder_choose", {}, p.workspaceId], (folder) => ({ folder: folder ?? null }));
+    default: return undefined;
+  }
+}
+/** Answers a typed dialog/other-app ui.* call through the fixture's legacy preload mock. */
+export async function viaBridge<T>(key: Record<string, unknown>, name: string, params: Record<string, unknown>): Promise<T | undefined> {
+  const legacy = legacyBridgeCall(name, params);
+  if (!legacy) return undefined;
+  const method = key[legacy.method] as ((...args: unknown[]) => unknown) | undefined;
+  if (typeof method !== "function") throw Error(`The fixture has no ${legacy.method}`);
+  return legacy.result(await method(...legacy.args)) as T;
 }
 /** Answers a typed ui.* call through a fixture's legacy tabAction mock, as main's shared verb does. */
 export async function viaTabAction<T>(tabAction: (verb: string, payload: Record<string, unknown>) => unknown, name: string, params: Record<string, unknown>): Promise<T> {
@@ -57,8 +88,9 @@ export function actionHost(answer: Invoke, routes: Record<string, string>): Acti
   }) as Invoke;
   const action = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     // Shell verbs reach the fixture's tabAction in their legacy terms (main's shared implementation).
-    const tabAction = (window as unknown as { key?: { tabAction?: (verb: string, payload: Record<string, unknown>) => unknown } }).key?.tabAction;
-    if (name.startsWith("ui.") && tabAction) return viaTabAction<T>(tabAction, name, params);
+    const key = (window as unknown as { key?: Record<string, unknown> & { tabAction?: (verb: string, payload: Record<string, unknown>) => unknown } }).key ?? {};
+    if (legacyBridgeCall(name, params)) return viaBridge<T>(name === "ui.folder.link" ? { invoke: answer } : key, name, params) as Promise<T>;
+    if (name.startsWith("ui.") && key.tabAction) return viaTabAction<T>(key.tabAction, name, params);
     const command = routes[name];
     if (!command) throw Error(`Unexpected action ${name}`);
     const { workspaceId, ...args } = params;

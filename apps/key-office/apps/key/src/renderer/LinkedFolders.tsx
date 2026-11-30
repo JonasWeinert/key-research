@@ -107,7 +107,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
 
   const link = async () => {
     // Choosing shows main's folder dialog, so it stays main's command.
-    const folder = await run((workspaceId) => invoke!<LinkedFolder | null>("linked_folder_choose", {}, workspaceId));
+    const folder = await run((workspaceId) => shellUi.linkFolder<LinkedFolder>(workspaceId));
     if (folder) {
       toggle(folder.id, true);
       toast(`Linked “${folder.name}” · ${folder.files} files`);
@@ -141,7 +141,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       await bridge().tabAction("files-trash", { workspaceId, paths });
       toast(paths.length === 1 ? `Moved “${paths[0].split("/").pop()}” to the Trash` : `Moved ${paths.length} files to the Trash`, undefined, {
         label: "Show Trash",
-        run: () => void bridge().openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
+        run: () => void shellUi.openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
       });
     } catch (e) {
       toast(errorText(e));
@@ -228,7 +228,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       "-",
       { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
       { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId!, folder.id, "", `Terminal · ${folder.name}`) },
-      { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(folder.path) },
+      { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(folder.path) },
       {
         label: "Unlink folder…",
         icon: "trash",
@@ -442,8 +442,8 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
                 { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
                 { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void bridge().tabAction("clipboard-write-files", { paths: [withId.absPath] }).then(() => toast(`Copied “${withId.name}”`)) },
                 { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
-                { label: "Open in default app", icon: "external", run: () => void bridge().openPath(withId.absPath) },
-                { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(withId.absPath) },
+                { label: "Open in default app", icon: "external", run: () => void shellUi.openPath(withId.absPath) },
+                { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(withId.absPath) },
                 { label: "Move to Trash", icon: "trash", shortcut: SHORTCUTS.trash, run: () => void trashFiles([withId.absPath]) },
               ];
               showMenu({ ...point, entries: itemMenuEntries([{ item: { kind: "file", id: withId.id }, title: withId.name }], extra) });

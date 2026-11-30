@@ -16,6 +16,7 @@ import OpenIn from "./files/OpenIn";
 import MarkdownFileEditor from "./files/MarkdownFileEditor";
 import ConnectedTextFile from "./files/ConnectedTextFile";
 import "./linked-folders.css";
+import { shellUi } from "./actions-shell";
 
 /** Excel, PowerPoint and other office files: Key has no editor for them (documents open in its DOCX editor). */
 const OFFICE_FILE = /\.(xlsx?|xlsm|pptx?|ods|odp|pages|numbers)$/i;
@@ -61,7 +62,7 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
   }, [file?.absPath, file?.mtime, file?.missing, binary]);
 
   const commands = useMemo(() => fileCommands(file && !file.missing ? {
-    openDefault: () => bridge().openPath(file.absPath), reveal: () => bridge().revealPath(file.absPath),
+    openDefault: () => shellUi.openPath(file.absPath), reveal: () => shellUi.revealPath(file.absPath),
     terminal: () => openFolderTerminal(workspaceId, file.folderId, file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "", `Terminal · ${file.name}`),
   } : {}), [workspaceId, file?.absPath, file?.missing, file?.folderId, file?.path]);
   useEffect(() => root.current ? registerSurfaceCommands("files", root.current, commands) : undefined, [commands]);

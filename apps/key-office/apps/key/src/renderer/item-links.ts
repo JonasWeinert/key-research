@@ -6,6 +6,7 @@ import { openItemAt, type Placement } from "./item-actions";
 import { hasItemDrag, itemFromHref, type DraggedItem, type ItemKind, type ItemLink, type SourceRef } from "./note-editor";
 import { libraryChanged } from "./library-nav";
 import { noteSources } from "./note-sources";
+import { shellUi } from "./actions-shell";
 
 export type { DraggedItem, ItemKind, ItemLink };
 export { hasItemDrag, readItemDrag, setItemDrag } from "./note-editor";
@@ -115,7 +116,7 @@ export async function importDrop(invoke: Invoke, workspaceId: string, data: Data
   const paths = [...data.files].map((file) => bridge().pathForFile(file)).filter(Boolean);
   const urls = droppedUrls(data);
   const collectionId = typeof collection === "function" ? await collection() : collection;
-  const sources = paths.length ? ((await bridge().importPaths(workspaceId, paths, collectionId)) as Source[]) : await createWebSources(invoke, workspaceId, urls, collectionId);
+  const sources = paths.length ? ((await shellUi.importPaths(workspaceId, paths, collectionId)) as Source[]) : await createWebSources(invoke, workspaceId, urls, collectionId);
   if (sources.length) libraryChanged();
   return sources.map(sourceItem);
 }

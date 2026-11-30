@@ -9,6 +9,7 @@ import { bridge, type Collection, type Invoke, type Source } from "./library-api
 import { EXPORT_FORMATS, openBibExport, type AutoExportTarget } from "./BiblioSheets";
 import { Group, Row } from "./Settings";
 import "./biblio.css";
+import { shellUi } from "./actions-shell";
 
 interface KeyInfo {
   key?: string | null;
@@ -197,7 +198,7 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
             <button className="kx-settings-button" onClick={() => void libraryAction("library.autoExport.run", { workspaceId: workspaceId!, id: t.id }).then((all) => (setTargets(all), changed()))}>
               Write now
             </button>
-            <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void bridge().revealPath(t.path)}>
+            <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void shellUi.revealPath(t.path)}>
               <Icon name="folder" size={12} />
             </button>
             <button

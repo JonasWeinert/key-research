@@ -15,6 +15,7 @@ import "./inbox.css";
 import "./feeds.css";
 import { EmptyState, Explain, Hint } from "./explain";
 import { hintText } from "./help-content";
+import { shellUi } from "./actions-shell";
 
 interface Retention {
   unreadDays: number;
@@ -153,7 +154,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
       })
       .catch((e) => setError(errorText(e)));
   const importOpml = async () => {
-    const path = await bridge().choosePath({ mode: "open", title: "Import feeds from OPML", extensions: ["opml", "xml"] });
+    const path = await shellUi.choosePath({ mode: "open", title: "Import feeds from OPML", extensions: ["opml", "xml"] });
     if (!path) return;
     try {
       const out = await invoke<{ added: number; existing: number }>("feeds_opml_import", { path }, workspaceId);
@@ -164,7 +165,7 @@ export function FeedsManager({ invoke, workspaceId }: { invoke: Invoke; workspac
     }
   };
   const exportOpml = async () => {
-    const path = await bridge().choosePath({ mode: "save", title: "Export feeds as OPML", defaultPath: "Key feeds.opml", extensions: ["opml"] });
+    const path = await shellUi.choosePath({ mode: "save", title: "Export feeds as OPML", defaultPath: "Key feeds.opml", extensions: ["opml"] });
     if (!path) return;
     try {
       const out = await invoke<{ count: number }>("feeds_opml_export", { path }, workspaceId);

@@ -15,13 +15,14 @@ import { Icon, type IconName } from "./icons";
 import { HELP, type EmptyEntry, type EmptyId, type ExplainEntry, type ExplainId, type HintEntry, type HintId, type TermEntry, type TipEntry, type TipId } from "./help-content";
 import "./menu.css";
 import "./explain.css";
+import { shellUi } from "./actions-shell";
 
 type Shell = { tabAction?: (action: string, payload?: unknown) => Promise<unknown>; automation?: boolean };
 const shell = () => (window as unknown as { key?: Shell }).key;
 
 /** Opens a help link in Key's browser; a sheet that shows help (Settings) closes on the event. */
 export function openHelpLink(url: string) {
-  void shell()?.tabAction?.("open-url", { url });
+  void shellUi.openUrl({ url }).catch(() => {});
   window.dispatchEvent(new CustomEvent("key:help-navigated", { detail: { url } }));
 }
 

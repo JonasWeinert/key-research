@@ -15,6 +15,7 @@ import { bridge, type Invoke } from "./library-api";
 import { ago } from "./markdown-export";
 import { Group, Row } from "./Settings";
 import "./markdown-export.css";
+import { shellUi } from "./actions-shell";
 
 export interface NamingRules {
   template: string;
@@ -293,7 +294,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
             onChange={async (e) => {
               const config = { ...(mirror?.config ?? { byCollection: true }), enabled: e.target.checked } as MirrorConfig;
               if (config.enabled && !config.folder) {
-                const folder = await bridge().choosePath?.({ mode: "folder", title: "Mirror the library to" });
+                const folder = await shellUi.choosePath({ mode: "folder", title: "Mirror the library to" });
                 if (!folder) return;
                 config.folder = folder;
               }
@@ -304,10 +305,10 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
         {mirror?.config.enabled && (
           <>
             <Row label="Location" detail={home(mirror.config.folder)} path>
-              <button className="kx-settings-button" aria-label="Show the mirror folder in Finder" onClick={() => mirror.config.folder && void bridge().revealPath(mirror.config.folder)}>
+              <button className="kx-settings-button" aria-label="Show the mirror folder in Finder" onClick={() => mirror.config.folder && void shellUi.revealPath(mirror.config.folder)}>
                 <Icon name="folder" size={12} />
               </button>
-              <button className="kx-settings-button" onClick={() => void bridge().choosePath?.({ mode: "folder", title: "Mirror the library to" }).then((folder) => void (folder && saveMirror({ ...mirror.config, folder })))}>
+              <button className="kx-settings-button" onClick={() => void shellUi.choosePath({ mode: "folder", title: "Mirror the library to" }).then((folder) => void (folder && saveMirror({ ...mirror.config, folder })))}>
                 Change…
               </button>
             </Row>

@@ -9,6 +9,7 @@ import { openBibExport } from "../BiblioSheets";
 import { openHighlightExport } from "../export-events";
 import { couldNot } from "../../shared/plain-error";
 import { registerShareProvider, type ShareAction, type ShareContext, type ShareContribution, type ShareTarget } from "./registry";
+import { shellUi } from "../actions-shell";
 
 const tab = (name: string, payload: Record<string, unknown>) => bridge().tabAction(name, payload);
 const reported = (what: string, run: (context: ShareContext) => Promise<unknown>) => async (context: ShareContext) => {
@@ -77,7 +78,7 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
     send: [{ id: "file", label: `${kindLabel} file`, icon: kindLabel === "PDF" ? "filePdf" : "doc", detail: "Mail, Messages, AirDrop…", run: ({ at }) => shareSheet(at, { paths: [path] }).then(() => undefined) }],
     more: [
       ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => tab("share-print", { path, title: t.title })) }] : []),
-      { id: "reveal", label: "Show in Finder", icon: "folder", run: () => bridge().revealPath(path) },
+      { id: "reveal", label: "Show in Finder", icon: "folder", run: () => shellUi.revealPath(path) },
     ],
   };
 }
@@ -93,7 +94,7 @@ function pdfProvider(t: ShareTarget): ShareContribution {
     copy: copyActions(t),
     more: [
       ...(file.more ?? []),
-      ...(t.temp && t.url ? [{ id: "browser", label: "Open in Default Browser", icon: "external" as const, run: () => tab("open-url", { url: t.url, external: true }).then(() => undefined) }] : []),
+      ...(t.temp && t.url ? [{ id: "browser", label: "Open in Default Browser", icon: "external" as const, run: () => shellUi.openUrl({ url: t.url!, external: true }).then(() => undefined) }] : []),
     ],
   };
 }
@@ -202,7 +203,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
       ...(t.prints?.length
         ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => tab("print-document", { viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
         : [{ id: "print", label: "Print…", icon: "print" as const, run: () => tab("print-document", { viewId }).then(() => undefined) }]),
-      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => bridge().revealPath(t.path!) }] : []),
+      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => shellUi.revealPath(t.path!) }] : []),
     ],
   };
 }
@@ -224,7 +225,7 @@ function webProvider(t: ShareTarget): ShareContribution {
         },
       },
     ],
-    more: [{ id: "browser", label: "Open in Default Browser", icon: "external", run: () => tab("open-url", { url, external: true }).then(() => undefined) }],
+    more: [{ id: "browser", label: "Open in Default Browser", icon: "external", run: () => shellUi.openUrl({ url, external: true }).then(() => undefined) }],
   };
 }
 

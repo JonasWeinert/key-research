@@ -797,6 +797,84 @@ async function openRecordFile(w: ShellWindow, workspaceId: string | undefined, r
   if (isDocumentPath(String(item.properties.path)) && officeHost.available()) openDocument(w, { path: String(item.properties.path), workspaceId });
   else await openInDefaultApp(String(item.properties.path));
 }
+
+/** Dialogs and other apps the shell's controls open, shared by their legacy IPC and ui.* actions. */
+type PathRequest = { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean };
+// A file to read or write (bibliography import, export and auto-export targets).
+async function choosePath(w: ShellWindow, request: PathRequest) {
+  if (request.mode === "folder") {
+    const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, buttonLabel: "Choose", properties: ["openDirectory", "createDirectory"] });
+    return result.canceled ? null : result.filePaths[0] ?? null;
+  }
+  const filters = request.extensions?.length ? [{ name: request.filterName ?? "Bibliography", extensions: request.extensions }, { name: "All files", extensions: ["*"] }] : undefined;
+  if (request.mode === "save") {
+    const result = await dialog.showSaveDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: ["createDirectory", "showOverwriteConfirmation"] });
+    return result.canceled ? null : result.filePath ?? null;
+  }
+  const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: request.allowFolders ? ["openFile", "openDirectory"] : ["openFile"] });
+  return result.canceled ? null : result.filePaths[0] ?? null;
+}
+// Several files (and folders) at once, for the Add sheet, which sorts them itself.
+async function choosePaths(w: ShellWindow, request: { title?: string; allowFolders?: boolean } | undefined) {
+  const result = await dialog.showOpenDialog(w.window, { title: request?.title, properties: request?.allowFolders ? ["openFile", "openDirectory", "multiSelections"] : ["openFile", "multiSelections"] });
+  return result.canceled ? [] : result.filePaths;
+}
+async function importPaths(workspaceId: string, paths: unknown, collectionId: unknown) {
+  const created = await registry.invoke<unknown[]>(
+    "store_import_files",
+    { paths, collectionId: collectionId ?? null },
+    workspaceId,
+  );
+  emit("library-changed");
+  return created;
+}
+async function addFiles(w: ShellWindow, workspaceId: string, collectionId: unknown) {
+  const result = await dialog.showOpenDialog(w.window, {
+    title: "Add sources",
+    properties: ["openFile", "multiSelections"],
+    filters: [
+      {
+        name: "Sources",
+        extensions: ["pdf", "html", "htm", "txt", "md", "mp4", "mov", "m4v", "webm", "mp3", "m4a", "wav", "aac", "flac", "png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff"],
+      },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  if (result.canceled) return [];
+  return importPaths(workspaceId, result.filePaths, collectionId);
+}
+async function openPath(path: unknown) {
+  const error = await systemShell.openPath(String(path));
+  if (error) throw Error(error);
+}
+const revealPath = (path: unknown) => systemShell.showItemInFolder(String(path));
+let fileOpenIn: FileOpenIn | undefined;
+const openFileIn = (path: string, application?: string) => {
+  if (!fileOpenIn) throw Error("Open in is not ready");
+  return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
+};
+let zoteroPlugin: ReturnType<typeof startZoteroPluginSync> | undefined;
+/** Link a folder: its chooser over the window, then the link (main's watcher follows it). */
+const linkFolder = (workspaceId: string, window?: BrowserWindow) => linkedFolders.handle("linked_folder_choose", {}, workspaceId, window);
+/** A link from the shell: Zotero item links select the item, web links open in a tab (or the
+ *  system browser), Find PDF's landing page is set to attach what is captured there. */
+async function openUrl(w: ShellWindow, p: any): Promise<"zotero" | void> {
+  // "Open in Zotero" on a synced source: selects the item in Zotero.
+  if (/^zotero:\/\/select\/library\/items\/[A-Z0-9]{8}$/.test(String(p.url))) {
+    await systemShell.openExternal(String(p.url));
+    return "zotero";
+  }
+  if (!webUrl(p.url) && !systemUrl(p.url)) throw Error("Unsupported link");
+  if (p.external) await systemShell.openExternal(String(webUrl(p.url) ?? systemUrl(p.url)));
+  // Find PDF's last step: the landing page (through the library's proxy when this
+  // network needs it, as any page), where a PDF captured is attached to the source.
+  else if (p.pdfFor && typeof p.pdfFor.sourceId === "string" && webUrl(p.url))
+    openLink(String(webUrl(p.url)), w, {
+      pdfFor: { workspaceId: String(p.pdfFor.workspaceId || w.workspaceId), sourceId: p.pdfFor.sourceId, title: typeof p.pdfFor.title === "string" ? p.pdfFor.title.slice(0, 200) : undefined },
+    });
+  // Beside the view that asked (the Inbox's "o"), when it says so.
+  else await withPlacement(p, async () => openLink(p.url, w, { background: Boolean(p.background) }));
+}
 const uiHosts = new WeakMap<ShellWindow, UiWindowHost>();
 /** Catalogue actions use an explicit shell; legacy menus keep their existing focus paths. */
 function uiHost(w: ShellWindow): UiWindowHost {
@@ -852,6 +930,16 @@ function uiHost(w: ShellWindow): UiWindowHost {
     searchPreview: preview => previewResult(w, preview),
     readerFocus: target => readerFocus(target),
     runCommand: (viewId, commandId) => runViewCommand(w, viewId, commandId),
+    addFiles: (workspaceId, collectionId) => addFiles(w, workspaceId, collectionId),
+    importPaths: (workspaceId, paths, collectionId) => importPaths(workspaceId, paths, collectionId),
+    choosePath: request => choosePath(w, request),
+    choosePaths: request => choosePaths(w, request),
+    zoteroPlugin: async op => { if (!zoteroPlugin) throw Error("Zotero sync is not ready"); return zoteroPlugin.plugin(op); },
+    fileOpenIn: async (path, application) => openFileIn(path, application),
+    openPath: path => openPath(path),
+    revealPath: path => revealPath(path),
+    linkFolder: workspaceId => linkFolder(workspaceId, w.window),
+    openUrl: async ({ placement, ...request }) => { await openUrl(w, { ...request, ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) }); },
   };
   uiHosts.set(w, host);
   return host;
@@ -4432,72 +4520,25 @@ else
           layout(w);
         } else home(w);
       });
-      // A file to read or write (bibliography import, export and auto-export targets).
-      ipcMain.handle("key:choose-path", async (event, request: { mode: "open" | "save" | "folder"; title?: string; defaultPath?: string; extensions?: string[]; filterName?: string; allowFolders?: boolean }) => {
-        const w = shell(event.sender.id);
-        if (request.mode === "folder") {
-          const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, buttonLabel: "Choose", properties: ["openDirectory", "createDirectory"] });
-          return result.canceled ? null : result.filePaths[0] ?? null;
-        }
-        const filters = request.extensions?.length ? [{ name: request.filterName ?? "Bibliography", extensions: request.extensions }, { name: "All files", extensions: ["*"] }] : undefined;
-        if (request.mode === "save") {
-          const result = await dialog.showSaveDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: ["createDirectory", "showOverwriteConfirmation"] });
-          return result.canceled ? null : result.filePath ?? null;
-        }
-        const result = await dialog.showOpenDialog(w.window, { title: request.title, defaultPath: request.defaultPath, filters, properties: request.allowFolders ? ["openFile", "openDirectory"] : ["openFile"] });
-        return result.canceled ? null : result.filePaths[0] ?? null;
-      });
-      // Several files (and folders) at once, for the Add sheet, which sorts them itself.
-      ipcMain.handle("key:choose-paths", async (event, request: { title?: string; allowFolders?: boolean }) => {
-        const w = shell(event.sender.id);
-        const result = await dialog.showOpenDialog(w.window, { title: request?.title, properties: request?.allowFolders ? ["openFile", "openDirectory", "multiSelections"] : ["openFile", "multiSelections"] });
-        return result.canceled ? [] : result.filePaths;
-      });
-      ipcMain.handle("key:add-files", async (event, workspaceId, collectionId) => {
-        const w = shell(event.sender.id);
-        const result = await dialog.showOpenDialog(w.window, {
-          title: "Add sources",
-          properties: ["openFile", "multiSelections"],
-          filters: [
-            {
-              name: "Sources",
-              extensions: ["pdf", "html", "htm", "txt", "md", "mp4", "mov", "m4v", "webm", "mp3", "m4a", "wav", "aac", "flac", "png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff"],
-            },
-            { name: "All files", extensions: ["*"] },
-          ],
-        });
-        if (result.canceled) return [];
-        const created = await registry.invoke(
-          "store_import_files",
-          { paths: result.filePaths, collectionId: collectionId ?? null },
-          workspaceId,
-        );
-        emit("library-changed");
-        return created;
-      });
-      ipcMain.handle("key:import-paths", async (event, workspaceId, paths, collectionId) => {
+      ipcMain.handle("key:choose-path", (event, request: PathRequest) => choosePath(shell(event.sender.id), request));
+      ipcMain.handle("key:choose-paths", (event, request: { title?: string; allowFolders?: boolean }) => choosePaths(shell(event.sender.id), request));
+      ipcMain.handle("key:add-files", (event, workspaceId, collectionId) => addFiles(shell(event.sender.id), workspaceId, collectionId));
+      ipcMain.handle("key:import-paths", (event, workspaceId, paths, collectionId) => {
         shell(event.sender.id);
-        const created = await registry.invoke(
-          "store_import_files",
-          { paths, collectionId: collectionId ?? null },
-          workspaceId,
-        );
-        emit("library-changed");
-        return created;
+        return importPaths(workspaceId, paths, collectionId);
       });
-      const fileOpenIn = new FileOpenIn({
+      fileOpenIn = new FileOpenIn({
         settings: join(app.getPath("userData"), "file-open-in.json"),
         openDefault: async (path) => { const error = await systemShell.openPath(path); if (error) throw Error(error); },
         reveal: (path) => systemShell.showItemInFolder(path),
       });
       ipcMain.handle("key:file-open-in", (event, path: string, application?: string) => {
         shell(event.sender.id);
-        return application === undefined ? fileOpenIn.menu(path) : fileOpenIn.open(path, application);
+        return openFileIn(path, application);
       });
-      ipcMain.handle("key:open-path", async (event, path) => {
+      ipcMain.handle("key:open-path", (event, path) => {
         shell(event.sender.id);
-        const error = await systemShell.openPath(String(path));
-        if (error) throw Error(error);
+        return openPath(path);
       });
       // Quick Look thumbnails for the library's grid; small, so they come back as data URLs.
       ipcMain.handle("key:thumbnail", async (event, path, size) => {
@@ -4528,7 +4569,7 @@ else
       });
       ipcMain.handle("key:reveal-path", (event, path) => {
         shell(event.sender.id);
-        systemShell.showItemInFolder(String(path));
+        revealPath(path);
       });
       ipcMain.handle("key:import-zotero", async (event, options) => {
         shell(event.sender.id);
@@ -4594,7 +4635,7 @@ else
         await syncZotero(true);
       });
       setInterval(() => void syncZotero(), 30_000);
-      startZoteroPluginSync({
+      zoteroPlugin = startZoteroPluginSync({
         invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
         workspaces: zoteroLinkedWorkspaces,
         changed: () => emit("library-changed"),
@@ -5227,18 +5268,8 @@ else
             return snapshot(w);
           }
           case "open-url": {
-            // "Open in Zotero" on a synced source: selects the item in Zotero.
-            if (/^zotero:\/\/select\/library\/items\/[A-Z0-9]{8}$/.test(String(p.url))) return void (await systemShell.openExternal(String(p.url)));
-            if (!webUrl(p.url) && !systemUrl(p.url)) throw Error("Unsupported link");
-            if (p.external) await systemShell.openExternal(String(webUrl(p.url) ?? systemUrl(p.url)));
-            // Find PDF's last step: the landing page (through the library's proxy when this
-            // network needs it, as any page), where a PDF captured is attached to the source.
-            else if (p.pdfFor && typeof p.pdfFor.sourceId === "string" && webUrl(p.url))
-              openLink(String(webUrl(p.url)), w, {
-                pdfFor: { workspaceId: String(p.pdfFor.workspaceId || w.workspaceId), sourceId: p.pdfFor.sourceId, title: typeof p.pdfFor.title === "string" ? p.pdfFor.title.slice(0, 200) : undefined },
-              });
-            // Beside the view that asked (the Inbox's "o"), when it says so.
-            else await withPlacement(p, async () => openLink(p.url, w, { background: Boolean(p.background) }));
+            // A Zotero item link answers nothing, as it always did.
+            if ((await openUrl(w, p)) === "zotero") return;
             return snapshot(w);
           }
           case "sidebar-width":

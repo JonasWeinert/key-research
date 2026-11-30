@@ -10,6 +10,7 @@ import { describeCount, toast } from "./item-actions";
 import { importDrop, inboxCollection, sourceItem } from "./item-links";
 import { bridge, type Invoke, type Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
+import { shellUi } from "./actions-shell";
 
 /** Where Key already tracks a dropped file (main/workspace-drop.ts). */
 export interface TrackedPlace {
@@ -196,7 +197,7 @@ export function dropFiles(invoke: Invoke, workspaceId: string, data: DataTransfe
     ? importDrop(invoke, workspaceId, data, () => inboxCollection(invoke, workspaceId))
     : rest.length
       ? inboxCollection(invoke, workspaceId).then(async (collection) => {
-          const sources = (await bridge().importPaths(workspaceId, rest, collection)) as Source[];
+          const sources = (await shellUi.importPaths(workspaceId, rest, collection)) as Source[];
           if (sources.length) libraryChanged();
           return sources.map(sourceItem);
         })

@@ -11,6 +11,7 @@ import { WORKSPACE_COLORS } from "./WorkspaceSwitcher";
 import "./onboarding.css";
 import { Explain } from "./explain";
 import "./models.css";
+import { shellUi } from "./actions-shell";
 
 const STEPS = ["welcome", "library", "sources", "appearance"] as const;
 type Step = (typeof STEPS)[number];
@@ -143,7 +144,7 @@ export default function Onboarding({
                   onClick={() =>
                     run("files", async () => {
                       if (!library) return;
-                      const created = await bridge().addFiles(library.id);
+                      const created = await shellUi.addFiles(library.id);
                       if (created.length) setImported(`${created.length} ${created.length === 1 ? "source" : "sources"} added to ${library.name}`);
                     })
                   }
