@@ -86,9 +86,19 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
                     items.push(item);
                 }
             }
+            let hrefs = if let Some(workspace) = args["workspaceId"].as_str() {
+                let host = key_cite::links::configured_origin(&super::workspace_settings::app_file())?;
+                citations.iter().map(|citation| {
+                    let first = citation.items.first().ok_or("A citation needs a source")?;
+                    let empty = json!({});
+                    let csl = items.iter().find(|v| v["id"].as_str() == Some(&first.id)).unwrap_or(&empty);
+                    key_cite::links::citation_href(&host, workspace, csl, &serde_json::to_value(&citation.items).map_err(|e| e.to_string())?)
+                }).collect::<Result<Vec<_>, String>>()?
+            } else { Vec::new() };
             let request = RenderRequest { citations, bibliography, uncited: ids };
             let out = key_cite::render(&style, locale.as_deref(), &items, &request)?;
             let mut value = serde_json::to_value(out).map_err(|e| e.to_string())?;
+            value["hrefs"] = json!(hrefs);
             value["style"] = serde_json::to_value(styles().summary(&style_id)).map_err(|e| e.to_string())?;
             json_output(value)
         })(),

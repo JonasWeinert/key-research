@@ -107,6 +107,7 @@ export interface NoteCiteRequest extends NoteCiteStyle {
 }
 export interface NoteCiteResult {
   citations: string[];
+  hrefs?: string[];
   bibliography?: { entries: { id: string; html: string; text: string }[]; hangingIndent: boolean };
   /** The style used, for the Bibliography block's header. */
   style?: { id: string; title: string; shortTitle?: string; class?: string };
@@ -230,7 +231,8 @@ function citedPageAnchor(href: string): string | undefined {
 export function itemFromHref(href: string | null | undefined): ItemLink | null {
   const publicId = publicCitationSource(href);
   if (publicId) {
-    const anchor = citedPageAnchor(href!);
+    const fragment = new URL(href!).hash.slice(1);
+    const anchor = fragment ? decodeURIComponent(fragment) : citedPageAnchor(href!);
     return { kind: "source", id: publicId, ...(anchor ? { anchor } : {}) };
   }
   if (!href || !href.startsWith(ITEM_HREF_PREFIX)) return null;

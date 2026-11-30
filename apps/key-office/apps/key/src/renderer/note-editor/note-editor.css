@@ -782,7 +782,7 @@
 
 /* ── source mention chip ─────────────────────────────────────────────────── */
 
-.ne-prose a[href^="key://source/"] {
+.ne-prose :is(a[href^="key://source/"], a[href^="https://"][href*="/r/"][href*="?k="]) {
   display: inline;
   padding: 0.05em 0.4em;
   border-radius: 5px;
@@ -793,12 +793,12 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
-.ne-prose a[href^="key://source/"]:hover {
+.ne-prose :is(a[href^="key://source/"], a[href^="https://"][href*="/r/"][href*="?k="]):hover {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--kx-accent-text) 50%, transparent);
   text-underline-offset: 2px;
 }
-.ne-prose a[href^="key://source/"]:has(.is-missing) {
+.ne-prose :is(a[href^="key://source/"], a[href^="https://"][href*="/r/"][href*="?k="]):has(.is-missing) {
   background: var(--kx-fill);
   color: var(--kx-text-2);
 }

@@ -19,14 +19,14 @@ use std::{fmt::Write as _, str::FromStr};
 pub struct CiteItem {
     pub id: String,
     /// "12", "12–14": where in the work.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locator: Option<String>,
     /// The locator's CSL label: page (default), chapter, section, paragraph, figure, line, …
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefix: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix: Option<String>,
     /// "(2021, p. 4)": the author is named in the sentence.
     #[serde(default)]

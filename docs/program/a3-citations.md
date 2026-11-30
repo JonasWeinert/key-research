@@ -72,7 +72,7 @@ profile environment. Check free disk before work and stop below 25 GB.
 - [x] 6 Add accessible light/dark page and explanation — test: static document checks and headless page assertions.
 - [x] 7 Build static Worker assets and deployment README — test: build output/config checks (no deploy).
 - [x] 8 Recognise public citations while retaining legacy links — test: office-kit and note recognition tests.
-- [ ] 9 Use host links in notes, copy-link and Markdown/HTML paths — test: note citation integration/export tests.
+- [x] 9 Use host links in notes, copy-link and Markdown/HTML paths — test: note citation integration/export tests.
 - [ ] 10 Carry public links in Office citations — test: Office action/provider and Rust recognition tests.
 - [ ] 11 Route citation deep links to their workspace or offer add — test: deep-link routing with mocked host/source move.
 - [ ] 12 Inspect site specimens and record integration handoff — test: headless light/dark/mobile/no-JS screenshots inspected, focused regression checks.

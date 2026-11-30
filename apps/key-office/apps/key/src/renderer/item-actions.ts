@@ -1,3 +1,4 @@
+import { itemHrefs } from "./public-citations";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
 // describe itself for previews, open in a tab, beside the current pane or in its place,
 // copy a link or citation, and be sent to a canvas or note. Views register here so a
@@ -288,8 +289,9 @@ export async function writeClipboard(plain: string, html?: string) {
 /** A link that pastes as a link in notes (and as its key:// address elsewhere). */
 export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
   if (!items.length) return;
-  const plain = items.map(({ item }) => itemHref(item)).join("\n");
-  const html = items.map(({ item, title }) => `<a href="${escapeHtml(itemHref(item))}">${escapeHtml(title)}</a>`).join(", ");
+  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.invoke, shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
+  const plain = hrefs.join("\n");
+  const html = items.map(({ title },i) => `<a href="${escapeHtml(hrefs[i])}">${escapeHtml(title)}</a>`).join(", ");
   await writeClipboard(plain, html);
   toast(items.length === 1 ? "Link copied" : `${items.length} links copied`);
 }
@@ -347,7 +349,7 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
       bibliography: false,
     });
     const c = out.citations[0];
-    await writeRichClipboard({ text: c.text, html: c.html, rtf: rtfDocument([c.rtf]) });
+    await writeRichClipboard({ text: c.text, html: out.hrefs?.[0] ? `<a href="${escapeHtml(out.hrefs[0])}">${escapeHtml(c.text)}</a>` : c.html, rtf: rtfDocument([c.rtf]) });
     toast("In-text citation copied");
   } catch (e) {
     toast(couldNot("format the citation", e));

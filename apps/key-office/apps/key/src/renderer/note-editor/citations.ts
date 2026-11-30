@@ -181,8 +181,10 @@ export async function refreshCitations(editor: Editor) {
     for (let i = now.length - 1; i >= 0; i--) {
       const link = now[i];
       const text = out.citations[i]?.trim();
-      if (!text || text === link.text || (!link.explicit && !looksLikeCitation(text))) continue;
-      const marks = editor.state.doc.nodeAt(link.from)?.marks ?? [];
+      const href = out.hrefs?.[i] || link.href;
+      if (!text || (text === link.text && href === link.href) || (!link.explicit && !looksLikeCitation(text))) continue;
+      const marks = (editor.state.doc.nodeAt(link.from)?.marks ?? []).filter(m => m.type.name !== "link");
+      marks.push(schema.marks.link.create({ href }));
       tr.replaceWith(link.from, link.to, schema.text(text, marks));
       changed = true;
     }
