@@ -58,6 +58,5 @@ so moving to a new upstream release is routine.
   runs `scripts/smoke-docx-language.cjs`; `verify` checks the commit matches key-docx's pin and
   the tree is unchanged; `check` reports a moved pin or upstream.
 
-Not yet converted: `pdfium-render-tile` (its tile patch is described in `TILE_PATCH.md`) and
-`gpui-0.2.2-display-fix` (a backport of zed-industries/zed#38269) are still whole copies; their
-upstream versions are recorded, and `check` reports newer releases.
+Not yet converted: `pdfium-render-tile` (its tile patch is described in `TILE_PATCH.md`) is still a
+whole copy; its upstream version is recorded, and `check` reports newer releases.

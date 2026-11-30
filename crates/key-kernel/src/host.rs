@@ -77,6 +77,49 @@ fn yes() -> bool {
 struct Id {
     id: String,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NetCall {
+    plugin_id: String,
+    url: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageCall {
+    plugin_id: String,
+    capability: key_plugin_api::PageCapability,
+    url: String,
+    #[serde(default)]
+    confirmed: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SiteRevoke {
+    plugin_id: String,
+    #[serde(default)]
+    site: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UsageReport {
+    id: String,
+    wall_ms: u64,
+    memory_bytes: u64,
+    #[serde(default = "yes")]
+    ok: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LimitsSet {
+    id: String,
+    #[serde(flatten)]
+    limits: key_scheduler::Limits,
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Complete {
@@ -468,6 +511,31 @@ impl Host {
                 json!({"effects": k.registry.effects(&r.plugin)})
             }
             "plugins.effects" => json!({"effects": k.registry.effects(&args::<Id>(a)?.id)}),
+            // Sandboxed runtimes (K8): the `net` service, page capabilities, limits and usage.
+            "net.decide" => {
+                let c: NetCall = args(a)?;
+                serde_json::to_value(k.decide_net(&c.plugin_id, &c.url)).map_err(|e| e.to_string())?
+            }
+            "browser.decide" => {
+                let c: PageCall = args(a)?;
+                serde_json::to_value(k.decide_page(&c.plugin_id, c.capability, &c.url, c.confirmed)).map_err(|e| e.to_string())?
+            }
+            "browser.sites" => json!({"sites": k.site_grant_list()}),
+            "browser.revoke" => {
+                let r: SiteRevoke = args(a)?;
+                k.revoke_site(&r.plugin_id, r.site.as_deref());
+                json!({"sites": k.site_grant_list()})
+            }
+            "plugins.usage" => {
+                let u: UsageReport = args(a)?;
+                k.plugin_usage(&u.id, u.wall_ms, u.memory_bytes, u.ok)
+            }
+            "plugins.limits" => json!({"limits": k.plugin_limits(&args::<Id>(a)?.id).unwrap_or_default()}),
+            "plugins.limits.set" => {
+                let l: LimitsSet = args(a)?;
+                k.set_plugin_limits(&l.id, l.limits)?;
+                json!({"limits": l.limits})
+            }
             "actions.decide" => serde_json::to_value(k.decide(args::<Call>(a)?)).map_err(|e| e.to_string())?,
             "actions.complete" => {
                 let c: Complete = args(a)?;

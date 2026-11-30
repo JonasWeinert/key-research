@@ -12,17 +12,10 @@ members = [
     "crates/key-zotero",
     "crates/key-endnote",
     "crates/key-review",
-    "experiments/gpui-pdf-reader",
-    "crates/key-editor-core",
-    "crates/key-editor-gpui",
-    "crates/key-extension-api",
-    "crates/key-extension-gpui",
-    "crates/key-extension-host",
     "crates/key-extension-package",
     "crates/key-extension-wasm",
+    "crates/key-plugin-host",
     "crates/key-pdf-core",
-    "crates/key-pdf-extension-api",
-    "crates/key-pdf-gpui",
     "crates/key-pdf-runtime",
     "crates/key-pdfium",
     "crates/key-safe-http",
@@ -30,11 +23,7 @@ members = [
     "crates/key-connectors",
     "crates/key-semantic-search",
     "crates/key-sidecar-store",
-    "crates/key-ui-core",
-    "crates/key-ui-gpui",
-    "crates/key-workspace-core",
     "extensions/key-reference",
-    "extensions/key-pdf-toc",
 ]
 default-members = [
     "crates/key-pdf-core",
@@ -44,7 +33,7 @@ default-members = [
 ]
 # This patched dependency has its own focused engine-parity test command. Keep
 # it outside the product workspace so Cargo can execute that manifest directly.
-exclude = ["vendor/pdfium-render-tile", "crates/opendataloader-pdf-rs", "crates/key-actions"]
+exclude = ["vendor/pdfium-render-tile", "crates/opendataloader-pdf-rs", "crates/key-actions", "crates/key-plugin-api", "crates/key-kernel", "crates/key-scheduler"]
 resolver = "3"
 
 [workspace.package]
@@ -70,22 +59,6 @@ zip = { version = "8.0.0", default-features = false, features = ["deflate-flate2
 pdfium-render = { path = "vendor/pdfium-render-tile" }
 # hayagriva with Key's patches (vendor/patches/hayagriva, see vendor/README.md).
 hayagriva = { path = "vendor/hayagriva" }
-# GPUI 0.2.2 predates zed-industries/zed#38269. Backport that upstream
-# Apache-2.0 fix so a macOS screen change also synchronizes the CAMetalLayer's
-# scale factor and drawable size instead of leaving stale display state.
-gpui = { path = "vendor/gpui-0.2.2-display-fix" }
-# GPUI 0.2.2 declares MPL-licensed cbindgen even when its Blade renderer makes
-# the generator unreachable. This tiny, original compatibility crate supplies
-# the compile-time API only; none of it runs in the selected configuration.
-cbindgen = { path = "vendor/cbindgen-compat" }
-# zed-font-kit uses dirs on macOS; dirs declares this MPL-only utility. This
-# independently written MIT implementation supplies its three-method API.
-option-ext = { path = "vendor/option-ext-compat" }
-# zed-font-kit also declares the MPL-only dwrote package for Windows. The
-# historical GPUI experiment is macOS-only, so this placeholder is never
-# compiled, but keeps
-# even the resolved lock graph inside the project's license policy.
-dwrote = { path = "vendor/dwrote-compat" }
 
 [profile.release]
 lto = "thin"

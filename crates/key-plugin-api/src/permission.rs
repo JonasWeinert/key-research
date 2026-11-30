@@ -123,8 +123,10 @@ pub enum PageCapability {
     ReadDocument,
     /// DOIs, ISBNs, arXiv and PubMed ids found on the page.
     DetectIdentifiers,
-    /// Save the page, selection, PDF, image or link to Key.
+    /// Capture: save the page, selection, PDF, image or link to Key.
     Clip,
+    /// Insert text (a citation, a quote) at the caret in the page's focused editor.
+    InsertAtCursor,
     /// Fetch a PDF through the browser's own session (existing browser-bridge job).
     FetchPdf,
     /// The caption and transcript tracks the page's video player offers (YouTube caption
