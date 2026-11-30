@@ -117,7 +117,11 @@ kernel refuses and drops the job, host stops and refuses, data kept, both restor
 8 feeds tests over its real seams (`plugins/org.key.feeds/tests/host.rs`), `key-plugin` (1),
 `tests/disable.test.tsx` (4: every surface hidden and restored, the Inbox without feeds, main's
 half stopped). Pixels: zero changed on all 30 main-view, shell and web specimens, including a
-new `shell-inbox` (baseline recaptured at f85c22c3 + the specimen, `target/key-baselines-feeds-f85c22c3`).
+new `shell-inbox` (baseline recaptured at f85c22c3 + the specimen, `target/key-baselines-feeds-f85c22c3`);
+after merging main, zero changed on all 40 against main 50d263f2 with the same specimen. Full check:
+host 254, key-actions, kernel, scheduler, key-plugin and key-feeds tests pass; vitest 1525 of 1526
+(`src/main/agent/host.test.ts` fails as listed under known gaps: it needs `key-agent-host` built);
+typecheck, ownership, layers and build pass.
 Layer baseline 487 → 476 (the 11 feeds violations; none added).
 
 | Item | Status |
