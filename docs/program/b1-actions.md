@@ -176,7 +176,7 @@ tests and explicit reviewer integration checks for those.
   stay in 12; PDF toolbar/media controls stay in 13. Neither area is certified complete.
 - Run 6 isolates property contracts (12j) and shared property controls (12k) from 12.
   Formula contracts (12l) and controls (12m) are isolated too. Completed 4–7, 12e/f/h
-  and 12g/i are grouped with original test/commit evidence retained in Progress, keeping
+  12g/i and 12j/l are grouped with original test/commit evidence retained in Progress, keeping
   25 entries. Formula blocks remain explicit JSON data to preserve the existing printer's
   null/empty/default behavior; the surrounding input is closed. No area completion implied.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
@@ -258,11 +258,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   full typecheck/theme/build. Verified 2026-11-30: reviewer diff after 28387b67 covers
   both migrations; all 110 light/dark images match, zero changed pixels at tolerance 8.
   Re-ran the real controls and reading reporter: 15 cases passed.
-- [x] 12j Add Rust workspace property definition and select-option contracts.
-  Test: portable `library_properties` exact JSON/configuration/default/invalid-input
-  cases, catalogue fixture/routes, real-host option merge/count, formula-reference rename
-  and retained/deleted values; full typecheck. All 30 portable tests and the focused
-  real-host property test passed; no renderer control changed in this item.
+- [x] 12j/l Add Rust workspace property and formula contracts. Completed separately in
+  ddf4f7e2 and d8c35d59. Tests: portable library_properties/library_formulas exact JSON,
+  defaults, invalid envelopes, schema/routes; real-host option merge/count, formula
+  reference rename, retained/deleted values, catalogue/analysis/ordered preview/printing/
+  drafting parity and unchanged source/history; full typecheck. All 32 portable tests,
+  both focused host tests and 21 TS contract/control cases passed. No view changed here.
 - [ ] 12k Migrate shared property definition hooks, sheets and record-property controls.
   Test: `actions-property-views.test.tsx` real controls before/after (create, rename,
   explicit false, option changes, cancellation, errors and retained configuration),
@@ -271,11 +272,6 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   renderer cases, full typecheck, theme check, Electron build and static main-view build
   passed. The next reviewer diff must include this property-control migration. No CSS,
   visible labels or rendered structure changed. TagManager's definition read is included.
-- [x] 12l Add Rust formula reference/status/evaluate/analyze/preview/print/draft contracts.
-  Test: portable `library_formulas` closed-envelope/default/exact-JSON cases, catalogue
-  fixture/routes and real-host source/map evaluation, ordered previews, parse errors,
-  block printing, prompt/answer parity and unchanged source/history; full typecheck.
-  Passed: all 32 portable tests, the focused real-host formula test and 21 TS cases.
 - [ ] 12m Migrate property formula evaluator and builder controls to the catalogue.
   Test: `actions-formula-views.test.tsx` real before/after debounced analysis, ordered
   samples, stale replies, blocks, errors and explicit values; database-builder regression,
@@ -285,6 +281,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   build and static main-view build passed. The next reviewer diff must include this
   migration. No CSS, labels or rendered structure changed. Database checks/previews
   retain their own routes; the shared language catalogue/printing use the catalogue.
+- [ ] 12n Migrate note picker/source adapters and shared workspace status polling.
+  Test: `actions-library-adapters.test.ts` before/after cache invalidation, restore false,
+  query/headings, shared polling, cadence, workspace isolation, visibility and stale/error
+  replies; real action/view/specimen/note regressions, full typecheck/theme/build and diff.
+  AWAITING DIFF: five adapter tests passed before/after; 50 focused renderer tests,
+  full typecheck/theme check, Electron build and static main-view build passed. The
+  next reviewer diff must include this adapter migration. No rendered markup changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

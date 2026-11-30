@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { noteCitationFinder } from "./cite-finder/lazy";
@@ -29,7 +30,7 @@ export async function noteHeadingRefs(invoke: Invoke, workspaceId: string, split
   const words = split.heading.toLowerCase();
   const out: SourceRef[] = [];
   for (const found of notes) {
-    const note = await invoke<{ id: string; title: string; body: string } | null>("store_note", { id: found.id }, workspaceId).catch(() => null);
+    const note = await libraryAction("library.note.get", { id: found.id, workspaceId }).catch(() => null);
     if (!note) continue;
     for (const h of noteHeadings(note.body)) {
       if (words && !h.text.toLowerCase().includes(words)) continue;
@@ -59,7 +60,7 @@ function foundRef(found: Found): SourceRef {
 export function noteSources(invoke: Invoke, workspaceId: string) {
   const cache = new Map<string, Promise<Source | undefined>>();
   const load = (id: string) => {
-    if (!cache.has(id)) cache.set(id, invoke<Source | null>("store_source", { id }, workspaceId).then((s) => s ?? undefined).catch(() => undefined));
+    if (!cache.has(id)) cache.set(id, libraryAction("library.source.get", { id, workspaceId }).then((s) => s ?? undefined).catch(() => undefined));
     return cache.get(id)!;
   };
   // Notes keep images as `media/<sha256>.<ext>` in the workspace; the shell serves them.
@@ -121,7 +122,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       return listStyles(invoke, workspaceId);
     },
     restoreSource: async (id: string) => {
-      await invoke("store_trash", { ids: [id], trashed: false }, workspaceId);
+      await libraryAction("library.source.trash", { ids: [id], trashed: false, workspaceId });
       cache.delete(id);
     },
     formatBibliography: async (ids: string[]) => {
@@ -131,7 +132,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     },
     onOpenItem: (item: ItemLink) => void import("./item-links").then(({ openItem }) => openItem(invoke, workspaceId, item)),
     searchSources: async (query: string): Promise<SourceRef[]> => {
-      const page = await invoke<SourcePage>("store_sources", { text: query.trim() || null, limit: 8, offset: 0, sort: query.trim() ? "title" : "added", descending: !query.trim() }, workspaceId);
+      const page = await libraryAction("library.source.list", { text: query.trim() || null, limit: 8, offset: 0, sort: query.trim() ? "title" : "added", descending: !query.trim(), workspaceId });
       return page.items.map(sourceRef);
     },
     resolveSource: async (id: string) => {
