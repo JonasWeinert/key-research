@@ -161,6 +161,18 @@ fn read_row_in(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result
     .map_err(e)?
     .ok_or_else(|| "Unknown database row".into())
 }
+
+// Children precede parents, so the immediate parent foreign key remains valid.
+fn subtree_ids(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result<Vec<String>> {
+    let mut statement = db.prepare("WITH RECURSIVE subtree(id, depth) AS (
+        SELECT id, 0 FROM db_rows WHERE database_id=?1 AND id=?2
+        UNION ALL SELECT child.id, subtree.depth+1 FROM db_rows child
+          JOIN subtree ON child.parent_id=subtree.id WHERE child.database_id=?1
+      ) SELECT id FROM subtree ORDER BY depth DESC, id").map_err(e)?;
+    let ids = statement.query_map(params![database_id, id], |row| row.get(0)).map_err(e)?
+        .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;
+    Ok(ids)
+}
 fn view_id(view: &Json) -> Result<&str> {
     view.as_object()
         .and_then(|_| view.get("id"))
@@ -403,7 +415,11 @@ impl Store {
             if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
             let mut schema: Schema = serde_json::from_str(&schema_json).map_err(e)?;
             let old_relations: Vec<Column> = schema.columns.iter().filter(|column| column.kind == "relation").cloned().collect();
-            let deleted: HashSet<&str> = ops.iter().filter_map(|op| match op { DatabaseOp::DeleteRow { row_id } => Some(row_id.as_str()), _ => None }).collect();
+            let mut deleted = HashSet::new();
+            for row_id in ops.iter().filter_map(|op| match op { DatabaseOp::DeleteRow { row_id } => Some(row_id), _ => None }) {
+                deleted.extend(subtree_ids(db, database_id, row_id)?);
+                deleted.insert(row_id.clone());
+            }
             if !deleted.is_empty() {
                 let ids = serde_json::to_string(&deleted).map_err(e)?;
                 let anchors = serde_json::to_string(&deleted.iter().map(|id| format!("row:{id}")).collect::<Vec<_>>()).map_err(e)?;
@@ -444,10 +460,13 @@ impl Store {
                         changed.insert(id);
                     }
                     DatabaseOp::DeleteRow { row_id } => {
+                        if removed.contains(row_id) { continue; }
                         read_row_in(db, database_id, row_id)?;
-                        super::relations::delete_row_links(db, database_id, row_id)?;
-                        db.execute("DELETE FROM db_rows WHERE database_id=?1 AND id=?2", params![database_id,row_id]).map_err(e)?;
-                        changed.remove(row_id); removed.insert(row_id.clone());
+                        for id in subtree_ids(db, database_id, row_id)? {
+                            super::relations::delete_row_links(db, database_id, &id)?;
+                            db.execute("DELETE FROM db_rows WHERE database_id=?1 AND id=?2", params![database_id,id]).map_err(e)?;
+                            changed.remove(&id); removed.insert(id);
+                        }
                     }
                     DatabaseOp::MoveRow { row_id, rank } => {
                         rank_between(Some(rank), None)?;
@@ -710,29 +729,22 @@ impl Store {
     pub fn delete_database_row(&self, database_id: &str, id: &str) -> Result<Option<JournalEntry>> {
         let (_, entry) =
             self.journaled("database-row", "Delete database row", &[], |db, rec| {
-                let exists: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM db_rows WHERE database_id=?1 AND id=?2)", params![database_id,id], |r|r.get(0)).map_err(e)?;
-                if !exists { return Ok(()); }
+                let ids = subtree_ids(db, database_id, id)?;
+                if ids.is_empty() { return Ok(()); }
+                let encoded = serde_json::to_string(&ids).map_err(e)?;
+                let anchors = serde_json::to_string(&ids.iter().map(|id| format!("row:{id}")).collect::<Vec<_>>()).map_err(e)?;
                 rec.watch(
                     db,
                     "db_rows",
-                    "database_id=? AND id=?",
-                    vec![database_id.to_string().into(), id.to_string().into()],
+                    "database_id=?1 AND id IN (SELECT value FROM json_each(?2))",
+                    vec![database_id.to_string().into(), encoded.clone().into()],
                 )?;
-                rec.watch(db, "links", "(owner_kind='row' AND owner_id=?1) OR (to_kind='record' AND to_id=?2 AND to_anchor=?3)", vec![id.to_string().into(), database_id.to_string().into(), format!("row:{id}").into()])?;
-                super::relations::delete_row_links(db, database_id, id)?;
-                let n = db
-                    .execute(
-                        "DELETE FROM db_rows WHERE database_id=?1 AND id=?2",
-                        params![database_id, id],
-                    )
-                    .map_err(e)?;
-                if n > 0 {
-                    db.execute(
-                        "UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1",
-                        params![database_id, now_ms()],
-                    )
-                    .map_err(e)?;
+                rec.watch(db, "links", "(owner_kind='row' AND owner_id IN (SELECT value FROM json_each(?1))) OR (to_kind='record' AND to_id=?2 AND to_anchor IN (SELECT value FROM json_each(?3)))", vec![encoded.into(), database_id.to_string().into(), anchors.into()])?;
+                for id in ids {
+                    super::relations::delete_row_links(db, database_id, &id)?;
+                    db.execute("DELETE FROM db_rows WHERE database_id=?1 AND id=?2", params![database_id,id]).map_err(e)?;
                 }
+                db.execute("UPDATE db_databases SET revision=revision+1,updated_at=?2 WHERE id=?1", params![database_id, now_ms()]).map_err(e)?;
                 Ok(())
             })?;
         Ok(entry)

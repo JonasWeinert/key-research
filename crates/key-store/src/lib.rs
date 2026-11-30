@@ -106,6 +106,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/015_databases.sql"),
     include_str!("migrations/016_database_link_columns.sql"),
     include_str!("migrations/017_database_row_search.sql"),
+    include_str!("migrations/018_database_row_parents.sql"),
 ];
 /// The migration after which existing sources are linked to the new people and venue tables.
 const GRAPH_MIGRATION: usize = 10;

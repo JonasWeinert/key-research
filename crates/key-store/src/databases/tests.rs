@@ -3,6 +3,8 @@ mod store_tests {
     use super::*;
     use serde_json::json;
     fn remove_row_search_migration(db: &rusqlite::Connection) {
+        db.execute_batch("DROP TRIGGER db_rows_parent_insert; DROP TRIGGER db_rows_parent_update; DROP TRIGGER db_rows_database_update;
+            DROP INDEX db_rows_siblings; ALTER TABLE db_rows DROP COLUMN parent_id;").unwrap();
         db.execute_batch("DROP TRIGGER db_row_search_insert; DROP TRIGGER db_row_search_update;
             DROP TRIGGER db_row_search_delete; DROP TRIGGER db_row_search_cells_insert;
             DROP TRIGGER db_row_search_cells_delete; DROP TABLE db_row_search_fts;
@@ -27,6 +29,72 @@ mod store_tests {
             title_column: "title".into(),
             views: vec![],
         }
+    }
+    #[test]
+    fn parent_storage_rejects_cycles_and_cross_database_parents() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        store.create_database("one", &schema()).unwrap();
+        store.create_database("two", &schema()).unwrap();
+        for (db, id) in [("one", "a"), ("one", "b"), ("one", "c"), ("two", "other")] {
+            store.save_database_row(db, Some(id), "A", None, &Default::default(), "").unwrap();
+        }
+        let db = store.db().unwrap();
+        db.execute("UPDATE db_rows SET parent_id='a' WHERE id='b'", []).unwrap();
+        db.execute("UPDATE db_rows SET parent_id='b' WHERE id='c'", []).unwrap();
+        assert!(db.execute("UPDATE db_rows SET parent_id='c' WHERE id='a'", []).is_err());
+        assert!(db.execute("UPDATE db_rows SET parent_id='b' WHERE id='b'", []).is_err());
+        assert!(db.execute("UPDATE db_rows SET parent_id='other' WHERE id='a'", []).is_err());
+        assert!(db.execute("UPDATE db_rows SET parent_id='missing' WHERE id='a'", []).is_err());
+        assert!(db.execute("UPDATE db_rows SET database_id='two' WHERE id='a'", []).is_err());
+        assert!(db.execute("DELETE FROM db_rows WHERE id='a'", []).is_err());
+        let parents = db.prepare("SELECT id,parent_id FROM db_rows WHERE database_id='one' ORDER BY id").unwrap()
+            .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))).unwrap()
+            .collect::<std::result::Result<Vec<_>, _>>().unwrap();
+        assert_eq!(parents, vec![("a".into(), None), ("b".into(), Some("a".into())), ("c".into(), Some("b".into()))]);
+    }
+    #[test]
+    fn subtree_deletion_and_undo_restore_rows_and_links() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let note = store.save_note(None, None, "Linked", "", None).unwrap();
+        let mut schema = schema();
+        schema.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({}) });
+        store.create_database("db", &schema).unwrap();
+        for id in ["a", "b", "c"] {
+            store.save_database_row("db", Some(id), "A", None,
+                json!({"title":id,"refs":[{"kind":"note","id":note.id}]}).as_object().unwrap(), "").unwrap();
+        }
+        store.save_database_row("db", Some("external"), "B", None,
+            json!({"refs":[{"kind":"record","id":"db","anchor":"row:c"}]}).as_object().unwrap(), "").unwrap();
+        {
+            let db = store.db().unwrap();
+            db.execute("UPDATE db_rows SET parent_id='a' WHERE id='b'", []).unwrap();
+            db.execute("UPDATE db_rows SET parent_id='b' WHERE id='c'", []).unwrap();
+        }
+        assert_eq!(store.item_links("note", &note.id).unwrap().backlinks.len(), 3);
+        let rev = store.database("db").unwrap().unwrap().revision;
+        let result = store.apply_database_ops("db", rev, &[DatabaseOp::DeleteRow { row_id:"a".into() }, DatabaseOp::DeleteRow { row_id:"b".into() }]).unwrap();
+        assert_eq!(result.deleted_row_ids, vec!["a", "b", "c"]);
+        assert!(store.item_links("note", &note.id).unwrap().backlinks.is_empty());
+        assert!(store.db().unwrap().query_row("SELECT broken_at IS NOT NULL FROM links WHERE owner_id='external'", [], |row| row.get::<_, bool>(0)).unwrap());
+        store.undo().unwrap();
+        assert_eq!(store.item_links("note", &note.id).unwrap().backlinks.len(), 3);
+        assert!(!store.db().unwrap().query_row("SELECT broken_at IS NOT NULL FROM links WHERE owner_id='external'", [], |row| row.get::<_, bool>(0)).unwrap());
+        {
+            let db = store.db().unwrap();
+            let parent: String = db.query_row("SELECT parent_id FROM db_rows WHERE id='c'", [], |row| row.get(0)).unwrap();
+            assert_eq!(parent, "b");
+        }
+        store.redo().unwrap();
+        assert!(store.database_row("db", "c").unwrap().is_none());
+        store.undo().unwrap();
+        store.delete_database_row("db", "a").unwrap();
+        assert!(store.database_row("db", "c").unwrap().is_none());
+        store.undo().unwrap();
+        assert_eq!(store.item_links("note", &note.id).unwrap().backlinks.len(), 3);
+        assert!(store.delete_database("db").unwrap());
+        assert!(store.item_links("note", &note.id).unwrap().backlinks.is_empty());
     }
     #[test]
     fn legacy_relation_links_survive_schema_changes_without_rewrites() {

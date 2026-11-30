@@ -377,6 +377,17 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.8 is in progress. Migration 018 adds an indexed nullable parent foreign key;
+  database triggers reject cycles, cross-database parents and moving a row between
+  databases. Both row-deletion paths collect a subtree, delete children before parents,
+  and journal the rows and their owned and incoming links together. Focused debug tests
+  passed for the parent invariants, subtree deletion, undo/redo, restored links and the
+  older link-counter upgrade. Parent-setting, indent/outdent, sibling rank operations,
+  snapshot fields and view behavior are not implemented; no API exposes parent edits
+  yet, and 6.8 remains unticked. The nullable parent foreign key uses SQLite's default
+  no-action behavior, with explicit child-first deletion so journal replay can restore
+  the subtree. Phase 6.3's `$subitems` dependency remains open.
+
 - This run added migration 017 for a per-cell FTS index, maintained transactionally
   on row writes and journal replay. It backfills existing rows and checks the current
   schema at search time so removed or retyped columns stop matching without a row scan.
