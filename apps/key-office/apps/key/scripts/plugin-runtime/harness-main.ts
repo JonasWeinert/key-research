@@ -3,6 +3,7 @@
 // catalogue, and one hidden window showing the shell's harness page with the app's preload.
 // Built by build-harness.mjs; driven by e2e.cjs, escape.cjs and measure.cjs.
 import { app, BrowserWindow, protocol } from "electron";
+import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { loadDevPlugin } from "../../src/main/plugin-runtime/dev-loader";
 import { startPluginHost } from "../../src/main/plugin-runtime/ipc";
@@ -45,6 +46,17 @@ async function run(name: string, params: Record<string, unknown>, options: { ges
   return { ok: false as const, error: { action: name, code: "unknown_action" as const, message: "No such action" } };
 }
 
+/** macOS's phys_footprint (what Activity Monitor shows as Memory) of a process, in MB. */
+function footprintMb(pid: number): number | null {
+  try {
+    const out = execFileSync("/usr/bin/footprint", ["--pid", String(pid)], { encoding: "utf8", timeout: 10_000 });
+    const m = /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/.exec(out);
+    return m ? Number(m[1]) * ({ KB: 1 / 1024, MB: 1, GB: 1024 } as const)[m[2] as "KB"] : null;
+  } catch {
+    return null;
+  }
+}
+
 void app.whenReady().then(async () => {
   const folders = (process.env.KEY_HARNESS_PLUGINS ?? "").split(":").filter(Boolean);
   const tier = (process.env.KEY_HARNESS_TIER ?? "development") as Tier;
@@ -61,7 +73,7 @@ void app.whenReady().then(async () => {
     stopAfterCrashes: Number(process.env.KEY_HARNESS_STOP_AFTER) || undefined,
     pool: JSON.parse(process.env.KEY_HARNESS_POOL ?? "{}"),
   }, plugins);
-  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, gone, settings, appMetrics: () => app.getAppMetrics() };
+  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, gone, settings, appMetrics: () => app.getAppMetrics(), footprintMb };
   if (process.env.KEY_HARNESS_WINDOW === "0") return;
   const window = new BrowserWindow({
     show: false,
