@@ -5,6 +5,7 @@
 // set up, the sheet starts on an overview of what is set up instead: the mode, how Zotero is
 // reached, what is synced and when, with ways to change it, sync now, pause or stop.
 import { Button } from "@key/design-system";
+import { libraryAction } from "./actions-library";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
@@ -117,8 +118,8 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
     const zotero = target ? all.find((w) => w.id === target) : all.find((w) => /\/Zotero$/.test(w.root));
     if (!zotero) return undefined;
     const [sync, imported] = await Promise.all([
-      invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, zotero.id).catch(() => undefined),
-      invoke<ZoteroStatus>("store_zotero_status", {}, zotero.id).catch(() => undefined),
+      (libraryAction("library.zotero.pluginStatus", { workspaceId: zotero.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
+      (libraryAction("library.zotero.status", { workspaceId: zotero.id }) as Promise<ZoteroStatus>).catch(() => undefined),
     ]);
     return sync?.configured || imported?.at ? { workspace: zotero, sync, imported } : undefined;
   };
@@ -178,7 +179,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
     if (step === "checking") return;
     let stale = false;
     const timer = setTimeout(() => {
-      void invoke<ZoteroPreview>("store_zotero_preview", request as unknown as Record<string, unknown>, workspaceId)
+      void (libraryAction("library.zotero.preview", { workspaceId: workspaceId!, ...(request as unknown as Record<string, unknown>) }) as Promise<ZoteroPreview>)
         .then((p) => !stale && (setPreview(p), setError("")))
         .catch((e) => !stale && setError(message(e)));
     }, preview ? 150 : 0);
@@ -192,7 +193,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
   // The paper list, the first time it is needed.
   useEffect(() => {
     if (choice.scope !== "papers" || items) return;
-    void invoke<ZoteroItem[]>("store_zotero_items", {}, workspaceId)
+    void (libraryAction("library.zotero.items", { workspaceId: workspaceId! }) as Promise<ZoteroItem[]>)
       .then(setItems)
       .catch((e) => setError(message(e)));
   }, [invoke, workspaceId, choice.scope, items]);
@@ -203,7 +204,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
     const all = (await bridge().workspaces?.().catch(() => [])) ?? [];
     const own = target ? all.find((w) => w.id === target) : all.find((w) => /\/Zotero$/.test(w.root));
     const tokenFrom = all.filter((w) => w.id !== own?.id).map((w) => w.root);
-    const answer = await invoke<ZoteroProbe>("store_zotero_plugin_probe", { ...(given ? { token: given } : {}), tokenFrom }, own?.id ?? workspaceId).catch(
+    const answer = await (libraryAction("library.zotero.probe", { workspaceId: (own?.id ?? workspaceId)!, ...(given ? { token: given } : {}), tokenFrom }) as Promise<ZoteroProbe>).catch(
       (e): ZoteroProbe => ({ connection: "error", message: message(e), libraries: [] }),
     );
     setProbe(answer);
@@ -230,7 +231,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
     let polling = true;
     void (async () => {
       while (polling) {
-        const p = await invoke<ZoteroProgress | null>("store_zotero_progress", {}, workspace).catch(() => null);
+        const p = await (libraryAction("library.zotero.progress", { workspaceId: workspace }) as Promise<ZoteroProgress | null>).catch(() => null);
         if (polling && p) setProgress(p);
         await new Promise((r) => setTimeout(r, 250));
       }
@@ -252,18 +253,15 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
         onDone(done.workspace, done.report, mode);
         return;
       }
-      await invoke(
-        "store_zotero_plugin_configure",
-        {
-          options: request,
-          paused: false,
-          ...(probe?.tokenSource === "given" && token ? { token } : {}),
-          tokenFrom: into.others,
-          ...(library ?? probe?.defaultLibraryID ? { libraryID: library ?? probe?.defaultLibraryID } : {}),
-        },
-        workspace.id,
-      );
-      const outcome = await invoke<ZoteroSyncOutcome>("store_zotero_plugin_sync", { force: true }, workspace.id);
+      await libraryAction("library.zotero.configure", {
+        workspaceId: workspace.id,
+        options: request,
+        paused: false,
+        ...(probe?.tokenSource === "given" && token ? { token } : {}),
+        tokenFrom: into.others,
+        ...(library ?? probe?.defaultLibraryID ? { libraryID: library ?? probe?.defaultLibraryID } : {}),
+      });
+      const outcome = await (libraryAction("library.zotero.pluginSync", { workspaceId: workspace.id, force: true }) as Promise<ZoteroSyncOutcome>);
       if (outcome.connection !== "ok" || !outcome.report) throw new Error(outcome.message || "Zotero did not answer. Key will try again on its own.");
       void bridge().zoteroPlugin?.("wake").catch(() => {});
       zoteroChanged();
@@ -412,7 +410,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
             onClick={() => {
               if (!syncing) return change("sync");
               if (window.confirm("Stop keeping this library in sync with Zotero? What came from Zotero stays in Key."))
-                void act("stop", () => invoke("store_zotero_plugin_configure", { remove: true }, existing.workspace.id).then(() => bridge().zoteroPlugin?.("wake")));
+                void act("stop", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, remove: true }).then(() => bridge().zoteroPlugin?.("wake")));
             }}
           >
             {syncing ? "Stop syncing" : "Keep in sync instead…"}
@@ -433,7 +431,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
               <Button
                 type="button"
                 disabled={!!acting}
-                onClick={() => void act("pause", () => invoke("store_zotero_plugin_configure", { paused: !existing.sync!.paused }, existing.workspace.id).then(() => bridge().zoteroPlugin?.("wake")))}
+                onClick={() => void act("pause", () => libraryAction("library.zotero.configure", { workspaceId: existing.workspace.id, paused: !existing.sync!.paused }).then(() => bridge().zoteroPlugin?.("wake")))}
               >
                 {existing.sync!.paused ? "Resume" : "Pause"}
               </Button>
@@ -441,7 +439,7 @@ export function ZoteroImport({ invoke, workspaceId, target, onClose, onDone, onB
                 <Button
                   type="button"
                   disabled={!!acting}
-                  onClick={() => void act("sync", () => invoke("store_zotero_plugin_sync", { force: true }, existing.workspace.id))}
+                  onClick={() => void act("sync", () => libraryAction("library.zotero.pluginSync", { workspaceId: existing.workspace.id, force: true }))}
                 >
                   {acting === "sync" ? "Syncing…" : "Sync now"}
                 </Button>

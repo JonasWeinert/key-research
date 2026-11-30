@@ -13,6 +13,7 @@ pub mod export;
 pub mod media;
 pub mod biblio;
 pub mod cite;
+pub mod managers;
 pub mod fill_cells;
 pub mod fill_recipes;
 pub mod fill_runs;

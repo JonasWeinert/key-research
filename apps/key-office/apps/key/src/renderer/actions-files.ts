@@ -10,6 +10,9 @@ import type { ConflictProposal, MoveResult } from "./source-move";
 import type { SourceEntry } from "./EntryTools";
 export type { LibraryActionContract } from "./actions-library";
 
+/** Zotero's import options (key-zotero ImportOptions). */
+interface ZoteroOptions { dataDir?: string | null; collections?: string[] | null; collectionKeys?: string[] | null; itemKeys?: string[] | null; unlinkOutsideScope?: boolean | null; attachments?: boolean | null; notes?: boolean | null; annotations?: boolean | null; mirrorCollections?: boolean | null; writeBack?: boolean | null; writeBackAll?: boolean | null }
+
 declare module "./actions-library" {
   interface LibraryActionContract {
     "library.file.text.read": [{ id: string; offset?: number | null; limit?: number | null; expected?: Revision | null }, TextWindow];
@@ -112,6 +115,32 @@ declare module "./actions-library" {
     "library.cite.removeStyle": [{ id: string }, { removed: boolean }];
     "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: import("./note-editor").NoteCheckIssue[] }];
     "library.cite.citedIn": [{ id: string }, { items: import("./LinkedFrom").CitedIn[] }];
+    // 13g: reference managers and file imports (results cast by their views).
+    "library.zotero.preview": [ZoteroOptions, unknown];
+    "library.zotero.items": [ZoteroOptions, unknown];
+    "library.zotero.import": [ZoteroOptions, unknown];
+    "library.zotero.location": [Record<string, never>, string | null];
+    "library.zotero.status": [Record<string, never>, unknown];
+    "library.zotero.progress": [Record<string, never>, unknown];
+    "library.zotero.sync": [{ force?: boolean | null }, unknown];
+    "library.zotero.probe": [{ port?: number | null; token?: string | null; tokenFrom?: string[] | null }, unknown];
+    "library.zotero.configure": [{ options?: object | null; token?: string | null; port?: number | null; libraryID?: number | null; paused?: boolean | null; writeBack?: boolean | null; writeBackAll?: boolean | null; remove?: boolean | null; tokenFrom?: string[] | null }, unknown];
+    "library.zotero.pluginSync": [{ force?: boolean | null; schedule?: boolean | null }, unknown];
+    "library.zotero.pluginStatus": [Record<string, never>, unknown];
+    "library.endnote.libraries": [Record<string, never>, unknown];
+    "library.endnote.preview": [{ path: string }, unknown];
+    "library.endnote.import": [{ path: string; options?: object | null }, unknown];
+    "library.endnote.configure": [{ path?: string | null; options?: object | null; enabled?: boolean | null; remove?: boolean | null }, unknown];
+    "library.endnote.status": [Record<string, never>, unknown];
+    "library.endnote.progress": [Record<string, never>, unknown];
+    "library.endnote.sync": [{ force?: boolean | null }, unknown];
+    "library.bibFile.list": [Record<string, never>, unknown];
+    "library.bibFile.link": [{ path: string; collectionId?: string | null; options?: object | null }, unknown];
+    "library.bibFile.update": [{ id: string; collectionId?: string | null; options?: object | null; paused?: boolean | null }, unknown];
+    "library.bibFile.unlink": [{ id: string }, unknown];
+    "library.bibFile.sync": [{ id?: string | null; force?: boolean | null }, unknown];
+    "library.import.files": [{ paths: string[]; collectionId?: string | null }, import("./library-api").Source[]];
+    "library.source.attachFile": [{ id: string; path: string; keepPrevious?: boolean | null; carryFrom?: string | null }, unknown];
     "library.web.applyMetadata": [{ id: string; url: string; html?: string | null; htmlPath?: string | null; fresh?: boolean | null }, import("./library-api").Source];
   }
 }

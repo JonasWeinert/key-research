@@ -332,8 +332,8 @@ function Zotero({
   useEffect(() => {
     let live = true;
     void Promise.all([
-      invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspace.id).catch(() => undefined),
-      invoke<ZoteroStatus>("store_zotero_status", {}, workspace.id).catch(() => undefined),
+      (libraryAction("library.zotero.pluginStatus", { workspaceId: workspace.id }) as Promise<ZoteroSyncStatus>).catch(() => undefined),
+      (libraryAction("library.zotero.status", { workspaceId: workspace.id }) as Promise<ZoteroStatus>).catch(() => undefined),
     ]).then(([sync, imported]) => live && setOwn(!!sync?.configured || !!imported?.at));
     return () => {
       live = false;

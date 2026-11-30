@@ -3,6 +3,7 @@
 // Zotero library it syncs with, when it last synced, and a link that selects it in Zotero.
 // Read from the sync's own status (`store_zotero_plugin_status`) and the stored origin keys.
 import { useEffect, useState } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import "./zotero-badge.css";
 import { bridge, type Collection, type Invoke, type Source, type ZoteroSyncStatus } from "./library-api";
@@ -39,7 +40,7 @@ export function useZoteroSync(invoke: Invoke, workspaceId?: string) {
     let live = true;
     let request = cache.get(workspaceId);
     if (!request) {
-      request = invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspaceId).catch(() => null);
+      request = (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>).catch(() => null);
       cache.set(workspaceId, request);
     }
     void request.then((s) => live && setStatus(s?.configured ? s : null));

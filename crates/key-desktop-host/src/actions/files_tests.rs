@@ -394,3 +394,50 @@ fn actions_citations_render_link_resolve_and_check_like_the_legacy_commands() {
         assert_eq!(reply("library.cite.installStyle", json!({}))["error"]["message"], "Give a style file or address");
     });
 }
+
+#[test]
+fn actions_reference_managers_and_file_imports_match_the_legacy_commands() {
+    with_workspace_action_host(false, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        legacy("store_index_control", json!({"action":"pause"}));
+        // Status reads answer exactly like their commands; nothing is set up yet.
+        for (action, command) in [
+            ("library.zotero.status", "store_zotero_status"),
+            ("library.zotero.progress", "store_zotero_progress"),
+            ("library.zotero.pluginStatus", "store_zotero_plugin_status"),
+            ("library.endnote.status", "store_endnote_status"),
+            ("library.endnote.progress", "store_endnote_progress"),
+            ("library.bibFile.list", "store_bib_links"),
+        ] {
+            assert_eq!(run(action, json!({})), legacy(command, json!({})), "{action}");
+        }
+        // A Zotero folder without a database, and a missing EndNote library, fail the same way.
+        let empty = outside();
+        let zotero = reply("library.zotero.preview", json!({"dataDir":empty.path()}));
+        assert_eq!(zotero["ok"], false);
+        assert_eq!(legacy_ok(legacy, "store_zotero_preview", json!({"dataDir":empty.path()})), false);
+        assert_eq!(reply("library.endnote.preview", json!({"path":empty.path().join("missing.enl")}))["ok"], false);
+        assert_eq!(run("library.zotero.sync", json!({})), legacy("store_zotero_sync", json!({})));
+        // A linked .bib file: link (imports it), pause, sync, unlink.
+        let folder = outside();
+        let bib = folder.path().join("refs.bib");
+        std::fs::write(&bib, "@article{hopper1952,\n  title = {The Education of a Computer},\n  author = {Hopper, Grace},\n  year = {1952}\n}\n").unwrap();
+        let link = run("library.bibFile.link", json!({"path":bib,"collectionId":null}));
+        let id = link["id"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{link}"));
+        assert_eq!(run("library.source.list", json!({}))["total"], 1);
+        assert_eq!(run("library.bibFile.list", json!({})), legacy("store_bib_links", json!({})));
+        assert_eq!(run("library.bibFile.update", json!({"id":id,"paused":true}))["paused"], true);
+        let synced = run("library.bibFile.sync", json!({"id":id,"force":true}));
+        assert!(synced.is_object(), "{synced}");
+        run("library.bibFile.unlink", json!({"id":id}));
+        assert_eq!(run("library.bibFile.list", json!({}))["links"], json!([]));
+        // Files added to the library, and a file attached to a source.
+        let note = folder.path().join("notes.md");
+        std::fs::write(&note, "# Notes\n\nText").unwrap();
+        let added = reply("library.import.files", json!({"paths":[note]}));
+        assert_eq!(added["ok"], json!(legacy_ok(legacy, "store_import_files", json!({"paths":[folder.path().join("notes.md")]}))), "{added}");
+        let source = run("library.source.create", json!({"source":{"kind":"reference","title":"Attach here","indexStatus":"metadata"}}))["id"].as_str().unwrap().to_string();
+        let attach = reply("library.source.attachFile", json!({"id":source,"path":folder.path().join("missing.pdf")}));
+        assert_eq!(attach["ok"], false);
+    });
+}

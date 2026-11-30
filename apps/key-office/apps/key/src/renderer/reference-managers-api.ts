@@ -2,6 +2,7 @@
 // shapes are easy to adjust: following an EndNote library (one way, read from its file) and
 // linking a .bib file (JabRef, BibDesk; both ways). Every call goes through `invoke`.
 import type { Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 // ── EndNote ───────────────────────────────────────────────────────────────────
 
@@ -66,14 +67,15 @@ export interface SyncProgress {
   total: number;
 }
 
-export const endnote = (invoke: Invoke, workspaceId: string) => ({
-  libraries: () => invoke<{ libraries: EndNoteLibrary[] }>("store_endnote_libraries", {}, workspaceId),
-  preview: (path: string) => invoke<EndNotePreview>("store_endnote_preview", { path }, workspaceId),
-  import: (path: string, options: EndNoteOptions) => invoke<EndNoteReport>("store_endnote_import", { path, options }, workspaceId),
-  configure: (args: { path?: string; options?: EndNoteOptions; enabled?: boolean; remove?: boolean }) => invoke<EndNoteStatus>("store_endnote_configure", args, workspaceId),
-  status: () => invoke<EndNoteStatus>("store_endnote_status", {}, workspaceId),
-  sync: (force = false) => invoke<{ ran: boolean; report?: EndNoteReport | null; message?: string | null }>("store_endnote_sync", { force }, workspaceId),
-  progress: () => invoke<SyncProgress | null>("store_endnote_progress", {}, workspaceId),
+// The factories keep their callers' `invoke` argument; calls go through the typed catalogue.
+export const endnote = (_invoke: Invoke, workspaceId: string) => ({
+  libraries: () => (libraryAction("library.endnote.libraries", { workspaceId }) as Promise<{ libraries: EndNoteLibrary[] }>),
+  preview: (path: string) => (libraryAction("library.endnote.preview", { workspaceId, path }) as Promise<EndNotePreview>),
+  import: (path: string, options: EndNoteOptions) => (libraryAction("library.endnote.import", { workspaceId, path, options }) as Promise<EndNoteReport>),
+  configure: (args: { path?: string; options?: EndNoteOptions; enabled?: boolean; remove?: boolean }) => (libraryAction("library.endnote.configure", { workspaceId, ...(args) }) as Promise<EndNoteStatus>),
+  status: () => (libraryAction("library.endnote.status", { workspaceId }) as Promise<EndNoteStatus>),
+  sync: (force = false) => (libraryAction("library.endnote.sync", { workspaceId, force }) as Promise<{ ran: boolean; report?: EndNoteReport | null; message?: string | null }>),
+  progress: () => (libraryAction("library.endnote.progress", { workspaceId }) as Promise<SyncProgress | null>),
 });
 
 // ── Linked .bib files (JabRef, BibDesk) ───────────────────────────────────────
@@ -112,19 +114,19 @@ export interface BibLink {
   report?: BibLinkReport | null;
 }
 
-export const bibLinks = (invoke: Invoke, workspaceId: string) => ({
-  list: () => invoke<{ links: BibLink[] }>("store_bib_links", {}, workspaceId),
-  link: (path: string, collectionId: string | null, options: BibLinkOptions) => invoke<BibLink>("store_bib_link", { path, collectionId, options }, workspaceId),
-  update: (id: string, patch: { collectionId?: string | null; options?: BibLinkOptions; paused?: boolean }) => invoke<BibLink>("store_bib_link_update", { id, ...patch }, workspaceId),
-  unlink: (id: string) => invoke<Record<string, never>>("store_bib_unlink", { id }, workspaceId),
-  sync: (id?: string, force = false) => invoke<{ ran: boolean; links: { id: string; report?: BibLinkReport | null; message?: string | null }[] }>("store_bib_sync", { ...(id ? { id } : {}), force }, workspaceId),
+export const bibLinks = (_invoke: Invoke, workspaceId: string) => ({
+  list: () => (libraryAction("library.bibFile.list", { workspaceId }) as Promise<{ links: BibLink[] }>),
+  link: (path: string, collectionId: string | null, options: BibLinkOptions) => (libraryAction("library.bibFile.link", { workspaceId, path, collectionId, options }) as Promise<BibLink>),
+  update: (id: string, patch: { collectionId?: string | null; options?: BibLinkOptions; paused?: boolean }) => (libraryAction("library.bibFile.update", { workspaceId, id, ...patch }) as Promise<BibLink>),
+  unlink: (id: string) => (libraryAction("library.bibFile.unlink", { workspaceId, id }) as Promise<Record<string, never>>),
+  sync: (id?: string, force = false) => (libraryAction("library.bibFile.sync", { workspaceId, ...(id ? { id } : {}), force }) as Promise<{ ran: boolean; links: { id: string; report?: BibLinkReport | null; message?: string | null }[] }>),
 });
 
 // ── Errors ────────────────────────────────────────────────────────────────────
 
 export const errorText = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^Error: /, "");
 /** The host has no such command (an older host, or one still being built). */
-export const isMissingCommand = (e: unknown) => /unknown command|unsupported command|no such command|not (yet )?implemented|unknown variant|unknown method/i.test(errorText(e));
+export const isMissingCommand = (e: unknown) => /unknown command|unsupported command|no such command|no such (desktop )?action|not (yet )?implemented|unknown variant|unknown method/i.test(errorText(e));
 /** What to say when a command failed: plainly "not available" when the host lacks it. */
 export const unavailable = (e: unknown, what: string) => (isMissingCommand(e) ? `${what} is not available in this version of Key yet.` : errorText(e));
 

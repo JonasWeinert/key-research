@@ -107,6 +107,7 @@ export function createActionSpecimenHost() {
         "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status",
       };
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);

@@ -222,7 +222,7 @@ function useZoteroSync(invoke: Invoke, workspaceId: string | undefined) {
     let stopped = false;
     let shown: ReturnType<typeof setTimeout> | undefined;
     const load = () =>
-      void invoke<ZoteroSyncStatus>("store_zotero_plugin_status", {}, workspaceId)
+      void (libraryAction("library.zotero.pluginStatus", { workspaceId }) as Promise<ZoteroSyncStatus>)
         .then((s) => !stopped && setSync(s))
         .catch(() => {});
     load();

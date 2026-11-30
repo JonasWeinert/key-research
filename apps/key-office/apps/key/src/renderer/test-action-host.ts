@@ -111,3 +111,16 @@ export const CITE_ROUTES: Record<string, string> = {
   "library.source.list": "store_sources",
 };
 Object.assign(ITEM13_ROUTES, CITE_ROUTES);
+
+export const MANAGER_ROUTES: Record<string, string> = {
+  "library.zotero.preview": "store_zotero_preview", "library.zotero.items": "store_zotero_items", "library.zotero.import": "store_import_zotero",
+  "library.zotero.location": "store_zotero_location", "library.zotero.status": "store_zotero_status", "library.zotero.progress": "store_zotero_progress",
+  "library.zotero.sync": "store_zotero_sync", "library.zotero.probe": "store_zotero_plugin_probe", "library.zotero.configure": "store_zotero_plugin_configure",
+  "library.zotero.pluginSync": "store_zotero_plugin_sync", "library.zotero.pluginStatus": "store_zotero_plugin_status",
+  "library.endnote.libraries": "store_endnote_libraries", "library.endnote.preview": "store_endnote_preview", "library.endnote.import": "store_endnote_import",
+  "library.endnote.configure": "store_endnote_configure", "library.endnote.status": "store_endnote_status", "library.endnote.progress": "store_endnote_progress",
+  "library.endnote.sync": "store_endnote_sync", "library.bibFile.list": "store_bib_links", "library.bibFile.link": "store_bib_link",
+  "library.bibFile.update": "store_bib_link_update", "library.bibFile.unlink": "store_bib_unlink", "library.bibFile.sync": "store_bib_sync",
+  "library.import.files": "store_import_files", "library.source.attachFile": "store_attach_file",
+};
+Object.assign(ITEM13_ROUTES, MANAGER_ROUTES);
