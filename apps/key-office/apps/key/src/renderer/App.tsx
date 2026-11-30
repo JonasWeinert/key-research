@@ -876,7 +876,7 @@ export default function App() {
           { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => action("open-content", { section: "highlights", workspaceId }) },
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) },
+          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : action("split-right") },
           { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => action("quick-capture") },
           { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
