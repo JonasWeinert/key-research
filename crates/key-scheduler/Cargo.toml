@@ -1,0 +1,16 @@
+[package]
+name = "key-scheduler"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The sealed kernel.scheduler: a plugin-aware ledger over key-store's priority classes, idle borrowing, on-demand activation, resident slots, scheduled jobs and the activity monitor's numbers"
+publish = false
+
+# Standalone like key-actions and key-plugin-api; key-desktop-host links it today and
+# key-kernel-host (K1) takes it over.
+[workspace]
+
+[dependencies]
+key-plugin-api = { path = "../key-plugin-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

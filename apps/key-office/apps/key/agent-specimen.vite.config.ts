@@ -16,5 +16,5 @@ export default defineConfig({
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },
   },
-  build: { outDir: "/tmp/key-agent-specimen", emptyOutDir: true, rollupOptions: { input: resolve(__dirname, "src/renderer/agent-specimen.html") } },
+  build: { outDir: process.env.KEY_AGENT_SPECIMEN_OUT ?? "/tmp/key-agent-specimen", emptyOutDir: true, rollupOptions: { input: resolve(__dirname, "src/renderer/agent-specimen.html") } },
 });

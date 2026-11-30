@@ -19,7 +19,7 @@ test('official SDK stdio forwards tools/results to authenticated HTTP and closes
   const proxy = await startProxy({ environment, input, output, fetch: async (url, init) => {
     const request = new Request(url, init); requests++; assert.equal(request.headers.get('authorization'), `Bearer ${token}`); assert.equal(new URL(request.url).searchParams.get('workspaceId'), 'workspace');
     const server = new Server({ name: 'running-key', version: '1' }, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: 'test.echo', description: 'Echo', inputSchema: { type: 'object' } }] }));
+    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [{ name: 'test_echo', description: 'Echo', inputSchema: { type: 'object' } }] }));
     server.setRequestHandler(CallToolRequestSchema, async req => ({ content: [{ type: 'text', text: JSON.stringify(req.params.arguments) }], structuredContent: { result: req.params.arguments } }));
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true }); await server.connect(transport);
     try { return await transport.handleRequest(request); } finally { await server.close(); }
@@ -27,8 +27,8 @@ test('official SDK stdio forwards tools/results to authenticated HTTP and closes
   const client = new Client({ name: 'stdio-test', version: '1' });
   try {
     await client.connect(new StdioServerTransport(output, input));
-    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['test.echo']);
-    assert.deepEqual((await client.callTool({ name: 'test.echo', arguments: { value: 7 } })).structuredContent, { result: { value: 7 } });
+    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), ['test_echo']);
+    assert.deepEqual((await client.callTool({ name: 'test_echo', arguments: { value: 7 } })).structuredContent, { result: { value: 7 } });
     assert.ok(requests >= 3); input.end(); await proxy.close(); assert.equal(input.listenerCount('data'), 0);
   } finally { await proxy.close(); await client.close(); input.destroy(); output.destroy(); }
 });

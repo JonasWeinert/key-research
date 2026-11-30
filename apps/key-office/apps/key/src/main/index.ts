@@ -58,6 +58,7 @@ import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
 import { requireUiOpenTarget, uiWindowSnapshot } from "./actions-shell";
 import { OfficeHost, WORD_EXTENSIONS, PRESENTATION_EXTENSIONS, isDocumentPath, isPresentationPath, officeKind, type OfficeKind } from "./office-host";
+import { registerSchedulerActivity } from "./scheduler-activity";
 import { coldViewers, databaseResidencies, databaseResidencyAction, DatabaseResidencyController } from "./viewer-residency";
 import { databaseRowReveal } from "./database-row-reveal";
 import { DocumentFiles, READ_ONLY_DOCUMENT, type AutosaveResult } from "./document-files";
@@ -3901,6 +3902,11 @@ else
         ui: new UiActions({
           windows: () => liveShells().map(uiHost),
           renderer: (name, params) => rendererActionRouter.run(name, params),
+          // ui.tab.open reports an id that names nothing; each read answers null when absent.
+          exists: async (workspaceId, kind, id) => {
+            const read = { source: "library.source.get", note: "note.get", canvas: "library.canvas.get" }[kind];
+            return actionCatalogue.run(read, { workspaceId, id }).then((item) => item != null, () => undefined);
+          },
         }),
       });
       documents = new DocumentFiles({
@@ -4396,6 +4402,11 @@ else
         const readerOwner = shellOfView(record.id);
         rendererCommands.set(event.sender.id, menuCommands(metadata));
         if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
+      });
+      // Settings › Plugins › Activity: every running host's scheduler ledger (main/scheduler-activity.ts).
+      registerSchedulerActivity(ipcMain, (sender) => shell(sender), {
+        running: async () => (await registry.list()).map((w) => w.id).filter((id) => registry.isRunning(id)),
+        run: (name, params) => actionCatalogue.run(name, params),
       });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).

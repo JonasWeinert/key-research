@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { AgentHost } from "./host";
 import { AgentRuntime, type AgentRuntimeEvent } from "./runtime";
-import { AgentService } from "./service";
+import { AgentService, type AgentServiceEvent } from "./service";
 
 const repo = resolve(import.meta.dirname, "../../../../../../..");
 const core = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
@@ -36,7 +36,7 @@ function replay(scenario: string) {
 }
 
 function boot(r: ReturnType<typeof replay>) {
-  const events: { threadId: string; event: AgentRuntimeEvent | { type: "thread.changed" } }[] = [];
+  const events: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }[] = [];
   const host = new AgentHost(core, r.data);
   let service!: AgentService;
   const runtime = new AgentRuntime(script, { node: process.execPath, env: r.env, onEvent: (event) => void service.onRuntimeEvent(event) });

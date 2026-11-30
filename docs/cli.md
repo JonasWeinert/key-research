@@ -91,8 +91,8 @@ key add 10.1000/xyz --collection Thesis --tags sleep,to-read
 key add 10.1000/xyz --inbox                       # keep it in the Inbox
 key add 10.1000/xyz --no-lookup                   # no metadata lookup; Key enriches later
 
-key open 9f1c2e…                                  # by id
-key open walker sleep 2017 --read                 # best search match, in the reader
+key open 9f1c2e…                                  # by id: a source, note, canvas or record
+key open walker sleep 2017 --read                 # best keyword match, in the reader
 
 key cite 9f1c… 2b7a… --style apa                  # bibliography as text
 key cite 9f1c… 2b7a… --inline                     # one in-text citation: (Walker, 2017; …)
@@ -178,8 +178,10 @@ key mcp --print-config        # {"mcpServers":{"key":{"command":"/…/key","args
 `key mcp` relays newline-delimited JSON-RPC between stdio and Key's streamable HTTP endpoint
 (`POST /mcp`), one HTTP request per message, so a tool waiting for approval doesn't block
 others. Tools, annotations, results and errors are Key's own (docs/api/README.md, "MCP
-availability"). It replaces the Node `key-mcp` launcher for people who have `key`; that
-launcher still works for Node setups.
+availability"). Tool names are the action ids with `_` for `.` (`library_source_search`), and
+`workspaceId` is optional: Key fills in the workspace `key mcp` serves (`--workspace`, or the
+default chosen at login). It replaces the Node `key-mcp` launcher for people who have `key`;
+that launcher still works for Node setups.
 
 ## JSON shapes
 
@@ -193,7 +195,7 @@ Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
 | `workspaces` | `{default, workspaces:[{id,name,default}]}` |
 | `search` | `{query, count, results:[{id,title,authors[],year,type,kind,venue,doi,score,passage:{text,page}\|null}]}` |
 | `add` | `{added:[{input,id,title,state,existed}], failed:[{input,error}]}` |
-| `open` | `{opened:{id,title,windowId,read}}` |
+| `open` | `{opened:{id,kind,title,windowId,read}}` (kind: source, note, canvas or record) |
 | `cite` | `{format, style, ids, text, missing, copied}` |
 | `bib export` | `{format, count, text\|path, collection}` |
 | `collections` | `{collections:[{id,name,parentId,path}]}`; create `{collection}`; add/remove `{collection:{id,path},changed,present}` |
@@ -217,7 +219,7 @@ Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
 | 4 | `unauthorized` | Not paired, or Key no longer accepts the token. |
 | 5 | `forbidden` | The grant refuses it (`scope_denied`), Key's question was declined, or `--yes` isn't allowed. |
 | 6 | `validation` | Parameters don't match the schema (checked here or by Key). |
-| 7 | `not_found` | No such action, source, note, collection, database or workspace; a lookup found nothing. |
+| 7 | `not_found` | No such action, source, note, collection, database or workspace (`unknown_action`, `not_found`); a lookup found nothing. |
 | 8 | `conflict` | The target is closed or busy (`target_unavailable`), a pairing is already waiting, or a database changed meanwhile. |
 | 130 | `interrupted` | Ctrl-C. |
 

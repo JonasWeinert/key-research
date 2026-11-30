@@ -13,7 +13,7 @@ import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/acti
 import { ApiSessionHost } from "../api/sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, type AgentProviderId, type AgentRuntimeEvent } from "./runtime";
-import { AgentService } from "./service";
+import { AgentService, type AgentServiceEvent } from "./service";
 import { toolsOpener } from "./session-tools";
 
 const repo = resolve(import.meta.dirname, "../../../../../../..");
@@ -37,7 +37,7 @@ const spec = (name: string, extra: Partial<ActionSpec> = {}): ActionSpec => ({
 /** B1's catalogue for the test: a read, a write, a destructive write and an Office action. */
 function catalogue() {
   const actions = [
-    spec("library.source.get", { title: "Get a source" }),
+    spec("library.source.get", { title: "Get a source", params: { type: "object", properties: { workspaceId: { type: "string" }, id: { type: "string" } }, required: ["workspaceId", "id"], additionalProperties: true } }),
     spec("library.source.update", { title: "Update sources", mutates: true }),
     spec("library.source.delete", { title: "Delete sources", mutates: true, destructive: true }),
     spec("office.document.outline", { title: "Document outline", kinds: ["docx"], contexts: ["document"], target: "office" }),
@@ -78,7 +78,7 @@ function replay(provider: AgentProviderId) {
 }
 
 function boot(r: ReturnType<typeof replay>, answers: ("allow" | "deny")[]) {
-  const events: { threadId: string; event: AgentRuntimeEvent | { type: "thread.changed" } }[] = [];
+  const events: { threadId: string; event: AgentRuntimeEvent | AgentServiceEvent }[] = [];
   const b1 = catalogue();
   const sessions = new ApiSessionHost({
     catalogue: b1.service,
@@ -126,11 +126,13 @@ describe.skipIf(!existsSync(core))("Key's tools through MCP", () => {
       await turnDone(events);
       expect(existsSync(`${r.transcript}.error`) ? readFileSync(`${r.transcript}.error`, "utf8") : null).toBeNull();
       const answers = readFileSync(`${r.transcript}.mcp`, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
-      expect(answers.map((a) => a.label)).toEqual(["list", "read", "write approved", "write declined", "destructive approved", "hidden", "other workspace"]);
+      expect(answers.map((a) => a.label)).toEqual(["list", "read", "write approved", "write declined", "destructive approved", "hidden", "other workspace", "dotted name"]);
       // B1 ran exactly the read, the approved write and the approved destructive write.
       expect(calls.map((c) => [c.name, (c.params.edit as { patch?: { title?: string } } | undefined)?.patch?.title ?? null])).toEqual([
-        ["library.source.get", null], ["library.source.update", "Approved"], ["library.source.delete", null],
+        ["library.source.get", null], ["library.source.update", "Approved"], ["library.source.delete", null], ["library.source.get", null],
       ]);
+      // The read left workspaceId out; the session's one workspace was filled in.
+      expect(calls[0].params.workspaceId).toBe("w");
       const cards = events.filter((e) => e.event.type === "approval.requested").map((e) => (e.event as { title: string }).title);
       expect(cards).toEqual(["Update sources", "Update sources", "Delete sources"]);
       const recorded = (await service.thread(thread.session.id)).entries;
@@ -148,12 +150,14 @@ describe.skipIf(!existsSync(core))("Key's tools through MCP", () => {
     const client = new Client({ name: "live-check", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(tools!.mcp.url), { requestInit: { headers: tools!.mcp.headers } }));
     const listed = (await client.listTools()).tools;
-    expect(listed.map((t) => t.name).sort()).toEqual(["library.source.delete", "library.source.get", "library.source.update"]);
-    expect(listed.find((t) => t.name === "library.source.delete")?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-    const read = await client.callTool({ name: "library.source.get", arguments: { workspaceId: "w", id: "s1" } });
+    expect(listed.map((t) => t.name).sort()).toEqual(["library_source_delete", "library_source_get", "library_source_update"]);
+    for (const tool of listed) expect(tool.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+    expect(listed.find((t) => t.name === "library_source_get")?.inputSchema.required).toEqual(["id"]);
+    expect(listed.find((t) => t.name === "library_source_delete")?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    const read = await client.callTool({ name: "library_source_get", arguments: { id: "s1" } });
     expect(read.structuredContent).toEqual({ result: { id: "s1", title: "Attention Is All You Need" } });
     // A write waits on the card; moving to another view withdraws it.
-    const write = client.callTool({ name: "library.source.update", arguments: { workspaceId: "w", ids: ["s1"], edit: {} } });
+    const write = client.callTool({ name: "library_source_update", arguments: { workspaceId: "w", ids: ["s1"], edit: {} } });
     await expect.poll(() => events.some((e) => e.event.type === "approval.requested")).toBe(true);
     await service.setContext(thread.session.id, 1, { ...context, view: "database" });
     const refused = await write;

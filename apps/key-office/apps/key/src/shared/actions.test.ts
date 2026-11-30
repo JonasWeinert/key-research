@@ -15,6 +15,7 @@ describe("portable action contract", () => {
       { action: "ui.tab.open", code: "invalid_params", message: "windowId is required" },
       { action: "ui.tab.open", code: "target_unavailable", message: "Window has closed" },
       { action: "ui.tab.open", code: "execution_failed", message: "Item is unavailable" },
+      { action: "ui.tab.open", code: "not_found", message: "No source `s9`" },
     ];
     expect({ catalogue, errors }).toEqual(fixture);
   });

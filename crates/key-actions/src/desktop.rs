@@ -138,6 +138,7 @@ fn definitions() -> Vec<Definition> {
     // Item 12: the selection inbox, search everywhere and scholarly lookups.
     definitions.extend(crate::inbox::definitions());
     definitions.extend(crate::find::definitions());
+    definitions.extend(crate::scheduler::definitions());
     // K2: plugin data, owned by the kernel.
     definitions.extend(crate::plugin_data::definitions());
     definitions

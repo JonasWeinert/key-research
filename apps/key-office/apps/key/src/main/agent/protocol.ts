@@ -40,6 +40,8 @@ export interface AgentArgs {
   "sessions.open": { sessionId: string; title: string; grant: AgentGrant; context: AgentContext };
   "sessions.list": Record<string, never>;
   "sessions.read": { sessionId: string };
+  "sessions.rename": { sessionId: string; title: string };
+  "sessions.delete": { sessionId: string };
   "context.set": { sessionId: string; expectedRevision: number; context: AgentContext };
   "grant.set": { sessionId: string; grant: AgentGrant };
   "catalogue.set": { discovery: AgentDiscovery };
@@ -55,6 +57,8 @@ export interface AgentResults {
   "sessions.open": AgentSession;
   "sessions.list": AgentSession[];
   "sessions.read": AgentSession;
+  "sessions.rename": AgentSession;
+  "sessions.delete": { deleted: true };
   "context.set": AgentSession;
   "grant.set": AgentSession;
   "catalogue.set": { actions: number };

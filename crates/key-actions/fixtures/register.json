@@ -223,7 +223,9 @@
     "office.document.close",
     "office.slide.delete",
     "office.text.replaceAll",
-    "plugin.data.delete"
+    "plugin.data.delete",
+    "scheduler.limits.set",
+    "scheduler.resident.set"
   ],
   "pluginCaller": [
     "plugin.data.declare",

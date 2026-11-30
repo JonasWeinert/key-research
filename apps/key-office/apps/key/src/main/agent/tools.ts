@@ -12,7 +12,7 @@ import type { AgentActionSpec, AgentApproval, AgentArgs, AgentDiscovery, AgentRe
 /** Structural copy of B2's catalogue reply (shared/actions ActionReply). */
 export type AgentActionReply =
   | { ok: true; result: unknown }
-  | { ok: false; error: { action: string; code: "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed"; message: string } };
+  | { ok: false; error: { action: string; code: "unknown_action" | "invalid_params" | "target_unavailable" | "execution_failed" | "not_found"; message: string } };
 
 /** What B2's ExternalActions offers: the authenticated catalogue and dispatcher. */
 export interface AgentCatalogueSource {
