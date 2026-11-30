@@ -1,4 +1,5 @@
 /** Themes as the kernel gives them (crates/key-kernel themes.rs, docs/architecture/kernel-api.md). */
+import type { ActiveLayout, LayoutChoice, LayoutPresetEntry } from "./shell-layout";
 export type Density = "compact" | "regular" | "comfortable";
 
 export interface ThemeSwatch { window: string; sidebar: string; raised: string; text: string; secondary: string; accent: string; line: string }
@@ -45,6 +46,8 @@ export interface ActiveTheme {
   flags?: ModeFlags;
   /** Why a chosen theme is not applied (its plugin is off, a font is missing). */
   problem: string | null;
+  /** The shell's layout every window draws (shared/shell-layout.ts). */
+  layout?: ActiveLayout;
 }
 
 export interface ThemeListEntry {
@@ -72,6 +75,9 @@ export interface ThemeList {
   /** Theme manifests refused at load, with the validator's reason. */
   refused: { file: string; reason: string }[];
   unavailable?: boolean;
+  /** Layout presets: Key's, then theme plugins'. */
+  layouts?: LayoutPresetEntry[];
+  layout?: ActiveLayout;
 }
 
-export interface ThemeChoice { theme?: string | null; mode?: string | null; accent?: string | null; badges?: Badges | null; density?: Density }
+export interface ThemeChoice { theme?: string | null; mode?: string | null; accent?: string | null; badges?: Badges | null; density?: Density; layout?: LayoutChoice }

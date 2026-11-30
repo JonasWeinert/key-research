@@ -14,7 +14,7 @@
     "id": "vertical-tabs",
     "name": "Vertical tabs",
     "description": "Tabs listed down the side with their groups, the content on a card.",
-    "layout": { "tabs": "side", "inset": "small", "rounding": "medium" }
+    "layout": { "tabs": "side", "inset": "medium", "rounding": "medium" }
   },
   {
     "id": "focus",

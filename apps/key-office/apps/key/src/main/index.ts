@@ -255,6 +255,11 @@ type ShellWindow = {
   sidebarWidth: number;
   /** The inspector panel at the right edge, 0 while it is closed. */
   inspectorWidth?: number;
+  /** Where the renderer's layout puts the editor groups (`ui.content.setFrame`); while set it
+   * replaces the sidebar and inspector widths. */
+  contentFrame?: { x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number };
+  /** The title band's height the traffic lights are centred in (40, or 32 for a compact one). */
+  titleBar?: number;
   globalOverlay?: string;
   overlayCaptureSequence: number;
   overlayCaptureKey: string;
@@ -658,6 +663,17 @@ function setSidebarWidth(w: ShellWindow, width: unknown) {
   w.sidebarWidth = width !== null && Number.isFinite(Number(width)) ? Math.max(0, Math.min(360, Number(width))) : 240;
   placeViews(w);
 }
+function setContentFrame(w: ShellWindow, frame: NonNullable<ShellWindow["contentFrame"]> & { titleBar?: number }) {
+  const n = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+  const band = frame.titleBar === undefined ? undefined : Math.max(24, Math.min(64, n(frame.titleBar, 64)));
+  if (band !== undefined && band !== (w.titleBar ?? 40) && process.platform === "darwin" && !w.window.isDestroyed()) {
+    w.titleBar = band;
+    // The lights are 12pt tall: centred in the band (14 in Key's 40pt one).
+    w.window.setWindowButtonPosition({ x: 16, y: Math.round((band - 12) / 2) });
+  }
+  w.contentFrame = { x: n(frame.x, 100000), y: n(frame.y, 100000), width: n(frame.width, 100000), height: n(frame.height, 100000), strip: n(frame.strip, 80), inset: n(frame.inset, 32), radius: n(frame.radius, 32) };
+  placeViews(w);
+}
 function setInspectorWidth(w: ShellWindow, width: unknown) {
   w.inspectorWidth = Math.max(0, Math.min(480, Number(width) || 0));
   placeViews(w);
@@ -912,6 +928,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     setTitle: (viewId, title, icon) => setContentTitle(w, viewId, title, icon),
     sidebarWidth: width => setSidebarWidth(w, width),
     inspectorWidth: width => setInspectorWidth(w, width),
+    contentFrame: frame => setContentFrame(w, frame),
     overlay: async (overlayId, open) => { if (open) return openOverlay(w, overlayId); closeOverlay(w, overlayId); },
     focusWindow: target => focusWindowPart(w, target),
     revealPdf: (viewId, anchor) => {
@@ -1848,6 +1865,8 @@ function attach(record: OwnedView, w: ShellWindow) {
  * sashes with the same function and numbers. */
 function laidOutGroups(w: ShellWindow) {
   const [width, height] = w.window.getContentSize();
+  const frame = w.contentFrame;
+  if (frame) return layoutGroups(w.state.groups, { x: frame.x, y: frame.y, width: Math.min(frame.width, width), height: Math.min(frame.height, height) }).groups;
   return layoutGroups(w.state.groups, {
     x: w.sidebarWidth,
     y: 0,
@@ -1863,7 +1882,9 @@ function placeViews(w: ShellWindow) {
     const tab = group?.tabs.find((t) => t.id === group.activeTabId);
     const record = tab && views.get(tab.viewId);
     if (!record?.view) continue;
-    const body = groupBody(rect);
+    const body = groupBody(rect, w.contentFrame);
+    // On a card the native view takes the card's corners; a reader beside its panel stays square.
+    (record.view as { setBorderRadius?(radius: number): void }).setBorderRadius?.(record.panel ? 0 : (w.contentFrame?.radius ?? 0));
     // A reader with its panel open keeps the left part; the panel is the renderer's.
     record.view.setBounds(record.panel ? layoutPanel(body, record.panel.ratio).main : record.kind === "web" ? webPageRect(body, record.findPdf ? FIND_PDF_BANNER_HEIGHT : 0) : body);
   }

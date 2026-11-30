@@ -6,6 +6,7 @@
 import type { ActiveTheme } from "../../shared/themes";
 import "./theme.css";
 import { THEME_APPLIED } from "./token-px";
+import { setActiveLayout } from "./layout-store";
 
 export const THEME_STYLE_ID = "kx-plugin-theme";
 const FONT_PREFIX = "key-media://theme-fonts/";
@@ -65,6 +66,9 @@ export function applyTheme(theme: ActiveTheme, options: ApplyOptions = {}): bool
   set("data-kx-capsules", theme.flags?.solidCapsules ? "solid" : null);
   set("data-kx-selection", theme.flags?.filledSelection ? "filled" : null);
   set("data-kx-titles", theme.flags?.heavyTitles ? "heavy" : null);
+
+  // The shell's composition (Settings › Appearance › Layout) comes with the theme.
+  setActiveLayout(theme.layout);
 
   // Layout that JS measures (virtualised rows) reads the new heights.
   doc.dispatchEvent(new Event(THEME_APPLIED));

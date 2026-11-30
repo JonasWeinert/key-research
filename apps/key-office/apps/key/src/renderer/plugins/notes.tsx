@@ -1,4 +1,5 @@
 // org.key.notes in the renderer: the note tab and the palette's New note.
+import { contributeActivityItem } from "../contributions/activity";
 import { lazyComponent } from "../lazy";
 import { contributeView } from "../contributions/views";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../contributions/menus";
@@ -36,3 +37,9 @@ export interface NotesEditing {
   noteSources: typeof noteSources;
 }
 provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, itemHref, markdownToPlainText, noteSources });
+
+// The activity bar's Notes: the sidebar's list of the workspace's notes, canvases and pages.
+contributeActivityItem("org.key.notes", { id: "notes", title: "Notes", icon: "note", order: 500, when: "workspace.open" }, {
+  current: (cx) => cx.section === "note" || cx.section === "canvas",
+  run: (cx) => cx.revealSidebar("workspace"),
+});

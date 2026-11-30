@@ -5,7 +5,7 @@
 //   - a section draws itself (the library's collections, the Workspace list), and
 //   - an item is one row the shell draws (an icon, a title, a count), opening something.
 // Both see the same SidebarContext, so a section needs nothing from App but this.
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Panel } from "@key/plugin-api";
 import type { Invoke } from "../library-api";
 import { Icon, type IconName } from "../icons";
@@ -73,12 +73,21 @@ export function ContributedSidebar({ cx }: { cx: SidebarContext }) {
   return (
     <>
       {sidebar.visible(sidebarWhenContext(cx)).map((entry) => (
-        <Fragment key={`${entry.owner}:${entry.data.id}`}>
+        // A box-less wrapper, so the activity bar can bring a section into view (revealSidebarSection).
+        <div key={`${entry.owner}:${entry.data.id}`} data-sidebar-section={entry.data.id} style={{ display: "contents" }}>
           {entry.native.kind === "section" ? entry.native.section.render(cx) : <SidebarItemRow data={entry.data} item={entry.native.item} cx={cx} />}
-        </Fragment>
+        </div>
       ))}
     </>
   );
+}
+
+/** Scrolls a sidebar section into view and focuses its first control. */
+export function revealSidebarSection(id: string, root: ParentNode = document) {
+  const section = root.querySelector<HTMLElement>(`[data-sidebar-section="${CSS.escape(id)}"]`);
+  const first = section?.firstElementChild as HTMLElement | null | undefined;
+  first?.scrollIntoView({ block: "nearest" });
+  section?.querySelector<HTMLElement>("button, [tabindex]:not([tabindex='-1'])")?.focus({ preventScroll: true });
 }
 
 function SidebarItemRow({ data, item, cx }: { data: SidebarSection; item: SidebarItemBinding; cx: SidebarContext }) {

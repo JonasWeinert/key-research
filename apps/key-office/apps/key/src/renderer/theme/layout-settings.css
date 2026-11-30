@@ -1,0 +1,232 @@
+/* Settings › Layout (LayoutSettings.tsx): preset tiles drawn as miniature windows from the
+   layout itself, in the window's own colours, then the options and the activity bar's items. */
+.kx-layout-presets {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+.kx-layout-preview {
+  display: flex;
+  grid-template-columns: none;
+  height: 84px;
+  background: var(--kx-sidebar-solid);
+}
+.kx-layout-mini {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  background: var(--kx-sidebar-solid);
+}
+.kx-layout-mini > span {
+  flex: none;
+  height: 100%;
+}
+.kx-layout-mini-activity,
+.kx-layout-mini-sidebar,
+.kx-layout-mini-vtabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 4px 0;
+  box-shadow: inset -0.5px 0 0 var(--kx-line-strong);
+}
+.kx-layout-mini-activity {
+  width: 14px;
+  align-items: center;
+  padding: 12px 0 0;
+  background: color-mix(in srgb, var(--kx-text) 4%, var(--kx-sidebar-solid));
+}
+.kx-layout-mini-activity > i {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-text-3);
+}
+.kx-layout-mini-activity > i:first-child {
+  background: var(--kx-accent);
+}
+.kx-layout-mini-sidebar {
+  width: 30px;
+}
+.kx-layout-mini-vtabs {
+  width: 26px;
+}
+.kx-layout-mini-vtabs[data-narrow] {
+  width: 12px;
+  align-items: center;
+  padding: 12px 2px 0;
+}
+.kx-layout-mini-sidebar > i,
+.kx-layout-mini-vtabs > i {
+  display: block;
+  height: 3px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-text-3);
+  opacity: 0.6;
+}
+.kx-layout-mini-sidebar > i:first-child {
+  background: var(--kx-accent);
+  opacity: 1;
+}
+.kx-layout-mini-vtabs > i {
+  height: 6px;
+  opacity: 0.35;
+}
+.kx-layout-mini-vtabs > i:first-child {
+  background: var(--kx-bg);
+  opacity: 1;
+  box-shadow: 0 0 0 0.5px var(--kx-line-strong);
+}
+.kx-layout-mini-vtabs[data-narrow] > i {
+  width: 6px;
+}
+.kx-layout-mini-main {
+  flex: 1 !important;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--kx-bg);
+}
+.kx-layout-mini[data-card] .kx-layout-mini-main {
+  background: var(--kx-sidebar-solid);
+}
+.kx-layout-mini-band {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 11px;
+  padding: 0 4px;
+  box-shadow: inset 0 -0.5px 0 var(--kx-line);
+}
+.kx-layout-mini[data-title="compact"] .kx-layout-mini-band {
+  height: 8px;
+}
+.kx-layout-mini[data-card] .kx-layout-mini-band {
+  box-shadow: none;
+}
+.kx-layout-mini-band > b,
+.kx-layout-mini-band > i {
+  display: block;
+  width: 14px;
+  height: 5px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-fill-2);
+}
+.kx-layout-mini-band > b {
+  background: var(--kx-accent-soft);
+  box-shadow: inset 0 -1px 0 var(--kx-accent);
+}
+.kx-layout-mini-band[data-style="floating"] > b {
+  background: var(--kx-bg);
+  box-shadow: 0 0 0 0.5px var(--kx-line-strong);
+}
+.kx-layout-mini-band[data-style="compact"] > :is(b, i) {
+  width: 10px;
+  height: 4px;
+}
+.kx-layout-mini-band > em {
+  display: block;
+  width: 22px;
+  height: 3px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-text-3);
+}
+.kx-layout-mini-work {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.kx-layout-mini[data-card] .kx-layout-mini-work {
+  gap: 3px;
+  padding: 0 3px 3px;
+}
+.kx-layout-mini-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.kx-layout-mini[data-card] .kx-layout-mini-center {
+  gap: 3px;
+}
+.kx-layout-mini-content {
+  flex: 1;
+  background: var(--kx-bg);
+}
+.kx-layout-mini[data-card] :is(.kx-layout-mini-content, .kx-layout-mini-inspector, .kx-layout-mini-panel, .kx-layout-mini-bottom) {
+  border-radius: var(--kx-radius-xs);
+  box-shadow: 0 0 0 0.5px var(--kx-line-strong);
+}
+.kx-layout-mini-inspector,
+.kx-layout-mini-panel {
+  flex: none;
+  width: 16px;
+  background: var(--kx-bg);
+  box-shadow: inset 0.5px 0 0 var(--kx-line-strong), inset -0.5px 0 0 var(--kx-line-strong);
+}
+.kx-layout-mini-panel {
+  width: 12px;
+  background: color-mix(in srgb, var(--kx-accent) 10%, var(--kx-bg));
+}
+.kx-layout-mini-bottom {
+  flex: none;
+  height: 14px;
+  background: color-mix(in srgb, var(--kx-accent) 10%, var(--kx-bg));
+  box-shadow: inset 0 0.5px 0 var(--kx-line-strong);
+}
+.kx-layout-mini-status {
+  flex: none;
+  height: 4px;
+  background: var(--kx-bg-sunken);
+  box-shadow: inset 0 0.5px 0 var(--kx-line);
+}
+.kx-layout-segmented {
+  flex-wrap: nowrap;
+}
+.kx-layout-activity {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kx-layout-activity > li {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-3);
+  min-height: 32px;
+  padding: 0 var(--kx-space-1);
+  border-radius: var(--kx-radius-sm);
+}
+.kx-layout-activity > li:hover {
+  background: var(--kx-fill);
+}
+.kx-layout-activity > li > svg {
+  flex: none;
+  color: var(--kx-text-2);
+}
+.kx-layout-activity > li > span:not(.kx-layout-activity-moves) {
+  flex: 1;
+  min-width: 0;
+}
+.kx-layout-activity-moves {
+  display: flex;
+  gap: 2px;
+}
+.kx-layout-activity-moves > button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-2);
+}
+.kx-layout-activity-moves > button:hover:not(:disabled) {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}

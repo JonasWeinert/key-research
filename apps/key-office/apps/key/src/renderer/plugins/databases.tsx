@@ -1,5 +1,6 @@
 // org.key.databases in the renderer: record pages (a page, a filtered database, a table
 // database), "All items & linked files", and the New database command.
+import { contributeActivityItem } from "../contributions/activity";
 import { contributeView } from "../contributions/views";
 import { contributeMenu, type PaletteContext } from "../contributions/menus";
 import { RecordPage, RecordsPage } from "../RecordPage";
@@ -23,4 +24,10 @@ contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette",
     window.dispatchEvent(new Event("key:records-changed"));
     await shellUi.openContent({ section: "record", workspaceId, projectId, record });
   },
+});
+
+// The activity bar's Databases: every database and page of the workspace.
+contributeActivityItem(OWNER, { id: "databases", title: "Databases", icon: "database", order: 400, when: "workspace.open" }, {
+  current: (cx) => cx.section === "records" || cx.section === "record",
+  run: (cx) => cx.openContent({ section: "records", workspaceId: cx.workspaceId }),
 });
