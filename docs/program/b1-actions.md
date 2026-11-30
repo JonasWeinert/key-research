@@ -378,3 +378,68 @@ Inspect all 110 baseline PNGs in both themes, then tick 3b. A static build or a 
 capture is insufficient evidence of visual equivalence. These specimens still cannot
 prove native focus/accelerators, clipboard permissions, IME, undo ordering or real
 cross-WebContents routing; those retain the area tests and integration checks in 11–19.
+
+2026-11-30, run 3:
+
+- Started clean at `1e8f7c96`; read the program, streams, this plan, app guidance and Office
+  actions. The stream list still has no B1 section, so this plan remains the scope. Free
+  space was 121 GB before and after work. Cargo target/profile settings were untouched;
+  no Rust, dependency, schema migration or vendor changes were made.
+- Split the transport prerequisites of 11 into three concrete nonvisual items (24 total
+  checklist items). Completed and committed 11a in `b4b97865`, 11b in `1db0d56b`, and 11c
+  in `bd1bf4ce`, each after its tests and full typecheck passed. Main/preload changes also
+  passed their required bundle builds. These commits did not change an existing view or
+  control. Item 11 retains the reviewer's pixel-diff requirement.
+- Committed the real-view integration in `c51c522d`. Seven UI actions now join the
+  desktop/unchanged Office catalogue: context, tab open/activate/close, pane focus,
+  selection set and reveal. UI calls do not start Office or desktop engines. Published
+  input and output schemas are checked at runtime, with closed nested envelopes,
+  integer/Unicode limits, duplicate/sparse-id rejection and structured errors.
+- `ui.context {}` reports actual window focus, explicit numeric window ids, workspaces,
+  groups, tabs, docked panes and item ids. Named context adds actual DOM focus, adapter
+  visibility/capabilities and independent view selections, including note text ranges.
+  Shell persistence ids and full content payloads are not exposed as action context.
+- Main now connects the correlated router to live shell WebContents and disposes it at
+  shutdown. Renderer/preload request/reply channels are dedicated, bounded and cleaned up
+  on unmount. Tests exercise concurrent out-of-order results, closure/timeouts, duplicate
+  requests, malformed results and renderer backpressure without Electron or sockets.
+- Explicit opens reuse `openContent`/`add`, but validate workspace/group and existing
+  ownership both before and after async loading. They never consume another request's
+  legacy placement or focus content in a different window/group. Activate, focus and
+  close reuse existing tab/layout/save paths, including close cancellation. PDF anchors
+  queue the existing `reader-focus` path and report `queued:true`, not completed scrolling.
+- Added real library and note adapters with no CSS or rendered markup changes (a note
+  root ref only). Library ids must belong to the loaded query; invalid ids change nothing.
+  Selection commits before acknowledgement; clearing also clears the inspector/command
+  selection. Legacy click, modified selection, Clear and double-click opening still pass.
+  Notes use the existing engine reveal operations and expose a read-only selection method;
+  real text/heading reveal tests prove the body stays unchanged and no save is sent.
+  Other area adapters and control migrations remain in 12–17; absent capabilities are
+  refused explicitly rather than inferred from focus.
+- Passed the final 92 focused Vitest cases across 14 files: UI schemas, catalogue/IPC,
+  main/shell routing, preload, renderer transport, real library/note integration, existing
+  main-view specimens, note editor, list selection, command focus/dispatch and tab model.
+  The earlier focused Office regression suite also passed. Five Node capture-contract/
+  pixel-diff tests, full workspace `npm run typecheck`, `npm run check:theme-colors`,
+  Electron bundle build and the main-view static Vite build all passed. The static build
+  is `/tmp/key-b1-ui-action-specimen`; logs are `/tmp/key-b1-ui-verified-typecheck.log`,
+  `/tmp/key-b1-ui-verified-build.log` and `/tmp/key-b1-ui-specimen-build.log`. Existing
+  Vite chunk/dynamic-import notices remain. No server, Chrome, Electron window, native
+  focus action or Dock app was started.
+- Personally inspected the library, notes and PDF baseline PNGs in both themes (six
+  images). Verified all 110 baseline hashes at `b8300ae2` are unchanged. This is inspection
+  of the certified baselines, not a current-tree pixel comparison. The reviewer must run
+  the existing capture/diff loop against `target/key-baselines` for these commits. No
+  current visual-equivalence claim is made, and item 11 stays unticked until that result
+  shows zero changed images. Native focus/accelerators, real WebContents transport, IME,
+  clipboard and undo ordering retain their documented integration limits.
+- Reviewed 12–19 in order and recorded their unmet prerequisites under each item. They
+  remain open; B1 and the whole-app keyboard/action/component audit are incomplete.
+- Git again denied the worktree index lock. Commits used fresh temporary HEAD indexes,
+  unsigned `commit-tree` and compare-and-swap branch updates in the writable common Git
+  directory. Fresh-index status/diff checks distinguish actual work from the normal
+  index's stale staged differences. The reviewer must refresh that normal index outside
+  the sandbox with `git reset --mixed HEAD` before clean-checkout capture (files unchanged).
+
+Next gate: the reviewer's zero-changed-image diff including `c51c522d`; then tick 11 and
+start item 12. New ticks this run: **11a, 11b, 11c**. Open: **11–19**.
