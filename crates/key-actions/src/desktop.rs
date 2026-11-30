@@ -48,6 +48,22 @@ pub(crate) struct Definition {
     pub command: &'static str,
     pub prepare: fn(Value) -> Result<PreparedCall, String>,
 }
+// Validate closed typed envelopes while retaining the original JSON. In particular,
+// omission, null and false must reach each existing host handler unchanged.
+macro_rules! input {
+    ($name:ident, $run:ident, $command:literal, {$($fields:tt)*}) => {
+        #[derive(Debug, serde::Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        #[allow(dead_code)]
+        pub struct $name { pub workspace_id: $crate::WorkspaceId, $($fields)* }
+        pub fn $run(mut params: serde_json::Value) -> Result<$crate::PreparedCall, String> {
+            let input: $name = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
+            params.as_object_mut().unwrap().remove("workspaceId");
+            Ok($crate::PreparedCall::new(input.workspace_id, $command, params))
+        }
+    }
+}
+pub(crate) use input;
 pub(crate) fn typed<T: DeserializeOwned>(
     params: Value,
     run: fn(T) -> PreparedCall,

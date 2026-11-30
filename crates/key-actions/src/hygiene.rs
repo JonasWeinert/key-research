@@ -1,25 +1,9 @@
 //! Typed hygiene inputs; the existing host owns transactions, origins, worker wakeups
 //! and merge aliases. Retain the original JSON after validation to preserve defaults.
-use crate::{
-    PreparedCall, WorkspaceId,
-    desktop::{Definition, spec},
-};
+use crate::desktop::{Definition, input, spec};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-macro_rules! input {
-    ($name:ident, $run:ident, $command:literal, {$($fields:tt)*}) => {
-        #[derive(Debug, Deserialize)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        #[allow(dead_code)]
-        pub struct $name { pub workspace_id: WorkspaceId, $($fields)* }
-        pub fn $run(mut params: Value) -> Result<PreparedCall, String> {
-            let input: $name = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
-            params.as_object_mut().unwrap().remove("workspaceId");
-            Ok(PreparedCall::new(input.workspace_id, $command, params))
-        }
-    }
-}
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[allow(dead_code)]

@@ -1,11 +1,10 @@
 //! Explicit reading and related-source targets use the host's existing hash/id resolution.
 use crate::{
-    PreparedCall, WorkspaceId,
-    desktop::{Definition, spec},
+    desktop::{Definition, input, spec},
     hygiene::{operation, strings},
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -14,19 +13,7 @@ pub enum Status {
     Reading,
     Read,
 }
-macro_rules! input {
-    ($name:ident, $run:ident, $command:literal, {$($fields:tt)*}) => {
-        #[derive(Debug, Deserialize)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        #[allow(dead_code)]
-        pub struct $name { pub workspace_id: WorkspaceId, $($fields)* }
-        pub fn $run(mut params: Value) -> Result<PreparedCall, String> {
-            let input: $name = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
-            params.as_object_mut().unwrap().remove("workspaceId");
-            Ok(PreparedCall::new(input.workspace_id, $command, params))
-        }
-    }
-}
+
 input!(Get, get, "store_reading", { id: String, });
 input!(Event, event, "store_reading_event", { id: String, kind: Option<String>, page: Option<i64>, page_count: Option<i64>, });
 input!(SetStatus, set_status, "store_set_reading_status", { ids: Vec<String>, status: Option<Status>, });

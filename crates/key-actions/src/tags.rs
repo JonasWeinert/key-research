@@ -1,8 +1,7 @@
 //! Tag plans and operations are validated here and executed by key-store's existing
 //! planner, prediction, journal and index code. User values and tree metadata stay JSON.
 use crate::{
-    PreparedCall, WorkspaceId,
-    desktop::{Definition, spec},
+    desktop::{Definition, input, spec},
     hygiene::{object, strings},
 };
 use serde::Deserialize;
@@ -84,19 +83,7 @@ pub enum Plan {
         color: Option<String>,
     },
 }
-macro_rules! input {
-    ($name:ident, $run:ident, $command:literal, {$($fields:tt)*}) => {
-        #[derive(Debug, Deserialize)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        #[allow(dead_code)]
-        pub struct $name { pub workspace_id: WorkspaceId, $($fields)* }
-        pub fn $run(mut params: Value) -> Result<PreparedCall, String> {
-            let input: $name = serde_json::from_value(params.clone()).map_err(|e| e.to_string())?;
-            params.as_object_mut().unwrap().remove("workspaceId");
-            Ok(PreparedCall::new(input.workspace_id, $command, params))
-        }
-    }
-}
+
 input!(Index, index, "store_tag_index", {});
 input!(Suggestions, suggestions, "store_tag_suggestions", { dismissed: Option<Vec<String>>, max_themes: Option<usize>, });
 input!(ConvertDefaults, convert_defaults, "store_tag_convert_defaults", { tags: Vec<String>, });
