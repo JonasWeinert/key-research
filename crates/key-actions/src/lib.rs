@@ -17,6 +17,7 @@ pub mod mutations;
 pub mod notes;
 pub mod projects;
 pub mod properties;
+pub mod property_fill;
 pub mod queries;
 pub mod reading;
 pub mod records;

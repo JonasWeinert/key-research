@@ -5,6 +5,10 @@ use key_actions::{ActionError, ErrorCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+#[cfg(test)]
+#[path = "actions/property_fill_tests.rs"]
+mod property_fill_tests;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
@@ -290,7 +294,7 @@ mod tests {
 
     // Project folders must live in a real initialized workspace, with its library in .key.
     // The run closure returns the public reply so tests can inspect execution failures too.
-    fn with_workspace_action_host(
+    pub(super) fn with_workspace_action_host(
         initialized: bool,
         test: impl FnOnce(
             &std::path::Path,

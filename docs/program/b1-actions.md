@@ -202,6 +202,13 @@ tests and explicit reviewer integration checks for those.
   Workspace settings (12ab) retains the host's existing reset coercions as explicit JSON
   values inside closed patch field names. The handler remains the sole policy; setting
   reads may migrate defaults and correctly advertise mutation. Completed 12y/z are grouped.
+- Run 9 isolates the remaining legacy property-fill primitives from item 12: per-property
+  recipes (12ac), explicit metadata/text context (12ad), and guarded proposals/known-value
+  copies (12ae). These are distinct from the newer run-based fill actions. They retain
+  full host dispatch, including source-hash compatibility and legacy-library fallback;
+  the existing host remains the only validation/storage policy. No control is migrated.
+  Existing completed 4–10 and 12y–ab are grouped with their separate evidence retained,
+  keeping 25 checklist entries. The failing reviewer diff still prevents UI certification.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -239,12 +246,12 @@ tests and explicit reviewer integration checks for those.
   Tests: nine Node diff/harness/surface cases passed, including bounds and inert provenance.
   This is diagnostic evidence, not a repaired or approved visual result. Continue nonvisual
   catalogue prerequisites while reviewer capture is unavailable, per the reviewer rule.
-- [x] 4–7 Add the versioned Rust/TS spec/error contract and typed source, collection and
+- [x] 4–10 Add the versioned Rust/TS spec/error contract and typed source, collection and
   note reads/edits, preserving defaults, manual origins, bodies and explicit workspaces.
   Completed separately in run 1. Tests: contract cross-language fixtures, portable
   library_reads/library_mutations/notes closed-input and exact-argument tests, full
   typecheck; original implementation and verification evidence is retained in run 1.
-- [x] 8–10 Expose host action list/run through existing dispatch/scheduling and federate
+  Items 8–10 expose host action list/run through existing dispatch/scheduling and federate
   desktop/Office with explicit workspace ownership and bounded renderer routing.
   Completed separately in run 1. Tests: real host action/parity/undo and priority
   tests, main actions/Office/IPC/routing concurrency/closure/timeout/stale-reply suites,
@@ -337,7 +344,7 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   adapter calls rejected; 83 focused final cases, full typecheck/theme check, Electron
   bundle and static main-view/web builds passed. Only specimen host adapters changed
   alongside the three data adapters; no CSS, labels or markup changed.
-- [x] 12y/z Add typed workspace project list/create/membership and record contracts.
+- [x] 12y–ab Add typed workspace project list/create/membership and record contracts.
   Test: library_projects closed/exact-JSON/workspace/schema/routes; real-host initialized
   folder/name/order/idempotent membership/foreign-key failure parity; full typecheck.
   Passed: all 49 portable tests, all 17 real-host action tests, 22 main/contract cases
@@ -347,20 +354,32 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   failed-save atomicity, kinds, FTS/project/paging parity and unchanged bodies; typecheck.
   Passed: all 52 portable tests and the real-host record test. Full workspace typecheck
   passed. Existing kinds and size validation stay in key-library; no UI control changed.
-- [x] 12aa Add typed analysis-options, source analysis/Markdown and reanalysis contracts.
+  Item 12aa added typed analysis-options, source analysis/Markdown and reanalysis contracts.
   Test: library_analysis closed/default/false/null/schema/routes; real-host layout-engine
   options/outdated counts/reanalysis queue and missing-source parity; full typecheck.
   Passed: all 55 portable tests, the paused real-host analysis test and full workspace
   typecheck. Source fixtures prove report/Markdown parity, selective bulk queuing, exact
   cleanup of analysis/references/citations and the existing missing-id success behavior.
   No model, PDF extraction, provider or network request ran; no control changed.
-- [x] 12ab Add typed workspace settings read/update contracts.
+  Item 12ab added typed workspace settings read/update contracts.
   Test: library_settings closed nested names/exact JSON/reset/schema/routes; real-host
   legacy-default migration, inheritance/coercion, failed-update atomicity and persistence;
   full typecheck. Both actions declare writes because reads can migrate old defaults.
   Passed: all 58 portable tests, all 20 real-host action tests, 68 focused TS cases,
   full workspace typecheck and final Electron test typecheck. Catalogue delivery tests
   preserve record-save/membership notifications and silence for legacy silent operations.
+- [x] 12ac Add typed legacy property-fill recipe get/save contracts.
+  Test: library_property_fill closed/exact-JSON/workspace/schema/routes; real-host
+  normalization/invalid-save atomicity/extension/rename/persistence parity; typecheck.
+  Passed: all 61 portable tests, three focused contract cases, the real-host recipe
+  test and full workspace typecheck. No control or stylesheet changed.
+- [ ] 12ad Add typed explicit legacy property-fill input context contracts.
+  Test: library_property_fill context closed/exact-JSON/schema/routes; real-host source
+  id/hash/legacy fallback, text bounds, ordered limits and invalid-input parity; typecheck.
+- [ ] 12ae Add typed guarded property proposals and deterministic known-metadata copies.
+  Test: library_property_fill required-null/exact-JSON/schema/routes; real-host compare
+  guards, scalar/provenance/choice effects, missing/duplicate/capped inputs and history
+  parity; typecheck. No provider scheduling or new journal behavior is claimed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
