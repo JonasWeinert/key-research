@@ -386,8 +386,22 @@ what you touched until the last phase.
   host search test and the host dispatch shape test passed in debug. Phase 6.5 remains
   open: a bound row is not yet found by its subject's title, and the existing picker
   replaces the returned database name with "Page" in `apps/`, outside this agent's
-  allowed scope. Phase 6.3 also remains open, including its dependency on 6.8. No
-  checklist item was ticked; the later Phase 6 items remain open.
+  allowed scope. Phase 6.3 also remains open, including its dependency on 6.8.
+
+- Phase 6.6's isolated store measurement used 50,000 rows, 12 stored columns (one
+  relation with one reference to the same source per row), two formulas and one count
+  rollup. Debug load was **1,022.6 ms**, first 200-row window **17.54 ms**, cold formula
+  sort **1,013.6 ms**, cached-value sort **106.9 ms**, and cached-value filter **46.90 ms**;
+  release was **144.1 ms**, **2.30 ms**, **131.4 ms**, **12.83 ms**, and **5.97 ms**
+  respectively. RSS before load / after load / peak during evaluation was **16.61 /
+  108.84 / 142.30 MB** in debug and **11.09 / 102.79 / 135.40 MB** in release. The
+  release cached-value sort met the 60 ms target, and instrumentation confirms the
+  first window evaluates only its 200 rows. The loaded and peak RSS increases exceed
+  the original 50 MB and 100 MB targets; unlike the earlier 12-column measurement,
+  this fixture also has a relation in every row and three computed columns. The first
+  window is measured after a full store snapshot load, not through host dispatch.
+  The benchmark passes in debug and release with a generous timing assertion. The
+  remaining Phase 6 items, including incomplete rollup and find work, stay open.
 
 - This run registered read-only rollups, batched projections for all rollups sharing a
   relation, and connected rollups to host windows and generation-sensitive view indexes.

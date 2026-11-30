@@ -894,6 +894,102 @@ mod view_tests {
     use super::*;
     use serde_json::json;
     use std::time::{Duration, Instant};
+    #[test]
+    fn formula_rollup_performance_50000_rows() {
+        const CHILD: &str = "KEY_DATABASE_FORMULA_PERF_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "databases::tests::view_tests::formula_rollup_performance_50000_rows", "--nocapture", "--test-threads=1"])
+                .env(CHILD, "1").output().unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success(), "isolated formula benchmark failed");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let source = store.insert_source(serde_json::from_value(json!({"kind":"reference", "title":"Reference", "year":2020})).unwrap()).unwrap();
+        let mut schema = schema();
+        for i in 0..8 {
+            schema.columns.push(Column { id: format!("c{i}"), name: format!("Column {i}"), kind: "text".into(), config: json!({}) });
+        }
+        schema.columns.push(Column { id: "refs".into(), name: "Refs".into(), kind: "relation".into(), config: json!({}) });
+        schema.columns.push(Column { id: "f1".into(), name: "Double".into(), kind: "formula".into(), config: json!({"formula":"{Number} * 2"}) });
+        schema.columns.push(Column { id: "f2".into(), name: "Plus one".into(), kind: "formula".into(), config: json!({"formula":"{Number} + 1"}) });
+        schema.columns.push(Column { id: "rollup".into(), name: "Count".into(), kind: "rollup".into(), config: json!({"relation":"refs", "field":null, "fn":"count"}) });
+        store.create_database("performance", &schema).unwrap();
+        {
+            let db = store.db().unwrap();
+            let tx = db.unchecked_transaction().unwrap();
+            let mut stmt = tx.prepare("INSERT INTO db_rows(id,database_id,rank,cells,created_at,updated_at) VALUES (?1,'performance',?2,?3,0,0)").unwrap();
+            for i in 0..50_000 {
+                let mut cells = json!({"title":format!("Row {i}"), "n":(i * 7919) % 50_000, "done":i % 2 == 0, "refs":[{"kind":"source","id":source.id}]}).as_object().unwrap().clone();
+                for j in 0..8 { cells.insert(format!("c{j}"), json!(format!("value {}", i % 100))); }
+                stmt.execute(params![format!("r{i}"), format!("{i:08}"), Json::Object(cells).to_string()]).unwrap();
+            }
+            drop(stmt);
+            tx.commit().unwrap();
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let before = resident_bytes();
+        let start = Instant::now();
+        let mut snapshot = store.database_snapshot("performance").unwrap();
+        let load = start.elapsed();
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let loaded = resident_bytes();
+        let mut resolved_rows = 0;
+        let start = Instant::now();
+        let mut first = snapshot.window_with_formulas(&ViewSpec::default(), 0, 200, 1, |schema, rows| {
+            resolved_rows += rows.len();
+            store.hydrate_database_rollups(schema, rows)?;
+            Ok(vec![SubjectFormulaFields::default(); rows.len()])
+        }).unwrap();
+        store.hydrate_database_rollups(&schema, &mut first.rows).unwrap();
+        let first_window = start.elapsed();
+        assert_eq!(first.rows.len(), 200);
+        assert_eq!(first.rows[0].cells["rollup"], json!(1));
+        assert_eq!(resolved_rows, 200, "first window evaluated rows outside its range");
+        let ascending = ViewSpec { sorts: vec![ViewSort { column:"f1".into(), descending:false }], ..Default::default() };
+        let descending = ViewSpec { sorts: vec![ViewSort { column:"f1".into(), descending:true }], ..Default::default() };
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let (sampling, sampler) = {
+            let running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+            let flag = running.clone();
+            let handle = std::thread::spawn(move || {
+                let mut peak = 0;
+                while flag.load(std::sync::atomic::Ordering::Relaxed) {
+                    peak = peak.max(resident_bytes());
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                peak.max(resident_bytes())
+            });
+            (running, handle)
+        };
+        let start = Instant::now();
+        snapshot.window_with_formulas(&ascending, 0, 200, 1, |schema, rows| {
+            store.hydrate_database_rollups(schema, rows)?;
+            Ok(vec![SubjectFormulaFields::default(); rows.len()])
+        }).unwrap();
+        let cold_sort = start.elapsed();
+        let start = Instant::now();
+        let sorted = snapshot.window_with_formulas(&descending, 0, 200, 1, |_, _| panic!("cached formulas were resolved again")).unwrap();
+        let cached_sort = start.elapsed();
+        assert_eq!(sorted.rows[0].cells["f1"], json!(99_998));
+        assert!(cached_sort < Duration::from_millis(if cfg!(debug_assertions) { 1500 } else { 600 }), "cached formula sort exceeded the generous budget");
+        let filter = ViewSpec { filter: Some(ViewFilter::Condition { column:"f1".into(), op:"greater".into(), value:json!(50_000) }), ..Default::default() };
+        let start = Instant::now();
+        let filtered = snapshot.window_with_formulas(&filter, 0, 200, 1, |_, _| panic!("cached formulas were resolved again")).unwrap();
+        let filter_time = start.elapsed();
+        assert_eq!(filtered.total, 24_999);
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let peak = {
+            sampling.store(false, std::sync::atomic::Ordering::Relaxed);
+            sampler.join().unwrap()
+        };
+        println!("50,000 rows with formulas and rollup ({}): load {load:?}, first window {first_window:?}, cold sort {cold_sort:?}, cached sort {cached_sort:?}, cached filter {filter_time:?}", if cfg!(debug_assertions) { "debug" } else { "release" });
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        println!("RSS bytes: before {before}, loaded {loaded}, evaluation peak {peak}");
+    }
     fn schema() -> Schema {
         Schema {
             columns: vec![

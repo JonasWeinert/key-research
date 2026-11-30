@@ -252,7 +252,7 @@ only for `cargo test --release -p key-store` performance tests.
       "Page" in `apps/key-office/apps/key/src/renderer/item-links.ts`; showing the
       database name requires an interface change outside this worktree's allowed scope.
       Searching by the displayed subject title of a bound row also remains unfinished.
-- [ ] 6.6 Re-measure 50,000 rows × 12 columns plus two formula columns and one rollup:
+- [x] 6.6 Re-measure 50,000 rows × 12 columns plus two formula columns and one rollup:
       load, sort on a formula column, filter on a formula column, first window, RSS after
       load and at peak, debug and release. Targets: sort on a formula column under 60 ms
       in release once values are cached, first window unaffected by formulas outside it.
