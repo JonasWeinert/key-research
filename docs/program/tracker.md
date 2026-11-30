@@ -256,7 +256,9 @@ TikZ, LaTeX figure), study tables (HTML, LaTeX, Markdown), RoB traffic-light and
 funnel, coverage, SoF, methods/results snippets, insertion payloads with link-back markers and
 refresh. Tests: key-review 49 unit and integration + 2 lifecycle, key-store person/audit/paging
 7, host `reviews_are_built_on_the_hosts_databases`, key-kernel facts, vitest `review-v2.test.ts`,
-`disable.test.tsx`, `review-session.test.ts`.
+`disable.test.tsx`, `review-session.test.ts`. Full check: key-store, key-review, key-kernel, key-actions,
+the host (254; `apply_merges_stale_edits…` timed out under load and passes alone), vitest 1521
+(only `agent/host.test.ts`, known), typecheck, ownership, layers (394 = baseline), build.
 
 | Item | Status |
 |---|---|
