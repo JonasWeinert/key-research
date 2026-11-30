@@ -144,6 +144,15 @@ transports. The proxy forwards the running app's tool list, annotations, results
 The inspected new dependency licences and exact versions are in
 [sdk-dependencies.json](sdk-dependencies.json). Packaging regenerates third-party notices.
 
+## Agent sessions
+
+Key's own agent threads (`org.key.agent`) do not use these tokens. `org.key.api` provides the
+`org.key.api.sessions` seam (`apps/key-office/apps/key/src/shared/api-sessions.ts`): each running
+thread gets an in-memory caller whose grant covers its one workspace, with destructive calls asked
+on the thread's approval card and dialogs and drag-out asked in Key. Its MCP endpoint is a separate
+`127.0.0.1` listener on a random port that exists only while a thread runs, whether or not Allow
+local connections is on. Settings does not list these callers; stopping the thread revokes it.
+
 ## Generated reference and checks
 
 [Action reference](reference.md), [catalogue schemas](catalogue.json),

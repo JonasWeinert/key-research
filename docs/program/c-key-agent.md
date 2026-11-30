@@ -276,16 +276,22 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   ACP replay covers negotiation, capabilities, permissions, prompt and reconnect.
   DONE: upstream `effect-acp` client; 4 tests (negotiate+prompt, permission allow, cancel,
   reconnect via session/load). The reconnect segment is composed from the recorded frames.
-- [ ] 13 Wire B2 catalogue discovery/calls and context-change notifications to MCP;
+- [x] 13 Wire B2 catalogue discovery/calls and context-change notifications to MCP;
   test: in-process B2 integration proves stale/hidden tools cannot execute and
   selection/schema changes are reflected without a second catalogue.
-  INTERFACE DONE, live wiring waits for the B2 merge: `main/agent-tools.ts` `AgentToolGate` has
-  B2 ExternalActions' `list`/`run` shape, so `keyMcpServer(gate, clientId, workspaceId)` serves an
-  agent session unchanged. It narrows the catalogue through key-agent-core's selector, refuses
-  hidden/ungranted/other-workspace tools, and runs mutations only after a one-time approval that a
-  view change revokes. `agent-tools.test.ts` (5 tests, real Rust host). Remaining: create a B2 API
-  client per agent session, pass its MCP endpoint in `session.start` (`mcp`, already supported by
-  all three drivers), and route the gate's prompt to the approval card.
+  DONE after the main merge: org.key.api provides the `org.key.api.sessions` seam
+  (`main/api/sessions.ts`): each agent session gets its own in-memory caller (grant: its one
+  workspace, writes allowed, destructive asks, os [dialogs, dragOut] only, no links or file roots)
+  served on a private 127.0.0.1 listener that runs only while a session is open.
+  `main/agent/session-tools.ts` wraps that caller in `AgentToolGate`, so `keyMcpServer` lists and
+  runs only the view's tools; `session.start` passes the endpoint to Codex, Claude Code (private
+  0600 `--mcp-config` file, patch 0006: no token in argv) and ACP. Writes and B2's destructive
+  confirmations ask on the thread's approval card (one card per call); dialogs and drag-out ask in
+  Key's sheet; a view change withdraws pending questions. key-agent-core gained `destructive`,
+  grant patterns and `grant.set`. Tests: key-tools.test.ts (codex, claude and ACP replays call
+  Key's tools over loopback MCP: allowed read, approved and declined write, destructive write,
+  hidden tool refused, other workspace refused; plus the official MCP SDK client round trip on
+  localhost and view-change revocation), api/sessions.test.ts (2), key-agent-core 24+3.
 - [x] 14 Add app-wide sidebar placement and provider/session controls with B1 components;
   test: focused renderer tests cover existing-sidebar tab, standalone sidebar,
   active-view/selection intents, thread persistence and unavailable-provider states.
@@ -293,7 +299,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   "Show agent"; native views make room), context from the active view/document/selection sent
   as core revisions. Threads persist as private transcripts in key-agent-core (new
   `transcript.append/read`, 2 Rust tests). B1's List/ListRow are not in this branch, so rows follow
-  ui-standards by hand. Tests: AgentViews.test.tsx (5), model.test.ts (4), agent-service.test.ts (2,
+  ui-standards by hand (since the main merge: kit List/ListRow and ui-standards tokens). Tests: AgentViews.test.tsx (5), model.test.ts (4), agent-service.test.ts (2,
   real core + runtime + replay, including resume after restart).
 - [x] 15 Add the dedicated agent window, approvals, diff and terminal presentations;
   test: focused renderer tests cover thread/composer flow, approval decisions,
@@ -306,14 +312,14 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   DONE: `agent-specimen.vite.config.ts` + `scripts/agent-specimen.cjs`, 14 PNGs in
   /tmp/key-agent-shots (window approval/long/setup/narrow 960px, panel approval/setup/error, both
   themes), inspected. Limits: mocked host, no Electron chrome or vibrancy, no live streaming timing.
-- [ ] 17 Package the headless runtime and licences with Key, add factual About attribution;
+- [x] 17 Package the headless runtime and licences with Key, add factual About attribution;
   test: packaging manifest/notices checks and headless packaged-runtime protocol
   smoke; no production packaging or Electron launch in this sandbox.
-  PARTLY: build-backend.mjs builds key-agent-host and the runtime bundle; extraResources ship
-  them (backend/key-agent-host, key-agent/); the notices generator adds effect's licence and
-  notices after the licence audit; Settings › Acknowledgements opens that file with the
-  attribution. Not done: a packaged-app smoke and regenerating the committed
-  THIRD-PARTY-NOTICES.txt (this worktree's node_modules differ from packaging's).
+  DONE: extraResources ship backend/key-agent-host and key-agent/ (only the runtime entry and its
+  LICENSE files). `main/agent/packaged.test.ts` stages those resources as packaging does and runs
+  the host and the runtime under Electron's binary in Node mode with a fake `codex` (debug host
+  when no release build exists). THIRD-PARTY-NOTICES.txt regenerated (key-agent MIT, effect 4.1.6
+  MIT, no Anthropic SDK); `audit.mjs` `auditNotices` enforces that (audit.test.mjs).
 
 ## Progress
 
@@ -390,3 +396,21 @@ files were discarded and no user work existed at the start.
   pass; strict tsc on the runtime package and the app's agent files; theme-colour check clean.
 - Fork: `key` branch pushed to github.com/JonasWeinert/key-agent (5 commits). Apps, assets and
   other packages are still in the fork; only the audited allowlist reaches Key.
+
+### 2026-11-30 — on main: plugin, live tools, packaging
+
+- Merged main (58b04d9d). Conflicts: preload/index.ts (kept both bridges), App.tsx (main's
+  `shellUi.inspectorWidth` and palette; the agent's direct wiring then moved to contributions),
+  streams.md (kept A10, B2 and C). desktop.json was already current; inventory and notices
+  regenerated.
+- key-agent is the app plugin `org.key.agent` (plugins/first-party/org.key.agent.json): main side
+  `main/agent/plugin.ts` (MainPlugin; the kernel lends `openPage` and plugin seams), renderer side
+  `renderer/plugins/agent.tsx` contributing a `panels` entry (new shell point
+  `contributions/panels.tsx`, drawn by `EdgePanels` beside the inspector), the `agent` view (its
+  window is `index.html#view/agent/…` through `ContributedPage`), a `palette` row (the palette now
+  shows contributed rows) and Settings › Agent. No layer-baseline entries were added.
+- Fixed on the way: the sidebar mapped the library ("sources") to `home`; views now map to the
+  core's view names. The sidebar reopens the workspace's last thread.
+- Screenshots (inspected): /tmp/key-agent-shots, 14 PNGs, panel inside the shell's CSS and
+  contribution path, window via the contributed page, light and dark. Limits: mocked host, no
+  Electron chrome or vibrancy, the shell around the panel is a static frame, not a live App.
