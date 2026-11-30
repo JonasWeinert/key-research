@@ -79,7 +79,7 @@ function SettingsForm({ plugin, page }: { plugin: PluginSummary; page: SettingsP
     void bridge.settings(plugin.id, next);
   };
   return (
-    <div className="kx-kit-settings">
+    <div className="kx-kit-settings key-ui-root">
       <KitView tree={settingsTree(page.schema, values)} host={{ dispatch: (handler, [value]) => set(handler, value), action: () => {}, asset: () => Promise.resolve(null), item: () => Promise.resolve(null) }} />
     </div>
   );

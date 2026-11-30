@@ -1,0 +1,71 @@
+// The plugin runtime's end-to-end harness: Electron's main process with the real pool, sandbox,
+// router, interim kernel and IPC (src/main/plugin-runtime), a small in-memory library behind the
+// catalogue, and one hidden window showing the shell's harness page with the app's preload.
+// Built by build-harness.mjs; driven by e2e.cjs, escape.cjs and measure.cjs.
+import { app, BrowserWindow, protocol } from "electron";
+import { join, resolve } from "node:path";
+import { loadDevPlugin } from "../../src/main/plugin-runtime/dev-loader";
+import { startPluginHost } from "../../src/main/plugin-runtime/ipc";
+import { POOL_SCHEME_PRIVILEGES } from "../../src/main/plugin-runtime/sandbox";
+import { WEBVIEW_SCHEME_PRIVILEGES } from "../../src/main/plugin-runtime/webview";
+import type { Tier } from "../../src/main/plugin-runtime/pool";
+
+protocol.registerSchemesAsPrivileged([POOL_SCHEME_PRIVILEGES, WEBVIEW_SCHEME_PRIVILEGES]);
+if (process.env.KEY_USER_DATA) app.setPath("userData", process.env.KEY_USER_DATA);
+app.on("window-all-closed", () => {});
+// Headless: no Dock icon, no focus.
+if (process.platform === "darwin") app.dock?.hide();
+
+const appRoot = resolve(__dirname, "../..");
+interface Source { id: string; title: string; pages?: string; tags: string[] }
+const library = new Map<string, Source>([
+  ["src-long", { id: "src-long", title: "Attention and effort in reading long texts", pages: "201–236", tags: [] }],
+  ["src-short", { id: "src-short", title: "A note on skimming", pages: "12-19", tags: [] }],
+  ["src-none", { id: "src-none", title: "An untitled preprint", tags: [] }],
+]);
+const calls: { name: string; params: unknown; gesture?: boolean }[] = [];
+const audit: { caller: string; action: string; ok: boolean }[] = [];
+const logs: { pluginId: string; level: string; message: string }[] = [];
+const settings = new Map<string, Record<string, unknown>>();
+
+async function run(name: string, params: Record<string, unknown>, options: { gesture?: boolean }) {
+  calls.push({ name, params, ...(options.gesture ? { gesture: true } : {}) });
+  if (params.workspaceId !== "harness") return { ok: false as const, error: { action: name, code: "invalid_params" as const, message: "workspaceId must name one workspace" } };
+  if (name === "library.source.get") return { ok: true as const, result: structuredClone(library.get(String(params.id)) ?? null) };
+  if (name === "library.source.tag") {
+    for (const id of (params.ids as string[]) ?? []) {
+      const source = library.get(id);
+      if (!source) continue;
+      source.tags = [...source.tags.filter((t) => !((params.remove as string[]) ?? []).includes(t)), ...((params.add as string[]) ?? []).filter((t) => !source.tags.includes(t))];
+    }
+    return { ok: true as const, result: null };
+  }
+  return { ok: false as const, error: { action: name, code: "unknown_action" as const, message: "No such action" } };
+}
+
+void app.whenReady().then(async () => {
+  const folders = (process.env.KEY_HARNESS_PLUGINS ?? "").split(":").filter(Boolean);
+  const tier = (process.env.KEY_HARNESS_TIER ?? "development") as Tier;
+  const plugins = await Promise.all(folders.map(async (folder) => ({ ...(await loadDevPlugin(folder)), tier })));
+  const host = startPluginHost({
+    preloadDir: join(appRoot, "out/preload"),
+    run,
+    destructive: (name) => name === "library.source.delete",
+    window: (contents) => BrowserWindow.fromWebContents(contents),
+    log: (pluginId, level, message) => logs.push({ pluginId, level, message }),
+    settings: { get: (id) => ({ ...(settings.get(id) ?? {}) }), set: (id, values) => void settings.set(id, values) },
+    audit: (caller, action, ok) => void audit.push({ caller: `${caller.kind}:${caller.pluginId}`, action, ok }),
+    pool: JSON.parse(process.env.KEY_HARNESS_POOL ?? "{}"),
+  }, plugins);
+  (globalThis as Record<string, unknown>).__harness = { host, library, calls, logs, audit, settings, appMetrics: () => app.getAppMetrics() };
+  if (process.env.KEY_HARNESS_WINDOW === "0") return;
+  const window = new BrowserWindow({
+    show: false,
+    width: 760,
+    height: 640,
+    paintWhenInitiallyHidden: true,
+    webPreferences: { preload: join(appRoot, "out/preload/index.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  const search = new URLSearchParams({ theme: process.env.KEY_HARNESS_THEME ?? "light", source: process.env.KEY_HARNESS_SOURCE ?? "src-long" });
+  await window.loadFile(join(appRoot, "out/plugin-harness/plugin-ui/harness.html"), { search: search.toString() });
+});

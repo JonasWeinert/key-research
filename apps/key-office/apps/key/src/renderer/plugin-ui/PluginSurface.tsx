@@ -126,7 +126,7 @@ export function PluginSurface({ pluginId, pluginName, render, props, item, fill 
   if (!bridge) return null;
   if (status.state === "stopped")
     return (
-      <div className="kx-kit-surface" data-fill={fill || undefined} data-state="stopped">
+      <div className="kx-kit-surface key-ui-root" data-fill={fill || undefined} data-state="stopped">
         <EmptyState title={`${pluginName} stopped`} action={<Button type="button" density="compact" onClick={() => bridge.restart(pluginId)}>Restart</Button>}>
           {status.message ?? "It stopped responding."}
         </EmptyState>
@@ -134,12 +134,12 @@ export function PluginSurface({ pluginId, pluginName, render, props, item, fill 
     );
   if (refused)
     return (
-      <div className="kx-kit-surface" data-fill={fill || undefined} data-state="refused">
+      <div className="kx-kit-surface key-ui-root" data-fill={fill || undefined} data-state="refused">
         <EmptyState title={`${pluginName} can’t be shown`}>{`Key refused what it drew: ${refused}.`}</EmptyState>
       </div>
     );
   return (
-    <div className="kx-kit-surface" data-fill={fill || undefined} data-state={status.state} aria-busy={!tree || undefined} data-plugin={pluginId}>
+    <div className="kx-kit-surface key-ui-root" data-fill={fill || undefined} data-state={status.state} aria-busy={!tree || undefined} data-plugin={pluginId}>
       <KitView tree={tree} host={host} />
     </div>
   );

@@ -7,7 +7,7 @@ import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import type { Manifest, UiSource } from "@key/plugin-api";
 import type { ActionReply } from "../../shared/actions";
-import { InterimKernel, type KernelBridge } from "./kernel-bridge";
+import { InterimKernel, type KernelBridge, type PluginCaller } from "./kernel-bridge";
 import { RendererPool, type PoolOptions } from "./pool";
 import { cleanSettings, PluginRuntime, type PluginSettingsStore, type SurfaceSink } from "./runtime";
 import { ElectronSandbox, electronChannel } from "./sandbox";
@@ -24,6 +24,8 @@ export interface PluginHostDeps {
   kernel?: KernelBridge;
   log?(pluginId: string, level: string, message: string): void;
   settings?: PluginSettingsStore;
+  /** Every plugin call the kernel answered (K1's sealed audit log takes this over). */
+  audit?(caller: PluginCaller, action: string, ok: boolean): void;
 }
 
 /** Plugin settings in one JSON file (userData/plugin-settings.json), until K2's plugin data. */
@@ -65,13 +67,20 @@ export function startPluginHost(deps: PluginHostDeps, plugins: DevPlugin[]) {
     sandbox.onExit(() => sandboxes.delete(sandbox));
     return sandbox;
   }, deps.pool, { crashed: (_renderer, lost, reason) => runtime.lost(lost, reason) });
-  const kernel = deps.kernel ?? new InterimKernel({
+  const decide: KernelBridge = deps.kernel ?? new InterimKernel({
     manifest: (id) => runtime.manifest(id),
     run: deps.run,
     destructive: deps.destructive,
     pluginAction: (id, name, params) => runtime.runAction(id, name, params),
     pluginIds: () => runtime.pluginIds(),
   });
+  const kernel: KernelBridge = {
+    reply: async (caller, action, params, options) => {
+      const reply = await decide.reply(caller, action, params, options);
+      deps.audit?.(caller, action, reply.ok);
+      return reply;
+    },
+  };
   const runtime: PluginRuntime = new PluginRuntime({ pool, kernel, channel: electronChannel, log: deps.log, settings: deps.settings });
   const roots = new Map<string, string>();
   for (const plugin of plugins) {
