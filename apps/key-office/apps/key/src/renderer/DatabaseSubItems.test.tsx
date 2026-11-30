@@ -71,3 +71,46 @@ it("keeps the latest check visible and restores the confirmed value after failur
   expect(check().getAttribute("aria-checked")).toBe("false");
   await act(async () => root.unmount()); element.remove();
 });
+
+it("refreshes sub-items when the workspace changes", async () => {
+  const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  let title = "Before";
+  const invoke: Invoke = async <T,>(command: string) => {
+    if (command === "store_database_window") return { revision: 1, rows: [{ id: "c", rank: "A", subject: null, cells: { title }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
+    throw Error(command);
+  };
+  const listeners = new Map<string, (value: unknown) => void>();
+  const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => { listeners.delete(event); }; };
+  const client = { databaseId: "db", schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] }, whenSettled: async () => {} } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" on={on} leave={async () => {}} />); });
+  expect(element.textContent).toContain("Before");
+  title = "After";
+  await act(async () => { listeners.get("database-changed")?.({ workspaceId: "w", databaseId: "db" }); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(element.textContent).toContain("After");
+  await act(async () => root.unmount()); element.remove();
+});
+
+it("replaces pages instead of retaining all previously viewed children", async () => {
+  const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_window") {
+      const offset = Number(args?.offset);
+      return { revision: 1, rows: Array.from({ length: Math.min(50, 101 - offset) }, (_, index) => ({ id: `c${offset + index}`, rank: "A", subject: null, cells: { title: `Child ${offset + index}` }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false })), total: 101, groups: [], resolvedRefs: [] } as T;
+    }
+    throw Error(command);
+  };
+  const client = { databaseId: "db", schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] } } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={async () => {}} />); });
+  expect(element.textContent).toContain("Child 0");
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Next")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(element.textContent).toContain("Child 50");
+  expect(element.textContent).not.toContain("Child 0");
+  expect(element.querySelectorAll(".key-db-subitem")).toHaveLength(50);
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Next")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(element.querySelectorAll(".key-db-subitem")).toHaveLength(1);
+  expect(element.textContent).toContain("Child 100");
+  await act(async () => { [...element.querySelectorAll("button")].find(button => button.textContent === "Previous")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(element.textContent).toContain("Child 50");
+  expect(element.textContent).not.toContain("Child 100");
+  await act(async () => root.unmount()); element.remove();
+});

@@ -12,7 +12,7 @@ export type DatabaseLayout = "table" | "board" | "list" | "gallery" | "calendar"
 export interface DatabaseSchema { columns: DatabaseColumn[]; titleColumn: string; doneColumn?: string | null; views: Record<string, unknown>[] }
 export interface DatabaseRow { id: string; rank: string; subject: DatabaseRef | null; cells: Record<string, unknown>; revision: number; createdAt: number; updatedAt: number }
 export interface DatabaseWindowRow extends DatabaseRow { parentId: string | null; depth: number; childCount: number; childDone: number; context: boolean }
-export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string }
+export interface DatabasePageRow extends DatabaseRow { databaseId: string; body: string; parentId?: string | null }
 export type DatabaseFilter = { kind: "all" | "any"; filters: DatabaseFilter[] } | { kind: "not"; filter: DatabaseFilter } | { kind: "condition"; column: string; op: string; value: unknown };
 export interface DatabaseViewSpec { filter?: DatabaseFilter | null; sorts?: { column: string; descending?: boolean }[]; group?: string | null; search?: string; nested?: boolean; collapsedRows?: string[]; utcOffsetMinutes?: number }
 export interface DatabaseWindow { revision: number; rows: DatabaseWindowRow[]; groups: { key: string; value: unknown; count: number; offset: number }[]; total: number; resolvedRefs: ResolvedDatabaseRef[] }
@@ -118,7 +118,9 @@ export class DatabaseClient {
   error: unknown = null;
 
   constructor(private commands: Commands, private workspaceId: string, readonly databaseId: string, on: OnEvent) {
-    this.offs = [on("library-changed", () => this.eventRefresh()), on("database-changed", value => {
+    this.offs = [on("library-changed", () => this.eventRefresh()), on("library-sources-changed", value => {
+      if ((value as { workspaceId?: string } | null)?.workspaceId === this.workspaceId) this.eventRefresh();
+    }), on("database-changed", value => {
       const event = value as { workspaceId?: string; databaseId?: string; revision?: number } | null;
       if (event?.workspaceId !== this.workspaceId || event.databaseId !== this.databaseId) return;
       if (this.applying) {

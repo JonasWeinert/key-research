@@ -117,3 +117,24 @@ it("rolls back overlapping failed edits to the last confirmed cell value", async
   await act(async () => { failures[1](Error("second failed")); await Promise.resolve(); });
   expect(checkbox().getAttribute("aria-checked")).toBe("false");
 });
+
+it("refreshes bound titles on background changes without replacing the open body", async () => {
+  let title = "Before", body = "Local body";
+  const row = () => ({ id: "r", databaseId: "db", rank: "A", subject: { kind: "source", id: "s" }, cells: { title: "stale" }, body, revision: 1, createdAt: 0, updatedAt: 0, parentId: null });
+  const invoke: Invoke = async <T,>(command: string) => {
+    if (command === "store_database_row") return row() as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row()), depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title, exists: true }] } as T;
+    if (command === "store_database_resolve") return [{ kind: "source", id: "s", title, exists: true }] as T;
+    throw Error(command);
+  };
+  const listeners = new Map<string, Set<(value: unknown) => void>>();
+  const on = (event: string, callback: (value: unknown) => void) => { const callbacks = listeners.get(event) ?? new Set(); callbacks.add(callback); listeners.set(event, callbacks); return () => { callbacks.delete(callback); }; };
+  const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }], views: [] }, whenSettled: async () => {} } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} on={on} workspaceId="w" onClose={() => {}} />); });
+  await vi.waitFor(() => expect(host.querySelector("h2")?.textContent).toBe("Before"));
+  title = "After"; body = "Different remote body";
+  await act(async () => { listeners.get("library-sources-changed")?.forEach(callback => callback({ workspaceId: "w" })); await new Promise(resolve => setTimeout(resolve, 0)); });
+  expect(host.querySelector("h2")?.textContent).toBe("After");
+  expect(host.querySelector(".ProseMirror")?.textContent).toContain("Local body");
+  expect(host.querySelector(".ProseMirror")?.textContent).not.toContain("Different remote body");
+});

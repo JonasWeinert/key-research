@@ -6,33 +6,44 @@ import { databaseCommands, type DatabaseClient, type DatabaseWindowRow, type Res
 import { openDatabaseReference } from "./DatabaseRelationChips";
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
+import { subscribeDatabaseRefresh } from "./database-events";
 
 /** Direct children are queried by the host, independent of the current view's filter. */
-export function DatabaseSubItems({ client, rowId, invoke, workspaceId, leave }: {
+export function DatabaseSubItems({ client, rowId, invoke, workspaceId, on, leave }: {
   client: DatabaseClient; rowId: string; invoke: Invoke; workspaceId: string; leave: (action: () => void | Promise<void>) => Promise<void>;
+  on?: (event: string, callback: (value: unknown) => void) => () => void;
 }) {
-  const [page, setPage] = useState<{ rows: DatabaseWindowRow[]; refs: ResolvedDatabaseRef[]; total: number }>({ rows: [], refs: [], total: 0 });
+  const [page, setPage] = useState<{ rows: DatabaseWindowRow[]; refs: ResolvedDatabaseRef[]; total: number; offset: number }>({ rows: [], refs: [], total: 0, offset: 0 });
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const writes = useRef(new Map<string, { confirmed: boolean; pending: { value: boolean }[] }>());
+  const request = useRef(0);
+  const pageOffset = useRef(0);
   const commands = useCallback(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
-  const load = useCallback(async (offset = 0) => {
+  const load: (offset?: number) => Promise<void> = useCallback(async (offset = 0): Promise<void> => {
+    const currentRequest = ++request.current;
     const result = await commands().window(client.databaseId, { filter: { kind: "condition", column: "$parent", op: "is", value: rowId } }, offset, 50);
+    if (currentRequest !== request.current) return;
+    if (offset > 0 && offset >= result.total) return load(result.total ? Math.floor((result.total - 1) / 50) * 50 : 0);
     const rows = result.rows.map(row => {
       const column = client.schema?.doneColumn;
       const state = column ? writes.current.get(JSON.stringify([row.id, column])) : undefined;
       return state && column && state.pending.length ? { ...row, cells: { ...row.cells, [column]: state.pending[state.pending.length - 1].value } } : row;
     });
-    setPage(previous => offset ? { rows: [...previous.rows, ...rows], refs: [...previous.refs, ...result.resolvedRefs], total: result.total } : { rows, refs: result.resolvedRefs, total: result.total });
+    pageOffset.current = offset;
+    setPage({ rows, refs: result.resolvedRefs, total: result.total, offset });
   }, [client, commands, rowId]);
-  useEffect(() => { let active = true; setPage({ rows: [], refs: [], total: 0 });
-    const run = async () => {
-      const result = await commands().window(client.databaseId, { filter: { kind: "condition", column: "$parent", op: "is", value: rowId } }, 0, 50);
-      if (active) setPage({ rows: result.rows, refs: result.resolvedRefs, total: result.total });
-    };
-    void run().catch(() => { if (active) toast("Could not load sub-items. Try again."); });
-    return () => { active = false; writes.current.clear(); };
-  }, [client, commands, rowId]);
+  useEffect(() => { let active = true; pageOffset.current = 0; setPage({ rows: [], refs: [], total: 0, offset: 0 });
+    void load().catch(() => { if (active) toast("Could not load sub-items. Try again."); });
+    return () => { active = false; request.current++; writes.current.clear(); };
+  }, [load]);
+  useEffect(() => {
+    if (!on) return;
+    let active = true;
+    const refresh = () => { void client.whenSettled().then(() => active ? load(pageOffset.current) : undefined).catch(() => { if (active) toast("Could not load sub-items. Try again."); }); };
+    const off = subscribeDatabaseRefresh(on, workspaceId, client.databaseId, refresh);
+    return () => { active = false; off(); };
+  }, [on, client, workspaceId, load]);
   const titleColumn = client.schema?.columns.find(column => column.id === client.schema?.titleColumn);
   const checkColumn = client.schema?.columns.find(column => column.id === client.schema?.doneColumn && column.type === "checkbox");
   const add = async () => {
@@ -70,7 +81,11 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, leave }: 
       }} />}
       <Button type="button" onClick={() => void leave(() => openDatabaseReference({ kind: "record", id: client.databaseId, anchor: `row:${row.id}` }, [], invoke, workspaceId))}>{titleColumn ? displayCell(titleColumn, row, page.refs) || "Untitled row" : "Untitled row"}</Button>
     </div>)}
-    {page.rows.length < page.total && <Button type="button" onClick={() => void load(page.rows.length).catch(() => toast("Could not load sub-items. Try again."))}>Show more</Button>}
+    {(page.offset > 0 || page.offset + page.rows.length < page.total) && <div className="key-db-layout-pages">
+      <span>Sub-items {page.offset + 1}–{page.offset + page.rows.length} of {page.total}</span>
+      <Button type="button" disabled={!page.offset} onClick={() => void load(Math.max(0, page.offset - 50)).catch(() => toast("Could not load sub-items. Try again."))}>Previous</Button>
+      <Button type="button" disabled={page.offset + page.rows.length >= page.total} onClick={() => void load(page.offset + page.rows.length).catch(() => toast("Could not load sub-items. Try again."))}>Next</Button>
+    </div>}
     <form onSubmit={event => { event.preventDefault(); void add(); }}><Input aria-label="New sub-item title" value={title} onChange={event => setTitle(event.target.value)} placeholder="New sub-item" /><Button type="submit" disabled={busy || !title.trim()}>Add</Button></form>
   </section>;
 }

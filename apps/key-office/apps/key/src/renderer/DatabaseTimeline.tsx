@@ -6,6 +6,7 @@ import { cellOptions, dateParts, displayCell } from "./database-cell-model";
 import { timelineBar, timelineDateOps, timelineTickLabel, timelineTicks, timelineViewSpec, type TimelineZoom } from "./database-timeline-model";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
+import { subscribeDatabaseRefresh } from "./database-events";
 
 const DAY = 86_400_000, DAYS = 366, PAGE = 200, ROW = 40;
 const dateString = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
@@ -35,7 +36,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
     const update = () => setViewport({ left: element.scrollLeft, width: element.clientWidth || 800 });
     update(); const observer = new ResizeObserver(update); observer.observe(element); return () => observer.disconnect();
   }, [width, axisStart, valid]);
-  useEffect(() => { const refresh = () => setGeneration(n => n + 1); const offDb = on("database-changed", value => { const event = value as { databaseId?: string; workspaceId?: string }; if (event?.databaseId === client.databaseId && event.workspaceId === workspaceId) refresh(); }); const offLibrary = on("library-changed", refresh); return () => { offDb(); offLibrary(); }; }, [on, client, workspaceId]);
+  useEffect(() => subscribeDatabaseRefresh(on, workspaceId, client.databaseId, () => setGeneration(n => n + 1)), [on, client, workspaceId]);
   useEffect(() => { setOffset(0); }, [specKey, range.start, range.end, startColumn, endColumn]);
   useEffect(() => {
     if (!valid) return;

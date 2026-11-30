@@ -591,6 +591,7 @@ export default function UserDatabasePage(
           total={total ?? 0}
           spec={spec}
           invoke={invoke}
+          on={on}
           workspaceId={workspaceId}
           onClose={() => setPeek(undefined)}
           onNavigate={async (direction) => {

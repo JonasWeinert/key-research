@@ -10,6 +10,7 @@ import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type Data
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
+import { subscribeDatabaseRefresh } from "./database-events";
 
 type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
 type Drag = { row: DatabaseWindowRow; group: string };
@@ -29,9 +30,7 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
   const drag = useRef<Drag | null>(null);
   useEffect(() => {
     const refresh = () => setGeneration(value => value + 1);
-    const offDb = on("database-changed", value => { const event = value as { databaseId?: string; workspaceId?: string }; if (event?.databaseId === client.databaseId && event.workspaceId === workspaceId) refresh(); });
-    const offLibrary = on("library-changed", refresh);
-    return () => { offDb(); offLibrary(); };
+    return subscribeDatabaseRefresh(on, workspaceId, client.databaseId, refresh);
   }, [on, client, workspaceId]);
   useEffect(() => {
     if (!column) { setMetadata(undefined); return; }

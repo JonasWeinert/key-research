@@ -12,11 +12,13 @@ import { databaseCommands, type DatabaseClient, type DatabasePageRow, type Datab
 import { openDatabaseReference, relationItems } from "./DatabaseRelationChips";
 import { Icon } from "./icons";
 import { DatabaseRowBodyWriter } from "./database-row-body";
+import { subscribeDatabaseRefresh } from "./database-events";
 import type { Invoke } from "./library-api";
 
 /** Row properties and markdown body are read only when the row page is opened. */
-export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, workspaceId, onClose, onNavigate }: {
+export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, workspaceId, on, onClose, onNavigate }: {
   client: DatabaseClient; rowId: string; index: number; total: number; spec: DatabaseViewSpec; invoke: Invoke; workspaceId: string; onClose: () => void; onNavigate: (direction: -1 | 1) => Promise<void>;
+  on?: (event: string, callback: (value: unknown) => void) => () => void;
 }) {
   const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
@@ -49,6 +51,37 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
     })().catch(() => { if (active) toast("Could not open this row. Try again."); });
     return () => { active = false; alive.current = false; };
   }, [client, rowId, index, commands]);
+  useEffect(() => {
+    if (!on || !row) return;
+    let active = true, request = 0;
+    const refresh = () => {
+      const currentRequest = ++request;
+      void (async () => {
+        await client.whenSettled();
+        const full = await commands.row(client.databaseId, rowId);
+        if (!full) { if (active && currentRequest === request) setRow(null); return; }
+        const parentRef: DatabaseRef | undefined = full.parentId ? { kind: "record", id: client.databaseId, anchor: `row:${full.parentId}` } : undefined;
+        const items: DatabaseRef[] = [
+          ...(full.subject ? [full.subject] : []),
+          ...(client.schema?.columns.filter(column => column.type === "relation").flatMap(column => relationItems(full.cells[column.id])) ?? []),
+          ...(parentRef ? [parentRef] : []),
+        ];
+        const ends = await commands.resolve(items);
+        if (!active || currentRequest !== request) return;
+        const parentEnd = parentRef && ends.find(end => end.kind === parentRef.kind && end.id === parentRef.id && end.anchor === parentRef.anchor);
+        setParent(full.parentId && parentEnd ? { id: full.parentId, title: parentEnd.anchorLabel || parentEnd.title || "Untitled row" } : undefined);
+        setRefs(ends);
+        setRow(previous => {
+          if (!previous || previous.id !== rowId) return previous;
+          const cells = { ...full.cells };
+          for (const [column, state] of cellWrites.current) if (state.pending.length) cells[column] = state.pending[state.pending.length - 1].value;
+          return { ...full, body: previous.body, cells };
+        });
+      })().catch(() => { if (active && currentRequest === request) toast("Could not refresh this row. Try again."); });
+    };
+    const off = subscribeDatabaseRefresh(on, workspaceId, client.databaseId, refresh);
+    return () => { active = false; off(); };
+  }, [on, client, commands, rowId, row?.id, workspaceId]);
   const leave = async (action: () => void | Promise<void>) => {
     if (closing) return;
     const active = document.activeElement as HTMLElement | null;
@@ -103,7 +136,7 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
               }
             }} />
         </div>)}</div>
-        <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} leave={leave} />
+        <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} on={on} leave={leave} />
         <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).catch(() => { if (alive.current) toast("Could not save the row body. Try again."); }); }}
           searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
           citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />

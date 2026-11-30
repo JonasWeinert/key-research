@@ -143,6 +143,12 @@ describe("database client", () => {
     listeners.get("library-changed")?.(undefined);
     await settled();
     expect(calls.filter(call => call.command === "store_database_window").length).toBe(before + 6);
+    listeners.get("library-sources-changed")?.({ workspaceId: "other" });
+    await settled();
+    expect(calls.filter(call => call.command === "store_database_window").length).toBe(before + 6);
+    listeners.get("library-sources-changed")?.({ workspaceId: "w" });
+    await settled();
+    expect(calls.filter(call => call.command === "store_database_window").length).toBe(before + 9);
     client.dispose();
     expect(listeners.size).toBe(0);
   });
@@ -160,6 +166,7 @@ describe("database client", () => {
     expect(client.rowAt(0)).toBeUndefined();
     const before = calls.length;
     listeners.get("library-changed")?.(null);
+    listeners.get("library-sources-changed")?.({ workspaceId: "w" });
     listeners.get("database-changed")?.({ workspaceId: "w", databaseId: "db", revision: 2 });
     setRevision(2);
     write.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null });

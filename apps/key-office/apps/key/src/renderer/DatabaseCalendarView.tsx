@@ -5,6 +5,7 @@ import { calendarRange, calendarViewSpec, moveCalendarDate } from "./database-ca
 import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindowRow, type ResolvedDatabaseRef } from "./database-client";
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
+import { subscribeDatabaseRefresh } from "./database-events";
 
 const PAGE = 200;
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
@@ -22,7 +23,7 @@ export function DatabaseCalendarView({ client, invoke, workspaceId, spec, dateCo
   const range = calendarRange(anchor, mode);
   const specKey = JSON.stringify(spec);
   const valid = client.schema?.columns.some(column => column.id === dateColumn && column.type === "date");
-  useEffect(() => { const refresh = () => setGeneration(n => n + 1); const offDb = on("database-changed", value => { const event = value as { databaseId?: string; workspaceId?: string }; if (event?.databaseId === client.databaseId && event.workspaceId === workspaceId) refresh(); }); const offLibrary = on("library-changed", refresh); return () => { offDb(); offLibrary(); }; }, [on, client, workspaceId]);
+  useEffect(() => subscribeDatabaseRefresh(on, workspaceId, client.databaseId, () => setGeneration(n => n + 1)), [on, client, workspaceId]);
   useEffect(() => { setDatedOffset(0); setUndatedOffset(0); }, [specKey, range.start, range.end, dateColumn]);
   useEffect(() => {
     if (!valid) return;

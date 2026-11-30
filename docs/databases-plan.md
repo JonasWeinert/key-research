@@ -390,6 +390,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 connects `library-sources-changed` to database windows and custom layouts,
+  scoped by workspace, and refreshes open row sheets and their sub-items without
+  replacing an in-progress body or pending checks. The sub-item sheet now replaces
+  50-row pages instead of accumulating them. Eight focused files (52 tests) and
+  Electron typecheck passed. The review continues; 6c.7's host relation response
+  remains unbounded and its paging command is not yet implemented.
+
 - Hidden panes also clear an interrupted drag's fallback row and resolved refs, and
   release row-menu watches. Twenty-seven focused tests and Electron typecheck passed.
 
