@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
 import type { ApiClient, ApiGrant } from "../../shared/local-api";
 
@@ -62,6 +62,11 @@ export class ApiCredentials {
     const validated = validateGrant(grant);
     return this.serial(async () => {
       if (this.clients.length >= 128) throw Error("Revoke an API client before adding another");
+      validated.fileRoots = [...new Set(await Promise.all(validated.fileRoots.map(async root => {
+        const canonical = await realpath(root);
+        if (!(await stat(canonical)).isDirectory()) throw Error("API file roots must be directories");
+        return canonical;
+      })))];
       const token = `key_${randomBytes(32).toString("base64url")}`;
       const client: StoredClient = { id: randomUUID(), name: name.trim(), createdAt: new Date().toISOString(), grant: validated, digest: hash(token) };
       const next = [...this.clients, client];

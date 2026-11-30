@@ -3,6 +3,7 @@ import type { ApiClient } from "../../shared/local-api";
 import type { UiWindow } from "../../shared/actions-ui";
 import type { ActionCatalogueService } from "../actions";
 import type { ApiCredentials } from "./credentials";
+import { externalSpec } from "./approval";
 import { rejectRequest } from "./request";
 export interface OfficeAccess {
   authorize(client: ApiClient, workspaceId: string, spec: ActionSpec, params: Record<string, unknown>): Promise<void>;
@@ -31,7 +32,7 @@ export class ExternalActions {
     await this.client(clientId, workspaceId);
     const catalogue = await this.deps.catalogue.list(workspaceId);
     await this.client(clientId, workspaceId);
-    return catalogue;
+    return { ...catalogue, actions: catalogue.actions.map(externalSpec) };
   }
   private windowAllowed(client: ApiClient, window: UiWindow): boolean {
     return workspaceAllowed(client, window.workspaceId) && window.tabs.every(tab => tab.views.every(view => !view.workspaceId || workspaceAllowed(client, view.workspaceId)));

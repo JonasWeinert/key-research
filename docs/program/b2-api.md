@@ -140,6 +140,14 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 
 ## Deviations
 
+- Inspecting Office source found `document.exportFor` declares `mutates: false` despite
+  writing a file, and `document.close` discards unsaved recovery with the same false fact.
+  B2 conservatively upgrades those two external discovery facts to writes without changing
+  their schemas/implementations. Read-only scopes and approval/tool hints use the corrected
+  facts. B1 should correct the original metadata later. Generic Office commands/queries and
+  batches require an explicit all-workspace/all-action/filesystem-root grant, because B1's
+  escape hatches cannot safely constrain nested paths with a narrower grant.
+
 - B1 is explicitly still in flight on this branch; B2 exposes its exported catalogue,
   without claiming catalogue completeness or waiting for its unrelated UI migrations.
 - Current specs have `mutates` but no destructive annotation. Confirm every write and
@@ -165,7 +173,7 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
   Test: `main/api/http.test.ts` (unknown/closed inputs, routing and identical replies).
 - [x] 5 Add ordered, scoped SSE events with replay, backpressure and revocation cleanup.
   Test: `main/api/events.test.ts` and REST event-order assertions.
-- [ ] 6 Add write confirmation and canonical Office file/document confinement.
+- [x] 6 Add write confirmation and canonical Office file/document confinement.
   Test: `main/api/approval.test.ts` and `main/api/office-scope.test.ts`.
 - [ ] 7 Add opt-in loopback listener lifecycle, configurable port and bounded shutdown.
   Test: `main/api/server.test.ts`; write opt-in `server.socket.test.ts` for the reviewer.
