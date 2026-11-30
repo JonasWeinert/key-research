@@ -793,7 +793,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               )}
               <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
               {source.doi && (
-                <button onClick={() => void invoke("store_retraction_check", { ids: [sourceId] }, workspaceId).then(() => void loadSource())}>Check for retraction</button>
+                <button onClick={() => void libraryAction("library.retractions.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
               )}
               <button onClick={reindex}>Re-index</button>
             </div>

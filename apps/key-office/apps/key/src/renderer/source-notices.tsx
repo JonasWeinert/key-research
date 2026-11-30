@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Notices at the top of a source's page: a retraction, withdrawal, expression of concern or
 // correction (OpenAlex's flag and Crossref's notices, which carry the Retraction Watch
 // data), with the notice's link and a per-source "Not a concern"; and the other versions
@@ -21,7 +22,7 @@ export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { i
   const kind = source.retractionKind;
   const notice = source.retractionNotice;
   const dismiss = (dismissed: boolean) =>
-    void invoke("store_retraction_dismiss", { ids: [source.id], dismissed }, workspaceId).then(() => {
+    void libraryAction("library.retractions.dismiss", { ids: [source.id], dismissed, workspaceId }).then(() => {
       onChanged();
       libraryChanged();
     });
@@ -88,7 +89,7 @@ export function VersionsLine({ invoke, workspaceId, sourceId }: { invoke: Invoke
   const [versions, setVersions] = useState<Source[]>([]);
   useEffect(() => {
     let live = true;
-    void invoke<Source[]>("store_versions", { id: sourceId }, workspaceId)
+    void libraryAction("library.versions.list", { id: sourceId, workspaceId })
       .then((v) => live && setVersions(v))
       .catch(() => {});
     return () => {

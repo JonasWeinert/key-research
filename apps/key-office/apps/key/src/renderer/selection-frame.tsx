@@ -25,7 +25,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocal
 export const errorText = (e: unknown) => String(e).replace(/^Error: (Error invoking remote method '[^']+': )?(Error: )?/, "");
 
 /** The overview `command` answers for `ids`, read again when they change or `version` does. */
-export function useOverview<T>(invoke: Invoke, workspaceId: string, command: string, ids: string[], version = 0) {
+export function useOverview<T>(invoke: Invoke, workspaceId: string, command: string | ((workspaceId: string, ids: string[], supersede: string) => Promise<T>), ids: string[], version = 0) {
   const [answer, setAnswer] = useState<{ key: string; overview: T }>();
   const key = useRef(`selection:${Math.random().toString(36).slice(2)}`);
   const idsKey = ids.join("\n");
@@ -33,7 +33,9 @@ export function useOverview<T>(invoke: Invoke, workspaceId: string, command: str
     let live = true;
     // A short wait while the selection is still being extended (⇧-arrows, ⌘-clicks).
     const t = setTimeout(() => {
-      void invoke<T>(command, { ids: idsKey ? idsKey.split("\n") : [], $supersede: key.current }, workspaceId)
+      const ids = idsKey ? idsKey.split("\n") : [];
+      const result = typeof command === "function" ? command(workspaceId, ids, key.current) : invoke<T>(command, { ids, $supersede: key.current }, workspaceId);
+      void result
         .then((overview) => live && setAnswer({ key: idsKey, overview }))
         .catch(() => {});
     }, 90);

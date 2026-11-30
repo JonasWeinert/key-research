@@ -432,7 +432,7 @@ export default function ReferenceLibrary({
     if (id === "duplicates") setScope("duplicates");
     if (id === "retractions") {
       setScope("retracted");
-      void invoke("store_retractions_seen", {}, workspaceId).then(hygiene.reload);
+      void libraryAction("library.retractions.seen", { workspaceId }).then(hygiene.reload);
     }
   });
   const pauseIndexing = (paused: boolean) => void libraryAction("library.index.control", { action: paused ? "pause" : "resume", workspaceId });

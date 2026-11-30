@@ -208,11 +208,10 @@ tests and explicit reviewer integration checks for those.
   portable catalogue/route tests, host compile, and `actions-priority.test.ts` proving
   Electron's transmitted priority matches each underlying command. The host priority
   table supplies the route map; TypeScript never maintains a second action/command map.
-- [x] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
-  Test: `src/main/actions.test.ts`, Office regression suite and full workspace typecheck.
-- [x] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
-  Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
-  and explicit targets; full typecheck.
+- [x] 9–10 Federate desktop/Office catalogues with explicit workspace routing and bounded
+  named-renderer routing with lifecycle cleanup. Completed separately in run 1.
+  Tests: main actions, Office regression and actions-routing concurrency/closure/timeout/
+  stale-reply/explicit-target suites; full typecheck.
 - [x] 11a–c Publish explicit UI schemas, federate ownership-aware discovery/dispatch and
   install bounded renderer request/reply lifecycle and adapters. Completed separately in
   b4b97865, 1db0d56b and bd1bf4ce. Tests: `src/shared/actions-ui.test.ts`,
@@ -252,6 +251,12 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: 26 portable Rust tests and the real-host tag test. All eight plan variants are
   typed; arbitrary property values/tree metadata remain JSON. Existing boolean plans
   convert tag presence to true; explicit apply operations can set false. Both are tested.
+- [ ] 12g Migrate selection batch/overview, duplicate/merge, metadata, tag and notice
+  controls to explicit catalogue calls, preserving debounce, optimistic updates and undo.
+  Test: `actions-hygiene-views.test.tsx` before/after real-control behavior, action-view/
+  specimen/tag/selection/command regressions, full typecheck/theme/build and reviewer diff.
+  AWAITING DIFF: implemented and behavior-tested without CSS, labels or layout changes;
+  the next reviewer capture must include this run's hygiene-control migration commit.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

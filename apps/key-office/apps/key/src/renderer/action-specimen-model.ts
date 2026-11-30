@@ -99,6 +99,7 @@ export function createActionSpecimenHost() {
         "library.collection.membership": "store_membership", "library.note.get": "store_note", "library.note.list": "store_notes",
         "library.note.save": "store_note_save", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
         "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
+        "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
       };
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);

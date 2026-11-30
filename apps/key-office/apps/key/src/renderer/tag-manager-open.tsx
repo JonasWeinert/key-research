@@ -1,9 +1,10 @@
+import { libraryAction } from "./actions-library";
 // Opening the tag manager from anywhere (command palette, tag pages, after a Zotero
 // import), and the quiet offer to organise tags once a library arrives with many.
 import { useEffect, useState } from "react";
 import { toast } from "./item-actions";
 import type { Invoke } from "./library-api";
-import { plural, type Suggestion, type TagIndex } from "./tag-analysis";
+import { plural } from "./tag-analysis";
 import { lazyComponent } from "./lazy";
 
 // The manager loads when first opened.
@@ -32,10 +33,10 @@ export function TagManagerHost({ invoke }: { invoke: Invoke }) {
 
 /** After an import or a first sync: when the tags could use some care, say so with counts. */
 export async function offerTagCleanup(invoke: Invoke, workspaceId: string) {
-  const index = await invoke<TagIndex>("store_tag_index", {}, workspaceId);
+  const index = await libraryAction("library.tags.index", { workspaceId });
   if (index.tags.length < 8) return;
   // The host leaves out the suggestions the manager's user dismissed.
-  const suggestions = await invoke<Suggestion[]>("store_tag_suggestions", {}, workspaceId);
+  const suggestions = await libraryAction("library.tags.suggestions", { workspaceId });
   if (suggestions.length < 3) return;
   toast(`${plural(index.tags.length, "tag")}, ${plural(suggestions.length, "suggestion")} to tidy them`, undefined, {
     label: "Organise tags…",

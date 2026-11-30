@@ -23,6 +23,8 @@ export interface BatchEdit {
   tagsRemove?: string[];
   collectionsAdd?: string[];
   collectionsRemove?: string[];
+  formulas?: Record<string, unknown>;
+  byHand?: boolean;
 }
 
 export type MatchKind = "exact" | "likely" | "version";
@@ -138,7 +140,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
     let live = true;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
-      void invoke<{ count: number; pending?: boolean }>("store_duplicates_summary", {}, workspaceId)
+      void libraryAction("library.duplicates.summary", { workspaceId })
         .then((d) => {
           if (!live) return;
           setDuplicates(d);
@@ -146,7 +148,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
           if (d.pending) soon = setTimeout(load, 3000);
         })
         .catch(() => {});
-      void invoke<RetractionSummary>("store_retractions", {}, workspaceId).then((r) => live && setRetractions(r)).catch(() => {});
+      void libraryAction("library.retractions.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
     };
     load();
     const timer = setInterval(load, 20_000);
@@ -156,5 +158,5 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
       clearTimeout(soon);
     };
   }, [invoke, workspaceId, active, refreshKey]);
-  return { duplicates, retractions, reload: () => void invoke<RetractionSummary>("store_retractions", {}, workspaceId).then(setRetractions).catch(() => {}) };
+  return { duplicates, retractions, reload: () => void libraryAction("library.retractions.list", { workspaceId }).then(setRetractions).catch(() => {}) };
 }
