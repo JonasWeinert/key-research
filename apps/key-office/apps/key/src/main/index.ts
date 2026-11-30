@@ -30,6 +30,7 @@ import { AiService } from "./ai/service";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
 import { EventBus } from "./kernel/bus";
+import { NativePluginStates } from "./kernel/native-plugins";
 import { PluginDataLifecycle } from "./kernel/plugin-data";
 import { registerKernelIpc } from "./kernel/ipc";
 import { ThemeService, keyPages, registerThemeIpc } from "./themes";
@@ -106,7 +107,6 @@ import { hostLabel, pdfTitle, safeFileName, systemUrl, webUrl } from "./browser/
 import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import { FindPdfPages, shortTitle, type FindPdfBanner } from "./find-pdf-pages";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
-import { feedsEnvironmentRequest, watchFeedsEnvironment } from "./feeds-environment";
 import { powerStateRequest, watchPowerState } from "./power-state";
 import { forgetReading, reportReading } from "./reading-events";
 import { TabSwitcher } from "./tab-switcher";
@@ -342,6 +342,7 @@ let officeHost: OfficeHost;
 let officeActions: OfficeActions;
 let actionCatalogue: ActionCatalogueService;
 const appPlugins = new MainPlugins();
+let nativePlugins: NativePluginStates | undefined;
 /** Main's event bus (main/kernel/bus.ts): facts the kernel journals and live events, delivered
  *  to app plugins (scoped changes) and to windows (renderer channels). */
 const bus = new EventBus(() => (hasKernel() ? kernel() : undefined));
@@ -3878,7 +3879,8 @@ else
       kernelClient = new KernelClient({
         executable: process.env.KEY_KERNEL_EXECUTABLE ?? (app.isPackaged ? join(process.resourcesPath, "backend/key-kernel-host") : join(root, "apps/key/src-tauri/target/debug/key-kernel-host")),
         dataDir: join(app.getPath("userData"), "kernel"),
-        plugins: app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins/first-party"),
+        // The first-party manifests; the packages' (plugins/org.key.*/manifest.json) sit beside them.
+        plugins: join(app.isPackaged ? join(process.resourcesPath, "plugins") : join(root, "plugins"), "first-party"),
         // Developer mode's plugin packages are declared to the kernel (plugin-runtime/dev-loader.ts).
         packages: devPluginFolders(),
         secretsDir: join(app.getPath("userData"), "kernel"),
@@ -3897,6 +3899,7 @@ else
           // Every window's shell shows or hides the plugin's contributions and actions.
           emit("plugin-state-changed", result);
           void pluginData.stateChanged(result as { id: string; state: string });
+          void nativePlugins?.stateChanged(result as { id: string; state: string });
         },
       });
       useKernel(kernelClient);
@@ -3918,6 +3921,9 @@ else
           })
         : new ElectronPresenter((message) => logLine("dialog", message));
       useNativeServices(new NativeServices({ kernel, presenter: () => presenter }));
+      // Compiled-in plugin packages run in each workspace host: it hears which are off.
+      nativePlugins = new NativePluginStates(kernel, (command, args) => registry.broadcast(command, args));
+      await nativePlugins.refresh().catch(() => undefined);
       if (!kernelClient.available()) notify("error", "Key's kernel is not built, so no action can run.", "Run npm run build:backend.");
       workspaceParent =
         process.env.KEY_WORKSPACE_PARENT ?? join(app.getPath("documents"), "Key");
@@ -3948,7 +3954,7 @@ else
           (app.isPackaged
             ? join(process.resourcesPath, "backend/libpdfium.dylib")
             : join(root, "vendor/pdfium/lib/libpdfium.dylib")),
-        prelude: () => [...(schedulerBridge && kernelClient?.available() ? [schedulerBridge.prelude()] : []), ...hostKeyRequests(), feedsEnvironmentRequest(), powerStateRequest(), ...pluginData.preludeRequests()],
+        prelude: () => [...(schedulerBridge && kernelClient?.available() ? [schedulerBridge.prelude()] : []), ...hostKeyRequests(), ...(nativePlugins ? [nativePlugins.request()] : []), ...appPlugins.preludeRequests(), powerStateRequest(), ...pluginData.preludeRequests()],
         // Background lookups filled sources in: open views refresh (the host throttles it).
         // The kernel journals the facts and names their channels (crates/key-kernel/src/facts.rs);
         // the scheduler's permits and reports go to the kernel's ledger (main/scheduler-bridge.ts).
@@ -4076,7 +4082,6 @@ else
         if (typeof name !== "string") throw Error("Name an office action");
         return officeActions.run(name, params && typeof params === "object" ? (params as Record<string, unknown>) : {});
       });
-      watchFeedsEnvironment((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       watchPowerState((command, args) => void registry.broadcast(command, args).catch(() => undefined));
       serveNoteMedia(registry, (id) => themes.font(id));
       tempPdfs = new TempPdfs(browserCache(), { workspace: scratchWorkspace, invoke: (c, a, id) => registry.invoke(c, a, id) });
@@ -4370,6 +4375,7 @@ else
           else void window.loadFile(join(renderer, "index.html"), { hash });
           return window;
         },
+        broadcast: async (command, args) => { await registry.broadcast(command, args); },
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });

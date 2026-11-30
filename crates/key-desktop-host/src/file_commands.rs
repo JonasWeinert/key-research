@@ -60,7 +60,6 @@ mod tests {
                 .env("KEY_OPENALEX_ENABLED", "0")
                 .env("KEY_INDEX_EMBEDDINGS", "0")
                 .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1")
-                .env("KEY_FEEDS_START_DELAY_MS", "3600000")
                 .env("SHELL", "/bin/sh")
                 .output()
                 .unwrap();

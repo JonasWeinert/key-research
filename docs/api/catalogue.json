@@ -26528,6 +26528,720 @@
       "title": "Sweep plugin data"
     },
     {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.subscription.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List followed feeds and alerts"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The subscription that already follows this kind and config, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.subscription.find",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "rss",
+              "openalex",
+              "author",
+              "venue",
+              "topic",
+              "citing",
+              "pubmed"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Find a subscription"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.subscribe",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "intervalMinutes": {
+            "maximum": 10080,
+            "minimum": 15,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "rss",
+              "openalex",
+              "author",
+              "venue",
+              "topic",
+              "citing",
+              "pubmed"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Follow a feed or alert"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Rename, re-configure, re-schedule, pause or resume an explicit subscription.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.subscription.update",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "intervalMinutes": {
+            "maximum": 10080,
+            "minimum": 15,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Change a subscription"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Remove an explicit subscription and the Inbox items only it brought, except those saved or added to the library.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.unsubscribe",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Stop following"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Check one subscription, or every one that is not paused, now. Returns how many items came in, the errors and how many were checked.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.refresh",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check feeds now"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Journals, people, topics, arXiv categories and searches for typed words, or whether the text is a web address.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.suggest",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "query"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Suggest what to follow"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The journals, people and topics the library has the most sources from.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.fromLibrary",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Suggest from the library"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "What following this would bring, before following it: recent items and how often they come.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.preview",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "rss",
+              "openalex",
+              "author",
+              "venue",
+              "topic",
+              "citing",
+              "pubmed"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Preview a feed or alert"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "arXiv's subject categories with their feed addresses.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.arxivCategories",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List arXiv categories"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The feeds a web page offers: itself when it is one, else those it links to.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.discover",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Find feeds on a page"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The subscriptions as OPML text, or written to an explicit file path.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.opml.export",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Export feeds as OPML"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Follow the feeds an OPML text or file lists; returns how many were added and how many were followed already.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.opml.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Import feeds from OPML"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Whether the Mac is online and saving power; checks rest while it is offline or saving power.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.environment.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "lowPower": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "online": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Tell feeds about the network and power"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Days unread, read and dismissed Inbox items are kept (0 keeps them).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "feeds.retention.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read how long Inbox items are kept"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Set the days unread, read and dismissed Inbox items are kept (0 keeps them).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.retention.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "set": {
+            "additionalProperties": false,
+            "properties": {
+              "dismissedDays": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "readDays": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unreadDays": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "unreadDays",
+              "readDays",
+              "dismissedDays"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "set"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Set how long Inbox items are kept"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Remove Inbox items older than the retention allows now; returns how many went.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.purge",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "target": "desktop",
+      "title": "Remove old Inbox items"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Check every subscription whose time has come, one at a time, and remove items past their retention. Run by the scheduler.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "feeds.poll",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check due feeds"
+    },
+    {
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",
       "kinds": [
         "docx",

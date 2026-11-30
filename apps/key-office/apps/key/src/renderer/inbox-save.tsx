@@ -6,7 +6,7 @@
 // Add to Inbox → In Inbox, and nothing once the work is in the library (Add to library is the
 // main action; this one is secondary).
 import { useEffect, useState } from "react";
-import { feedsChanged, onFeedsChanged, openInbox } from "./feeds-ui";
+import { inboxChanged as feedsChanged, onInboxChanged as onFeedsChanged, openInbox } from "./inbox-events";
 import { Icon } from "./icons";
 import { toast } from "./item-actions";
 import type { Invoke } from "./library-api";

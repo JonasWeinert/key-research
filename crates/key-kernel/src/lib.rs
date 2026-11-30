@@ -228,6 +228,9 @@ impl Kernel {
         for id in kernel.registry.order().to_vec() {
             let m = kernel.registry.manifest(&id).cloned().expect("declared");
             kernel.register.declare(&id, &declared_actions(&m));
+            if matches!(m.runtime, key_plugin_api::Runtime::Rust { .. }) {
+                kernel.register.declare_native(&m.contributes.actions);
+            }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
             } else {

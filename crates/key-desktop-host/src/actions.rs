@@ -82,7 +82,14 @@ pub fn binary_params(envelope: &mut Envelope, binary: &mut Vec<u8>) {
     }
 }
 
-pub fn normalize(envelope: &mut Envelope, binary: &[u8]) -> Result<Option<String>, ActionError> {
+/// The desktop catalogue: key-actions' specs and the plugin packages' (their manifests').
+pub fn catalogue(plugins: &key_plugin::Plugins) -> key_actions::Catalogue {
+    let mut catalogue = key_actions::desktop_catalogue();
+    catalogue.actions.extend(plugins.specs().into_iter().filter_map(|spec| serde_json::from_value(spec).ok()));
+    catalogue
+}
+
+pub fn normalize(envelope: &mut Envelope, binary: &[u8], plugins: &key_plugin::Plugins) -> Result<Option<String>, ActionError> {
     if envelope.command != "actions_run" {
         return Ok(None);
     }
@@ -105,6 +112,16 @@ pub fn normalize(envelope: &mut Envelope, binary: &[u8]) -> Result<Option<String
         .map(key_actions::plugin_data::PluginCaller::new)
         .transpose()
         .map_err(|message| ActionError::new(name, ErrorCode::InvalidParams, message))?;
+    // A plugin package's action (its manifest's spec, its own host command).
+    match plugins.prepare(&request.action, request.params.clone()) {
+        Some(Ok(call)) => {
+            envelope.command = call.command.into();
+            envelope.args = call.args;
+            return Ok(Some(request.action));
+        }
+        Some(Err(key_plugin::PrepareError::Invalid(message))) => return Err(ActionError::new(name, ErrorCode::InvalidParams, message)),
+        None => {}
+    }
     let call = key_actions::prepare_as(&request.action, request.params, caller.as_ref())?;
     envelope.command = call.command.into();
     envelope.args = call.args;
@@ -182,7 +199,7 @@ mod tests {
             .headers
             .insert("x-key-supersede".into(), "edit".into());
         assert_eq!(
-            normalize(&mut request, &[]).unwrap().as_deref(),
+            normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap().as_deref(),
             Some("library.source.update")
         );
         assert_eq!(request.command, "store_edit");
@@ -198,7 +215,7 @@ mod tests {
             crate::priority::Class::Interactive
         );
         assert!(crate::priority::changes_sources(&request.command));
-        assert!(normalize(&mut request, &[]).unwrap().is_none());
+        assert!(normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap().is_none());
     }
     #[test]
     fn actions_report_structured_validation_and_execution_errors_without_changing_legacy_results() {
@@ -207,12 +224,12 @@ mod tests {
             json!({"workspaceId":"all","ids":["s"],"edit":{"patch":{}}}),
         );
         assert_eq!(
-            normalize(&mut request, &[]).unwrap_err().code,
+            normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap_err().code,
             ErrorCode::InvalidParams
         );
         assert_eq!(request.command, "actions_run");
         assert_eq!(
-            normalize(&mut envelope("missing.action", json!({})), &[])
+            normalize(&mut envelope("missing.action", json!({})), &[], &key_plugin::Plugins::none())
                 .unwrap_err()
                 .code,
             ErrorCode::UnknownAction
@@ -220,7 +237,8 @@ mod tests {
         assert_eq!(
             normalize(
                 &mut envelope("library.summary.get", json!({"workspaceId":"one"})),
-                &[1]
+                &[1],
+                &key_plugin::Plugins::none()
             )
             .unwrap_err()
             .code,
@@ -259,7 +277,7 @@ mod tests {
         let run = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[]).unwrap();
+            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
@@ -402,7 +420,7 @@ mod tests {
         let reply = |action: &str, mut params: Value| {
             params["workspaceId"] = json!("one");
             let mut request = envelope(action, params);
-            let name = normalize(&mut request, &[]).unwrap();
+            let name = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
             let result = runtime.block_on(host.dispatch(
                 &request.command,
                 &request.args,
@@ -2002,7 +2020,7 @@ mod tests {
             "metadata.metrics.get",
             json!({"workspaceId":"one","id":"s","force":false}),
         );
-        let action = normalize(&mut request, &[]).unwrap();
+        let action = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
         let reply = value(
             finish_with_dispatch(
                 action.as_deref(),

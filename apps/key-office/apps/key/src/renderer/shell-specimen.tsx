@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import App from "./App";
 import type { AppSettings } from "./library-api";
 // As index.tsx: first-party plugins' renderer parts register themselves.
-import.meta.glob("./plugins/*.tsx", { eager: true });
+import "./plugin-index";
 
 interface ShellSpecimen {
   section: string;
@@ -28,4 +28,6 @@ export const shellSpecimens = {
   "shell-library-900": shell("sources"),
   "shell-tag-manager": shell("sources"),
   "shell-onboarding": shell("home", undefined, { onboarded: false }),
+  // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
+  "shell-inbox": shell("inbox"),
 } satisfies Record<string, ShellSpecimen>;

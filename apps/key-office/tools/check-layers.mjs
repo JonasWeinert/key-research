@@ -10,9 +10,10 @@
 //   node tools/check-layers.mjs            report; exit 1 on a new or a stale entry
 //   node tools/check-layers.mjs --update   drop stale entries from the baseline
 import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { componentFiles, fileOwner, loadManifests, repo, OUTSIDE_THE_APP } from '../scripts/ownership.mjs';
+import { componentFiles, crateDirs, fileOwner, loadManifests, repo } from '../scripts/ownership.mjs';
+import { stale as registrationStale } from './plugin-packages.mjs';
 
 export const baselineFile = resolve(repo, 'apps/key-office/tools/layer-baseline.json');
 const RANK = { kernel: 0, shell: 1, core: 2, app: 3, user: 4 };
@@ -63,16 +64,21 @@ async function tsViolations(manifests) {
   return out;
 }
 
+/** The registration entry: the block of plugin package crates a host links, generated from
+ *  the manifests (tools/plugin-packages.mjs). It is how the kernel loads packages, not an import. */
+export const REGISTRATION_BLOCK = /# BEGIN plugin packages[^\n]*\n[\s\S]*?# END plugin packages/g;
+
 async function crateViolations(manifests) {
   const owner = (crate) => manifests.find((m) => (m.owns?.crates ?? []).includes(crate));
+  const dirs = await crateDirs();
+  const where = new Map(dirs.map((d) => [d.split('/').pop(), d]));
   const out = [];
-  for (const crate of readdirSync(resolve(repo, 'crates')).sort()) {
-    const toml = resolve(repo, 'crates', crate, 'Cargo.toml');
-    if (!existsSync(toml) || OUTSIDE_THE_APP.includes(crate)) continue;
-    const text = await readFile(toml, 'utf8');
-    for (const [, dep] of text.matchAll(/path\s*=\s*"\.\.\/([a-z0-9-]+)"/g)) {
+  for (const dir of dirs) {
+    const crate = dir.split('/').pop();
+    const text = (await readFile(resolve(repo, dir, 'Cargo.toml'), 'utf8')).replace(REGISTRATION_BLOCK, '');
+    for (const [, dep] of text.matchAll(/path\s*=\s*"(?:\.\.\/)+(?:[a-zA-Z0-9._-]+\/)*?([a-z0-9-]+)"/g)) {
       const from = owner(crate), to = owner(dep);
-      if (breaks(from, to)) out.push(`crates/${crate} -> crates/${dep} (${from.id} -> ${to.id})`);
+      if (breaks(from, to)) out.push(`${dir} -> ${where.get(dep) ?? dep} (${from.id} -> ${to.id})`);
     }
   }
   return out;
@@ -104,5 +110,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(repo, 'apps/key-offi
     for (const v of added) console.log(`NEW  ${v}`);
     for (const v of stale) console.log(`GONE ${v} (run with --update to shrink the baseline)`);
   }
-  process.exitCode = added.length || (stale.length && !process.argv.includes('--update')) ? 1 : 0;
+  // The packages' registration entry must match their manifests (tools/plugin-packages.mjs).
+  const registration = registrationStale();
+  for (const file of registration) console.log(`STALE ${file} (run node tools/plugin-packages.mjs)`);
+  process.exitCode = added.length || registration.length || (stale.length && !process.argv.includes('--update')) ? 1 : 0;
 }

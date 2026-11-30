@@ -149,6 +149,24 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
 /** A whole shell window (App: sidebar, tab strip, content and status bar) on the same
  *  deterministic data. Its one tab shows `section`; every bridge call it makes is answered
  *  here, and anything else is recorded as unexpected, as for the view specimens. */
+const specimenSubscriptions = [
+  { id: "sub-journal", kind: "venue", title: "Journal of Sleep Research", config: { openalexId: "S1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-01T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 2, total: 6, lastItemAt: Date.parse("2026-11-29T08:00:00Z"), problem: null },
+  { id: "sub-author", kind: "author", title: "Jan Born", config: { openalexId: "A1" }, intervalMinutes: 720, paused: false, createdAt: Date.parse("2026-10-02T09:00:00Z"), checkedAt: Date.parse("2026-11-30T10:00:00Z"), nextAt: null, failures: 0, lastError: null, unread: 1, total: 3, lastItemAt: Date.parse("2026-11-28T08:00:00Z"), problem: null },
+];
+const inboxItem = (id: string, title: string, authors: string[], venue: string, published: string, subscription: (typeof specimenSubscriptions)[number] | null, extra: Record<string, unknown> = {}) => ({
+  id, work: { title, authors, year: Number(published.slice(0, 4)), venue, doi: `10.5555/${id}`, type: "article", published }, published, foundAt: Date.parse(`${published}T12:00:00Z`),
+  read: false, saved: false, dismissed: false, sourceId: null, added: false, inLibrary: null,
+  subscriptions: subscription ? [subscription.title] : [], subscriptionIds: subscription ? [subscription.id] : [], origin: null, ...extra,
+});
+const specimenInbox = {
+  items: [
+    inboxItem("i1", "Sleep spindles and overnight memory consolidation", ["Ana Ruiz", "Jan Born"], "Journal of Sleep Research", "2026-11-29", specimenSubscriptions[0]),
+    inboxItem("i2", "Targeted memory reactivation during slow-wave sleep", ["Jan Born", "Lea Weber"], "Nature Neuroscience", "2026-11-28", specimenSubscriptions[1]),
+    inboxItem("i3", "Napping, learning and the adolescent brain", ["Priya Shah"], "Journal of Sleep Research", "2026-11-27", null, { origin: { kind: "web-search", label: "napping learning", query: "napping learning", at: Date.parse("2026-11-27T15:00:00Z") } }),
+  ],
+  total: 3, nextOffset: null, unread: 3, saved: 0,
+};
+
 export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
   const base = createActionSpecimenHost();
   const { unexpected } = base;
@@ -188,6 +206,9 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   };
   const shellCommands: Record<string, unknown> = {
     feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
+    feeds_subscriptions: specimenSubscriptions,
+    feeds_items: specimenInbox,
+    store_match_identifiers: [],
   };
   const action = base.key.action, invoke = base.key.invoke;
   const key = {

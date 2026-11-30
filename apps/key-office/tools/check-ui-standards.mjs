@@ -21,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SCOPE = /^apps\/key-office\/apps\/key\/src\/renderer\/.+\.css$/;
+export const SCOPE = /^(apps\/key-office\/apps\/key\/src\/renderer|plugins\/org\.key\.[^/]+\/ui)\/.+\.css$/; // the shell's and the plugin packages' (plugins/<id>/ui)
 const ALLOW = /ui-standards:\s*allow/;
 const CONTENT = /ui-standards:\s*content\s+[(\w]/;
 /** A whole stylesheet the standards do not cover: document content or a specimen host. */

@@ -1,8 +1,10 @@
 // Main-process app plugins (docs/architecture/plugins.md §8). The kernel activates them through
-// this context and never imports them: each plugin is a `main/<dir>/plugin.ts` whose default
+// this context and never imports them: each plugin is a `main/<dir>/plugin.ts`, or a plugin
+// package's `plugins/<id>/main/plugin.ts` (docs/architecture/plugin-packages.md), whose default
 // export is a MainPlugin, found by the bundler's glob, so the layer lint's direction holds.
 import type { BrowserWindow, IpcMain } from "electron";
 import type { ActionCatalogueService } from "./actions";
+import type { HostRequest } from "./rust-bridge";
 import { hasKernel, kernel } from "./kernel/client";
 import type { EventBus } from "./kernel/bus";
 import type { BusEvent } from "../shared/kernel";
@@ -44,22 +46,31 @@ export interface MainPluginContext {
    *  service; a consumer asks for it by seam name when it needs it, never by provider. */
   provide(seam: string, service: object): () => void;
   service<T extends object>(seam: string): T | undefined;
+  /** A request every workspace host runs when it starts, ahead of any other (its prelude),
+   *  for as long as the plugin is on. */
+  hostPrelude(request: () => HostRequest): () => void;
+  /** Sends one of the plugin's own host commands to every running workspace host. */
+  broadcast(command: string, args: Record<string, unknown>): Promise<void>;
 }
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events";
+type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
   activate(context: MainPluginContext): Promise<MainPluginHandle>;
 }
 
-const modules = import.meta.glob<{ default: MainPlugin }>("./*/plugin.ts", { eager: true });
+const modules = {
+  ...import.meta.glob<{ default: MainPlugin }>("./*/plugin.ts", { eager: true }),
+  ...import.meta.glob<{ default: MainPlugin }>("../../../../../../plugins/org.key.*/main/plugin.ts", { eager: true }),
+};
 
 /** The kernel side: change and host-start notices fan out to the active plugins. */
 export class MainPlugins {
   private changes = new Set<(workspaceId: string, name: string) => void>();
   private starts = new Set<() => void>();
   private seams = new Map<string, { owner: string; service: object }>();
+  private preludes = new Set<() => HostRequest>();
   private active: { id: string; handle: MainPluginHandle; owned: (() => void)[] }[] = [];
   private bus?: EventBus;
   constructor(private readonly plugins: MainPlugin[] = Object.values(modules).map((module) => module.default)) {}
@@ -68,6 +79,8 @@ export class MainPlugins {
   /** Without a bus (tests), changes fan out from here. */
   workspaceChanged(workspaceId: string, name: string): void { for (const listener of this.changes) listener(workspaceId, name); }
   officeHostStarted(): void { for (const listener of this.starts) listener(); }
+  /** What the active plugins ask a starting workspace host to run first. */
+  preludeRequests(): HostRequest[] { return [...this.preludes].map((request) => request()); }
   private context?: (id: string) => Omit<MainPluginContext, KernelSupplied>;
   /** Activates every plugin the kernel has on; one failing plugin is reported and the others
    *  still start. The kernel's `plugin.stateChanged` starts and stops them later. */
@@ -119,6 +132,7 @@ export class MainPlugins {
           return off;
         },
         service: <T extends object>(seam: string) => this.seams.get(seam)?.service as T | undefined,
+        hostPrelude: (request) => { this.preludes.add(request); const off = () => { this.preludes.delete(request); }; owned.push(off); return off; },
       });
       this.active.push({ id: plugin.id, handle, owned });
     } catch (error) {
@@ -142,6 +156,6 @@ export class MainPlugins {
   async stop(): Promise<void> {
     const active = this.active.splice(0);
     await Promise.allSettled(active.map(({ handle }) => handle.stop()));
-    this.changes.clear(); this.starts.clear(); this.seams.clear();
+    this.changes.clear(); this.starts.clear(); this.seams.clear(); this.preludes.clear();
   }
 }

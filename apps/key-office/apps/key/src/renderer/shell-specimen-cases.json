@@ -56,5 +56,9 @@
   "shell-onboarding": {
     "selector": "body",
     "text": "Welcome to Key"
+  },
+  "shell-inbox": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Sleep spindles and overnight memory consolidation"
   }
 }

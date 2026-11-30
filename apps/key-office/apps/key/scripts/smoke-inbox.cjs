@@ -80,8 +80,6 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
       KEY_WEB_OPENALEX_URL: mock,
       KEY_WEB_S2_URL: mock,
       KEY_FEEDS_ALLOW_LOOPBACK: "1",
-      KEY_FEEDS_START_DELAY_MS: "500",
-      KEY_FEEDS_TICK_MS: "1000",
     },
   });
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });

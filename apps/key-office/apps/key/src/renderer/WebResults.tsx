@@ -14,7 +14,8 @@ import { WebAddButton, type WebAdd } from "./WebAddButton";
 import { openWebLink, type WebSearchState } from "./web-search";
 import { EnginePicker } from "./web-engines";
 import "./web-search.css";
-import { FollowButton } from "./feeds-ui";
+import { useSeam } from "./contributions/seams";
+import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { couldNot } from "../shared/plain-error";
 
 export function WebPill({ pressed, onClick }: { pressed: boolean; onClick: (e: React.MouseEvent) => void }) {
@@ -84,10 +85,11 @@ export const FILTER_NAME: Record<WebFilterKey, string> = {
 function WebAlertButton({ web }: { web: WebSearchState }) {
   const { invoke, workspaceId } = shellContext();
   const { query, filters } = web.asked;
-  if (!invoke || !workspaceId || (query.length < 2 && !Object.keys(filters).length) || !web.providers.some((p) => p.info.id === "openalex")) return null;
+  const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
+  if (!feeds || !invoke || !workspaceId || (query.length < 2 && !Object.keys(filters).length) || !web.providers.some((p) => p.info.id === "openalex")) return null;
   const title = [query && `“${query}”`, ...Object.entries(filters).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join(", ") : v}`)].filter(Boolean).join(" · ").slice(0, 120);
   return (
-    <FollowButton
+    <feeds.FollowButton
       invoke={invoke}
       workspaceId={workspaceId}
       kind="openalex"

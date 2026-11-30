@@ -10,7 +10,7 @@ import QuickCapture from "./QuickCapture";
 const SlideShow = lazy(() => import("./show/SlideShow"));
 import { ContributedPage } from "./contributions/views";
 // First-party plugins' renderer parts: their panels, views, palette rows and settings pages.
-import.meta.glob("./plugins/*.tsx", { eager: true });
+import "./plugin-index";
 // Third-party sandboxed plugins' declared UI (none unless the person allowed them).
 import { registerSandboxedPlugins } from "./plugin-ui/register";
 import "@key/design-system/styles.css";

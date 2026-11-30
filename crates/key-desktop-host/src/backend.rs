@@ -49,8 +49,12 @@ mod reference_worker;
 mod web_search;
 #[path = "source_move.rs"]
 mod source_move;
-#[path = "feeds/mod.rs"]
-mod feeds;
+#[path = "inbox_commands.rs"]
+pub(crate) mod inbox_commands;
+#[path = "seams.rs"]
+pub(crate) mod seams;
+#[path = "plugins.rs"]
+mod plugins;
 #[path = "databases.rs"]
 mod databases;
 #[path = "user_database.rs"]
@@ -2909,7 +2913,7 @@ mod tests {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "backend::tests::database_host_dispatch_performance_50000_rows", "--nocapture", "--test-threads=1"])
                 .env(CHILD, "1").env("KEY_OPENALEX_ENABLED", "0").env("KEY_INDEX_EMBEDDINGS", "0")
-                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1").env("KEY_FEEDS_START_DELAY_MS", "3600000")
+                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1")
                 .output().unwrap();
             print!("{}", String::from_utf8_lossy(&output.stdout));
             eprint!("{}", String::from_utf8_lossy(&output.stderr));
@@ -2965,7 +2969,7 @@ mod tests {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "backend::tests::documented_database_command_shapes_match_dispatch", "--nocapture", "--test-threads=1"])
                 .env(CHILD, "1").env("KEY_OPENALEX_ENABLED", "0").env("KEY_INDEX_EMBEDDINGS", "0")
-                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1").env("KEY_FEEDS_START_DELAY_MS", "3600000")
+                .env("KEY_CONNECTORS_NO_AUTO_CHECK", "1")
                 .output().unwrap();
             print!("{}", String::from_utf8_lossy(&output.stdout));
             eprint!("{}", String::from_utf8_lossy(&output.stderr));
@@ -3184,8 +3188,8 @@ pub struct Host {
     imports: key_library::Imports,
     sessions: Arc<key_semantic_search::SearchSessions>,
     web: Arc<web_search::WebSearch>,
-    /// Feeds and alerts behind the Inbox (feeds/).
-    feeds: feeds::Feeds,
+    /// The plugin packages this host links (plugins.rs, written from their manifests).
+    plugins: key_plugin::Plugins,
     /// Database search through declarative connectors (databases.rs).
     databases: Arc<databases::Databases>,
     user_databases: user_database::Lifecycle,
@@ -3200,9 +3204,9 @@ impl Host {
         let user_databases = user_database::Lifecycle::default();
         user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
-        let feeds = feeds::Feeds::new(library.store.clone(), web.clone());
+        let packages = key_plugin::Host::new(library.store.clone()).provide("web.openalex", seams::openalex(web.clone()));
+        let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
         let root_for_databases = root.clone();
-        feeds.start();
         let host = Self {
             root,
             library,
@@ -3218,7 +3222,7 @@ impl Host {
             imports: Default::default(),
             sessions: Arc::default(),
             web,
-            feeds,
+            plugins,
             databases: Arc::new(databases::Databases::new(root_for_databases)),
             user_databases,
         };
@@ -3489,10 +3493,14 @@ impl Host {
             _ => None,
         }
     }
+    /// The plugin packages this host links (typed actions, catalogue, lifecycle).
+    pub fn plugins(&self) -> &key_plugin::Plugins {
+        &self.plugins
+    }
     pub fn can_suspend(&self) -> bool {
         self.library.file_terminals.is_empty()
             && !self.library.indexer.is_busy()
-            && !self.feeds.busy()
+            && !self.plugins.busy()
             && self.imports.is_empty()
             && self
                 .store
@@ -3580,9 +3588,18 @@ impl Host {
             return tokio::task::block_in_place(|| web_search::dispatch(&self.web, &library, command, args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
-        if command.starts_with("feeds_") || command.starts_with("inbox_") {
-            return tokio::task::block_in_place(|| feeds::dispatch(&self.feeds, command, args))
+        // The Inbox's own commands (the library's), then the plugin packages' (plugins.rs).
+        if inbox_commands::answers(command) {
+            return tokio::task::block_in_place(|| inbox_commands::dispatch(&self.library.store, command, args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+        }
+        if command == "plugins_state" {
+            let disabled: Vec<String> = serde_json::from_value(args.get("disabled").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
+            self.plugins.set_disabled(&disabled);
+            return Ok(Output::Json(serde_json::json!({ "disabled": disabled })));
+        }
+        if let Some(result) = tokio::task::block_in_place(|| self.plugins.dispatch(command, args)) {
+            return result.map(Output::Json);
         }
         // The library's undo also undoes the review side of a link change made in the library.
         if command == "store_undo" || command == "store_redo" {

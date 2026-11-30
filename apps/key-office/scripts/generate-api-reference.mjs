@@ -4,11 +4,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { packages } from '../tools/plugin-packages.mjs';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const temporary = await mkdtemp(join(tmpdir(), 'key-b2-catalogue-'));
 try {
-  await writeFile(join(temporary, 'Cargo.toml'), `[package]\nname = "key-b2-catalogue"\nversion = "0.1.0"\nedition = "2024"\nlicense = "MIT"\n[[bin]]\nname = "key-b2-catalogue"\npath = "main.rs"\n[dependencies]\nkey-actions = { path = ${JSON.stringify(join(root, 'crates/key-actions'))} }\nkey-office-actions = { path = ${JSON.stringify(join(root, 'crates/key-office/actions'))} }\nserde_json = "1"\n[workspace]\n`);
-  await writeFile(join(temporary, 'main.rs'), 'fn main() { println!("{}", serde_json::json!({"desktop": key_actions::desktop_catalogue(), "main": key_actions::main_catalogue(), "office": key_office_actions::specs().iter().map(|s| s.describe()).collect::<Vec<_>>() })); }\n');
+  // Plugin packages' actions (their manifests' specs, docs/architecture/plugin-packages.md) are
+  // desktop actions too, as the host lists them.
+  const crates = packages(root).filter((p) => p.crate);
+  const packageDeps = crates.map((p) => `${p.crate} = { path = ${JSON.stringify(join(root, p.folder, 'crates', p.crate))} }\n`).join('');
+  await writeFile(join(temporary, 'Cargo.toml'), `[package]\nname = "key-b2-catalogue"\nversion = "0.1.0"\nedition = "2024"\nlicense = "MIT"\n[[bin]]\nname = "key-b2-catalogue"\npath = "main.rs"\n[dependencies]\nkey-actions = { path = ${JSON.stringify(join(root, 'crates/key-actions'))} }\nkey-office-actions = { path = ${JSON.stringify(join(root, 'crates/key-office/actions'))} }\n${packageDeps}serde_json = "1"\n[workspace]\n`);
+  const plugins = crates.map((p) => `${p.crate.replaceAll('-', '_')}::plugin()`).join(', ');
+  await writeFile(join(temporary, 'main.rs'), `fn main() { let mut desktop = serde_json::to_value(key_actions::desktop_catalogue()).unwrap(); let packages: Vec<serde_json::Value> = [${plugins}].iter().flat_map(|p| p.specs()).collect(); desktop["actions"].as_array_mut().unwrap().extend(packages); println!("{}", serde_json::json!({"desktop": desktop, "main": key_actions::main_catalogue(), "office": key_office_actions::specs().iter().map(|s| s.describe()).collect::<Vec<_>>() })); }\n`);
   const built = spawnSync('cargo', ['run', '--offline', '--quiet', '--manifest-path', join(temporary, 'Cargo.toml')], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   if (built.stderr) process.stderr.write(built.stderr);
   if (built.status !== 0) throw Error('Could not generate the Rust action catalogue');

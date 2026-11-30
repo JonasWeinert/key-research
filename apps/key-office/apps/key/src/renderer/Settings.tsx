@@ -26,7 +26,7 @@ import { hintText, type ExplainId, type HintId } from "./help-content";
 import { shellUi } from "./actions-shell";
 // App plugins' renderer entries (renderer/plugins/*.tsx) contribute their pages; the shell
 // finds them by convention and never imports a plugin by name.
-import.meta.glob("./plugins/*.tsx", { eager: true });
+import "./plugin-index";
 
 export type { SettingsSection } from "./settings-catalog";
 

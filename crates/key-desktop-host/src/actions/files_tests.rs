@@ -89,7 +89,7 @@ fn actions_large_parameters_arrive_in_the_binary_frame() {
     let mut binary = serde_json::to_vec(&params).unwrap();
     binary_params(&mut envelope, &mut binary);
     assert!(binary.is_empty());
-    assert_eq!(normalize(&mut envelope, &binary).unwrap().as_deref(), Some("library.file.text.save"));
+    assert_eq!(normalize(&mut envelope, &binary, &key_plugin::Plugins::none()).unwrap().as_deref(), Some("library.file.text.save"));
     assert_eq!(envelope.command, "file_text_save");
     assert_eq!(envelope.args["text"].as_str().unwrap().len(), 600_000);
     assert!(envelope.args.get("workspaceId").is_none());
@@ -97,7 +97,7 @@ fn actions_large_parameters_arrive_in_the_binary_frame() {
     let mut envelope = Envelope { id: 2, command: "actions_run".into(), args: json!({"action":"library.file.text.save","params":{}}), binary_length: 0, headers: Default::default() };
     let mut binary = b"{}".to_vec();
     binary_params(&mut envelope, &mut binary);
-    assert!(normalize(&mut envelope, &binary).is_err());
+    assert!(normalize(&mut envelope, &binary, &key_plugin::Plugins::none()).is_err());
     // Legacy commands never change.
     let mut envelope = Envelope { id: 3, command: "file_text_save".into(), args: json!({}), binary_length: 0, headers: Default::default() };
     let mut binary = b"{}".to_vec();

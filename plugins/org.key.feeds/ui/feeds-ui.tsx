@@ -1,13 +1,14 @@
-// Feeds and alerts in the shell: the types the host's `feeds_*` commands answer with, the
+// Feeds and alerts in the renderer (org.key.feeds): the types the host's `feeds_*` commands answer with, the
 // Inbox's quiet counts (sidebar and status bar), and "Follow" / "Alert me" buttons for the
 // places where following is natural (a person's, journal's or topic's page, a web search, a
 // source page, a collection). The host (feeds/) does the fetching, matching and storing.
-import { shellUi } from "./actions-shell";
 import { useEffect, useState } from "react";
-import type { StatusItem } from "../shared/status-items";
-import { Icon, type IconName } from "./icons";
-import { toast } from "./item-actions";
-import type { Invoke } from "./library-api";
+import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { InboxSignals } from "../../../apps/key-office/apps/key/src/renderer/inbox-events";
+import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 export type FeedKind = "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed";
 export interface Subscription {
@@ -116,30 +117,12 @@ export function whyHere(item: FeedItem, subscriptions: Subscription[]) {
   return `${reason[first.kind]}${more}.`;
 }
 
+// The Inbox is the library's; feeds reaches its signals through the `org.key.library.inbox`
+// seam (what changed, when it was last looked at, opening it).
+const inbox = () => seam<InboxSignals>("org.key.library.inbox");
 /** Something about feeds changed (a follow, triage): counts and lists read again. */
-export const feedsChanged = () => window.dispatchEvent(new Event("key:feeds-changed"));
-export function onFeedsChanged(callback: () => void) {
-  window.addEventListener("key:feeds-changed", callback);
-  return () => window.removeEventListener("key:feeds-changed", callback);
-}
-
-const seenKey = (workspaceId: string) => `key.inbox.seen:${workspaceId}`;
-function seenAt(workspaceId: string) {
-  try {
-    return Number(localStorage.getItem(seenKey(workspaceId))) || Date.now();
-  } catch {
-    return Date.now();
-  }
-}
-/** The Inbox was looked at: the status bar's "new" count starts again. */
-export function markInboxSeen(workspaceId: string) {
-  try {
-    localStorage.setItem(seenKey(workspaceId), String(Date.now()));
-  } catch {
-    /* per-viewer convenience only */
-  }
-  window.dispatchEvent(new Event("key:inbox-seen"));
-}
+export const feedsChanged = () => inbox()?.changed();
+export const onFeedsChanged = (callback: () => void) => inbox()?.onChanged(callback) ?? (() => {});
 
 export interface FeedCounts {
   unread: number;
@@ -154,24 +137,19 @@ export function useFeedCounts(invoke: Invoke, workspaceId?: string): FeedCounts 
     if (!workspaceId) return setCounts(undefined);
     let live = true;
     // The first time, nothing counts as new.
-    try {
-      if (!localStorage.getItem(seenKey(workspaceId))) localStorage.setItem(seenKey(workspaceId), String(Date.now()));
-    } catch {
-      /* ignore */
-    }
     const read = () =>
-      void invoke<FeedCounts>("feeds_counts", { since: seenAt(workspaceId) }, workspaceId)
+      void invoke<FeedCounts>("feeds_counts", { since: inbox()?.seenAt(workspaceId) ?? Date.now() }, workspaceId)
         .then((c) => live && setCounts(c))
         .catch(() => {});
     read();
     const timer = setInterval(read, 60_000);
     const off = onFeedsChanged(read);
-    window.addEventListener("key:inbox-seen", read);
+    const offSeen = inbox()?.onSeen(read);
     return () => {
       live = false;
       clearInterval(timer);
       off();
-      window.removeEventListener("key:inbox-seen", read);
+      offSeen?.();
     };
   }, [invoke, workspaceId]);
   return counts;
@@ -183,7 +161,7 @@ export function inboxStatusItem(counts?: FeedCounts): StatusItem | undefined {
   return { id: "inbox", label: `${counts.fresh} new in Inbox`, icon: "inbox", priority: 35, title: `${counts.fresh} new ${counts.fresh === 1 ? "item" : "items"} from your feeds and alerts. Click to open the Inbox.` };
 }
 
-export const openInbox = (workspaceId?: string) => void shellUi.openContent({ section: "inbox", workspaceId });
+export const openInbox = (workspaceId?: string) => inbox()?.open(workspaceId);
 
 /** Follows something; answers the subscription (an existing one when already followed). */
 export async function follow(invoke: Invoke, workspaceId: string, kind: FeedKind, title: string, config: Record<string, unknown>) {

@@ -102,12 +102,12 @@ fn run() -> Result<(), String> {
             continue;
         }
         if envelope.command == "actions_list" {
-            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(key_actions::desktop_catalogue()))?;
+            ipc::write_response(&mut *out.lock().unwrap(), envelope.id, ipc::json_output(actions::catalogue(host.plugins())))?;
             continue;
         }
         // Resolve before admission/priority/event handling: actions take the exact same
         // lane and source-change notifications as their existing commands.
-        let action = match actions::normalize(&mut envelope, &binary) {
+        let action = match actions::normalize(&mut envelope, &binary, host.plugins()) {
             Ok(action) => action,
             Err(error) => {
                 ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(actions::failure(error)))?;

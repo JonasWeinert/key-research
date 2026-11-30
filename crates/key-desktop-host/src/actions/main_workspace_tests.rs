@@ -59,7 +59,7 @@ fn actions_main_fill_intents_are_pure_and_cannot_bypass_the_provider_driver() {
         );
         let mut desktop = request("actions_run", json!({"action":name,"params":params}));
         assert_eq!(
-            normalize(&mut desktop, &[]).unwrap_err().code,
+            normalize(&mut desktop, &[], &key_plugin::Plugins::none()).unwrap_err().code,
             key_actions::ErrorCode::UnknownAction
         );
         assert_eq!(desktop.command, "actions_run");
@@ -108,7 +108,7 @@ fn actions_main_preparation_is_closed_pure_and_not_a_desktop_execution_alias() {
         json!({"action":"workspace.get","params":{"workspaceId":"one"}}),
     );
     assert_eq!(
-        normalize(&mut desktop, &[]).unwrap_err().code,
+        normalize(&mut desktop, &[], &key_plugin::Plugins::none()).unwrap_err().code,
         key_actions::ErrorCode::UnknownAction
     );
     assert_eq!(desktop.command, "actions_run");

@@ -7,6 +7,8 @@ import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
 import { contributeSidebarSection } from "../contributions/sidebar";
+import { provideSeam } from "../contributions/seams";
+import { inboxSignals, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
 import ReferenceLibrary from "../ReferenceLibrary";
@@ -89,6 +91,8 @@ view("sources", "Library", "books", [], ({ invoke, workspaceId, workspaces, view
 view("source", "Source", "doc", ["source"], ({ invoke, workspaceId, viewId, spec }) => spec.sourceId && <SourcePage invoke={invoke} workspaceId={workspaceId} sourceId={spec.sourceId} viewId={viewId} docked={spec.docked} />);
 view("highlights", "Highlights", "quote", [], ({ invoke, workspaceId }) => <HighlightsPage invoke={invoke} workspaceId={workspaceId} />);
 view("inbox", "Inbox", "inbox", [], ({ invoke, workspaceId, viewId, active }) => <InboxPage invoke={invoke} workspaceId={workspaceId} viewId={viewId} active={active} />);
+// The Inbox's signals, for what fills it (org.key.feeds): changed, looked at, open it.
+provideSeam<InboxSignals>("org.key.library", "org.key.library.inbox", inboxSignals);
 for (const kind of ["person", "venue", "topic", "tag"] as const)
   view(kind, kind[0].toUpperCase() + kind.slice(1), kind === "tag" ? "tag" : "person", [kind], ({ invoke, workspaceId, viewId, spec }) => spec.entityId && <EntityPage invoke={invoke} workspaceId={workspaceId} kind={kind} id={spec.entityId} viewId={viewId} />);
 

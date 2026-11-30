@@ -2469,6 +2469,7 @@ dependencies = [
  "key-embed",
  "key-endnote",
  "key-favicons",
+ "key-feeds",
  "key-files",
  "key-index",
  "key-library",
@@ -2476,6 +2477,7 @@ dependencies = [
  "key-pdf-core",
  "key-pdf-runtime",
  "key-pdfium",
+ "key-plugin",
  "key-processing",
  "key-reference",
  "key-review",
@@ -2527,6 +2529,20 @@ dependencies = [
  "image",
  "resvg",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "key-feeds"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-safe-http",
+ "key-store",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "unicode-normalization",
+ "url",
 ]
 
 [[package]]
@@ -2602,6 +2618,15 @@ dependencies = [
  "key-pdf-runtime",
  "pdfium-render",
  "url",
+]
+
+[[package]]
+name = "key-plugin"
+version = "0.1.0"
+dependencies = [
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

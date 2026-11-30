@@ -1,0 +1,192 @@
+# Plugin packages
+
+Phase 2b of the kernel program ([kernel.md](../program/kernel.md)) rebuilds Key as a kernel, a
+shell and plugin packages. This is the convention every area's move follows. `org.key.feeds`
+moved first and is the worked example; copy it.
+
+## 1. What a package is
+
+A first-party package is a folder `plugins/<id>/`, named for the plugin id, with:
+
+```text
+plugins/org.key.feeds/
+  manifest.json            the plugin's manifest; its typed actions' specs live only here
+  crates/key-feeds/        its Rust: engine, data, the actions' handlers, registration
+  ui/index.tsx             its renderer half: contributions and seams only
+  ui/…                     its components, styles, and api.ts (types other plugins may import)
+  main/plugin.ts           its main-process half, if any: presenters and wiring, nothing else
+  tests/                   its TS tests (vitest) and host.rs (Rust tests over a host's seams)
+```
+
+Everything in the folder belongs to the plugin: the ownership check and the layer lint give it
+the folder without listing paths (`scripts/ownership.mjs`, `packageDirs`). Areas not moved yet
+keep their manifests in `plugins/first-party/*.json`. Every loader reads both: the kernel
+(`Registry::load_dir` takes `first-party/` and its `org.key.*/manifest.json` siblings), the
+host ledger's build script (`key-scheduler/build.rs`), the renderer
+(`contributions/plugin-manifests.ts`), the ownership check and the packaged app
+(`package.json` copies `plugins/first-party/*.json` and `plugins/org.key.*/manifest.json`).
+
+## 2. The manifest
+
+| Field | In a package |
+|---|---|
+| `runtime` | `{"kind": "rust", "crate": "<crate>"}` when it has Rust; the crate is at `crates/<crate>` |
+| `contributes.actions` | every typed action, with its full `params` and `result` schema. The kernel takes their facts (`mutates`, `destructive`) and routes them to the workspace's desktop host (`Register::declare_native`); the host lists them in its catalogue and checks parameters against them (`key-plugin`); API, MCP, CLI and agent callers see them like any other action. Names are short and namespaced (`feeds.subscribe`), like `fill.*` and `note.*` |
+| `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
+| `owns.crates` | the package's crates |
+| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
+| `permissions` | what it asks for, each with a reason (`background` for jobs) |
+
+## 3. Rust
+
+### The crate
+
+The crate depends on kernel crates only (`key-plugin`, `key-store`, `key-safe-http`, …) and
+never on another plugin's crate. It registers through one macro:
+
+```rust
+key_plugin::register! {
+    id: "org.key.feeds",
+    manifest: "../../../manifest.json",
+    commands: ["feeds_subscriptions", "feeds_subscribe", /* … */ "feeds_poll"],
+    start: Feeds::start,
+    actions: { "feeds.subscribe" => "feeds_subscribe", /* … */ "feeds.poll" => "feeds_poll" },
+}
+```
+
+- `commands`: the host commands it answers (exact names, or prefixes ending in `_`). Existing
+  renderer calls keep their command names, so the move changes no behaviour.
+- `actions`: each manifest action and the command that runs it. Parameters are checked against
+  the manifest's schema, `workspaceId` is taken off, and the command gets the rest.
+- `start(&Host) -> Arc<dyn Instance>`: the instance, made on first use in each workspace host.
+  `Host` lends the workspace's `store` and the seams the host provides (`host.service(name)`).
+  `Instance::dispatch` runs a command, `busy` keeps the host from suspending, `stop` ends work
+  in flight when the plugin is turned off.
+
+### Reaching other areas
+
+Through seams the host provides, called with JSON (`key_plugin::Service`), never by importing
+the area: feeds asks `web.openalex` (`get`, `parseWork`, `filters`, `fields`;
+`crates/key-desktop-host/src/seams.rs`) for OpenAlex. Kernel services are crates (safe HTTP:
+feeds' own fetching is `key-safe-http`, `crates/key-feeds/src/net.rs`).
+
+### Data
+
+New tables: the crate's own `ensure_schema` on the workspace store, or K2's plugin data
+(`data` in the manifest). Turned off, nothing is dropped: the data stays dormant until the
+plugin is on again or uninstalled. Feeds' tables are the exception for now (see §9).
+
+### The registration entry
+
+Hosts do not import packages. `tools/plugin-packages.mjs` writes, from the manifests:
+
+- the block between `# BEGIN plugin packages` and `# END plugin packages` in
+  `crates/key-desktop-host/Cargo.toml` (one path dependency per package crate), and
+- `crates/key-desktop-host/src/plugins.rs`: `first_party()`, the list the host starts its
+  packages from (`key_plugin::Plugins`), and each package's `tests/host.rs`.
+
+The host dispatches by command and action through `Plugins` (`backend.rs`, `actions.rs`,
+`main.rs`), so no dispatch table names an area. `npm run plugins:packages` regenerates;
+`check:layers` fails when the files are stale, and treats the generated block as the
+registration entry rather than an import.
+
+## 4. UI
+
+- `ui/index.tsx` is loaded by the shell from `renderer/plugin-index.ts` (the bundler's glob
+  over `plugins/org.key.*/ui/index.tsx`, beside `renderer/plugins/*.tsx` for areas not moved).
+  Nothing else imports a package: not App, not WorkspaceContent, not another plugin.
+- It registers through the shell's points only: views, sidebar items, status items, settings
+  pages (`contributeSettingsPage` with a `render`; workspace pages get `workspaceId` and
+  `invoke`), menus, panels, inspector sections.
+- Other plugins' UI reaches it through renderer seams (`contributions/seams.ts`): the
+  provider calls `provideSeam(owner, "<id>.<name>", service)`; a consumer calls
+  `useSeam<T>(name)` and draws nothing from it while the provider is off. The service's type is
+  exported from `ui/api.ts` and imported with `import type`, which is no runtime dependency.
+  Feeds provides `org.key.feeds.follow` (Follow and "Alert me" buttons on entity pages, web
+  results, source pages and collections) and `org.key.feeds.inbox` (the Inbox's feed filters,
+  "why it is here", Check now and Feeds & alerts); it consumes the library's
+  `org.key.library.inbox` (the Inbox changed, was looked at, open it).
+- Import app modules by relative path (`../../../apps/key-office/apps/key/src/renderer/…`);
+  bare imports resolve through the app's `tsconfig.json` paths and Vite's `dedupe`. CSS is
+  imported by the component that uses it; keep the import order of moved files (it sets the
+  cascade).
+
+## 5. Main
+
+`main/plugin.ts` default-exports a `MainPlugin` (`main/app-plugins.ts`), found by the same
+kind of glob. Keep it to presenters (window-bound OS UI) and wiring: feeds' watches the network
+and power and tells the hosts (`hostPrelude` for a starting host, `broadcast` for running ones).
+A timer that runs plugin work becomes a manifest job: the kernel's ledger wakes it
+(`scheduler.jobs.due`), main runs its action as the plugin (`PluginDataLifecycle.runJobs`) in
+each running workspace, and reports it done (`scheduler.jobs.done`). Never early, later under
+battery or load; a job runs the plugin's own action only.
+
+## 6. Disabling
+
+Turning a package off in Settings › Plugins:
+
+| Where | What happens | Code |
+|---|---|---|
+| Kernel | its actions are refused (`plugin_disabled`) for every caller; it leaves the ledger, so no job wakes | `crates/key-kernel` |
+| Main | its `main/plugin.ts` stops and its host preludes go; every host hears `plugins_state` | `app-plugins.ts`, `kernel/native-plugins.ts` |
+| Host | its instance stops; its commands and actions answer "<Name> is turned off in Settings › Plugins" | `key_plugin::Plugins` |
+| Renderer | every contribution and seam it registered leaves every point at once | `contributions/registry.ts` |
+| Data | kept, dormant | — |
+
+Turning it on restores all of it without a restart. Each package has a disable test covering
+these rows: feeds' are `crates/key-feeds/tests/lifecycle.rs` (kernel and host) and
+`tests/disable.test.tsx` (renderer and main).
+
+## 7. Tests
+
+| Kind | Where | Runs with |
+|---|---|---|
+| Rust unit tests | in the crate | `cargo test` in `crates/<crate>` |
+| Rust lifecycle and disable | `crates/<crate>/tests/` (the real kernel over the real manifests) | same |
+| Rust over a host's real seams | `tests/host.rs`, compiled into the host by `plugins.rs` | `cargo test` in `crates/key-desktop-host` |
+| TS | `tests/*.test.ts(x)` | the app's vitest (`vitest.config.ts` includes packages) |
+| Pixels | the app's specimens; add one for the area first if none shows it | `scripts/action-specimen.cjs` and friends |
+
+## 8. Checklist for the next mover
+
+1. Add a specimen for the area's surfaces if none shows them, commit, and capture a baseline
+   at that commit (under the specimen lock).
+2. `git mv plugins/first-party/<id>.json plugins/<id>/manifest.json`; add `runtime.crate`,
+   the typed actions with schemas, `owns.actions`, jobs and permissions. Drop `owns.paths`
+   for files that move into the folder.
+3. Move the Rust into `plugins/<id>/crates/<crate>` (`git mv`, so history follows). Replace
+   imports of other areas with seams the host provides; register with `key_plugin::register!`.
+   Run `npm run plugins:packages`.
+4. Move host tests that need the host's real services to `plugins/<id>/tests/host.rs`.
+5. Move the renderer files into `ui/`; turn `renderer/plugins/<area>.tsx` into `ui/index.tsx`;
+   replace every import of the area from elsewhere with a contribution or a seam (`ui/api.ts`
+   for types).
+6. Move main's part into `main/plugin.ts`; turn timers into manifest jobs.
+7. Write the disable tests (§6).
+8. Run the area's tests, the pixel diff (zero changed pixels), `check:ownership`,
+   `check:layers --update` (the baseline only shrinks), typecheck and build.
+9. Record in `tracker.md` what moved, what stayed and why.
+
+## 9. org.key.feeds: what moved, what stayed
+
+Moved: the feed engine, parsing, suggestions, previews, OPML and its fetching
+(`crates/key-feeds`); its 18 typed actions (`feeds.*`); polling as the `poll` job (60 s,
+background class); its host commands; FeedsManager, the follow finder and buttons, the Inbox
+row and count, the new-items status item and the workspace settings page (`ui/`); the
+network and power watcher (`main/plugin.ts`); its tests.
+
+Stayed, on purpose or for a decision:
+
+- **The tables.** `feed_subscriptions`, `feed_items`, `feed_item_subscriptions` and
+  `feed_item_keys` are still created and read by `key-store` (`feeds.rs`): the Inbox's items
+  are the same rows, and the Inbox (page, selection panel, saving a web result to it,
+  `library.inbox.*`) is the library's. Moving them needs the decision in the tracker.
+- **The Inbox's commands** (`inbox_*`, and `feeds_items`, `feeds_set`, `feeds_added`,
+  `feeds_mark_read`, `feeds_counts`, which list and triage its items) moved from feeds'
+  dispatch to the host's `inbox_commands.rs`, so the Inbox works while feeds is off.
+- **The host's scheduling tables** still name `feeds_*` commands for their class and ledger
+  family (`priority.rs`, `scheduler_host.rs`).
+- **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
+  started 20 seconds after the host: the first check after launch comes a minute or two later,
+  on battery up to about five. A follow, an import or a changed subscription is still checked
+  at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.

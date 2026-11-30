@@ -12,7 +12,8 @@ import { libraryChanged } from "./library-nav";
 import "./actions-files";
 import { libraryAction } from "./actions-library";
 
-import { feedsChanged } from "./feeds-ui";
+import { seam } from "./contributions/seams";
+import type { InboxSignals } from "./inbox-events";
 
 type Name = { family?: string | null; given?: string | null; literal?: string | null; role?: string; orcid?: string | null };
 
@@ -114,7 +115,7 @@ export async function moveSource(workspaceId: string, candidate: SourceCandidate
     match: options.match ?? "auto",
   });
   if (out.state === "library" && (out.created || out.changed.length)) libraryChanged();
-  if (out.state === "inbox" || to === "inbox") feedsChanged();
+  if (out.state === "inbox" || to === "inbox") seam<InboxSignals>("org.key.library.inbox")?.changed();
   return out;
 }
 

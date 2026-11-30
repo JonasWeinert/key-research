@@ -23,7 +23,7 @@ vi.mock("../ReferenceLibrary", async () => ({ default: (await import("./views-st
 vi.mock("../HomeView", async () => ({ default: (await import("./views-stub")).stub("HomeView") }));
 import WorkspaceContent from "../WorkspaceContent";
 // The views are the plugins' contributions, registered as the app's entry loads them.
-import.meta.glob("../plugins/*.tsx", { eager: true });
+import "../plugin-index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root;

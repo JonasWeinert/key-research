@@ -4,7 +4,7 @@
 // people and topics; and a preview of any of them before it is followed (the latest items,
 // how often it posts). PubMed searches are asked through NCBI's E-utilities.
 use super::{Failure, Inner, Response, address, civil, config_text, parse, short};
-use crate::backend::web_search::types::fold;
+use crate::text::fold;
 use key_safe_http::CancellationToken;
 use key_store::feeds::Subscription;
 use serde_json::{Map, Value as Json, json};
@@ -277,7 +277,7 @@ impl Inner {
             (items, count)
         } else {
             let (query, requests) = self.openalex_query(&probe)?;
-            let select = format!("{},publication_date", crate::backend::web_search::openalex::FIELDS);
+            let select = format!("{},publication_date", self.web.fields());
             let mut filters = requests.into_iter().next().unwrap_or_default();
             filters.push(format!("from_publication_date:{year_ago}"));
             let filter = filters.join(",");
@@ -287,7 +287,7 @@ impl Inner {
             }
             let body = self.web.openalex_json("works", &params, &cancel).map_err(|e| e.message)?;
             let items = body["results"].as_array().into_iter().flatten().filter_map(|raw| {
-                let mut value = serde_json::to_value(crate::backend::web_search::openalex::parse_work(raw)?).ok()?;
+                let mut value = self.web.parse_work(raw)?;
                 if let Some(date) = raw["publication_date"].as_str() {
                     value["published"] = json!(date);
                 }

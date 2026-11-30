@@ -244,8 +244,6 @@ function optimise(file) {
       KEY_WEB_UNPAYWALL_URL: mock,
       KEY_WEB_SERPAPI_URL: mock,
       KEY_FEEDS_ALLOW_LOOPBACK: "1",
-      KEY_FEEDS_START_DELAY_MS: "500",
-      KEY_FEEDS_TICK_MS: "1500",
       // Database search runs on the built-in sample engine (made-up counts and works).
       KEY_DB_SEARCH_MOCK: "1",
       // Anything not mocked fails instead of reaching the network.

@@ -14,7 +14,7 @@ import { pluginManifests } from "./plugin-manifests";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(async () => {
-  await Promise.all(Object.values(import.meta.glob("../plugins/*.tsx")).map((load) => load()));
+  await import("../plugin-index");
 });
 afterEach(resetPluginsForTest);
 

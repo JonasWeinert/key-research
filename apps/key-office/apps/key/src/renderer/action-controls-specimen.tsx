@@ -5,7 +5,7 @@ import WorkspaceSettings from "./WorkspaceSettings";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
 // As index.tsx: first-party plugins register their views (the record page is the databases plugin's).
-import.meta.glob("./plugins/*.tsx", { eager: true });
+import "./plugin-index";
 import { installActionSpecimenHost } from "./action-specimen-builders";
 import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-specimen-model";
 import { GlobalDrawerHost } from "./GlobalDrawer";

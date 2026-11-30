@@ -19,9 +19,24 @@ export const manifestDir = resolve(repo, 'plugins/first-party');
 export const sourceRoots = ['apps/key-office/apps/key/src', 'apps/key-office/packages/design-system/src', 'apps/key-office/packages/office-kit/src', 'apps/key-office/packages/docx-ui/src', 'apps/key-office/packages/pptx-ui/src'];
 const slash = (value) => value.replaceAll('\\', '/');
 
+/** First-party plugin packages (docs/architecture/plugin-packages.md): `plugins/org.key.<name>/`
+ *  with a manifest.json; everything in the folder belongs to that plugin. */
+export async function packageDirs(root = repo) {
+  const dir = resolve(root, 'plugins');
+  return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && e.name.startsWith('org.key.') && existsSync(resolve(dir, e.name, 'manifest.json'))).map((e) => `plugins/${e.name}`).sort();
+}
+
+/** Every first-party manifest: the areas not yet moved (plugins/first-party/*.json) and the
+ *  packages', each package owning its own folder. */
 export async function loadManifests(dir = manifestDir) {
   const names = (await readdir(dir)).filter((n) => n.endsWith('.json')).sort();
-  return Promise.all(names.map(async (name) => ({ file: `plugins/first-party/${name}`, ...JSON.parse(await readFile(resolve(dir, name), 'utf8')) })));
+  const flat = await Promise.all(names.map(async (name) => ({ file: `plugins/first-party/${name}`, ...JSON.parse(await readFile(resolve(dir, name), 'utf8')) })));
+  const root = resolve(dir, '../..') + '/';
+  const packages = await Promise.all((await packageDirs(root)).map(async (folder) => {
+    const manifest = JSON.parse(await readFile(resolve(root, folder, 'manifest.json'), 'utf8'));
+    return { file: `${folder}/manifest.json`, package: folder, ...manifest, owns: { ...manifest.owns, paths: [`${folder}/**`, ...(manifest.owns?.paths ?? [])] } };
+  }));
+  return [...flat, ...packages];
 }
 
 /** `a.b.*` matches names under `a.b.`; anything else matches exactly. */
@@ -45,9 +60,11 @@ async function walk(directory) {
   return nested.flat();
 }
 
-/** Component files: non-test TS/TSX sources under the source roots. */
+/** Component files: non-test TS/TSX sources under the source roots and the packages' `ui/`
+ *  and `main/` folders. */
 export async function componentFiles(root = repo) {
-  const all = (await Promise.all(sourceRoots.map((r) => walk(resolve(root, r))))).flat();
+  const packages = (await packageDirs(root)).flatMap((p) => [`${p}/ui`, `${p}/main`]);
+  const all = (await Promise.all([...sourceRoots, ...packages].map((r) => walk(resolve(root, r))))).flat();
   return all.map((f) => slash(relative(root, f))).filter((f) => /\.(tsx?|mts)$/.test(f) && !/\.test\.|\.d\.ts$|\/__tests__\//.test(f)).sort();
 }
 
@@ -55,10 +72,22 @@ export async function componentFiles(root = repo) {
  *  key-extension-wasm and -package, which join a manifest then). */
 export const OUTSIDE_THE_APP = ['key-editor-core', 'key-editor-gpui', 'key-extension-api', 'key-extension-gpui', 'key-extension-host', 'key-extension-package', 'key-extension-wasm', 'key-pdf-extension-api', 'key-pdf-gpui', 'key-ui-core', 'key-ui-gpui', 'key-workspace-core'];
 
-/** Workspace crates: every crates/<name>/Cargo.toml, less the experiment's. */
+/** Workspace crates: every crates/<name>/Cargo.toml, less the experiment's, and every package's
+ *  plugins/<id>/crates/<name>. */
 export async function crateNames(root = repo) {
-  const dir = resolve(root, 'crates');
-  return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && existsSync(resolve(dir, e.name, 'Cargo.toml'))).map((e) => e.name).filter((n) => !OUTSIDE_THE_APP.includes(n)).sort();
+  return (await crateDirs(root)).map((d) => d.split('/').pop()).sort();
+}
+
+/** Each crate's folder, repository-relative. */
+export async function crateDirs(root = repo) {
+  const list = async (folder) => {
+    const dir = resolve(root, folder);
+    if (!existsSync(dir)) return [];
+    return (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() && existsSync(resolve(dir, e.name, 'Cargo.toml'))).map((e) => `${folder}/${e.name}`);
+  };
+  const app = (await list('crates')).filter((d) => !OUTSIDE_THE_APP.includes(d.split('/').pop()));
+  const packages = (await Promise.all((await packageDirs(root)).map((p) => list(`${p}/crates`)))).flat();
+  return [...app, ...packages].sort();
 }
 
 /** Desktop catalogue, Office definitions and literal command registrations from the committed
