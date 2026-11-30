@@ -2994,6 +2994,7 @@ mod tests {
         let check = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 + 2", "columnId":null}));
         assert_eq!(check["resultType"], "number");
         assert_eq!(check["fields"][0]["id"], "title");
+        assert!(check["blocks"].is_object());
         let opened = call("store_database_open", serde_json::json!({"databaseId":id}));
         assert_eq!(opened["rowCount"], 1);
         assert!(opened["schema"].is_object() && opened["revision"].is_i64());
@@ -3035,6 +3036,7 @@ mod tests {
         let invalid = call("store_database_formula_check", serde_json::json!({"databaseId":id, "formula":"1 +", "columnId":"f"}));
         assert_eq!(invalid["ok"], false);
         assert!(invalid["error"]["from"].is_number());
+        assert!(invalid["blocks"].is_null());
         let child = call("store_database_apply", serde_json::json!({"databaseId":id, "baseRevision":added["revision"], "ops":[{"type":"addRow", "rowId":"child", "rank":"B", "parentId":row.id}]}));
         assert_eq!(child["rows"][0]["parentId"], row.id);
         let with_child = call("store_database_window", serde_json::json!({"databaseId":id,"view":{},"offset":0,"limit":10}));

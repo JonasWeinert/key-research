@@ -381,6 +381,12 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6.19c's formula check now returns the existing formula analyzer's `blocks`
+  tree, including for parsed expressions rejected for a cycle or unsupported result
+  type; parse failures return null. A store comparison with the source formula analyzer
+  and the host dispatch test passed. The remaining round-two command and completion
+  requirements are still open.
+
 - Phase 6.12's host work is complete. A headless host test saved and reopened all six
   layout configurations and exercised bounded table, list, gallery, board, calendar and
   timeline requests, including board subgroup filtering and a timeline overlap query.
@@ -716,7 +722,7 @@ The implemented host commands and JSON shapes are:
   → `null`. Putting it away drops the snapshot and cancels an in-flight initial load.
 - `store_database_rank_between`: `{left: string | null, right: string | null}` → a
   fractional rank string strictly between the supplied bounds. Either bound may be null.
-- `store_database_formula_check`: `{databaseId, formula, columnId?}` → `{ok, resultType?, error?: {message, from, to}, fields: [{id, name, type}]}`.
+- `store_database_formula_check`: `{databaseId, formula, columnId?}` → `{ok, resultType?, error?: {message, from, to}, fields: [{id, name, type}], blocks}`.
 - `store_database_operators`: `{types: string[]}` → an object mapping each requested
   column type to its supported filter operator strings.
 - `store_database_delete`: `{databaseId: string}` → boolean indicating whether a marked

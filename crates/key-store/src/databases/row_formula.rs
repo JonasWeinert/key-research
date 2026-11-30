@@ -123,8 +123,9 @@ impl RowFormulaPlan {
         }
         let analysis =
             crate::formula::analyze(expression, &crate::formula::Names { known: &known });
+        let blocks = analysis.blocks.clone();
         if let Some(error) = analysis.error {
-            return serde_json::json!({"ok":false,"error":{"message":error.message,"from":error.start,"to":error.end},"fields":fields});
+            return serde_json::json!({"ok":false,"error":{"message":error.message,"from":error.start,"to":error.end},"fields":fields,"blocks":blocks});
         }
         if let Some(id) = column_id {
             fn reaches(
@@ -162,14 +163,14 @@ impl RowFormulaPlan {
                 false
             }
             if reaches(&draft, id, id, &mut Default::default()) {
-                return serde_json::json!({"ok":false,"error":{"message":"Formula refers back to itself","from":0,"to":expression.chars().count()},"fields":fields});
+                return serde_json::json!({"ok":false,"error":{"message":"Formula refers back to itself","from":0,"to":expression.chars().count()},"fields":fields,"blocks":blocks});
             }
         }
         let ty = analysis.result_type;
         if !matches!(ty, "text" | "number" | "date" | "boolean") {
-            return serde_json::json!({"ok":false,"error":{"message":"Formula must have a scalar result type","from":0,"to":expression.chars().count()},"fields":fields});
+            return serde_json::json!({"ok":false,"error":{"message":"Formula must have a scalar result type","from":0,"to":expression.chars().count()},"fields":fields,"blocks":blocks});
         }
-        serde_json::json!({"ok":true,"resultType":ty,"fields":fields})
+        serde_json::json!({"ok":true,"resultType":ty,"fields":fields,"blocks":blocks})
     }
     /// Convert a scalar subject field into the evaluator's value representation.
     pub fn subject_value(value: &Json) -> std::result::Result<Value, String> {
@@ -622,9 +623,15 @@ mod tests {
         let checked = RowFormulaPlan::check(&schema, "{Score} * 2", None);
         assert_eq!(checked["resultType"], "number");
         assert_eq!(checked["fields"][1]["id"], "score");
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let scalar = RowFormulaPlan::check(&schema, "1 + 2", None);
+        assert_eq!(scalar["blocks"], store.formula_analyze("1 + 2", None).unwrap()["blocks"]);
+        assert!(scalar["blocks"].is_object());
         let invalid = RowFormulaPlan::check(&schema, "1 +", None);
         assert_eq!(invalid["ok"], false);
         assert!(invalid["error"]["from"].is_number());
+        assert!(invalid["blocks"].is_null());
         assert_eq!(
             RowFormulaPlan::check(&schema, "list(1, 2)", None)["ok"],
             false
@@ -638,6 +645,7 @@ mod tests {
             .push(column("b", "B", "formula", json!({"formula":"1"})));
         let cycle = RowFormulaPlan::check(&cyclic, "{A} + 1", Some("b"));
         assert_eq!(cycle["ok"], false);
+        assert!(cycle["blocks"].is_object());
         assert!(
             cycle["error"]["message"]
                 .as_str()
