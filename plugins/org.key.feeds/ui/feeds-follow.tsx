@@ -1,7 +1,7 @@
 // "Follow something": one search box for what people want to follow, not how feeds work.
-// Typing asks the host (`feeds_suggest`) for journals, people and topics from OpenAlex (with
+// Typing asks feeds (`feeds.suggest`) for journals, people and topics from OpenAlex (with
 // how many of each the library has), arXiv listings and a saved search; a pasted address is
-// previewed as a feed. Before anything is followed it is previewed (`feeds_preview`): the
+// previewed as a feed. Before anything is followed it is previewed (`feeds.preview`): the
 // latest items it would have brought, how often it posts, and a plain sentence of what will
 // happen. Below the box: one-click picks from the library, new citations of a collection,
 // arXiv listings and OPML import.
@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { FEED_KIND_ICON, KIND_LABEL, cadence, defaultInterval, feedsChanged, intervalLabel, intervalPhrase, INTERVALS, openInbox, type FeedKind, type FeedWork, type Subscription } from "./feeds-ui";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import type { Collection, Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { feedsAction, workspaceCollections } from "./actions";
 import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 
@@ -138,7 +139,7 @@ function Group({ title, items, onPick }: { title: string; items?: Suggestion[]; 
 }
 
 /** What following it would bring, and Follow. */
-function FollowPreview({ invoke, workspaceId, pick, collections, onBack, onFollowed }: { invoke: Invoke; workspaceId: string; pick: Suggestion; collections: Collection[]; onBack: () => void; onFollowed: (s: Subscription) => void }) {
+function FollowPreview({ workspaceId, pick, collections, onBack, onFollowed }: { workspaceId: string; pick: Suggestion; collections: Collection[]; onBack: () => void; onFollowed: (s: Subscription) => void }) {
   const [target, setTarget] = useState(pick);
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState("");
@@ -149,19 +150,19 @@ function FollowPreview({ invoke, workspaceId, pick, collections, onBack, onFollo
     let live = true;
     setPreview(undefined);
     setError("");
-    void invoke<Preview>("feeds_preview", { kind: target.kind, config: target.config }, workspaceId)
-      .then((p) => live && setPreview(p))
+    void feedsAction("feeds.preview", { workspaceId, kind: target.kind, config: target.config })
+      .then((p) => live && setPreview(p as Preview))
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
-  }, [invoke, workspaceId, target]);
+  }, [workspaceId, target]);
   const title = target.kind === "rss" ? (preview?.title ?? target.title) : target.title;
   const into = collections.find((c) => c.id === collection);
   const follow = () => {
     setBusy(true);
     const config = { ...(preview?.config ?? target.config), ...(collection ? { autoCollection: collection } : {}) };
-    void invoke<{ subscription: Subscription; added: number; existed: boolean; error?: string | null }>("feeds_subscribe", { kind: target.kind, title, config, intervalMinutes: interval }, workspaceId)
+    void feedsAction("feeds.subscribe", { workspaceId, kind: target.kind, title, config, intervalMinutes: interval })
       .then((out) => {
         feedsChanged();
         const what = out.subscription.title;
@@ -285,7 +286,7 @@ function FollowPreview({ invoke, workspaceId, pick, collections, onBack, onFollo
 }
 
 /** The search box, its suggestions, the library's picks and the simple pickers. */
-export function FollowFinder({ invoke, workspaceId, onImportOpml }: { invoke: Invoke; workspaceId: string; onImportOpml: () => void }) {
+export function FollowFinder({ workspaceId, onImportOpml }: { workspaceId: string; onImportOpml: () => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Suggestions>();
   const [searching, setSearching] = useState(false);
@@ -296,18 +297,19 @@ export function FollowFinder({ invoke, workspaceId, onImportOpml }: { invoke: In
   const asked = useRef(0);
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    void invoke<Suggestion[]>("feeds_from_library", {}, workspaceId).then(setLibrary).catch(() => setLibrary([]));
-    void invoke<Collection[]>("store_collections", {}, workspaceId).then(setCollections).catch(() => {});
-    void invoke<{ code: string; name: string; url: string }[]>("feeds_arxiv_categories", {}, workspaceId).then(setArxiv).catch(() => {});
-  }, [invoke, workspaceId, pick]);
+    void feedsAction("feeds.fromLibrary", { workspaceId }).then((l) => setLibrary(l as Suggestion[])).catch(() => setLibrary([]));
+    void workspaceCollections(workspaceId).then(setCollections).catch(() => {});
+    void feedsAction("feeds.arxivCategories", { workspaceId }).then(setArxiv).catch(() => {});
+  }, [workspaceId, pick]);
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) return setFound(undefined);
     const at = ++asked.current;
     setSearching(true);
     const timer = setTimeout(() => {
-      void invoke<Suggestions>("feeds_suggest", { query: q }, workspaceId)
-        .then((s) => {
+      void feedsAction("feeds.suggest", { workspaceId, query: q })
+        .then((answer) => {
+          const s = answer as Suggestions;
           if (at !== asked.current) return;
           setFound(s);
           // A pasted address goes straight to its preview.
@@ -317,12 +319,11 @@ export function FollowFinder({ invoke, workspaceId, onImportOpml }: { invoke: In
         .finally(() => at === asked.current && setSearching(false));
     }, 350);
     return () => clearTimeout(timer);
-  }, [invoke, workspaceId, query]);
+  }, [workspaceId, query]);
 
   if (pick)
     return (
       <FollowPreview
-        invoke={invoke}
         workspaceId={workspaceId}
         pick={pick}
         collections={collections}

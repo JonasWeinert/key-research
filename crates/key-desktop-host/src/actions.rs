@@ -2274,6 +2274,14 @@ mod tests {
             };
             both("library.inbox.overview", "inbox_selection_overview", json!({"ids":ids}));
             assert_eq!(both("library.inbox.works", "inbox_works", json!({"ids":ids})).as_array().unwrap().len(), 2);
+            // The Inbox page's list, triage and counts; their old `feeds_*` names answer alike.
+            assert_eq!(both("library.inbox.items", "inbox_items", json!({"view":"all","subscriptionId":null,"kind":null,"savedByYou":false,"limit":100,"keep":[]}))["total"], 2);
+            assert_eq!(run("library.inbox.items", json!({"view":"saved"})), legacy("feeds_items", json!({"view":"saved"})));
+            assert_eq!(run("library.inbox.set", json!({"ids":[ids[1]],"read":false})), json!(1));
+            assert_eq!(both("library.inbox.counts", "inbox_counts", json!({"since":0}))["unread"], 1);
+            assert_eq!(legacy("feeds_counts", json!({"since":0}))["unread"], 1);
+            assert_eq!(run("library.inbox.markRead", json!({"savedByYou":true})), json!(1));
+            assert_eq!(run("library.inbox.counts", json!({}))["unread"], 0);
             // Adding into a collection, then taking the add back.
             let collection = run("library.collection.create", json!({"name":"From the Inbox"}))["id"].as_str().unwrap().to_string();
             let added = run("library.inbox.add", json!({"ids":[ids[0]],"collections":[collection]}));

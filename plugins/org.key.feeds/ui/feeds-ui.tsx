@@ -1,14 +1,15 @@
-// Feeds and alerts in the renderer (org.key.feeds): the types the host's `feeds_*` commands answer with, the
-// Inbox's quiet counts (sidebar and status bar), and "Follow" / "Alert me" buttons for the
-// places where following is natural (a person's, journal's or topic's page, a web search, a
-// source page, a collection). The host (feeds/) does the fetching, matching and storing.
+// Feeds and alerts in the renderer (org.key.feeds): the subscriptions its typed actions answer
+// with, the status bar's new-items count (read through the library's Inbox seam), and "Follow" /
+// "Alert me" buttons for the places where following is natural (a person's, journal's or
+// topic's page, a web search, a source page, a collection). The plugin's crate does the
+// fetching and delivers into the library's Inbox.
 import { useEffect, useState } from "react";
 import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { InboxSignals } from "../../../apps/key-office/apps/key/src/renderer/inbox-events";
+import type { InboxCounts, InboxItem, InboxSignals, InboxWork } from "../../../apps/key-office/apps/key/src/renderer/inbox-events";
 import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
-import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { feedsAction } from "./actions";
 
 export type FeedKind = "rss" | "openalex" | "author" | "venue" | "topic" | "citing" | "pubmed";
 export interface Subscription {
@@ -30,43 +31,8 @@ export interface Subscription {
   /** What a failure means: limited | unreachable | gone | blocked | not-a-feed | nothing-to-follow | other. */
   problem?: string | null;
 }
-/** A work as web search describes it. */
-export interface FeedWork {
-  title: string;
-  authors?: string[];
-  year?: number | null;
-  venue?: string | null;
-  abstract?: string | null;
-  doi?: string | null;
-  ids?: { openalex?: string; arxiv?: string; pmid?: string };
-  landingUrl?: string | null;
-  pdfUrl?: string | null;
-  type?: string | null;
-  published?: string | null;
-}
-export interface FeedItem {
-  id: string;
-  work: FeedWork;
-  published?: string | null;
-  foundAt: number;
-  read: boolean;
-  saved: boolean;
-  dismissed: boolean;
-  sourceId?: string | null;
-  added: boolean;
-  inLibrary?: string | null;
-  subscriptions: string[];
-  subscriptionIds: string[];
-  /** Saved by the user from somewhere (not brought by a feed). */
-  origin?: { kind: string; label?: string | null; query?: string | null; sourceId?: string | null; url?: string | null; at?: number } | null;
-}
-export interface ItemPage {
-  items: FeedItem[];
-  total: number;
-  nextOffset: number | null;
-  unread: number;
-  saved: number;
-}
+/** A work as web search describes it (the Inbox's shape). */
+export type FeedWork = InboxWork;
 
 export const KIND_LABEL: Record<FeedKind, string> = {
   rss: "Feed",
@@ -99,7 +65,7 @@ export const FEED_KIND_ICON: Record<FeedKind, IconName> = {
 };
 
 /** Why an item is in the Inbox, in a sentence. */
-export function whyHere(item: FeedItem, subscriptions: Subscription[]) {
+export function whyHere(item: InboxItem, subscriptions: Subscription[]) {
   if (item.origin) return `You saved it from ${item.origin.label || "elsewhere in Key"}${item.origin.at ? ` on ${new Date(item.origin.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}.`;
   const subs = item.subscriptionIds.map((id) => subscriptions.find((s) => s.id === id)).filter((s): s is Subscription => !!s);
   if (!subs.length) return item.subscriptions.length ? `It came from ${item.subscriptions.join(", ")}.` : "";
@@ -124,39 +90,34 @@ const inbox = () => seam<InboxSignals>("org.key.library.inbox");
 export const feedsChanged = () => inbox()?.changed();
 export const onFeedsChanged = (callback: () => void) => inbox()?.onChanged(callback) ?? (() => {});
 
-export interface FeedCounts {
-  unread: number;
-  /** Unread and found since the Inbox was last looked at. */
-  fresh: number;
-  subscriptions: number;
-}
-/** Unread items and the new ones, read every minute and after any change. */
-export function useFeedCounts(invoke: Invoke, workspaceId?: string): FeedCounts | undefined {
-  const [counts, setCounts] = useState<FeedCounts>();
+/** The Inbox's counts (the library's, through its seam), read every minute and after any change. */
+export function useFeedCounts(workspaceId?: string): InboxCounts | undefined {
+  const [counts, setCounts] = useState<InboxCounts>();
   useEffect(() => {
-    if (!workspaceId) return setCounts(undefined);
+    const signals = inbox();
+    if (!workspaceId || !signals) return setCounts(undefined);
     let live = true;
-    // The first time, nothing counts as new.
     const read = () =>
-      void invoke<FeedCounts>("feeds_counts", { since: inbox()?.seenAt(workspaceId) ?? Date.now() }, workspaceId)
+      void signals
+        .counts(workspaceId)
         .then((c) => live && setCounts(c))
         .catch(() => {});
     read();
     const timer = setInterval(read, 60_000);
-    const off = onFeedsChanged(read);
-    const offSeen = inbox()?.onSeen(read);
+    const off = signals.onChanged(read);
+    const offSeen = signals.onSeen(read);
     return () => {
       live = false;
       clearInterval(timer);
       off();
-      offSeen?.();
+      offSeen();
     };
-  }, [invoke, workspaceId]);
+  }, [workspaceId]);
   return counts;
 }
 
 /** The status bar says nothing unless new items came in. */
-export function inboxStatusItem(counts?: FeedCounts): StatusItem | undefined {
+export function inboxStatusItem(counts?: InboxCounts): StatusItem | undefined {
   if (!counts?.fresh) return undefined;
   return { id: "inbox", label: `${counts.fresh} new in Inbox`, icon: "inbox", priority: 35, title: `${counts.fresh} new ${counts.fresh === 1 ? "item" : "items"} from your feeds and alerts. Click to open the Inbox.` };
 }
@@ -164,8 +125,8 @@ export function inboxStatusItem(counts?: FeedCounts): StatusItem | undefined {
 export const openInbox = (workspaceId?: string) => inbox()?.open(workspaceId);
 
 /** Follows something; answers the subscription (an existing one when already followed). */
-export async function follow(invoke: Invoke, workspaceId: string, kind: FeedKind, title: string, config: Record<string, unknown>) {
-  const out = await invoke<{ subscription: Subscription; added: number; existed: boolean; error?: string | null }>("feeds_subscribe", { kind, title, config }, workspaceId);
+export async function follow(workspaceId: string, kind: FeedKind, title: string, config: Record<string, unknown>) {
+  const out = await feedsAction("feeds.subscribe", { workspaceId, kind, title, config });
   feedsChanged();
   const what = out.subscription.title;
   if (out.error) toast(`Following ${what}. ${out.error}`);
@@ -176,7 +137,6 @@ export async function follow(invoke: Invoke, workspaceId: string, kind: FeedKind
 
 /** A "Follow" toggle: follows, or (once following) stops after the user confirms by a second click. */
 export function FollowButton({
-  invoke,
   workspaceId,
   kind,
   title,
@@ -185,7 +145,6 @@ export function FollowButton({
   following = "Following",
   hint,
 }: {
-  invoke: Invoke;
   workspaceId: string;
   kind: FeedKind;
   title: string;
@@ -201,7 +160,7 @@ export function FollowButton({
     if (!config) return;
     let live = true;
     const read = () =>
-      void invoke<Subscription | null>("feeds_find", { kind, config }, workspaceId)
+      void feedsAction("feeds.subscription.find", { workspaceId, kind, config })
         .then((s) => live && setCurrent(s))
         .catch(() => live && setCurrent(null));
     read();
@@ -211,7 +170,7 @@ export function FollowButton({
       off();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invoke, workspaceId, kind, key]);
+  }, [workspaceId, kind, key]);
   if (!config) return null;
   const on = !!current;
   return (
@@ -224,11 +183,11 @@ export function FollowButton({
       onClick={() => {
         setBusy(true);
         const run = on
-          ? invoke("feeds_unsubscribe", { id: current!.id }, workspaceId).then(() => {
+          ? feedsAction("feeds.unsubscribe", { workspaceId, id: current!.id }).then(() => {
               feedsChanged();
               toast(`Stopped following ${current!.title}`);
             })
-          : follow(invoke, workspaceId, kind, title, config);
+          : follow(workspaceId, kind, title, config);
         void run.catch((e) => toast(String(e).replace(/^Error: /, ""))).finally(() => setBusy(false));
       }}
     >

@@ -171,7 +171,7 @@ const fixtures = path.resolve(__dirname, "../../../../../crates/key-desktop-host
     // Add to Inbox (the source move): the result's abstract and link are kept with the item.
     await attention.locator(".kx-web-inbox").click();
     await attention.locator('.kx-web-inbox[data-state="inbox"]').waitFor();
-    const saved = (await call("feeds_items", { view: "saved" })).items.find((i) => i.work.title === "Attention Is All You Need");
+    const saved = (await call("inbox_items", { view: "saved" })).items.find((i) => i.work.title === "Attention Is All You Need");
     assert.ok(saved, "the result is in the Inbox");
     assert.ok(saved.work.abstract?.length > 20, "the Inbox keeps the abstract");
     assert.match(saved.work.landingUrl ?? "", /1706\.03762/, "the Inbox keeps the link");

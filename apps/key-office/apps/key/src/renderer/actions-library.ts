@@ -211,11 +211,18 @@ export interface LibraryActionContract {
   "library.inbox.add": [Ids & { collections?: string[] | null }, InboxAdded];
   "library.inbox.addUndo": [{ added: InboxAdded["added"] }, number];
   "library.inbox.works": [Ids, unknown[]];
+  "library.inbox.items": [InboxQuery & { view?: "unread" | "all" | "saved" | "dismissed"; offset?: number; limit?: number | null; keep?: string[] }, import("./inbox-events").InboxItemPage];
+  "library.inbox.set": [Ids & { read?: boolean | null; saved?: boolean | null; dismissed?: boolean | null }, number];
+  "library.inbox.added": [{ id: string; sourceId: string }, boolean];
+  "library.inbox.markRead": [InboxQuery, number];
+  "library.inbox.counts": [{ since?: number | null }, import("./inbox-events").InboxCounts];
   "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, import("./unified-search").HostFind];
   "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
 /** A work's place: in the Inbox (its item), in the library (its source) or neither. */
 export type InboxState = { state: "none" | "inbox" | "library"; itemId?: string; sourceId?: string };
+/** Which Inbox items: one sender's (a feed or alert), one kind of sender's, or what the user saved. */
+type InboxQuery = { subscriptionId?: string | null; kind?: string | null; savedByYou?: boolean };
 /** What an Inbox add did: the items that became sources, and the ones it left and why. */
 export type InboxAdded = { added: { itemId: string; sourceId: string }[]; skipped: { itemId: string; sourceId?: string | null; reason: string }[] };
 export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };

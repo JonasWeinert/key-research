@@ -90,7 +90,6 @@ function WebAlertButton({ web }: { web: WebSearchState }) {
   const title = [query && `“${query}”`, ...Object.entries(filters).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join(", ") : v}`)].filter(Boolean).join(" · ").slice(0, 120);
   return (
     <feeds.FollowButton
-      invoke={invoke}
       workspaceId={workspaceId}
       kind="openalex"
       title={title || "Web search"}

@@ -186,7 +186,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     assert.equal(await rows.first().getAttribute("data-selected"), "true");
     await page.keyboard.press("e");
     await page.locator(".kx-toast", { hasText: "Dismissed" }).first().waitFor({ state: "attached" });
-    assert.equal((await call("feeds_items", { view: "dismissed" })).total, 1);
+    assert.equal((await call("inbox_items", { view: "dismissed" })).total, 1);
     await page.waitForTimeout(300);
     assert.equal(await rows.count(), 2, "the dismissed item left the list");
 
@@ -227,7 +227,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     await shot(page, "inbox-grouped-light");
     await page.keyboard.press("s");
     await page.waitForTimeout(400);
-    assert.equal((await call("feeds_items", { view: "saved" })).total, 2, "both saved");
+    assert.equal((await call("inbox_items", { view: "saved" })).total, 2, "both saved");
     await inbox.locator(".kx-inbox-list").focus();
     await page.keyboard.press("Escape");
     await side.waitFor({ state: "detached" });
@@ -262,7 +262,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     assert.equal(await fact("In library").first().textContent(), "1");
     await side.locator(".kx-selection-found", { hasText: "Journal of Smoke Tests" }).waitFor();
     await side.locator(".kx-selection-found", { hasText: "Ashish Vaswani" }).waitFor();
-    const overview = await call("inbox_selection_overview", { ids: (await call("feeds_items", { view: "all" })).items.map((i) => i.id) });
+    const overview = await call("inbox_selection_overview", { ids: (await call("inbox_items", { view: "all" })).items.map((i) => i.id) });
     assert.equal(overview.total, shown);
     assert.equal(overview.inLibrary, 1);
     // Each action once, the primary Add counting the ones not in the library yet.
@@ -287,7 +287,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
     await page.waitForTimeout(300);
     // BibTeX for works not in the library, keyed by the library's pattern (asked directly: no clipboard).
-    const bib = await call("store_biblio_copy", { sources: await call("inbox_works", { ids: (await call("feeds_items", { view: "all" })).items.map((i) => i.id) }), format: "bibtex" });
+    const bib = await call("store_biblio_copy", { sources: await call("inbox_works", { ids: (await call("inbox_items", { view: "all" })).items.map((i) => i.id) }), format: "bibtex" });
     assert.ok(bib.startsWith("@") && (bib.match(/^@/gm) ?? []).length === shown, "a BibTeX entry each");
 
     // Add all: the collection chooser, then one skipped (in the library already), Undo.
@@ -333,7 +333,7 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
     await keep.click();
     await hit.locator('.kx-inbox-save[data-state="inbox"]', { hasText: "In Inbox" }).waitFor();
     await shot(page, "web-add-to-inbox-light");
-    assert.equal((await call("feeds_counts", {})).unread, (await call("feeds_items", { view: "unread" })).total, "saved by you is not unread news");
+    assert.equal((await call("inbox_counts", {})).unread, (await call("inbox_items", { view: "unread" })).total, "saved by you is not unread news");
     await page.evaluate((id) => window.key.tabAction("open-content", { section: "inbox", workspaceId: id }), ws.id);
     await inbox.getByRole("tab", { name: /^Saved/ }).click();
     const kept = rows.filter({ hasText: "Smoke web result on reef ecology" });

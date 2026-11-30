@@ -7,11 +7,9 @@ mod tests {
     use key_feeds::{
         Feeds, Web,
         net::{Response, Transport},
+        subscriptions::{Check, SubscriptionInput, Subscriptions},
     };
-    use key_store::{
-        Store,
-        feeds::{Check, SubscriptionInput},
-    };
+    use key_store::Store;
     use serde_json::{Map, Value as Json, json};
     use std::sync::{Arc, Mutex, Mutex as StdMutex};
     use url::Url;
@@ -76,7 +74,7 @@ mod tests {
         assert_eq!((refreshed["added"].as_u64(), refreshed["errors"].as_array().map(Vec::len)), (Some(0), Some(0)));
         let last = seen.lock().unwrap().last().cloned().unwrap();
         assert!(last.1.iter().any(|(n, v)| n == "if-none-match" && v == "\"v1\""));
-        let items = call(&feeds, "feeds_items", json!({ "view": "unread" }));
+        let items = call(&feeds, "inbox_items", json!({ "view": "unread" }));
         assert_eq!(items["total"], 2);
         assert_eq!(items["items"][0]["work"]["doi"], "10.1038/s41592-025-01234-5");
         // Following it again is the same subscription.
@@ -128,17 +126,19 @@ mod tests {
         assert_eq!(out["error"], Json::Null);
         assert_eq!(q(5), "cites:W42");
         // Every work is one item, whichever subscriptions found it.
-        let items = call(&feeds, "feeds_items", json!({}));
+        let items = call(&feeds, "inbox_items", json!({}));
         assert_eq!(items["total"], 3);
         assert_eq!(items["items"][0]["subscriptionIds"].as_array().unwrap().len(), 5);
         // Triage: add one to the library; it goes on the reading list.
         let item = items["items"][0]["id"].clone();
         let source = store.insert_source(key_store::SourceInput { kind: "reference".into(), fields: json!({ "title": "Added" }).as_object().cloned().unwrap(), ..Default::default() }).unwrap();
-        call(&feeds, "feeds_added", json!({ "id": item, "sourceId": source.id }));
-        let after = call(&feeds, "feeds_items", json!({}));
+        call(&feeds, "inbox_added", json!({ "id": item, "sourceId": source.id }));
+        let after = call(&feeds, "inbox_items", json!({}));
         let added = after["items"].as_array().unwrap().iter().find(|i| i["id"] == item).unwrap().clone();
         assert_eq!((added["added"].as_bool(), added["read"].as_bool(), added["inLibrary"].as_str()), (Some(true), Some(true), Some("added")));
         assert!(store.reading(&source.id).unwrap().manual);
+        assert_eq!(call(&feeds, "inbox_counts", json!({}))["unread"], 2);
+        // The old name answers as the Inbox's command.
         assert_eq!(call(&feeds, "feeds_counts", json!({}))["unread"], 2);
     }
 
@@ -151,7 +151,7 @@ mod tests {
         for s in feeds.store().feed_subscriptions().unwrap() {
             call(&feeds, "feeds_unsubscribe", json!({ "id": s.id }));
         }
-        assert_eq!(call(&feeds, "feeds_items", json!({}))["total"], 0);
+        assert_eq!(call(&feeds, "inbox_items", json!({}))["total"], 0);
         assert_eq!(call(&feeds, "feeds_opml_import", json!({ "text": text })), json!({ "added": 2, "existing": 0 }));
         assert_eq!(call(&feeds, "feeds_opml_import", json!({ "text": text })), json!({ "added": 0, "existing": 2 }));
         let kinds: Vec<String> = feeds.store().feed_subscriptions().unwrap().into_iter().map(|s| s.kind).collect();
@@ -216,7 +216,7 @@ mod tests {
         assert_eq!((out["added"].as_u64(), out["error"].clone()), (Some(3), Json::Null));
         let search = seen.lock().unwrap().iter().find(|(u, _)| u.contains("esearch")).cloned().unwrap().0;
         assert!(search.contains("term=coral+bleaching") && search.contains("sort=pub_date") && search.contains("tool=Key"), "{search}");
-        let items = call(&feeds, "feeds_items", json!({}));
+        let items = call(&feeds, "inbox_items", json!({}));
         assert!(items["items"].as_array().unwrap().iter().all(|i| i["work"]["ids"]["pmid"].is_string()));
         let preview = call(&feeds, "feeds_preview", json!({ "kind": "pubmed", "config": { "query": "coral bleaching" } }));
         assert_eq!(preview["following"], true);
@@ -231,10 +231,10 @@ mod tests {
         let out = call(&feeds, "inbox_save", json!({ "work": hit, "origin": { "kind": "web-search", "label": "long attention", "query": "long attention" } }));
         assert_eq!((out["state"].as_str(), out["existed"].as_bool()), (Some("inbox"), Some(false)));
         assert_eq!(call(&feeds, "inbox_state", json!({ "works": [hit] }))[0]["state"], "inbox");
-        let saved = call(&feeds, "feeds_items", json!({ "view": "saved" }));
+        let saved = call(&feeds, "inbox_items", json!({ "view": "saved" }));
         assert_eq!(saved["items"][0]["origin"]["label"], "long attention");
-        assert_eq!(call(&feeds, "feeds_counts", json!({}))["unread"], 0);
-        assert_eq!(call(&feeds, "feeds_items", json!({ "savedByYou": true }))["total"], 1);
+        assert_eq!(call(&feeds, "inbox_counts", json!({}))["unread"], 0);
+        assert_eq!(call(&feeds, "inbox_items", json!({ "savedByYou": true }))["total"], 1);
     }
 
     #[test]
@@ -247,7 +247,7 @@ mod tests {
         let collection = store.create_collection("From the journal", None, None).unwrap();
         // The first check's backlog is not added.
         call(&feeds, "feeds_subscribe", json!({ "kind": "rss", "config": { "url": "https://journal.example.org/rss.xml", "autoCollection": collection.id } }));
-        assert!(call(&feeds, "feeds_items", json!({}))["items"].as_array().unwrap().iter().all(|i| i["added"] == false));
+        assert!(call(&feeds, "inbox_items", json!({}))["items"].as_array().unwrap().iter().all(|i| i["added"] == false));
         // Later checks: what is new goes into the collection.
         let (_dir2, later, _, _) = feeds_with(|_| (404, "{}".into()));
         let store = later.store().clone();
@@ -256,7 +256,43 @@ mod tests {
         let s = store.save_feed_subscription(&SubscriptionInput { kind: "rss".into(), title: Some("J".into()), config: config.as_object().cloned(), ..Default::default() }).unwrap();
         store.record_feed_check(&s.id, &Check { ok: true, ..Default::default() }).unwrap();
         assert_eq!(call(&later, "feeds_refresh", json!({ "id": s.id }))["added"], 2);
-        let items = call(&later, "feeds_items", json!({}));
+        let items = call(&later, "inbox_items", json!({}));
         assert!(items["items"].as_array().unwrap().iter().all(|i| i["added"] == true && i["inLibrary"].is_string()), "{items}");
+    }
+
+    /// With feeds turned off the Inbox is whole: saving a clip or a web result to it, listing,
+    /// triaging, counting and adding to the library are the library's commands, answered
+    /// before (and never by) the plugin packages.
+    #[test]
+    fn the_inbox_works_with_feeds_turned_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path()).unwrap();
+        let plugins = key_plugin::Plugins::new(vec![key_feeds::plugin()], key_plugin::Host::new(store.clone()));
+        plugins.set_disabled(&["org.key.feeds".into()]);
+        assert!(plugins.dispatch("feeds_subscriptions", &json!({})).unwrap().is_err());
+        let inbox = |command: &str, args: Json| -> Json {
+            assert!(crate::backend::inbox_commands::answers(command), "{command}");
+            assert!(plugins.dispatch(command, &args).is_none(), "{command} is not the plugin's");
+            match crate::backend::inbox_commands::dispatch(&store, command, &args).unwrap() {
+                Ok(crate::ipc::Output::Json(v)) => v,
+                Ok(_) => panic!("binary"),
+                Err(e) => panic!("{command}: {e}"),
+            }
+        };
+        let clip = json!({ "title": "Sleep spindles and overnight memory", "doi": "10.1/spindles", "authors": ["Ana Ruiz"], "year": 2026, "landingUrl": "https://journal.example.org/spindles" });
+        let saved = inbox("inbox_save", json!({ "work": clip, "origin": { "kind": "clip", "label": "a web page", "url": "https://journal.example.org/spindles" } }));
+        assert_eq!((saved["state"].as_str(), saved["existed"].as_bool()), (Some("inbox"), Some(false)));
+        assert_eq!(inbox("inbox_state", json!({ "works": [clip] }))[0]["state"], "inbox");
+        let page = inbox("inbox_items", json!({ "view": "saved", "savedByYou": true }));
+        assert_eq!(page["total"], 1);
+        let id = page["items"][0]["id"].as_str().unwrap().to_string();
+        assert_eq!(page["items"][0]["origin"]["kind"], "clip");
+        assert_eq!(inbox("inbox_set", json!({ "ids": [id], "saved": false })), 1);
+        assert_eq!(inbox("feeds_set", json!({ "ids": [id], "read": false })), 1, "the old name still answers");
+        assert_eq!(inbox("inbox_counts", json!({ "since": 0 }))["unread"], 1);
+        assert_eq!(inbox("inbox_mark_read", json!({})), 1);
+        let added = inbox("inbox_add", json!({ "ids": [id] }));
+        assert_eq!(added["added"].as_array().map(Vec::len), Some(1));
+        assert!(inbox("inbox_items", json!({}))["items"][0]["inLibrary"].is_string(), "in the library now");
     }
 }

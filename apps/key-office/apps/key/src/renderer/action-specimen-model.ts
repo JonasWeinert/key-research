@@ -203,11 +203,12 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     // Sheets over the window: native views draw no frames here.
     "ui.overlay.open": { frames: [] },
     "library.tag.suggest": [], "library.property.list": [], "history.list": { undo: null, redo: null, entries: [] },
+    // The Inbox (the library's) and what feeds follows.
+    "library.inbox.counts": { unread: 3, fresh: 0, subscriptions: 2 },
+    "library.inbox.items": specimenInbox,
+    "feeds.subscription.list": specimenSubscriptions,
   };
   const shellCommands: Record<string, unknown> = {
-    feeds_counts: { unread: 3, fresh: 0, subscriptions: 2 },
-    feeds_subscriptions: specimenSubscriptions,
-    feeds_items: specimenInbox,
     store_match_identifiers: [],
   };
   const action = base.key.action, invoke = base.key.invoke;
