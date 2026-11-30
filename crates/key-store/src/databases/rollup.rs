@@ -122,7 +122,11 @@ impl super::Store {
             relations.entry(relation).or_default().push(column);
         }
         for (relation, columns) in relations {
-            let (refs, row_indices) = collect_rollup_refs(rows, relation)?;
+            let (refs, row_indices) = if relation == "$subitems" {
+                self.database_subitem_rollup_refs(rows)?
+            } else {
+                collect_rollup_refs(rows, relation)?
+            };
             let fields = columns
                 .iter()
                 .map(|column| column.config.get("field").and_then(Json::as_str))
@@ -146,6 +150,46 @@ impl super::Store {
             }
         }
         Ok(())
+    }
+
+    // A chunked snapshot may not contain all children yet. Read direct children for
+    // the requested parents using the sibling index, without scanning the database.
+    fn database_subitem_rollup_refs(
+        &self,
+        rows: &[super::SnapshotRow],
+    ) -> super::Result<(Vec<crate::ItemRef>, Vec<Vec<usize>>)> {
+        use std::collections::HashMap;
+        if rows.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        let mut unique = std::collections::HashSet::new();
+        let ids: Vec<_> = rows.iter().map(|row| &row.id).filter(|id| unique.insert(*id)).collect();
+        let db = self.read()?;
+        let mut statement = db.prepare(
+            "SELECT parent.id, child.database_id, child.id FROM json_each(?1) wanted \
+             CROSS JOIN db_rows parent ON parent.id=wanted.value \
+             CROSS JOIN db_rows child INDEXED BY db_rows_siblings \
+               ON child.database_id=parent.database_id AND child.parent_id=parent.id \
+             ORDER BY parent.id, child.rank, child.id"
+        ).map_err(super::e)?;
+        let mut query = statement.query([serde_json::to_string(&ids).map_err(super::e)?]).map_err(super::e)?;
+        let mut refs = Vec::new();
+        let mut by_parent: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut seen = HashMap::new();
+        while let Some(row) = query.next().map_err(super::e)? {
+            let parent: String = row.get(0).map_err(super::e)?;
+            let database: String = row.get(1).map_err(super::e)?;
+            let child: String = row.get(2).map_err(super::e)?;
+            let item = crate::ItemRef::new("record", &database, Some(&format!("row:{child}")));
+            let index = *seen.entry(item.clone()).or_insert_with(|| {
+                let index = refs.len();
+                refs.push(item);
+                index
+            });
+            by_parent.entry(parent).or_default().push(index);
+        }
+        let indices = rows.iter().map(|row| by_parent.get(&row.id).cloned().unwrap_or_default()).collect();
+        Ok((refs, indices))
     }
     /// Resolve one field for a mixed batch, preserving missing targets separately
     /// from existing targets whose field is empty. Target schemas and source fields
@@ -728,6 +772,39 @@ mod tests {
         assert_eq!(rows[1].cells["average"], Json::Null);
         assert_eq!(rows[2].cells["count"], json!(2));
         assert_eq!(rows[2].cells["average"], json!(2020.0));
+    }
+
+    #[test]
+    fn subitem_rollups_batch_direct_children_even_in_partial_snapshots() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = super::super::Store::open(dir.path()).unwrap();
+        let mut schema = super::super::Schema {
+            columns: vec![super::super::Column { id: "title".into(), name: "Title".into(), kind: "title".into(), config: json!({}) }],
+            title_column: "title".into(), views: vec![],
+        };
+        schema.columns.push(super::super::Column { id: "done".into(), name: "Done".into(), kind: "checkbox".into(), config: json!({}) });
+        for (id, field, function) in [("count", Json::Null, "count"), ("progress", json!("done"), "percentChecked")] {
+            schema.columns.push(super::super::Column { id: id.into(), name: id.into(), kind: "rollup".into(), config: json!({"relation":"$subitems", "field":field, "fn":function}) });
+        }
+        store.create_database("db", &schema).unwrap();
+        let revision = store.database("db").unwrap().unwrap().revision;
+        let ops: Vec<super::super::DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"other","rank":"B"},
+            {"type":"addRow","rowId":"child1","rank":"C","parentId":"parent","cells":{"done":true}},
+            {"type":"addRow","rowId":"child2","rank":"D","parentId":"parent","cells":{"done":false}},
+            {"type":"addRow","rowId":"grandchild","rank":"E","parentId":"child1","cells":{"done":true}}
+        ])).unwrap();
+        store.apply_database_ops("db", revision, &ops).unwrap();
+        let (mut snapshot, _) = store.database_snapshot_start("db", 2).unwrap();
+        let mut rows = snapshot.window(&super::super::ViewSpec::default(), 0, 2).unwrap().rows;
+        rows.push(rows[0].clone());
+        store.hydrate_database_rollups(&schema, &mut rows).unwrap();
+        assert_eq!(rows[0].cells["count"], json!(2));
+        assert_eq!(rows[0].cells["progress"], json!({"done":1,"total":2}));
+        assert_eq!(rows[1].cells["count"], json!(0));
+        assert_eq!(rows[1].cells["progress"], json!({"done":0,"total":0}));
+        assert_eq!(rows[2].cells["count"], json!(2));
     }
 
     #[test]

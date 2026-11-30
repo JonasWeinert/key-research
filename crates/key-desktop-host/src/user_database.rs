@@ -1515,6 +1515,35 @@ mod tests {
     }
 
     #[test]
+    fn subitem_rollup_windows_refresh_after_child_edit() {
+        use key_store::databases::DatabaseOp;
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let table = lifecycle.create(&store, &library, "Tasks").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id: "done".into(), name: "Done".into(), kind: "checkbox".into(), config: json!({}) });
+        schema.columns.push(Column { id: "progress".into(), name: "Progress".into(), kind: "rollup".into(), config: json!({"relation":"$subitems", "field":"done", "fn":"percentChecked"}) });
+        store.save_database_schema(&table.id, &schema).unwrap();
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        let ops: Vec<DatabaseOp> = serde_json::from_value(json!([
+            {"type":"addRow","rowId":"parent","rank":"A"},
+            {"type":"addRow","rowId":"child","rank":"B","parentId":"parent","cells":{"done":false}}
+        ])).unwrap();
+        lifecycle.apply(&store, &library, &table.id, revision, &ops).unwrap();
+        let view = ViewSpec::default();
+        let first = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(first.rows[0].cells["progress"], json!({"done":0,"total":1}));
+        let revision = store.database(&table.id).unwrap().unwrap().revision;
+        lifecycle.apply(&store, &library, &table.id, revision, &[DatabaseOp::SetCell {
+            row_id: "child".into(), column_id: "done".into(), value: json!(true),
+        }]).unwrap();
+        let next = lifecycle.window(&store, &library, &table.id, &view, 0, 1).unwrap();
+        assert_eq!(next.rows[0].cells["progress"], json!({"done":1,"total":1}));
+    }
+
+    #[test]
     fn rollup_windows_sort_filter_and_refresh_after_target_changes() {
         use key_store::databases::{ViewFilter, ViewSort};
         let root = tempfile::tempdir().unwrap();
