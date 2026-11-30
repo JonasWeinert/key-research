@@ -76,7 +76,7 @@ Check free disk space before builds; stop below 25 GB.
 - [x] 5 Validate time/region anchors and round-trip source links — test: `media::anchors::tests`.
 - [x] 6 Parse WebVTT/SRT captions into safe ordered transcript cues — test: `media::captions::tests`.
 - [x] 7 Persist media, validated annotations and indexed transcript text through ordinary sources — test: `media::tests`.
-- [ ] 8 Expose shared extractor and media operations through host dispatch — test: `media_commands::tests`.
+- [x] 8 Expose shared extractor and media operations through host dispatch — test: `media_commands::tests`.
 - [ ] 9 Import local images/videos and URL media with stored copies, matching and provenance — test: `media::import::tests`.
 - [ ] 10 Add image zoom/pan/fit/rotate and normalized region selection — test: `media-image.test.ts` and `MediaImageViewer.test.tsx`.
 - [ ] 11 Add local video and allowlisted host playback, speed and keyboard controls — test: `media-video.test.ts` and `MediaVideoViewer.test.tsx`.

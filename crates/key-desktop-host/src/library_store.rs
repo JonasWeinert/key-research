@@ -233,6 +233,9 @@ impl Library {
         if let Some(result) = super::source_move::dispatch(self, command, args, root) {
             return Some(result);
         }
+        if let Some(result) = super::media_commands::dispatch(&self.store, command, args) {
+            return Some(result.and_then(json_output));
+        }
         let result = match command {
             "store_sources" => self.parse::<ListQuery>(args).and_then(|q| json_output(self.store.list_sources(&q)?)),
             "store_summary" => self.store.summary().and_then(|(sources, notes)| json_output(serde_json::json!({ "sources": sources, "notes": notes }))),
