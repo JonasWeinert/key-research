@@ -23,9 +23,6 @@ pub struct Library {
     pub openalex: super::openalex::OpenAlex,
     /// Duplicate counts and retraction rechecks in the background (hygiene.rs).
     pub hygiene: super::hygiene::Hygiene,
-    /// One Zotero import or sync at a time; its progress while it runs.
-    zotero: std::sync::Mutex<()>,
-    zotero_progress: std::sync::Arc<std::sync::Mutex<Option<key_zotero::Progress>>>,
 }
 
 struct HostPdfText(NativePdfService, std::sync::Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>);
@@ -179,46 +176,7 @@ impl Library {
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
         let hygiene = super::hygiene::Hygiene::start(store.clone(), openalex.clone(), move || !idle.is_paused() && !idle.is_busy());
-        Ok(Self { store, file_terminals: Default::default(), file_environments: Default::default(), indexer, references, openalex, hygiene, zotero: Default::default(), zotero_progress: Default::default() })
-    }
-
-    fn zotero_run(&self, options: &key_zotero::ImportOptions, mode: key_zotero::Mode) -> Result<key_zotero::ImportReport, String> {
-        let _running = self.zotero.lock().map_err(|e| e.to_string())?;
-        let progress = self.zotero_progress.clone();
-        let report = key_zotero::run(&self.store, options, mode, &|p| {
-            if let Ok(mut current) = progress.lock() {
-                *current = Some(p);
-            }
-        });
-        *self.zotero_progress.lock().map_err(|e| e.to_string())? = None;
-        self.indexer.wake();
-        self.openalex.wake();
-        report
-    }
-
-    /// One sync through the Key Sync Zotero plugin. A scheduled one is skipped while another
-    /// run holds the lock; a forced one (set up, "Sync now") waits for it, so it is never lost.
-    fn zotero_plugin_sync(&self, force: bool) -> Result<key_zotero::plugin::Outcome, String> {
-        let _running = if force {
-            self.zotero.lock().map_err(|e| e.to_string())?
-        } else {
-            match self.zotero.try_lock() {
-                Ok(guard) => guard,
-                Err(_) => return Ok(key_zotero::plugin::Outcome::default()),
-            }
-        };
-        let progress = self.zotero_progress.clone();
-        let outcome = key_zotero::plugin::sync(&self.store, force, &|p| {
-            if let Ok(mut current) = progress.lock() {
-                *current = Some(p);
-            }
-        });
-        *self.zotero_progress.lock().map_err(|e| e.to_string())? = None;
-        if outcome.as_ref().is_ok_and(|o| o.ran) {
-            self.indexer.wake();
-            self.openalex.wake();
-        }
-        outcome
+        Ok(Self { store, file_terminals: Default::default(), file_environments: Default::default(), indexer, references, openalex, hygiene })
     }
 
     /// A key-store source the reader knows by content hash (or id, before hashing).
@@ -465,80 +423,6 @@ impl Library {
                 }
                 self.indexer.wake();
                 json_output(created)
-            })(),
-            "store_import_zotero" => (|| {
-                let options: key_zotero::ImportOptions = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-                json_output(self.zotero_run(&options, key_zotero::Mode::Import)?)
-            })(),
-            "store_zotero_location" => json_output(key_zotero::default_data_dir()),
-            // The import dialogue: collections with counts, and what the chosen options cover.
-            "store_zotero_preview" => (|| {
-                let options: key_zotero::ImportOptions = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-                json_output(key_zotero::preview(&options)?)
-            })(),
-            // Every top-level Zotero item, for choosing papers one by one.
-            "store_zotero_items" => (|| {
-                let options: key_zotero::ImportOptions = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-                json_output(key_zotero::items(&options)?)
-            })(),
-            // Sync through the Key Sync plugin: whether Zotero and the plugin answer, the
-            // sync's settings, one sync, and its status.
-            "store_zotero_plugin_probe" => json_output(key_zotero::plugin::probe_with(
-                Some(&self.store),
-                arg::<Option<u16>>(args, "port").ok().flatten(),
-                arg::<Option<String>>(args, "token").ok().flatten(),
-                &arg::<Option<Vec<PathBuf>>>(args, "tokenFrom").ok().flatten().unwrap_or_default(),
-            )),
-            "store_zotero_plugin_configure" => (|| {
-                let configure: key_zotero::plugin::Configure = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
-                json_output(key_zotero::plugin::configure(&self.store, configure)?)
-            })(),
-            // `schedule`: the app's timer asks, and is told when to ask again (`nextMs`);
-            // a failure is then an outcome too, so the pace backs off.
-            "store_zotero_plugin_sync" => (|| {
-                let force = arg::<Option<bool>>(args, "force")?.unwrap_or(false);
-                let schedule = arg::<Option<bool>>(args, "schedule")?.unwrap_or(false);
-                let root = self.store.root().to_path_buf();
-                if force {
-                    key_zotero::plugin::reset_delay(&root);
-                }
-                match self.zotero_plugin_sync(force) {
-                    Ok(mut outcome) => {
-                        outcome.next_ms = Some(key_zotero::plugin::next_delay(&root, outcome.connection.as_ref(), false));
-                        json_output(outcome)
-                    }
-                    Err(error) => {
-                        let next = key_zotero::plugin::next_delay(&root, None, true);
-                        if !schedule {
-                            return Err(error);
-                        }
-                        json_output(json!({ "ran": false, "connection": "error", "message": error, "nextMs": next }))
-                    }
-                }
-            })(),
-            "store_zotero_plugin_status" => key_zotero::plugin::status(&self.store).and_then(json_output),
-            "store_zotero_progress" => self.zotero_progress.lock().map_err(|e| e.to_string()).and_then(|p| json_output(p.clone())),
-            "store_zotero_status" => key_zotero::last_run(&self.store).and_then(json_output),
-            // Called on a timer while sync is on: cheap unless zotero.sqlite changed.
-            "store_zotero_sync" => (|| {
-                let force = arg::<Option<bool>>(args, "force")?.unwrap_or(false);
-                // The plugin keeps this library in sync instead.
-                if key_zotero::plugin::configured(&self.store) {
-                    return json_output(json!({ "ran": false, "reason": "plugin" }));
-                }
-                let Some(options) = key_zotero::last_run(&self.store)?.options else {
-                    return json_output(json!({ "ran": false, "reason": "never-imported" }));
-                };
-                let data_dir = options.data_dir.clone().or_else(key_zotero::default_data_dir).ok_or("No Zotero library found.")?;
-                if !force && !key_zotero::changed_since_last_run(&self.store, &data_dir, 4000)? {
-                    return json_output(json!({ "ran": false }));
-                }
-                let Ok(_running) = self.zotero.try_lock() else {
-                    return json_output(json!({ "ran": false, "reason": "busy" }));
-                };
-                drop(_running);
-                let report = self.zotero_run(&options, key_zotero::Mode::Sync)?;
-                json_output(json!({ "ran": true, "report": report }))
             })(),
             "store_attach_file" => (|| {
                 let id: String = arg(args, "id")?;
@@ -789,7 +673,6 @@ impl Library {
                     .or_else(|| super::cite_check::dispatch(self, command, args))
                     .or_else(|| super::biblio_commands::dispatch(self, command, args, root))
                     .or_else(|| super::export_commands::dispatch(self, command, args, root))
-                    .or_else(|| super::endnote_commands::dispatch(self, command, args))
                     .or_else(|| super::workspace_settings::dispatch(self, command, args))
                     .or_else(|| super::plugin_data_commands::dispatch(self, command, args))
                     .or_else(|| super::power::dispatch(self, command, args));
@@ -987,21 +870,7 @@ impl Library {
 
     /// Links (or, for downloads, copies) a file to an existing source and re-indexes it.
     pub fn attach_file(&self, id: &str, path: &Path, root: &Path) -> Result<Source, String> {
-        let source = self.store.source(id)?.ok_or("Source not found")?;
-        let hash = key_index::file_hash(path)?;
-        let stored = self.stored_path(path, &hash, root)?;
-        let (kind, _, mime) = classify(&stored);
-        let mut patch = Map::new();
-        patch.insert("filePath".into(), Json::from(stored.to_string_lossy().to_string()));
-        patch.insert("fileHash".into(), Json::from(hash));
-        patch.insert("mime".into(), Json::from(mime));
-        patch.insert("fileSize".into(), Json::from(std::fs::metadata(&stored).map(|m| m.len()).unwrap_or(0)));
-        if matches!(source.kind.as_str(), "reference" | "web") {
-            patch.insert("kind".into(), Json::from(kind));
-        }
-        let updated = self.store.update_source(id, &patch)?;
-        self.store.set_index_status(id, "pending", None, 0, 0)?;
-        Ok(updated)
+        attach_file(&self.store, id, path, root)
     }
 
     /// Attaches a file as the source's primary full text; the file it had (a PDF or a saved page)
@@ -1061,16 +930,7 @@ impl Library {
     }
 
     fn stored_path(&self, path: &Path, hash: &str, root: &Path) -> Result<PathBuf, String> {
-        let temporary = path.starts_with(std::env::temp_dir()) || path.to_string_lossy().contains("/T/");
-        if !temporary {
-            return Ok(path.to_path_buf());
-        }
-        let directory = root.join("files");
-        std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("bin");
-        let target = directory.join(format!("{hash}.{extension}"));
-        std::fs::copy(path, &target).map_err(|e| e.to_string())?;
-        Ok(target)
+        stored_path(path, hash, root)
     }
 
     // ── Reader support ─────────────────────────────────────
@@ -1187,6 +1047,39 @@ impl Drop for ScratchDir {
 }
 fn scopeguard_dir(path: &Path) -> ScratchDir {
     ScratchDir(path.to_path_buf())
+}
+
+/// Links (or, for downloads, copies) a file to an existing source and re-indexes it: the
+/// library's attach, also lent to plugin packages through the `library.import` seam.
+pub fn attach_file(store: &Store, id: &str, path: &Path, root: &Path) -> Result<Source, String> {
+    let source = store.source(id)?.ok_or("Source not found")?;
+    let hash = key_index::file_hash(path)?;
+    let stored = stored_path(path, &hash, root)?;
+    let (kind, _, mime) = classify(&stored);
+    let mut patch = Map::new();
+    patch.insert("filePath".into(), Json::from(stored.to_string_lossy().to_string()));
+    patch.insert("fileHash".into(), Json::from(hash));
+    patch.insert("mime".into(), Json::from(mime));
+    patch.insert("fileSize".into(), Json::from(std::fs::metadata(&stored).map(|m| m.len()).unwrap_or(0)));
+    if matches!(source.kind.as_str(), "reference" | "web") {
+        patch.insert("kind".into(), Json::from(kind));
+    }
+    let updated = store.update_source(id, &patch)?;
+    store.set_index_status(id, "pending", None, 0, 0)?;
+    Ok(updated)
+}
+
+fn stored_path(path: &Path, hash: &str, root: &Path) -> Result<PathBuf, String> {
+    let temporary = path.starts_with(std::env::temp_dir()) || path.to_string_lossy().contains("/T/");
+    if !temporary {
+        return Ok(path.to_path_buf());
+    }
+    let directory = root.join("files");
+    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("bin");
+    let target = directory.join(format!("{hash}.{extension}"));
+    std::fs::copy(path, &target).map_err(|e| e.to_string())?;
+    Ok(target)
 }
 
 fn classify(path: &Path) -> (&'static str, &'static str, String) {

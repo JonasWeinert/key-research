@@ -12,7 +12,7 @@ import { copyCollectionBibliography, toast } from "./item-actions";
 import { sidebarClick } from "./sidebar-intent";
 import { useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
-import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-badge";
+import { ZoteroMark, isZoteroCollection, useZoteroSync } from "./zotero-marks";
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 
 /** Nesting indent, capped so deep levels still leave room for the name in a narrow sidebar. */

@@ -2426,6 +2426,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-bibsync"
+version = "0.1.0"
+dependencies = [
+ "key-biblio",
+ "key-plugin",
+ "key-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "key-canvas"
 version = "0.1.0"
 dependencies = [
@@ -2474,6 +2487,7 @@ dependencies = [
  "http",
  "key-actions",
  "key-biblio",
+ "key-bibsync",
  "key-canvas",
  "key-cite",
  "key-connectors",
@@ -2525,6 +2539,7 @@ dependencies = [
 name = "key-endnote"
 version = "0.1.0"
 dependencies = [
+ "key-plugin",
  "key-store",
  "rusqlite",
  "serde",
@@ -2750,6 +2765,7 @@ dependencies = [
 name = "key-zotero"
 version = "0.1.0"
 dependencies = [
+ "key-plugin",
  "key-store",
  "rusqlite",
  "serde",

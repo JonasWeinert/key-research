@@ -7,6 +7,8 @@ import PdfReader from "./PdfReader";
 import NoteEditor from "./note-editor/NoteEditor";
 import { ContributedView } from "./contributions/views";
 import Settings, { type SettingsSection } from "./Settings";
+import WorkspaceSettings from "./WorkspaceSettings";
+import type { WorkspaceSettingsSection } from "./settings-catalog";
 import { AddSheet } from "./AddSheet";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { ItemLayer, itemMenuEntries, showMenu } from "./item-ui";
@@ -53,6 +55,12 @@ function SettingsPlugin({ host }: Props) {
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
 }
+/** Workspace Settings › Zotero: Zotero, then the EndNote library and .bib files it follows. */
+function WorkspaceSettingsZotero({ host }: Props) {
+  const [section, setSection] = useState<WorkspaceSettingsSection>("zotero");
+  const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
+  return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
+}
 function AppMenu({ host }: Props) {
   return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -71,6 +79,9 @@ export const actionSpecimenBuilders = {
   "app-menu": AppMenu,
   "settings-plugins": SettingsPlugins,
   "settings-plugin": SettingsPlugin,
+  "app-sheet-endnote": AppSheet,
+  "app-sheet-bib": AppSheet,
+  "workspace-settings-zotero": WorkspaceSettingsZotero,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

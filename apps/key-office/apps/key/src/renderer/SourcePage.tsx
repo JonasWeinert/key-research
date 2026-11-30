@@ -36,7 +36,7 @@ import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source
 import { toast } from "./item-actions";
 import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
-import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroSync } from "./zotero-badge";
+import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroMarks, useZoteroSync } from "./zotero-marks";
 import { FillCellsProvider } from "./fill-cells";
 import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagEditor, TypedProperties, indexLabel } from "./SourceInspector";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
@@ -110,6 +110,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [error, setError] = useState("");
   const { definitions, reload: reloadDefinitions } = usePropertyDefinitions(invoke, workspaceId);
   const zotero = useZoteroSync(invoke, workspaceId);
+  // The Zotero row shows while org.key.zotero is on.
+  const zoteroMarks = useZoteroMarks();
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
   // The page's own note is the source's first note; it is created on the first keystroke.
   const page = notes[0];
@@ -500,7 +502,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               onCommit={(value) => void save({ [key]: kind === "number" ? (value === "" ? null : Number(value)) : value })} />
           ))}
           <ResearchRows source={source} graph={graph} onEnrich={() => void enrich()} />
-          {isZoteroSource(source) && (
+          {zoteroMarks && isZoteroSource(source) && (
             <div className="kx-field-row kx-page-chips kx-research-row" data-research="Zotero">
               <span>Zotero</span>
               <div className="kx-research-values">

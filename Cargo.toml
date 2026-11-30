@@ -9,8 +9,6 @@ members = [
     "crates/key-embed",
     "crates/key-models",
     "crates/key-index",
-    "crates/key-zotero",
-    "crates/key-endnote",
     "crates/key-extension-package",
     "crates/key-extension-wasm",
     "crates/key-plugin-host",

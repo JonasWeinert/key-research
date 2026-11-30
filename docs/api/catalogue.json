@@ -14362,157 +14362,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "List the files kept exported automatically, with their state.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.autoExport.targets",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List automatic exports"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Add or change a file kept exported automatically (its path, format, scope and options).",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.autoExport.save",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "target": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "target"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Keep a file exported"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Stop keeping an explicit file exported. The file stays.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.autoExport.remove",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "boolean"
-      },
-      "target": "desktop",
-      "title": "Stop exporting a file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Write an explicit automatic export (or all) now, and list them all.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.autoExport.run",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "Export now"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
       "kinds": [
         "library"
@@ -15026,1190 +14875,6 @@
       },
       "target": "desktop",
       "title": "Where a source is cited"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.preview",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "annotations": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "attachments": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "collectionKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "collections": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "dataDir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "itemKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "mirrorCollections": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "unlinkOutsideScope": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "writeBack": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "writeBackAll": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Preview a Zotero import"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Every top-level item in the Zotero database, for choosing papers one by one.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.items",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "annotations": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "attachments": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "collectionKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "collections": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "dataDir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "itemKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "mirrorCollections": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "unlinkOutsideScope": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "writeBack": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "writeBackAll": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List Zotero items"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Import from the Zotero database with the chosen options; its progress is readable while it runs.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.zotero.import",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "annotations": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "attachments": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "collectionKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "collections": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "dataDir": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "itemKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "mirrorCollections": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "unlinkOutsideScope": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "writeBack": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "writeBackAll": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Import from Zotero"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Zotero's default data folder on this computer, or null.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.location",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Find Zotero's data"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The workspace's last Zotero import or sync, with its options and report.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.status",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Zotero import status"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The running Zotero import's stage and counts, or null.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.progress",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Zotero import progress"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.zotero.sync",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "force": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Sync from Zotero's database"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom).",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.probe",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "port": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "token": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "tokenFrom": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Check the Zotero plugin"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.zotero.configure",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "libraryID": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "paused": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "port": {
-            "maximum": 65535,
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "remove": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "token": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "tokenFrom": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          },
-          "writeBack": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "writeBackAll": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Set up Zotero sync"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.zotero.pluginSync",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "force": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "schedule": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Sync with the Zotero plugin"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The Key Sync plugin's sync: whether it is set up or paused, and its last outcome.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.zotero.pluginStatus",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Zotero sync status"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The EndNote libraries found on this computer.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.endnote.libraries",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Find EndNote libraries"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "What an explicit EndNote library holds. Nothing is stored; the library is only read.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.endnote.preview",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Preview an EndNote library"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Import an explicit EndNote library with options.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.endnote.import",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Import an EndNote library"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.endnote.configure",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "remove": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Follow an EndNote library"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The followed EndNote library, its options and last report.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.endnote.status",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "EndNote status"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The running EndNote import or sync's stage and counts, or null.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.endnote.progress",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "EndNote progress"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.endnote.sync",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "force": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Sync from EndNote"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The .bib files kept in sync with the library, with their state.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.bibFile.list",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "List linked .bib files"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibFile.link",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Link a .bib file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibFile.update",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "options": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "paused": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Change a linked .bib file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Stop keeping an explicit .bib file in sync. The file and what it brought stay.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibFile.unlink",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {},
-      "target": "desktop",
-      "title": "Unlink a .bib file"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged).",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.bibFile.sync",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "force": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Sync linked .bib files"
     },
     {
       "contexts": [
@@ -20157,6 +18822,382 @@
       "contexts": [
         "workspace"
       ],
+      "description": "List the files kept exported automatically, with their state.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.autoExport.targets",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List automatic exports"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add or change a file kept exported automatically (its path, format, scope and options).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.autoExport.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "target"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Keep a file exported"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Stop keeping an explicit file exported. The file stays.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.autoExport.remove",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Stop exporting a file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Write an explicit automatic export (or all) now, and list them all.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.autoExport.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Export now"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The .bib files kept in sync with the library, with their state.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.bibFile.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List linked .bib files"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Keep an explicit .bib file in sync with the library, into an optional collection, with options; imports it now.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibFile.link",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Link a .bib file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Change an explicit linked .bib file's collection (null: none; omitted: unchanged), options or pause.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibFile.update",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Change a linked .bib file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Stop keeping an explicit .bib file in sync. The file and what it brought stay.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibFile.unlink",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Unlink a .bib file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the changes of an explicit linked .bib file (or all; force: even when they seem unchanged).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.bibFile.sync",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sync linked .bib files"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
       "description": "List the workspace's canvases, most recently changed first, without their documents.",
       "destructive": false,
       "kinds": [
@@ -20421,6 +19462,291 @@
       },
       "target": "desktop",
       "title": "Delete a canvas"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The EndNote libraries found on this computer.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.endnote.libraries",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Find EndNote libraries"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "What an explicit EndNote library holds. Nothing is stored; the library is only read.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.endnote.preview",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Preview an EndNote library"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Import an explicit EndNote library with options.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.endnote.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Import an EndNote library"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Change which EndNote library Key follows and how (path, options, enabled) or stop (remove). What is left out stays as it is.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.endnote.configure",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remove": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Follow an EndNote library"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The followed EndNote library, its options and last report.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.endnote.status",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "EndNote status"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The running EndNote import or sync's stage and counts, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.endnote.progress",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "EndNote progress"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read what changed in the followed EndNote library (force: even when it seems unchanged). Skipped while an import runs.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.endnote.sync",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sync from EndNote"
     },
     {
       "contexts": [
@@ -27677,6 +27003,705 @@
       "result": {},
       "target": "desktop",
       "title": "Export a report"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.preview",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "annotations": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "collections": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dataDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mirrorCollections": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "unlinkOutsideScope": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writeBack": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "writeBackAll": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Preview a Zotero import"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Every top-level item in the Zotero database, for choosing papers one by one.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.items",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "annotations": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "collections": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dataDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mirrorCollections": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "unlinkOutsideScope": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writeBack": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "writeBackAll": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List Zotero items"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Import from the Zotero database with the chosen options; its progress is readable while it runs.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "annotations": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attachments": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "collections": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dataDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "mirrorCollections": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "unlinkOutsideScope": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writeBack": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "writeBackAll": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Import from Zotero"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Zotero's default data folder on this computer, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.location",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Find Zotero's data"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The workspace's last Zotero import or sync, with its options and report.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.status",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Zotero import status"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The running Zotero import's stage and counts, or null.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.progress",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Zotero import progress"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Import what changed in the Zotero database since the last run (cheap when nothing changed; force reads it all). Skipped while the Key Sync plugin keeps the library.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.sync",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sync from Zotero's database"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Whether Zotero and its Key Sync plugin answer, on port, with a pairing code (token, or one saved by other workspaces in tokenFrom).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.probe",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "port": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokenFrom": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check the Zotero plugin"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.configure",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "libraryID": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "options": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "remove": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokenFrom": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writeBack": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "writeBackAll": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Set up Zotero sync"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "One sync through the Key Sync plugin (force: now, whatever the pace). schedule turns a failure into an outcome with the next time to ask.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.zotero.pluginSync",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "schedule": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Sync with the Zotero plugin"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The Key Sync plugin's sync: whether it is set up or paused, and its last outcome.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.zotero.pluginStatus",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {},
+      "target": "desktop",
+      "title": "Zotero sync status"
     },
     {
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",

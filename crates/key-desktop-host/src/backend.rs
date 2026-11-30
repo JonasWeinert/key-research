@@ -31,8 +31,6 @@ mod core_commands;
 mod biblio_commands;
 #[path = "export_commands.rs"]
 mod export_commands;
-#[path = "endnote_commands.rs"]
-mod endnote_commands;
 #[path = "openalex.rs"]
 mod openalex;
 #[path = "hygiene.rs"]
@@ -3207,7 +3205,8 @@ impl Host {
             .provide("library.files", seams::library_files(library.clone(), root.clone()))
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
             .provide("literature.runs", seams::literature_runs(databases.clone(), web.clone(), library.clone(), root.clone()))
-            .provide("bibtex.records", seams::bibtex_records());
+            .provide("bibtex.records", seams::bibtex_records())
+            .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()));
         let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
         let host = Self {
             root,

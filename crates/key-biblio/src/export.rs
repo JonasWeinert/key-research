@@ -179,3 +179,24 @@ pub fn quick_copy(store: &Store, ids: &[String], format: &str) -> Result<String,
         }
     })
 }
+
+/// Writes `text` to `path` through a temporary file in the same folder.
+pub fn write_atomic(path: &std::path::Path, text: &str) -> Result<(), String> {
+    use std::io::Write;
+    let folder = path.parent().ok_or("The file has no folder")?;
+    if !folder.is_dir() {
+        return Err(format!("The folder {} does not exist", folder.display()));
+    }
+    let name = path.file_name().ok_or("No file name")?.to_string_lossy().to_string();
+    let temporary = folder.join(format!(".{name}.key-{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut file = std::fs::File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&temporary, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result.map_err(|e| e.to_string())
+}
