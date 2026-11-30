@@ -2,6 +2,35 @@
 
 Read `docs/databases.md` ("Open: phase 6c.7") first.
 
+## Plan and design
+
+The existing snapshot evaluator owns filtering, grouping, sorting and formulas. Keep its
+complete relation arrays for evaluation and storage. At the host window boundary project
+relation cells to `{refs: ItemRef[], more: number}` (eight refs), then resolve only those
+refs and subjects. `ViewSpec.hiddenColumns` omits hidden cells without changing evaluation.
+Use indexed sibling queries for bounded hierarchy refs and independent child counts;
+never construct all children merely to return eight. Add a store cell-ref page primitive
+and expose it through the lifecycle, dispatch and priority table. The renderer accepts
+stored arrays as well as projected cells; editing must preserve unseen refs.
+
+Scope: `crates/key-store/src/databases/`, the people performance test in
+`crates/key-store/src/graph.rs`, `crates/key-desktop-host/src/user_database.rs`, new
+`database_*` host files and small dispatch/priority/event additions; database renderer
+components/models/tests/fixtures under `apps/key-office/apps/key/src/renderer/`; this
+plan and `docs/databases.md`. No dependencies are added (existing Rust, SQLite, React,
+Vitest and Playwright only; no new licences).
+
+Headless verification: focused store projection/paging tests, host dispatch-derived fixture
+and fanout tests, database Vitest tests, renderer typecheck, theme validation, static
+specimen screenshots in light/dark inspected under `/tmp`. No Electron launch or sockets.
+
+## Deviations
+
+- The supplied checklist already exists and has six work items, so retain it rather than
+  replacing it with a new 10–25 item plan.
+- This run explicitly permits debug builds only. Item 4's release timings cannot be
+  verified here; keep that item open with the debug results and a BLOCKED note.
+
 ## Checklist
 
 - [x] 0 Plan written (this file).
