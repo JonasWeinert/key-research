@@ -93,7 +93,7 @@ it("edits, pins and regenerates a source's key and copies references", async () 
   expect(fixture.of("store_citation_key_pin")).toEqual([{ command: "store_citation_key_pin", args: { id: "s1", pinned: true }, workspace: ws }]);
   expect(onChanged).toHaveBeenCalled();
   const copy = (copyCitation as (...a: unknown[]) => Promise<string>);
-  expect(await copy(...(process.env.B1_LEGACY ? [fixture.invoke] : []), ws, ["s1"], "ris")).toBe("@article{ada}");
+  expect(await copy(ws, ["s1"], "ris")).toBe("@article{ada}");
   expect(fixture.of("store_biblio_copy")).toEqual([{ command: "store_biblio_copy", args: { ids: ["s1"], format: "ris" }, workspace: ws }]);
 });
 

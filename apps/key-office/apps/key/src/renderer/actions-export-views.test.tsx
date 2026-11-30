@@ -64,7 +64,7 @@ it("reads, previews and saves naming rules, plans and applies renames and saves 
   expect(fixture.of("store_file_rename_plan")[0].args).toEqual({ rules, folders: [] });
   await act(async () => button("Rename 1 file").click()); await flush();
   expect(fixture.of("store_file_rename_apply")[0]).toEqual({ command: "store_file_rename_apply", args: { renames: [{ id: "s1", from: "/f/a.pdf", to: "/f/Hopper 2021.pdf" }] }, workspace: ws });
-  expect(await (readablePaths as (...a: unknown[]) => Promise<string[]>)(...(process.env.B1_LEGACY ? [fixture.invoke] : []), ws, ["s1"], ["/fallback"])).toEqual(["/tmp/Hopper 2021.pdf"]);
+  expect(await (readablePaths as (...a: unknown[]) => Promise<string[]>)(ws, ["s1"], ["/fallback"])).toEqual(["/tmp/Hopper 2021.pdf"]);
   expect(fixture.of("store_file_readable_paths")[0]).toEqual({ command: "store_file_readable_paths", args: { ids: ["s1"] }, workspace: ws });
 });
 

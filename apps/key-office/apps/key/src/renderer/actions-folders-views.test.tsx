@@ -84,10 +84,10 @@ it("shows a linked file with its folder, asks for it to be indexed first and han
 
 it("moves a work, reads a source's conflicts and resolves them in the named workspace", async () => {
   const fixture = host();
-  const moved = await moveSource(...(process.env.B1_LEGACY ? [fixture.invoke] : []) as [], ws as never, { title: "A work", doi: "" } as never, { kind: "test" } as never, { collectionId: "c1" } as never);
+  const moved = await moveSource(ws as never, { title: "A work", doi: "" } as never, { kind: "test" } as never, { collectionId: "c1" } as never);
   expect(moved.sourceId).toBe("s1");
   expect(fixture.of("source_ingest")[0]).toEqual({ command: "source_ingest", args: { candidate: { title: "A work" }, origin: { kind: "test" }, target: { to: "library", collectionId: "c1", collections: [] }, match: "auto" }, workspace: ws });
-  expect((await sourceConflicts(...(process.env.B1_LEGACY ? [fixture.invoke] : []) as [], ws as never, "s1" as never)).id).toBe("s1");
-  expect((await resolveConflicts(...(process.env.B1_LEGACY ? [fixture.invoke] : []) as [], ws as never, "s1" as never, { title: "New" } as never, ["year"] as never)).affected).toBe(1);
+  expect((await sourceConflicts(ws as never, "s1" as never)).id).toBe("s1");
+  expect((await resolveConflicts(ws as never, "s1" as never, { title: "New" } as never, ["year"] as never)).affected).toBe(1);
   expect(fixture.of("source_conflicts_resolve")[0].args).toEqual({ id: "s1", apply: { title: "New" }, dismiss: ["year"] });
 });
