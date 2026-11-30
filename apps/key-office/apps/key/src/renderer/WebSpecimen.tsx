@@ -20,5 +20,9 @@ const invoke: Invoke = async <T,>(command: string) => {
   if (command === "store_highlight_uses") return [] as T;
   throw Error(`Unexpected web specimen command: ${command}`);
 };
-Object.assign(window, { key: { on: () => () => {}, appSettings: async () => ({ settings: { theme, keyboard: { keymap: {}, vim: false }, readingMode: { web: false, pdf: false } } }), tabAction: async () => ({}) } });
+Object.assign(window, { key: { action: <T,>(name: string, params: Record<string, unknown>) => {
+  if(name !== "library.links.highlightUses" || params.workspaceId !== "specimen") throw Error(`Unexpected web specimen action: ${name}`);
+  const { workspaceId, ...args } = params;
+  return invoke<T>("store_highlight_uses", args, workspaceId as string);
+}, on: () => () => {}, appSettings: async () => ({ settings: { theme, keyboard: { keymap: {}, vim: false }, readingMode: { web: false, pdf: false } } }), tabAction: async () => ({}) } });
 createRoot(document.getElementById("root")!).render(<main className="web-specimen"><WebPageReader invoke={invoke} workspaceId="specimen" sourceId="web" panelTab="highlights" /></main>);

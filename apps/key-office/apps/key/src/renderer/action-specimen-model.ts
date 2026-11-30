@@ -90,6 +90,7 @@ export function createActionSpecimenHost() {
       actionCalls.push(structuredClone({ name, params, options }));
       // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
       const commands: Record<string, string> = {
+        "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.links.highlightUses": "store_highlight_uses",
         "library.fill.marks": "store_fill_marks", "library.fill.sourceCells": "store_fill_source_cells",
         "library.source.graph": "store_source_graph", "library.source.refresh": "store_refresh", "library.source.enrich": "store_enrich", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
         "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
