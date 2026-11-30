@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fixture } from "./testing";
 describe("external action authorization", () => {
   it("uses real B1 discovery and invocation with explicit workspace routing", async () => {
@@ -30,6 +30,19 @@ describe("external action authorization", () => {
   it("retains original closed-input, stale-window and unknown-action failures", async () => {
     const { api, service } = fixture();
     for (const [name, input] of [["ui.tab.activate", { windowId: 1, tabId: "t1", extra: true }], ["ui.tab.close", { windowId: 99, tabId: "t1" }], ["library.missing", { workspaceId: "w1" }], ["ui.context", []]] as const) expect(await api.run("client", "w1", name, input)).toEqual(await service.reply(name, input as never));
+  });
+  it("refuses renderer context when its window moves workspaces during the read", async () => {
+    const f = fixture({ workspaceIds: ["w1"] });
+    const original = f.service.reply.bind(f.service);
+    vi.spyOn(f.service, "reply").mockImplementation(async (name, params, options) => {
+      if (name === "ui.context" && params.windowId === 1) {
+        const windows = f.windows(); windows[0].workspaceId = "w2";
+        windows[0].tabs[0].views[0].workspaceId = "w2"; f.replaceWindows(windows);
+        return { ok: true, result: { windows, renderer: { focus: { label: "Private renderer text" }, views: [] } } };
+      }
+      return original(name, params, options);
+    });
+    await expect(f.api.run("client", "w1", "ui.context", { windowId: 1 })).rejects.toMatchObject({ status: 403, code: "scope_denied" });
   });
   it("rechecks revocation after catalogue discovery", async () => {
     const { api, credentials, revoke, desktop } = fixture();

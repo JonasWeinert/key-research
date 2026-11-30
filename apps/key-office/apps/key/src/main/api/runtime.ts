@@ -14,7 +14,7 @@ import { ApiMcp } from "./mcp";
 import { ApiWriteApproval } from "./approval";
 export interface LocalApiRuntimeOptions {
   directory: string;
-  catalogue: Pick<ActionCatalogueService, "list" | "reply">;
+  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe">>;
   workspaceExists(workspaceId: string): Promise<boolean>;
   officeOwner(doc: number): string | undefined;
   officeInfo(doc: number): Promise<{ path?: string | null }>;

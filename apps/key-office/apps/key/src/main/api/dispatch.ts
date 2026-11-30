@@ -10,7 +10,7 @@ export interface OfficeAccess {
   completed?(workspaceId: string, name: string, params: Record<string, unknown>, result: unknown): void;
 }
 export interface ExternalActionDependencies {
-  catalogue: Pick<ActionCatalogueService, "list" | "reply">;
+  catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe">>;
   credentials: Pick<ApiCredentials, "current">;
   workspaceExists?(workspaceId: string): Promise<boolean>;
   confirm?(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<boolean>;
@@ -56,10 +56,17 @@ export class ExternalActions {
       await this.deps.office.authorize(client, workspaceId, spec, params);
     }
   }
-  private scopeResult(client: ApiClient, name: string, reply: ActionReply): ActionReply {
+  private scopeResult(client: ApiClient, workspaceId: string, name: string, params: unknown, reply: ActionReply): ActionReply {
     if (!reply.ok || !name.startsWith("ui.") || !record(reply.result)) return reply;
     const result = reply.result;
-    if (Array.isArray(result.windows)) return { ok: true, result: { ...result, windows: (result.windows as UiWindow[]).filter(window => this.windowAllowed(client, window)) } };
+    if (Array.isArray(result.windows)) {
+      const windows = result.windows as UiWindow[];
+      if (result.renderer && record(params) && params.windowId !== undefined) {
+        const owner = windows.find(window => window.windowId === params.windowId);
+        if (!owner || owner.workspaceId !== workspaceId || !this.windowAllowed(client, owner)) return rejectRequest(403, "scope_denied", "Window ownership changed while reading renderer context");
+      }
+      return { ok: true, result: { ...result, windows: windows.filter(window => this.windowAllowed(client, window)) } };
+    }
     if (typeof result.windowId === "number" && !this.windowAllowed(client, result as unknown as UiWindow)) return rejectRequest(403, "scope_denied", "Window ownership changed while the action ran");
     return reply;
   }
@@ -67,8 +74,11 @@ export class ExternalActions {
     const checkCancellation = () => { if (signal?.aborted) return rejectRequest(409, "request_cancelled", "The client disconnected before action dispatch"); };
     checkCancellation();
     const params = record(input) ? structuredClone(input) : input;
-    const catalogue = await this.list(clientId, workspaceId);
-    const spec = catalogue.actions.find(spec => spec.name === name);
+    await this.client(clientId, workspaceId);
+    const described = this.deps.catalogue.describe
+      ? await this.deps.catalogue.describe(name, workspaceId)
+      : (await this.list(clientId, workspaceId)).actions.find(spec => spec.name === name);
+    const spec = described && externalSpec(described);
     let client = await this.client(clientId, workspaceId);
     // Unknown names and malformed parameter objects go through the original action adapter.
     if (spec && record(params)) {
@@ -85,7 +95,11 @@ export class ExternalActions {
     checkCancellation();
     const reply = await this.deps.catalogue.reply(name, params as Record<string, unknown>);
     client = await this.client(clientId, workspaceId);
-    const scoped = this.scopeResult(client, name, reply);
+    if (reply.ok && spec?.name.startsWith("ui.") && record(params)) {
+      await this.authorize(client, workspaceId, spec, params);
+      client = await this.client(clientId, workspaceId);
+    }
+    const scoped = this.scopeResult(client, workspaceId, name, params, reply);
     if (scoped.ok && spec?.target === "office" && record(params)) this.deps.office?.completed?.(workspaceId, name, params, scoped.result);
     if (scoped.ok && spec?.mutates) this.deps.changed?.(workspaceId, "action-changed");
     this.deps.completed?.(clientId, workspaceId, name, scoped);

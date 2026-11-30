@@ -59,6 +59,16 @@ export class ActionCatalogueService {
     const [desktop, office, main] = await Promise.all([this.desktop(workspaceId), this.office(), this.hosts.main?.list(workspaceId)]);
     return mergeCatalogues(desktop, office, this.hosts.ui?.list(), main);
   }
+  /** Metadata for one intent, retaining the same reserved-owner independence as run(). */
+  async describe(name: string, workspaceId: string): Promise<ActionSpec | undefined> {
+    actionWorkspace("actions.describe", workspaceId);
+    let spec: ActionSpec | undefined;
+    if (name.startsWith("ui.")) spec = this.hosts.ui?.list().find(spec => spec.name === name);
+    else if (name.startsWith("workspace.")) spec = (await this.hosts.main?.list(workspaceId))?.find(spec => spec.name === name);
+    else if (name.startsWith("library.")) spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
+    else spec = (await this.office()).find(spec => spec.name === name) ?? mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
+    return spec && structuredClone(spec);
+  }
   async run<T = unknown>(name: string, params: Record<string, unknown>, transport?: ActionTransportOptions): Promise<T> {
     try {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");

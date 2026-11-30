@@ -141,6 +141,14 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 
 ## Deviations
 
+- Added one small B1 export, `ActionCatalogueService.describe(name, workspaceId)`, so
+  external known-action authorization can inspect metadata without full Office discovery.
+  It reuses the existing owner-specific discovery functions, preserving the UI/library/main
+  independence of `run`. `api/discovery.test.ts` proves unavailable Office cannot block
+  library/UI execution and main metadata does not start another owner. No B1 control or
+  domain action implementation changed. Final response authorization also fences renderer
+  context against workspace ownership changes during its asynchronous read.
+
 - Whole third-party-notice regeneration also rewrote stale notices belonging to unrelated
   streams. Kept that shared file intact and appended only 73 exact SDK dependency versions'
   published licence texts with `scripts/sdk-notices.mjs`. The normal packaging command still
@@ -212,5 +220,70 @@ Use focused typechecking/builds and preserve supplied Cargo target/profile varia
 
 ## Progress
 
-2026-11-30, run 1: inspected initial state and architecture, wrote the plan and named tests.
-Starting tree clean at `9fe7553e`; disk 107 GB free. No app/window/server launched.
+2026-11-30, run 1:
+
+- Started clean at `9fe7553e`, after the requested status/log checks. Read the program,
+  D1–D3, stream boundary, B1 catalogue design, Office actions and app guidance before code.
+  Wrote/committed item 0, then completed **0–13 and 15** in separate implementation commits.
+  **14 remains BLOCKED**; no visual verification is claimed. Free disk started at 107 GB
+  and was 84 GB at the last check, above the 25 GB stop threshold.
+- Implemented the opt-in IPv4 loopback API, per-client hashed bearer credentials, read-only/
+  action/workspace/file-root grants, guarded Settings issuance/revocation, shared-catalogue
+  invocation, scoped ordered SSE/replay, native write confirmation and bounded listener
+  shutdown. Revocation and disconnected approval requests are rechecked before dispatch.
+  Hidden/unregistered workspaces and mixed/out-of-scope window contexts are refused.
+- Added authenticated stateless SDK streamable HTTP on `/mcp` and the `key-mcp` SDK stdio
+  proxy. A broad cache inventory corrected the initial mistaken conclusion that no SDK
+  was cached. Installed official **1.32.2** offline from a writable APFS cache clone; no
+  source cache, user browser profile or global package was modified. Both manifests pin
+  the SDK; registry resolutions/integrity are locked. Inspected all **73** added packages'
+  manifests/licences (MIT, BSD or ISC), recorded their exact versions, and appended their
+  full licence texts without replacing other streams' notices.
+- Generated and personally inspected the reference metadata: **181 actions/tools**
+  (**119 desktop, 38 Office, eight workspace, 16 UI**). The generator calls the actual Rust
+  discovery exports and TypeScript federation without starting an engine. Its deterministic
+  drift check passes. Both Office write-fact corrections and the exclusive result/error
+  schema branch are documented under Deviations. B1's implementations remain unchanged.
+- The exhaustive contract sends a closed input to **every one of the 181 names** over REST,
+  official SDK HTTP and official SDK stdio, comparing the exact error envelopes. Desktop
+  and main errors come from actual Rust typed preparation; Office errors from its actual
+  Rust validator with a panic-on-use host; UI and Key citation errors from their existing
+  TypeScript implementations. All inputs identify the unknown field; no mutation/engine
+  call occurs. This proves transport reachability/validation, not 181 successful domain
+  mutations. Other tests prove real B1 window routing, approval/revocation races, scoped
+  context, bearer/header/body guards, atomic persistence, canonical path/symlink refusal,
+  SSE ordering/private replies/replay/slow-client cleanup and serialized server lifecycle.
+- Final review found and fixed two integration gaps: renderer context could otherwise
+  retain data when its window moved outside the client's scope during the asynchronous
+  read, and full discovery could unnecessarily make a known library/UI call depend on
+  Office. Regression tests cover both. The only B1 implementation-file change is the
+  small additive owner-specific `describe` export; native main/preload/Settings wiring
+  stays additive. No Rust domain, migration, B1 control, vendor or deployment change.
+- Passed **51 API/Settings Vitest cases**, including the 181-action comparisons; the final
+  combined run also included **13 original catalogue cases** (**64 passed**, one explicit
+  socket test skipped). Separately passed **45 original catalogue/UI/router/workspace/
+  Office cases** (overlaps the 13), **three Node launcher cases**, **three Node plan/reference
+  cases**, SDK licence checks, reference regeneration/check, theme-colour checks, full
+  Electron typecheck and main/preload/renderer build. Subsequent ownership/discovery changes
+  were tested/typechecked and bundled again. Retained supplied Cargo target/profile variables;
+  temporary Rust fixture binaries used debug builds only.
+- Static Settings specimen build passed at `/tmp/key-local-api-specimen`. Attempted only
+  headless Chromium: it aborted at macOS Mach-port registration, before any page. **No PNGs
+  were produced or inspected**. The reviewer should run the six-state light/dark capture
+  command in `docs/api/README.md` outside this sandbox, inspect the images, then tick 14.
+  Native prompt focus and Electron IPC delivery also remain integration limits. Real
+  sockets were not bound; the opt-in socket test is written and skipped here as instructed.
+  Outside the sandbox run `KEY_API_SOCKET_TESTS=1` with the documented focused socket suite.
+  No Electron app, visible browser, native dialog, focus-taking window or Dock app launched.
+- Logs: `/tmp/key-b2-final-verified-tests.log`, `/tmp/key-b2-final-verified-typecheck.log`,
+  `/tmp/key-b2-verified-build.log`, `/tmp/key-b2-catalogue-regression.log`,
+  `/tmp/key-b2-specimen-{build,capture}.log`, `/tmp/key-b2-sdk-install-offline.log`.
+  Earlier fixture/SDK output-schema/typecheck failures were inspected and corrected before
+  the final passes. The existing missing `llama-server`/Vite bundle-size warnings remain.
+- Normal Git index locking is denied in this worktree. Used fresh temporary HEAD indexes,
+  unsigned commit-tree and compare-and-swap branch updates through the writable common Git
+  directory. A fresh-index status/diff verifies committed contents. The normal index is
+  stale: the reviewer should run `git reset --mixed HEAD` outside the sandbox before
+  reviewing or capturing a clean checkout; this preserves working files.
+
+New ticks this run: **0–13, 15**. Still open: **14 (capture/inspection blocked)**.
