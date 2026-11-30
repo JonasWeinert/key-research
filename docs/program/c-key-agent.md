@@ -222,7 +222,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 5 Define typed, bounded framed host commands and errors; test: the same Cargo
   command with filter `protocol` covers fragmented IO, EOF, malformed/oversize frames,
   unknown fields/commands and real JSON round trips.
-- [ ] 6 Persist session metadata and context revisions in Key's explicit data root;
+- [x] 6 Persist session metadata and context revisions in Key's explicit data root;
   test: Cargo filter `sessions` covers reopen/replay, corruption, invalid IDs,
   workspace changes, private permissions and interrupted-write behavior.
 - [ ] 7 Assemble the headless upstream provider runtime and audit its full installed
