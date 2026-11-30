@@ -75,14 +75,189 @@ in-process and mark socket tests for the lead.
 
 ## Plan
 
-(Item 0 writes this.)
+### Investigation and engine boundary
+
+Inspected upstream `452355aa87990bd78d99dcedb2d61d1a75128fa5` in
+`target/t3code-upstream`, including its LICENSE, TRADEMARK.md, package manifests,
+ProviderAdapterV2, ProviderSessionTransitionPolicy, CodexAdapterV2, ClaudeAdapterV2,
+ACP adapter/clientPolicy, OrchestrationEventStore, and Key's RustHost/OfficeHost.
+
+- `apps/server/src/orchestration-v2` owns sessions, transitions, adapter event
+  normalization, recovery and replay. Codex and Claude adapters live here, not in
+  independent packages. They depend on server provider services and Effect layers.
+- `packages/provider-core` defines the provider driver/adapter contract, runtime
+  policies, MCP sessions, model selection and process helpers. `provider-acp` and
+  `effect-acp` implement generic ACP; `effect-codex-app-server` implements Codex's
+  native stdio protocol. Cursor, OpenCode, Pi and the other provider packages are
+  optional drivers, not a prerequisite for the first three providers.
+- `packages/contracts` holds Effect schemas for sessions, turns, messages,
+  approvals, tools and discovery. `packages/shared` includes both engine helpers
+  and app-specific code: it cannot all be imported blindly.
+- `apps/server/src/persistence` stores events, command receipts and provider
+  continuation handles in SQLite. It needs server migrations and projection layers;
+  copying the adapters alone would not produce a runnable engine.
+- `packages/client-runtime` is predominantly UI state, labels and client RPC
+  helpers. Key uses its own rendering and transport. `apps/web`, `apps/desktop`,
+  mobile, marketing, assets, issue trackers, source-control hosting, remote access,
+  speech, browser automation and secret-provider integrations are excluded. Native
+  git/diff/terminal output can later be presented using Key's existing components.
+
+Keep upstream orchestration/provider behavior behind a headless boundary. Key-owned
+context selection, session metadata, tool authorization and host protocol belong in
+Rust (`crates/key-agent-core`, an isolated workspace like key-files). Electron only
+supervises and forwards intents. Do not rewrite the third-party adapters as ad hoc
+TypeScript CLI wrappers. First establish the extraction and testable Rust boundary;
+then assemble the upstream runtime with an audited dependency closure. Until that
+assembly passes replay tests, capabilities must report no connected providers.
+
+### Local fork and update path
+
+Use a plain `vendor/key-agent` directory, with `vendor/key-agent/upstream.json`,
+`vendor/patches/key-agent/series` and `tools/key-agent/update.mjs`. No GitHub
+repository is created in this stream. Start with a small, independently executable
+upstream kernel (provider selection and process helpers), preserving exact source
+paths. The runtime assembly item expands this explicit file allowlist and its
+patches; the kernel alone is not claimed to be the complete engine.
+
+Export the recorded files from the local git clone at the recorded commit, verify
+SHA-256 digests, apply the ordered patch series in a temporary tree, then replace
+only the generated tree. `verify` rebuilds and compares; `check` reports upstream
+movement; `update --fetch --ref <commit>` fetches explicitly, reapplies patches and
+leaves the old tree intact on conflict. All tests use temporary local git fixtures,
+no network. A small additive entry in `vendor/upstream.json` points to this workflow.
+
+### Protocol, state and tools
+
+The Rust sidecar uses Key's existing four-byte little-endian JSON length prefix,
+1 MiB maximum control frame, `{id, command, args, binaryLength: 0}` requests,
+`{id, ok, result|error, binaryLength: 0}` replies and id-zero events. Versioned typed
+commands cover capabilities, session metadata, context updates, tool discovery and
+approval decisions. Unknown commands/fields and unsupported binary payloads fail.
+Session data lives only beneath the explicit Key data directory; persist before
+acknowledging a mutation, use opaque validated IDs, private permissions and atomic
+replacement. Recovered active work/approvals must never silently resume or approve.
+
+Tool selection is a pure Rust function against the office discovery shape
+`{version, actions:[{name,title,description,kinds,mutates,params,result}]}` with an
+explicit optional context constraint extension. Preserve the actual schema and
+mutation metadata. A missing workspace, unsupported context, unknown action or
+missing required selection denies exposure. Do not infer capabilities from titles.
+Context controls relevance, not authority: a session's allowed actions and workspace
+must also match, and dispatch must recheck after a view/selection change. Discovery
+is provisional until B1/B2's final shape is available; no second action catalogue.
+Approvals bind a concrete action and arguments to the session/context revision and
+are one-shot. Switching context revokes pending approvals. B2 supplies actual MCP
+discovery and dispatch; this branch must not invent socket endpoints.
+
+### Dependencies and licences
+
+- Retained upstream kernel: MIT, Copyright (c) 2026 T3 Tools Inc.; Node built-ins
+  only at runtime. Type-only upstream imports are removed or localized by patches.
+- Rust foundation: existing cached `serde` / `serde_derive` (MIT OR Apache-2.0),
+  `serde_json` (MIT OR Apache-2.0), and their permissive transitive dependencies.
+  `tempfile` (MIT OR Apache-2.0) is test-only. Record the resolved closure in notices.
+- Runtime candidates, **not approved or installed dependencies yet**: upstream pins
+  Effect 4.1.6 and @effect/platform-node, diff 8.0.3, ACP protocol packages and provider
+  SDKs. Check actual package licence files and the entire resolved runtime graph
+  before retaining them. In particular do not assume the Claude SDK is MIT because
+  the surrounding project is MIT. User-installed agent CLIs are external programs.
+- Renderer/main additions use the app's existing React (MIT), TypeScript (Apache-2.0),
+  Vitest (MIT) and RustHost; no new UI library or native Node module.
+
+Keep upstream LICENSE verbatim. README and Key's About/notices carry the required
+plain-text unofficial-fork attribution. An allowlist-based build audit excludes all
+upstream assets and UI, and rejects upstream package names, marks and domains in
+runtime sources. No copied visual trade dress. No interface is shipped until its
+light/dark specimens are inspected and required notices are included.
+
+### Directories and headless verification
+
+Own `vendor/key-agent`, `vendor/patches/key-agent`, `tools/key-agent`,
+`crates/key-agent-core`, new `apps/key-office/apps/key/src/main/agent-*` files and new
+`apps/key-office/apps/key/src/renderer/agent/` files. Shared edits are restricted to
+additive vendor metadata/notices, main/preload/renderer registration and packaging
+entries when their prerequisites work. Leave B1/B2/A10 files alone.
+
+`node --test tools/key-agent/*.test.mjs` exercises deterministic export, hashes,
+patches, conflicts, licence/brand audit and actual imported upstream kernel behavior.
+`cargo test --offline --manifest-path crates/key-agent-core/Cargo.toml` exercises
+selection, framed IO, persistence, revocation and the real headless child process.
+Focused Vitest tests exercise supervisor lifecycle using the real RustHost transport
+and fake engines. Provider integration uses upstream saved replay fixtures and
+injected transports; no login, agent execution against real accounts, network or
+socket binding. UI work follows working provider replay: static mocked-host specimen,
+headless Chrome screenshots under `/tmp`, inspect both themes, list the behavioral
+limits of screenshots. Never launch Electron or headed Chrome. Keep Cargo target and
+profile environment unchanged; debug builds only. Recheck disk before large builds.
+
+### Deviations
+
+- The shared README says C begins after B2; the stream-specific brief and this run
+  explicitly authorize work in parallel with B2. Implement independent boundaries
+  now; leave live MCP integration blocked until B2 is available.
+- Upstream is a large Effect-based Node server, not an embeddable engine package.
+  Extraction is staged and explicit; the initial pure kernel plus Rust foundation
+  is not the working provider engine. This avoids claiming an untested server copy
+  is stripped and operational.
+- Use the repository's local git clone as the source of truth for this pinned
+  revision. No test needs an upstream fetch. Retained source changes are patches,
+  never hand edits to the generated vendor tree.
 
 ## Checklist
 
-- [ ] 0 Investigate the upstream clone and Key's host and process patterns, write the Plan
-  above (engine boundary, what is removed, fork layout and update path, protocol, the
-  trademark checklist, dependencies with licences, test approach, Deviations), and replace
-  this item with 12 to 25 concrete items, each naming its test. Then tick this line and go
-  straight on.
+- [x] 0 Plan written — test: inspect pinned source and host patterns; validate plan
+  sections, pinned commit and checklist count with the item-0 Python check.
+- [ ] 1 Extract a reproducible upstream kernel and localize its contracts/imports;
+  test: `node --test tools/key-agent/kernel.test.mjs` executes real transition,
+  environment-path and process-group behavior without Effect or UI dependencies.
+- [ ] 2 Add version/checksum records and safe upstream check/update/verify commands;
+  test: `node --test tools/key-agent/update.test.mjs` covers reproducibility,
+  upstream movement, a clean rebase, conflict preservation and drift rejection.
+- [ ] 3 Audit the retained kernel's licences and branding, publish its notices and
+  add the vendor registry entry; test: `node --test tools/key-agent/audit.test.mjs`
+  rejects injected branding/dependencies and verifies verbatim copyright/licence.
+- [ ] 4 Implement pure context-to-tool selection against discovery-shaped fixtures;
+  test: `cargo test --offline --manifest-path crates/key-agent-core/Cargo.toml tools`
+  covers all supported views, selection, grants, workspace isolation and schema fidelity.
+- [ ] 5 Define typed, bounded framed host commands and errors; test: the same Cargo
+  command with filter `protocol` covers fragmented IO, EOF, malformed/oversize frames,
+  unknown fields/commands and real JSON round trips.
+- [ ] 6 Persist session metadata and context revisions in Key's explicit data root;
+  test: Cargo filter `sessions` covers reopen/replay, corruption, invalid IDs,
+  workspace changes, private permissions and interrupted-write behavior.
+- [ ] 7 Assemble the headless upstream provider runtime and audit its full installed
+  runtime dependency closure; test: `node --test tools/key-agent/runtime.test.mjs`
+  boots it with injected providers and no sockets/UI, lists capabilities and replays
+  session lifecycle. Do not tick for an unavailable-provider placeholder.
+- [ ] 8 Bind one-shot approvals to session, action, arguments and context revision;
+  test: Cargo filter `approvals` covers deny, allow once, duplicate decisions,
+  cross-session/context revocation, stale dispatch and recovery after restart.
+- [ ] 9 Add an opt-in main-process supervisor using RustHost and the foundation host;
+  test: focused `agent-host.test.ts` checks real framed calls, crash/restart, events
+  and shutdown without Electron. Do not register a nonworking agent UI.
+- [ ] 10 Connect Codex through the retained upstream native adapter; test: offline
+  Codex replay covers prompt, streamed response, cancel, approval and resume.
+- [ ] 11 Connect Claude Code through the audited upstream adapter; test: offline
+  Claude replay covers prompt, response, permission denial, cancel and resume.
+- [ ] 12 Connect configurable ACP agents through the upstream adapter; test: offline
+  ACP replay covers negotiation, capabilities, permissions, prompt and reconnect.
+- [ ] 13 Wire B2 catalogue discovery/calls and context-change notifications to MCP;
+  test: in-process B2 integration proves stale/hidden tools cannot execute and
+  selection/schema changes are reflected without a second catalogue.
+- [ ] 14 Add app-wide sidebar placement and provider/session controls with B1 components;
+  test: focused renderer tests cover existing-sidebar tab, standalone sidebar,
+  active-view/selection intents, thread persistence and unavailable-provider states.
+- [ ] 15 Add the dedicated agent window, approvals, diff and terminal presentations;
+  test: focused renderer tests cover thread/composer flow, approval decisions,
+  keyboard focus and provider error/recovery, using mocked host events.
+- [ ] 16 Build and inspect static light/dark specimens for sidebar and agent window;
+  test: headless screenshot assertions and manual image inspection of both themes,
+  narrow layout, long conversation and approval state; list screenshot limitations.
+- [ ] 17 Package the headless runtime and licences with Key, add factual About attribution;
+  test: packaging manifest/notices checks and headless packaged-runtime protocol
+  smoke; no production packaging or Electron launch in this sandbox.
 
 ## Progress
+
+2026-11-30: Initial worktree was clean at 3271a8cd; disk had 107 GB free. Inspected
+upstream and Key transport, and wrote the implementation plan before changing code.
