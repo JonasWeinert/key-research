@@ -382,8 +382,9 @@ what you touched until the last phase.
   `$subitems` rollups read direct children in a batch through the sibling index, even
   when the first snapshot chunk does not contain them. A store test covered counts,
   checkbox progress, grandchildren and duplicate parent inputs; a host test covered
-  refresh after a child edit. All nine focused rollup tests and both focused host tests
-  passed in debug. Phase 6.3 remains open for computed rollup targets; 6.9 remains open
+  refresh after a child edit. All nine store rollup tests, four host rollup tests, and
+  the store and host parent-filter tests passed in debug. Phase 6.3 remains open for
+  computed rollup targets; 6.9 remains open
   for nested ordering, collapse, ancestor context, child counts and tree performance.
   The general built-in relations, layouts, round-two contract and progress checklist
   remain open. No checklist item was ticked. Commits used a temporary index because the
