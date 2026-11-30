@@ -385,6 +385,25 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6 added snapshot-evaluated formulas and batched rollups, indexed row find,
+  nested sub-items, completion counts, and table, board, list, gallery, calendar and
+  timeline views. The renderer keeps the host's ordering and uses group-local or
+  date-range windows. Nested titles use Tab/Shift-Tab for indent/outdent when not
+  editing, while editing retains cell navigation; dropping a relation card changes its
+  first ref and preserves the rest, except that No value clears the relation. A row page
+  lists, adds, opens and checks direct children using `doneColumn`. FormulaBuilder uses
+  host blocks and previews; absent result types display as text. Contract round 2 and
+  the daylight-saving clarification are in `databases-contract-2.md`.
+
+- Phase 6c verification: workspace typecheck and theme-colour check passed, along with
+  73 key-store database tests, three key-library record tests, 44 host database tests
+  and the host dispatch fixture test. Full Electron Vitest ran 660 tests: 650 passed,
+  nine AI client tests could not bind loopback (`listen EPERM`), and the obsolete
+  select-based 6c.1 test failed. Phase 6c.10 remains open for that failure. The icon
+  layout picker and missing-column sheets, real-host rendering, native chrome, other
+  viewport sizes, accessibility and untested drag/keyboard paths remain visually
+  unverified. The earlier headless layout captures are mock-host evidence only.
+
 - Phase 6c.9 replaces the remaining raw controls in the user-database layouts and
   sub-item editor with shared buttons, input and checkbox components. A regression
   sweep and nine focused interaction tests passed, as did Electron typecheck, the

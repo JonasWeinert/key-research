@@ -383,6 +383,10 @@ interface was built against a mocked host; this phase makes it true against the 
       library and host database tests, and "Progress and deviations" updated: what phase 6
       built, the contract as it now stands, and what is visually unverified. Fold what
       still matters from `docs/databases-checklist-ui.md` into the plan.
+      BLOCKED: The full Electron run has the unresolved 6c.1 stale-select test failure.
+      Nine `src/main/ai/client.test.ts` tests also cannot bind loopback in this sandbox.
+      Workspace typecheck, the theme check, 73 store database tests, three library
+      record tests, 44 host database tests and the host fixture test passed.
 
 ## Phase 7: finish
 
