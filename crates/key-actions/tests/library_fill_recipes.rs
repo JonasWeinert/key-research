@@ -60,22 +60,40 @@ fn recipes_reject_closed_nested_envelopes_and_wrong_scalar_types() {
         ("fill.recipe.starters", json!({"recipe":{}})),
         ("fill.recipe.save", json!({})),
         ("fill.recipe.save", json!({"recipe":null})),
-        ("fill.recipe.save", json!({"recipe":{"property":null}})),
+        (
+            "fill.recipe.save",
+            json!({"recipe":{"property":null}}),
+        ),
         ("fill.recipe.save", json!({"recipe":{"auto":1}})),
         ("fill.recipe.save", json!({"recipe":{"budget":-1}})),
-        ("fill.recipe.save", json!({"recipe":{"dailyTokens":-1}})),
-        ("fill.recipe.save", json!({"recipe":{"options":[3]}})),
-        ("fill.recipe.save", json!({"recipe":{"unknown":false}})),
+        (
+            "fill.recipe.save",
+            json!({"recipe":{"dailyTokens":-1}}),
+        ),
+        (
+            "fill.recipe.save",
+            json!({"recipe":{"options":[3]}}),
+        ),
+        (
+            "fill.recipe.save",
+            json!({"recipe":{"unknown":false}}),
+        ),
         (
             "fill.recipe.export",
             json!({"recipe":{"rule":{"unknown":"x"}}}),
         ),
-        ("fill.recipe.validate", json!({"recipe":{"rule":null}})),
+        (
+            "fill.recipe.validate",
+            json!({"recipe":{"rule":null}}),
+        ),
         ("fill.recipe.delete", json!({"id":3})),
         ("fill.recipe.import", json!({"text":{}})),
         ("fill.estimate", json!({"recipe":{},"ids":[3]})),
         ("fill.estimate", json!({"recipe":{},"all":0})),
-        ("fill.estimate", json!({"recipe":{},"collectionId":false})),
+        (
+            "fill.estimate",
+            json!({"recipe":{},"collectionId":false}),
+        ),
         ("fill.estimate", json!({"recipe":{},"again":"true"})),
     ] {
         assert_eq!(

@@ -77,7 +77,10 @@ fn property_fill_copy_keeps_order_and_handler_scoping_without_extra_policy() {
         );
     }
     let catalogue = key_actions::desktop_catalogue();
-    for name in ["fill.property.apply", "fill.property.copyKnown"] {
+    for name in [
+        "fill.property.apply",
+        "fill.property.copyKnown",
+    ] {
         let spec = catalogue.actions.iter().find(|s| s.name == name).unwrap();
         assert!(spec.mutates);
         assert_eq!(spec.params["additionalProperties"], false);
@@ -183,7 +186,10 @@ fn property_fill_recipes_reject_missing_fields_and_hidden_scope() {
 fn property_fill_recipe_specs_close_envelopes_and_preserve_store_validation() {
     let catalogue = key_actions::desktop_catalogue();
     catalogue.validate().unwrap();
-    for name in ["fill.property.recipe.get", "fill.property.recipe.save"] {
+    for name in [
+        "fill.property.recipe.get",
+        "fill.property.recipe.save",
+    ] {
         let spec = catalogue.actions.iter().find(|s| s.name == name).unwrap();
         assert_eq!(spec.params["additionalProperties"], false);
         assert_eq!(spec.params["required"][0], "workspaceId");

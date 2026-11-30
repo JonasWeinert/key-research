@@ -107,10 +107,7 @@ fn entity_actions_reject_hidden_kinds_and_open_envelopes() {
         ("library.person.get", json!({"id":"p","kind":"venue"})),
         ("metadata.person.refresh", json!({"id":"p","kind":"venue"})),
         ("metadata.venue.refresh", json!({"id":"v","force":1})),
-        (
-            "metadata.citationsByYear.get",
-            json!({"kind":"topic","id":"t"}),
-        ),
+        ("metadata.citationsByYear.get", json!({"kind":"topic","id":"t"})),
         ("metadata.citationsByYear.get", json!({"id":"t"})),
         ("library.person.merge.suggestions", json!({"all":true})),
         ("library.person.merge", json!({"keep":"a"})),

@@ -34,7 +34,10 @@ fn notes_keep_bodies_verbatim_and_preserve_create_update_and_source_defaults() {
         json!({"body":""})
     );
     assert_eq!(call("note.list", json!({})).args, json!({}));
-    assert_eq!(call("note.list", json!({"sourceId":null})).args, json!({}));
+    assert_eq!(
+        call("note.list", json!({"sourceId":null})).args,
+        json!({})
+    );
     assert_eq!(
         call("note.list", json!({"sourceId":"s"})).args,
         json!({"sourceId":"s"})

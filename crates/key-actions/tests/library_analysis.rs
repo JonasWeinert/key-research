@@ -81,7 +81,10 @@ fn analysis_specs_mark_optional_writes_and_preserve_read_only_reports() {
         assert_eq!(spec.params["required"][0], "workspaceId");
         assert_eq!(
             spec.mutates,
-            matches!(name, "search.analysis.options" | "search.analysis.rerun")
+            matches!(
+                name,
+                "search.analysis.options" | "search.analysis.rerun"
+            )
         );
     }
 }

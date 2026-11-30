@@ -17,11 +17,7 @@ fn mutations_preserve_false_and_manual_edit_flags_and_open_patch_values() {
     assert_eq!(update.args["edit"], json!({"patch":patch,"byHand":true}));
     // The merged single-source edit keeps its old name working as an alias.
     assert_eq!(
-        call(
-            "library.source.edit",
-            json!({"ids":["s"],"edit":{"byHand":false}})
-        )
-        .command,
+        call("library.source.edit", json!({"ids":["s"],"edit":{"byHand":false}})).command,
         "store_edit"
     );
     for (name, field) in [

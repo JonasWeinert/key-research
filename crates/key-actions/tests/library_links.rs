@@ -7,7 +7,11 @@ fn params(mut args: Value) -> Value {
 #[test]
 fn links_preserve_explicit_kinds_filters_order_and_defaults() {
     for (name, command, args) in [
-        ("link.get", "store_links", json!({"kind":"source","id":"s"})),
+        (
+            "link.get",
+            "store_links",
+            json!({"kind":"source","id":"s"}),
+        ),
         (
             "link.get",
             "store_links",

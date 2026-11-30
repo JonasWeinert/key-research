@@ -111,10 +111,7 @@ fn formula_envelopes_fail_closed_before_any_evaluation() {
             json!({"formula":"1","name":false}),
         ),
         ("database.formula.preview", json!({"formula":"1","ids":[3]})),
-        (
-            "database.formula.preview",
-            json!({"formula":"1","limit":-1}),
-        ),
+        ("database.formula.preview", json!({"formula":"1","limit":-1})),
         (
             "database.formula.preview",
             json!({"formula":"1","limit":1.5}),

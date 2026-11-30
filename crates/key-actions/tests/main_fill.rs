@@ -14,7 +14,9 @@ fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
         json!({"workspaceId":"two","resume":false}),
     ] {
         assert_eq!(
-            prepare_main("fill.driver.active", params).unwrap_err().code,
+            prepare_main("fill.driver.active", params)
+                .unwrap_err()
+                .code,
             ErrorCode::InvalidParams
         );
     }
@@ -107,7 +109,9 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
         let mut params = fields;
         params["workspaceId"] = json!("two");
         assert_eq!(
-            prepare_main("fill.driver.start", params).unwrap_err().code,
+            prepare_main("fill.driver.start", params)
+                .unwrap_err()
+                .code,
             ErrorCode::InvalidParams
         );
     }

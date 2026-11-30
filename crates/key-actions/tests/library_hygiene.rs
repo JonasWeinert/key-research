@@ -142,10 +142,7 @@ fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
             "library.source.update",
             json!({"ids":[],"edit":{"tagsAdd":[3]}}),
         ),
-        (
-            "library.source.update",
-            json!({"ids":[],"edit":{"patch":[]}}),
-        ),
+        ("library.source.update", json!({"ids":[],"edit":{"patch":[]}})),
         (
             "library.source.update",
             json!({"ids":[],"edit":{"formulas":false}}),

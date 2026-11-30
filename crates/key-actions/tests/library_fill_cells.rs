@@ -86,7 +86,10 @@ fn cells_reject_bad_filters_and_hidden_current_scope() {
             json!({"id":"s","property":"Flag","value":false}),
         ),
         ("fill.againIds", json!({"recipeId":"r","ids":[3]})),
-        ("fill.againIds", json!({"recipeId":"r","includeEdited":0})),
+        (
+            "fill.againIds",
+            json!({"recipeId":"r","includeEdited":0}),
+        ),
     ] {
         assert_eq!(
             prepare(name, params(args)).unwrap_err().code,

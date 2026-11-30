@@ -20,7 +20,10 @@ fn history_and_presentation_actions_preserve_defaults_and_arbitrary_json() {
         call("history.list", json!({"limit":0})).args,
         json!({"limit":0})
     );
-    assert_eq!(call("history.list", json!({"limit":null})).args, json!({}));
+    assert_eq!(
+        call("history.list", json!({"limit":null})).args,
+        json!({})
+    );
     for value in [
         Value::Null,
         json!(false),

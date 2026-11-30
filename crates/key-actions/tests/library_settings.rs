@@ -33,10 +33,7 @@ fn settings_close_both_envelopes_and_require_an_explicit_patch_for_updates() {
             "workspace.settings.update",
             json!({"patch":{},"current":true}),
         ),
-        (
-            "workspace.settings.update",
-            json!({"patch":{"theme":"dark"}}),
-        ),
+        ("workspace.settings.update", json!({"patch":{"theme":"dark"}})),
         (
             "workspace.settings.update",
             json!({"patch":{"lookups":false,"future":1}}),
