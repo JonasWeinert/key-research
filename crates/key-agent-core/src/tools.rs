@@ -46,8 +46,20 @@ pub struct Context {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Grant {
     pub workspace_id: String,
+    /// Action names as B2 grants them: exact, `namespace.*`, or `*` for every action.
     pub actions: BTreeSet<String>,
     pub allow_mutations: bool,
+}
+impl Grant {
+    pub fn allows(&self, action: &str) -> bool {
+        self.actions.iter().any(|pattern| {
+            pattern == "*"
+                || pattern == action
+                || pattern
+                    .strip_suffix('*')
+                    .is_some_and(|prefix| prefix.ends_with('.') && action.starts_with(prefix))
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +81,9 @@ pub struct ActionSpec {
     pub description: String,
     pub kinds: Vec<String>,
     pub mutates: bool,
+    /// B1's `destructive` fact: B2 asks before every such call unless pre-approved.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub destructive: bool,
     pub params: Value,
     pub result: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -148,7 +163,7 @@ pub fn select_tools(
         .actions
         .iter()
         .filter(|action| {
-            if !grant.actions.contains(&action.name) || (action.mutates && !grant.allow_mutations) {
+            if !grant.allows(&action.name) || (action.mutates && !grant.allow_mutations) {
                 return false;
             }
             // B2 contexts describe scope as well as specific views. A workspace
@@ -241,6 +256,33 @@ mod tests {
             actions: discovery.actions.iter().map(|a| a.name.clone()).collect(),
             allow_mutations: true,
         }
+    }
+    #[test]
+    fn tools_grant_patterns_and_destructive_fact() {
+        let mut discovery = fixture();
+        let mut grant = grant(&discovery);
+        grant.actions = ["*".to_string()].into();
+        let all = select_tools(&discovery, &context(View::Document), &grant)
+            .unwrap()
+            .len();
+        assert!(all > 0);
+        let first = discovery.actions[0].name.clone();
+        let namespace = format!("{}.*", first.split('.').next().unwrap());
+        grant.actions = [namespace].into();
+        assert!(
+            select_tools(&discovery, &context(View::Document), &grant)
+                .unwrap()
+                .iter()
+                .any(|tool| tool.name == first)
+        );
+        for pattern in ["", "doc*", ".*", "x.*"] {
+            grant.actions = [pattern.to_string()].into();
+            assert!(!grant.allows(&first), "{pattern}");
+        }
+        discovery.actions[0].destructive = true;
+        let round: Discovery =
+            serde_json::from_value(serde_json::to_value(&discovery).unwrap()).unwrap();
+        assert!(round.actions[0].destructive);
     }
     #[test]
     fn tools_cover_every_view_and_preserve_office_schema() {

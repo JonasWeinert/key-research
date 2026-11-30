@@ -32,7 +32,7 @@ impl Host {
     pub fn dispatch(&mut self, command: Command) -> Answer {
         match command {
             Command::Capabilities => answer(
-                json!({"protocolVersion":protocol::VERSION,"engineAvailable":false,"providers":[],"features":["sessionMetadata","contextToolSelection","oneShotApprovals","transcripts"]}),
+                json!({"protocolVersion":protocol::VERSION,"engineAvailable":false,"providers":[],"features":["sessionMetadata","contextToolSelection","oneShotApprovals","transcripts","grants"]}),
                 None,
             ),
             Command::PriorityTable => answer(
@@ -65,6 +65,9 @@ impl Host {
                     )
                 });
                 answer(session, event)
+            }
+            Command::GrantSet(args) => {
+                answer(self.store.set_grant(&args.session_id, args.grant)?, None)
             }
             Command::CatalogueSet(args) => {
                 args.discovery.validate()?;

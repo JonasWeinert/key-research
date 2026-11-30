@@ -52,6 +52,12 @@ pub struct SetContext {
 }
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetGrant {
+    pub session_id: String,
+    pub grant: Grant,
+}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SetCatalogue {
     pub discovery: Discovery,
 }
@@ -87,6 +93,7 @@ pub enum Command {
     SessionList,
     SessionRead(SessionId),
     ContextSet(SetContext),
+    GrantSet(SetGrant),
     CatalogueSet(SetCatalogue),
     ToolsList(SessionId),
     ApprovalRequest(ApprovalCall),
@@ -123,6 +130,7 @@ impl Envelope {
             }
             "sessions.read" => Ok(Command::SessionRead(args(self.args)?)),
             "context.set" => Ok(Command::ContextSet(args(self.args)?)),
+            "grant.set" => Ok(Command::GrantSet(args(self.args)?)),
             "catalogue.set" => Ok(Command::CatalogueSet(args(self.args)?)),
             "tools.list" => Ok(Command::ToolsList(args(self.args)?)),
             "approvals.request" => Ok(Command::ApprovalRequest(args(self.args)?)),

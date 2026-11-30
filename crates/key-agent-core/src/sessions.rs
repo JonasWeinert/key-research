@@ -275,6 +275,26 @@ impl Store {
         self.commit(next)?;
         Ok(result)
     }
+    /// Replaces a session's grant within its workspace. Pending and allowed approvals are
+    /// revoked: they were decided under the old grant.
+    pub fn set_grant(&mut self, id: &str, grant: Grant) -> Result<Session, String> {
+        let current = self.session(id)?;
+        if grant.workspace_id != current.grant.workspace_id {
+            return Err("A session's grant cannot change workspace".into());
+        }
+        if current.grant == grant {
+            return Ok(current.clone());
+        }
+        let mut next = self.state.clone();
+        let session = next.sessions.get_mut(id).unwrap();
+        session.grant = grant;
+        let result = session.clone();
+        for approval in next.approvals.values_mut().filter(|a| a.session_id == id) {
+            approval.revoke();
+        }
+        self.commit(next)?;
+        Ok(result)
+    }
     pub(crate) fn commit(&mut self, next: State) -> Result<(), String> {
         next.validate()?;
         let bytes = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
@@ -424,6 +444,30 @@ pub(crate) mod tests {
         assert_eq!(
             Store::open(root.path()).unwrap().session("s").unwrap(),
             &expected
+        );
+    }
+    #[test]
+    fn sessions_grant_changes_stay_in_the_workspace() {
+        let root = tempdir().unwrap();
+        let mut store = Store::open(root.path()).unwrap();
+        store
+            .open_session("s".into(), "Title".into(), grant(), context())
+            .unwrap();
+        let mut wider = grant();
+        wider.actions = ["*".into()].into();
+        wider.allow_mutations = true;
+        assert_eq!(store.set_grant("s", wider.clone()).unwrap().grant, wider);
+        let mut elsewhere = wider.clone();
+        elsewhere.workspace_id = "workspace-b".into();
+        assert!(store.set_grant("s", elsewhere).is_err());
+        drop(store);
+        assert_eq!(
+            Store::open(root.path())
+                .unwrap()
+                .session("s")
+                .unwrap()
+                .grant,
+            wider
         );
     }
     #[test]
