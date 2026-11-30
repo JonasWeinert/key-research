@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the context pack a coding agent gets to repair a broken connector: the spec, the
 // format (SPEC.md), the failing live test output, the start of the service's answer, the last
-// good fixture (trimmed) and a prompt. The agent edits connectors/specs/<id>.json only; the
+// good fixture (trimmed) and a prompt. The agent edits plugins/org.key.literature/connectors/specs/<id>.json only; the
 // workflow then validates, re-records fixtures, runs the tests and opens a pull request for a
 // person to review. Nothing is merged or signed automatically.
 //
@@ -15,16 +15,16 @@ if (!id || !out) {
   process.exit(2);
 }
 mkdirSync(out, { recursive: true });
-const spec = `connectors/specs/${id}.json`;
+const spec = `plugins/org.key.literature/connectors/specs/${id}.json`;
 cpSync(spec, join(out, `${id}.json`));
-cpSync("connectors/SPEC.md", join(out, "SPEC.md"));
-cpSync("connectors/schema/connector-1.schema.json", join(out, "connector-1.schema.json"));
+cpSync("plugins/org.key.literature/connectors/SPEC.md", join(out, "SPEC.md"));
+cpSync("plugins/org.key.literature/connectors/schema/connector-1.schema.json", join(out, "connector-1.schema.json"));
 let live = [];
 try {
   live = JSON.parse(readFileSync(livePath, "utf8")).filter((o) => o.connector === id);
 } catch {}
 writeFileSync(join(out, "failing-tests.json"), JSON.stringify(live, null, 2));
-const fixtures = `connectors/fixtures/${id}`;
+const fixtures = `plugins/org.key.literature/connectors/fixtures/${id}`;
 if (existsSync(fixtures)) {
   for (const f of readdirSync(fixtures)) {
     const fixture = JSON.parse(readFileSync(join(fixtures, f), "utf8"));

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { EmptyState, Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
-import type { Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge, type Collection } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { OTHER_METHODS, plural, type Batch, type ImportReport, type RecordMeta } from "./review-api";
 import { Btn, Confirm, MenuButton, errorText, formatDate, useLoad } from "./review-ui";
 import { DuplicatesView, RecordsTable } from "./review-records";
@@ -27,8 +27,9 @@ const GROUPS: [Batch["group"], string, string][] = [
 ];
 /** Database and register names to suggest: Key's connectors, then common ones. */
 const KNOWN_SOURCES = ["PubMed", "MEDLINE (Ovid)", "Embase", "Scopus", "Web of Science", "CINAHL", "PsycINFO", "Cochrane CENTRAL", "EconLit", "ERIC", "Google Scholar", "ClinicalTrials.gov", "WHO ICTRP"];
-function useSourceNames(invoke: StageProps["invoke"], workspaceId: string) {
-  const names = useLoad(() => invoke<{ name: string; prisma?: string }[]>("db_connectors", {}, workspaceId).catch(() => []), [workspaceId]);
+function useSourceNames(workspaceId: string) {
+  // org.key.literature's databases; none while it is off.
+  const names = useLoad(() => bridge().action<{ name: string; prisma?: string }[]>("literature.connector.list", { workspaceId }).catch(() => []), [workspaceId]);
   return [...new Set([...(names.value ?? []).map((c) => c.name), ...KNOWN_SOURCES])];
 }
 
@@ -42,7 +43,7 @@ export function OriginSheet(props: StageProps & { batchId?: string; onClose: () 
   const sensible = (b?: Batch): Partial<Batch> => (!b ? { group: "databases", name: "" } : b.group === "other" && !OTHER_METHODS.includes(b.name) ? { group: "databases", name: "" } : { group: b.group, name: b.name });
   const [origin, setOrigin] = useState<Partial<Batch>>(() => sensible(current));
   const [error, setError] = useState("");
-  const names = useSourceNames(props.invoke, props.workspaceId);
+  const names = useSourceNames(props.workspaceId);
   return (
     <GlobalDialog label="Where the records came from" onClose={onClose}>
       <form
@@ -433,7 +434,7 @@ function guessName(fileName: string, format: string) {
 }
 
 function ImportSheet({ api, viewer, notify, onChanged, file, onClose, invoke, workspaceId }: StageProps & { file: { name: string; text: string }; onClose: () => void }) {
-  const names = useSourceNames(invoke, workspaceId);
+  const names = useSourceNames(workspaceId);
   const preview = useLoad(() => api.previewFile(file.text, file.name), [file]);
   const [batch, setBatch] = useState<Partial<Batch>>({ group: "databases", name: "", searchedAt: new Date().toISOString().slice(0, 10) });
   const [busy, setBusy] = useState(false);
@@ -502,7 +503,7 @@ function LibrarySheet({ api, invoke, workspaceId, viewer, notify, onChanged, onC
   const [text, setText] = useState("");
   // Records from the library came from a database search most of the time: say which (or later).
   const [batch, setBatch] = useState<Partial<Batch>>({ group: "databases", name: "" });
-  const names = useSourceNames(invoke, workspaceId);
+  const names = useSourceNames(workspaceId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const chosen = collections.value?.find((c) => c.id === scope);
@@ -560,7 +561,7 @@ function LibrarySheet({ api, invoke, workspaceId, viewer, notify, onChanged, onC
 }
 
 function ManualSheet({ api, viewer, notify, onChanged, onClose, invoke, workspaceId }: StageProps & { onClose: () => void }) {
-  const names = useSourceNames(invoke, workspaceId);
+  const names = useSourceNames(workspaceId);
   const [record, setRecord] = useState<Partial<RecordMeta> & { authorsText?: string }>({});
   const [batch, setBatch] = useState<Partial<Batch>>({ group: "other", name: "Citation searching" });
   const [error, setError] = useState("");

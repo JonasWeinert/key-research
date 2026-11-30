@@ -71,7 +71,7 @@ export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], 
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
   if (ui.some(spec => !(spec.name.startsWith("ui.") || spec.name.startsWith("os.")) || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
-  if (main.some(spec => spec.target !== "main" || isUiName(spec.name) || spec.name.startsWith("office.") || isDesktopName(spec.name) && !spec.name.startsWith("fill.driver.") && !packageMain.has(spec.name))) throw Error("Main catalogue returned an action owned by another target");
+  if (main.some(spec => spec.target !== "main" || isUiName(spec.name) || spec.name.startsWith("office.") || isDesktopName(spec.name) && !packageMain.has(spec.name))) throw Error("Main catalogue returned an action owned by another target");
   const actions = [...desktop.actions, ...office, ...ui, ...main], names = new Set<string>();
   for (const spec of actions) {
     if (names.has(spec.name)) throw Error(`Duplicate action: ${spec.name}`);

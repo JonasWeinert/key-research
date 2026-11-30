@@ -35,8 +35,6 @@ mod export_commands;
 mod openalex;
 #[path = "hygiene.rs"]
 mod hygiene;
-#[path = "fill_commands.rs"]
-mod fill_commands;
 #[path = "workspace_settings.rs"]
 mod workspace_settings;
 #[path = "plugin_data_commands.rs"]
@@ -53,8 +51,6 @@ pub(crate) mod inbox_commands;
 pub(crate) mod seams;
 #[path = "plugins.rs"]
 mod plugins;
-#[path = "databases.rs"]
-mod databases;
 #[path = "user_database.rs"]
 mod user_database;
 #[path = "models_commands.rs"]
@@ -3183,9 +3179,7 @@ pub struct Host {
     sessions: Arc<key_semantic_search::SearchSessions>,
     web: Arc<web_search::WebSearch>,
     /// The plugin packages this host links (plugins.rs, written from their manifests).
-    plugins: key_plugin::Plugins,
-    /// Database search through declarative connectors (databases.rs).
-    databases: Arc<databases::Databases>,
+    plugins: Arc<key_plugin::Plugins>,
     user_databases: user_database::Lifecycle,
 }
 impl Host {
@@ -3198,16 +3192,22 @@ impl Host {
         let user_databases = user_database::Lifecycle::default();
         user_databases.schedule_sweep(library.store.clone(), search.library().clone())?;
         let web: Arc<web_search::WebSearch> = Arc::default();
-        let databases = Arc::new(databases::Databases::new(root.clone()));
+        // Review reads database search runs through the host's packages (org.key.literature's
+        // commands), bound once the packages exist.
+        let runs_from: Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Arc::default();
         let packages = key_plugin::Host::new(library.store.clone())
             .provide("web.openalex", seams::openalex(web.clone()))
             .provide("web.identifiers", seams::web_identifiers(web.clone()))
             .provide("library.files", seams::library_files(library.clone(), root.clone()))
+            .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
+            .provide("library.indexer", seams::indexer(library.indexer.clone()))
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
-            .provide("literature.runs", seams::literature_runs(databases.clone(), web.clone(), library.clone(), root.clone()))
+            .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records())
-            .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()));
-        let plugins = key_plugin::Plugins::new(plugins::first_party(), packages);
+            .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
+            .provide("scheduler.usage", seams::usage());
+        let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
+        let _ = runs_from.set(Arc::downgrade(&plugins));
         let host = Self {
             root,
             library,
@@ -3224,10 +3224,8 @@ impl Host {
             sessions: Arc::default(),
             web,
             plugins,
-            databases,
             user_databases,
         };
-        host.databases.start_background_checks();
         host.user_databases.start_auto_add(host.library.store.clone(), host.search.library().clone());
         scholarly_resolver::start_retry_worker(host.search.library().clone());
         Ok(host)
@@ -3538,14 +3536,8 @@ impl Host {
                 self.web.cancel(&id);
                 json_output(true)
             })),
-            "db_search_cancel" => Some(arg::<String>(args, "runId").and_then(|id| {
-                self.databases.cancel_run(&id);
-                json_output(true)
-            })),
-            "db_estimate_cancel" => Some(arg::<String>(args, "requestId").and_then(|id| {
-                self.databases.cancel_estimate(&id);
-                json_output(true)
-            })),
+            // org.key.literature's (plugins.rs), answered at once for the same reason.
+            "db_search_cancel" | "db_estimate_cancel" => self.plugins.dispatch(command, args).map(|r| r.map(Output::Json)),
             "library_prioritize" => {
                 Some(arg(args, "hash").and_then(|hash| json_output(library_prioritize(hash))))
             }
@@ -3619,11 +3611,6 @@ impl Host {
                     json_output(serde_json::json!({ "entry": entry, "state": self.library.store.journal_state(1)? }))
                 })
             });
-        }
-        if command.starts_with("db_") {
-            let library = web_search::StoreLibrary { library: &self.library, root: &self.root };
-            return tokio::task::block_in_place(|| self.databases.dispatch(&self.web, &library, command, args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
         if let Some(result) = self.library_dispatch(command, args).await {
             return result;

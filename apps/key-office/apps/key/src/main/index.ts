@@ -4018,7 +4018,7 @@ else
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
       const notifyCommand = commandNotifications({ bus, followSharedFiles });
-      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
+      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
         // Commands that change which folders are watched have main's watcher follow too.
         completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
@@ -4413,7 +4413,7 @@ else
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
-      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status() } satisfies AiCompletionSeam);
+      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status(), ready: () => ai.ready(), cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut) } satisfies AiCompletionSeam);
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),

@@ -7,8 +7,7 @@
 // review: "Update search" runs one again and imports only records not already in the review, as
 // a dated batch.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DbConnector, DbQuery, DbSearchApi, RunPage } from "../../../apps/key-office/apps/key/src/renderer/db-search-api";
-import type { LiteratureSearch } from "../../../apps/key-office/apps/key/src/renderer/plugins/literature";
+import type { DbConnector, DbQuery, DbSearchApi, LiteratureSearch, RunPage } from "../../org.key.literature/ui/api";
 import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { countText } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -16,8 +15,6 @@ import { plural, type Protocol } from "./review-api";
 import { Btn, errorText, formatDate } from "./review-ui";
 import { reportText, notifyPossible } from "./review-sources";
 import type { StageProps } from "./ReviewPage";
-import "../../../apps/key-office/apps/key/src/renderer/db-search.css";
-import "../../../apps/key-office/apps/key/src/renderer/db-boolean.css";
 
 export interface ReviewSearch {
   id: string;
@@ -48,6 +45,8 @@ export function queryFromQuestion(db: LiteratureSearch, question: Protocol["ques
 }
 
 const newId = () => `s-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+type Lent = { lit: LiteratureSearch };
 
 export function Searches(props: StageProps) {
   const db = useSeam<LiteratureSearch>("org.key.literature.search");

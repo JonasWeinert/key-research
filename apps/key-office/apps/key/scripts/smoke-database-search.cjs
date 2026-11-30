@@ -7,7 +7,7 @@
 // run"); the report is exported. Nested Boolean logic is built with the blocks (operators are
 // buttons) and typed in the text mode, which round-trips with the blocks and points at a
 // problem where it is. A result row never shows Add to Inbox twice. Then, against the host's
-// real engine and the recorded fixtures (connectors/fixtures, as smoke-database-search-host):
+// real engine and the recorded fixtures (plugins/org.key.literature/connectors/fixtures, as smoke-database-search-host):
 // a database that searches one term at a time gets a decomposed plan, the run reconstructs the
 // full search on the records, and the exported search strategy (Markdown and JSON) writes out
 // the queries, counts and reconstruction. Screenshots in light and dark.
@@ -301,7 +301,7 @@ const assert = require("node:assert/strict");
 
 // ── Part 2: decomposed plans on the host's engine, answered from the recorded fixtures ──
 async function enginePart(temp) {
-  const fixtures = path.resolve(__dirname, "../../../../../connectors/fixtures");
+  const fixtures = path.resolve(__dirname, "../../../../../plugins/org.key.literature/connectors/fixtures");
   const exchanges = [];
   for (const dir of await readdir(fixtures)) {
     for (const file of await readdir(path.join(fixtures, dir)).catch(() => [])) {

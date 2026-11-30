@@ -35,7 +35,8 @@ import { useWebSearch, openWebLink } from "../web-search";
 import { useWebAdd } from "../WebAddButton";
 import { copyCitation as copyWebCitation } from "../WebResults";
 import { EnginePicker } from "../web-engines";
-import { openDatabaseSearch } from "../db-search-entry";
+import { useSeam } from "../contributions/seams";
+import type { LiteratureEntry } from "../../../../../../../plugins/org.key.literature/ui/api";
 import { locatorText, parseCiteQuery, LOCATOR_LABELS, type LocatorLabel } from "../cite-finder/query";
 import { useCite, useDescribedWorks, type CiteOptions, type Locator } from "./use-cite";
 import { CiteTray } from "./CiteTray";
@@ -189,6 +190,8 @@ function Pills({ label, pills }: { label: string; pills: Pill[] }) {
 
 export function SearchPicker(props: SearchPickerProps) {
   const { invoke, workspaceId, mode, commands = [], commandsFirst, onClose, onExpand } = props;
+  // Database search (org.key.literature), while it is on.
+  const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
   const citing = mode === "cite";
   const options = props.cite;
   const editing = options?.mode === "edit";
@@ -646,8 +649,8 @@ export function SearchPicker(props: SearchPickerProps) {
         <Pills label={online ? "Engines" : "Show"} pills={pills} />
         {online && <EnginePicker web={web} />}
         <span className="kx-spacer" />
-        {online && (
-          <button type="button" className="kx-picker-databases" title="Search PubMed, Scopus, OpenAlex and other databases with these words, in the Database search tab" onMouseDown={(e) => e.preventDefault()} onClick={() => (onClose(), openDatabaseSearch(workspaceId, webQuery.trim()))}>
+        {online && literature && (
+          <button type="button" className="kx-picker-databases" title="Search PubMed, Scopus, OpenAlex and other databases with these words, in the Database search tab" onMouseDown={(e) => e.preventDefault()} onClick={() => (onClose(), literature.openDatabaseSearch(workspaceId, webQuery.trim()))}>
             <Icon name="database" size={12} />
             Search literature databases
           </button>

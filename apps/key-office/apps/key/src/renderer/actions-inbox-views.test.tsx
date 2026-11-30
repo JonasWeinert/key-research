@@ -11,7 +11,6 @@ vi.mock("./cite", async (original) => ({ ...(await original<typeof import("./cit
 vi.mock("./add-from-source", async (original) => ({ ...(await original<typeof import("./add-from-source")>()), chooseCollections: async () => ({ collections: ["c1"], names: ["Reading"] }) }));
 import { InboxSelection, copyWorkBibtex } from "./selection-inbox";
 import { useInboxState } from "./inbox-save";
-import { inboxStates } from "./db-search-api";
 import { readerLibraryWorks } from "./reader-library-works";
 import { searchTitles } from "./unified-search";
 import { useFind } from "./global-search";
@@ -108,17 +107,14 @@ it("adds later batches in the background, asking again while the host's queue is
   expect(container.textContent).toContain("Added 30 works to Reading");
 });
 
-it("asks works' Inbox states for lists, database results and the readers, and saves a cited work", async () => {
+it("asks works' Inbox states for lists and the readers, and saves a cited work", async () => {
   const work = { title: "Attention", doi: "10.7/a", year: 2020, landingUrl: null };
   const h = host({ inbox_state: (args: Record<string, unknown>) => (args.works as unknown[]).map(() => ({ state: "inbox", itemId: "i1" })), inbox_save: { state: "inbox", existed: false }, store_source: { title: "Reading source" } });
   function State() { const [state] = useInboxState(h.invoke, ws, work); return <span>{state?.state ?? "…"}</span>; }
   await render(<State />); await wait(60); await flush();
   expect(container.textContent).toBe("inbox");
   expect(h.of("inbox_state")).toEqual([{ args: { works: [work] }, workspace: ws }]);
-  // A database search's records; unknown states fall back to the records' own flag.
-  const records = [{ key: "r", title: "R", inLibrary: "s9" }] as never[];
-  expect(await inboxStates(ws, records)).toEqual([{ state: "inbox", itemId: "i1" }]);
-  expect(h.of("inbox_state")[1]).toEqual({ args: { works: records }, workspace: ws });
+  // A database search's records: plugins/org.key.literature/tests/db-search-api.test.ts.
   // The readers' cited works.
   const legacy = <T,>(command: string, args?: Record<string, unknown>) => h.invoke<T>(command, args, ws);
   const works = readerLibraryWorks({ invoke: legacy, workspaceId: ws, open: () => {}, collections: async () => [], origin: async () => ({ sourceId: "src", kind: "reader" }) } as never);
@@ -127,7 +123,7 @@ it("asks works' Inbox states for lists, database results and the readers, and sa
   expect(await reader.saveToInbox(cited)).toBe("inbox");
   expect(h.of("inbox_save")).toEqual([{ args: { work: expect.objectContaining({ title: "Cited work", landingUrl: "https://x.example/c" }), origin: { kind: "reader", label: "Reading source", sourceId: "src" } }, workspace: ws }]);
   expect(await reader.inInbox([cited])).toEqual(["k1"]);
-  expect(h.of("inbox_state")[2]).toEqual({ args: { works: [expect.objectContaining({ title: "Cited work", landingUrl: "https://x.example/c" })] }, workspace: ws });
+  expect(h.of("inbox_state")[1]).toEqual({ args: { works: [expect.objectContaining({ title: "Cited work", landingUrl: "https://x.example/c" })] }, workspace: ws });
 });
 
 it("searches everywhere with each caller's arguments and the search tab's supersede keys", async () => {

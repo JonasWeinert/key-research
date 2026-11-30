@@ -22,12 +22,7 @@
   "mainActions": [
     "workspace.get",
     "workspace.rename",
-    "workspace.appearance.set",
-    "fill.driver.start",
-    "fill.driver.pause",
-    "fill.driver.resume",
-    "fill.driver.cancel",
-    "fill.driver.active"
+    "workspace.appearance.set"
   ],
   "officePrefix": "office.",
   "sealedActions": [
@@ -69,5 +64,5 @@
     "ui.content.open",
     "ui.tab.splitRight"
   ],
-  "aliases": 187
+  "aliases": 191
 }

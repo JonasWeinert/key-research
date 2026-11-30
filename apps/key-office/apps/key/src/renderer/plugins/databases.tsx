@@ -7,6 +7,8 @@ import { RecordPage, RecordsPage } from "../RecordPage";
 import { createTableDatabase } from "../database-record-model";
 import { shellUi } from "../actions-shell";
 import type { ContentSpec } from "../WorkspaceContent";
+import { provideSeam } from "../contributions/seams";
+import { FormulaValue, type DatabasesFormula } from "../formula-display";
 
 const OWNER = "org.key.databases";
 const isSourceRecord = (spec: ContentSpec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true);
@@ -25,6 +27,9 @@ contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette",
     await shellUi.openContent({ section: "record", workspaceId, projectId, record });
   },
 });
+
+// How a formula's value shows, for other plugins' UI (fill's review and cells).
+provideSeam<DatabasesFormula>(OWNER, "org.key.databases.formula", { FormulaValue });
 
 // The activity bar's Databases: every database and page of the workspace.
 contributeActivityItem(OWNER, { id: "databases", title: "Databases", icon: "database", order: 400, when: "workspace.open" }, {

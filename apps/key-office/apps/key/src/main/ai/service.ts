@@ -1,8 +1,8 @@
 // Key Settings › AI assistant and everything that asks a model, in the main process: which
 // provider and model (ai-settings.json, never a key), the keys (the secret store, `ai:<id>`),
-// sending the requests the library host builds, and driving fill runs in the background
-// (progress in the status bar, pause, cancel, resume after a restart, rate limits, recipes
-// kept automatic). The renderer sees whether a key is set and its last four characters.
+// and sending the requests the library host builds; plugins ask it through the
+// `org.key.ai.completion` seam (org.key.fill's driver runs fill runs in the background with it).
+// The renderer sees whether a key is set and its last four characters.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -45,27 +45,22 @@ export function migrateSettings(stored: any): { settings: AiSettingsFile; keys: 
   return { settings: { version: 2, provider, providers }, keys };
 }
 
-interface ActiveRun {
-  workspaceId: string;
-  runId: string;
-  controller: AbortController;
-  summary?: any;
-}
-
 /** The AI seam (`org.key.ai.completion`) plugins ask for by name: one request to the configured
  *  provider, and which provider and model that is (for their own logs). Keys stay here. */
 export interface AiCompletionSeam {
   ask(request: CompletionRequest, signal?: AbortSignal): Promise<Completion>;
-  status(): { provider?: string; providerName?: string; model?: string; available: boolean };
+  /** `local`: a model on this Mac (one request at a time); `reason`: why none is available. */
+  status(): { provider?: string; providerName?: string; model?: string; available: boolean; local?: boolean; reason?: string };
+  /** Settings read (status() is current after it). */
+  ready?(): Promise<void>;
+  /** What tokens cost with a provider's model, in dollars (0 for local, undefined when unknown). */
+  cost?(provider: string, model: string, tokensIn: number, tokensOut: number): number | undefined;
 }
 export const AI_COMPLETION_SEAM = "org.key.ai.completion";
 
 export class AiService {
   private settings: AiSettingsFile = { version: 2, provider: null, providers: {} };
   private loaded?: Promise<void>;
-  private runs = new Map<string, ActiveRun>();
-  private watched = new Set<string>();
-  private autoTimer?: NodeJS.Timeout;
   private modelCache = new Map<string, { at: number; models: string[] }>();
 
   constructor(
@@ -78,10 +73,20 @@ export class AiService {
       /** An error for the status bar. */
       notify?: (message: string) => void;
       fetch?: Fetch;
-      /** For tests: no automatic-recipe timer. */
+      /** Kept for callers; fill's automatic recipes run on org.key.fill's scheduled job. */
       noTimers?: boolean;
     },
   ) {}
+
+  /** What tokens cost with a provider's model (for the seam's `cost`). */
+  cost(provider: string, model: string, tokensIn: number, tokensOut: number) {
+    return estimateCost(provider, model, tokensIn, tokensOut);
+  }
+
+  /** Settings read (for the seam's `ready`). */
+  ready(): Promise<void> {
+    return this.load();
+  }
 
   private load() {
     return (this.loaded ??= (async () => {
@@ -127,7 +132,7 @@ export class AiService {
   }
 
   handles(command: string) {
-    return command.startsWith("ai_") || command.startsWith("fill_") || command === "agent_tag_suggestions" || command === "agent_fill_status";
+    return command.startsWith("ai_") || command === "agent_tag_suggestions" || command === "agent_fill_status";
   }
 
   async handle(command: string, args: any, workspaceId?: string): Promise<unknown> {
@@ -202,14 +207,6 @@ export class AiService {
       }
       case "agent_tag_suggestions":
         return this.suggestTags(args?.tags, args?.instruction ?? "Merge synonyms and spelling variants without losing meaningful distinctions.");
-      case "fill_start":
-        return this.start(workspace(), args);
-      case "fill_pause":
-      case "fill_resume":
-      case "fill_cancel":
-        return this.setRun(workspace(), String(args?.runId), command === "fill_pause" ? "paused" : command === "fill_resume" ? "running" : "cancelled");
-      case "fill_active":
-        return this.active(workspace());
       default:
         throw Error(`Unknown command ${command}`);
     }
@@ -319,141 +316,5 @@ export class AiService {
     });
     const { endpoint } = this.endpoint();
     return { groups, provider: this.settings.provider, model: endpoint?.model };
-  }
-
-  // ---- Fill runs ------------------------------------------------------------------------------
-
-  private keyOf(workspaceId: string, runId: string) {
-    return `${workspaceId}:${runId}`;
-  }
-
-  private async start(workspaceId: string, args: any) {
-    const recipe = args?.recipe;
-    const ids: string[] = Array.isArray(args?.ids) ? args.ids.map(String) : [];
-    const ai = recipe?.method !== "rule";
-    const { endpoint, reason } = this.endpoint();
-    if (ai && !endpoint) throw Error(reason);
-    const summary = await this.deps.invoke(
-      "store_fill_run_create",
-      { recipe, ids, collectionId: args?.collectionId ?? null, all: !!args?.all, sample: !!args?.sample, auto: !!args?.auto, again: !!args?.again, provider: ai ? this.settings.provider : "rule", model: ai ? endpoint?.model : null },
-      workspaceId,
-    );
-    this.watch(workspaceId);
-    void this.drive(workspaceId, summary.id);
-    return summary;
-  }
-
-  private async setRun(workspaceId: string, runId: string, status: "paused" | "running" | "cancelled") {
-    const active = this.runs.get(this.keyOf(workspaceId, runId));
-    if (status !== "running") active?.controller.abort();
-    const summary = await this.deps.invoke("store_fill_run_status", { runId, status }, workspaceId);
-    if (status === "running") void this.drive(workspaceId, runId);
-    else {
-      this.runs.delete(this.keyOf(workspaceId, runId));
-      this.publish(workspaceId, summary);
-    }
-    return summary;
-  }
-
-  /** Runs in progress for a workspace (and, the first time, resumes those a restart stopped). */
-  private async active(workspaceId: string) {
-    if (!this.watched.has(workspaceId)) {
-      this.watch(workspaceId);
-      const runs = await this.deps.invoke<any[]>("store_fill_runs", { limit: 20 }, workspaceId).catch(() => []);
-      for (const run of runs) if (run.status === "running") void this.drive(workspaceId, run.id);
-    }
-    return [...this.runs.values()].filter((r) => r.workspaceId === workspaceId && r.summary).map((r) => r.summary);
-  }
-
-  private watch(workspaceId: string) {
-    this.watched.add(workspaceId);
-    if (this.autoTimer || this.deps.noTimers) return;
-    this.autoTimer = setInterval(() => void this.autoFill(), Number(process.env.KEY_FILL_AUTO_MS) || 45_000);
-    this.autoTimer.unref?.();
-  }
-
-  /** Recipes kept automatic: a run over the sources added since, and (for recipes that fill
-   * again when a source changes) over the values that went out of date and have settled. The
-   * host keeps each recipe within its daily token limit; a recipe at its limit is announced. */
-  async autoFill() {
-    const settleMs = process.env.KEY_FILL_SETTLE_MS !== undefined ? Number(process.env.KEY_FILL_SETTLE_MS) : 20_000;
-    for (const workspaceId of this.watched) {
-      const candidates = await this.deps
-        .invoke<{ recipe: any; ids: string[]; again?: boolean; capped?: boolean; waiting?: number; dailyTokens?: number }[]>("store_fill_auto_candidates", { limit: 50, settleMs }, workspaceId)
-        .catch(() => []);
-      const capped = candidates.filter((c) => c.capped).map((c) => ({ recipeId: c.recipe.id, property: c.recipe.property, waiting: (c.waiting ?? 0) - c.ids.length, dailyTokens: c.dailyTokens }));
-      this.deps.emit("fill-progress", { workspaceId, auto: { capped } });
-      for (const { recipe, ids, again } of candidates) {
-        if (!ids.length || (recipe.method !== "rule" && !this.endpoint().endpoint)) continue;
-        if ([...this.runs.values()].some((r) => r.workspaceId === workspaceId && r.summary?.recipe?.id === recipe.id)) continue;
-        await this.start(workspaceId, { recipe, ids, auto: true, again: !!again }).catch(() => {});
-      }
-    }
-  }
-
-  private publish(workspaceId: string, summary: any) {
-    const cost = summary?.provider && summary.provider !== "rule" ? estimateCost(summary.provider, summary.model ?? "", summary.tokensIn ?? 0, summary.tokensOut ?? 0) : 0;
-    this.deps.emit("fill-progress", { workspaceId, run: { ...summary, cost } });
-  }
-
-  /** Sends a run's requests until it is done, paused or cancelled. */
-  async drive(workspaceId: string, runId: string) {
-    const key = this.keyOf(workspaceId, runId);
-    if (this.runs.has(key)) return;
-    const active: ActiveRun = { workspaceId, runId, controller: new AbortController() };
-    this.runs.set(key, active);
-    const { signal } = active.controller;
-    const { endpoint, name } = this.endpoint();
-    const throttle = new Throttle(endpoint?.local ? 1 : 3, endpoint?.local ? 0 : 200);
-    const invoke = <T = any>(command: string, args: unknown) => this.deps.invoke<T>(command, args, workspaceId);
-    try {
-      const rule = (await invoke<{ run: any }>("store_fill_run", { runId, limit: 1 })).run?.recipe?.method === "rule";
-      for (;;) {
-        if (signal.aborted) return;
-        const next = await invoke<{ requests: (CompletionRequest & { sourceId: string })[]; status: string }>("store_fill_run_next", { runId, max: rule ? 50 : endpoint?.local ? 1 : 6 });
-        active.summary = await invoke<{ run: any }>("store_fill_run", { runId, limit: 1 }).then((r) => r.run);
-        this.publish(workspaceId, active.summary);
-        if (!next.requests.length) {
-          if (next.status !== "running") break;
-          // A rule recipe fills in the host; otherwise sources still being asked settle.
-          if (!rule) await new Promise((resolve) => setTimeout(resolve, 150));
-          continue;
-        }
-        if (!endpoint || rule) {
-          for (const request of next.requests) await invoke("store_fill_run_answer", { runId, sourceId: request.sourceId, error: this.endpoint().reason });
-          continue;
-        }
-        await Promise.all(
-          next.requests.map((request) =>
-            throttle.run(async () => {
-              if (signal.aborted) return;
-              try {
-                const answer = await complete(endpoint, request, { fetch: this.deps.fetch, signal, name });
-                await invoke("store_fill_run_answer", { runId, sourceId: request.sourceId, content: answer.content, tokensIn: answer.tokensIn, tokensOut: answer.tokensOut });
-              } catch (error) {
-                if (signal.aborted) return;
-                if (error instanceof AiError && error.status === 429) throttle.slowDown();
-                // A refused key stops the run instead of failing every source.
-                if (error instanceof AiError && (error.status === 401 || error.status === 403)) {
-                  active.controller.abort();
-                  await invoke("store_fill_run_status", { runId, status: "paused" }).catch(() => {});
-                  this.deps.notify?.(error.message);
-                  return;
-                }
-                await invoke("store_fill_run_answer", { runId, sourceId: request.sourceId, error: (error as Error).message });
-              }
-            }),
-          ),
-        );
-      }
-    } catch (error) {
-      if (!signal.aborted) this.deps.emit("fill-progress", { workspaceId, run: { ...(active.summary ?? { id: runId }), status: "failed", error: (error as Error).message } });
-    } finally {
-      this.runs.delete(key);
-      const final = await invoke("store_fill_run", { runId, limit: 1 })
-        .then((r: any) => r.run)
-        .catch(() => undefined);
-      if (final) this.publish(workspaceId, final);
-    }
   }
 }

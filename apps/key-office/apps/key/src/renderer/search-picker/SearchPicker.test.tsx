@@ -8,6 +8,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SearchPicker } from "./SearchPicker";
 import { actionHost, INBOX_ROUTES, type ActionHost } from "../test-action-host";
+import { provideSeam } from "../contributions/seams";
+
+// Database search (org.key.literature) lends the picker its way in.
+provideSeam("org.key.literature", "org.key.literature.entry", { openDatabaseSearch: () => {}, DatabasesPill: () => null });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { React?: typeof React }).React = React;

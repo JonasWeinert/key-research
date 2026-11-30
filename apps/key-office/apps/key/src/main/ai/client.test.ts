@@ -142,35 +142,4 @@ describe("AI settings", () => {
     expect(JSON.stringify(saved)).not.toContain("sk-old");
     expect(migrateSettings({ baseUrl: "http://localhost:1234/v1", model: "x" }).settings.provider).toBe("custom");
   });
-
-  it("drives a fill run: sends the host's requests and hands back the answers", async () => {
-    handler = () => ({ json: { choices: [{ message: { content: '{"value": "A"}' } }], usage: { prompt_tokens: 10, completion_tokens: 2 } } });
-    const dir = await mkdtemp(join(tmpdir(), "key-ai-"));
-    const secrets = new MemorySecrets();
-    const answers: any[] = [];
-    let asked = false;
-    const invoke = async (command: string, args: any) => {
-      if (command === "store_fill_run_create") return { id: "run1", status: "running", recipe: args.recipe };
-      if (command === "store_fill_run") return { run: { id: "run1", status: asked && answers.length === 2 ? "done" : "running", recipe: { method: "ai" } } };
-      if (command === "store_fill_run_next") {
-        if (asked) return { requests: [], status: "done" };
-        asked = true;
-        return { requests: ["s1", "s2"].map((sourceId) => ({ sourceId, system: "s", prompt: "p", maxTokens: 20 })), status: "running" };
-      }
-      if (command === "store_fill_run_answer") return answers.push(args), { status: "running" };
-      return [];
-    };
-    const events: any[] = [];
-    const service = new AiService({ settingsPath: join(dir, "ai.json"), secrets: () => secrets as any, invoke: invoke as any, emit: (_e, v) => events.push(v), noTimers: true });
-    await service.handle("ai_choose", { provider: "custom" });
-    await service.handle("ai_set_base_url", { provider: "custom", baseUrl: `${base}/v1` });
-    await service.handle("ai_set_model", { provider: "custom", model: "mock" });
-    await service.handle("fill_start", { recipe: { method: "ai" }, ids: ["s1", "s2"] }, "w1");
-    for (let i = 0; i < 40 && events.at(-1)?.run?.status !== "done"; i++) await new Promise((r) => setTimeout(r, 50));
-    expect(answers.map((a) => [a.sourceId, a.content, a.tokensIn])).toEqual([
-      ["s1", '{"value": "A"}', 10],
-      ["s2", '{"value": "A"}', 10],
-    ]);
-    expect(events.at(-1).run.status).toBe("done");
-  });
 });

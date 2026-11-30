@@ -1,0 +1,1616 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.fill",
+  "name": "AI property fill",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Fills properties with AI or rules.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-fill"
+  },
+  "owns": {
+    "actions": [
+      "fill.*"
+    ],
+    "commands": [
+      "fill.*"
+    ],
+    "crates": [
+      "key-fill"
+    ]
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Fills new and changed sources with the recipes you keep automatic, on a schedule, while Key is open."
+    }
+  ],
+  "scheduling": {
+    "share": 10,
+    "jobs": [
+      {
+        "id": "auto",
+        "action": "fill.driver.auto",
+        "everySecs": 45,
+        "class": "background"
+      }
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "fill.recipe.list",
+        "title": "List fill recipes",
+        "description": "Read saved recipes in the existing update order.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.recipe.starters",
+        "title": "List starter recipes",
+        "description": "Read Key's built-in fill recipe gallery without saving it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.recipe.save",
+        "title": "Save fill recipe",
+        "description": "Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.recipe.delete",
+        "title": "Delete fill recipe",
+        "description": "Delete an explicit saved recipe; existing run snapshots and answers remain.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "fill.recipe.export",
+        "title": "Export fill recipe",
+        "description": "Validate a recipe and return shareable JSON text without ids or automatic-fill dates.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.recipe.import",
+        "title": "Import fill recipe",
+        "description": "Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "text"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.recipe.validate",
+        "title": "Validate fill recipe",
+        "description": "Return the store's validated recipe and defaults without saving it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.estimate",
+        "title": "Estimate fill run",
+        "description": "Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "again": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "all": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.create",
+        "title": "Create fill run",
+        "description": "Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "again": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "all": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "auto": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "sample": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.next",
+        "title": "Advance fill run",
+        "description": "Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "max": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.answer",
+        "title": "Record fill answer",
+        "description": "Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "runId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "tokensIn": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "tokensOut": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "sourceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.status",
+        "title": "Set stored fill status",
+        "description": "Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "status"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.list",
+        "title": "List fill runs",
+        "description": "List nonsample runs, newest first, with limit defaulting to 20.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.run.get",
+        "title": "Read fill run",
+        "description": "Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "offset": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "passages": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.passages",
+        "title": "Read fill evidence",
+        "description": "Read the stored evidence passages for an explicit run and source.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId",
+            "sourceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.run.review",
+        "title": "Review fill proposals",
+        "description": "Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "accept": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "all": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "edits": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "reject": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.undo",
+        "title": "Undo fill run",
+        "description": "Undo the run's journaled reviews and reopen accepted proposals for review.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.run.delete",
+        "title": "Delete fill run",
+        "description": "Delete an explicit run and its proposal records through the existing handler.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "fill.autoCandidates",
+        "title": "Read automatic fill candidates",
+        "description": "Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "settleMs": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.sync",
+        "title": "Synchronise fill provenance",
+        "description": "Update edited and out-of-date cell provenance using existing input and recipe hashes.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      {
+        "name": "fill.marks",
+        "title": "Read fill marks",
+        "description": "Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.sourceCells",
+        "title": "Read source fill marks",
+        "description": "Synchronise provenance and read fill marks for an explicit source.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.cell.get",
+        "title": "Read filled cell",
+        "description": "Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "property": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "property"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "fill.cell.useAnswer",
+        "title": "Use fill answer again",
+        "description": "Restore the cell's stored answer and clear its user edit in one journaled transaction.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "property": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "property"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.cell.keep",
+        "title": "Keep current filled value",
+        "description": "Keep the current value and clear its out-of-date mark through the existing journaled handler.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "property": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "property"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.againIds",
+        "title": "Read refill source ids",
+        "description": "Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "includeEdited": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "recipeId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipeId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.driver.start",
+        "title": "Start fill run",
+        "description": "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "again": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "all": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "auto": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "collectionId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "recipe": {
+              "additionalProperties": false,
+              "properties": {
+                "auto": {
+                  "type": "boolean"
+                },
+                "autoSince": {
+                  "type": "integer"
+                },
+                "budget": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "dailyTokens": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inputs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "onChange": {
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "property": {
+                  "type": "string"
+                },
+                "refill": {
+                  "type": "boolean"
+                },
+                "rule": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "formula": {
+                      "type": "string"
+                    },
+                    "input": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sections": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "shape": {
+                  "type": "string"
+                },
+                "task": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "sample": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.driver.pause",
+        "title": "Pause fill run",
+        "description": "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.driver.resume",
+        "title": "Resume fill run",
+        "description": "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.driver.cancel",
+        "title": "Cancel fill run",
+        "description": "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "runId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "fill.driver.active",
+        "title": "Get active fill runs",
+        "description": "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "fill.driver.auto",
+        "title": "Fill automatic recipes",
+        "description": "For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ]
+  }
+}

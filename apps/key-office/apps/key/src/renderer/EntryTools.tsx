@@ -1,4 +1,5 @@
-import FillSheet from "./FillSheet";
+import { useSeam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import {
   Button,
   Input,
@@ -7,7 +8,7 @@ import {
   Surface,
 } from "@key/design-system";
 import { GlobalDrawer, GlobalDialog } from "./GlobalDrawer";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ComponentProps } from "react";
 import { openBibImport } from "./BiblioSheets";
 import type { LibraryHomeProps } from "./LibraryHome";
 import "./actions-files";
@@ -725,7 +726,13 @@ export function EntriesList({
     </section>
   );
 }
-/** Fill a property with AI or a rule (FillSheet.tsx) for the given sources. */
+/** The fill sheet, while org.key.fill is on (nothing while it is off). */
+function FillSheet(props: ComponentProps<FillUi["Sheet"]>) {
+  const Sheet = useSeam<FillUi>("org.key.fill.ui")?.Sheet;
+  return Sheet ? <Sheet {...props} /> : null;
+}
+
+/** Fill a property with AI or a rule (org.key.fill) for the given sources. */
 export function AgentPropertyDialog({
   invoke,
   workspaceId,

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 export default defineConfig({
   // As in the renderer build: the reader's shared UI (ui/dismiss …) with one React.
   resolve: {
-    dedupe: ["react", "react-dom"],
+    dedupe: ["react", "react-dom", "@tanstack/react-virtual", "@key/design-system"],
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
@@ -13,10 +13,11 @@ export default defineConfig({
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
     },
   },
+  // JSX as the app builds it (automatic runtime), also in plugin packages' files, which no
+  // tsconfig above them describes.
+  esbuild: { jsx: "automatic" },
   // Every action is decided by the real kernel (crates/key-kernel), built once per run.
   // Plugin packages (plugins/<id>) sit outside this package; their tests beside them.
-  // JSX as tsconfig.json has it (react-jsx), also for package files outside this folder.
-  esbuild: { jsx: "automatic" },
   server: { fs: { allow: [resolve(__dirname, "../../../..")] } },
   test: { include: ["src/**/*.test.{ts,tsx}", "../../../../plugins/org.key.*/tests/**/*.test.{ts,tsx}"], environment: "node", globalSetup: ["src/main/kernel/test-global.ts"], setupFiles: ["src/main/kernel/test-setup.ts"] },
 });

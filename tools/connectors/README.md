@@ -1,21 +1,21 @@
 # Connector tools
 
-Scripts for the database search connectors in `connectors/` (format: `connectors/SPEC.md`).
-Each script runs the `key-connectors` binary from `crates/key-connectors` (built on first use;
+Scripts for the database search connectors in `connectors/` (format: `plugins/org.key.literature/connectors/SPEC.md`).
+Each script runs the `key-connectors` binary from `plugins/org.key.literature/crates/key-connectors` (built on first use;
 set `KEY_CONNECTORS_BIN` to reuse a build).
 
 | script | what it does |
 | --- | --- |
 | `validate [files]` | checks every spec (or the given files) against the JSON Schema and the engine |
-| `test` | runs every spec's embedded tests on the recorded fixtures (`connectors/fixtures`) |
+| `test` | runs every spec's embedded tests on the recorded fixtures (`plugins/org.key.literature/connectors/fixtures`) |
 | `test --live [--id pubmed] [--report out.json]` | the same against the real services |
 | `test --record --id pubmed` | live, and saves the answers as the new fixtures |
 | `translate <id> query.json` | prints the native query string and warnings for a neutral query |
 | `bundle --out dist --sequence N` | writes `index.json` and `specs/` (unsigned) |
-| `sign --dir dist` | signs `dist/index.json` with `KEY_CONNECTORS_SIGNING_KEY` (or `--key FILE`) and copies `connectors/keys.json` |
+| `sign --dir dist` | signs `dist/index.json` with `KEY_CONNECTORS_SIGNING_KEY` (or `--key FILE`) and copies `plugins/org.key.literature/connectors/keys.json` |
 | `verify --dir dist [--dev]` | verifies a bundle the way the app does (says signed or unsigned) |
 | `keygen --out FILE` | makes a new Ed25519 key file (secret) and `FILE.pub.json` (public) |
-| `certify --root ROOT --key KEY.pub.json --not-after T` | the root key certifies a signing key in `connectors/keys.json` |
+| `certify --root ROOT --key KEY.pub.json --not-after T` | the root key certifies a signing key in `plugins/org.key.literature/connectors/keys.json` |
 
 Live tests read keys from the environment: `KEY_CONNECTOR_<SECRET>`, where `<SECRET>` is the
 credential's `secret` in upper case with `-` as `_` (for example `KEY_CONNECTOR_ELSEVIER`,
@@ -24,7 +24,7 @@ address that polite APIs ask for.
 
 ## Unsigned for now
 
-Signing is postponed. While `connectors/trust.json` has no root key, the publish workflow
+Signing is postponed. While `plugins/org.key.literature/connectors/trust.json` has no root key, the publish workflow
 publishes an unsigned bundle (no `index.sig`), and the app accepts it: the spec hashes in
 `index.json` are still checked, older bundles are still refused, and Settings labels the
 downloaded connectors "Unsigned". No secret is needed for any workflow.
@@ -38,7 +38,7 @@ period; a signature that is present is still verified).
 
 ## Signing: what the owner sets up once
 
-The app trusts only the root public keys in `connectors/trust.json`, which are compiled in.
+The app trusts only the root public keys in `plugins/org.key.literature/connectors/trust.json`, which are compiled in.
 Once a root is added, nothing unsigned is activated.
 
 1. Make a root key and a signing key on a trusted machine, outside the repository:
@@ -49,11 +49,11 @@ Once a root is added, nothing unsigned is activated.
    Keep the root key offline (a password manager or an encrypted USB stick). It is only needed
    to certify a new signing key.
 2. Certify the signing key for a period (this writes the public certificate into
-   `connectors/keys.json`, which is committed):
+   `plugins/org.key.literature/connectors/keys.json`, which is committed):
    ```
    tools/connectors/certify --root ~/key-connectors-root.json --key ~/key-connectors-signing-2026.pub.json --not-after 2028-01-01T00:00:00Z
    ```
-3. Add the root's public key (from `~/key-connectors-root.pub.json`) to `connectors/trust.json`:
+3. Add the root's public key (from `~/key-connectors-root.pub.json`) to `plugins/org.key.literature/connectors/trust.json`:
    ```json
    { "roots": [ { "keyId": "…", "publicKey": "…", "note": "Key connectors root" } ],
      "revoked": [], "updateUrl": "https://raw.githubusercontent.com/JonasWeinert/key-research/connectors-dist" }

@@ -17,7 +17,6 @@ members = [
     "crates/key-pdfium",
     "crates/key-safe-http",
     "crates/key-scholar-access",
-    "crates/key-connectors",
     "crates/key-semantic-search",
     "crates/key-sidecar-store",
     "extensions/key-reference",
