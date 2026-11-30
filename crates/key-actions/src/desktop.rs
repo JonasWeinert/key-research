@@ -116,6 +116,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::links::definitions());
     definitions.extend(crate::projects::definitions());
     definitions.extend(crate::records::definitions());
+    definitions.extend(crate::analysis::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

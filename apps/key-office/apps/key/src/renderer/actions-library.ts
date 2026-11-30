@@ -33,6 +33,10 @@ type FillSummary = import("./FillSheet").RunSummary;
 type FillReview = { accepted: number; rejected: number; changedSince: number; entry: JournalEntry | null };
 export type WorkspaceRecord = Omit<import("./WorkspaceContent").RecordItem, "documentHash"> & { documentHash: string | null; updatedAt: number };
 export interface LibraryActionContract {
+  "library.analysis.options": [{ layoutModel?: boolean | null; reanalyzeOutdated?: boolean | null }, { layoutModel: boolean; outdated: number }];
+  "library.source.analysis": [Id, import("./reader-analysis").AnalysisReport & { layoutModelState: string; citations: { seq: number; page: number; start: number; end: number; rect: number[]; text: string; numbers: number[] }[] }];
+  "library.source.markdown": [Id, string | null];
+  "library.source.reanalyze": [Id, boolean];
   "library.records.get": [{ id: string }, WorkspaceRecord | null];
   "library.records.list": [{ projectId?: string | null; query?: string | null; limit?: number | null; offset?: number | null }, WorkspaceRecord[]];
   "library.records.save": [{ id?: string | null; kind: string; title: string; properties: Record<string, unknown>; body: string; expectedRevision?: number | null }, WorkspaceRecord];

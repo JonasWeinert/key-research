@@ -344,9 +344,13 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   failed-save atomicity, kinds, FTS/project/paging parity and unchanged bodies; typecheck.
   Passed: all 52 portable tests and the real-host record test. Full workspace typecheck
   passed. Existing kinds and size validation stay in key-library; no UI control changed.
-- [ ] 12aa Add typed analysis-options and source reanalysis contracts.
+- [x] 12aa Add typed analysis-options, source analysis/Markdown and reanalysis contracts.
   Test: library_analysis closed/default/false/null/schema/routes; real-host layout-engine
   options/outdated counts/reanalysis queue and missing-source parity; full typecheck.
+  Passed: all 55 portable tests, the paused real-host analysis test and full workspace
+  typecheck. Source fixtures prove report/Markdown parity, selective bulk queuing, exact
+  cleanup of analysis/references/citations and the existing missing-id success behavior.
+  No model, PDF extraction, provider or network request ran; no control changed.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

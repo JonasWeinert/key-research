@@ -558,6 +558,150 @@ mod tests {
     }
 
     #[test]
+    fn actions_analysis_keep_layout_options_outdated_filters_and_reanalysis_cleanup() {
+        with_workspace_action_host(true, |root, legacy, reply| {
+            let run = |name: &str, args: Value| {
+                let result = reply(name, args);
+                assert_eq!(result["ok"], true, "{result}");
+                result["result"].clone()
+            };
+            // No PDF, model or provider is run: the indexer remains paused throughout.
+            run("library.index.control", json!({"action":"pause"}));
+            let store = key_store::Store::open(root.join(".key")).unwrap();
+            let create = |id: &str, kind: &str, file: bool, engine: &str| {
+                let mut input = json!({"id":id,"kind":kind,"title":"A","indexStatus":"ready"});
+                if file {
+                    input["filePath"] = json!(root.join(format!("missing-{id}.pdf")));
+                }
+                let source = store
+                    .insert_source(serde_json::from_value(input).unwrap())
+                    .unwrap();
+                store
+                    .set_analysis(&source.id, engine, Some("# Stored\n\nExact text\n"), false)
+                    .unwrap();
+                source.id
+            };
+            let old = create("old", "pdf", true, "layout");
+            let current = create("current", "pdf", true, "layout-onnx");
+            let no_file = create("no-file", "pdf", false, "layout");
+            let web = create("web", "web", true, "layout");
+            let trashed = create("trashed", "pdf", true, "layout");
+            run("library.source.trash", json!({"ids":[trashed]}));
+            assert_eq!(
+                run("library.analysis.options", json!({"layoutModel":true})),
+                json!({"layoutModel":true,"outdated":1})
+            );
+            assert_eq!(
+                run("library.analysis.options", json!({"layoutModel":false})),
+                json!({"layoutModel":false,"outdated":1})
+            );
+            for args in [
+                json!({}),
+                json!({"layoutModel":null,"reanalyzeOutdated":null}),
+                json!({"reanalyzeOutdated":false}),
+            ] {
+                assert_eq!(
+                    run("library.analysis.options", args.clone()),
+                    legacy("store_analysis_options", args)
+                );
+                assert_eq!(store.source(&old).unwrap().unwrap().index_status, "ready");
+                assert_eq!(
+                    store.source(&current).unwrap().unwrap().index_status,
+                    "ready"
+                );
+            }
+            let before = store.analysis(&old).unwrap().unwrap().analyzed_at;
+            assert_eq!(
+                run(
+                    "library.analysis.options",
+                    json!({"layoutModel":true,"reanalyzeOutdated":true})
+                ),
+                json!({"layoutModel":true,"outdated":1})
+            );
+            assert_eq!(store.source(&old).unwrap().unwrap().index_status, "pending");
+            for id in [&current, &no_file, &web, &trashed] {
+                assert_eq!(store.source(id).unwrap().unwrap().index_status, "ready");
+            }
+            assert_eq!(
+                store.analysis(&old).unwrap().unwrap().analyzed_at,
+                before,
+                "bulk queue retains the old analysis until indexing replaces it"
+            );
+            store
+                .replace_references(
+                    &current,
+                    &[key_store::ReferenceInput {
+                        number: Some(1),
+                        text: "Fixture reference".into(),
+                        ..Default::default()
+                    }],
+                )
+                .unwrap();
+            store
+                .replace_citations(
+                    &current,
+                    1,
+                    false,
+                    None,
+                    &[key_store::CitationInput {
+                        page: 0,
+                        start: 0,
+                        end: 3,
+                        rect: [0, 0, 100, 20],
+                        text: "[1]".into(),
+                        numbers: vec![1],
+                    }],
+                )
+                .unwrap();
+            let args = json!({"id":current});
+            let report = run("library.source.analysis", args.clone());
+            assert_eq!(report, legacy("store_analysis", args.clone()));
+            assert_eq!(report["analysis"]["engine"], "layout-onnx");
+            assert_eq!(report["references"].as_array().unwrap().len(), 1);
+            assert_eq!(report["citations"].as_array().unwrap().len(), 1);
+            assert_eq!(
+                run("library.source.markdown", args.clone()),
+                json!("# Stored\n\nExact text\n")
+            );
+            assert_eq!(
+                run("library.source.markdown", args.clone()),
+                legacy("store_markdown", args.clone())
+            );
+            assert_eq!(run("library.source.reanalyze", args.clone()), json!(true));
+            assert!(store.analysis(&current).unwrap().is_none());
+            assert!(store.references(&current).unwrap().is_empty());
+            assert!(store.citations(&current).unwrap().is_empty());
+            assert_eq!(
+                store.source(&current).unwrap().unwrap().index_status,
+                "pending"
+            );
+            assert_eq!(run("library.source.markdown", args.clone()), Value::Null);
+            assert_eq!(
+                run("library.source.analysis", args.clone()),
+                legacy("store_analysis", args)
+            );
+            assert_eq!(
+                run("library.source.reanalyze", json!({"id":"missing"})),
+                legacy("store_reanalyze", json!({"id":"missing"}))
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":"missing"})),
+                Value::Null
+            );
+            assert_eq!(
+                run("library.source.markdown", json!({"id":"missing"})),
+                Value::Null
+            );
+            let missing = run("library.source.analysis", json!({"id":"missing"}));
+            assert!(missing["analysis"].is_null());
+            assert!(missing["indexStatus"].is_null());
+            assert_eq!(missing["references"], json!([]));
+            assert_eq!(missing["citations"], json!([]));
+            assert!(store.analysis(&web).unwrap().is_some());
+        });
+    }
+
+    #[test]
     fn actions_query_real_sources_facets_and_indexed_notes_with_legacy_parity() {
         with_action_host(|legacy, run| {
             let source = run(
