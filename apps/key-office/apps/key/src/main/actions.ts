@@ -223,7 +223,15 @@ export class ActionCatalogueService {
       // The scheduler's ledger is the kernel's (crates/key-kernel/src/ledger.rs): its actions run
       // there, not in a workspace host. A database's residency still runs in its host, which
       // reports it to the kernel.
-      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") return await this.kernel().scheduler.action<T>(name, params);
+      if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") {
+        try { return await this.kernel().scheduler.action<T>(name, params); }
+        catch (error) {
+          // The kernel checks the closed input as the host did, and answers its code.
+          const coded = /^(invalid_params|unknown_action|not_found): ([\s\S]*)$/.exec(error instanceof Error ? error.message : String(error));
+          if (coded) return fail(name, coded[1] as ActionErrorCode, coded[2]);
+          throw error;
+        }
+      }
       if (name.startsWith("workspace.") && decision.route !== "desktop") return fail(name, "unknown_action", "No such workspace action");
       // Desktop edits must not start or depend on the Office engines for discovery.
       if (decision.route === "desktop") return await this.runDesktop<T>(name, params, options, caller);

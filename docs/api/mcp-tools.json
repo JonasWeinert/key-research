@@ -37684,6 +37684,3810 @@
       }
     },
     {
+      "name": "scheduler_activity_list",
+      "title": "List plugin activity",
+      "description": "The activity monitor's rows for an explicit workspace's host: each plugin's state, CPU over the last minute and hour, memory, network bytes, AI tokens, wake-ups, resident time, calls, limits and why it is over budget; with the Mac's idle, power, thermal and memory signals.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "scheduler_plugin_pause",
+      "title": "Pause a plugin's background work",
+      "description": "Pause an explicit plugin's background and idle work and its scheduled jobs; running background work yields. What the user asks of the plugin still runs. Returns the activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "scheduler_plugin_resume",
+      "title": "Resume a plugin's background work",
+      "description": "Resume an explicit plugin's paused background work and jobs. Returns the activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "scheduler_plugin_unload",
+      "title": "Unload a plugin now",
+      "description": "Unload an explicit plugin that has no work queued or running; its state stays in its storage and it loads again when next used. Returns the activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "scheduler_limits_set",
+      "title": "Raise a plugin's safety limits",
+      "description": "Set an explicit plugin's per-call time limit and per-instance memory limit. These are safety limits that stop runaways, not resource caps: they can be raised, or reset to Key's defaults (5000 ms, 32 MB), never set below them. Returns the activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "callMs": {
+            "minimum": 5000,
+            "type": "integer"
+          },
+          "memoryMb": {
+            "minimum": 32,
+            "type": "integer"
+          },
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "callMs",
+          "memoryMb"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "scheduler_resident_set",
+      "title": "Grant or revoke a resident slot",
+      "description": "Grant an explicit plugin the resident slot it asked for in its manifest, with its own hourly CPU, memory and wake-up budget, or revoke it. A resident plugin stays loaded and is still paused under memory or thermal pressure. Returns the activity.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "additionalProperties": false,
+            "properties": {
+              "cpuMsPerHour": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "memoryMb": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "wakeupsPerHour": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "cpuMsPerHour",
+              "memoryMb",
+              "wakeupsPerHour"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "granted": {
+            "type": "boolean"
+          },
+          "plugin": {
+            "description": "The plugin id, for example org.key.feeds",
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "granted"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "backgroundLimit": {
+                "type": "integer"
+              },
+              "borrowing": {
+                "type": "boolean"
+              },
+              "now": {
+                "type": "integer"
+              },
+              "pressure": {
+                "enum": [
+                  "none",
+                  "shed",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "calls": {
+                      "type": "integer"
+                    },
+                    "cpuMsHour": {
+                      "type": "integer"
+                    },
+                    "cpuMsMinute": {
+                      "type": "integer"
+                    },
+                    "cpuMsTotal": {
+                      "type": "integer"
+                    },
+                    "defaultLimits": {
+                      "type": "object"
+                    },
+                    "errors": {
+                      "type": "integer"
+                    },
+                    "jobs": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "lastActivation": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "lastUsed": {
+                      "type": "integer"
+                    },
+                    "layer": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "memoryBytes": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "netBytes": {
+                      "type": "integer"
+                    },
+                    "netBytesHour": {
+                      "type": "integer"
+                    },
+                    "overBudget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "overruns": {
+                      "type": "integer"
+                    },
+                    "pausedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "peakMemoryBytes": {
+                      "type": "integer"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "queued": {
+                      "type": "integer"
+                    },
+                    "residentGrant": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "residentMs": {
+                      "type": "integer"
+                    },
+                    "residentRequested": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "type": "integer"
+                    },
+                    "sandboxed": {
+                      "type": "boolean"
+                    },
+                    "share": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "idle",
+                        "resident",
+                        "paused",
+                        "unloaded"
+                      ],
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "integer"
+                    },
+                    "tokensHour": {
+                      "type": "integer"
+                    },
+                    "views": {
+                      "type": "integer"
+                    },
+                    "wakeups": {
+                      "type": "integer"
+                    },
+                    "wakeupsHour": {
+                      "type": "integer"
+                    },
+                    "wallMsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "name",
+                    "layer",
+                    "state",
+                    "share",
+                    "cpuMsMinute",
+                    "cpuMsHour",
+                    "memoryBytes",
+                    "netBytes",
+                    "tokens",
+                    "wakeups",
+                    "residentMs",
+                    "limits",
+                    "overBudget"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "signals": {
+                "type": "object"
+              },
+              "slots": {
+                "type": "integer"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "now",
+              "signals",
+              "borrowing",
+              "pressure",
+              "summary",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plugin_data_declare",
+      "title": "Declare plugin data",
+      "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "bytes": {
+                "type": "integer"
+              },
+              "cacheRecords": {
+                "type": "integer"
+              },
+              "fields": {
+                "type": "integer"
+              },
+              "overQuota": {
+                "type": "boolean"
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "quotaBytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "records": {
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "dormant",
+                  "deleted"
+                ],
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "plugin",
+              "state",
+              "version",
+              "fields",
+              "records",
+              "cacheRecords",
+              "bytes",
+              "overQuota"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_field_get",
+      "title": "Read a plugin field",
+      "description": "Read one of the plugin's fields on an item, upgraded to the plugin's current data version; null when unset. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "field"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "properties": {
+                  "collection": {
+                    "type": "string"
+                  },
+                  "data": {},
+                  "id": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "object"
+                  },
+                  "plugin": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "scope": {
+                    "enum": [
+                      "item",
+                      "plugin",
+                      "cache"
+                    ],
+                    "type": "string"
+                  },
+                  "v": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "plugin",
+                  "id",
+                  "scope",
+                  "v",
+                  "revision",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_field_list",
+      "title": "Read an item's plugin fields",
+      "description": "Read all of the plugin's fields on an item. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "properties": {
+                "collection": {
+                  "type": "string"
+                },
+                "data": {},
+                "id": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "object"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer"
+                },
+                "scope": {
+                  "enum": [
+                    "item",
+                    "plugin",
+                    "cache"
+                  ],
+                  "type": "string"
+                },
+                "v": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "id",
+                "scope",
+                "v",
+                "revision",
+                "data"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_field_set",
+      "title": "Set a plugin field",
+      "description": "Set one of the plugin's declared fields on an item, checked against its schema. expectedRevision makes it optimistic (0: only when unset). undoable journals it as the user's edit. Returns the new revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {},
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "field",
+          "data"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_field_setMany",
+      "title": "Set plugin fields",
+      "description": "Set many fields in one transaction: writes are {item, field, data, expectedRevision?}. Returns the new revisions in order. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writes": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "writes"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_field_delete",
+      "title": "Clear a plugin field",
+      "description": "Remove one of the plugin's fields from an item; false when it was not set. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "field": {
+            "type": "string"
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "source",
+                  "note",
+                  "canvas",
+                  "file",
+                  "row"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "field"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_record_get",
+      "title": "Read a plugin record",
+      "description": "Read one record of one of the plugin's collections, upgraded; null when absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "properties": {
+                  "collection": {
+                    "type": "string"
+                  },
+                  "data": {},
+                  "id": {
+                    "type": "string"
+                  },
+                  "item": {
+                    "type": "object"
+                  },
+                  "plugin": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "scope": {
+                    "enum": [
+                      "item",
+                      "plugin",
+                      "cache"
+                    ],
+                    "type": "string"
+                  },
+                  "v": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "plugin",
+                  "id",
+                  "scope",
+                  "v",
+                  "revision",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_record_put",
+      "title": "Save a plugin record",
+      "description": "Save a record into a declared collection, checked against its schema; the id is made when absent, item is required for item-scope collections. Returns its id and revision. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "data": {},
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "source",
+                      "note",
+                      "canvas",
+                      "file",
+                      "row"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "data"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "revision"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_record_putMany",
+      "title": "Save plugin records",
+      "description": "Save many records in one transaction: writes are {collection, id?, item?, data, expectedRevision?}. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "writes": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "writes"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "revision": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "revision"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_record_delete",
+      "title": "Delete a plugin record",
+      "description": "Delete one record; false when it was absent. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "undoable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection",
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_record_list",
+      "title": "List plugin records",
+      "description": "A collection's records in id order (only one item's with itemId), paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "collection"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "records": {
+                "items": {
+                  "properties": {
+                    "collection": {
+                      "type": "string"
+                    },
+                    "data": {},
+                    "id": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "object"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "scope": {
+                      "enum": [
+                        "item",
+                        "plugin",
+                        "cache"
+                      ],
+                      "type": "string"
+                    },
+                    "v": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "id",
+                    "scope",
+                    "v",
+                    "revision",
+                    "data"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "records"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_query",
+      "title": "Query plugin data",
+      "description": "Equality lookup on a declared index: a collection's, or the item fields' when collection is null; one value per indexed path (a prefix is allowed). Paged with cursor. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "equals": {
+            "minItems": 1,
+            "type": "array"
+          },
+          "index": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "equals"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "records": {
+                "items": {
+                  "properties": {
+                    "collection": {
+                      "type": "string"
+                    },
+                    "data": {},
+                    "id": {
+                      "type": "string"
+                    },
+                    "item": {
+                      "type": "object"
+                    },
+                    "plugin": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "scope": {
+                      "enum": [
+                        "item",
+                        "plugin",
+                        "cache"
+                      ],
+                      "type": "string"
+                    },
+                    "v": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "id",
+                    "scope",
+                    "v",
+                    "revision",
+                    "data"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "records"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_cache_clear",
+      "title": "Clear plugin cache",
+      "description": "Drop the plugin's cache records (one collection's, or all); they are rebuildable. Returns how many. Runs as the calling plugin, which the kernel names; it is never a parameter.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_list",
+      "title": "List plugin data",
+      "description": "Every plugin with data in the workspace: state (active, dormant, deleted), data version, counts, size and soft quota.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "properties": {
+                "bytes": {
+                  "type": "integer"
+                },
+                "cacheRecords": {
+                  "type": "integer"
+                },
+                "fields": {
+                  "type": "integer"
+                },
+                "overQuota": {
+                  "type": "boolean"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "quotaBytes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "records": {
+                  "type": "integer"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "dormant",
+                    "deleted"
+                  ],
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "plugin",
+                "state",
+                "version",
+                "fields",
+                "records",
+                "cacheRecords",
+                "bytes",
+                "overQuota"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_uninstall",
+      "title": "Keep or export plugin data",
+      "description": "The uninstall sheet's first two choices for an explicit plugin: keep (default; the data stays dormant, still exported and synced, and is reattached on reinstall) or exportThenDelete (write a JSON file into the library's Plugin data folder, then delete, undoably). Delete alone is plugin.data.delete.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "keep",
+              "exportThenDelete"
+            ],
+            "type": "string"
+          },
+          "plugin": {
+            "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "choice"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "entry": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "plugin",
+              "state"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_delete",
+      "title": "Delete plugin data",
+      "description": "Delete an explicit plugin's data in this workspace (the uninstall sheet's Delete). Undoable from history until the journal entry is compacted; then it is gone for good.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plugin": {
+            "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "entry": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plugin": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "plugin",
+              "state"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "plugin_data_export",
+      "title": "Export plugin data",
+      "description": "Plugin data as a JSON bundle (format key.pluginData): explicit plugins or all, and with itemIds only those items' data. Cache data is never included.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "plugins": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_import",
+      "title": "Import plugin data",
+      "description": "Take a key.pluginData bundle in. itemIds maps the bundle's item ids to this library's; data for items not here is skipped, and plugins not installed are kept dormant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "type": "object"
+          },
+          "itemIds": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bundle"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_columns",
+      "title": "List plugin columns",
+      "description": "The installed plugins' queryable fields: key (a plugin filter's key; plugin:<key> sorts and groups), plugin, field, label, type and options.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_columnValues",
+      "title": "Read plugin columns",
+      "description": "For explicit item ids, the values of explicit plugin column keys they have.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_upgrade_step",
+      "title": "Upgrade plugin data",
+      "description": "The scheduler's idle job: upgrade up to limit records still at an older data version (one plugin's, or all), with the loaded plugins' upgrade functions. Returns upgraded, failed and remaining.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "plugin": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "plugin_data_sweep",
+      "title": "Sweep plugin data",
+      "description": "Maintenance: purge deleted plugins' data once their deletion can no longer be undone, and item data whose item is gone. Returns how many rows went.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "office_host_capabilities",
       "title": "Capabilities",
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",
@@ -57651,6 +61455,803 @@
             "required": [
               "shared",
               "filePaths"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "os_drag_start",
+      "title": "Drag files out",
+      "description": "Starts a drag of files out of the named window, as Finder drags them (the kernel keeps only files that exist; sealed: external callers are asked first).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "required": [
+          "windowId",
+          "paths"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "windowId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "focused": {
+                "enum": [
+                  true,
+                  false
+                ]
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "tabIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      }
+                    },
+                    "activeTabId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 4096
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "groupId",
+                    "tabIds",
+                    "activeTabId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "tabs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tabId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "pinned": {
+                      "enum": [
+                        true,
+                        false
+                      ]
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "viewId": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "workspaceId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "item": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "viewId",
+                          "kind",
+                          "title",
+                          "workspaceId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "tabId",
+                    "groupId",
+                    "title",
+                    "views"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "activeGroupId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "activeTabId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "activeViewId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "windowId",
+              "workspaceId",
+              "focused",
+              "groups",
+              "tabs",
+              "activeTabId",
+              "activeViewId"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "os_notification_post",
+      "title": "Post a notification",
+      "description": "A system notification under Key's name (Notification Center). Clicking it brings the named window forward. Returns its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 4096
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "silent": {
+            "enum": [
+              true,
+              false
+            ]
+          }
+        },
+        "required": [
+          "windowId",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "os_notification_withdraw",
+      "title": "Withdraw a notification",
+      "description": "Removes a notification posted with os.notification.post.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "id": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "windowId",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "windowId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "focused": {
+                "enum": [
+                  true,
+                  false
+                ]
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "tabIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      }
+                    },
+                    "activeTabId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 4096
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "groupId",
+                    "tabIds",
+                    "activeTabId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "tabs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tabId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "pinned": {
+                      "enum": [
+                        true,
+                        false
+                      ]
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "viewId": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "workspaceId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "item": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "viewId",
+                          "kind",
+                          "title",
+                          "workspaceId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "tabId",
+                    "groupId",
+                    "title",
+                    "views"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "activeGroupId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "activeTabId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "activeViewId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "windowId",
+              "workspaceId",
+              "focused",
+              "groups",
+              "tabs",
+              "activeTabId",
+              "activeViewId"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "os_mail_compose",
+      "title": "Compose an email",
+      "description": "Opens a new message in the person's mail app with recipients, subject, body and files attached; the person sends it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "required": [
+          "windowId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "composed": {
+                "enum": [
+                  true,
+                  false
+                ]
+              }
+            },
+            "required": [
+              "composed"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "os_services_invoke",
+      "title": "Run a Services menu service",
+      "description": "Runs a macOS service (the Services menu) on text, by its menu title. Returns the text it gave back, or null.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "service": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 4096
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "windowId",
+          "service",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "text"
             ],
             "additionalProperties": false
           },

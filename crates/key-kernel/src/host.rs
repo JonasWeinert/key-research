@@ -482,7 +482,15 @@ impl Host {
                 json!({"unload": tick.unload, "waiting": k.waiting_permits()})
             }
             "scheduler.action" => {
-                let r: SchedulerAction = args(a)?;
+                let mut r: SchedulerAction = args(a)?;
+                // The action's closed input, checked as its host would (the ledger needs no workspace).
+                if let Value::Object(m) = &mut r.params
+                    && !m.contains_key("workspaceId")
+                {
+                    m.insert("workspaceId".into(), json!("kernel"));
+                }
+                let prepared = key_actions::prepare(&r.name, r.params.clone()).map_err(|e| format!("{}: {}", serde_json::to_value(e.code).ok().and_then(|c| c.as_str().map(String::from)).unwrap_or_default(), e.message))?;
+                r.params = prepared.args;
                 let plugin = r.params.get("plugin").and_then(Value::as_str).unwrap_or_default().to_string();
                 let control = |c: &str| -> Result<crate::ledger::Control, String> {
                     let mut p = r.params.clone();

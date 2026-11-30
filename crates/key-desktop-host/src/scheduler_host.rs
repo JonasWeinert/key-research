@@ -142,8 +142,19 @@ fn remote_state() -> std::sync::MutexGuard<'static, RemoteState> {
 pub fn attached() -> bool {
     remote_state().attached
 }
+/// Tests read what the host would send without starting the process's event writer.
+#[cfg(test)]
+static SENT: std::sync::Mutex<Option<Vec<(String, Json)>>> = std::sync::Mutex::new(None);
+fn emit(name: &str, value: Json) -> bool {
+    #[cfg(test)]
+    if let Some(sent) = SENT.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        sent.push((name.into(), value));
+        return true;
+    }
+    crate::events::emit(name, value)
+}
 fn report(entry: Json) {
-    crate::events::emit("scheduler.report", serde_json::json!({"reports": [entry]}));
+    emit("scheduler.report", serde_json::json!({"reports": [entry]}));
 }
 /// How long a permit waits for the kernel before the work runs anyway: a kernel that is down
 /// must not stall a host's loops (they hold rather than wait where it matters).
@@ -177,7 +188,7 @@ fn remote_background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
         state.next_ticket += 1;
         state.next_ticket
     };
-    let asked = crate::events::emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"}));
+    let asked = emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"}));
     if asked {
         let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
         let mut state = remote_state();
@@ -188,7 +199,7 @@ fn remote_background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
     }
     let meter = key_scheduler::live::Meter::start();
     let result = f();
-    crate::events::emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": true}));
+    emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": true}));
     result
 }
 
@@ -337,34 +348,14 @@ mod tests {
     /// Attaching is process-wide: tests that read the local ledger do not run meanwhile.
     static ATTACH: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    #[derive(Clone, Default)]
-    struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-    impl std::io::Write for Sink {
-        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(b);
-            Ok(b.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    fn frames(sink: &Sink) -> Vec<Json> {
-        let bytes = sink.0.lock().unwrap().clone();
-        let mut out = Vec::new();
-        let mut at = 0;
-        while at + 4 <= bytes.len() {
-            let n = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
-            out.push(serde_json::from_slice(&bytes[at + 4..at + 4 + n]).unwrap());
-            at += 4 + n;
-        }
-        out
+    fn sent() -> Vec<(String, Json)> {
+        SENT.lock().unwrap().clone().unwrap_or_default()
     }
 
     #[test]
     fn attached_the_host_takes_permits_from_the_kernel_and_reports_to_it() {
         let _guard = ATTACH.lock().unwrap_or_else(|e| e.into_inner());
-        let sink = Sink::default();
-        crate::events::start(std::sync::Arc::new(std::sync::Mutex::new(sink.clone())));
+        *SENT.lock().unwrap() = Some(Vec::new());
         call("scheduler_remote", serde_json::json!({"attach": true, "held": ["org.key.search"], "backgroundLimit": 1}));
         assert!(holds("org.key.search") && !holds("org.key.feeds"), "what the kernel holds");
         assert!(dispatch("scheduler_activity", &serde_json::json!({})).unwrap().is_err(), "the kernel answers the monitor");
@@ -372,26 +363,27 @@ mod tests {
         let request = (0..100)
             .find_map(|_| {
                 std::thread::sleep(std::time::Duration::from_millis(20));
-                frames(&sink).into_iter().find(|f| f["event"] == "scheduler.permit.request")
+                sent().into_iter().find(|(name, _)| name == "scheduler.permit.request").map(|(_, value)| value)
             })
             .expect("the host asks the kernel");
-        assert_eq!(request["result"]["plugin"], "org.key.feeds");
+        assert_eq!(request["plugin"], "org.key.feeds");
         std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(!worker.is_finished(), "it waits for the kernel's grant");
-        call("scheduler_remote", serde_json::json!({"granted": [request["result"]["ticket"]]}));
+        call("scheduler_remote", serde_json::json!({"granted": [request["ticket"]]}));
         assert_eq!(worker.join().unwrap(), 42);
         book("feeds_refresh", None, key_scheduler::Usage { cpu_ms: 3, ..Default::default() }, true);
         tokens("org.key.fill", 5);
         database_residency("remote-db", "shown");
         std::thread::sleep(std::time::Duration::from_millis(100));
-        let events: Vec<Json> = frames(&sink);
-        let finish = events.iter().find(|f| f["event"] == "scheduler.permit.finish").expect("the slot goes back");
-        assert_eq!(finish["result"]["ticket"], request["result"]["ticket"]);
-        let reports: Vec<&Json> = events.iter().filter(|f| f["event"] == "scheduler.report").map(|f| &f["result"]["reports"][0]).collect();
+        let events = sent();
+        let finish = events.iter().find(|(name, _)| name == "scheduler.permit.finish").expect("the slot goes back");
+        assert_eq!(finish.1["ticket"], request["ticket"]);
+        let reports: Vec<&Json> = events.iter().filter(|(name, _)| name == "scheduler.report").map(|(_, value)| &value["reports"][0]).collect();
         assert!(reports.iter().any(|r| r["kind"] == "call" && r["plugin"] == "org.key.feeds" && r["usage"]["cpuMs"] == 3));
         assert!(reports.iter().any(|r| r["kind"] == "usage" && r["plugin"] == "org.key.fill" && r["usage"]["tokens"] == 5));
         assert!(reports.iter().any(|r| r["kind"] == "residency" && r["target"] == "remote-db" && r["state"] == "shown"));
         call("scheduler_remote", serde_json::json!({"attach": false}));
+        *SENT.lock().unwrap() = None;
     }
 
     #[test]
