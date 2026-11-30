@@ -111,6 +111,8 @@ export interface FindPdfRun {
   total: number;
   found: number;
   running: boolean;
+  /** The source being looked for right now (its page shows it). */
+  current?: string;
 }
 /** A source of the last bulk run that ended on its publisher's page (no tab is opened for it). */
 export interface FindPdfPageRow {
@@ -178,6 +180,7 @@ export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pi
   set({ done: 0, total: wanted.length, found, running: true });
   for (const [i, source] of wanted.entries()) {
     if (cancelled) break;
+    set({ done: i, total: wanted.length, found, running: true, current: source.id });
     const result = await findPdfRequest(invoke, workspaceId, source.id, { title: source.title, through: "many" }).catch(() => undefined);
     if (result?.browserRoute?.message && (result.browserRoute.reason === "needs-you" || result.browserRoute.reason === "refused")) browserNote = result.browserRoute.message;
     if (needsExtension(result)) unconnected = true;

@@ -73,7 +73,7 @@ pub enum Fail {
     Busy(String),
     Error(String),
     /// Crossref matched the title, but OpenAlex has no record of that DOI.
-    Unlisted { doi: String, score: f64 },
+    Unlisted { doi: String, score: f64, via: &'static str },
 }
 impl Fail {
     pub(crate) fn message(&self) -> String {
@@ -485,11 +485,48 @@ pub(crate) fn find_work(job: &EnrichJob, options: &Options, record: Option<&Iden
         let Some((score, doi)) = crossref_match(title, &context, options)? else { continue };
         return match get(&format!("works/doi:{doi}"), &fields, options) {
             Ok(work) => Ok((work, Some((score, "crossref")))),
-            Err(Fail::NotFound) => Err(Fail::Unlisted { doi, score }),
+            Err(Fail::NotFound) => Err(Fail::Unlisted { doi, score, via: "crossref" }),
+            Err(fail) => Err(fail),
+        };
+    }
+    // Neither has it by title: Semantic Scholar's title match (the reader's own lookup of a
+    // reference), held to the same test, and the work by the DOI it gives.
+    for title in titles.iter().take(2) {
+        let Some((score, doi)) = semantic_match(title, &context)? else { continue };
+        return match get(&format!("works/doi:{doi}"), &fields, options) {
+            Ok(work) => Ok((work, Some((score, "semantic-scholar")))),
+            Err(Fail::NotFound) => Err(Fail::Unlisted { doi, score, via: "semantic-scholar" }),
             Err(fail) => Err(fail),
         };
     }
     Err(Fail::NotFound)
+}
+
+/// The DOI of the work Semantic Scholar matches to `title`, when it is clearly that work
+/// (key_store::accept_title: the title, and the year or an author where they are known). A
+/// work it knows only from arXiv goes by arXiv's DOI.
+fn semantic_match(title: &str, context: &TitleContext) -> Result<Option<(f64, String)>, Fail> {
+    let found = if let Some(dir) = fixtures() {
+        // Recorded: semantic-scholar.json is one answer of the match endpoint.
+        std::fs::read_to_string(dir.join("semantic-scholar.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Json>(&t).ok())
+            .and_then(|v| key_reference::semantic_scholar_match_of(&v))
+            .filter(|m| title_similarity(&m.title, title) >= 0.6)
+    } else {
+        match key_reference::semantic_scholar_title_match(title) {
+            Ok(found) => found,
+            // Its shared pool is often busy: the source is tried again later, like any other.
+            Err(error) if error.contains("rate limited") => return Err(Fail::Busy(error)),
+            Err(_) => None,
+        }
+    };
+    let Some(found) = found else { return Ok(None) };
+    let Some(doi) = found.doi.as_deref().map(bare_doi).filter(|d| d.starts_with("10.")).or_else(|| found.arxiv_id.as_ref().map(|id| format!("10.48550/arxiv.{}", id.to_lowercase()))) else {
+        return Ok(None);
+    };
+    let candidate = TitleCandidate { title: found.title, year: found.year, surnames: found.surnames };
+    Ok(accept_title(title, &candidate, context).map(|score| (score, doi)))
 }
 
 /// The DOI of the Crossref work that is clearly the one titled `title` (key_store::accept_title).
@@ -570,21 +607,21 @@ pub fn enrich(store: &Store, job: &EnrichJob, options: &Options) -> Result<(), F
     let source = store.source(&job.id).map_err(Fail::Error)?;
     let surnames: Vec<String> = source.iter().flat_map(|s| s.creators.iter()).filter_map(|c| c.family.clone().or_else(|| c.literal.clone())).collect();
     let (work, score) = match find_work(job, options, record.as_ref(), &surnames) {
-        // Only Crossref knows the work: its DOI is attached (when the source has none) and
-        // the source counts as looked up; OpenAlex may list it later.
-        Err(Fail::Unlisted { doi, score }) => {
+        // Only Crossref (or Semantic Scholar) knows the work: its DOI is attached (when the
+        // source has none) and the source counts as looked up; OpenAlex may list it later.
+        Err(Fail::Unlisted { doi, score, via }) => {
             let has_doi = source.as_ref().is_some_and(|s| s.field("doi").is_some_and(|d| !d.trim().is_empty()));
             if !has_doi && source.is_some() {
                 let mut patch = serde_json::Map::new();
                 patch.insert("doi".into(), json!(doi));
                 store.update_source(&job.id, &patch).map_err(Fail::Error)?;
                 let mut record = record.unwrap_or_default();
-                record.via = Some("crossref".into());
+                record.via = Some(via.into());
                 record.score = Some(score);
                 record.doi = Some(doi.clone());
                 store.set_identification(&job.id, &record).map_err(Fail::Error)?;
             }
-            return Err(Fail::Unlisted { doi, score });
+            return Err(Fail::Unlisted { doi, score, via });
         }
         found => found?,
     };
@@ -1029,6 +1066,27 @@ mod tests {
         assert!(matches!(enrich(&store, &EnrichJob { id: fifth.id.clone(), ..Default::default() }, &options), Err(Fail::Unlisted { .. })));
         let found = store.source(&fifth.id).unwrap().unwrap();
         assert_eq!((found.field("doi"), found.field("identifiedBy")), (Some("10.5555/unlisted"), Some("crossref")));
+
+        // A reference typed in with a title and an author, no identifier: neither OpenAlex nor
+        // Crossref has the title; Semantic Scholar does, with that author, and its DOI is taken.
+        // It is queued by itself when it is added.
+        let semantic = json!({"data": [{"title": "Sleep fragmentation in residential dementia care", "year": 2019, "authors": [{"name": "Shirley Nickels"}], "externalIds": {"DOI": "10.5555/SLEEP"}}]});
+        std::fs::write(fixtures.join("semantic-scholar.json"), semantic.to_string()).unwrap();
+        let sixth = store
+            .insert_source(input(json!({"kind": "reference", "title": "Sleep fragmentation in residential dementia care", "year": 2019, "creators": [{"family": "Nickels", "given": "Shirley"}]})))
+            .unwrap();
+        let job = store.next_enrichment(true, &[]).unwrap().expect("a source with a title and an author is queued");
+        assert_eq!(job.id, sixth.id);
+        assert!(matches!(enrich(&store, &job, &options), Err(Fail::Unlisted { via: "semantic-scholar", .. })));
+        let found = store.source(&sixth.id).unwrap().unwrap();
+        assert_eq!((found.field("doi"), found.field("identifiedBy")), (Some("10.5555/sleep"), Some("semantic-scholar")));
+        // Another author by that title is not that work; a title alone is not looked up.
+        let other = store.insert_source(input(json!({"kind": "reference", "title": "Sleep fragmentation in residential dementia care", "year": 2003, "creators": [{"family": "Unrelated"}]}))).unwrap();
+        let job = store.next_enrichment(true, &[]).unwrap().unwrap();
+        assert_eq!(job.id, other.id);
+        assert!(matches!(enrich(&store, &job, &options), Err(Fail::NotFound)));
+        store.insert_source(input(json!({"kind": "reference", "title": "A title with nobody named as its author"}))).unwrap();
+        assert!(store.next_enrichment(true, &[]).unwrap().is_none_or(|j| j.id == other.id));
         unsafe { std::env::remove_var("KEY_OPENALEX_FIXTURES") };
     }
 }

@@ -38,7 +38,8 @@ pub use link_preview::{
 pub use openalex::{OpenAlexResponse, crossref_get};
 pub use scholarly::{
     MatchCertainty, ScholarlyEvent, ScholarlyFetcher, ScholarlyMetadata, ScholarlyMetadataProvider,
-    ScholarlyMetadataState, ScholarlyQuery, ScholarlySession, ScholarlySource,
+    ScholarlyMetadataState, ScholarlyQuery, ScholarlySession, ScholarlySource, SemanticScholarMatch, semantic_scholar_match_of,
+    semantic_scholar_title_match,
 };
 
 /// Extracts and normalizes a DOI embedded in human-readable citation text.

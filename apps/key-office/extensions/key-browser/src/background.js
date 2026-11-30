@@ -10,6 +10,8 @@
 // A job marked `stay` (the person asked for this one article) also waits on a page that shows
 // no PDF by itself: Key tells the person, who clicks through to it in the tab; a PDF reached
 // there, or in a tab opened from there, is the job's.
+// While a tab waits for the person, a small card on the page says what Key needs there
+// (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
@@ -78,7 +80,7 @@ async function begin(job) {
   if (job.kind !== "pdf" || !job.id || !/^https:\/\//.test(job.url ?? "")) return;
   const target = (await api.windows.getAll({ windowTypes: ["normal"] })).find((w) => !w.incognito)?.id;
   const tab = target === undefined ? (await api.windows.create(FIREFOX ? { url: job.url } : { url: job.url, focused: false })).tabs[0] : await api.tabs.create({ url: job.url, active: false, windowId: target });
-  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true, pdf: typeof job.pdf === "string" && /^https:\/\//.test(job.pdf) ? job.pdf : undefined };
+  all[tab.id] = { id: job.id, url: job.url, followed: 0, started: Date.now(), stay: job.stay === true, pdf: typeof job.pdf === "string" && /^https:\/\//.test(job.pdf) ? job.pdf : undefined, title: typeof job.title === "string" ? job.title.slice(0, 200) : "" };
   await save(all);
   await keyGroup(tab.windowId, tab.id).catch(() => undefined);
   await report(job.id, "opened");
@@ -193,6 +195,69 @@ async function sendPage(tabId, job, url) {
   await key(`/page/${job.id}?url=${encodeURIComponent(url)}`, { method: "POST", headers: { "content-type": "text/html" }, body: page.html });
 }
 
+/** Says on the page what Key needs from the person there: "sign-in", "check" or "page" (the
+ * PDF has to be opened by hand). A card in a corner, in a shadow root of its own so the
+ * page's styles and scripts leave it alone; it takes no clicks but on itself. */
+async function guide(tabId, job, what) {
+  const show = (what, title) => {
+    const ID = "key-pdf-guide";
+    document.getElementById(ID)?.remove();
+    const text = {
+      "sign-in": ["Sign in to get this article", "Sign in here with your library or institution. Key takes the PDF by itself once the article opens."],
+      check: ["Complete the check on this page", "The site wants to know that you are human. Key carries on by itself afterwards."],
+      page: ["Open the PDF on this page", "This page does not show the PDF by itself. Open or download it here, and Key takes it from this tab."],
+    }[what];
+    if (!text) return;
+    const host = document.createElement("div");
+    host.id = ID;
+    host.style.cssText = "all: initial; position: fixed; z-index: 2147483647; right: 16px; bottom: 16px; pointer-events: none;";
+    const root = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .card { pointer-events: auto; box-sizing: border-box; width: 300px; max-width: calc(100vw - 32px); padding: 12px 14px; border-radius: 12px;
+        font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #1d1d1f; background: #fff;
+        border: 1px solid rgba(0, 0, 0, .12); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
+      .from { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #6e6e73; }
+      .head { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+      .body { margin: 0; color: #3a3a3c; }
+      .title { margin: 6px 0 0; font-size: 12px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      button { margin-top: 10px; padding: 4px 10px; border-radius: 7px; border: 1px solid rgba(0, 0, 0, .15); background: #f5f5f7; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+      button:focus-visible { outline: 2px solid #0a66d8; outline-offset: 1px; }
+      @media (prefers-color-scheme: dark) {
+        .card { color: #f5f5f7; background: #2c2c2e; border-color: rgba(255, 255, 255, .16); }
+        .from, .title { color: #a1a1a6; } .body { color: #d1d1d6; }
+        button { background: #3a3a3c; border-color: rgba(255, 255, 255, .18); }
+      }`;
+    const card = document.createElement("div");
+    card.className = "card";
+    card.setAttribute("role", "status");
+    const line = (cls, value) => {
+      const p = document.createElement("p");
+      p.className = cls;
+      p.textContent = value;
+      card.append(p);
+    };
+    line("from", "Key is waiting for a PDF");
+    line("head", text[0]);
+    line("body", text[1]);
+    if (title) line("title", title);
+    const hide = document.createElement("button");
+    hide.type = "button";
+    hide.textContent = "Hide";
+    hide.addEventListener("click", () => host.remove());
+    card.append(hide);
+    root.append(style, card);
+    document.documentElement.append(host);
+  };
+  if (api.scripting) await api.scripting.executeScript({ target: { tabId }, func: show, args: [what, job.title ?? ""] });
+  else await api.tabs.executeScript(tabId, { code: `(${show})(${JSON.stringify(what)}, ${JSON.stringify(job.title ?? "")})` });
+}
+/** Key is told that the tab needs the person, and the page says what for. */
+async function needsYou(tabId, job, what, host) {
+  await guide(tabId, job, what).catch(() => undefined);
+  return report(job.id, "needs-you", `${what}|${host}`);
+}
+
 /** What the page in the tab is (find-pdf.js, run in the page's isolated world). */
 async function look(tabId) {
   if (api.scripting) {
@@ -220,8 +285,8 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     })();
     const seen = await look(tabId).catch(() => undefined);
     // A check or a sign-in is the person's to answer, in the tab; what follows it is watched.
-    if (seen?.check) return report(job.id, "needs-you", `check|${host}`);
-    if (seen?.signIn) return report(job.id, "needs-you", `sign-in|${host}`);
+    if (seen?.check) return needsYou(tabId, job, "check", host);
+    if (seen?.signIn) return needsYou(tabId, job, "sign-in", host);
     if (job.refused) return finish(tabId, "refused", `${job.refused}|${job.refusedBy ?? host}`);
     // The article's page (not what the PDF's own address answered with instead of a PDF).
     if (!job.direct) await sendPage(tabId, job, tab.url ?? "").catch(() => undefined);
@@ -239,7 +304,7 @@ api.tabs.onUpdated.addListener((tabId, change, tab) => {
     }
     // No PDF to be found on the page. For one article the person asked for, the tab stays:
     // they may have to click through to it. In a run over many, the job ends here.
-    if (job.stay) return report(job.id, "needs-you", `page|${host}`);
+    if (job.stay) return needsYou(tabId, job, "page", host);
     await finish(tabId, "no-pdf", host);
   })();
 });

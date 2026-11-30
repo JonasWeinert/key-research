@@ -89,3 +89,28 @@
 .kx-find-pdf-results-action:hover:not(:disabled) {
   background: var(--kx-bg);
 }
+
+/* While a PDF is looked for: the place it will take, held open under the bar. */
+.kx-find-pdf-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border: 0.5px solid var(--kx-line);
+  border-radius: 10px;
+}
+.kx-find-pdf-skeleton-page {
+  flex: none;
+  width: 26px;
+  height: 34px;
+  border-radius: 4px;
+  background: var(--kx-bg-sunken);
+}
+.kx-find-pdf-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}

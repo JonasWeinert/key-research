@@ -61,6 +61,8 @@ export interface FetchOptions {
   /** The PDF's own address, where the site's addresses give it: asked for after the page, when
    * the page points to no PDF itself. */
   pdf?: string;
+  /** The article's title, for the card the extension shows on a page that needs the person. */
+  title?: string;
   /** The person asked for this one article: a page that shows no PDF by itself stays open too
    * (they may have to click through to it), for as long as `waitForPersonMs`. */
   stay?: boolean;
@@ -77,7 +79,7 @@ export interface PersonNeeded {
   host: string;
   browser: { id: string; name: string };
 }
-type Job = { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string } | { kind: "show" | "cancel"; for: string };
+type Job = { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -235,7 +237,7 @@ export class BrowserBridge {
         end({ ok: false, reason: this.running.get(id)?.waitingForPerson ? "needs-you" : "timeout", detail: "The browser did not bring a PDF in time", browser: browser.id });
       }, options.timeoutMs ?? 90_000);
       this.running.set(id, { browser: browser.id, resolve: end, options, timer });
-      this.send(browser.id, { kind: "pdf", id, url, ...(options.stay ? { stay: true } : {}), ...(options.pdf && /^https:\/\//i.test(options.pdf) ? { pdf: options.pdf } : {}) });
+      this.send(browser.id, { kind: "pdf", id, url, ...(options.stay ? { stay: true } : {}), ...(options.pdf && /^https:\/\//i.test(options.pdf) ? { pdf: options.pdf } : {}), ...(options.title ? { title: options.title.slice(0, 200) } : {}) });
     });
   }
   /** Brings a job's tab forward in its browser (the person is to finish something there).

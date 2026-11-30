@@ -231,9 +231,10 @@ describe("BrowserBridge", () => {
     const { token } = await pair();
     const first = call("/next?browser=chrome", { token });
     await new Promise((r) => setTimeout(r, 30));
-    const fetching = bridge.fetchPdf("https://publisher.example/article/1", { pdf: "https://publisher.example/article/1/pdf" });
+    const fetching = bridge.fetchPdf("https://publisher.example/article/1", { pdf: "https://publisher.example/article/1/pdf", title: "An article" });
     const job = JSON.parse((await first).body.toString());
-    expect(job).toMatchObject({ kind: "pdf", url: "https://publisher.example/article/1", pdf: "https://publisher.example/article/1/pdf" });
+    // The title is for the card the extension shows on a page that needs the person.
+    expect(job).toMatchObject({ kind: "pdf", url: "https://publisher.example/article/1", pdf: "https://publisher.example/article/1/pdf", title: "An article" });
     // The page as the browser shows it: only https pages, only for a running job.
     expect((await call(`/page/${job.id}?url=${encodeURIComponent("http://plain.example/")}`, { method: "POST", token, body: "<html></html>" })).status).toBe(400);
     expect((await call(`/page/nothing?url=${encodeURIComponent("https://publisher.example/article/1")}`, { method: "POST", token, body: "<html></html>" })).status).toBe(410);

@@ -175,6 +175,13 @@ const DERIVED_FIELDS: &[&str] = &[
     "venueId", "publisherId", "enrichStatus", "enrichError", "enrichedAt", "metricsAt", "retractionKind", "retractionNotice", "retractionDate", "editedFields",
     "retractionCheckedAt", "retractionFlaggedAt", "retractionDismissed",
 ];
+/// A source that can only be looked up by its title: no identifier, a title long enough to
+/// search for, and at least one creator to hold a match against.
+const TITLE_LOOKUP: &str = "trashed_at IS NULL AND coalesce(nullif(doi, ''), nullif(pmid, ''), nullif(openalex_id, '')) IS NULL
+     AND length(trim(coalesce(title, ''))) >= 12 AND coalesce(creators, '[]') NOT IN ('[]', '')";
+const QUEUE_TITLE_LOOKUP: &str = "UPDATE sources SET enrich_status = 'pending' WHERE id = ? AND enrich_status IS NULL AND trashed_at IS NULL
+     AND coalesce(nullif(doi, ''), nullif(pmid, ''), nullif(openalex_id, '')) IS NULL
+     AND length(trim(coalesce(title, ''))) >= 12 AND coalesce(creators, '[]') NOT IN ('[]', '')";
 /// Identifiers a source can be looked up by; a new one queues the lookup.
 const LOOKUP_FIELDS: &[&str] = &["doi", "pmid", "openalexId"];
 
@@ -575,6 +582,12 @@ impl Store {
         ingest::ensure_schema(&conn)?;
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
+        // Once: sources the library already has with a title and authors but no identifier
+        // join the lookups, behind everything else.
+        if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
+            conn.execute(&format!("UPDATE sources SET enrich_status = 'backfill' WHERE enrich_status IS NULL AND {TITLE_LOOKUP}"), []).map_err(e)?;
+            conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('titleLookupBackfill', '1')", []).map_err(e)?;
+        }
         // The change log only serves the duplicate index (duplicates.rs), which rebuilds when it lags further.
         conn.execute("DELETE FROM source_key_changes WHERE seq <= (SELECT max(seq) FROM source_key_changes) - 20000", []).map_err(e)?;
         let readers = (0..READERS)
@@ -1816,6 +1829,12 @@ fn sync_graph(db: &Connection, id: &str, patch: Option<&Map<String, Json>>) -> R
             [id],
         )
         .map_err(e)?;
+    }
+    // No identifier, but a title and an author to go by: looked up by title (OpenAlex, then
+    // Crossref, then Semantic Scholar), which must agree on the year or an author.
+    if patch.is_none() || has("title") || has("creators") {
+        // Prepared once: this runs for every source of a bulk import.
+        db.prepare_cached(QUEUE_TITLE_LOOKUP).map_err(e)?.execute([id]).map_err(e)?;
     }
     if LOOKUP_FIELDS.iter().any(|f| has(f)) {
         graph::relink_citations(db, id)?;

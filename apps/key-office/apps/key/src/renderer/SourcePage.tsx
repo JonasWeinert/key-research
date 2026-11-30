@@ -28,7 +28,7 @@ import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
 import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
-import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, type FindPdfResult } from "./find-pdf";
+import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroSync } from "./zotero-badge";
 import { FillCellsProvider } from "./fill-cells";
@@ -327,6 +327,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // The publisher's page the search ended on: opened when the person asks, not by itself.
   const [landingPage, setLandingPage] = useState("");
   const accessBrowser = useAccessBrowser();
+  // A run over many sources is at this one now: its bar shows the search like its own.
+  const inRun = useFindPdfRun()?.current === sourceId;
   // The reader asked to open this source and Key is looking for its PDF (main: key:reader-open-source):
   // the card says so from the moment the page opens, and takes the outcome when it comes.
   useEffect(() => {
@@ -845,22 +847,32 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         )}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
-          <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || undefined}>
-            {finding === "busy" ? <span className="kx-search-spinner" aria-hidden="true" /> : <Icon name="filePdf" size={14} />}
-            <span role="status">{finding === "busy" ? findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
+          <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
+            {finding === "busy" || inRun ? <span className="kx-search-spinner" aria-hidden="true" /> : <Icon name="filePdf" size={14} />}
+            <span role="status">{finding === "busy" || inRun ? findingPdfLabel(accessBrowser) : finding || (isSavedPage ? "The saved page is the full text. No PDF yet." : "No PDF yet.")}</span>
             <Explain help="findpdf.where" />
             {landingPage && finding !== "busy" && (
               <button className="kx-page-action" onClick={() => void browseForPdf(landingPage, workspaceId, source)}>
                 <Icon name="globe" size={12} /> Open page
               </button>
             )}
-            <button className="kx-page-action kx-find-pdf-button" disabled={finding === "busy"} onClick={() => void findPdf()}>
+            <button className="kx-page-action kx-find-pdf-button" disabled={finding === "busy" || inRun} onClick={() => void findPdf()}>
               <Icon name="search" size={12} /> Find PDF
             </button>
             <FirstUseTip help="tip.find-pdf" anchor=".kx-find-pdf-button" />
           </div>
         )}
-        {offerExtension && !accessBrowser && !hasPdf && (
+        {(finding === "busy" || inRun) && (
+          // Where the PDF will be: held open while it is looked for.
+          <div className="kx-find-pdf-skeleton kx-skeleton" aria-hidden="true">
+            <div className="kx-find-pdf-skeleton-page" />
+            <div className="kx-find-pdf-skeleton-lines">
+              <div className="kx-skeleton-line" />
+              <div className="kx-skeleton-line short" />
+            </div>
+          </div>
+        )}
+                {offerExtension && !accessBrowser && !hasPdf && (
           <div className="kx-find-pdf kx-find-pdf-extension" role="group" aria-label="Browser extension">
             <Icon name="globe" size={14} />
             <span>{EXTENSION_HINT}</span>
@@ -1127,6 +1139,7 @@ const IDENTIFIED: Record<string, [string, string]> = {
   arxiv: ["Identified via arXiv", "The arXiv identifier printed in the PDF"],
   title: ["Matched by title", "Found by the PDF's title, with its authors and year agreeing"],
   crossref: ["Matched by title", "Found in Crossref by the PDF's title, with its authors and year agreeing"],
+  "semantic-scholar": ["Matched by title", "Found in Semantic Scholar by its title, with its authors and year agreeing"],
 };
 
 /** "Article", "Book chapter" for OpenAlex's article, book-chapter … */

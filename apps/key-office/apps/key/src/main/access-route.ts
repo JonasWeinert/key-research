@@ -139,6 +139,7 @@ export class AccessRoute {
         // The page first (it sets up the session), then the PDF's own address if the page
         // points to none.
         pdf: found.pdf,
+        title: options.title,
         stay: !!options.interactive,
         waitForPersonMs: options.interactive ? WAIT_FOR_ONE : WAIT_IN_A_RUN,
         timeoutMs: 90_000,
