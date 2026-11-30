@@ -68,6 +68,9 @@ pub struct Call {
     /// The person approved this call after an earlier `confirm` verdict.
     #[serde(default)]
     pub confirmed: bool,
+    /// How an external call arrived (`rest`, `mcp`, `events`, `agent`), for the audit trail.
+    #[serde(default)]
+    pub via: Option<String>,
 }
 
 fn empty_object() -> Value {
