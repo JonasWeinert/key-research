@@ -42758,6 +42758,2217 @@
       }
     },
     {
+      "name": "literature_options_set",
+      "title": "Set database search options",
+      "description": "Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectorsDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mailto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updateUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_list",
+      "title": "List databases",
+      "description": "Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_status",
+      "title": "Get connector bundle status",
+      "description": "Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_check",
+      "title": "Check for connector updates",
+      "description": "Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_rollback",
+      "title": "Roll back connector update",
+      "description": "Go back to the connectors before the last downloaded update (or the ones built into Key).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_translation_list",
+      "title": "Translate search",
+      "description": "The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_estimate_get",
+      "title": "Estimate result counts",
+      "description": "How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "perConcept": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_estimate_cancel",
+      "title": "Cancel estimate",
+      "description": "Stop the estimate with this request id.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_start",
+      "title": "Start database search",
+      "description": "Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_cancel",
+      "title": "Cancel database search",
+      "description": "Stop a running search; what came in so far stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_resume",
+      "title": "Fetch more search results",
+      "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_result_list",
+      "title": "List search results",
+      "description": "A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dedupe": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_record_get",
+      "title": "Get search record",
+      "description": "One merged work of a run with every database's version of it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_result_add",
+      "title": "Add search results to library",
+      "description": "Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lookup": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_list",
+      "title": "List saved searches",
+      "description": "The workspace's saved searches with when each last ran and how many works were new.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_save",
+      "title": "Save search",
+      "description": "Save the search under a name (with id, replace that saved search).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_delete",
+      "title": "Delete saved search",
+      "description": "Forget a saved search; its past runs stay.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "literature_saved_run",
+      "title": "Run saved search",
+      "description": "Run a saved search again, marking the works that are new since it last ran.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_report_get",
+      "title": "Get search report",
+      "description": "A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "json",
+              "csv",
+              "markdown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_strategy_get",
+      "title": "Get search strategy",
+      "description": "The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "markdown",
+              "text",
+              "json",
+              "csv",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_run_get",
+      "title": "Get search run",
+      "description": "The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_run_list",
+      "title": "List search runs",
+      "description": "The workspace's recent searches, newest first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_parse",
+      "title": "Parse search text",
+      "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_format",
+      "title": "Format search tree",
+      "description": "A search tree as Key's Boolean search syntax.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "tree"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_import",
+      "title": "Import database query",
+      "description": "A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dialect": {
+            "enum": [
+              "auto",
+              "pubmed",
+              "scopus",
+              "wos",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_term_suggest",
+      "title": "Suggest search terms",
+      "description": "Subject headings for the words, where a database offers them; empty otherwise.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_problem_report",
+      "title": "Report connector problem",
+      "description": "An address for reporting a database's problem, with its last error.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "connector"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_recall_check",
+      "title": "Check search recall",
+      "description": "Which known works (by DOI or title) a run found, overall and per database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "seeds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "doi": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "seeds"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "office_host_capabilities",
       "title": "Capabilities",
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",

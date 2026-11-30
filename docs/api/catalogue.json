@@ -27242,6 +27242,1343 @@
       "title": "Check due feeds"
     },
     {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.options.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectorsDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mailto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updateUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Set database search options"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.connector.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List databases"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.connector.status",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Get connector bundle status"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.connector.check",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check for connector updates"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Go back to the connectors before the last downloaded update (or the ones built into Key).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.connector.rollback",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Roll back connector update"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.translation.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Translate search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.estimate.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "perConcept": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Estimate result counts"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Stop the estimate with this request id.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.estimate.cancel",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Cancel estimate"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.search.start",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Start database search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Stop a running search; what came in so far stays.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.search.cancel",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Cancel database search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.search.resume",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Fetch more search results"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.result.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dedupe": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List search results"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "One merged work of a run with every database's version of it.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.record.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId",
+          "key"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Get search record"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.result.add",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lookup": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Add search results to library"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The workspace's saved searches with when each last ran and how many works were new.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.saved.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List saved searches"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Save the search under a name (with id, replace that saved search).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.saved.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Forget a saved search; its past runs stay.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.saved.delete",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "boolean"
+      },
+      "target": "desktop",
+      "title": "Delete saved search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Run a saved search again, marking the works that are new since it last ran.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "literature.saved.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Run saved search"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.report.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "json",
+              "csv",
+              "markdown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Get search report"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.strategy.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "markdown",
+              "text",
+              "json",
+              "csv",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Get search strategy"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.run.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Get search run"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The workspace's recent searches, newest first.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.run.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List search runs"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.query.parse",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Parse search text"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "A search tree as Key's Boolean search syntax.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.query.format",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "tree"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Format search tree"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.query.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "dialect": {
+            "enum": [
+              "auto",
+              "pubmed",
+              "scopus",
+              "wos",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Import database query"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Subject headings for the words, where a database offers them; empty otherwise.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.term.suggest",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Suggest search terms"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "An address for reporting a database's problem, with its last error.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.problem.report",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "connector"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Report connector problem"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Which known works (by DOI or title) a run found, overall and per database.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "literature.recall.check",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "seeds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "doi": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "runId",
+          "seeds"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Check search recall"
+    },
+    {
       "description": "What this host does: its engines and the files they open, and the actions that work on a kind of document (or on `doc`'s), with how many engine commands it has (engine.commands lists them).",
       "kinds": [
         "docx",

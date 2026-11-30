@@ -8,7 +8,7 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   resolve: {
-    dedupe: ["react", "react-dom", "pdfjs-dist"],
+    dedupe: ["react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual"],
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),

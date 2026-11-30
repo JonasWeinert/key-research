@@ -63,6 +63,9 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
       case "store_fill_marks": result = { cells: {}, recipes: [] }; break;
       case "store_fill_source_cells": result = {}; break;
+      // Settings › Services: no keys stored yet, and the connectors built into Key.
+      case "services_list": result = { storage: { backend: "keychain", reason: "", locked: false }, services: [] }; break;
+      case "db_connectors_status": result = { sequence: 0, origin: "baseline", updatesConfigured: true, connectors: 26, lastCheckAt: Date.parse("2026-11-29T09:00:00Z"), lastResult: "current" }; break;
       case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
       case "source_conflicts": result = { id: args?.id, title: sources[0].title, via: null, changes: [] }; break;
       case "find_pdf_page": result = null; break;
@@ -113,6 +116,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
         "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
+        // Settings › Services: database search's connectors (org.key.literature).
+        "literature.connector.status": "db_connectors_status",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
@@ -172,7 +177,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
   const content = { section, workspaceId: specimenWorkspace, ...extra };
-  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox" }[section] ?? section;
+  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", databases: "Database search" }[section] ?? section;
   const tabs = {
     workspaceId: specimenWorkspace, windowId: "specimen-window", actionWindowId: 1, windowCount: 1,
     windows: [{ windowId: "specimen-window", workspaceId: specimenWorkspace }],
@@ -216,6 +221,8 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     invoke: async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string): Promise<T> =>
       Object.hasOwn(shellCommands, command) ? (structuredClone(shellCommands[command]) as T) : invoke<T>(command, args, workspaceId),
     onActionRequest: () => () => {},
+    // Database search shows its sample data (db-search-mock.ts), as without the engine.
+    dbSearchMock: section === "databases",
     syncCommands: () => {},
     viewCommands: async () => [],
     workspaces: async () => [structuredClone(workspace)],

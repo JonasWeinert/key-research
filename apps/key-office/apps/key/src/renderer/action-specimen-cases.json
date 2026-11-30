@@ -8,5 +8,6 @@
   "app-sheet": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library" },
   "app-menu": { "selector": "[role=menu]", "text": "Copy reference" },
   "settings-plugins": { "selector": ".kx-settings", "text": "Command Line" },
-  "settings-plugin": { "selector": ".kx-settings", "text": "Adds to Key" }
+  "settings-plugin": { "selector": ".kx-settings", "text": "Adds to Key" },
+  "settings-services": { "selector": ".kx-settings", "text": "Database connectors" }
 }

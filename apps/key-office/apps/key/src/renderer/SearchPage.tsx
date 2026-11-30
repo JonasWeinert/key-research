@@ -19,7 +19,8 @@ import { useWebSearch, webTokenNote } from "./web-search";
 import { useWebAdd } from "./WebAddButton";
 import WebPreview from "./WebPreview";
 import WebResults, { WebPill } from "./WebResults";
-import { DatabasesPill, openDatabaseSearch } from "./db-search-entry";
+import { useSeam } from "./contributions/seams";
+import type { LiteratureEntry } from "../../../../../../plugins/org.key.literature/ui/api";
 import "./reference-library.css";
 import "./search-page.css";
 import { Explain } from "./explain";
@@ -76,6 +77,8 @@ const readWebMode = (workspaceId: string): WebMode => {
 export default function SearchPage({ invoke, workspaceId, active, viewId }: { invoke: Invoke; workspaceId: string; active: boolean; viewId?: string }) {
   const [state, setState] = useState<FindState>(() => takePendingFind(workspaceId) ?? EMPTY_FIND);
   useEffect(() => onPendingFind(workspaceId, setState), [workspaceId]);
+  // Database search (org.key.literature), while it is on.
+  const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
   const result = useFind(invoke, workspaceId, state, 40);
   // The Web pill: web results alone, or (⌘-click) beside the workspace's. Off: no network.
   const [web, setWebState] = useState<WebMode>(() => readWebMode(workspaceId));
@@ -246,7 +249,7 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
             }}
           />
           <WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
-          <DatabasesPill onClick={() => openDatabaseSearch(workspaceId, state.text)} />
+          {literature && <literature.DatabasesPill onClick={() => literature.openDatabaseSearch(workspaceId, state.text)} />}
           <Explain help="search.syntax" />
           <span className="kx-spacer" />
           <div className="kx-segmented" role="group" aria-label="Group by">

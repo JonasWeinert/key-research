@@ -30,4 +30,6 @@ export const shellSpecimens = {
   "shell-onboarding": shell("home", undefined, { onboarded: false }),
   // The Inbox with what two feeds brought and a work saved by the user (org.key.feeds' gate).
   "shell-inbox": shell("inbox"),
+  // Database search on its sample data (org.key.literature's gate).
+  "shell-db-search": shell("databases"),
 } satisfies Record<string, ShellSpecimen>;

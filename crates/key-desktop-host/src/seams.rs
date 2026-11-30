@@ -8,11 +8,21 @@
 //   filters <WebFilters> → OpenAlex `filter` values
 //   fields → the work fields web search asks for
 //
+// `library.add`: the library's way in for works found elsewhere (database search), each in web
+// search's result shape (`WebResult`):
+//   has {works: [WebResult…]} → {"<index>": source id} for the works the library has (the
+//     store's matcher; title-only matches count, as on a results page)
+//   add {work, collectionId?, lookup?, more?, origin?} → the source move's answer ({source,
+//     existed, …}): a work the library has is reconciled with it, never duplicated
+//   tag {id, tag} → the tagged source
+//
 // `library.indexer`: the library's indexer, told that values changed (wake → null).
 //
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
-use super::web_search::{WebSearch, filters::WebFilters, openalex};
+use super::library_store::Library;
+use super::web_search::{self, StoreLibrary, WebSearch, filters::WebFilters, library::Asked, openalex, types::WebResult};
+use std::path::PathBuf;
 use key_plugin::{Service, ServiceError};
 use key_safe_http::CancellationToken;
 use serde_json::{Value as Json, json};
@@ -60,5 +70,36 @@ pub fn usage() -> Service {
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("scheduler.usage has no method {other}"))),
+    })
+}
+
+pub(super) fn library_add(web: Arc<WebSearch>, library: Arc<Library>, root: PathBuf) -> Service {
+    Arc::new(move |method: &str, args: &Json| {
+        let store = StoreLibrary { library: &library, root: &root };
+        let work = |value: &Json| serde_json::from_value::<WebResult>(value.clone()).map_err(|e| ServiceError::from(format!("Not a work: {e}")));
+        match method {
+            "has" => {
+                let mut asked = Vec::new();
+                for (i, value) in args["works"].as_array().into_iter().flatten().enumerate() {
+                    asked.push(Asked { key: i.to_string(), ..Asked::from(&work(value)?) });
+                }
+                Ok(Json::Object(web_search::library::existing(&store, &asked, false)))
+            }
+            "add" => web_search::add_to_library(
+                &web,
+                &store,
+                work(&args["work"])?,
+                args["collectionId"].as_str(),
+                args["lookup"].as_bool().unwrap_or(false),
+                &args["more"],
+                &args["origin"],
+            )
+            .map_err(ServiceError::from),
+            "tag" => {
+                let (Some(id), Some(tag)) = (args["id"].as_str(), args["tag"].as_str()) else { return Err(ServiceError::from("Name a source and a tag".to_string())) };
+                web_search::Library::tag(&store, id, tag).map_err(ServiceError::from)
+            }
+            other => Err(ServiceError::from(format!("library.add has no method {other}"))),
+        }
     })
 }

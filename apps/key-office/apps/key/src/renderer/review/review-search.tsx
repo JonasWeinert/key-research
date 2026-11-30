@@ -1,25 +1,19 @@
 // Sources › Searches: database searches run from inside the review. The query is built with
 // Database search's own components (blocks or text, the database picker, how each database runs
-// it and how much each would find: db-query-builder, db-picker, db-translations) and its host
-// commands; it starts from the review question's parts. Running it imports the results straight
+// it and how much each would find), lent by org.key.literature's `org.key.literature.search`
+// seam, and its actions; while that plugin is off, the review says so here and keeps its searches; it starts from the review question's parts. Running it imports the results straight
 // into the review as a batch with its strategy and per-database counts (registers counted as
 // registers), de-duplicated against what is there. Searches belong to the review: "Update
 // search" runs one again and imports only records not already in the review, as a dated batch.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addConcept, addTerms, cleanQuery, describeQuery, emptyQuery, isEmptyQuery, makeTerm, readQuery, splitTerms, topParts } from "../db-query";
-import { QueryBuilder } from "../db-query-builder";
-import { QueryText } from "../db-query-text";
-import { DatabasePicker, DatabaseStrip, readDefaultDatabases } from "../db-picker";
-import { dbSearchApi, type DbConnector, type DbQuery, type DbSearchApi, type RunPage } from "../db-search-api";
-import { TranslationsPanel, useQueryPreview } from "../db-translations";
+import type { DbConnector, DbQuery, DbSearchApi, LiteratureSearch, RunPage } from "../../../../../../../plugins/org.key.literature/ui/api";
+import { useSeam } from "../contributions/seams";
 import { countText } from "../db-ui";
 import { Icon } from "../icons";
 import { plural, type Protocol } from "./review-api";
 import { Btn, errorText, formatDate } from "./review-ui";
 import { reportText, notifyPossible } from "./review-sources";
 import type { StageProps } from "./ReviewPage";
-import "../db-search.css";
-import "../db-boolean.css";
 
 export interface ReviewSearch {
   id: string;
@@ -32,7 +26,7 @@ export interface ReviewSearch {
 }
 
 /** The question's parts as concept blocks (population, intervention … each a block of terms). */
-export function queryFromQuestion(question: Protocol["question"]): DbQuery {
+export function queryFromQuestion(question: Protocol["question"], { addConcept, addTerms, emptyQuery, makeTerm, splitTerms }: LiteratureSearch["query"]): DbQuery {
   const order = question.framework === "spider" ? ["s", "pi", "d", "e", "r"] : question.framework === "peco" ? ["p", "e", "o"] : ["p", "i", "o"];
   let q = emptyQuery();
   let first = true;
@@ -50,16 +44,32 @@ export function queryFromQuestion(question: Protocol["question"]): DbQuery {
 
 const newId = () => `s-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+type Lent = { lit: LiteratureSearch };
+
 export function Searches(props: StageProps) {
-  const { summary } = props;
+  const lit = useSeam<LiteratureSearch>("org.key.literature.search");
+  if (!lit)
+    return (
+      <div className="kx-rv-searches">
+        <div className="kx-rv-section-head">
+          <h2>Database searches</h2>
+          <span className="kx-rv-muted">Database search is turned off in Settings › Plugins; this review’s searches are kept.</span>
+        </div>
+      </div>
+    );
+  return <SearchList {...props} lit={lit} />;
+}
+
+function SearchList(props: StageProps & Lent) {
+  const { summary, lit } = props;
   const searches = (summary as unknown as { searches?: ReviewSearch[] }).searches ?? [];
-  const [editing, setEditing] = useState<ReviewSearch | null>(searches.length ? null : { id: newId(), name: "", query: queryFromQuestion(summary.protocol.question), connectors: [], overrides: {} });
+  const [editing, setEditing] = useState<ReviewSearch | null>(searches.length ? null : { id: newId(), name: "", query: queryFromQuestion(summary.protocol.question, lit.query), connectors: [], overrides: {} });
   if (editing) return <SearchBuilder {...props} search={editing} onDone={() => setEditing(null)} />;
   return (
     <div className="kx-rv-searches">
       <div className="kx-rv-section-head">
         <h2>Database searches</h2>
-        <Btn primary icon="search" onClick={() => setEditing({ id: newId(), name: "", query: queryFromQuestion(summary.protocol.question), connectors: [], overrides: {} })}>
+        <Btn primary icon="search" onClick={() => setEditing({ id: newId(), name: "", query: queryFromQuestion(summary.protocol.question, lit.query), connectors: [], overrides: {} })}>
           New search
         </Btn>
       </div>
@@ -72,8 +82,10 @@ export function Searches(props: StageProps) {
   );
 }
 
-function SearchRow(props: StageProps & { search: ReviewSearch; onEdit: () => void }) {
+function SearchRow(props: StageProps & Lent & { search: ReviewSearch; onEdit: () => void }) {
   const { search: s, invoke, workspaceId } = props;
+  const { dbSearchApi } = props.lit;
+  const { describeQuery, readQuery } = props.lit.query;
   const runs = s.runs ?? [];
   const last = runs.at(-1);
   const [running, setRunning] = useState<string>();
@@ -109,8 +121,9 @@ function SearchRow(props: StageProps & { search: ReviewSearch; onEdit: () => voi
 }
 
 /** Runs a review search and imports what it found (an update: only what is new). */
-async function runAndImport(props: StageProps, api: DbSearchApi, s: ReviewSearch, update: boolean, status: (text: string | undefined) => void) {
+async function runAndImport(props: StageProps & Lent, api: DbSearchApi, s: ReviewSearch, update: boolean, status: (text: string | undefined) => void) {
   const { api: review, viewer, notify, onChanged } = props;
+  const { cleanQuery } = props.lit.query;
   status("Starting…");
   const { runId } = await api.start({ query: cleanQuery(s.query), connectors: s.connectors, overrides: s.overrides, label: s.name });
   let page: RunPage | undefined;
@@ -130,8 +143,10 @@ async function runAndImport(props: StageProps, api: DbSearchApi, s: ReviewSearch
   onChanged();
 }
 
-function SearchBuilder(props: StageProps & { search: ReviewSearch; onDone: () => void }) {
+function SearchBuilder(props: StageProps & Lent & { search: ReviewSearch; onDone: () => void }) {
   const { invoke, workspaceId, api: review, viewer, notify, onChanged } = props;
+  const { dbSearchApi, readDefaultDatabases, useQueryPreview, QueryBuilder, QueryText, DatabasePicker, DatabaseStrip, TranslationsPanel } = props.lit;
+  const { cleanQuery, describeQuery, isEmptyQuery, readQuery, topParts } = props.lit.query;
   const [api, setApi] = useState<DbSearchApi>();
   const [connectors, setConnectors] = useState<DbConnector[]>([]);
   const [search, setSearch] = useState<ReviewSearch>(() => ({ ...props.search, query: readQuery(props.search.query), connectors: props.search.connectors.length ? props.search.connectors : readDefaultDatabases(workspaceId) }));

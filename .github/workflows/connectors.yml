@@ -7,10 +7,10 @@ name: connectors
 
 on:
   pull_request:
-    paths: ["connectors/**", "crates/key-connectors/**", "tools/connectors/**", ".github/workflows/connectors*.yml"]
+    paths: ["connectors/**", "plugins/org.key.literature/crates/key-connectors/**", "tools/connectors/**", ".github/workflows/connectors*.yml"]
   push:
     branches: [main]
-    paths: ["connectors/**", "crates/key-connectors/**", "tools/connectors/**"]
+    paths: ["connectors/**", "plugins/org.key.literature/crates/key-connectors/**", "tools/connectors/**"]
   workflow_dispatch:
 
 permissions:
@@ -33,10 +33,10 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Engine tests
-        run: cargo test -p key-connectors --locked
+        run: cargo test --manifest-path plugins/org.key.literature/crates/key-connectors/Cargo.toml --locked
       - name: Validate specs
         run: tools/connectors/validate
       - name: Embedded tests on recorded fixtures
@@ -80,8 +80,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Bundle, sign when set up, and verify as the app would
         if: steps.setup.outputs.mode != 'skip'
         run: |

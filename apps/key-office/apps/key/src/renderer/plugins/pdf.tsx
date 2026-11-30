@@ -4,6 +4,8 @@ import { chromeStyle, contributeHost } from "../contributions/hosts";
 import { ReaderPanel, type ReaderPanelTab } from "../ReaderPanel";
 import { FindPdfBanner } from "../FindPdfBanner";
 import { shellUi } from "../actions-shell";
+import { provideSeam } from "../contributions/seams";
+import { findPdfs, type PdfFinder } from "../find-pdf";
 import { WEB_BAR_HEIGHT } from "../../shared/browser-layout";
 import type { WebBarState } from "../BrowserBar";
 
@@ -23,3 +25,5 @@ contributeHost(OWNER, { id: "find-pdf-banner", slot: "web.chrome", order: 20 }, 
     return state && <FindPdfBanner state={state} style={chromeStyle(rect, WEB_BAR_HEIGHT)} onOp={(op, url, at) => task(() => shellUi.findPdfBanner(viewId, op, url, at))} />;
   },
 });
+// Finding PDFs for sources added from elsewhere (database search's results).
+provideSeam<PdfFinder>(OWNER, "org.key.pdf.find", { findPdfs });

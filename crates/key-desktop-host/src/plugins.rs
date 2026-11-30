@@ -7,10 +7,15 @@
 
 /// Every first-party Rust plugin package this host links.
 pub fn first_party() -> Vec<key_plugin::NativePlugin> {
-    vec![key_feeds::plugin(), key_fill::plugin()]
+    vec![key_feeds::plugin(), key_fill::plugin(), key_connectors::plugin()]
 }
 
 /// org.key.feeds over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.feeds/tests/host.rs"]
 mod org_key_feeds_host_tests;
+
+/// org.key.literature over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.literature/tests/host.rs"]
+mod org_key_literature_host_tests;

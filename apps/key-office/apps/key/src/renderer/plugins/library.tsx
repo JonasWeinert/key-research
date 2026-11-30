@@ -23,6 +23,8 @@ import { contributeHost } from "../contributions/hosts";
 import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
 import type { Invoke } from "../library-api";
+import { SourceListItem, type LibraryWorks } from "../source-list";
+import { inboxCollection } from "../item-links";
 
 const OWNER = "org.key.library";
 // Pages that load with their first tab (the entity pages are large).
@@ -163,3 +165,5 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "tags", title: 
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "highlights", title: "All highlights", icon: "quote", group: PALETTE_LEAD, order: 80 }, {
   run: ({ workspaceId }) => open({ section: "highlights", workspaceId }),
 });
+// Works found elsewhere (database search) are shown and saved with the library's own parts.
+provideSeam<LibraryWorks>(OWNER, "org.key.library.works", { SourceListItem, inboxCollection });
