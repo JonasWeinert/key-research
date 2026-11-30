@@ -204,7 +204,7 @@ tests and explicit reviewer integration checks for those.
 - [x] 11b Federate UI discovery and main dispatch with explicit window/group/tab ownership.
   Test: `src/main/actions-ui.test.ts` and catalogue/IPC/routing regressions, full typecheck
   and Electron production bundle (build only).
-- [ ] 11c Add renderer request/reply lifecycle and view adapters, without changing views.
+- [x] 11c Add renderer request/reply lifecycle and view adapters, without changing views.
   Test: `src/renderer/actions.test.ts` (correlation, explicit views, lifecycle, concurrent
   calls, hidden targets, structured failures), full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.

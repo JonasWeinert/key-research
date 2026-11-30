@@ -1,5 +1,5 @@
 /** UI-only contracts. Store/document logic and their schemas remain in Rust. */
-import { ActionRunError, type ActionSpec } from "./actions";
+import { ActionRunError, type ActionReply, type ActionSpec } from "./actions";
 
 export interface UiView { viewId: string; kind: string; title: string; workspaceId: string | null }
 export interface UiWindow {
@@ -37,6 +37,10 @@ export interface UiActionParams {
 }
 export type UiActionName = keyof UiActionParams;
 export interface RendererActionRequest { requestId: string; action: string; params: Record<string, unknown> }
+export interface RendererActionBridge {
+  onActionRequest(callback: (request: RendererActionRequest) => void): () => void;
+  actionResult(requestId: string, reply: ActionReply): void;
+}
 
 interface Schema {
   type?: "object" | "array" | "string" | "integer" | "number" | "null";

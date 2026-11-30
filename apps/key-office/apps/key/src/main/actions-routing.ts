@@ -2,8 +2,9 @@
 import { randomUUID } from "node:crypto";
 import type { BrowserWindow, IpcMain, IpcMainEvent } from "electron";
 import { ActionRunError, type ActionErrorCode, type ActionReply } from "../shared/actions";
+import type { RendererActionRequest } from "../shared/actions-ui";
+export type { RendererActionRequest } from "../shared/actions-ui";
 
-export interface RendererActionRequest { requestId: string; action: string; params: Record<string, unknown> }
 export interface RendererActionTarget {
   windowId: number;
   alive(): boolean;
