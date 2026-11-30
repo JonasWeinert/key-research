@@ -80,6 +80,8 @@ Rules for this half:
 
 ## Progress
 
+- This run, 6.16 prerequisite: added and tested previous/next week and month navigation, including short months, leap years and year boundaries. The model is not yet connected to a calendar UI; the item remains open. Its focused vitest file passed (6 tests).
+
 - This run, 6.20b partially aligned: the row sheet uses the designated `doneColumn`, nested list rows show host-supplied direct-child completion counts, and optimistic schema updates and the specimen implement completion-column changes. Rollup field choices use `store_database_rollup_fields`, including unrestricted relations. Database FormulaBuilder supports host blocks and row previews and defaults an absent result type to text. Eight focused vitest files passed (43 tests), Electron typecheck and the theme-colour check passed. These changes have not been visually inspected or tested against the real host. Board completion and the remaining contract alignment still require the unbuilt layouts and fixture audit; 6.20b remains open.
 
 - This run, 6.16 prerequisite: the specimen's mock host evaluates combined date-range and empty filters before paging, including civil spans and offset-bearing instants. Its focused test passed (6 tests). Calendar rendering and interaction still need implementation and visual review.

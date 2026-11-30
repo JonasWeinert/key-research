@@ -55,6 +55,23 @@ export function calendarRange(anchor: string, mode: "month" | "week"): { start: 
   return { start: dayString(start), end: dayString(last + 6 - (new Date(last * DAY).getUTCDay() + 6) % 7) };
 }
 
+/** Advance a calendar by whole weeks or months without overflowing short months. */
+export function shiftCalendarAnchor(anchor: string, mode: "month" | "week", direction: -1 | 1): string {
+  const day = dayNumber(anchor);
+  if (day === undefined || !/^\d{4}-\d\d-\d\d$/.test(anchor)) throw new Error("Invalid calendar date");
+  if (mode === "week") return dayString(day + direction * 7);
+  const date = new Date(day * DAY);
+  const desiredDay = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + direction);
+  const year = date.getUTCFullYear(), month = date.getUTCMonth();
+  const last = new Date(0);
+  last.setUTCFullYear(year, month + 1, 0);
+  last.setUTCHours(0, 0, 0, 0);
+  date.setUTCDate(Math.min(desiredDay, last.getUTCDate()));
+  return date.toISOString().slice(0, 10);
+}
+
 /** Combine a visible date range with the saved view's filter for host evaluation. */
 export function calendarViewSpec(view: DatabaseViewSpec, column: string, range: { start: string; end: string } | null): DatabaseViewSpec {
   const condition: DatabaseFilter = range

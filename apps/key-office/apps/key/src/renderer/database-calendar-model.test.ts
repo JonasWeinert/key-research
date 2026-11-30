@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { calendarDays, calendarRange, calendarViewSpec, localRangeBounds, moveCalendarDate } from "./database-calendar-model";
+import { calendarDays, calendarRange, calendarViewSpec, localRangeBounds, moveCalendarDate, shiftCalendarAnchor } from "./database-calendar-model";
 
 describe("calendar dates and host views", () => {
   it("covers complete Monday-first weeks across month and year boundaries", () => {
     expect(calendarRange("2024-02-15", "month")).toEqual({ start: "2024-01-29", end: "2024-03-03" });
     expect(calendarRange("2025-01-01", "week")).toEqual({ start: "2024-12-30", end: "2025-01-05" });
     expect(() => calendarRange("2025-02-29", "month")).toThrow();
+  });
+  it("moves by weeks or calendar months without overflowing into another month", () => {
+    expect(shiftCalendarAnchor("2024-01-31", "month", 1)).toBe("2024-02-29");
+    expect(shiftCalendarAnchor("2025-03-31", "month", -1)).toBe("2025-02-28");
+    expect(shiftCalendarAnchor("2024-12-31", "month", 1)).toBe("2025-01-31");
+    expect(shiftCalendarAnchor("2025-01-03", "week", -1)).toBe("2024-12-27");
+    expect(() => shiftCalendarAnchor("2025-02-29", "month", 1)).toThrow();
   });
   it("adds host date conditions without replacing the saved filter", () => {
     const filter = { kind: "condition" as const, column: "status", op: "is", value: "open" };
