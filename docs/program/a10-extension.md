@@ -384,10 +384,16 @@ signed-in service checks are recorded separately, never called passing tests.
 - [ ] 20 Refresh document citations and show bibliography change counts through typed requests. Test: style-change/update/bibliography ordering and partial-failure tests.
 - [ ] 21 Run the real extension against every corpus fixture and verify the Save panel's output. Test: `test/corpus-headless.mjs` with routed fixtures and actual Rust extraction responses.
 - [ ] 22 Complete light/dark 360/480 specimen matrix for all final panel states and inspect each image. Test: `test/panel-specimen.mjs` manifest, overflow/focus checks and recorded visual inspection.
-- [ ] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
+- [x] 23 Record permissive prior-art decisions, notices and update paths; verify both extension packages. Test: vendor/build integrity tests and focused extension regression suite.
+  Done (a10-icons): `extensions/key-browser/prior-art.json` + `PRIOR-ART.md`. Nothing is ported or vendored
+  (a10-insert and a10-panel confirm original code), so no notices ship; the record states the
+  `vendor/README.md` path for any later port. Passed: `node --test extensions/key-browser/test/prior-art.test.mjs`
+  (decisions, copyleft refusal, licence-header scan, both packages built to a temp dir: MV3 Chrome, MV2
+  Firefox) and the full extension suite (102 pass). DECISION FOR LEAD: a10-insert's test-only
+  `test/editors` devDependencies include ckeditor5 49.1.0 (GPL-2.0-or-later), never shipped.
 - [ ] 24 Document verified behavior, remaining signed-in checks, OAuth setup and development reload path. Test: documentation link/command checks, final focused tests and clean git status.
 
-- [ ] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,
+- [x] 25 Favicons, part 1 (user request 2026-11-30): capture and store. When a page is saved,
   the extension collects the page's icon candidates: `link rel=icon`, `shortcut icon` and
   `apple-touch-icon` with their sizes, `mask-icon`, the web manifest's icons and the
   `/favicon.ico` fallback. Key (Rust, with the safe fetcher) picks the best one at 64px or
@@ -398,13 +404,29 @@ signed-in service checks are recorded separately, never called passing tests.
   as SVG. Each source records its icon hash.
   Test: Rust tests for candidate ranking, normalisation, dedup (two sites, one icon → one
   file), bounds and refusing hostile SVG/ICO; corpus pages yield the expected icon choice.
-- [ ] 26 Favicons, part 2: publisher and journal icons. For academic sources whose page is
+  Done (a10-icons): new crate `crates/key-favicons` (resvg with default features off, image with limits;
+  sha256 of the 128 px PNG; `<KEY_ICON_DIR>/<hh>/<hash>.png` and `-64.png`), key-store `icons.rs`
+  (`CREATE TABLE IF NOT EXISTS` icons/source_icons/icon_owners at open; ranking; fetch orchestration),
+  host `site_icons.rs` (safe fetcher, ≤5 hosts, 1 MiB icons, 64 KiB manifests, time budgets). Store is
+  app-wide (`userData/icons`, set by main): favicons are re-derivable, so workspaces stay portable
+  (a moved workspace falls back to type icons and refills on refresh). Extension: `capture.js`
+  `iconCandidates` → capture field `icons`; preview response field **`siteIcon`** `{hash, tone, host,
+  dataUrl}`. Passed: `cargo test -p key-favicons` (7), `cargo test -p key-store icons::` (9, incl. the
+  59-page `test/corpus/icons.json` expectations and the full `target/page-corpus` pages),
+  host `site_icons`/`browser_preview`/`media_commands`, `capture.test.mjs`, bridge vitest.
+- [x] 26 Favicons, part 2: publisher and journal icons. For academic sources whose page is
   the publisher's site, the same icon is also attached to the publisher and to the
   container (journal, proceedings, book series) by host. Later sources from that host or
   journal reuse it without fetching, and existing sources with a known publisher host get
   it on the next metadata refresh. Test: Rust tests for the host→publisher/journal mapping,
   reuse without a fetch, and DOI-landing redirects (doi.org → publisher host).
-- [ ] 27 Favicons, part 3: show them in the app. The source's icon is its icon everywhere
+  Done (a10-icons): sites by host (no `www.`, never doi.org); journals by `issn:` and `title:`; publishers by
+  name; only for academic items on a non-aggregator host (PMC, JSTOR, Google, Wikipedia… excluded);
+  a journal/publisher keeps its first icon. "Update metadata" (`hygiene::refresh_one`) backfills from
+  known site/journal/publisher icons, else follows the DOI to the landing host. Passed:
+  `a_site_icon_is_fetched_once_and_reused_by_later_sources_and_its_journal`,
+  `aggregators_never_give_a_journal_their_icon`, `a_doi_lands_on_the_publisher_host_whose_icon_the_source_takes`.
+- [x] 27 Favicons, part 3: show them in the app. The source's icon is its icon everywhere
   Key shows a source:
   - library list and table rows;
   - tabs;
@@ -422,6 +444,14 @@ signed-in service checks are recorded separately, never called passing tests.
   subtle tile behind dark-on-transparent icons). Add specimen shots of the library table
   with journal icons and of the inspector; Claude captures and reviews them (AWAITING
   CAPTURE).
+  Done (a10-icons): `renderer/source-icon.tsx` (`SourceIcon`, `SiteIcon`, `ContainerIcon`, `ContainerCell`,
+  `venueIcon`, `iconUrl`) + `source-icon.css`; tokens `--kx-icon-tile-dark-glyph`/`-light-glyph` in all
+  three blocks. One-line hooks: library table title + journal column, library list and search hits,
+  linked-works list, source page badge + Journal/Publisher fields, tabs (`content-title` `icon` →
+  `view.icon`), global search results, cite picker; served by `key-media://icons/` (immutable cache).
+  The panel's Save view uses `siteIcon.dataUrl` (a10-panel). Passed: `source-icon.test.tsx` (4) and the
+  full app vitest (198 files, 932 tests). Specimens captured headlessly and reviewed by a10-icons:
+  `node scripts/icon-specimen.cjs` → `/tmp/key-icon-shots/icons-{library-table,library-list,inspector}-{light,dark}.png`.
 
 ## Progress
 
@@ -430,3 +460,7 @@ existing A4 adapters/bridge/extractor and the full local corpus. Plan replaces t
 placeholder; no runtime behavior changed yet. No test has been claimed from a
 previous stream's record. Prior-art/API reading began with Chrome sidePanel,
 Obsidian Web Clipper, text-field-edit, Harper and html-metadata upstream pages.
+
+2026-11-30 (a10-icons): items 23 and 25–27 done; see their notes. The icon specimens are
+outside `specimen-shots.mjs` (own script, own /tmp directory) so B1's specimen manifest is
+untouched.
