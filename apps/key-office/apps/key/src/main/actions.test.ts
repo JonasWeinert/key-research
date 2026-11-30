@@ -1,4 +1,5 @@
 import { kernel } from "./kernel/client";
+import { packageDesktopSpecs } from "./api/testing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, type ActionHosts } from "./actions";
@@ -8,7 +9,12 @@ import { ActionRunError, unwrapActionReply, type ActionCatalogue } from "../shar
 import type { ActionSpec as OfficeSpec } from "./office-actions";
 import type { IpcMain } from "electron";
 
-const desktop = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/desktop.json", import.meta.url), "utf8"));
+// As the host lists them: key-actions' catalogue and the plugin packages' manifest actions.
+const desktop = (): ActionCatalogue => {
+  const catalogue: ActionCatalogue = JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/desktop.json", import.meta.url), "utf8"));
+  catalogue.actions.push(...packageDesktopSpecs());
+  return catalogue;
+};
 const officeSpec = (name = "document.info"): OfficeSpec => ({ name, title: "Document info", description: "Read existing document properties", kinds: ["docx", "pptx"], mutates: false, params: { type: "object", required: ["doc"] }, result: { type: "object" } });
 function fixture() {
   const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop() : { ok: true, result: { id: "s", title: "Unchanged result" } });

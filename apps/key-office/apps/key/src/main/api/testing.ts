@@ -9,7 +9,7 @@ import type { UiWindow } from "../../shared/actions-ui";
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
 export const grant = (patch: Partial<ApiGrant> = {}): ApiGrant => ({ readOnly: false, workspaceIds: null, actionNames: null, preapprovedDestructive: true, os: [...OS_SERVICES], openExternalUrl: true, fileRoots: [], ...patch });
 const plugins = new URL("../../../../../../../plugins/", import.meta.url);
-function packageDesktopSpecs(): ActionCatalogue["actions"] {
+export function packageDesktopSpecs(): ActionCatalogue["actions"] {
   return readdirSync(plugins).filter((dir) => dir.startsWith("org.key.")).flatMap((dir) => {
     let manifest: { contributes?: { actions?: Record<string, any>[] } };
     try { manifest = JSON.parse(readFileSync(new URL(`${dir}/manifest.json`, plugins), "utf8")); } catch { return []; }
