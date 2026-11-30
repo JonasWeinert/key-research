@@ -9097,7 +9097,7 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/public-citations.ts",
-      "line": 8,
+      "line": 7,
       "method": "libraryAction",
       "name": "library.cite.links",
       "dynamic": false
@@ -9195,84 +9195,84 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 72,
+      "line": 71,
       "method": "libraryAction",
       "name": "library.endnote.libraries",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 73,
+      "line": 72,
       "method": "libraryAction",
       "name": "library.endnote.preview",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 74,
+      "line": 73,
       "method": "libraryAction",
       "name": "library.endnote.import",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 75,
+      "line": 74,
       "method": "libraryAction",
       "name": "library.endnote.configure",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 76,
+      "line": 75,
       "method": "libraryAction",
       "name": "library.endnote.status",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 77,
+      "line": 76,
       "method": "libraryAction",
       "name": "library.endnote.sync",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 78,
+      "line": 77,
       "method": "libraryAction",
       "name": "library.endnote.progress",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 118,
+      "line": 117,
       "method": "libraryAction",
       "name": "library.bibFile.list",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 119,
+      "line": 118,
       "method": "libraryAction",
       "name": "library.bibFile.link",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 120,
+      "line": 119,
       "method": "libraryAction",
       "name": "library.bibFile.update",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 121,
+      "line": 120,
       "method": "libraryAction",
       "name": "library.bibFile.unlink",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/reference-managers-api.ts",
-      "line": 122,
+      "line": 121,
       "method": "libraryAction",
       "name": "library.bibFile.sync",
       "dynamic": false
@@ -9972,14 +9972,14 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/workspace-settings-api.ts",
-      "line": 19,
+      "line": 18,
       "method": "libraryAction",
       "name": "library.settings.update",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/workspace-settings-api.ts",
-      "line": 19,
+      "line": 18,
       "method": "libraryAction",
       "name": "library.settings.get",
       "dynamic": false
