@@ -169,6 +169,7 @@ export type PageCapability =
   | "readDocument"
   | "detectIdentifiers"
   | "clip"
+  | "insertAtCursor"
   | "fetchPdf"
   | "readCaptions"
   | "annotate"
@@ -392,6 +393,8 @@ export interface BrowserContributions {
   sites?: SiteRule[];
   pageActions?: PageAction[];
   panelSections?: PanelSection[];
+  /** Extra fields on the add-on's Save card. */
+  saveFields?: SaveField[];
 }
 
 export interface SiteRule {
@@ -400,7 +403,7 @@ export interface SiteRule {
   extractor?: string | null;
 }
 
-export type PagePlacement = "panel" | "contextMenu" | "toolbar";
+export type PagePlacement = "panel" | "contextMenu" | "toolbar" | "pill";
 
 export interface PageAction {
   id: string;
@@ -408,6 +411,28 @@ export interface PageAction {
   placement: PagePlacement;
   action: string;
   matches: string[];
+  /** Page capabilities whose results go with the call (each needs its grant on the site). */
+  capabilities?: PageCapability[];
+  /** A symbol from the add-on's fixed icon set. */
+  icon?: string | null;
+}
+
+export type SaveFieldInput = "text" | "choice" | "toggle";
+
+export interface SaveFieldOption {
+  value: string;
+  label: string;
+}
+
+/** A field on the add-on's Save card; on save, `action` runs in Key with `{sourceId, url, value}`. */
+export interface SaveField {
+  id: string;
+  label: string;
+  input: SaveFieldInput;
+  options?: SaveFieldOption[];
+  placeholder?: string | null;
+  matches: string[];
+  action: string;
 }
 
 export interface PanelSection {

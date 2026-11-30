@@ -765,7 +765,12 @@
         {
           "type": "string",
           "const": "clip",
-          "description": "Save the page, selection, PDF, image or link to Key."
+          "description": "Capture: save the page, selection, PDF, image or link to Key."
+        },
+        {
+          "type": "string",
+          "const": "insertAtCursor",
+          "description": "Insert text (a citation, a quote) at the caret in the page's focused editor."
         },
         {
           "type": "string",
@@ -1752,6 +1757,13 @@
           "items": {
             "$ref": "#/$defs/PanelSection"
           }
+        },
+        "saveFields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SaveField"
+          },
+          "description": "Extra fields on the add-on's Save card."
         }
       },
       "description": "Declarative contributions the browser add-on interprets. No code reaches the add-on."
@@ -1807,6 +1819,20 @@
           "items": {
             "type": "string"
           }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PageCapability"
+          },
+          "description": "The page capabilities whose results go with the call (each needs its grant on the site)."
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A symbol from the add-on's fixed icon set."
         }
       },
       "required": [
@@ -1822,7 +1848,8 @@
       "enum": [
         "panel",
         "contextMenu",
-        "toolbar"
+        "toolbar",
+        "pill"
       ]
     },
     "PanelSection": {
@@ -1852,6 +1879,74 @@
         "render"
       ],
       "description": "A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer."
+    },
+    "SaveField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/SaveFieldInput"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SaveFieldOption"
+          }
+        },
+        "placeholder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "action": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "input",
+        "matches",
+        "action"
+      ],
+      "description": "A field on the add-on's Save card, drawn with its fixed controls. On save, `action` runs\nin Key with `{sourceId, url, value}`."
+    },
+    "SaveFieldInput": {
+      "type": "string",
+      "enum": [
+        "text",
+        "choice",
+        "toggle"
+      ]
+    },
+    "SaveFieldOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ]
     },
     "HookRegistration": {
       "type": "object",

@@ -88,6 +88,9 @@ fn run() -> Result<(), String> {
     let background = lane("background", key_store::priority::background_threads(), 32, Class::Background)?;
     // The workers the host starts (indexing, lookups, feeds…) inherit this thread's class.
     key_store::priority::set_thread_class(Class::Background);
+    // Site extractors from plugins (`metadata.extractors`) run in key-plugin-host; main names
+    // its socket. Without one, web pages read with Key's generic reading alone.
+    key_store::web_meta::extractors::SocketExtractors::install_from_env();
     let host = Arc::new(backend::Host::new(root)?);
     // The request loop reads at the user's pace.
     key_store::priority::set_thread_class(Class::Interactive);

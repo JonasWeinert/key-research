@@ -2723,6 +2723,7 @@ dependencies = [
  "key-extension-package",
  "key-extension-wasm",
  "key-plugin-api",
+ "key-store",
  "serde",
  "serde_json",
  "tempfile",

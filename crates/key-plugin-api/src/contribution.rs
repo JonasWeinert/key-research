@@ -438,6 +438,9 @@ pub struct BrowserContributions {
     pub page_actions: Vec<PageAction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub panel_sections: Vec<PanelSection>,
+    /// Extra fields on the add-on's Save card.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub save_fields: Vec<SaveField>,
 }
 
 /// On matching pages, run these capabilities and send the results to `extractor` in Key.
@@ -456,6 +459,8 @@ pub enum PagePlacement {
     Panel,
     ContextMenu,
     Toolbar,
+    // The floating pill on the page.
+    Pill,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -467,6 +472,43 @@ pub struct PageAction {
     /// The Key action run with the capability results the rule allows on this site.
     pub action: String,
     pub matches: Vec<String>,
+    /// The page capabilities whose results go with the call (each needs its grant on the site).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub capabilities: Vec<crate::PageCapability>,
+    /// A symbol from the add-on's fixed icon set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SaveFieldInput {
+    Text,
+    Choice,
+    Toggle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveFieldOption {
+    pub value: String,
+    pub label: String,
+}
+
+/// A field on the add-on's Save card, drawn with its fixed controls. On save, `action` runs
+/// in Key with `{sourceId, url, value}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveField {
+    pub id: String,
+    pub label: String,
+    pub input: SaveFieldInput,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SaveFieldOption>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    pub matches: Vec<String>,
+    pub action: String,
 }
 
 /// A side-panel section: a kit tree rendered in Key and drawn by the add-on's own renderer.

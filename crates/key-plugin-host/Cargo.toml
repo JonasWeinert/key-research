@@ -23,6 +23,7 @@ url = { workspace = true }
 wasmtime = { version = "=45.0.1", default-features = false, features = ["anyhow", "component-model", "cranelift", "runtime", "std"] }
 
 [dev-dependencies]
+key-store = { path = "../key-store" }
 tempfile = { workspace = true }
 wat = "1.253.0"
 wit-component = "0.254.0"
