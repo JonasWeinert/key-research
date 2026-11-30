@@ -57,19 +57,19 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
  *  editor's one page, shown alone (its settings are the editor's, per document and session). */
 export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow" | "format">, page: string, params?: Record<string, unknown>): boolean {
   const { workspaceId, viewId } = context;
-  const act = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, payload).catch((e) => toast(String(e).replace(/^Error: /, "")));
+  const act = (run: () => Promise<unknown>) => void run().catch((e) => toast(String(e).replace(/^Error: /, "")));
   switch (page) {
     case "new":
-      act("open-document", { workspaceId, ...(context.format === "pptx" ? { format: "pptx" } : {}) });
+      act(() => shellUi.openDocument({ workspaceId, ...(context.format === "pptx" ? { format: "pptx" as const } : {}) }));
       return true;
     case "open":
-      act("choose-document", {});
+      act(() => shellUi.chooseDocument());
       return true;
     case "save":
       context.saveNow();
       return true;
     case "saveAs":
-      act("save-document", { viewId, saveAs: true });
+      act(() => shellUi.saveDocument(viewId, true));
       return true;
     // Export (the engine's File › Export, a menu's): Key's Share for this document, whose
     // Export as has every format (renderer/share).
@@ -77,7 +77,7 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
       openShare({ target: { kind: context.format === "pptx" ? "presentation" : "document", title: "", workspaceId, viewId }, at: pointer });
       return true;
     case "print":
-      act("print-document", { viewId, ...printRange(params) });
+      act(() => shellUi.printDocument({ viewId, ...printRange(params) }));
       return true;
     case "info":
       window.dispatchEvent(new CustomEvent(SHOW_DOCUMENT_INFO, { detail: viewId }));
@@ -86,7 +86,7 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     case "home":
       return true;
     case "close":
-      act("close-view", { viewId });
+      act(() => shellUi.closePane(viewId));
       return true;
     // Proofing and Language options are Key's, for every editor: Settings › Spelling & AutoCorrect.
     case "options":
@@ -288,16 +288,16 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     // document a command made (Labels, Envelopes, Merge, Compare into a new document): the
     // engine has it open already, unsaved, and it saves itself as a new document does.
     openDocument: (open) =>
-      void bridge()
-        .tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
+      void shellUi
+        .openDocument({ workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
         .catch((e) => toast(String(e).replace(/^Error: /, ""))),
     // Slide Show: Key's show window full screen on the chosen display, the presenter view on the
     // other (main/slide-show.ts).
     ...(context.format === "pptx"
       ? {
           present: (request: { doc: number; from: number; rehearse?: boolean }) =>
-            void bridge()
-              .tabAction("start-show", { viewId: context.viewId, from: request.from, ...(request.rehearse ? { rehearse: true } : {}) })
+            void shellUi
+              .startShow({ viewId: context.viewId, from: request.from, ...(request.rehearse ? { rehearse: true } : {}) })
               .catch((e) => toast(String(e).replace(/^Error: /, ""))),
         }
       : {}),

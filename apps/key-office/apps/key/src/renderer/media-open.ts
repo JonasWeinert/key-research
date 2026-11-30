@@ -1,4 +1,4 @@
-import { bridge } from "./library-api";
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import type { MediaAnchor } from "./media-types";
 export const MEDIA_FOCUS_EVENT = "key:media-focus";
@@ -11,5 +11,5 @@ export async function openMediaSource(workspaceId: string, sourceId: string, fra
         const anchor = await libraryAction("library.media.parseAnchor", { workspaceId, fragment });
         focusMediaSource(workspaceId, sourceId, anchor);
     }
-    return bridge().tabAction("open-content", { section: "source", workspaceId, sourceId, title: title || "Media", ...where });
+    return shellUi.openContent({ section: "source", workspaceId, sourceId, title: title || "Media", ...where });
 }

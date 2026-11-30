@@ -458,7 +458,7 @@ export default function WorkspaceSection({
     } else if (entry.kind === "file") {
       const file = files.get(entry.id);
       if (!file) return;
-      await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name: next });
+      await shellUi.renameFile(workspaceId, file.absPath, next);
       readFiles([entry.id]);
     }
   };
@@ -537,7 +537,7 @@ export default function WorkspaceSection({
       } else if (entry?.kind === "file") {
         const file = files.get(entry.id);
         if (!file) continue;
-        const [copy] = (await bridge().tabAction("files-duplicate", { workspaceId, paths: [file.absPath] })) as unknown as string[];
+        const [copy] = await shellUi.duplicateFiles(workspaceId, [file.absPath]);
         const found = copy ? await libraryAction("library.document.file", { workspaceId, path: copy }).catch(() => null) : null;
         if (found?.id) {
           setFiles((now) => new Map(now).set(found.id!, found as LinkedFile));
@@ -566,7 +566,7 @@ export default function WorkspaceSection({
     }
     // Files copied in Finder (or here): documents are copied in.
     const pasted = [...(data?.files ?? [])].map((f) => bridge().pathForFile(f)).filter(Boolean);
-    const paths = pasted.length ? pasted : ((await bridge().tabAction("clipboard-files", {})) as unknown as { files: string[] }).files;
+    const paths = pasted.length ? pasted : (await shellUi.clipboardFiles()).files;
     if (!paths.length) return;
     const { target, folder } = pasteTarget(key);
     const result = await addDocuments(workspaceId, paths, target, { tracked: "copy", open: false });
@@ -583,7 +583,7 @@ export default function WorkspaceSection({
     if (paths.length) {
       // Files go on the clipboard as Finder's, to paste here or in Finder.
       clip.current = undefined;
-      void bridge().tabAction("clipboard-write-files", { paths });
+      void shellUi.copyFiles(paths);
       return toast(paths.length === 1 ? `Copied “${paths[0].split("/").pop()}”` : `Copied ${paths.length} files`);
     }
     const items = keys.flatMap((k) => (byKey.get(k) ? [byKey.get(k)!] : []));

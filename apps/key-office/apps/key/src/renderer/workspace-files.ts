@@ -151,7 +151,7 @@ export async function addDocuments(workspaceId: string, paths: string[], target:
   if (!documents.length) return { added: [], unsupported: paths, failed: [] };
   const remembered = options.alwaysAsk ? undefined : rememberedChoice();
   const send = (tracked: "ask" | TrackedChoice) =>
-    bridge().tabAction("workspace-add-files", { workspaceId, paths: documents, folderId: target.folderId, dir: target.dir, tracked, open: options.open }) as unknown as Promise<AddFilesResult>;
+    shellUi.addWorkspaceFiles<AddFilesResult>({ workspaceId, paths: documents, folderId: target.folderId, dir: target.dir, tracked, open: options.open });
   let result = await send(options.tracked ?? remembered ?? "ask");
   const label = target.label ?? result.folder?.name ?? "Documents";
   let usedRemembered = !options.tracked && !!remembered;

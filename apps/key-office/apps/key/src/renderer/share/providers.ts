@@ -10,8 +10,8 @@ import { openHighlightExport } from "../export-events";
 import { couldNot } from "../../shared/plain-error";
 import { registerShareProvider, type ShareAction, type ShareContext, type ShareContribution, type ShareTarget } from "./registry";
 import { shellUi } from "../actions-shell";
+import type { UiActionParams } from "../../shared/actions-ui";
 
-const tab = (name: string, payload: Record<string, unknown>) => bridge().tabAction(name, payload);
 const reported = (what: string, run: (context: ShareContext) => Promise<unknown>) => async (context: ShareContext) => {
   try {
     await run(context);
@@ -21,7 +21,7 @@ const reported = (what: string, run: (context: ShareContext) => Promise<unknown>
 };
 
 /** The share sheet with what main makes or has (main/share.ts, the `share-sheet` tab action). */
-export const shareSheet = (at: ShareContext["at"], payload: Record<string, unknown>) => tab("share-sheet", { ...payload, x: at.x, y: at.y });
+export const shareSheet = (at: ShareContext["at"], payload: Omit<UiActionParams["os.share.show"], "windowId" | "x" | "y">) => shellUi.shareSheet({ ...payload, x: at.x, y: at.y });
 
 const sources = (t: ShareTarget) => (t.items ?? []).filter(({ item }) => item.kind === "source");
 const wholeSources = (t: ShareTarget) => sources(t).filter(({ item }) => !item.anchor);
@@ -77,7 +77,7 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
   return {
     send: [{ id: "file", label: `${kindLabel} file`, icon: kindLabel === "PDF" ? "filePdf" : "doc", detail: "Mail, Messages, AirDrop…", run: ({ at }) => shareSheet(at, { paths: [path] }).then(() => undefined) }],
     more: [
-      ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => tab("share-print", { path, title: t.title })) }] : []),
+      ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => shellUi.sharePrint(path, t.title)) }] : []),
       { id: "reveal", label: "Show in Finder", icon: "folder", run: () => shellUi.revealPath(path) },
     ],
   };
@@ -89,7 +89,7 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
 function pdfProvider(t: ShareTarget): ShareContribution {
   const file = fileActions(t, "PDF");
   return {
-    send: [...(file.send ?? []), ...(t.temp && t.url ? [{ id: "web-link", label: "Link to the PDF", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url] }).then(() => undefined) }] : [])],
+    send: [...(file.send ?? []), ...(t.temp && t.url ? [{ id: "web-link", label: "Link to the PDF", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url!] }).then(() => undefined) }] : [])],
     export: sourceExports(t),
     copy: copyActions(t),
     more: [
@@ -103,7 +103,7 @@ function pdfProvider(t: ShareTarget): ShareContribution {
 function sourceProvider(t: ShareTarget): ShareContribution {
   const file = fileActions(t, /\.pdf$/i.test(t.path ?? "") ? "PDF" : "Original");
   return {
-    send: [...(file.send ?? []), ...(t.url ? [{ id: "web-link", label: "Web address", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url] }).then(() => undefined) }] : [])],
+    send: [...(file.send ?? []), ...(t.url ? [{ id: "web-link", label: "Web address", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url!] }).then(() => undefined) }] : [])],
     export: sourceExports(t),
     copy: copyActions(t),
     more: file.more,
@@ -149,7 +149,7 @@ function noteProvider(t: ShareTarget): ShareContribution {
   };
   return {
     send: [{ id: "markdown-file", label: "Markdown file", icon: "fileMarkdown", detail: "Mail, Messages, AirDrop…", run: reported("share the note", async ({ at }) => shareSheet(at, { textFile: { text: await markdown(), name: t.title, extension: "md" } })) }],
-    export: [{ id: "markdown", label: "Markdown…", icon: "fileMarkdown", run: reported("export the note", async () => tab("share-save", { text: await markdown(), name: t.title, extension: "md", filterName: "Markdown" })) }],
+    export: [{ id: "markdown", label: "Markdown…", icon: "fileMarkdown", run: reported("export the note", async () => shellUi.shareSave({ text: await markdown(), name: t.title, extension: "md", filterName: "Markdown" })) }],
     copy: [
       ...copyActions(t),
       {
@@ -185,7 +185,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
         label: `${f.label}…`,
         icon: (f.id === "pdf" || f.id.startsWith("pdf-") ? "filePdf" : f.id === "md" ? "fileMarkdown" : "doc") as ShareAction["icon"],
         secondary: !primary.has(f.id),
-        run: () => tab("export-document", { viewId, format: f.id }).then(() => undefined),
+        run: () => shellUi.exportDocument(viewId, f.id).then(() => undefined),
       })),
       // Export for Zotero / Word / Plain citations (an office action), when main's list has no entry for it.
       ...(t.exportActions ?? []).flatMap((a) =>
@@ -194,15 +194,15 @@ function documentProvider(t: ShareTarget): ShareContribution {
           label: `${o.title}…`,
           icon: "quote" as const,
           detail: "A Word copy; this document stays as it is",
-          run: reported("export the document", () => tab("share-office-export", { viewId, action: a.name, option: o.value, label: o.title })),
+          run: reported("export the document", () => shellUi.shareOfficeExport({ viewId, action: a.name, option: o.value, label: o.title })),
         })),
       ),
     ],
     copy: copyActions(t),
     more: [
       ...(t.prints?.length
-        ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => tab("print-document", { viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
-        : [{ id: "print", label: "Print…", icon: "print" as const, run: () => tab("print-document", { viewId }).then(() => undefined) }]),
+        ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => shellUi.printDocument({ viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
+        : [{ id: "print", label: "Print…", icon: "print" as const, run: () => shellUi.printDocument({ viewId }).then(() => undefined) }]),
       ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => shellUi.revealPath(t.path!) }] : []),
     ],
   };

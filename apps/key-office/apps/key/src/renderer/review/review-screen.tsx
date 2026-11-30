@@ -1262,7 +1262,7 @@ export async function openFullText(invoke: StageProps["invoke"], workspaceId: st
   }
   if (!hash) return false;
   await shellUi.openSource({ workspaceId, sourceId, title: source.title || "Untitled", read: true, pdf: { documentId: hash, documentHash: hash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId } });
-  await bridge().tabAction("split", { viewId: `pdf:${workspaceId}:${hash}`, edge: "right" });
+  await shellUi.splitPane(`pdf:${workspaceId}:${hash}`, "right");
   return true;
 }
 

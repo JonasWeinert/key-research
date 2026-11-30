@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { legacyShellVerb } from "./test-action-host";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const cite = vi.hoisted(() => ({ bibliography: vi.fn(), writeRichClipboard: vi.fn() }));
 vi.mock("./cite", () => ({ ...cite, inTextCitation: vi.fn(), renderCitations: vi.fn(), rtfDocument: vi.fn(), rtfText: vi.fn() }));
@@ -74,7 +75,8 @@ it("uses the collection's ordered source page for bibliography and handles empty
 it("keeps document anchors and split placement when opening a source, with the existing page fallback",async()=>{
   const fixture=host();setShellContext({viewId:"origin-pane"});fixture.replies.store_source={...source,filePath:"/tmp/proof.docx"};
   openItemAt({kind:"source",id:source.id,anchor:"heading:methods"},"split","Document",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("open-document",{path:"/tmp/proof.docx",workspaceId,placement:"split",fromViewId:"origin-pane",anchor:"heading:methods"}));
+  // ui.document.open, read as the open-document verb main runs (test-action-host).
+  await vi.waitFor(()=>expect(fixture.tabAction.mock.calls.map(([name,params])=>name==="ui.document.open"?legacyShellVerb(name,params):[name,params])).toContainEqual(["open-document",{path:"/tmp/proof.docx",workspaceId,placement:"split",fromViewId:"origin-pane",anchor:"heading:methods"}]));
   expect(fixture.calls[0]).toEqual({command:"store_source",args:{id:source.id},workspace:workspaceId});expect(fixture.openPath).not.toHaveBeenCalled();
   fixture.tabAction.mockClear();fixture.replies.store_source=()=>{throw Error("Unavailable source");};
   openItemAt({kind:"source",id:source.id,anchor:"heading:missing"},"split","Fallback",workspaceId,fixture.invoke);

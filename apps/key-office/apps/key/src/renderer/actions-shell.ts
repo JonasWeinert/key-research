@@ -1,5 +1,7 @@
 /** The shell's content verbs as explicit ui.* catalogue calls from this window's own views. */
 import { bridge, type ZoteroInstall } from "./library-api";
+import { libraryAction } from "./actions-library";
+import { ADD_SOURCES_DIALOG, LINK_FOLDER_DIALOG, pathRequestDialog, pathsRequestDialog, type OsOpenDialog, type OsSaveDialog, type PathRequest } from "../shared/actions-os";
 import { validateUiAction, type UiActionName, type UiActionParams, type UiPlacement, type UiShellContent, type UiWindow } from "../shared/actions-ui";
 
 let ownWindow: number | undefined;
@@ -50,21 +52,75 @@ export const shellUi = {
   searchPreview: (preview: Omit<UiActionParams["ui.search.preview"], "windowId">) => run("ui.search.preview", defined(preview)),
   readerFocus: (target: Omit<UiActionParams["ui.reader.focus"], "windowId">) => run("ui.reader.focus", defined(target)),
   runCommand: (viewId: string, commandId: string) => run("ui.command.run", { viewId, commandId }),
-  // Dialogs and other apps, over this window. Each answers what its legacy IPC answered.
-  addFiles: async (workspaceId: string, collectionId?: string | null) =>
-    (await run<"ui.files.add", { sources: unknown[] }>("ui.files.add", { workspaceId, ...(collectionId ? { collectionId } : {}) })).sources,
-  importPaths: async (workspaceId: string, paths: string[], collectionId?: string | null) =>
-    (await run<"ui.paths.import", { sources: unknown[] }>("ui.paths.import", { workspaceId, paths, ...(collectionId ? { collectionId } : {}) })).sources,
-  choosePath: async (request: Omit<UiActionParams["ui.path.choose"], "windowId">) => (await run<"ui.path.choose", { path: string | null }>("ui.path.choose", defined(request))).path,
-  choosePaths: async (request: Omit<UiActionParams["ui.paths.choose"], "windowId">) => (await run<"ui.paths.choose", { paths: string[] }>("ui.paths.choose", defined(request))).paths,
+  // Dialogs and other apps over this window (os.*), each answering what its preload call answered.
+  openDialog: async (request: OsOpenDialog) => (await run<"os.dialog.open", { paths: string[] }>("os.dialog.open", defined(request))).paths,
+  saveDialog: async (request: OsSaveDialog) => (await run<"os.dialog.save", { path: string | null }>("os.dialog.save", defined(request))).path,
+  /** The older one-path request: a file to open or save, or a folder; null when cancelled. */
+  choosePath: async (request: PathRequest) => {
+    const asked = pathRequestDialog(defined(request));
+    return "save" in asked ? shellUi.saveDialog(asked.save) : (await shellUi.openDialog(asked.open))[0] ?? null;
+  },
+  choosePaths: (request: { title?: string; allowFolders?: boolean }) => shellUi.openDialog(pathsRequestDialog(request)),
+  /** Files as library sources (library.import.files), in a collection when given. */
+  importPaths: (workspaceId: string, paths: string[], collectionId?: string | null) =>
+    libraryAction("library.import.files", { workspaceId, paths, collectionId: collectionId ?? null }) as Promise<unknown[]>,
+  /** Add sources: the files chosen, imported; none when cancelled. */
+  addFiles: async (workspaceId: string, collectionId?: string | null) => {
+    const paths = await shellUi.openDialog(ADD_SOURCES_DIALOG);
+    return paths.length ? shellUi.importPaths(workspaceId, paths, collectionId) : [];
+  },
+  /** Link a folder: the chooser, then library.folder.link (main's watcher follows it). Null when cancelled. */
+  linkFolder: async <T,>(workspaceId: string) => {
+    const [path] = await shellUi.openDialog(LINK_FOLDER_DIALOG);
+    return path ? (libraryAction("library.folder.link", { workspaceId, path }) as Promise<T>) : null;
+  },
   zoteroPlugin: async (op?: UiActionParams["ui.zotero.plugin"]["op"]) =>
     (await run<"ui.zotero.plugin", { plugin: { file: string | null; install?: ZoteroInstall; error?: string } | null }>("ui.zotero.plugin", op ? { op } : {})).plugin,
-  fileOpenIn: async (path: string, application?: string) =>
-    (await run<"ui.file.openIn", { menu: { apps: { id: string; title: string }[]; preferred: string } | null }>("ui.file.openIn", { path, ...(application === undefined ? {} : { application }) })).menu ?? undefined,
-  openPath: async (path: string) => void (await run("ui.file.open", { path })),
-  revealPath: async (path: string) => void (await run("ui.file.reveal", { path })),
-  linkFolder: async <T,>(workspaceId: string) => (await run<"ui.folder.link", { folder: T | null }>("ui.folder.link", { workspaceId })).folder,
+  fileOpenIn: async (path: string, app?: string) =>
+    (await run<"os.file.openWith", { menu: { apps: { id: string; title: string }[]; preferred: string } | null }>("os.file.openWith", { path, ...(app === undefined ? {} : { app }) })).menu ?? undefined,
+  openPath: async (path: string) => void (await run("os.file.open", { path })),
+  revealPath: async (path: string) => void (await run("os.file.reveal", { path })),
   /** A link, as the legacy open-url verb's payload: placement "split"/"here" beside fromViewId. */
-  openUrl: ({ placement, fromViewId, ...link }: Omit<UiActionParams["ui.url.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
-    run("ui.url.open", { ...defined(link), ...(link.pdfFor ? { pdfFor: defined(link.pdfFor) } : {}), ...placementOf(placement, fromViewId) }),
+  openUrl: ({ placement, fromViewId, ...link }: Omit<UiActionParams["os.url.open"], "windowId" | "placement"> & { placement?: string; fromViewId?: string }) =>
+    run("os.url.open", { ...defined(link), ...(link.pdfFor ? { pdfFor: defined(link.pdfFor) } : {}), ...placementOf(placement, fromViewId) }),
+  // The shell's remaining verbs (shared/actions-ui-verbs.ts), each answering what its verb answered.
+  panelTab: (viewId: string, tab: string) => run("ui.panel.tab", { viewId, tab }),
+  panelPopOut: (viewId: string) => run("ui.panel.popOut", { viewId }),
+  panelClose: (viewId: string) => run("ui.panel.close", { viewId }),
+  panelResize: (viewId: string, ratio: number, done?: boolean) => run("ui.panel.resize", { viewId, ratio, ...(done ? { done } : {}) }),
+  webPanel: async (viewId: string, tab: string) => (await run<"ui.web.panel", { panel: string | false }>("ui.web.panel", { viewId, tab })).panel,
+  webPage: (viewId: string, op: string, url?: string) => run("ui.web.page", defined({ viewId, op, url })),
+  findPdfBanner: (viewId: string, op: string, url?: string, at?: { x: number; y: number }) => run("ui.web.findPdf", defined({ viewId, op, url, ...at })),
+  browserOpen: <T,>(url: string, review: UiActionParams["ui.browser.open"]["review"]) => run<"ui.browser.open", T>("ui.browser.open", { url, review: defined(review) }),
+  browserBounds: <T,>(id: string, rect: UiActionParams["ui.browser.bounds"]["rect"]) => run<"ui.browser.bounds", T>("ui.browser.bounds", { id, rect }),
+  browserClose: <T,>(id: string) => run<"ui.browser.close", T>("ui.browser.close", { id }),
+  browserNavigate: <T,>(id: string, url: string) => run<"ui.browser.navigate", T>("ui.browser.navigate", { id, url }),
+  browserReject: <T,>(id: string, why?: string) => run<"ui.browser.reject", T>("ui.browser.reject", defined({ id, why })),
+  browserHistory: (id: string, step: -1 | 1) => run("ui.browser.history", { id, step }),
+  splitPane: (viewId: string, edge?: "left" | "right") => run("ui.pane.split", defined({ viewId, edge })),
+  closePane: (viewId: string) => run("ui.pane.close", { viewId }),
+  /** A document tab, from the legacy open-document payload (placement "split"/"here" beside fromViewId). */
+  openDocument: ({ placement, fromViewId, ...open }: Omit<UiActionParams["ui.document.open"], "windowId" | "placement"> & { placement?: unknown; fromViewId?: unknown }) =>
+    run("ui.document.open", { ...defined(open), ...placementOf(placement, fromViewId) }),
+  chooseDocument: () => run("ui.document.choose", {}),
+  saveDocument: <T,>(viewId: string, saveAs?: boolean) => run<"ui.document.save", T>("ui.document.save", defined({ viewId, saveAs })),
+  autosaveDocument: <T,>(viewId: string, force?: boolean) => run<"ui.document.autosave", T>("ui.document.autosave", defined({ viewId, force })),
+  documentRecovery: <T,>(viewId: string, request: { action?: "discard" | "restore"; id?: string } = {}) => run<"ui.document.recovery", T>("ui.document.recovery", defined({ viewId, ...request })),
+  printDocument: <T,>(request: Omit<UiActionParams["ui.document.print"], "windowId">) => run<"ui.document.print", T>("ui.document.print", defined(request)),
+  exportDocument: (viewId: string, format?: string) => run("ui.document.export", defined({ viewId, format })),
+  startShow: (request: Omit<UiActionParams["ui.slideShow.start"], "windowId">) => run("ui.slideShow.start", defined(request)),
+  linkProjectFolder: (workspaceId: string, projectId: string) => run("ui.project.linkFolder", { workspaceId, projectId }),
+  addWorkspaceFiles: <T,>(request: Omit<UiActionParams["ui.workspace.addFiles"], "windowId">) => run<"ui.workspace.addFiles", T>("ui.workspace.addFiles", defined(request)),
+  clipboardFiles: () => run<"ui.clipboard.readFiles", { files: string[]; text: string }>("ui.clipboard.readFiles", {}),
+  copyFiles: (paths: string[]) => run("ui.clipboard.writeFiles", { paths }),
+  renameFile: async (workspaceId: string, path: string, name: string) => (await run<"ui.file.rename", { path: string }>("ui.file.rename", { workspaceId, path, name })).path,
+  duplicateFiles: async (workspaceId: string, paths: string[]) => (await run<"ui.file.duplicate", { paths: string[] }>("ui.file.duplicate", { workspaceId, paths })).paths,
+  trashFiles: async (workspaceId: string, paths: string[]) => (await run<"ui.file.trash", { paths: string[] }>("ui.file.trash", { workspaceId, paths })).paths,
+  shareInfo: async <T,>(viewId: string) => (await run<"ui.share.info", { info: T | null }>("ui.share.info", { viewId })).info,
+  shareSheet: <T,>(request: Omit<UiActionParams["os.share.show"], "windowId">) => run<"os.share.show", T>("os.share.show", defined(request)),
+  shareSave: <T,>(request: Omit<UiActionParams["ui.share.save"], "windowId">) => run<"ui.share.save", T>("ui.share.save", defined(request)),
+  sharePrint: <T,>(path: string, title?: string) => run<"ui.share.print", T>("ui.share.print", defined({ path, title })),
+  shareOfficeExport: <T,>(request: Omit<UiActionParams["ui.share.officeExport"], "windowId">) => run<"ui.share.officeExport", T>("ui.share.officeExport", defined(request)),
+  fullScreen: async () => (await run<"ui.window.fullScreen", { fullScreen: boolean }>("ui.window.fullScreen", {})).fullScreen,
+  splitRight: (tabId?: string) => run("ui.tab.splitRight", tabId ? { tabId } : {}),
 };

@@ -4,6 +4,7 @@
 // here. The attempt lasts while this is open: across pages, sign-ins and proxies, until a PDF is
 // caught or the person closes it. A caught PDF is checked (is it this record's work, more than a
 // preview page?) and attached to the record (kept with the review), and the reader takes over.
+import { shellUi } from "../actions-shell";
 import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
@@ -52,7 +53,6 @@ export function onFullTextChanged(listener: () => void) {
 type State = { id: string; web?: WebBarState & { findPdf?: FindPdfBannerState }; pdf?: { name: string; size: number; url: string }; request?: string; closed?: boolean };
 type Question = { kind: "other" | "preview" | "large"; text: string; detail?: string };
 
-const tab = (action: string, payload: Record<string, unknown>) => bridge().tabAction(action, payload) as Promise<any>;
 const LARGE = 150 * 1024 * 1024;
 
 export function ReviewBrowser(props: StageProps & { view: RecordView; url: string; fromList?: boolean; onClose: () => void; onAttached: () => void }) {
@@ -69,11 +69,11 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
   useEffect(() => {
     let live = true;
     let opened = "";
-    void tab("embedded-browser-open", { url, review: { workspaceId, reviewId, recordId: view.meta.id, title: view.meta.title } })
+    void shellUi.browserOpen<{ id: string; state: State }>(url, { workspaceId, reviewId, recordId: view.meta.id, title: view.meta.title })
       .then((r: { id: string; state: State }) => {
         opened = r.id;
         if (live) setState(r.state);
-        else void tab("embedded-browser-close", { id: r.id });
+        else void shellUi.browserClose(r.id);
       })
       .catch((e) => notify(errorText(e), "error"));
     const off = bridge().on("embedded-browser", (value) => {
@@ -85,7 +85,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
     return () => {
       live = false;
       off?.();
-      if (opened) void tab("embedded-browser-close", { id: opened });
+      if (opened) void shellUi.browserClose(opened);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.meta.id, url]);
@@ -101,7 +101,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
       const key = JSON.stringify(rect);
       if (key === last) return;
       last = key;
-      void tab("embedded-browser-bounds", { id, rect });
+      void shellUi.browserBounds(id, rect);
     };
     send();
     const timer = setInterval(send, 250);
@@ -172,7 +172,8 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
         await attach(caught.path, caught.name);
       } catch (e) {
         notify(errorText(e), "error");
-        void tab("embedded-browser-reject", { id, why: errorText(e) });
+        // No browser (closed meanwhile): nothing to let go of, as main answered.
+        if (id) void shellUi.browserReject(id, errorText(e));
       }
     })();
   }, [id, state?.pdf, invoke, workspaceId, reviewId, view.meta.id, attach, notify]);
@@ -180,7 +181,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
   const keepLooking = (why?: string) => {
     setQuestion(undefined);
     handled.current = "";
-    void tab("embedded-browser-reject", { id, why });
+    if (id) void shellUi.browserReject(id, why);
   };
   const attachAnyway = () =>
     void invoke<{ path: string; name: string }>("embedded_browser_pdf", { id, bytes: false }, workspaceId)
@@ -221,7 +222,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
   const onBanner = (op: FindPdfBannerOp, link?: string, at?: { x: number; y: number }) => {
     if (op === "save") return void savePage();
     if (op === "unavailable") return onClose();
-    void tab("find-pdf-banner", { viewId: id, op, url: link, ...at });
+    if (id) void shellUi.findPdfBanner(id, op, link, at);
   };
   const web = state?.web;
   return (
@@ -232,7 +233,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
           className="kx-rv-browser-address"
           onSubmit={(e) => {
             e.preventDefault();
-            if (id && address.trim()) void tab("embedded-browser-navigate", { id, url: address });
+            if (id && address.trim()) void shellUi.browserNavigate(id, address);
           }}
         >
           <input aria-label="Address" value={address} spellCheck={false} onChange={(e) => setAddress(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
@@ -241,7 +242,7 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
           <Icon name="close" size={11} /> Close
         </Btn>
       </div>
-      {web && <BrowserBar state={web} style={{ width: "100%" }} onStep={(step) => void tab("history", { viewId: id, step })} onPage={(op: WebPageOp) => void tab("web-page", { viewId: id, op })} />}
+      {web && <BrowserBar state={web} style={{ width: "100%" }} onStep={(step) => void shellUi.browserHistory(id!, Number(step) < 0 ? -1 : 1)} onPage={(op: WebPageOp) => void shellUi.webPage(id!, op)} />}
       {web?.findPdf && !question && <FindPdfBanner state={web.findPdf} style={{ width: "100%" }} onOp={onBanner} />}
       {question && (
         <div className="kx-rv-browser-question" role="alert" data-kind={question.kind}>

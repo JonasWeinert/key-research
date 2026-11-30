@@ -311,8 +311,6 @@ export default function App() {
   };
   const shellLayout = shellLayoutApi(bridge(), tabs.actionWindowId);
   const layoutTask = (run: () => Promise<unknown>) => void task(async () => { await run(); });
-  const action = (name: string, payload?: Record<string, unknown>) =>
-    void task(() => api().tabAction(name, payload));
   /** Opens content in this window through the explicit ui.content.open action. */
   const openContent = (payload: Record<string, unknown>) =>
     void task(async () => { await shellUi.openContent(payload); });
@@ -874,7 +872,7 @@ export default function App() {
           { id: "highlights", label: "All highlights", icon: "quote", shortcut: "⌘⇧H", run: () => openContent({ section: "highlights", workspaceId }) },
           { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", shortcut: "⌘⇧I", run: () => setInspectorOpen((o) => !o) },
           { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : action("split-right") },
+          { id: "split", label: "Split right", icon: "split", shortcut: "⌘\\", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
           { id: "capture", label: "Quick capture", icon: "plus", shortcut: "⌃⌥Space", run: () => layoutTask(() => shellUi.quickCapture()) },
           { id: "settings", label: "Key Settings", icon: "gear", shortcut: "⌘,", run: () => setSettingsSection("general") },
           { id: "workspace-settings", label: "Workspace settings…", icon: "folder", shortcut: "⌥⌘,", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
@@ -1066,7 +1064,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("open-document", { workspaceId });
+                          layoutTask(() => shellUi.openDocument({ workspaceId }));
                         }}
                       >
                         <Icon name="fileDoc" />
@@ -1075,7 +1073,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("open-document", { workspaceId, format: "pptx" });
+                          layoutTask(() => shellUi.openDocument({ workspaceId, format: "pptx" }));
                         }}
                       >
                         <Icon name="fileSlides" />
@@ -1084,7 +1082,7 @@ export default function App() {
                       <button
                         onClick={() => {
                           setCreateMenu(false);
-                          action("choose-document", {});
+                          layoutTask(() => shellUi.chooseDocument());
                         }}
                       >
                         <Icon name="folder" />
@@ -1102,7 +1100,7 @@ export default function App() {
               <button
                 className="kx-nav-item"
                 onClick={() =>
-                  action("link-folder", { workspaceId, projectId })
+                  layoutTask(() => shellUi.linkProjectFolder(workspaceId!, projectId))
                 }
               >
                 <Icon name="link" />
@@ -1251,9 +1249,9 @@ export default function App() {
                           sourceId={host.sourceId}
                           tab={((v as { tab?: WebPanelTab }).tab as WebPanelTab) ?? "details"}
                           details={content}
-                          onTab={(tab) => action("panel-tab", { viewId: docked, tab })}
-                          onPopOut={() => action("panel-pop-out", { viewId: docked })}
-                          onClose={() => action("panel-close", { viewId: docked })}
+                          onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
+                          onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
+                          onClose={() => layoutTask(() => shellUi.panelClose(docked))}
                         />
                       );
                     // A reader's panel: the source's details and note, or the PDF's references.
@@ -1262,9 +1260,9 @@ export default function App() {
                         readerId={docked}
                         tab={(v as { tab?: ReaderPanelTab }).tab ?? "details"}
                         details={content}
-                        onTab={(tab) => action("panel-tab", { viewId: docked, tab })}
-                        onPopOut={() => action("panel-pop-out", { viewId: docked })}
-                        onClose={() => action("panel-close", { viewId: docked })}
+                        onTab={(tab) => layoutTask(() => shellUi.panelTab(docked, tab))}
+                        onPopOut={() => layoutTask(() => shellUi.panelPopOut(docked))}
+                        onClose={() => layoutTask(() => shellUi.panelClose(docked))}
                       />
                     );
                   })()}
@@ -1285,14 +1283,14 @@ export default function App() {
                   viewId={v.id}
                   style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width }}
                   onStep={(step) => layoutTask(() => shellLayout.history(v.id, step as -1 | 1))}
-                  onPage={(op) => action("web-page", { viewId: v.id, op })}
+                  onPage={(op) => layoutTask(() => shellUi.webPage(v.id, op))}
                 />
                 {/* Find PDF on a publisher's page: what happened and the ways on, above the page. */}
                 {v.web.findPdf && (
                   <FindPdfBanner
                     state={v.web.findPdf}
                     style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT, width: rect.width }}
-                    onOp={(op, url, at) => action("find-pdf-banner", { viewId: v.id, op, url, ...at })}
+                    onOp={(op, url, at) => layoutTask(() => shellUi.findPdfBanner(v.id, op, url, at))}
                   />
                 )}
                 {/* A passkey the page cannot get: the card stands in for the (hidden) page. */}
@@ -1300,7 +1298,7 @@ export default function App() {
                   <SignInCard
                     card={card}
                     style={{ left: rect.x, top: rect.y - TAB_STRIP_HEIGHT + WEB_BAR_HEIGHT + banner, width: rect.width, height: Math.max(0, rect.height - WEB_BAR_HEIGHT - banner) }}
-                    onPage={(op, url) => action("web-page", { viewId: v.id, op, url })}
+                    onPage={(op, url) => layoutTask(() => shellUi.webPage(v.id, op, url))}
                   />
                 )}
               </Fragment>
@@ -1378,8 +1376,8 @@ export default function App() {
         const resize = (ratio: number, done = false) => {
           const clamped = Math.min(0.8, Math.max(0.2, ratio));
           setDragPanel({ tabId: p.tabId, viewId: p.readerId, ratio: clamped });
-          if (done) action("panel-resize", { viewId: p.readerId, ratio: clamped, done: true });
-          else sendSash(() => void api().tabAction("panel-resize", { viewId: p.readerId, ratio: clamped }));
+          if (done) layoutTask(() => shellUi.panelResize(p.readerId, clamped, true));
+          else sendSash(() => void shellUi.panelResize(p.readerId, clamped));
         };
         return (
           <div

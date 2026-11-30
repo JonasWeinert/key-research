@@ -3,6 +3,7 @@
 // (SharePopover.tsx) shows it. A view's target is worked out from what the tab shows
 // (`targetForView`), then completed with what only main or the library knows (`resolveTarget`):
 // a PDF's file and source, a document's export formats, a source's file.
+import { shellUi } from "../actions-shell";
 import type { ItemLink } from "../note-editor";
 import { bridge, type Invoke } from "../library-api";
 import { libraryAction } from "../actions-library";
@@ -115,7 +116,7 @@ interface ViewInfo {
 export async function resolveTarget(target: ShareTarget, invoke?: Invoke): Promise<ShareTarget> {
   const workspaceId = target.workspaceId;
   if ((target.kind === "pdf" || target.kind === "document" || target.kind === "presentation") && target.viewId) {
-    const info = ((await bridge().tabAction("share-info", { viewId: target.viewId }).catch(() => null)) ?? {}) as ViewInfo;
+    const info = ((await shellUi.shareInfo<ViewInfo>(target.viewId).catch(() => null)) ?? {}) as ViewInfo;
     const items = target.items ?? (info.sourceId ? one({ kind: "source", id: info.sourceId }, target.title) : info.fileId ? one({ kind: "file", id: info.fileId }, target.title) : undefined);
     return { ...target, unresolved: false, title: info.title || target.title || "Untitled", path: info.path ?? target.path, url: info.url, temp: info.temp, items, exports: info.exports, prints: info.prints, exportActions: info.exportActions };
   }

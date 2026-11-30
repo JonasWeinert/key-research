@@ -539,7 +539,7 @@ export function WebPageReader({
 
   // The panel beside the page in its tab: details, highlights, references (as a PDF's).
   const showPanel = (tab: PanelTab) => {
-    if (viewId) void bridge().tabAction("web-panel", { viewId, tab });
+    if (viewId) void shellUi.webPanel(viewId, tab);
   };
   useStatusItems(viewId, webPanelStatusItems(panelTab), (id) => showPanel(id as PanelTab));
   const citationCard = useWebReferences({

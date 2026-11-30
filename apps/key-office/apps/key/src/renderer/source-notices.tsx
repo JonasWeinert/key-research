@@ -16,7 +16,6 @@ import { Explain } from "./explain";
 import { sourceConflicts } from "./source-move";
 import { onLibraryChanged } from "./library-nav";
 
-const tabAction = (action: string, payload: unknown) => (window as unknown as { key: { tabAction(a: string, p?: unknown): Promise<unknown> } }).key.tabAction(action, payload);
 
 export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { invoke: Invoke; workspaceId: string; source: Source; onChanged: () => void }) {
   const flag = retractionOf(source);

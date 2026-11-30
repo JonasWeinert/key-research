@@ -4,6 +4,7 @@
 // refused, so a passing run cannot hide a legacy fallback. With B1_LEGACY set, the same
 // tests run on the original controls (the "before" run of a migration).
 import type { Invoke } from "./library-api";
+import { uiVerbRequest } from "../shared/actions-ui-verbs";
 
 export const strictActions = !process.env.B1_LEGACY;
 
@@ -25,6 +26,7 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
     case "ui.workspace.switch": return ["switch-workspace", { workspaceId: p.workspaceId, newWindow: p.newWindow === true }];
     case "ui.capture.open": return ["quick-capture", {}];
     case "ui.tabSwitcher": return ["tab-switcher", p];
+    case "ui.tab.splitRight": return ["split-right", p];
     case "ui.home.open": return ["open-home", {}];
     case "ui.record.openFile": return ["open-record-file", { recordId: p.recordId, workspaceId: p.workspaceId }];
     case "ui.note.takeAppends": return ["take-note-appends", p];
@@ -32,8 +34,11 @@ export function legacyShellVerb(name: string, params: Record<string, unknown>): 
     case "ui.pane.saved": return ["content-saved", p];
     case "ui.search.preview": return ["preview-result", p];
     case "ui.reader.focus": return ["reader-focus", p];
-    case "ui.url.open": { const { placement, ...link } = p as { placement?: { mode: string; fromViewId: string } }; return ["open-url", { ...link, ...placementOf(placement) }]; }
-    default: throw Error(`Unexpected UI action ${name}`);
+    default: {
+      const verb = uiVerbRequest(name, p);
+      if (!verb) throw Error(`Unexpected UI action ${name}`);
+      return [verb.verb, verb.payload];
+    }
   }
 }
 /** A typed dialog or other-app ui.* request as its legacy preload call (method and arguments),
@@ -45,20 +50,30 @@ export function legacyBridgeCall(name: string, params: Record<string, unknown>):
     return { method, args, result };
   };
   switch (name) {
-    case "ui.files.add": return call("addFiles", [p.workspaceId, p.collectionId], (sources) => ({ sources }));
-    case "ui.paths.import": return call("importPaths", [p.workspaceId, p.paths, p.collectionId], (sources) => ({ sources }));
-    case "ui.path.choose": return call("choosePath", [p], (path) => ({ path }));
-    case "ui.paths.choose": return call("choosePaths", [p], (paths) => ({ paths }));
+    case "os.dialog.save": return call("choosePath", [legacyPathRequest("save", p)], (path) => ({ path: path ?? null }));
+    case "os.dialog.open":
+      if (p.multiple) return call("choosePaths", [defined({ title: p.title, allowFolders: p.folders === true ? true : undefined })], (paths) => ({ paths: paths ?? [] }));
+      return call("choosePath", [legacyPathRequest(p.folders === "only" ? "folder" : "open", p)], (path) => ({ paths: path ? [path] : [] }));
     case "ui.zotero.plugin": return call("zoteroPlugin", p.op === undefined ? [] : [p.op], (plugin) => ({ plugin: plugin ?? null }));
-    case "ui.file.openIn": return call("fileOpenIn", p.application === undefined ? [p.path] : [p.path, p.application], (menu) => ({ menu: menu ?? null }));
-    case "ui.file.open": return call("openPath", [p.path]);
-    case "ui.file.reveal": return call("revealPath", [p.path]);
-    // Link a folder was main's intercepted invoke command.
-    case "ui.folder.link": return call("invoke", ["linked_folder_choose", {}, p.workspaceId], (folder) => ({ folder: folder ?? null }));
+    case "os.file.openWith": return call("fileOpenIn", p.app === undefined ? [p.path] : [p.path, p.app], (menu) => ({ menu: menu ?? null }));
+    case "os.file.open": return call("openPath", [p.path]);
+    case "os.file.reveal": return call("revealPath", [p.path]);
     default: return undefined;
   }
 }
-/** Answers a typed dialog/other-app ui.* call through the fixture's legacy preload mock. */
+const defined = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
+/** An os.dialog request as the preload's older one-path request (choosePath). */
+function legacyPathRequest(mode: "open" | "save" | "folder", p: Record<string, unknown>) {
+  const [kind] = (p.kinds as { name?: string; extensions: string[] }[] | undefined) ?? [];
+  return defined({ mode, title: p.title, defaultPath: p.defaultPath, extensions: kind?.extensions, filterName: kind && kind.name !== "Bibliography" ? kind.name : undefined, allowFolders: p.folders === true ? true : undefined });
+}
+/** A verb action's result made from its verb's legacy reply (the reply itself when it answers the window). */
+export function verbResult(name: string, reply: unknown): unknown {
+  const verb = uiVerbRequest(name, {});
+  const result = verb?.reply(reply);
+  return result === undefined ? reply : result;
+}
+/** Answers a typed dialog/other-app call through the fixture's legacy preload mock. */
 export async function viaBridge<T>(key: Record<string, unknown>, name: string, params: Record<string, unknown>): Promise<T | undefined> {
   const legacy = legacyBridgeCall(name, params);
   if (!legacy) return undefined;
@@ -70,7 +85,7 @@ export async function viaBridge<T>(key: Record<string, unknown>, name: string, p
 export async function viaTabAction<T>(tabAction: (verb: string, payload: Record<string, unknown>) => unknown, name: string, params: Record<string, unknown>): Promise<T> {
   const [verb, payload] = legacyShellVerb(name, params);
   const reply = await tabAction(verb, payload);
-  return (name === "ui.note.takeAppends" ? { appends: reply ?? [] } : reply) as T;
+  return (name === "ui.note.takeAppends" ? { appends: reply ?? [] } : verbResult(name, reply)) as T;
 }
 
 export interface ActionHost {
@@ -89,8 +104,8 @@ export function actionHost(answer: Invoke, routes: Record<string, string>): Acti
   const action = async <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     // Shell verbs reach the fixture's tabAction in their legacy terms (main's shared implementation).
     const key = (window as unknown as { key?: Record<string, unknown> & { tabAction?: (verb: string, payload: Record<string, unknown>) => unknown } }).key ?? {};
-    if (legacyBridgeCall(name, params)) return viaBridge<T>(name === "ui.folder.link" ? { invoke: answer } : key, name, params) as Promise<T>;
-    if (name.startsWith("ui.") && key.tabAction) return viaTabAction<T>(key.tabAction, name, params);
+    if (legacyBridgeCall(name, params)) return viaBridge<T>(key, name, params) as Promise<T>;
+    if ((name.startsWith("ui.") || name.startsWith("os.")) && key.tabAction) return viaTabAction<T>(key.tabAction, name, params);
     const command = routes[name];
     if (!command) throw Error(`Unexpected action ${name}`);
     const { workspaceId, ...args } = params;

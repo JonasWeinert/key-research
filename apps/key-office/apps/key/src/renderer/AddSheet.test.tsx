@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID } from "./test-action-host";
+import { actionHost, ITEM13_ROUTES, TEST_WINDOW_ID, strictActions } from "./test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -68,6 +68,8 @@ function invokeWith(extra: Record<string, Handler> = {}) {
     store_collections: () => [{ id: "c1", parentId: null, name: "Thesis", position: 0, sourceCount: 3 }],
     store_zotero_plugin_status: () => ({ configured: false, paused: false }),
     store_zotero_status: () => ({}),
+    // Dropped files become sources through library.import.files (the old preload importPaths).
+    store_import_files: ({ paths }) => (paths as string[]).map((p, i) => ({ id: `new${i}`, title: p })),
     ...extra,
   };
   const answer = async (command: string, args: Args = {}) => {
@@ -292,7 +294,8 @@ describe("files dropped on the Add sheet", () => {
     window.addEventListener("key:open-bib-import", listen);
     await sheet(invokeWith(), { collectionId: "c1" });
     await drop(["/a/paper.pdf"]);
-    expect(bridge.importPaths).toHaveBeenCalledWith("w1", ["/a/paper.pdf"], "c1");
+    if (strictActions) expect(calls).toContainEqual(["store_import_files", { paths: ["/a/paper.pdf"], collectionId: "c1" }]);
+    else expect(bridge.importPaths).toHaveBeenCalledWith("w1", ["/a/paper.pdf"], "c1");
     expect(props.onChanged).toHaveBeenCalled();
     expect(props.onClose).toHaveBeenCalledTimes(1);
     expect(requests).toEqual([]);
@@ -301,7 +304,9 @@ describe("files dropped on the Add sheet", () => {
     await click(host!.querySelector('.kx-add-tile[data-manager="other"]'));
     await drop(["/a/refs.bib"], host!.querySelector(".kx-add-panel")!);
     expect(requests).toEqual([{ workspaceId: "w1", collectionId: "c1", paths: ["/a/refs.bib"] }]);
-    expect(bridge.importPaths).toHaveBeenCalledTimes(1);
+    // The .bib file is previewed, never imported as a source.
+    if (strictActions) expect(calls.filter(([command]) => command === "store_import_files")).toHaveLength(1);
+    else expect(bridge.importPaths).toHaveBeenCalledTimes(1);
     expect(props.onClose).toHaveBeenCalledTimes(2);
     window.removeEventListener("key:open-bib-import", listen);
   });

@@ -128,7 +128,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     }
     s.busy = true;
     try {
-      const result = (await bridge().tabAction("autosave-document", { viewId, force })) as AutosaveResult;
+      const result = await shellUi.autosaveDocument<AutosaveResult>(viewId, force);
       if (result.conflict) {
         s.paused = true;
         setDisk(result.conflict);
@@ -339,8 +339,8 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     revealPending();
     // Unsaved changes kept through a crash.
     if (latestPath.current)
-      void bridge()
-        .tabAction("document-recovery", { viewId })
+      void shellUi
+        .documentRecovery(viewId)
         .then((r) => setRecovered(((r as { copies?: Recovered[] })?.copies ?? [])[0] ?? null))
         .catch(() => {});
     // Automated checks (scripts/smoke-docx.cjs, smoke-pptx.cjs) drive the editor through its controller.
@@ -362,7 +362,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
     setRecovered(null);
     if (!copy) return;
     try {
-      const r = (await bridge().tabAction("document-recovery", { viewId, action, id: copy.id })) as { restored?: boolean };
+      const r = await shellUi.documentRecovery<{ restored?: boolean }>(viewId, { action, id: copy.id });
       if (r?.restored) setEpoch((n) => n + 1);
     } catch (e) {
       toast(String(e).replace(/^Error: /, ""));
@@ -407,7 +407,7 @@ export default function DocumentPane({ invoke, workspaceId, viewId, path, templa
           {disk === "changed" ? (
             <button onClick={() => (setDisk(null), setEpoch((n) => n + 1))}>Reload</button>
           ) : (
-            <button onClick={() => void bridge().tabAction("save-document", { viewId, saveAs: true }).then(() => (setDisk(null), (saver.current.paused = false)))}>Save As…</button>
+            <button onClick={() => void shellUi.saveDocument(viewId, true).then(() => (setDisk(null), (saver.current.paused = false)))}>Save As…</button>
           )}
           <button onClick={() => void saveNow(true)}>{disk === "changed" ? "Keep Mine" : "Save Again"}</button>
         </div>

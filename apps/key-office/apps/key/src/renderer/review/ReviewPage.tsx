@@ -233,7 +233,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
           confirm="Delete review"
           danger
           onClose={() => setDeleting(false)}
-          onConfirm={() => api.remove().then(() => (window as any).key?.tabAction?.("close-view", { viewId }))}
+          onConfirm={() => api.remove().then(() => shellUi.closePane(viewId))}
         />
       )}
     </div>

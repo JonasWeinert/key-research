@@ -28,9 +28,9 @@ const invoke:Invoke=async <T,>(command:string,args:Record<string,unknown>={}) =>
 };
 // The views call typed actions (item 13); each answers like the command it adapts.
 const ROUTES:Record<string,string>={"library.file.text.read":"file_text_read","library.file.text.save":"file_text_save","library.file.table.read":"file_table_read","library.file.run.plan":"file_run_plan","library.file.run":"file_run","library.terminal.open":"file_terminal_open","library.terminal.input":"file_terminal_input","library.terminal.resize":"file_terminal_resize","library.terminal.poll":"file_terminal_poll","library.terminal.close":"file_terminal_close"};
-// Open in (ui.file.openIn, main's): the applications menu, and nothing to answer once one is chosen.
+// Open in (os.file.openWith, main's): the applications menu, and nothing to answer once one is chosen.
 const openInMenu={apps:[{id:"default",title:"Default app"},{id:"finder",title:"Show in Finder"},{id:"cursor",title:"Cursor"},{id:"code",title:"Visual Studio Code"}],preferred:"cursor"};
-const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(name==="ui.file.openIn") return {menu:args.application===undefined?openInMenu:null}; if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
+const action=async(name:string,{workspaceId,...args}:Record<string,unknown>)=>{ if(name==="os.file.openWith") return {menu:args.app===undefined?openInMenu:null}; if(!ROUTES[name]) throw Error(`Unexpected specimen action ${name}`); return invoke(ROUTES[name],args,String(workspaceId)); };
 Object.assign(window,{key:{on:()=>()=>{},action,actionWindowId:()=>1},fileSpecimen:{saved,conflict:()=>{conflict=true;disk++;},reset:()=>{conflict=false;text=original;}}});
 function Specimen() {
   const [mode,setMode]=useState("code");

@@ -466,7 +466,7 @@ export interface Bridge extends Partial<RendererActionBridge> {
   /** Versioned catalogue and explicit-parameter action calls (B1). */
   actions(workspaceId: string): Promise<ActionCatalogue>;
   action<T = unknown>(name: string, params: Record<string, unknown>, options?: import("../shared/actions").ActionTransportOptions): Promise<T>;
-  /** Kept for the smoke scripts; the renderer imports through ui.paths.import. */
+  /** Kept for the smoke scripts; the renderer imports through library.import.files. */
   importPaths(workspaceId: string, paths: string[], collectionId?: string): Promise<unknown[]>;
   importZotero(options?: ZoteroOptions): Promise<{ workspace: WorkspaceSummary; report: ZoteroReport }>;
   /** The workspace Zotero imports into, created on first use. */

@@ -15,7 +15,7 @@ export const isPresentationFile = (path: string) => PRESENTATION_FILE.test(path)
  *  at `place` when given: a heading's anchor (`heading:<slug>`) or a passage to find. */
 export async function openDocumentFile(path: string, workspaceId?: string, place: { anchor?: string; text?: string } = {}, where: Record<string, unknown> = {}) {
   try {
-    await bridge().tabAction("open-document", { path, workspaceId, ...where, ...(place.anchor ? { anchor: place.anchor } : {}), ...(place.text ? { text: place.text } : {}) });
+    await shellUi.openDocument({ path, workspaceId, ...where, ...(place.anchor ? { anchor: place.anchor } : {}), ...(place.text ? { text: place.text } : {}) });
   } catch {
     await shellUi.openPath(path);
   }

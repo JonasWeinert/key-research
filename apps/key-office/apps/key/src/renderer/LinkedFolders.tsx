@@ -138,7 +138,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const trashFiles = async (paths: string[]) => {
     if (!paths.length || !workspaceId) return;
     try {
-      await bridge().tabAction("files-trash", { workspaceId, paths });
+      await shellUi.trashFiles(workspaceId, paths);
       toast(paths.length === 1 ? `Moved “${paths[0].split("/").pop()}” to the Trash` : `Moved ${paths.length} files to the Trash`, undefined, {
         label: "Show Trash",
         run: () => void shellUi.openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
@@ -150,7 +150,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const duplicateFiles = async (paths: string[]) => {
     if (!paths.length || !workspaceId) return;
     try {
-      const copies = (await bridge().tabAction("files-duplicate", { workspaceId, paths })) as unknown as string[];
+      const copies = await shellUi.duplicateFiles(workspaceId, paths);
       toast(copies.length === 1 ? `Duplicated as “${copies[0].split("/").pop()}”` : `Duplicated ${copies.length} files`);
     } catch (e) {
       toast(errorText(e));
@@ -389,7 +389,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
   const renaming = tree?.renaming === key;
   const openFile = (placement: "tab" | "split" = "tab") => openFileAt(folder.id, file.path, placement);
   const rename = async (name: string) => {
-    const to = (await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name })) as unknown as string;
+    const to = await shellUi.renameFile(workspaceId, file.absPath, name);
     // The row follows the file to its new name.
     const rel = to && to.startsWith(folder.path) ? to.slice(folder.path.replace(/\/$/, "").length + 1) : undefined;
     if (rel) requestAnimationFrame(() => tree?.keepFocus(fileKey(folder.id, rel)));
@@ -440,7 +440,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
               const extra: (MenuEntry | "-")[] = [
                 { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },
                 { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
-                { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void bridge().tabAction("clipboard-write-files", { paths: [withId.absPath] }).then(() => toast(`Copied “${withId.name}”`)) },
+                { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void shellUi.copyFiles([withId.absPath]).then(() => toast(`Copied “${withId.name}”`)) },
                 { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
                 { label: "Open in default app", icon: "external", run: () => void shellUi.openPath(withId.absPath) },
                 { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(withId.absPath) },

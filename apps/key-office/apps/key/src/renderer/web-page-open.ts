@@ -46,7 +46,7 @@ export function webPanelStatusItems(panelTab: string | undefined) {
     { id: "references", label: "References", icon: "book", active: panelTab === "references", title: "Show or hide the references cited on this page" },
   ];
 }
-export const toggleWebPanel = (readerViewId: string, tab: string) => bridge().tabAction("web-panel", { viewId: readerViewId, tab });
+export const toggleWebPanel = (readerViewId: string, tab: string) => shellUi.webPanel(readerViewId, tab);
 
 export function openWebPage(workspaceId: string, sourceId: string, focus?: Omit<WebFocus, "sourceId">, title?: string, where: Record<string, unknown> = {}) {
   if (focus?.annotationId || focus?.text || focus?.fallback?.length) {
