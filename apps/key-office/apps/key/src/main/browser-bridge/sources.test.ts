@@ -42,8 +42,13 @@ describe("browser source plumbing", () => {
   });
   it("uses the DOCX search operation, Rust formatting, keys and A3 links", async () => {
     const invoke = vi.fn(async c => c === "store_cite_render" ? { citations: [{ text: "(Doe, 2024)" }], missing: [] } : c === "store_cite_links" ? ["https://cite.test/r/doi%3A10.1%2Fx?k=s&w=w"] : c === "store_find" ? { titles: [{ id: "s" }], text: [], meaning: [] } : c === "store_citation_key" ? { key: "doe2024" } : c === "store_biblio_copy" ? "@article{doe2024}" : { items: [{ id: "s" }] });
-    const api = browserExtensionApi({ invoke: invoke as any, action: unused, workspace, changed() {} });
-    expect(await api.search("Doe", "w")).toMatchObject({ items: [{ id: "s" }] });
+    const action = vi.fn(async (name: string, args: Record<string, unknown>) => name === "library.find" ? { titles: [{ id: "s" }], text: [{ id: "s", snippet: "again" }, { id: "t", snippet: "…the <b>Doe</b> effect…" }], meaning: [{ id: "u" }] } : { items: (args.ids as string[] ?? ["n"]).map(id => ({ id, title: id })) });
+    const api = browserExtensionApi({ invoke: invoke as any, action: action as any, workspace, changed() {} });
+    // The app's own search: titles first, then passages (with their context), then by meaning.
+    expect(await api.search("Doe", "w")).toEqual({ workspace: expect.anything(), items: [{ id: "s", title: "s" }, { id: "t", title: "t", match: { via: "text", context: "…the <b>Doe</b> effect…" } }, { id: "u", title: "u" }] });
+    expect(action).toHaveBeenCalledWith("library.find", { workspaceId: "w", text: "Doe", kinds: ["source"], limit: 30 });
+    expect(action).toHaveBeenCalledWith("library.source.list", { workspaceId: "w", ids: ["s", "t", "u"], limit: 3, offset: 0, scope: "all" });
+    expect((await api.search(" ", "w")).items).toEqual([{ id: "n", title: "n" }]);
     expect(await api.cite(["s"], "w")).toMatchObject({ text: "(Doe, 2024)", href: expect.stringContaining("/r/"), keys: ["doe2024"] });
     expect(invoke).toHaveBeenCalledWith("store_cite_links", { citations: [{ items: [{ id: "s" }] }], workspaceId: "w" }, "w");
   });

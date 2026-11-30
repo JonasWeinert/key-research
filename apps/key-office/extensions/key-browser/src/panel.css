@@ -391,3 +391,30 @@ main > * { min-width: 0; }
   :root:not([data-theme="light"]) .segmented { background: var(--kx-bg-sunken); box-shadow: inset 0 0 0 1px var(--kx-line); }
   :root:not([data-theme="light"]) .segmented .segment[aria-checked="true"] { background: color-mix(in srgb, var(--kx-bg-raised), var(--kx-text) 12%); box-shadow: inset 0 0 0 1px var(--kx-line-strong); }
 }
+
+/* Sticky top and bottom: the view switcher with the page's context, and each view's own head
+   (Cite's target, chips and search; Document's title) stay at the top; the action bar and the
+   status footer stay at the bottom; only the middle scrolls. Focus scrolls into the space between. */
+html { scroll-padding-top: calc(var(--panel-top-h, 96px) + var(--view-head-h, 0px) + 8px); scroll-padding-bottom: 104px; }
+.panel-top { position: sticky; top: 0; z-index: 4; background: var(--kx-bg); padding-bottom: 4px; }
+.view-head { position: sticky; top: var(--panel-top-h, 96px); z-index: 3; display: grid; gap: 8px; margin: -12px -16px 0; padding: 12px 16px 8px; background: var(--kx-bg); }
+.view-head.stuck { box-shadow: 0 1px var(--kx-line); }
+:focus { scroll-margin-top: calc(var(--panel-top-h, 96px) + var(--view-head-h, 0px) + 8px); scroll-margin-bottom: 104px; }
+
+/* Cite: the chosen sources as chips, two lines at most, then they scroll inside. */
+.chosen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-height: 56px; overflow-y: auto; overscroll-behavior: contain; }
+.chosen-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 2px 0 0; border-radius: 6px; background: color-mix(in srgb, var(--kx-accent), transparent 86%); color: var(--kx-text); font-size: 12px; max-width: 100%; cursor: grab; }
+.chosen-chip.has-options .chosen-name::after { content: ''; width: 4px; height: 4px; margin-left: 4px; border-radius: 50%; background: var(--kx-accent); }
+.chosen-chip.dragging { opacity: .5; }
+.chosen-chip.drop { box-shadow: inset 2px 0 var(--kx-accent); }
+.chosen-name { display: inline-flex; align-items: center; height: 24px; padding: 0 4px 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; cursor: default; }
+.btn.chosen-remove { width: 18px; height: 18px; padding: 0; border-radius: 4px; background: transparent; box-shadow: none; color: var(--kx-text-2); }
+.btn.chosen-remove .icon { color: currentColor; }
+.btn.chosen-remove:hover { background: color-mix(in srgb, var(--kx-accent), transparent 76%); color: var(--kx-text); }
+.btn.chosen-clear { height: 24px; margin-left: 2px; }
+/* A chosen result reads as chosen: an accent band and a filled mark. */
+.result[aria-selected="true"] { background: color-mix(in srgb, var(--kx-accent), transparent 90%); }
+.result[aria-selected="true"]:hover { background: color-mix(in srgb, var(--kx-accent), transparent 84%); }
+.result[aria-selected="true"] .result-title { color: var(--kx-text); }
+.result[aria-selected="true"][data-active="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kx-accent), transparent 50%); }
+.result-context { font-size: 11px; color: var(--kx-text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }

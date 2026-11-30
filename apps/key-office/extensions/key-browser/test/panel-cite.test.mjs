@@ -52,7 +52,7 @@ test('the preview shows Rust formatting and per-item options persist in the draf
     const suppress = f.form.querySelector('.cited-item input[type=checkbox]'); suppress.checked = true; suppress.dispatchEvent(new f.dom.window.Event('change'));
     const prefix = f.form.querySelector('[data-cite-option=prefix]'); prefix.value = 'see'; prefix.dispatchEvent(new f.dom.window.Event('input'));
     assert.deepEqual(f.drafts.at(-1).chosen[0].options, { suppressAuthor: true, prefix: 'see' });
-    f.form.querySelector('.group-head .btn').click(); assert.equal(f.form.querySelector('.citation-group').hidden, true); assert.equal(f.form.querySelector('[type=submit]').disabled, true);
+    f.form.querySelector('.chosen-clear').click(); assert.equal(f.form.querySelector('.citation-group').hidden, true); assert.equal(f.form.querySelector('[type=submit]').disabled, true);
   } finally { f.close(); }
 });
 test('a stale search cannot overwrite the latest results', async () => {
@@ -104,5 +104,87 @@ test('a Docs paste is reported as pending until the export confirms it', async (
     f.form.querySelector('[role=option]').click(); f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick();
     assert.equal(f.form.querySelector('.outcome').dataset.tone, 'pending');
     f.form.documentEvent({ keyDocumentEvent: 'unconfirmed', op: 'insert', tabId: 1 }); assert.equal(f.form.querySelector('.outcome').dataset.tone, 'attention');
+  } finally { f.close(); }
+});
+
+const three = [...sources, { id: 'u', title: 'Third evidence', creators: [{ family: 'Lee' }, { family: 'Park' }, { family: 'Kim' }], year: 2021, match: { via: 'text', context: '…the <b>evidence</b> in the methods…' } }];
+const chips = f => [...f.form.querySelectorAll('.chosen-chip')].map(c => c.querySelector('.chosen-name').textContent);
+test('chosen sources show as chips above the search: short name, title on hover, ×, Clear, and the count on Insert', async () => {
+  const f = await fixture(m => m.keyUi === 'search' ? { items: three } : undefined);
+  try {
+    assert.equal(f.form.querySelector('.chosen-row').hidden, true, 'hidden while nothing is chosen');
+    const q = f.form.querySelector('[role=combobox]');
+    for (const i of [0, 1, 2]) f.form.querySelectorAll('[role=option]')[i].click();
+    assert.deepEqual(chips(f), ['Doe 2024', 'Smith 2023', 'Lee et al. 2021']);
+    assert.equal(f.form.querySelector('.chosen-chip').title, 'Evidence');
+    assert.equal(f.form.querySelector('[type=submit] .btn-label').textContent, 'Insert 3');
+    // The match's context shows under a result found in the text, as plain text.
+    assert.equal(f.form.querySelectorAll('[role=option]')[2].querySelector('.result-context').textContent, '…the evidence in the methods…');
+    // A chosen row is plainly marked, and clicking it again unselects it.
+    const row = f.form.querySelectorAll('[role=option]')[1]; assert.equal(row.getAttribute('aria-selected'), 'true');
+    row.click(); assert.deepEqual(chips(f), ['Doe 2024', 'Lee et al. 2021']);
+    f.form.querySelector('.chosen-chip .chosen-remove').click(); assert.deepEqual(chips(f), ['Lee et al. 2021']);
+    assert.equal(f.dom.window.document.activeElement, q);
+    f.form.querySelector('.chosen-clear').click(); assert.equal(f.form.querySelector('.chosen-row').hidden, true);
+    assert.equal(f.form.querySelectorAll('[role=option][aria-selected=true]').length, 0);
+  } finally { f.close(); }
+});
+test('Backspace in an empty search removes the last chip; typed text is never eaten', async () => {
+  const f = await fixture(m => m.keyUi === 'search' ? { items: three } : undefined);
+  try {
+    const q = f.form.querySelector('[role=combobox]');
+    for (const i of [0, 1]) f.form.querySelectorAll('[role=option]')[i].click();
+    q.value = 'ev'; f.key(q, { key: 'Backspace' }); assert.deepEqual(chips(f), ['Doe 2024', 'Smith 2023']);
+    q.value = ''; f.key(q, { key: 'Backspace' }); assert.deepEqual(chips(f), ['Doe 2024']);
+    f.key(q, { key: 'Backspace' }); assert.deepEqual(chips(f), []);
+  } finally { f.close(); }
+});
+test('chips reorder by drag and by Alt+arrows, and that order is the citation group’s', async () => {
+  const f = await fixture(m => m.keyUi === 'search' ? { items: three } : undefined);
+  try {
+    for (const i of [0, 1, 2]) f.form.querySelectorAll('[role=option]')[i].click();
+    const [a, , c] = f.form.querySelectorAll('.chosen-chip'), drag = (type, target) => target.dispatchEvent(new f.dom.window.Event(type, { bubbles: true, cancelable: true }));
+    drag('dragstart', c); drag('dragover', a); drag('drop', a); drag('dragend', c);
+    assert.deepEqual(chips(f), ['Lee et al. 2021', 'Doe 2024', 'Smith 2023']);
+    const name = [...f.form.querySelectorAll('.chosen-name')].find(n => n.textContent === 'Doe 2024');
+    f.key(name, { key: 'ArrowRight', altKey: true });
+    assert.deepEqual(chips(f), ['Lee et al. 2021', 'Smith 2023', 'Doe 2024']);
+    assert.equal(f.dom.window.document.activeElement.textContent, 'Doe 2024', 'focus follows the moved chip');
+    f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick();
+    const cite = f.calls.filter(m => m.keyUi === 'cite').at(-1);
+    assert.deepEqual(cite.items.map(i => i.id), ['u', 't', 's']);
+  } finally { f.close(); }
+});
+test('clicking a chip opens that source’s options: locator, prefix, suffix, omit author', async () => {
+  const f = await fixture(m => m.keyUi === 'search' ? { items: three } : undefined);
+  try {
+    for (const i of [0, 1]) f.form.querySelectorAll('[role=option]')[i].click();
+    f.form.querySelectorAll('.chosen-name')[1].click();
+    const parts = [...f.form.querySelectorAll('.cited-item')];
+    assert.deepEqual(parts.map(p => p.open), [false, true]);
+    const locator = f.dom.window.document.activeElement; assert.equal(locator.dataset.citeOption, 'locator');
+    locator.value = '7'; locator.dispatchEvent(new f.dom.window.Event('input'));
+    assert.equal(f.form.querySelectorAll('.chosen-chip')[1].classList.contains('has-options'), false, 'drawn again on the next change');
+    f.form.querySelector('.chosen-remove').click();
+    assert.equal(f.form.querySelector('.chosen-chip').classList.contains('has-options'), true);
+  } finally { f.close(); }
+});
+test('a confirmed insertion clears the selection and the search, ready for the next; a fallback keeps them', async () => {
+  let answer = { ok: true, notice: 'Citation inserted' };
+  const f = await fixture(m => m.keyUi === 'search' ? { items: m.query ? three.slice(0, 1) : three } : m.keyUi === 'page' ? answer : undefined);
+  try {
+    const q = f.form.querySelector('[role=combobox]');
+    q.value = 'evi'; q.dispatchEvent(new f.dom.window.Event('input')); await delay(); f.form.querySelector('[role=option]').click();
+    f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick(); await tick();
+    assert.equal(q.value, ''); assert.deepEqual(chips(f), []); assert.equal(f.dom.window.document.activeElement, q);
+    assert.match(f.form.querySelector('.outcome').textContent, /Citation inserted/);
+    answer = { ok: true, fallback: true, notice: 'Copied instead' };
+    f.form.querySelector('[role=option]').click(); f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick(); await tick();
+    assert.deepEqual(chips(f), ['Doe 2024'], 'kept for a retry');
+    answer = { ok: true, confirming: true };
+    f.key(f.form, { key: 'Enter', metaKey: true }); await tick(); await tick(); await tick();
+    assert.deepEqual(chips(f), ['Doe 2024'], 'kept until Docs confirms');
+    f.form.documentEvent({ op: 'insert', keyDocumentEvent: 'confirmed' });
+    assert.deepEqual(chips(f), []);
   } finally { f.close(); }
 });

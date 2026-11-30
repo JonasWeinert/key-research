@@ -97,6 +97,10 @@ const scenarios = {
   'save-transcript-failed': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'failed', detail: 'YouTube did not hand over this video’s captions. Turn on captions (CC) in the player, or open the transcript, then retry.' }), steps: [['press', 'Meta+Enter']] },
   'save-attach-existing': { preview: preview(article, { matches: [{ sourceId: 's1', certain: true, title: 'Jumper et al. (2021) · Protein structure' }] }), attach: { capture: { id: 'c3', tabId: 1, url: 'https://www.nature.com/articles/s41586-021-03819-2', sourceId: 's1', title: 'Jumper et al. (2021) · Protein structure', source: 'existing', startedAt: 1, fullText: { state: 'looking', host: 'nature.com' } } }, steps: [['click', '.match-actions .btn:last-child']] },
   'save-pdf-error': { preview: preview(), draft: { collectionId: 'c1' }, save: { id: 's1', title: article.title, pdfError: 'The publisher asked you to sign in.' }, steps: [['press', 'Meta+Enter']] },
+  'cite-chips': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: [chosen[0], chosen[1], { source: library[3], options: {} }] } },
+  'cite-scrolled': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen: [chosen[0], chosen[1], { source: library[3], options: {} }] }, library: [...library, ...library.map(s => ({ ...s, id: `${s.id}b` }))], scroll: 360 },
+  'save-scrolled': { preview: preview(), scroll: 520 },
+  'document-scrolled': { view: 'document', tab: docs, editor: docsEditor, scroll: 300 },
   'cite-loading': { view: 'cite', editor: docsEditor, search: 'hang' },
   'cite-results': { view: 'cite', tab: docs, editor: docsEditor },
   'cite-selected': { view: 'cite', tab: docs, editor: docsEditor, citeDraft: { query: 'protein', chosen } },
@@ -179,6 +183,8 @@ if (!process.argv.includes('--build-only')) {
       if (overflow) failures.push(`horizontal overflow in ${record.state} ${record.width} ${record.theme}: ${overflow.join(', ')}`);
       // The panel scrolls inside the browser's side panel; a tall viewport shows all of it with
       // the sticky action bar where it rests at the end.
+      // A scrolled scenario shows the panel as it stands mid-scroll: sticky heads and bars in place.
+      if (scenario.scroll) { await page.evaluate(y => window.scrollTo(0, y), scenario.scroll); await page.waitForTimeout(150); await page.screenshot({ path: record.path }); await context.close(); continue; }
       const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
       if (height > 760) { await page.setViewportSize({ width: record.width, height }); await page.waitForTimeout(100); }
       await page.screenshot({ path: record.path, fullPage: true });

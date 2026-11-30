@@ -114,7 +114,8 @@
       render({ ...state, draft, phase: 'loading', saved: undefined });
       try {
         let targets = await send({ keyUi: 'targets', workspaceId });
-        const remembered = targets.preferences?.sites?.[new URL(tab.url).origin];
+        // The site's last destination, else the default library and collection from the settings.
+        const remembered = targets.preferences?.sites?.[new URL(tab.url).origin] ?? state.settings?.defaultTarget;
         if (!workspaceId && remembered && remembered.workspaceId !== targets.workspace.id && targets.workspaces.some(w => w.id === remembered.workspaceId)) targets = await send({ keyUi: 'targets', workspaceId: remembered.workspaceId });
         draft = K.saveDraft(draft);
         if (!draft.collectionId && remembered?.collectionId && remembered.workspaceId === targets.workspace.id) draft.collectionId = remembered.collectionId;
@@ -149,6 +150,14 @@
       event.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new doc.defaultView.Event('submit', { cancelable: true }));
     };
     doc.addEventListener('keydown', onKey);
+    // The sticky heads' heights, for the view head's offset and for scrolling focus into view.
+    const measure = () => {
+      const top = $('#panel-top')?.offsetHeight ?? 0, head = $('#view .view-head')?.offsetHeight ?? 0;
+      doc.documentElement.style.setProperty('--panel-top-h', `${top}px`); doc.documentElement.style.setProperty('--view-head-h', `${head}px`);
+    };
+    const Observer = doc.defaultView?.ResizeObserver;
+    if (Observer) { const watch = new Observer(measure); watch.observe($('#panel-top')); new doc.defaultView.MutationObserver(() => { const head = $('#view .view-head'); if (head) watch.observe(head); measure(); }).observe($('#view'), { childList: true }); }
+    doc.defaultView?.addEventListener?.('scroll', () => { const head = $('#view .view-head'); head?.classList.toggle('stuck', (doc.defaultView.scrollY ?? 0) > 0); }, { passive: true });
     $('#settings').append(ui.icon('settings'));
     $('#settings').onclick = () => void api.runtime.openOptionsPage?.();
     const onMessage = message => {
