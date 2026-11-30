@@ -4225,7 +4225,8 @@ button.kx-note-source:hover {
     .kx-tm-search input,
     .kx-tm-input,
     .kx-chip-input,
-    select.kx-chip-add
+    select.kx-chip-add,
+    .kx-md-pane textarea
   ),
 :root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search, .kx-search-field) {
   border-color: transparent;
@@ -4247,7 +4248,8 @@ button.kx-note-source:hover {
     .kx-tm-search input,
     .kx-tm-input,
     .kx-chip-input,
-    select.kx-chip-add
+    select.kx-chip-add,
+    .kx-md-pane textarea
   ):focus,
 :root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search, .kx-search-field):focus-within {
   border-color: transparent;
@@ -4322,4 +4324,8 @@ button.kx-note-source:hover {
 /* Entry fields in chip rows are fields, not capsules (the chips beside them are). */
 :root :is(.kx-chip-input, select.kx-chip-add) {
   border-radius: var(--kx-radius-sm);
+}
+/* The item type in a source page's bar is a pop-up: its value reads as text, not as a hint. */
+:root .kx-source-page-bar .kx-note-source select {
+  color: var(--kx-text);
 }
