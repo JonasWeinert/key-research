@@ -14,7 +14,7 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "save-model.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
@@ -126,6 +126,20 @@ async function contentRequest(message, sender) {
   return answer;
 }
 async function uiRequest(message) {
+  if (message.keyUi === "panelDraft") return panel.draft(await api.tabs.get(message.tabId), message.url, message.draft);
+  if (message.keyUi === "targets") {
+    const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
+    const response = await key(`/targets?${params}`), result = await response.json();
+    if (!response.ok) throw Error(result.error ?? "Could not list save destinations");
+    const { targetPreferences } = await api.storage.local.get("targetPreferences");
+    return { ...result, preferences: KeyBrowser.targetPreferences(targetPreferences) };
+  }
+  if (message.keyUi === "rememberTarget") {
+    const tab = await api.tabs.get(message.tabId), site = new URL(tab.url).origin;
+    const { targetPreferences } = await api.storage.local.get("targetPreferences");
+    const preferences = KeyBrowser.rememberTarget(targetPreferences, site, message.target);
+    await api.storage.local.set({ targetPreferences: preferences }); return { ok: true };
+  }
   if (message.keyUi === "preview") {
     const capture = await captureTab(message.tabId, message.intent ?? {});
     if (!capture) throw Error("Could not read this page. Reload the tab, then retry.");

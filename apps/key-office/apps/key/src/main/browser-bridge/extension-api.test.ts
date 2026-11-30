@@ -92,3 +92,16 @@ it("previews authenticated bounded HTML without allowing host commands or writes
   expect((await route("/preview", { ...input, enrich: "yes" }, {}, service)).status).toBe(400);
   expect((await route("/preview", { ...input, html: "é".repeat(5 * 1024 * 1024) }, {}, service)).status).toBe(413);
 });
+
+it("lists only authenticated destination data for a bounded selected workspace", async () => {
+  const service={...api(),targets:vi.fn(async()=>({workspace:{id:"w"},workspaces:[{id:"w",name:"Research"}],collections:[]}))};
+  expect((await route('/targets?workspaceId=w',undefined,{origin:'https://evil.test'},service)).status).toBe(403);
+  expect(service.targets).not.toHaveBeenCalled();expect((await route('/targets?workspaceId=w',undefined,{},service)).status).toBe(200);
+  expect(service.targets).toHaveBeenCalledWith('w');expect((await route('/targets?workspaceId='+ 'w'.repeat(201),undefined,{},service)).status).toBe(400);
+});
+
+it("bounds edited metadata, authors, notes and tags and rejects filesystem edits", async () => {
+  const {draftInput}=await import('./extension-api');
+  expect(draftInput({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI','AI'],note:'Note',savePdf:true,collectionId:'c',token:'secret'})).toEqual({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI'],note:'Note',savePdf:true,collectionId:'c'});
+  for(const value of [{patch:{filePath:'/private/data'}},{patch:{title:42}},{authors:Array(201).fill('x')},{tags:[42]},{note:'x'.repeat(10001)},{savePdf:'yes'}])expect(()=>draftInput(value)).toThrow();
+});

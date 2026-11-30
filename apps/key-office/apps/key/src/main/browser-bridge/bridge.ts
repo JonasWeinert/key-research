@@ -332,6 +332,16 @@ export class BrowserBridge {
       return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
     }
 
+    if (kind === "targets" && request.method === "GET") {
+      const send = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
+      try {
+        const workspaceId = at.searchParams.get("workspaceId") ?? undefined;
+        if (workspaceId !== undefined && workspaceId.length > 200) throw Error("Invalid workspace");
+        if (!this.options.extension?.targets) return void send(503, { error: "Update Key to choose a save destination" });
+        return void send(200, await this.options.extension.targets(workspaceId));
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Could not list save destinations" }); }
+    }
+
     if (kind === "clip-pdf" && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       if (!this.options.extension?.pdf) return void send(503, { error: "Browser PDF importing is unavailable" });

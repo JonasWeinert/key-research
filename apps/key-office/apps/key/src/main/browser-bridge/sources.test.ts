@@ -84,3 +84,11 @@ it("keeps preview HTML out of host frames and cleans temporary evidence after su
   await expect(service.preview!({ ...clip, enrich: false })).rejects.toThrow("Host unavailable");
   await expect(access(path)).rejects.toThrow();
 });
+
+it("enumerates known workspaces and asks only the selected workspace for its collection tree",async()=>{
+ const invoke=vi.fn(async()=>[{id:'c',name:'Papers',parentId:null}]);
+ const choose=vi.fn((id?:string)=>{if(id==='missing')throw Error('Unknown workspace');return{id:id??'w',name:'Research'};});
+ const service=browserExtensionApi({invoke:invoke as any,workspace:choose,workspaces:()=>[{id:'w',name:'Research'},{id:'other',name:'Books'}],changed(){}});
+ expect(await service.targets!('other')).toMatchObject({workspace:{id:'other'},workspaces:[{id:'w'},{id:'other'}],collections:[{id:'c'}]});
+ expect(invoke).toHaveBeenCalledWith('store_collections',{},'other');await expect(service.targets!('missing')).rejects.toThrow('Unknown workspace');
+});

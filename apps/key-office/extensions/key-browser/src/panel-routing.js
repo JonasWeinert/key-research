@@ -42,6 +42,15 @@
       return Promise.all([Promise.resolve(opening).then(() => ({ ok: true }), () => ({ ok: false, needsGesture: true, error: 'Click the Key toolbar button to open the panel.' })), remembered])
         .then(([outcome, value]) => ({ ...outcome, panel: value }), () => ({ ok: false, error: 'Key could not keep this tab’s state. Retry from the toolbar.' }));
     }
+    function draft(tab, expectedUrl, value) {
+      return queue(tab.id, async () => {
+        if (documentUrl(tab.url) !== documentUrl(expectedUrl)) throw Error('The page changed. Read it again before editing.');
+        const old = (await storage.get(key(tab.id)))[key(tab.id)] ?? { tabId: tab.id, url: tab.url, view: 'save' };
+        if (documentUrl(old.url) !== documentUrl(expectedUrl)) throw Error('The page changed. Read it again before editing.');
+        await storage.set({ [key(tab.id)]: { ...old, draft: K.saveDraft(value) } });
+        return { ok: true };
+      });
+    }
     function configure(tab) {
       tabs.set(tab.id, tab);
       return api.sidePanel?.setOptions({ tabId: tab.id, path: 'panel.html', enabled: web(tab) })?.catch(() => {});
@@ -66,7 +75,7 @@
     });
     api.tabs.onRemoved.addListener(id => { tabs.delete(id); if (activeTab?.id === id) activeTab = undefined; void queue(id, () => storage.remove(key(id))); });
     void api.tabs.query?.({}).then(all => { for (const tab of all) { configure(tab); if (tab.active) activeTab = tab; } }).catch(() => {});
-    return { open, state, remember, get activeTab() { return activeTab; } };
+    return { open, state, remember, draft, get activeTab() { return activeTab; } };
   };
   if (typeof module !== 'undefined') module.exports = K;
 })(globalThis);

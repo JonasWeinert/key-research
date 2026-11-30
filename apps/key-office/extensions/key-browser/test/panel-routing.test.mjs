@@ -68,3 +68,12 @@ test('registered command and context entry points open before any await', async 
   f.calls.length = 0; listeners.context({ menuItemId: 'browser.clip', mediaType: 'image', srcUrl: 'https://cdn.test/image' }, f.tabs.get(2)); assert.equal(f.calls[0][0], 'open');
   await f.panel.state(2); assert.equal(f.data['panel:2'].intent.kind, 'image');
 });
+
+test('drafts are tab-local, retain same-page state and refuse a stale navigation', async () => {
+  Object.assign(K, createRequire(import.meta.url)('../src/save-model.js'));
+  const f=fixture();await new Promise(setImmediate);await f.panel.open(f.tabs.get(1),'save');
+  await f.panel.draft(f.tabs.get(1),f.tabs.get(1).url,{patch:{title:'Edited'},tags:['AI'],note:'Private note',savePdf:true});
+  assert.equal((await f.panel.state(1)).draft.patch.title,'Edited');assert.equal((await f.panel.state(2)).draft,undefined);
+  await assert.rejects(f.panel.draft({...f.tabs.get(1),url:'https://editor.test/new'},f.tabs.get(1).url,{}),/page changed/);
+  f.listeners.updated(1,{status:'loading'},f.tabs.get(1));assert.equal((await f.panel.state(1)).draft,undefined);
+});

@@ -6,6 +6,7 @@ export interface Clip {
 export interface PreviewInput extends Clip { enrich: boolean }
 export interface ExtensionApi {
   preview?(clip: PreviewInput): Promise<unknown>;
+  targets?(workspaceId?: string): Promise<unknown>;
   info(): Promise<{ workspace?: { id: string; name: string }; canClip: boolean; canCite: boolean }>;
   pdf?(path: string, url: string, workspaceId?: string): Promise<{ id: string; title: string }>;
   clip(clip: Clip): Promise<{ id: string; title: string }>;
@@ -56,4 +57,23 @@ export function previewInput(raw: unknown): PreviewInput {
   const value = raw as Record<string, unknown> | null;
   if (value?.enrich !== undefined && typeof value.enrich !== "boolean") throw Error("Invalid registry lookup setting");
   return { ...clipInput(raw), enrich: value?.enrich !== false };
+}
+
+export interface SaveDraft { patch: Record<string, string>; authors?: string[]; tags: string[]; note: string; collectionId?: string; updateId?: string; savePdf: boolean }
+export function draftInput(raw: unknown): SaveDraft {
+  const v = raw as Record<string, unknown> | null;
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw Error("Invalid save draft");
+  const patch: Record<string, string> = {};
+  if (v.patch !== undefined && (!v.patch || typeof v.patch !== "object" || Array.isArray(v.patch))) throw Error("Invalid metadata edits");
+  for (const [key, value] of Object.entries((v.patch ?? {}) as Record<string, unknown>)) {
+    if (!["itemType","title","containerTitle","date","volume","issue","pages","doi","isbn","issn","pmid","pmcid","arxivId","publisher","abstract","language"].includes(key)) throw Error(`Unknown metadata field: ${key}`);
+    patch[key] = text(value, key === "abstract" ? 20000 : 2000, key);
+  }
+  const list = (value: unknown, label: string, max: number) => {
+    if (!Array.isArray(value) || value.length > max) throw Error(`Invalid ${label}`);
+    return [...new Set(value.map(v => text(v, 500, label).trim()).filter(Boolean))];
+  };
+  if (v.savePdf !== undefined && typeof v.savePdf !== "boolean") throw Error("Invalid PDF selection");
+  return { patch, ...(v.authors === undefined ? {} : { authors: list(v.authors, "authors", 200) }), tags: v.tags === undefined ? [] : list(v.tags, "tags", 100), note: text(v.note ?? "", 10000, "note"), savePdf: v.savePdf === true,
+    ...(v.collectionId === undefined ? {} : { collectionId: text(v.collectionId, 200, "collection") }), ...(v.updateId === undefined ? {} : { updateId: text(v.updateId, 200, "source") }) };
 }

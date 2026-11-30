@@ -9,8 +9,14 @@ type Source = { id: string; kind?: string; title?: string; filePath?: string; fi
 export function browserExtensionApi(o: {
   invoke: Invoke; workspace(requested?: string): { id: string; name: string };
   changed(): void;
+  workspaces?(): { id: string; name: string }[];
 }): ExtensionApi {
   return {
+    async targets(workspaceId) {
+      const workspace = o.workspace(workspaceId);
+      const collections = await o.invoke<{ id: string; name: string; parentId: string | null }[]>("store_collections", {}, workspace.id);
+      return { workspace, workspaces: (o.workspaces?.() ?? [workspace]).map(({ id, name }) => ({ id, name })), collections };
+    },
     async preview(clip) {
       const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-preview-"));
       try {

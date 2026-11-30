@@ -20,6 +20,7 @@
       "model.js",
       "commands.js",
       "panel-routing.js",
+      "save-model.js",
       "background.js"
     ],
     "persistent": true

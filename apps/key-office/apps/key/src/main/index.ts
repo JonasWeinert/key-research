@@ -3686,6 +3686,7 @@ else
           file: join(app.getPath("userData"), "browser-bridge.json"),
           incoming: join(browserCache(), "from-browser"),
           extension: browserExtensionApi({
+            workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
             invoke: (c, a, w) => registry.invoke(c, a, w),
             workspace: (requested) => {
               const id = requested || focusedShell()?.workspaceId || windowState.recent.find(id => knownWorkspaces.some(w => w.id === id)) || knownWorkspaces[0]?.id;
