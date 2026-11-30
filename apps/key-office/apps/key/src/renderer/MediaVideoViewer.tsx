@@ -33,7 +33,7 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
         v.addEventListener("loadedmetadata", apply, { once: true }); return () => v.removeEventListener("loadedmetadata", apply); }, [seek, playback.url]);
     useEffect(() => {
         const actions = [
-            { id: "media.video.playPause", title: "Play or pause", keys: ["Space"], run: () => { const v = video.current; if (v) {
+            { id: "media.video.playPause", title: "Play or pause", keys: ["Space", "k"], run: () => { const v = video.current; if (v) {
                     if (v.paused)
                         void v.play().catch(e => setError(String(e)));
                     else
@@ -41,7 +41,13 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
                 }
                 else
                     send(paused.current ? "play" : "pause"); } },
-            { id: "media.video.annotate", title: "Annotate timestamp", keys: ["a"], run: () => onAnnotate?.({ kind: "time", start: video.current?.currentTime ?? time }) },
+            { id: "media.video.annotate", title: "Annotate timestamp", keys: ["a"], enabled: () => !!onAnnotate, run: () => onAnnotate?.({ kind: "time", start: video.current?.currentTime ?? time }) },
+            ...([ ["backward", "Seek back five seconds", "ArrowLeft"], ["forward", "Seek forward five seconds", "ArrowRight"], ["backwardTen", "Seek back ten seconds", "j"], ["forwardTen", "Seek forward ten seconds", "l"], ["start", "Go to beginning", "Home"], ["end", "Go to end", "End"] ] as const).map(([id, title, key]) => ({
+                id: `media.video.${id}`, title, keys: [key], run: () => {
+                    const v = video.current, next = videoKey(key, v?.currentTime ?? time, v?.duration ?? Infinity, v?.paused ?? paused.current);
+                    if (next?.time !== undefined) { if (v) v.currentTime = next.time; else send("seek", next.time); }
+                },
+            })),
         ];
         const root = (video.current || frame.current)?.closest("section");
         if (root) return registerSurfaceCommands("media.video", root, actions.map(s => ({ ...s, category: "Media", keys: { mac: s.keys, windows: s.keys, linux: s.keys } })));

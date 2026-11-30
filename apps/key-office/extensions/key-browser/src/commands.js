@@ -2,10 +2,7 @@
   const K = root.KeyBrowser ??= {};
   // The worker bundles the exact renderer registry; Node tests load that same source.
   const { CommandRegistry } = root.KeyCommandRegistry ?? (typeof module !== "undefined" ? require("../../../apps/key/src/renderer/commands/registry.ts") : {});
-  K.commandMetadata = [
-    { id: "browser.insertCitation", title: "Insert citation from Key", category: "Browser", keys: { mac: ["Mod+Shift+k"], windows: ["Alt+Shift+k"], linux: ["Alt+Shift+k"] }, when: { editor: true }, suggested: { default: "Alt+Shift+K", mac: "Command+Shift+K" } },
-    { id: "browser.clip", title: "Save to Key", category: "Browser", keys: { mac: ["Mod+Shift+s"], windows: ["Alt+Shift+s"], linux: ["Alt+Shift+s"] }, when: {}, suggested: { default: "Alt+Shift+S", mac: "Command+Shift+S" } },
-  ];
+  K.commandMetadata = root.KeyCommandRegistry?.browserCommands ?? require("../../../apps/key/src/shared/browser-commands.json");
   K.installCommands = function (api, clip) {
     const commands = new CommandRegistry();
     const notify = (tab, error) => api.tabs.sendMessage(tab.id, { keyCommand: "notice", text: String(error.message ?? error) }).catch(() => undefined);
@@ -17,7 +14,7 @@
       },
     });
     const execute = async (id, tab, intent) => {
-      try { return await commands.execute(id, { tab, intent, editor: true }); } catch (error) { await notify(tab, error); return false; }
+      try { return await commands.execute(id, { tab, intent, editor: true, browserPage: Number.isInteger(tab?.id) && /^https?:\/\//.test(tab.url ?? "") }); } catch (error) { await notify(tab, error); return false; }
     };
     api.commands?.onCommand.addListener((id, givenTab) => {
       void (async () => {

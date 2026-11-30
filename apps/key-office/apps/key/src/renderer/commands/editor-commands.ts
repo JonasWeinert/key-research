@@ -1,6 +1,6 @@
 import { commandRegistry, type CommandRegistry, type CommandSpec } from "./registry";
 import { normalizeBinding } from "./keys";
-export interface EditorCommand { id: string; title: string; category: string; shortcut?: string; run: () => void | Promise<unknown>; enabled?: () => boolean }
+export interface EditorCommand { id: string; title: string; category: string; shortcut?: string; keys?: CommandSpec["keys"]; run: () => void | Promise<unknown>; enabled?: () => boolean }
 interface EditorAdapter { root: HTMLElement; kind: string; commands: Map<string, EditorCommand> }
 let active: EditorAdapter | undefined;
 const registered = new Map<string, { count: number; dispose: () => void }>();
@@ -29,7 +29,7 @@ export function registerEditorCommands(kind: "note" | "docx" | "pptx", root: HTM
     const keys = engineBindings(command.shortcut ?? "");
     const spec: CommandSpec = {
       id, title: command.title, category: `${kind === "note" ? "Note" : kind === "docx" ? "Document" : "Presentation"} · ${command.category}`,
-      keys: { mac: keys, windows: keys, linux: keys }, when: { editor: kind }, allowInInput: true, ownsDefaultKeys: true,
+      keys: command.keys ?? { mac: keys, windows: keys, linux: keys }, when: { editor: kind }, allowInInput: true, ownsDefaultKeys: true,
       enabled: () => activeEditorKind() === kind && !!active?.commands.has(command.id) && (active.commands.get(command.id)?.enabled?.() ?? true),
       run: () => active?.commands.get(command.id)?.run(),
     };

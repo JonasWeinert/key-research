@@ -66,6 +66,11 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       registry with a sensible default binding and `when` context; the coverage test
       (`commands/coverage.test.ts`) covers the media viewers, file editor, terminal, run
       control, citation insert and extension-facing commands. Closes A5 item 12.
+      BLOCKED: The Wave A registrations and coverage below now pass, but A5 item 12
+      also requires existing canvas/review/database actions and rich-text Vim adapters.
+      Those were not implemented by any merged stream; the assertion that this subset
+      closes that whole-app audit is incorrect. Keep both items open for that remaining
+      implementation rather than claim it from new-surface tests.
 - [ ] 4 Files and terminal (A2 items 5, 10, 12): language modes for every file type in
       the A2 brief using the installed packages; the themed xterm pane with folder
       entry points; the play control with the environment chooser and exit status in
@@ -152,3 +157,18 @@ Observed passes: nine focused renderer files/20 tests; six surface/view tests af
 final focus correction; 41 extension tests (including both package builds), app typecheck,
 three static specimen builds, the shared loader Node test and runner syntax checks.
 No browser was launched and no screenshots are claimed inspected.
+
+### Item 3 — Wave A command coverage implemented; whole-app closure remains open
+
+Coverage now mounts two real image readers and a video reader, proves one command per
+id, focused-tab routing, remap suppression of old local keys and contexts. File command
+contracts cover editor, folder-terminal and run callbacks with portable defaults. Notes
+register their real citation picker (Ctrl+Cmd+C on macOS); editor adapters accept per-
+platform defaults. The extension bundles shared browser command descriptors with A5's
+registry, and restricted-page/editor context tests pass. Media seek/annotation actions
+and file toolbar hint anchors were added. The existing broader A5 coverage inventory
+remains true; the A9 item's promised closure of that audit is explicitly blocked above.
+
+Observed passes: coverage, surface and real NoteEditor suites, 15 tests; extension command/
+package tests, 5 tests; app typecheck. Full Electron production build after item 2 passed,
+including main/preload/renderer. No native app was launched.

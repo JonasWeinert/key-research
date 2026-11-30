@@ -38,16 +38,17 @@ export function MediaImageViewer({ src, title, width = 800, height = 600, annota
             { id: "media.image.zoomOut", title: "Zoom out", keys: ["-"], run: () => setView(v => zoomImage(v, 1 / 1.25)) },
             { id: "media.image.fit", title: "Fit image", keys: ["0"], run: () => setView(v => ({ ...initialImageView, rotation: v.rotation })) },
             { id: "media.image.rotate", title: "Rotate image", keys: ["r"], run: () => setView(v => ({ ...v, rotation: (v.rotation + 90) % 360, panX: 0, panY: 0 })) },
+            { id: "media.image.annotate", title: "Annotate region", keys: ["a"], enabled: () => !!onSelect, run: () => setSelect(value => !value) },
         ];
         return registerSurfaceCommands("media.image", element.current!.closest("section")!, specs.map(s => ({ ...s, category: "Media", keys: { mac: s.keys, windows: s.keys, linux: s.keys } })));
-    }, []);
+    }, [onSelect]);
     const point = (event: React.PointerEvent) => { const r = element.current!.getBoundingClientRect(); return imagePoint(event.clientX - r.left, event.clientY - r.top, size.width, size.height, viewport.width, viewport.height, view); };
     const scale = fitScale(size.width, size.height, viewport.width, viewport.height, view.rotation) * view.zoom;
     return <section className="kx-media" aria-label="Image reader">
     <div className="kx-media-toolbar" role="toolbar" aria-label="Image controls">
-      <button onClick={() => setView(v => zoomImage(v, 1 / 1.25))} aria-label="Zoom out">−</button><output aria-label="Image zoom">{Math.round(view.zoom * 100)}%</output><button onClick={() => setView(v => zoomImage(v, 1.25))} aria-label="Zoom in">+</button>
-      <button onClick={() => setView(v => ({ ...initialImageView, rotation: v.rotation }))}>Fit</button><button onClick={() => setView(v => ({ ...v, rotation: (v.rotation + 90) % 360, panX: 0, panY: 0 }))}>Rotate</button>
-      {onSelect && <button aria-pressed={select} onClick={() => setSelect(v => !v)}>Annotate region</button>}
+      <button onClick={() => setView(v => zoomImage(v, 1 / 1.25))} data-command-id="media.image.zoomOut" aria-label="Zoom out">−</button><output aria-label="Image zoom">{Math.round(view.zoom * 100)}%</output><button onClick={() => setView(v => zoomImage(v, 1.25))} data-command-id="media.image.zoomIn" aria-label="Zoom in">+</button>
+      <button onClick={() => setView(v => ({ ...initialImageView, rotation: v.rotation }))} data-command-id="media.image.fit">Fit</button><button onClick={() => setView(v => ({ ...v, rotation: (v.rotation + 90) % 360, panX: 0, panY: 0 }))} data-command-id="media.image.rotate">Rotate</button>
+      {onSelect && <button data-command-id="media.image.annotate" aria-pressed={select} onClick={() => setSelect(v => !v)}>Annotate region</button>}
     </div>
     <div className="kx-media-image-viewport" ref={element} tabIndex={0} aria-label="Image canvas" data-selecting={select} onKeyDown={e => { if (e.key === "+" || e.key === "=")
         setView(v => zoomImage(v, 1.25));

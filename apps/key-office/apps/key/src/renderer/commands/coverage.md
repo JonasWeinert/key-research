@@ -27,10 +27,12 @@ synthesizes text-editing defaults in a contenteditable field.
 - Context-menu and toolbar labels still have legacy shortcut strings. Each should use
   the registry's effective binding as it is converted; only the palette, keyboard sheet,
   hints and migrated native menus are currently derived from it.
-- A1/A2/A4's new surfaces are absent in this branch. They must register through
-  `commands/registry.ts` (`registerCommand(spec)`, returning a disposer). The renderer
-  catalogue is not the action catalogue: domain operations stay in Rust or their current
-  library/office bridge functions.
+- Reconciled A1/A2/A4 registrations now use A5's registry: focused media/image/video,
+  file editor, folder-terminal/run command intents, note citation insertion and browser
+  worker clip/citation commands. The worker bundles the exact registry and shared browser
+  descriptors; native browser accelerators remain browser-owned. Focus-scoped registrations
+  preserve owning-tab routing and palette targets. Domain operations stay in Rust or the
+  existing bridge. Concrete terminal/run UI is tracked in A9 item 4.
 
 Screenshots cannot establish native menu accelerator delivery, cross-WebContents focus,
 real-system clipboard permissions, IME composition, or behavior on non-US keyboards.

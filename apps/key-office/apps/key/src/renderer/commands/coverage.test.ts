@@ -43,3 +43,53 @@ it("offers native-reader proxies only for their owning active view", async () =>
     expect(run).toHaveBeenCalledWith("pdf:a", "pdf.find");
   } finally { off(); }
 });
+
+it("routes real media commands by focus and suppresses remapped local defaults", async () => {
+  const { createElement, act } = await import("react"), { createRoot } = await import("react-dom/client");
+  const { MediaImageViewer } = await import("../MediaImageViewer"), { MediaVideoViewer } = await import("../MediaVideoViewer");
+  const { commandRegistry } = await import("./registry"), { activeSurface } = await import("./surface-commands"), { installShortcuts } = await import("./dispatcher");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const off = installShortcuts(document, commandRegistry, { platform: "mac", keymap: () => ({ "media.image.rotate": ["Alt+r"] }), context: () => ({ surface: activeSurface() }), onError: error => { throw error; } });
+  try {
+    await act(async () => root.render(createElement("div", null, createElement(MediaImageViewer, { src: "one.png", title: "One" }), createElement(MediaImageViewer, { src: "two.png", title: "Two" }), createElement(MediaVideoViewer, { title: "Video", playback: { mode: "video", url: "https://fixture.test/video.webm" } }))));
+    for (const id of ["media.image.zoomIn", "media.image.zoomOut", "media.image.fit", "media.image.rotate", "media.image.annotate", "media.video.playPause", "media.video.annotate", "media.video.forward"]) {
+      const spec = commandRegistry.get(id)!; expect(spec, id).toBeDefined(); expect(spec.when).toEqual({ surface: id.startsWith("media.image") ? "media.image" : "media.video" }); expect(spec.keys?.mac?.length).toBeGreaterThan(0);
+    }
+    const canvases = host.querySelectorAll<HTMLElement>('[aria-label="Image canvas"]'); canvases[1].focus();
+    expect(activeSurface()).toBe("media.image");
+    await act(async () => canvases[1].dispatchEvent(new KeyboardEvent("keydown", { key: "+", shiftKey: true, bubbles: true, cancelable: true })));
+    expect([...host.querySelectorAll('[aria-label="Image zoom"]')].map(el => el.textContent)).toEqual(["100%", "125%"]);
+    await act(async () => canvases[1].dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true, cancelable: true })));
+    expect(host.querySelectorAll<HTMLElement>(".kx-media-image-stage")[1].style.transform).toContain("rotate(0deg)");
+    await act(async () => canvases[1].dispatchEvent(new KeyboardEvent("keydown", { key: "r", altKey: true, bubbles: true, cancelable: true })));
+    expect(host.querySelectorAll<HTMLElement>(".kx-media-image-stage")[1].style.transform).toContain("rotate(90deg)");
+    expect(commandRegistry.available("media.video.playPause", { surface: activeSurface() })).toBe(false);
+  } finally { off(); await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); }
+});
+
+it("covers file editor, folder terminal and run intents with guarded portable bindings", async () => {
+  const { fileCommands } = await import("../files/commands"), { registerSurfaceCommands, activeSurface } = await import("./surface-commands");
+  const registry = new CommandRegistry(), root = document.createElement("section"), input = document.createElement("textarea"); root.append(input); document.body.append(root);
+  const run = vi.fn(), terminal = vi.fn();
+  const specs = fileCommands({ find: vi.fn(), wrap: vi.fn(), reload: vi.fn(), openDefault: vi.fn(), reveal: vi.fn(), terminal, run });
+  const off = registerSurfaceCommands("files", root, specs, registry);
+  try {
+    input.focus(); const context = { surface: activeSurface(registry) }; expect(registry.list()).toHaveLength(7);
+    for (const spec of registry.list()) { expect(spec.when).toEqual({ surface: "files" }); expect(spec.keys?.mac?.length).toBeGreaterThan(0); expect(spec.allowInInput).toBe(true); }
+    await registry.execute("files.run", context); await registry.execute("files.terminal", context);
+    expect(run).toHaveBeenCalledOnce(); expect(terminal).toHaveBeenCalledOnce(); expect(await registry.execute("files.run", { surface: "media.image" })).toBe(false);
+  } finally { off(); root.remove(); }
+});
+
+it("uses the shared registry contract for extension citation and clip commands", async () => {
+  const { default: metadata } = await import("../../shared/browser-commands.json");
+  const registry = new CommandRegistry(), run = vi.fn(); const off = metadata.map(spec => registry.register({ ...spec, when: Object.fromEntries(Object.entries(spec.when).filter(([, value]) => typeof value === "boolean")), run }));
+  try {
+    expect(metadata.map(s => s.id)).toEqual(["browser.insertCitation", "browser.clip"]);
+    expect(await registry.execute("browser.insertCitation", { browserPage: true })).toBe(false);
+    expect(await registry.execute("browser.insertCitation", { browserPage: true, editor: true })).toBe(true);
+    expect(await registry.execute("browser.clip", { browserPage: false })).toBe(false);
+    expect(await registry.execute("browser.clip", { browserPage: true })).toBe(true); expect(run).toHaveBeenCalledTimes(2);
+  } finally { off.forEach(dispose => dispose()); }
+});

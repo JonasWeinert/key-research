@@ -33,8 +33,8 @@ export default function TextEditor({ name, text, readOnly = false, onChange }: {
   return <section className="kx-file-editor">
     <div className="kx-file-toolbar" aria-label="Text editor controls">
       <span>Source</span><span className="kx-file-toolbar-spacer" />
-      <button onClick={() => commands.find(c => c.id === "files.find")?.run()}>Find and replace</button>
-      <button aria-pressed={wrap} onClick={() => commands.find(c => c.id === "files.wrap")?.run()}>Wrap lines</button>
+      <button data-command-id="files.find" onClick={() => commands.find(c => c.id === "files.find")?.run()}>Find and replace</button>
+      <button data-command-id="files.wrap" aria-pressed={wrap} onClick={() => commands.find(c => c.id === "files.wrap")?.run()}>Wrap lines</button>
     </div>
     <div className="kx-file-editor-mount" ref={mount} />
   </section>;

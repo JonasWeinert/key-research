@@ -123,3 +123,12 @@ describe("NoteEditor", () => {
     expect(onOpenSource).toHaveBeenCalledWith("abc123", undefined);
   });
 });
+
+it("registers citation insertion through the focused note command catalogue", async () => {
+  const { commandRegistry } = await import("../commands/registry"), { activeEditorKind } = await import("../commands/editor-commands");
+  const { dom } = await mount(props()); dom.focus();
+  const spec = commandRegistry.get("note.block.cite-source")!;
+  expect(spec.keys?.mac).toEqual(["Meta+Ctrl+c"]); expect(spec.when).toEqual({ editor: "note" });
+  await act(async () => { expect(await commandRegistry.execute(spec.id, { editor: activeEditorKind() })).toBe(true); });
+  expect(document.querySelector(".ne-cite-picker, .ne-suggestion")).not.toBeNull();
+});

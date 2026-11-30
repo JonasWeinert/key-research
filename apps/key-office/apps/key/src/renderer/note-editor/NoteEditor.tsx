@@ -370,7 +370,7 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     return registerEditorCommands("note", editor.view.dom, [
-      ...SLASH_ITEMS.map(item => ({ id: `block.${item.id}`, title: item.label, category: item.group,
+      ...SLASH_ITEMS.map(item => ({ id: `block.${item.id}`, title: item.label, category: item.group, keys: item.id === "cite-source" ? { mac: ["Meta+Ctrl+c"], windows: ["Ctrl+Alt+c"], linux: ["Ctrl+Alt+c"] } : undefined,
         enabled: () => editor.isEditable,
         run: () => { const from = editor.state.selection.from; item.run(editor, { from, to: from }); },
       })),

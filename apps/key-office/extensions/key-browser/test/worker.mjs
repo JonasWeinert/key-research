@@ -1,4 +1,6 @@
 import vm from "node:vm";
+import { createRequire } from "node:module";
+const browserCommands = createRequire(import.meta.url)("../../../apps/key/src/shared/browser-commands.json");
 import { CommandRegistry } from "../../../apps/key/src/renderer/commands/registry.ts";
 import { readFileSync } from "node:fs";
 export function worker({ token, fetch = async () => ({ status: 204 }), setup } = {}) {
@@ -16,7 +18,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }), setup } =
     webRequest: { onHeadersReceived: event("headers") },
   };
   setup?.(chrome);
-  const context = vm.createContext({ KeyCommandRegistry: { CommandRegistry }, chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
+  const context = vm.createContext({ KeyCommandRegistry: { CommandRegistry, browserCommands }, chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), context);
