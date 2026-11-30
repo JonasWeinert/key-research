@@ -20,6 +20,7 @@ pub mod render;
 pub mod roundtrip;
 pub mod spell;
 pub mod states;
+pub mod vim;
 
 /// Key's framing (the kit's), where this crate's code and tests have always found it.
 pub use key_office_kit::ipc;
