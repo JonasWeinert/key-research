@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ApiCredentials } from "./credentials";
 import type { ExternalActions } from "./dispatch";
 import { ApiHttpError, bearer, checkRequest, readJson, rejectRequest } from "./request";
+import type { ApiPairing, PairingWorkspace } from "./pairing";
 export interface ApiHttpDependencies {
   credentials: Pick<ApiCredentials, "authenticate">;
   actions: Pick<ExternalActions, "list" | "run">;
@@ -9,6 +10,12 @@ export interface ApiHttpDependencies {
   mcp?(clientId: string, workspaceId: string, request: IncomingMessage, response: ServerResponse): Promise<void>;
   /** An authenticated request arrived from this client. */
   seen?(clientId: string): void;
+  /** `GET /v1/info` (no token): the app's version, for `key status`. */
+  version?: string;
+  /** `POST /v1/pair` (no token): Key asks the person, then issues a token (B3 `key login`). */
+  pairing?: Pick<ApiPairing, "pair">;
+  /** `GET|DELETE /v1/session`: who this client is, its grant and workspaces; DELETE revokes it. */
+  session?: { workspaces(): Promise<PairingWorkspace[]>; current(id: string): Promise<import("../../shared/local-api").ApiClient | undefined>; revoke(id: string): Promise<void> };
 }
 export function json(response: ServerResponse, status: number, value: unknown) {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
@@ -19,9 +26,29 @@ export class ApiHttpHandler {
   async handle(request: IncomingMessage, response: ServerResponse, port: number): Promise<void> {
     try {
       const url = checkRequest(request, port);
+      // Unauthenticated: the app's identity, and pairing (which asks the person first).
+      if (url.pathname === "/v1/info" && url.search === "") {
+        if (request.method !== "GET") return this.method(response, "GET");
+        return json(response, 200, { name: "Key", version: this.deps.version ?? null, api: 1, pairing: !!this.deps.pairing });
+      }
+      if (url.pathname === "/v1/pair" && url.search === "" && this.deps.pairing) {
+        if (request.method !== "POST") return this.method(response, "POST");
+        const body = await readJson(request, 4096);
+        const cancel = new AbortController(), gone = () => cancel.abort();
+        response.once("close", gone);
+        try { return json(response, 200, await this.deps.pairing.pair(body, cancel.signal)); } finally { response.off("close", gone); }
+      }
       const client = await this.deps.credentials.authenticate(bearer(request));
       if (!client) return rejectRequest(401, "unauthorized", "Invalid or revoked API token");
       this.deps.seen?.(client.id);
+      if (url.pathname === "/v1/session" && url.search === "" && this.deps.session) {
+        const current = await this.deps.session.current(client.id);
+        if (!current) return rejectRequest(401, "unauthorized", "API client has been revoked");
+        if (request.method === "DELETE") { await this.deps.session.revoke(client.id); return json(response, 200, { revoked: true }); }
+        if (request.method !== "GET") return this.method(response, "GET, DELETE");
+        const workspaces = (await this.deps.session.workspaces()).filter((w) => current.grant.workspaceIds === null || current.grant.workspaceIds.includes(w.id));
+        return json(response, 200, { client: current, workspaces, app: { version: this.deps.version ?? null } });
+      }
       if ([...url.searchParams.keys()].some(key => key !== "workspaceId") || url.searchParams.getAll("workspaceId").length !== 1) return rejectRequest(400, "invalid_request", "Supply only one workspaceId query parameter");
       const workspaceId = url.searchParams.get("workspaceId")!;
       if (url.pathname === "/v1/actions") {

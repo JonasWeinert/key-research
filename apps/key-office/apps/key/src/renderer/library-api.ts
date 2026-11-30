@@ -449,6 +449,7 @@ export interface WorkspaceSummary {
 
 export interface Bridge extends Partial<RendererActionBridge> {
   localApi?: LocalApiSettingsBridge;
+  cliInstall?: import("../shared/cli-install").CliInstallBridge;
   keyboardRecording?(recording: boolean): void;
   viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
   runViewCommand?(viewId: string, id: string): Promise<unknown>;

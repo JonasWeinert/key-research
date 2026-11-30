@@ -15,6 +15,13 @@ export interface MainPluginContext {
   officeDocumentInfo(doc: number): Promise<{ path?: string | null }>;
   /** A native confirmation sheet on that workspace's window; false when it has none. */
   confirm(workspaceId: string, prompt: { message: string; detail: string; allow: string }): Promise<boolean>;
+  /** Key's version (app.getVersion()). */
+  appVersion: string;
+  /** The registered workspaces that aren't hidden, with their names. */
+  workspaces(): Promise<{ id: string; name: string }[]>;
+  /** A native question sheet with several buttons and a checkbox, on the workspace's window (or
+   *  the front window when none is named), brought forward; undefined when no window is open. */
+  ask(workspaceId: string | undefined, prompt: { message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number; checkbox?: string }): Promise<{ response: number; checked: boolean; workspaceId: string } | undefined>;
   ipc: Pick<IpcMain, "handle" | "removeHandler">;
   /** Throws unless the sender is a workspace shell (Settings lives there). */
   requireShell(sender: number): void;

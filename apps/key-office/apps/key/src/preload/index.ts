@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld("key", {
     issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
     revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
   },
+  cliInstall: {
+    status: () => ipcRenderer.invoke("key:cli-status"),
+    install: (dir: string) => ipcRenderer.invoke("key:cli-install", dir),
+    uninstall: (dir: string) => ipcRenderer.invoke("key:cli-uninstall", dir),
+  },
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),
   // Spelling & AutoCorrect, one setup for every editor (main/spelling.ts).

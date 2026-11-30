@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import type { ApiConfiguration } from "../../shared/local-api";
 import type { ApiHttpHandler } from "./http";
 import { writePrivateJson } from "./credentials";
@@ -14,6 +14,9 @@ interface ServerDependencies {
   handler: Pick<ApiHttpHandler, "handle">;
   create?: typeof createServer;
   disconnect?(): void;
+  /** Written while listening so local clients (the `key` CLI) find the port; removed on close. */
+  connectionFile?: string;
+  version?: string;
 }
 /** One opt-in IPv4 loopback listener. Configuration changes and shutdown serialize. */
 export class LocalApiServer {
@@ -32,6 +35,7 @@ export class LocalApiServer {
         catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
         this.configuration = validateConfiguration(JSON.parse(raw));
         if (this.configuration.enabled) await this.listen();
+        else await this.forgetConnection();
       } catch { this.error = "Local API settings could not be read; configure the API in Settings"; }
     });
   }
@@ -55,13 +59,23 @@ export class LocalApiServer {
         resolve();
       };
       server.on("error", failed);
-      try { server.listen(port, "127.0.0.1", () => { this.server = server; resolve(); }); }
+      try { server.listen(port, "127.0.0.1", () => { this.server = server; void this.announce(port).finally(resolve); }); }
       catch (error) { failed(error as NodeJS.ErrnoException); }
     });
+  }
+  private async announce(port: number) {
+    if (!this.deps.connectionFile) return;
+    // Discovery only: no secrets. Clients still need a token for everything but /v1/info.
+    await writePrivateJson(this.deps.connectionFile, { version: 1, url: `http://127.0.0.1:${port}`, port, pid: process.pid, appVersion: this.deps.version ?? null })
+      .catch(() => console.warn("Local API connection file could not be written"));
+  }
+  private async forgetConnection() {
+    if (this.deps.connectionFile) await rm(this.deps.connectionFile, { force: true }).catch(() => undefined);
   }
   private async close() {
     const server = this.server; this.server = undefined; this.deps.disconnect?.();
     if (!server) return;
+    await this.forgetConnection();
     await new Promise<void>(resolve => {
       const timer = setTimeout(() => { server.closeAllConnections(); resolve(); }, 1000); timer.unref();
       server.close(() => { clearTimeout(timer); resolve(); }); server.closeIdleConnections();

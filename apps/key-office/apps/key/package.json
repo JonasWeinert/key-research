@@ -106,6 +106,10 @@
         "to": "browser-extension"
       },
       {
+        "from": "../../../key/src-tauri/target/release/key",
+        "to": "bin/key"
+      },
+      {
         "from": "../../../key/src-tauri/target/release/llama",
         "to": "backend/llama"
       },

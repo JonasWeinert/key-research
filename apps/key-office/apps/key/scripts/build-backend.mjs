@@ -16,6 +16,14 @@ execFileSync(
   },
 );
 
+// The `key` command-line tool (crates/key-cli, its own workspace): Key.app ships it as
+// Resources/bin/key, and Settings › Command Line links it onto the shell's PATH.
+execFileSync(
+  "cargo",
+  ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-cli/Cargo.toml"],
+  { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
+);
+
 // The office editors' host (crates/key-office: DOCX through vendor/key-docx, Key's WordCraft fork,
 // and PPTX through vendor/key-pptx, Key's DeckCraft fork): its own workspace, built into the same
 // target directory so key-office-host lands beside key-desktop-host.

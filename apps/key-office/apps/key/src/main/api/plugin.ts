@@ -11,6 +11,7 @@ const plugin: MainPlugin = {
     runtime = new LocalApiRuntime({
       directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
       officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
+      version: context.appVersion, workspaces: () => context.workspaces(), ask: (workspaceId, prompt) => context.ask(workspaceId, prompt),
       confirm: async (client, spec, workspaceId, params) => {
         if (!await runtime?.credentials.current(client.id)) return false;
         return context.confirm(workspaceId, {

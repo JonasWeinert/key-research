@@ -232,7 +232,7 @@ pub fn pair(endpoint: &Endpoint, request: &Value) -> Result<Value> {
     let body = body_json(&response.body);
     match response.status {
         200 => Ok(body),
-        404 => Err(CliError::new(Class::Failure, "pairing_unavailable", "This Key can't pair from the command line")
+        404 if body["error"]["code"].as_str().is_none_or(|c| c == "not_found") => Err(CliError::new(Class::Failure, "pairing_unavailable", "This Key can't pair from the command line")
             .hint("Update Key, or add a client in Settings → Local API and run `key login --token-stdin`.")),
         status => Err(answer_error(status, &body)),
     }

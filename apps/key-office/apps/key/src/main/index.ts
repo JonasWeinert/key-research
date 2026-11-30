@@ -4228,6 +4228,21 @@ else
           });
           return result.response === 1;
         },
+        appVersion: app.getVersion(),
+        workspaces: async () => (await registry.known()).filter((workspace) => !registry.isHidden(workspace.id)).map(({ id, name }) => ({ id, name })),
+        ask: async (workspaceId, prompt) => {
+          const shells = liveShells().filter((shell) => !shell.window.isDestroyed());
+          const owner = workspaceId ? shells.find((shell) => shell.workspaceId === workspaceId) : shells.find((shell) => shell.window.isFocused()) ?? shells[0];
+          if (!owner) return undefined;
+          // The person asked for this from a terminal: bring the window forward for the sheet.
+          if (owner.window.isMinimized()) owner.window.restore();
+          owner.window.show(); app.focus({ steal: true });
+          const result = await dialog.showMessageBox(owner.window, {
+            type: "question", buttons: prompt.buttons, defaultId: prompt.defaultId, cancelId: prompt.cancelId, noLink: true,
+            message: prompt.message, detail: prompt.detail, ...(prompt.checkbox ? { checkboxLabel: prompt.checkbox, checkboxChecked: false } : {}),
+          });
+          return { response: result.response, checked: result.checkboxChecked, workspaceId: owner.workspaceId };
+        },
         ipc: ipcMain,
         requireShell: (sender) => { if (!shellBySender(sender)) throw Error("Only a workspace shell can do this"); },
       }));

@@ -12,6 +12,7 @@ import { LocalApiServer } from "./server";
 import { ApiSettings } from "./settings";
 import { ApiMcp } from "./mcp";
 import { ApiWriteApproval } from "./approval";
+import { ApiPairing, type PairingAnswer, type PairingPrompt, type PairingWorkspace } from "./pairing";
 export interface LocalApiRuntimeOptions {
   directory: string;
   catalogue: Pick<ActionCatalogueService, "list" | "reply"> & Partial<Pick<ActionCatalogueService, "describe">>;
@@ -20,6 +21,12 @@ export interface LocalApiRuntimeOptions {
   officeInfo(doc: number): Promise<{ path?: string | null }>;
   confirm(client: ApiClient, spec: ActionSpec, workspaceId: string, params: Record<string, unknown>): Promise<boolean>;
   createServer?: typeof createServer;
+  /** Key's version, shown by `GET /v1/info` and the connection file. */
+  version?: string;
+  /** The registered, visible workspaces (pairing and `GET /v1/session`). */
+  workspaces?(): Promise<PairingWorkspace[]>;
+  /** A native sheet for pairing requests; without it, `POST /v1/pair` is not offered. */
+  ask?(workspaceId: string | undefined, prompt: PairingPrompt): Promise<PairingAnswer | undefined>;
 }
 /** Composition only: the existing catalogue remains the one action engine. */
 export class LocalApiRuntime {
@@ -46,8 +53,13 @@ export class LocalApiRuntime {
     });
     this.mcp = new ApiMcp(this.actions);
     this.stopMcpRevocations = this.credentials.onRevoked(id => this.mcp.revoke(id));
-    this.handler = new ApiHttpHandler({ credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); } });
-    this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), handler: this.handler, create: options.createServer, disconnect: () => { this.events.disconnect(); this.mcp.disconnect(); } });
+    const workspaces = options.workspaces ?? (async () => []);
+    const pairing = options.ask ? new ApiPairing({ credentials: this.credentials, workspaces, ask: options.ask }) : undefined;
+    this.handler = new ApiHttpHandler({
+      credentials: this.credentials, actions: this.actions, events: this.events, mcp: (id, workspaceId, request, response) => this.mcp.handle(id, workspaceId, request, response), seen: id => { this.lastSeen.set(id, new Date().toISOString()); },
+      version: options.version, pairing, session: { workspaces, current: id => this.credentials.current(id), revoke: id => this.credentials.revoke(id) },
+    });
+    this.server = new LocalApiServer({ file: join(options.directory, "settings.json"), connectionFile: join(options.directory, "connection.json"), version: options.version, handler: this.handler, create: options.createServer, disconnect: () => { this.events.disconnect(); this.mcp.disconnect(); } });
     this.settings = new ApiSettings(this.server, this.credentials, () => {
       const streams = this.events.streams(), ids = new Set([...this.lastSeen.keys(), ...streams.keys()]);
       return Object.fromEntries([...ids].map(id => [id, { lastSeenAt: this.lastSeen.get(id), streams: streams.get(id) ?? 0 }]));
