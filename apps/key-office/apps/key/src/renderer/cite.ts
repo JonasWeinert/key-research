@@ -2,6 +2,7 @@
 // quote attribution in the UI comes from these calls, in the style and locale chosen in
 // Settings unless one is passed. The clipboard gets plain text, HTML and RTF.
 import { bridge, type Invoke } from "./library-api";
+import { libraryAction } from "./actions-library";
 
 export interface Formatted {
   text: string;
@@ -57,8 +58,9 @@ export interface RenderRequest {
   locale?: string;
 }
 
-export const renderCitations = (invoke: Invoke, workspaceId: string, request: RenderRequest) =>
-  invoke<Rendered>("store_cite_render", { ...request, workspaceId }, workspaceId);
+// These helpers keep their callers' `invoke` argument; the calls go through the typed catalogue.
+export const renderCitations = (_invoke: Invoke, workspaceId: string, request: RenderRequest) =>
+  libraryAction("library.cite.render", { ...request, workspaceId, links: true });
 
 /** One in-text citation: "(Narang et al., 2021, p. 4)". `page` is 0-based like the reader's. */
 export async function inTextCitation(invoke: Invoke, workspaceId: string, id: string, options: { page?: number; narrative?: boolean } = {}) {
@@ -74,8 +76,8 @@ export async function bibliography(invoke: Invoke, workspaceId: string, ids: str
 }
 
 /** Where a quotation is from: "Narang et al., 2021, p. 4" (or the note / reference). */
-export const quoteAttribution = (invoke: Invoke, workspaceId: string | undefined, id: string, page?: number) =>
-  invoke<Formatted>("store_cite_attribution", { id, page: page === undefined || page < 0 ? null : String(page + 1) }, workspaceId);
+export const quoteAttribution = (_invoke: Invoke, workspaceId: string | undefined, id: string, page?: number) =>
+  libraryAction("library.cite.attribution", { workspaceId: workspaceId!, id, page: page === undefined || page < 0 ? null : String(page + 1) });
 
 export interface StyleList {
   styles: StyleSummary[];
@@ -86,11 +88,11 @@ export interface StyleList {
   /** The shipped styles and locales (data files beside the app); missing means only Key's basic style. */
   data?: { available: boolean; dir?: string; error?: string; styles: number; locales: number };
 }
-export const listStyles = (invoke: Invoke, workspaceId?: string) => invoke<StyleList>("store_cite_styles", {}, workspaceId);
-export const installStyle = (invoke: Invoke, workspaceId: string | undefined, from: { xml: string } | { url: string }) =>
-  invoke<StyleSummary>("store_cite_style_install", from, workspaceId);
-export const removeStyle = (invoke: Invoke, workspaceId: string | undefined, id: string) =>
-  invoke<{ removed: boolean }>("store_cite_style_remove", { id }, workspaceId);
+export const listStyles = (_invoke: Invoke, workspaceId?: string) => libraryAction("library.cite.styles", { workspaceId: workspaceId! });
+export const installStyle = (_invoke: Invoke, workspaceId: string | undefined, from: { xml: string } | { url: string }) =>
+  libraryAction("library.cite.installStyle", { workspaceId: workspaceId!, ...from });
+export const removeStyle = (_invoke: Invoke, workspaceId: string | undefined, id: string) =>
+  libraryAction("library.cite.removeStyle", { workspaceId: workspaceId!, id });
 
 /** Plain text, HTML and RTF on the clipboard (through the main process; the web clipboard
  *  has no RTF), falling back to what the page can write. */

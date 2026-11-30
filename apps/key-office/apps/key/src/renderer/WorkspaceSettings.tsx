@@ -581,7 +581,7 @@ function CitationStyle({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceI
   const own = !!state && (state.own.citationStyle != null || state.own.citationLocale != null);
   useEffect(() => {
     if (!state || own) return;
-    void invoke<{ styles: { id: string; title: string }[] }>("store_cite_styles", {}, workspaceId)
+    void libraryAction("library.cite.styles", { workspaceId })
       .then((l) => setTitle(l.styles.find((s) => s.id === state.app.citationStyle)?.title ?? state.app.citationStyle))
       .catch(() => setTitle(state.app.citationStyle));
   }, [invoke, workspaceId, state, own]);

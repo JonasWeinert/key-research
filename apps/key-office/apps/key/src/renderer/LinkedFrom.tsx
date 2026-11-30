@@ -3,6 +3,7 @@
 // each note cites, quotes or mentions it (the host counts them). Reloads whenever a save
 // rewrites links.
 import { useCallback, useEffect, useState } from "react";
+import { libraryAction } from "./actions-library";
 import { Icon, type IconName } from "./icons";
 import { itemLinks, openItem, type ItemLink, type Link } from "./item-links";
 import { bridge as libraryBridge, type Invoke } from "./library-api";
@@ -29,7 +30,7 @@ export function groupBacklinks(links: Link[]): Group[] {
   return [...groups.values()];
 }
 
-interface CitedIn {
+export interface CitedIn {
   kind: string;
   id: string;
   citations: number;
@@ -49,7 +50,7 @@ export default function LinkedFrom({ invoke, workspaceId, item }: { invoke: Invo
   const [uses, setUses] = useState<Map<string, CitedIn>>(new Map());
   const load = useCallback(() => {
     if (item.kind === "source")
-      void invoke<{ items: CitedIn[] }>("store_cited_in", { id: item.id }, workspaceId)
+      void libraryAction("library.cite.citedIn", { workspaceId, id: item.id })
         .then((found) => setUses(new Map(found.items.map((u) => [`${u.kind}:${u.id}`, u]))))
         .catch(() => setUses(new Map()));
     return itemLinks(invoke, workspaceId, item)

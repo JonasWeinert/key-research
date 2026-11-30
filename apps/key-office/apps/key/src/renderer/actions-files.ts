@@ -101,6 +101,17 @@ declare module "./actions-library" {
     "library.autoExport.save": [{ target: object }, import("./BiblioSheets").AutoExportTarget];
     "library.autoExport.remove": [{ id: string }, boolean];
     "library.autoExport.run": [{ id?: string | null }, import("./BiblioSheets").AutoExportTarget[]];
+    // 13f: citations.
+    "library.cite.render": [import("./cite").RenderRequest & { links?: boolean | null }, import("./cite").Rendered];
+    "library.cite.attribution": [{ id: string; page?: string | null; label?: string | null; style?: string | null; locale?: string | null }, import("./cite").Formatted];
+    "library.cite.resolve": [{ url: string }, import("./citation-offer").CitationResolution];
+    "library.cite.links": [{ citations: { items: import("./cite").CiteItem[] }[]; cslItems?: unknown[] | null }, string[]];
+    "library.cite.items": [{ ids: string[] }, unknown[]];
+    "library.cite.styles": [Record<string, never>, import("./cite").StyleList];
+    "library.cite.installStyle": [{ xml?: string | null; url?: string | null }, import("./cite").StyleSummary];
+    "library.cite.removeStyle": [{ id: string }, { removed: boolean }];
+    "library.cite.check": [{ style?: string | null; locale?: string | null; citations?: unknown[] | null; bibliographyIds?: string[] | null }, { issues: import("./note-editor").NoteCheckIssue[] }];
+    "library.cite.citedIn": [{ id: string }, { items: import("./LinkedFrom").CitedIn[] }];
     "library.web.applyMetadata": [{ id: string; url: string; html?: string | null; htmlPath?: string | null; fresh?: boolean | null }, import("./library-api").Source];
   }
 }

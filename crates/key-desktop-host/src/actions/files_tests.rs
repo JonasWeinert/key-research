@@ -358,3 +358,39 @@ fn actions_bibliography_keys_and_autoexports_match_the_legacy_commands() {
         assert_eq!(run("library.source.list", json!({}))["total"], 0);
     });
 }
+
+#[test]
+fn actions_citations_render_link_resolve_and_check_like_the_legacy_commands() {
+    with_workspace_action_host(false, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        let id = run("library.source.create", json!({"source":{"kind":"reference","title":"Cited work","indexStatus":"metadata","year":2019,"doi":"10.1234/cited","creators":[{"family":"Narang","given":"S."}]}}))["id"].as_str().unwrap().to_string();
+        let citations = json!([{"items":[{"id":id,"locator":"4"}]}]);
+        // Without links the handler sees no workspace and builds none; with links, the action's.
+        let plain = run("library.cite.render", json!({"citations":citations,"bibliography":true}));
+        assert_eq!(plain, legacy("store_cite_render", json!({"citations":citations,"bibliography":true})));
+        assert_eq!(plain["hrefs"], json!([]));
+        let linked = run("library.cite.render", json!({"citations":citations,"links":true}));
+        assert_eq!(linked, legacy("store_cite_render", json!({"citations":citations,"workspaceId":"one"})));
+        assert_eq!(linked["hrefs"].as_array().unwrap().len(), 1);
+        assert_eq!(run("library.cite.render", json!({"ids":[id]})), legacy("store_cite_render", json!({"ids":[id]})));
+        assert_eq!(run("library.cite.attribution", json!({"id":id,"page":"4"})), legacy("store_cite_attribution", json!({"id":id,"page":"4"})));
+        assert_eq!(run("library.cite.items", json!({"ids":[id]})), legacy("store_cite_items", json!({"ids":[id]})));
+        assert_eq!(run("library.cite.styles", json!({})), legacy("store_cite_styles", json!({})));
+        let links = run("library.cite.links", json!({"citations":citations}));
+        assert_eq!(links, legacy("store_cite_links", json!({"citations":citations,"workspaceId":"one"})));
+        assert!(links[0].as_str().unwrap().starts_with("http"));
+        let k = links[0].as_str().unwrap().split("k=").nth(1).unwrap().split('&').next().unwrap().to_string();
+        for link in [format!("key://cite/doi%3A10.1234%2Fcited?k={k}&w=one"), format!("key://cite/doi%3A10.1234%2Fcited?k={k}&w=elsewhere")] {
+            let resolved = run("library.cite.resolve", json!({"url":link}));
+            assert_eq!(resolved, legacy("store_cite_resolve", json!({"url":link,"workspaceId":"one"})));
+        }
+        assert_eq!(reply("library.cite.resolve", json!({"url":"https://example.org"}))["error"]["message"], "Invalid citation deep link");
+        let check = json!({"citations":[{"items":[{"id":id}]},{"items":[{"id":"missing"}]}],"bibliographyIds":[id]});
+        let issues = run("library.cite.check", check.clone());
+        assert_eq!(issues, legacy("store_cite_check", check));
+        assert_eq!(run("library.cite.citedIn", json!({"id":id})), legacy("store_cited_in", json!({"id":id})));
+        let bad = reply("library.cite.installStyle", json!({"xml":"<not-a-style/>"}));
+        assert_eq!(bad["ok"], false);
+        assert_eq!(reply("library.cite.installStyle", json!({}))["error"]["message"], "Give a style file or address");
+    });
+}

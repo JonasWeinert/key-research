@@ -25,6 +25,10 @@ export function actionHost(answer: Invoke, routes: Record<string, string>): Acti
     if (!command) throw Error(`Unexpected action ${name}`);
     const { workspaceId, ...args } = params;
     if (typeof workspaceId !== "string" || !workspaceId) throw Error(`${name} needs an explicit workspaceId`);
+    // As crates/key-actions/src/cite.rs: public links name the action's workspace in the
+    // handler's own arguments; rendering adds them only when asked.
+    if (name === "library.cite.render") { const links = args.links; delete args.links; if (links === true) args.workspaceId = workspaceId; }
+    if (name === "library.cite.resolve" || name === "library.cite.links") args.workspaceId = workspaceId;
     return answer<T>(command, args, workspaceId);
   };
   return {
@@ -98,3 +102,12 @@ export const BIBLIO_ROUTES: Record<string, string> = {
   "library.autoExport.run": "store_autoexport_run",
 };
 Object.assign(ITEM13_ROUTES, BIBLIO_ROUTES);
+
+export const CITE_ROUTES: Record<string, string> = {
+  "library.cite.render": "store_cite_render", "library.cite.attribution": "store_cite_attribution", "library.cite.resolve": "store_cite_resolve",
+  "library.cite.links": "store_cite_links", "library.cite.items": "store_cite_items", "library.cite.styles": "store_cite_styles",
+  "library.cite.installStyle": "store_cite_style_install", "library.cite.removeStyle": "store_cite_style_remove", "library.cite.check": "store_cite_check",
+  "library.cite.citedIn": "store_cited_in", "library.reading.get": "store_reading", "library.reading.set": "store_set_reading_status",
+  "library.source.list": "store_sources",
+};
+Object.assign(ITEM13_ROUTES, CITE_ROUTES);
