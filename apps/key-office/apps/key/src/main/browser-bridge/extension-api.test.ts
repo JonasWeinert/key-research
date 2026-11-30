@@ -69,6 +69,14 @@ describe("extension routes", () => {
     for (const url of ["file:///private/data", "javascript:alert(1)", "https://user:pass@publisher.test/"]) expect(() => clipInput({ ...input, url })).toThrow();
     expect(() => clipInput({ ...input, html: "é".repeat(5 * 1024 * 1024) })).toThrow();
   });
+  it("passes bounded page icon candidates through and refuses anything else", () => {
+    const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Paper", html: "" };
+    const icons = [{ url: "https://publisher.test/icon.svg", rel: "icon", type: "image/svg+xml", extra: 1 }, { url: "data:image/png;base64,iVBORw0KGgo=", rel: "browser" }];
+    expect(clipInput({ ...input, icons }).icons).toEqual([{ url: "https://publisher.test/icon.svg", rel: "icon", type: "image/svg+xml" }, { url: "data:image/png;base64,iVBORw0KGgo=", rel: "browser" }]);
+    expect(clipInput(input)).not.toHaveProperty("icons");
+    for (const bad of [[{ url: "file:///etc/passwd", rel: "icon" }], [{ url: "data:text/html,<script>", rel: "icon" }], [{ url: "https://a.test/s.css", rel: "stylesheet" }], Array(33).fill({ url: "https://a.test/i.png", rel: "icon" }), "icons"])
+      expect(() => clipInput({ ...input, icons: bad })).toThrow();
+  });
 });
 
 it("authenticates and validates the narrow bibliography-upsert route", async () => {
@@ -78,4 +86,43 @@ it("authenticates and validates the narrow bibliography-upsert route", async () 
   const result = await route("/bibtex", payload, {}, service); expect(result.status).toBe(200); expect(JSON.parse(result.content)).toEqual({ text: "patched" });
   expect(service.bibliography).toHaveBeenCalledWith(payload.existing, payload.incoming, "w");
   expect((await route("/bibtex", { ...payload, incoming: 42 }, {}, service)).status).toBe(400);
+});
+
+it("previews authenticated bounded HTML without allowing host commands or writes", async () => {
+  const service = { ...api(), preview: vi.fn(async () => ({ candidate: { title: "Extracted" }, matches: [] })) };
+  const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Page", html: "<meta name=citation_title content=Extracted>", enrich: false, command: "store_trash", htmlPath: "/private/secret" };
+  expect((await route("/preview", input, { origin: "https://evil.test" }, service)).status).toBe(403);
+  expect((await route("/preview", input, { authorization: "Bearer wrong" }, service)).status).toBe(401);
+  expect(service.preview).not.toHaveBeenCalled();
+  const result = await route("/preview", input, {}, service); expect(result.status).toBe(200);
+  expect(service.preview).toHaveBeenCalledWith({ kind: input.kind, url: input.url, pageUrl: input.pageUrl, title: input.title, html: input.html, enrich: false });
+  expect(service.clip).not.toHaveBeenCalled();
+  expect((await route("/preview", { ...input, enrich: "yes" }, {}, service)).status).toBe(400);
+  expect((await route("/preview", { ...input, html: "é".repeat(5 * 1024 * 1024) }, {}, service)).status).toBe(413);
+});
+
+it("lists only authenticated destination data for a bounded selected workspace", async () => {
+  const service={...api(),targets:vi.fn(async()=>({workspace:{id:"w"},workspaces:[{id:"w",name:"Research"}],collections:[]}))};
+  expect((await route('/targets?workspaceId=w',undefined,{origin:'https://evil.test'},service)).status).toBe(403);
+  expect(service.targets).not.toHaveBeenCalled();expect((await route('/targets?workspaceId=w',undefined,{},service)).status).toBe(200);
+  expect(service.targets).toHaveBeenCalledWith('w');expect((await route('/targets?workspaceId='+ 'w'.repeat(201),undefined,{},service)).status).toBe(400);
+});
+
+it("bounds edited metadata, authors, notes and tags and rejects filesystem edits", async () => {
+  const {draftInput}=await import('./extension-api');
+  expect(draftInput({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI','AI'],note:'Note',savePdf:true,collectionId:'c',token:'secret'})).toEqual({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI'],note:'Note',savePdf:true,collectionId:'c'});
+  for(const value of [{patch:{filePath:'/private/data'}},{patch:{title:42}},{authors:Array(201).fill('x')},{tags:[42]},{note:'x'.repeat(10001)},{savePdf:'yes'}])expect(()=>draftInput(value)).toThrow();
+});
+
+it("saves only a validated explicit draft through the authenticated route",async()=>{
+ const service={...api(),save:vi.fn(async()=>({id:'s',title:'Saved'}))};const input={kind:'page',url:'https://publisher.test/',pageUrl:'https://publisher.test/',title:'Page',html:'<title>Page</title>',draft:{patch:{title:'Edited'},tags:['AI'],note:'Note',savePdf:true}};
+ expect((await route('/save',input,{origin:'https://evil.test'},service)).status).toBe(403);expect(service.save).not.toHaveBeenCalled();expect((await route('/save',input,{},service)).status).toBe(200);expect(service.save).toHaveBeenCalledWith(input);
+ expect((await route('/save',{...input,draft:{patch:{filePath:'/private/secret'}}},{},service)).status).toBe(400);
+});
+
+it("validates grouped citation options and forwards style/locale without enabling a host dispatcher",async()=>{
+ const service=api(),items=[{id:'s',locator:'12–14',label:'page',prefix:'see',suffix:'for details',suppressAuthor:true}];
+ expect((await route('/cite',{items,style:'apa',locale:'en-GB',workspaceId:'w'},{},service)).status).toBe(200);expect(service.cite).toHaveBeenCalledWith(['s'],'w',{items,style:'apa',locale:'en-GB'});
+ for(const input of [{items:[]},{items:[{id:'s',suppressAuthor:'yes'}]},{ids:['other'],items},{items:[{id:'s',locator:42}]},{items,locale:'../../private'}])expect((await route('/cite',input,{},service)).status).toBe(400);
+ const styles={...service,styles:vi.fn(async()=>({styles:[{id:'apa',title:'APA'}],locales:[]}))};expect((await route('/styles?workspaceId=w',undefined,{origin:'https://evil.test'},styles)).status).toBe(403);expect(styles.styles).not.toHaveBeenCalled();expect((await route('/styles?workspaceId=w',undefined,{},styles)).status).toBe(200);expect(styles.styles).toHaveBeenCalledWith('w');
 });

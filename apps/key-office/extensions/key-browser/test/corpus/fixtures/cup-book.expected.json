@@ -1,0 +1,31 @@
+{
+  "name": "cup-book",
+  "url": "https://www.cambridge.org/core/books/causality/B0046844FAE10CBF274D4ACBDAEB5F5B",
+  "originalUrl": "https://doi.org/10.1017/CBO9780511803161",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "book",
+      "title": "Causality",
+      "containerTitle": null,
+      "date": "2009/09",
+      "abstract": "Written by one of the preeminent researchers in the field, this book provides a comprehensive exposition of modern analysis of causation. It shows how causality"
+    },
+    "authors": [
+      "Judea Pearl"
+    ],
+    "identifiers": {
+      "doi": "10.1017/cbo9780511803161",
+      "isbn": "9780511803161"
+    }
+  },
+  "evidence": {
+    "title": "citation_title",
+    "containerTitle": null,
+    "date": "citation_publication_date",
+    "abstract": "citation_abstract",
+    "authors": "citation_author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

@@ -1,3 +1,4 @@
+import { workspaceAction } from "./actions-workspace";
 // First-run welcome: four short steps (welcome, the library, Zotero, appearance), each with
 // one primary action and a drawing of the app beside it. Every step can be skipped; nothing
 // here is needed to start working. Styles in onboarding.css.
@@ -10,6 +11,7 @@ import { WORKSPACE_COLORS } from "./WorkspaceSwitcher";
 import "./onboarding.css";
 import { Explain } from "./explain";
 import "./models.css";
+import { shellUi } from "./actions-shell";
 
 const STEPS = ["welcome", "library", "sources", "appearance"] as const;
 type Step = (typeof STEPS)[number];
@@ -50,7 +52,7 @@ export default function Onboarding({
   const setColor = (next: string) => {
     if (!library) return;
     setLibrary({ ...library, color: next });
-    void invoke("workspace_set_appearance", { icon: library.icon ?? "", color: next }, library.id).catch(() => {});
+    void workspaceAction("workspace.appearance.set", { workspaceId: library.id, icon: library.icon ?? "", color: next }).catch(() => {});
   };
   const run = async (kind: "zotero" | "files", work: () => Promise<void>) => {
     setImporting(kind);
@@ -142,7 +144,7 @@ export default function Onboarding({
                   onClick={() =>
                     run("files", async () => {
                       if (!library) return;
-                      const created = await bridge().addFiles(library.id);
+                      const created = await shellUi.addFiles(library.id);
                       if (created.length) setImported(`${created.length} ${created.length === 1 ? "source" : "sources"} added to ${library.name}`);
                     })
                   }

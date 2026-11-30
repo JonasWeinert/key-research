@@ -10,6 +10,9 @@ import { feedsChanged, onFeedsChanged, openInbox } from "./feeds-ui";
 import { Icon } from "./icons";
 import { toast } from "./item-actions";
 import type { Invoke } from "./library-api";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
+
 
 /** A work as web search describes it; extra fields are ignored. */
 export interface InboxWork {
@@ -43,16 +46,12 @@ interface StateAnswer {
 const keyOf = (w: InboxWork) => (w.doi ? `doi:${w.doi.toLowerCase()}` : w.ids?.openalex ? `oa:${w.ids.openalex}` : `t:${(w.title ?? "").toLowerCase()}|${w.year ?? ""}|${w.landingUrl ?? ""}`);
 
 /** Keeps the work in the Inbox; answers where it is now. Says so in a toast. */
-export async function saveToInbox(invoke: Invoke, workspaceId: string, work: InboxWork, origin: InboxOrigin, quiet = false): Promise<StateAnswer & { existed: boolean }> {
+export async function saveToInbox(workspaceId: string, work: InboxWork, origin: InboxOrigin, quiet = false): Promise<StateAnswer & { existed: boolean }> {
   let label = origin.label;
-  if (!label && origin.sourceId) label = (await invoke<{ title?: string } | null>("store_source", { id: origin.sourceId }, workspaceId).catch(() => null))?.title;
+  if (!label && origin.sourceId) label = (await libraryAction("library.source.get", { workspaceId, id: origin.sourceId }).catch(() => null))?.title;
   // The source move (source_ingest): the work is kept whole with the Inbox item, and a work the
   // library has is filled in from it instead.
-  const moved = await invoke<{ state: InboxStateName; itemId?: string | null; sourceId?: string | null; existed: boolean }>(
-    "source_ingest",
-    { candidate: { work }, origin: { ...origin, label: label ?? null }, target: { to: "inbox" }, inboxWork: work },
-    workspaceId,
-  );
+  const moved = (await libraryAction("library.source.ingest", { workspaceId, candidate: { work }, origin: { ...origin, label: label ?? null }, target: { to: "inbox" }, inboxWork: work as unknown as Record<string, unknown> })) as unknown as { state: InboxStateName; itemId?: string | null; sourceId?: string | null; existed: boolean };
   const out: StateAnswer & { existed: boolean } = { state: moved.state, itemId: moved.itemId ?? undefined, sourceId: moved.sourceId ?? undefined, existed: moved.existed };
   states.delete(`${workspaceId}|${keyOf(work)}`);
   feedsChanged();
@@ -66,7 +65,7 @@ export async function saveToInbox(invoke: Invoke, workspaceId: string, work: Inb
 // Lists ask for many works at once: one `inbox_state` per moment and workspace.
 const states = new Map<string, StateAnswer>();
 const pending = new Map<string, { work: InboxWork; resolve: (s: StateAnswer) => void }[]>();
-function stateOf(invoke: Invoke, workspaceId: string, work: InboxWork): Promise<StateAnswer> {
+function stateOf(workspaceId: string, work: InboxWork): Promise<StateAnswer> {
   const cached = states.get(`${workspaceId}|${keyOf(work)}`);
   if (cached) return Promise.resolve(cached);
   return new Promise((resolve) => {
@@ -77,7 +76,7 @@ function stateOf(invoke: Invoke, workspaceId: string, work: InboxWork): Promise<
     setTimeout(() => {
       const batch = pending.get(workspaceId) ?? [];
       pending.delete(workspaceId);
-      void invoke<StateAnswer[]>("inbox_state", { works: batch.map((b) => b.work) }, workspaceId)
+      void libraryAction("library.inbox.state", { workspaceId, works: batch.map((b) => b.work) })
         .catch(() => [] as StateAnswer[])
         .then((answers) =>
           batch.forEach((b, i) => {
@@ -97,7 +96,7 @@ export function useInboxState(invoke: Invoke, workspaceId: string | undefined, w
   useEffect(() => {
     if (!work || !workspaceId || !work.title) return;
     let live = true;
-    const read = () => void stateOf(invoke, workspaceId, work).then((s) => live && setState(s));
+    const read = () => void stateOf(workspaceId, work).then((s) => live && setState(s));
     read();
     const off = onFeedsChanged(read);
     return () => {
@@ -142,7 +141,7 @@ export function AddToInboxButton({
         e.stopPropagation();
         if (saved) return openInbox(workspaceId);
         setBusy(true);
-        void saveToInbox(invoke, workspaceId, work, origin)
+        void saveToInbox(workspaceId, work, origin)
           .then((out) => setState({ state: out.state, itemId: out.itemId, sourceId: out.sourceId }))
           .catch((err) => toast(`Couldn't save it: ${String(err).replace(/^Error: /, "")}`))
           .finally(() => setBusy(false));

@@ -4,11 +4,11 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
   padding: 0 8px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 11px;
+  border-radius: var(--kx-radius-lg);
   background: transparent;
   color: var(--kx-text-2);
   font: 12px var(--kx-font);
@@ -40,7 +40,7 @@
 .kx-related {
   margin-top: 28px;
   padding: 2px 0 8px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   transition: background 120ms var(--kx-ease);
 }
 .kx-related[data-dropping] {
@@ -86,9 +86,9 @@
 }
 .kx-related-picker-field {
   margin-bottom: 4px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border: 0.5px solid var(--kx-line-strong);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg);
   color: var(--kx-text);
   font: 13px var(--kx-font);

@@ -239,3 +239,67 @@ export function Disclosure({
   );
 }
 export { Checkbox } from "./Checkbox";
+
+/* Layout primitives (docs/design/ui-standards.md). They carry the spacing, row and header rules so
+   views stop re-deriving them: a list whose hovered or selected row is a full-bleed band, a
+   section header, a toolbar of 28px controls and a label/value field row. */
+type Tag = "div" | "ul" | "ol" | "section" | "header" | "nav";
+export type ListProps = ComponentPropsWithoutRef<"div"> & {
+  as?: Tag;
+  /** Hairline separators between rows (two-line rows); plain bands otherwise. */
+  separators?: boolean;
+  density?: "compact" | "default";
+};
+export function List({ as: As = "div", separators, density = "default", className, ...props }: ListProps) {
+  const Element = As as "div";
+  return <Element {...props} className={cls("kui-list", className)} data-separators={separators || undefined} data-density={density} />;
+}
+export type ListRowProps = ComponentPropsWithoutRef<"div"> & {
+  as?: "div" | "li" | "button" | "a";
+  selected?: boolean;
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  /** Second line under the title (two-line rows are 44px). */
+  detail?: ReactNode;
+};
+export function ListRow({ as: As = "div", selected, leading, trailing, detail, className, children, ...props }: ListRowProps) {
+  const Element = As as "div";
+  return (
+    <Element {...props} className={cls("kui-row", className)} data-selected={selected || undefined} data-double={detail ? true : undefined}>
+      {leading && <span className="kui-row-leading">{leading}</span>}
+      <span className="kui-row-text">
+        <span className="kui-row-title">{children}</span>
+        {detail && <span className="kui-row-detail">{detail}</span>}
+      </span>
+      {trailing && <span className="kui-row-trailing">{trailing}</span>}
+    </Element>
+  );
+}
+export function SectionHeader({ title, count, actions, className, ...props }: Omit<ComponentPropsWithoutRef<"div">, "title"> & { title: ReactNode; count?: number; actions?: ReactNode }) {
+  return (
+    <div {...props} className={cls("kui-section-header", className)}>
+      <h3>{title}{count !== undefined && <span className="kui-section-count">{count}</span>}</h3>
+      {actions && <span className="kui-section-actions">{actions}</span>}
+    </div>
+  );
+}
+export function Toolbar({ className, leading, trailing, children, ...props }: ComponentPropsWithoutRef<"div"> & { leading?: ReactNode; trailing?: ReactNode }) {
+  return (
+    <div role="toolbar" {...props} className={cls("kui-toolbar", className)}>
+      {leading && <span className="kui-toolbar-group">{leading}</span>}
+      {children && <span className="kui-toolbar-group kui-toolbar-main">{children}</span>}
+      {trailing && <span className="kui-toolbar-group kui-toolbar-trailing">{trailing}</span>}
+    </div>
+  );
+}
+export function FieldRow({ label, hint, htmlFor, className, children, ...props }: Omit<ComponentPropsWithoutRef<"div">, "title"> & { label: ReactNode; hint?: ReactNode; htmlFor?: string }) {
+  return (
+    <div {...props} className={cls("kui-field-row", className)}>
+      <span className="kui-field-row-label">
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className="kui-field-row-control">{children}</span>
+    </div>
+  );
+}

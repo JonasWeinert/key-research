@@ -19,6 +19,8 @@ export interface LibraryQuery {
   descending?: boolean; sorts?: { field: string; descending?: boolean }[];
   group?: string | null; offset?: number; limit?: number | null;
 }
+type DB = import("./database-client").DatabaseTypes;
+type DatabaseId = { databaseId: string };
 type Id = { id: string };
 type Ids = { ids: string[] };
 type Empty = Record<string, never>;
@@ -52,6 +54,49 @@ export interface LibraryActionContract {
   "library.projects.membership": [{ projectId: string; recordId: string; present: boolean }, null];
   "library.links.get": [{ kind: string; id: string }, import("./item-links").ItemLinks];
   "library.links.targets": [{ text?: string | null; kinds?: string[] | null; limit?: number | null }, import("./item-links").LinkTarget[]];
+  "library.person.get": [Id, import("./library-api").PersonPageData | null];
+  "library.venue.get": [Id, import("./library-api").VenuePageData | null];
+  "library.topic.get": [Id, import("./library-api").TopicPageData | null];
+  "library.tag.get": [Id, import("./library-api").TagPageData | null];
+  "library.person.refresh": [Id & { force?: boolean | null }, (import("./library-api").PersonPageData & { refreshing: boolean }) | null];
+  "library.venue.refresh": [Id & { force?: boolean | null }, (import("./library-api").VenuePageData & { refreshing: boolean }) | null];
+  "library.openalex.extra": [{ kind: "person" | "venue" | "source"; id: string }, import("./library-api").OpenAlexExtra];
+  "library.people.mergeSuggestions": [Empty, import("./library-api").MergeSuggestion[]];
+  "library.people.merge": [{ keep: string; other: string }, import("./library-api").Person];
+  "library.people.dismissMerge": [{ personId: string; otherId: string }, null];
+  "library.relations.map": [{ kind: string; id: string; limit?: number | null }, import("./library-api").RelationMapData | null];
+  "library.relations.centers": [{ text: string }, import("./library-api").MapNode[]];
+  "library.highlights.list": [{ hash: string }, import("./item-actions").Highlight[]];
+  "library.documents.page": [{ filter?: Record<string, unknown> | null; projectId?: string | null; removed?: boolean | null; sort?: string | null; statuses?: string[] | null; documentHashes?: string[] | null; limit?: number | null; offset?: number | null }, { documents: unknown[]; total: number; counts: Record<string, number>; nextOffset: number | null }];
+  "library.documents.processing": [{ hash: string; action: string }, unknown];
+  "library.source.purge": [{ hash: string }, unknown];
+  "library.source.setRemoved": [{ hash: string; removed: boolean }, null];
+  "library.source.setLabels": [{ hash: string; tags: string[]; collections: string[] }, null];
+  "library.source.updateMetadata": [{ hash: string; title: string; year: number | null; authors: string[] }, null];
+  "library.source.setProperty": [{ hash: string; name: string; value: unknown }, null];
+  // User databases (crates/key-actions/src/databases.rs).
+  "library.database.create": [{ title: string }, DB["DatabaseRecord"]];
+  "library.database.open": [DatabaseId, DB["DatabaseOpen"]];
+  "library.database.delete": [DatabaseId, boolean];
+  "library.database.window": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number; group?: string | null }, DB["DatabaseWindow"]];
+  "library.database.rowIds": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number }, { revision: number; ids: string[] }];
+  "library.database.rowPosition": [DatabaseId & { rowId: string; view: DB["DatabaseViewSpec"] }, number | null];
+  "library.database.row": [DatabaseId & { rowId: string }, DB["DatabasePageRow"] | null];
+  "library.database.cellRefs": [DatabaseId & { rowId: string; columnId: string; offset: number; limit: number }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; total: number }];
+  "library.database.resolve": [{ refs: DB["DatabaseRef"][] }, DB["ResolvedDatabaseRef"][]];
+  "library.database.suggestions": [DatabaseId & { search: string }, { titleColumn: string; window: DB["DatabaseWindow"] }];
+  "library.database.rankBetween": [{ left?: string | null; right?: string | null }, string];
+  "library.database.operators": [{ types: string[] }, Record<string, string[]>];
+  "library.database.formulaCheck": [DatabaseId & { formula: string; columnId?: string | null }, DB["DatabaseFormulaCheck"]];
+  "library.database.formulaPreview": [DatabaseId & { formula: string; rowIds?: string[] | null; limit?: number | null }, { rows: import("./FormulaBuilder").PreviewRow[] }];
+  "library.database.rollupFields": [DatabaseId & { relation: string }, { fields: DB["DatabaseRollupField"][] }];
+  "library.database.apply": [DatabaseId & { baseRevision: number; ops: DB["DatabaseOp"][] }, DB["DatabaseApply"]];
+  "library.database.residency": [DatabaseId & { state: DB["DatabaseResidency"] }, null];
+  "library.database.addChoices": [DatabaseId & { item: DB["DatabaseRef"] }, DB["DatabaseAddChoices"]];
+  "library.database.addMatching": [DatabaseId & { kind: string; filters?: DB["DatabaseFilterToken"][] | null; keepAdding?: string | null }, DB["DatabaseAddResult"]];
+  "library.database.autoAddRules": [DatabaseId, DB["DatabaseAutoAddRule"][]];
+  "library.database.removeAutoAdd": [DatabaseId & { ruleId: string }, boolean];
+  "library.item.view": [{ item: DB["DatabaseRef"] }, DB["ItemView"]];
   "library.links.highlightUses": [{ sourceId: string; highlightId: string }, import("./highlight-usage").HighlightUse[]];
   "library.fill.recipes": [Empty, Recipe[]];
   "library.fill.starters": [Empty, Recipe[]];
@@ -152,8 +197,35 @@ export interface LibraryActionContract {
   "library.index.status": [Empty, LibraryStatus];
   "library.index.control": [{ action: "pause" | "resume" | "retry_failed" | "retry" | "reindex"; ids?: string[] | null }, boolean | number];
   "library.index.prioritize": [Ids & { reason: "visible" | "selected" | "opened" }, boolean];
+  // Item 15: canvases and source details.
+  "library.canvas.list": [Empty, CanvasSummary[]];
+  "library.canvas.get": [Id, StoredCanvas | null];
+  "library.canvas.create": [{ title?: string | null }, StoredCanvas];
+  "library.canvas.save": [{ id?: string | null; title?: string | null; doc?: unknown }, StoredCanvas];
+  "library.canvas.delete": [Id, null];
+  "library.source.details": [{ hash: string }, { tags: string[]; collections: string[]; properties: Record<string, unknown> }];
+  // Item 12: the selection inbox, search everywhere and the scholarly lookup.
+  "library.inbox.state": [{ works: object[] }, InboxState[]];
+  "library.inbox.save": [{ work: object; origin?: object | null }, InboxState & { existed: boolean }];
+  "library.inbox.overview": [Ids, import("./selection-inbox").InboxOverview];
+  "library.inbox.add": [Ids & { collections?: string[] | null }, InboxAdded];
+  "library.inbox.addUndo": [{ added: InboxAdded["added"] }, number];
+  "library.inbox.works": [Ids, unknown[]];
+  "library.find": [{ text?: string | null; kinds?: string[] | null; titlesOnly?: boolean | null; limit?: number | null; filters?: object[] | null; item?: object | null; show?: string[] | null; counted?: boolean | null; phase?: string | null }, import("./unified-search").HostFind];
+  "library.scholarly.lookup": [{ resource: string }, import("@key-reader/engines/types").ScholarlyMetadata];
 }
+/** A work's place: in the Inbox (its item), in the library (its source) or neither. */
+export type InboxState = { state: "none" | "inbox" | "library"; itemId?: string; sourceId?: string };
+/** What an Inbox add did: the items that became sources, and the ones it left and why. */
+export type InboxAdded = { added: { itemId: string; sourceId: string }[]; skipped: { itemId: string; sourceId?: string | null; reason: string }[] };
+export type CanvasSummary = { id: string; title: string; createdAt: number; updatedAt: number };
+export type StoredCanvas = CanvasSummary & { doc: unknown };
 type Params<K extends keyof LibraryActionContract> = { workspaceId: string } & (LibraryActionContract[K][0] extends Empty ? object : LibraryActionContract[K][0]);
 export function libraryAction<K extends keyof LibraryActionContract>(name: K, params: Params<K>, options?: ActionTransportOptions): Promise<LibraryActionContract[K][1]> {
   return bridge().action(name, params as Record<string, unknown>, options);
+}
+/** One entity page read for every caller (pages, hover cards, item previews). */
+const ENTITY_ACTION = { person: "library.person.get", venue: "library.venue.get", topic: "library.topic.get", tag: "library.tag.get" } as const;
+export function entityPage(workspaceId: string, kind: keyof typeof ENTITY_ACTION, id: string) {
+  return libraryAction(ENTITY_ACTION[kind], { workspaceId, id }) as Promise<LibraryActionContract[(typeof ENTITY_ACTION)[typeof kind]][1]>;
 }

@@ -24,10 +24,12 @@ export function createActionControlsHost() {
     base.calls.push({ command, args, workspaceId: ws });
     return structuredClone(replies[command]) as T;
   };
-  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.settings.get": "store_workspace_settings", "library.analysis.options": "store_analysis_options", "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.run.get": "store_fill_run", "workspace.fill.active": "fill_active" };
+  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.settings.get": "store_workspace_settings", "library.analysis.options": "store_analysis_options", "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.run.get": "store_fill_run", "workspace.fill.active": "fill_active", "library.people.mergeSuggestions": "store_merge_suggestions" };
   base.key.invoke = dispatch;
   const original = base.key.action;
   base.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
+    // Records report their edit state to the shell, which the specimen has no tab for.
+    if (name === "ui.pane.state" || name === "ui.pane.saved") return Promise.resolve(null as T);
     const command = routes[name];
     if (!command) return original<T>(name, params);
     base.actionCalls.push({ name, params: structuredClone(params) });
@@ -36,7 +38,6 @@ export function createActionControlsHost() {
     return dispatch<T>(command, args, workspaceId as string);
   };
   return { ...base, invoke: dispatch, key: { ...base.key, workspaces: async () => [controlWorkspace], tabAction: async (name: string, payload?: Record<string, unknown>) => {
-    if (name === "content-state" || name === "content-saved") return null;
     return base.key.tabAction(name);
   } } };
 }

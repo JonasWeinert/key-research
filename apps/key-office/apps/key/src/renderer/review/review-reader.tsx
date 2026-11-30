@@ -4,6 +4,7 @@
 // (@key-reader/ui/SelectionMenu.tsx): its actions, a mode (screening or extraction: the review's
 // actions first) and its marks (evidence and value sources, drawn apart from the user's own
 // highlights). The reader itself knows nothing about reviews.
+import { reviewAction } from "./review-actions";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import PdfJsBenchmarkApp, { type PdfReaderHandle, type ReaderFollowUp, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionAction, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
@@ -75,8 +76,8 @@ export const ReviewReader = forwardRef<ReviewReaderHandle, Props>(function Revie
           }
         : invoke && actor
           ? {
-              load: () => invoke<ReaderAnnotationLike[]>("review_highlights", { reviewId: api.reviewId, recordId }).then((a) => (setMyHighlights(recordId, a ?? []), a ?? [])),
-              save: (annotations: ReaderAnnotationLike[], deleted: string[]) => (setMyHighlights(recordId, annotations), invoke<void>("review_highlights_apply", { reviewId: api.reviewId, recordId, upserts: annotations, deleted, actor })),
+              load: () => reviewAction<ReaderAnnotationLike[]>(api.workspaceId, "library.review.highlights", { reviewId: api.reviewId, recordId }).then((a) => (setMyHighlights(recordId, a ?? []), a ?? [])),
+              save: (annotations: ReaderAnnotationLike[], deleted: string[]) => (setMyHighlights(recordId, annotations), reviewAction<void>(api.workspaceId, "library.review.highlightsApply", { reviewId: api.reviewId, recordId, upserts: annotations, deleted, actor })),
             }
           : null,
     [sourceId, invoke, actor, api, recordId],

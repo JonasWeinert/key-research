@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // A note in its own tab, as a page: an optional cover and icon, a large title, its
 // properties (Author, then any field or property the user adds) and the block editor,
@@ -118,7 +119,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
       await enqueue(() => libraryAction("library.note.save", { id: noteId, title: latest.current.title, body: latest.current.body, workspaceId }));
       noteSaved(noteId);
       if (patch.title !== undefined) {
-        void (window as unknown as { key: { tabAction: (a: string, p: unknown) => Promise<unknown> } }).key.tabAction("content-title", { viewId, title: patch.title });
+        void shellUi.title(viewId, patch.title);
         notesChanged();
       }
     } catch (e) {

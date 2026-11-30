@@ -12,7 +12,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-accent-soft);
   color: var(--kx-accent-text);
 }
@@ -27,7 +27,7 @@
   overflow: auto;
   list-style: none;
   border: 1px solid var(--kx-line);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-bg-sunken);
 }
 .kx-tracked-list li {
@@ -35,8 +35,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 8px;
   align-items: center;
-  padding: 5px 8px;
-  font-size: 12px;
+  padding: 4px 8px;
+  font-size: var(--kx-font-size-small);
   color: var(--kx-text);
 }
 .kx-tracked-list li > span {
@@ -47,7 +47,7 @@
 .kx-tracked-list li > small {
   grid-column: 2;
   color: var(--kx-text-2);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-tracked-list li > svg {
   color: var(--kx-text-2);
@@ -57,5 +57,5 @@
   align-items: center;
   gap: 6px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }

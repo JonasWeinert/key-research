@@ -14,12 +14,13 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
-if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js");
+if (typeof importScripts === "function") importScripts("registry.js", "model.js", "commands.js", "panel-routing.js", "panel-protocol.js", "save-model.js", "pdf-bytes.js", "docs-oauth.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
 const KEY = "http://127.0.0.1:47615";
 const VERSION = api.runtime.getManifest().version;
+const panel = KeyBrowser.installPanel(api);
 // Keep the pairing secret in trusted extension contexts (Chromium MV3).
 void api.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => undefined);
 /** How long a page that shows no PDF is left to move on, or to finish, by itself. */
@@ -70,11 +71,7 @@ async function clipTab(tabId, intent = {}) {
     const url = KeyBrowser.pageCapabilities(tab).url;
     if (!url) throw Error("Choose a web PDF to save");
     const fetched = await fetch(url, { credentials: "include" });
-    if (!fetched.ok) throw Error(`The PDF could not be fetched (${fetched.status})`);
-    if (Number(fetched.headers?.get("content-length")) > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
-    const blob = await fetched.blob();
-    if (blob.size > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
-    if (new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer()) !== "%PDF-") throw Error("This response is not a PDF");
+    const blob = await KeyBrowser.readPdf(fetched);
     const params = new URLSearchParams({ url, ...(intent.workspaceId ? { workspaceId: intent.workspaceId } : {}) });
     response = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
   } else {
@@ -91,27 +88,37 @@ async function clipTab(tabId, intent = {}) {
   return { ok: true, ...saved };
 }
 async function contentRequest(message, sender) {
+  if (message.action === "editorContext") return panel.editor({ ...sender.tab, url: sender.tab.url ?? sender.url }, sender.frameId ?? 0, message.context);
+  if (message.action === "panel") return panel.open({ ...sender.tab, url: sender.tab.url ?? sender.url }, message.view, message.intent, sender.frameId ?? 0);
   if (message.action === "state") {
     const { settings } = await api.storage.local.get("settings");
     const { overleafBibliographies = {} } = await api.storage.local.get("overleafBibliographies");
     return { settings: KeyBrowser.settings(settings), bibliography: overleafBibliographies[KeyBrowser.overleafProject(sender.url)] };
   }
-  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel"].includes(message.operation)) throw Error("Unknown content action");
+  if (message.action === "docsExport") return docsExport(message, sender);
+  if (message.action === "docsApi") return docsApi(message, sender);
+  if (message.action === "documentEvent") { void api.runtime.sendMessage({ keyDocumentEvent: message.keyDocumentEvent === "confirmed" ? "confirmed" : "unconfirmed", op: String(message.op ?? "").slice(0, 40), tabId: sender.tab.id })?.catch?.(() => {}); return { ok: true }; }
+  if (message.action !== "editor" || !["save", "insert", "bibliography", "cancel", "scan", "reveal", "refresh", "bibOpen", "detect"].includes(message.operation)) throw Error("Unknown content action");
   if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
   const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
-  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js"] });
+  if (["save", "scan", "bibOpen", "detect"].includes(message.operation)) {
+    const [probe] = await api.scripting.executeScript({ target, world: "MAIN", func: () => typeof globalThis.KeyBrowser?.adapterOperation === "function" });
+    if (!probe?.result) await api.scripting.executeScript({ target, world: "MAIN", files: ["citation-links.js", "model.js", "editor.js", "overleaf.js", "google-docs.js", "adapters.js", "document-scan.js"] });
+  }
   const execute = async (operation, args) => {
-    const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [operation, args ?? {}] });
-    if (!answer?.result) throw Error("The page editor did not answer");
-    return answer.result;
+    // An exception thrown in the page is not passed back by executeScript: carry it as data.
+    const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => Promise.resolve().then(() => globalThis.KeyBrowser.adapterOperation(operation, args)).then(result => ({ result }), error => ({ error: String(error?.message ?? error) })), args: [operation, args ?? {}] });
+    if (answer?.result?.error) throw Error(answer.result.error);
+    if (!answer?.result?.result) throw Error("The page editor did not answer");
+    return answer.result.result;
   };
   let answer = await execute(message.operation, message.args);
   if (answer.pendingBibliography) {
     try {
       const response = await key("/bibtex", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ existing: answer.existing, incoming: answer.incoming, workspaceId: message.args?.citation?.workspace?.id }) });
       const result = await response.json(); if (!response.ok || typeof result.text !== "string") throw Error(result.error || "Key could not update the bibliography");
-      answer = await execute("bibliography", { handle: message.args.handle, text: result.text });
-    } catch (error) { answer = await execute("bibliography", { handle: message.args.handle, error: error.message }); }
+      answer = await execute("bibliography", { handle: answer.handle ?? message.args.handle, text: result.text });
+    } catch (error) { answer = await execute("bibliography", { handle: answer.handle ?? message.args.handle, error: error.message }); }
   }
   if (message.operation === "insert" && message.args?.settings?.bibliography) {
     const project = KeyBrowser.overleafProject(sender.url);
@@ -123,9 +130,120 @@ async function contentRequest(message, sender) {
   }
   return answer;
 }
+// Google Docs export, repeated from the worker when Docs redirects it off the page's origin.
+async function docsExport(message, sender) {
+  const page = new URL(sender.url), wanted = new URL(String(message.url));
+  const id = /\/d\/([\w-]{10,200})/.exec(page.pathname)?.[1];
+  if (page.hostname !== "docs.google.com" || wanted.origin !== page.origin || !id || !/^\/document\/(u\/\d+\/)?d\/[\w-]{10,200}\/export$/.test(wanted.pathname) || !wanted.pathname.includes(`/d/${id}/`) || wanted.search !== "?format=html") throw Error("Only this document's export can be read");
+  const response = await fetch(wanted.href, { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw Error(`Docs export answered ${response.status}`);
+  const length = Number(response.headers.get("content-length") ?? 0); if (length > 40 * 1024 * 1024) throw Error("The document is too large to read");
+  return { ok: true, html: await response.text() };
+}
+async function docsApi(message, sender) {
+  const { settings } = await api.storage.local.get("settings");
+  const docId = /\/d\/([\w-]{10,200})/.exec(new URL(sender.url).pathname)?.[1];
+  if (!KeyBrowser.docsDocument(sender.url) || !docId) throw Error("This is not a Google Docs document");
+  const options = { clientId: KeyBrowser.settings(settings).docsClientId, docId };
+  if (Array.isArray(message.refresh)) return KeyBrowser.docsApiRefresh(api, { ...options, refresh: message.refresh.slice(0, 5000) });
+  return KeyBrowser.docsApiUpdate(api, { ...options, bibliography: message.bibliography });
+}
 async function uiRequest(message) {
+  if (message.keyUi === "page") {
+    // One request from the panel to the page's editor, in the frame that reported the cursor.
+    const tab = await api.tabs.get(message.tabId), expected = new URL(message.url), current = new URL(tab.url); expected.hash = ""; current.hash = "";
+    if (expected.href !== current.href) throw Error("The document changed. Click in it again, then retry.");
+    const request = KeyBrowser.panelProtocol.request(message.op, message.args);
+    let context = await panel.state(tab.id);
+    const ask = (body, frameId) => api.tabs.sendMessage(tab.id, body, { frameId }).catch(() => undefined);
+    if (!context.editor && message.op !== "scan") {
+      const captured = KeyBrowser.panelProtocol.normalizeResponse("capture", await ask(KeyBrowser.panelProtocol.request("capture"), context.frameId ?? 0));
+      if (!captured.ok) throw Error(captured.error === "The page did not answer. Reload it, then try again." ? "Click in your document where the citation goes, then try again." : captured.error);
+      context = await panel.state(tab.id);
+    }
+    const answer = KeyBrowser.panelProtocol.normalizeResponse(message.op, await ask(request, context.editor?.frameId ?? context.frameId ?? 0));
+    if (!answer.ok) throw Error(answer.error);
+    return answer;
+  }
+  if (message.keyUi === "document") {
+    const response = await key("/document", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...message.document, workspaceId: message.workspaceId, ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) }) });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error ?? "Key could not read this document’s citations");
+    return result;
+  }
+  if (message.keyUi === "documentSettings") {
+    const tab = await api.tabs.get(message.tabId), key = KeyBrowser.documentKey(tab.url);
+    if (!key || key !== KeyBrowser.documentKey(message.url)) throw Error("The document changed. Open its panel again.");
+    const { documentSettings = {} } = await api.storage.local.get("documentSettings");
+    const value = KeyBrowser.documentSettings(message.settings);
+    const entries = Object.entries(documentSettings).filter(([k]) => k !== key).slice(-199);
+    await api.storage.local.set({ documentSettings: Object.fromEntries([...entries, [key, value]]) });
+    return { ok: true, settings: value };
+  }
+  if (message.keyUi === "save") {
+    const tab = await api.tabs.get(message.tabId);
+    const pageUrl = new URL(tab.url); pageUrl.hash = "";
+    const expected = new URL(message.url); expected.hash = "";
+    if (pageUrl.href !== expected.href) throw Error("The page changed. Read it again before saving.");
+    const draft = KeyBrowser.saveDraft(message.draft), pdfPage = KeyBrowser.pageCapabilities(tab).kind === "pdf";
+    const capture = pdfPage ? { kind: "pdf", url: tab.url, pageUrl: tab.url, title: tab.title || "PDF", html: "" } : await captureTab(tab.id, message.intent ?? {});
+    if (!capture) throw Error("Could not read this page. Reload it, then retry.");
+    if (pdfPage) { const imported = await clipTab(tab.id, { workspaceId: message.workspaceId }); draft.updateId = imported.id; }
+    const response = await key("/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, draft }) });
+    const result = await response.json(); if (!response.ok) throw Error(result.error || "Key could not save this page");
+    if (draft.savePdf && !pdfPage && message.pdfUrl) {
+      try {
+        const fetched = await fetch(message.pdfUrl, { credentials: "include" });
+        const blob = await KeyBrowser.readPdf(fetched);
+        const params = new URLSearchParams({ url: message.pdfUrl, workspaceId: message.workspaceId, sourceId: result.id });
+        const uploaded = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+        if (!uploaded.ok) throw Error("Key could not attach the PDF"); result.pdfSaved = true;
+      } catch (error) { result.pdfError = error.message; }
+    }
+    const { recent } = await api.storage.local.get("recent");
+    await api.storage.local.set({ recent: KeyBrowser.recentClips([{ id: result.id, title: result.title || capture.title, savedAt: Date.now() }, ...KeyBrowser.recentClips(recent).filter(c => c.id !== result.id)]) });
+    return result;
+  }
+  if (message.keyUi === "styles") {
+    const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
+    const response = await key(`/styles?${params}`), result = await response.json();
+    if (!response.ok) throw Error(result.error || "Could not read Key’s citation styles"); return result;
+  }
+  if (message.keyUi === "panelDraft") return panel.draft(await api.tabs.get(message.tabId), message.url, message.draft);
+  if (message.keyUi === "targets") {
+    const params = new URLSearchParams(message.workspaceId ? { workspaceId: message.workspaceId } : {});
+    const response = await key(`/targets?${params}`), result = await response.json();
+    if (!response.ok) throw Error(result.error ?? "Could not list save destinations");
+    const { targetPreferences } = await api.storage.local.get("targetPreferences");
+    return { ...result, preferences: KeyBrowser.targetPreferences(targetPreferences) };
+  }
+  if (message.keyUi === "rememberTarget") {
+    const tab = await api.tabs.get(message.tabId), site = new URL(tab.url).origin;
+    const { targetPreferences } = await api.storage.local.get("targetPreferences");
+    const preferences = KeyBrowser.rememberTarget(targetPreferences, site, message.target);
+    await api.storage.local.set({ targetPreferences: preferences }); return { ok: true };
+  }
+  if (message.keyUi === "preview") {
+    const tab = await api.tabs.get(message.tabId);
+    const capture = KeyBrowser.pageCapabilities(tab).kind === "pdf" ? { kind: "pdf", url: tab.url, pageUrl: tab.url, title: tab.title || "PDF", html: "" } : await captureTab(message.tabId, message.intent ?? {});
+    if (!capture) throw Error("Could not read this page. Reload the tab, then retry.");
+    const response = await key("/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: message.workspaceId, enrich: message.enrich !== false }) });
+    const preview = await response.json();
+    if (!response.ok) throw Error(preview.error ?? "Key could not read this page. Retry after it finishes loading.");
+    return preview;
+  }
+  if (message.keyUi === "panelView") {
+    if (!["document", "cite", "save"].includes(message.view) || !Number.isInteger(message.tabId)) throw Error("Choose a panel view and tab");
+    return panel.remember(await api.tabs.get(message.tabId), message.view);
+  }
+  if (message.keyUi === "panelState") {
+    const tab = Number.isInteger(message.tabId) ? await api.tabs.get(message.tabId) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
+    if (!tab) throw Error("Choose a browser tab");
+    const { documentSettings = {} } = await api.storage.local.get("documentSettings");
+    return { ...await panel.state(tab.id), documentSettings: KeyBrowser.documentSettings(documentSettings[KeyBrowser.documentKey(tab.url)]), tab: { id: tab.id, url: tab.url, title: tab.title, favIconUrl: tab.favIconUrl } };
+  }
   if (["search", "cite"].includes(message.keyUi)) {
-    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId, ...(message.items ? { items: message.items } : {}), ...(message.style ? { style: message.style } : {}), ...(message.locale ? { locale: message.locale } : {}) };
     const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     const answer = await response.json();
     if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
@@ -462,7 +580,7 @@ api.tabs.onRemoved.addListener((tabId) => {
 });
 
 // All browser-native entry points dispatch the same D2-shaped commands.
-KeyBrowser.installCommands(api, clipTab);
+KeyBrowser.installCommands(api, clipTab, panel);
 
 // Extension reloads invalidate old content contexts. Reinstall once per extension session,
 // without navigating tabs or taking focus. Ordinary worker wake-ups keep session storage.
@@ -471,7 +589,7 @@ async function restoreContentScripts() {
   const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
   for (const tab of tabs) {
     if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
-    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "content.js"] }).catch(() => undefined);
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["citation-links.js", "model.js", "editor.js", "trigger.js", "google-docs-read.js", "document-api.js", "content.js"] }).catch(() => undefined);
   }
   await api.storage.session.set({ contentReady: true });
 }

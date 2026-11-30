@@ -21,7 +21,7 @@ fn get(web: &WebSearch, base: &Base, path: &str, query: &[(&str, &str)], accept:
     }
 }
 
-fn get_json(web: &WebSearch, base: &Base, path: &str, query: &[(&str, &str)], label: &str) -> Result<Option<Json>, String> {
+pub(super) fn get_json(web: &WebSearch, base: &Base, path: &str, query: &[(&str, &str)], label: &str) -> Result<Option<Json>, String> {
     let (status, body) = get(web, base, path, query, "", label)?;
     match status {
         200..=299 => serde_json::from_slice(&body).map(Some).map_err(|_| format!("{label} sent an unreadable answer")),
@@ -211,7 +211,10 @@ pub fn resolve(web: &WebSearch, id: &Identifier) -> Result<Option<(WebResult, Js
             }
             let base = Base::from_env("KEY_WEB_CROSSREF_URL", "https://api.crossref.org");
             let mailto = web.mailto();
-            Ok(get_json(web, &base, &format!("works/{}", id.value), &[("mailto", &mailto)], "Crossref")?.as_ref().and_then(crossref_work).map(|w| (w, json!({}))))
+            if let Ok(Some(body)) = get_json(web, &base, &format!("works/{}", id.value), &[("mailto", &mailto)], "Crossref") {
+                if let Some(work) = crossref_work(&body) { return Ok(Some((work, json!({})))); }
+            }
+            super::datacite::resolve(web, &id.value)
         }
         "pmid" | "pmcid" => {
             let key = format!("{}:{}", id.kind, id.value);
@@ -422,6 +425,7 @@ mod tests {
         let (_calls, web) = Recorded::routed(move |url| match (url.host_str().unwrap_or(""), url.path()) {
             ("api.crossref.org", "/works/10.5555/xyz") => (200, CROSSREF.into()),
             ("api.crossref.org", _) => (404, "{}".into()),
+            ("api.datacite.org", _) => (404, "{}".into()),
             (_, "/works/doi:10.18653/v1/n19-1423") => (200, bert.clone()),
             (_, p) if p.starts_with("/works/") => (404, "{}".into()),
             ("export.arxiv.org", _) => (200, ARXIV.into()),

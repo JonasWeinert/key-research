@@ -1,3 +1,4 @@
+import { TEST_WINDOW_ID, viaTabAction } from "../test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canShare, registerShareProvider, resetShareProviders, shareSections, type ShareAction, type ShareTarget } from "./registry";
 import { selectionTarget, targetForView } from "./share";
@@ -83,7 +84,9 @@ describe("Key's providers", () => {
   const tabAction = vi.fn(async () => ({}));
   beforeEach(async () => {
     resetShareProviders();
-    vi.stubGlobal("window", { key: { tabAction, revealPath: vi.fn(), invoke: vi.fn() }, addEventListener: () => {}, dispatchEvent: () => true });
+    // Share's verbs are typed actions read back as the tab verbs main runs (test-action-host).
+    const action = (name: string, params: Record<string, unknown>) => viaTabAction(tabAction as never, name, params);
+    vi.stubGlobal("window", { key: { tabAction, action, actionWindowId: () => TEST_WINDOW_ID, invoke: vi.fn() }, addEventListener: () => {}, dispatchEvent: () => true });
     const providers = await import("./providers");
     providers.installShareProviders(true);
   });

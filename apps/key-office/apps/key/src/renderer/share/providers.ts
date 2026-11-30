@@ -1,3 +1,4 @@
+import { libraryAction } from "../actions-library";
 // What each kind of content shares (registry.ts). Every action runs what Key already does
 // elsewhere: main's document export and print (`export-document`, `print-document`), the share
 // sheet and its copies (main/share.ts), key-cite's citations (item-actions.ts), the store's
@@ -8,8 +9,16 @@ import { openBibExport } from "../BiblioSheets";
 import { openHighlightExport } from "../export-events";
 import { couldNot } from "../../shared/plain-error";
 import { registerShareProvider, type ShareAction, type ShareContext, type ShareContribution, type ShareTarget } from "./registry";
+import { shellUi } from "../actions-shell";
+import { shortcutLabel } from "../contributions/shortcuts";
+import type { UiActionParams } from "../../shared/actions-ui";
 
-const tab = (name: string, payload: Record<string, unknown>) => bridge().tabAction(name, payload);
+/** A copy action's shortcut, from the command's effective binding. */
+const shortcut = (command: string) => {
+  const label = shortcutLabel(command);
+  return label ? { shortcut: label } : {};
+};
+
 const reported = (what: string, run: (context: ShareContext) => Promise<unknown>) => async (context: ShareContext) => {
   try {
     await run(context);
@@ -19,7 +28,7 @@ const reported = (what: string, run: (context: ShareContext) => Promise<unknown>
 };
 
 /** The share sheet with what main makes or has (main/share.ts, the `share-sheet` tab action). */
-export const shareSheet = (at: ShareContext["at"], payload: Record<string, unknown>) => tab("share-sheet", { ...payload, x: at.x, y: at.y });
+export const shareSheet = (at: ShareContext["at"], payload: Omit<UiActionParams["os.share.show"], "windowId" | "x" | "y">) => shellUi.shareSheet({ ...payload, x: at.x, y: at.y });
 
 const sources = (t: ShareTarget) => (t.items ?? []).filter(({ item }) => item.kind === "source");
 const wholeSources = (t: ShareTarget) => sources(t).filter(({ item }) => !item.anchor);
@@ -33,11 +42,11 @@ function copyActions(t: ShareTarget): ShareAction[] {
   const cited = sources(t);
   const ids = wholeSources(t).map(({ item }) => item.id);
   return [
-    { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", shortcut: "⌘L", detail: "Opens it in Key", run: () => copyItemLink(items) },
+    { id: "link", label: items.length > 1 ? `Copy ${items.length} links` : "Copy link", icon: "link", ...shortcut("copy-link"), detail: "Opens it in Key", run: () => copyItemLink(items) },
     ...(cited.length && invoke && workspaceId
       ? [
-          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, shortcut: "⌘⇧C", detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
-          { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, shortcut: "⌘⇧A", run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "reference", label: cited.length > 1 ? "Copy references" : "Copy reference", icon: "quote" as const, ...shortcut("copy-citation"), detail: "In your citation style", run: () => copyCitation(invoke, workspaceId, cited.map((i) => i.item)) },
+          { id: "in-text", label: "Copy in-text citation", icon: "quote" as const, ...shortcut("copy-in-text"), run: () => copyInTextCitation(invoke, workspaceId, cited.map((i) => i.item)) },
         ]
       : []),
     ...(ids.length && invoke && workspaceId
@@ -47,7 +56,7 @@ function copyActions(t: ShareTarget): ShareAction[] {
             label: "Copy BibTeX",
             icon: "copy" as const,
             run: reported("copy BibTeX", async () => {
-              await writeClipboard(await invoke<string>("store_biblio_copy", { ids, format: "bibtex" }, workspaceId));
+              await writeClipboard(await libraryAction("library.bibliography.copy", { workspaceId, ids, format: "bibtex" }));
               toast(ids.length > 1 ? `BibTeX for ${ids.length} sources copied` : "BibTeX copied");
             }),
           },
@@ -75,8 +84,8 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
   return {
     send: [{ id: "file", label: `${kindLabel} file`, icon: kindLabel === "PDF" ? "filePdf" : "doc", detail: "Mail, Messages, AirDrop…", run: ({ at }) => shareSheet(at, { paths: [path] }).then(() => undefined) }],
     more: [
-      ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => tab("share-print", { path, title: t.title })) }] : []),
-      { id: "reveal", label: "Show in Finder", icon: "folder", run: () => bridge().revealPath(path) },
+      ...(/\.pdf$/i.test(path) ? [{ id: "print", label: "Print…", icon: "print" as const, run: reported("print", () => shellUi.sharePrint(path, t.title)) }] : []),
+      { id: "reveal", label: "Show in Finder", icon: "folder", run: () => shellUi.revealPath(path) },
     ],
   };
 }
@@ -87,12 +96,12 @@ function fileActions(t: ShareTarget, kindLabel: string): ShareContribution {
 function pdfProvider(t: ShareTarget): ShareContribution {
   const file = fileActions(t, "PDF");
   return {
-    send: [...(file.send ?? []), ...(t.temp && t.url ? [{ id: "web-link", label: "Link to the PDF", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url] }).then(() => undefined) }] : [])],
+    send: [...(file.send ?? []), ...(t.temp && t.url ? [{ id: "web-link", label: "Link to the PDF", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url!] }).then(() => undefined) }] : [])],
     export: sourceExports(t),
     copy: copyActions(t),
     more: [
       ...(file.more ?? []),
-      ...(t.temp && t.url ? [{ id: "browser", label: "Open in Default Browser", icon: "external" as const, run: () => tab("open-url", { url: t.url, external: true }).then(() => undefined) }] : []),
+      ...(t.temp && t.url ? [{ id: "browser", label: "Open in Default Browser", icon: "external" as const, run: () => shellUi.openUrl({ url: t.url!, external: true }).then(() => undefined) }] : []),
     ],
   };
 }
@@ -101,7 +110,7 @@ function pdfProvider(t: ShareTarget): ShareContribution {
 function sourceProvider(t: ShareTarget): ShareContribution {
   const file = fileActions(t, /\.pdf$/i.test(t.path ?? "") ? "PDF" : "Original");
   return {
-    send: [...(file.send ?? []), ...(t.url ? [{ id: "web-link", label: "Web address", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url] }).then(() => undefined) }] : [])],
+    send: [...(file.send ?? []), ...(t.url ? [{ id: "web-link", label: "Web address", icon: "globe" as const, detail: t.url, run: ({ at }: ShareContext) => shareSheet(at, { urls: [t.url!] }).then(() => undefined) }] : [])],
     export: sourceExports(t),
     copy: copyActions(t),
     more: file.more,
@@ -123,7 +132,7 @@ function itemsProvider(t: ShareTarget): ShareContribution {
             run: reported("share the files", async ({ at }) => {
               const { invoke } = invoker();
               if (!invoke || !workspaceId) return;
-              const page = await invoke<{ items: { filePath?: string | null }[] }>("store_sources", { ids, limit: ids.length, offset: 0 }, workspaceId);
+              const page = await libraryAction("library.source.list", { workspaceId, ids, limit: ids.length, offset: 0 });
               const paths = page.items.map((s) => s.filePath).filter((p): p is string => !!p);
               if (!paths.length) return toast(ids.length > 1 ? "None of these sources has a file" : "This source has no file");
               await shareSheet(at, { paths });
@@ -147,7 +156,7 @@ function noteProvider(t: ShareTarget): ShareContribution {
   };
   return {
     send: [{ id: "markdown-file", label: "Markdown file", icon: "fileMarkdown", detail: "Mail, Messages, AirDrop…", run: reported("share the note", async ({ at }) => shareSheet(at, { textFile: { text: await markdown(), name: t.title, extension: "md" } })) }],
-    export: [{ id: "markdown", label: "Markdown…", icon: "fileMarkdown", run: reported("export the note", async () => tab("share-save", { text: await markdown(), name: t.title, extension: "md", filterName: "Markdown" })) }],
+    export: [{ id: "markdown", label: "Markdown…", icon: "fileMarkdown", run: reported("export the note", async () => shellUi.shareSave({ text: await markdown(), name: t.title, extension: "md", filterName: "Markdown" })) }],
     copy: [
       ...copyActions(t),
       {
@@ -183,7 +192,7 @@ function documentProvider(t: ShareTarget): ShareContribution {
         label: `${f.label}…`,
         icon: (f.id === "pdf" || f.id.startsWith("pdf-") ? "filePdf" : f.id === "md" ? "fileMarkdown" : "doc") as ShareAction["icon"],
         secondary: !primary.has(f.id),
-        run: () => tab("export-document", { viewId, format: f.id }).then(() => undefined),
+        run: () => shellUi.exportDocument(viewId, f.id).then(() => undefined),
       })),
       // Export for Zotero / Word / Plain citations (an office action), when main's list has no entry for it.
       ...(t.exportActions ?? []).flatMap((a) =>
@@ -192,16 +201,16 @@ function documentProvider(t: ShareTarget): ShareContribution {
           label: `${o.title}…`,
           icon: "quote" as const,
           detail: "A Word copy; this document stays as it is",
-          run: reported("export the document", () => tab("share-office-export", { viewId, action: a.name, option: o.value, label: o.title })),
+          run: reported("export the document", () => shellUi.shareOfficeExport({ viewId, action: a.name, option: o.value, label: o.title })),
         })),
       ),
     ],
     copy: copyActions(t),
     more: [
       ...(t.prints?.length
-        ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => tab("print-document", { viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
-        : [{ id: "print", label: "Print…", icon: "print" as const, run: () => tab("print-document", { viewId }).then(() => undefined) }]),
-      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => bridge().revealPath(t.path!) }] : []),
+        ? t.prints.map((p, i) => ({ id: `print:${p.id}`, label: i === 0 ? "Print…" : `Print ${p.label.replace(/…$/, "")}…`, icon: "print" as const, secondary: i > 0, run: () => shellUi.printDocument({ viewId, ...JSON.parse(p.id) }).then(() => undefined) }))
+        : [{ id: "print", label: "Print…", icon: "print" as const, run: () => shellUi.printDocument({ viewId }).then(() => undefined) }]),
+      ...(t.path ? [{ id: "reveal", label: "Show in Finder", icon: "folder" as const, run: () => shellUi.revealPath(t.path!) }] : []),
     ],
   };
 }
@@ -223,7 +232,7 @@ function webProvider(t: ShareTarget): ShareContribution {
         },
       },
     ],
-    more: [{ id: "browser", label: "Open in Default Browser", icon: "external", run: () => tab("open-url", { url, external: true }).then(() => undefined) }],
+    more: [{ id: "browser", label: "Open in Default Browser", icon: "external", run: () => shellUi.openUrl({ url, external: true }).then(() => undefined) }],
   };
 }
 
@@ -254,16 +263,16 @@ let installed = false;
 export function installShareProviders(again = false) {
   if (installed && !again) return;
   installed = true;
-  registerShareProvider("pdf", pdfProvider);
-  registerShareProvider("source", sourceProvider);
-  registerShareProvider("items", itemsProvider);
-  registerShareProvider("note", noteProvider);
-  registerShareProvider("document", documentProvider);
-  registerShareProvider("presentation", documentProvider);
-  registerShareProvider("web", webProvider);
-  registerShareProvider("file", fileProvider);
-  registerShareProvider("collection", collectionProvider);
-  registerShareProvider("library", libraryProvider);
-  registerShareProvider("canvas", linkOnly);
-  registerShareProvider("entity", linkOnly);
+  registerShareProvider("pdf", pdfProvider, "org.key.pdf");
+  registerShareProvider("source", sourceProvider, "org.key.library");
+  registerShareProvider("items", itemsProvider, "org.key.library");
+  registerShareProvider("note", noteProvider, "org.key.notes");
+  registerShareProvider("document", documentProvider, "org.key.office");
+  registerShareProvider("presentation", documentProvider, "org.key.office");
+  registerShareProvider("web", webProvider, "org.key.web");
+  registerShareProvider("file", fileProvider, "org.key.files");
+  registerShareProvider("collection", collectionProvider, "org.key.library");
+  registerShareProvider("library", libraryProvider, "org.key.library");
+  registerShareProvider("canvas", linkOnly, "org.key.canvas");
+  registerShareProvider("entity", linkOnly, "org.key.library");
 }

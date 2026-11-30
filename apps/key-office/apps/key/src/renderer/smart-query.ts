@@ -4,7 +4,7 @@
 // Each reading is only offered: the search field lists it above its suggestions and the
 // query stays as typed until one is picked.
 import type { Invoke } from "./library-api";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 
 /** A kind of item the search tab narrows to (see global-search's FindKind). */
 export type DetectedKind = "source" | "note" | "record" | "canvas" | "highlight";

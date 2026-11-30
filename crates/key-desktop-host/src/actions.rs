@@ -11,6 +11,13 @@ mod main_workspace_tests;
 #[cfg(test)]
 #[path = "actions/property_fill_tests.rs"]
 mod property_fill_tests;
+#[cfg(test)]
+#[path = "actions/database_tests.rs"]
+mod database_tests;
+// Item 13: files, terminal, media, import and citations.
+#[cfg(test)]
+#[path = "actions/files_tests.rs"]
+mod files_tests;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +58,19 @@ pub fn main_request(envelope: &Envelope, binary: &[u8]) -> Option<Output> {
             })
         }
         _ => None,
+    }
+}
+
+/// Parameters too large for the 1 MiB control frame (a large text save) arrive as JSON in
+/// the binary frame, with `{action}` alone in the envelope. They become ordinary JSON
+/// parameters before normalization, so no prepared command sees the binary frame.
+pub fn binary_params(envelope: &mut Envelope, binary: &mut Vec<u8>) {
+    if envelope.command != "actions_run" || binary.is_empty() || envelope.args.get("params").is_some() {
+        return;
+    }
+    if let (Ok(params), Some(args)) = (serde_json::from_slice::<Value>(binary), envelope.args.as_object_mut()) {
+        args.insert("params".into(), params);
+        binary.clear();
     }
 }
 
@@ -2016,5 +2036,297 @@ mod tests {
         );
         assert_eq!(binary["ok"], false);
         assert!(binary.get("dispatch").is_none());
+    }
+    #[test]
+    fn actions_entities_keep_pages_maps_merges_and_highlights_on_the_real_store() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let source = |title: &str, given: &str, tags: Value| {
+                run(
+                    "library.source.create",
+                    json!({"source":{"kind":"reference","title":title,"indexStatus":"metadata","year":2020,"containerTitle":"Journal of Memory","tags":tags,"creators":[{"family":"Lovelace","given":given}]}}),
+                )["id"]
+                .as_str()
+                .unwrap()
+                .to_string()
+            };
+            let first = source("Analytical engines", "Ada", json!(["methods"]));
+            let second = source("Notes on engines", "A.", json!(["methods", "history"]));
+            let suggestions = run("library.people.mergeSuggestions", json!({}));
+            assert_eq!(suggestions, legacy("store_merge_suggestions", json!({})));
+            assert_eq!(suggestions.as_array().unwrap().len(), 1, "{suggestions}");
+            let (keep, other) = (
+                suggestions[0]["person"]["id"].as_str().unwrap().to_string(),
+                suggestions[0]["other"]["id"].as_str().unwrap().to_string(),
+            );
+            assert_eq!(suggestions[0]["reason"], "Similar name");
+            // Pages: exact legacy results, null for unknown ids.
+            for (action, command, id) in [
+                ("library.person.get", "store_person", keep.as_str()),
+                ("library.person.get", "store_person", "missing"),
+                ("library.tag.get", "store_tag", "methods"),
+                ("library.tag.get", "store_tag", "absent"),
+                ("library.topic.get", "store_topic", "missing"),
+            ] {
+                assert_eq!(run(action, json!({"id":id})), legacy(command, json!({"id":id})), "{action} {id}");
+            }
+            assert_eq!(run("library.person.get", json!({"id":"missing"})), Value::Null);
+            assert_eq!(run("library.tag.get", json!({"id":"methods"}))["sourceCount"], 2);
+            let venue = run("library.source.get", json!({"id":first}))["venueId"].clone();
+            if let Some(venue) = venue.as_str() {
+                assert_eq!(run("library.venue.get", json!({"id":venue})), legacy("store_venue", json!({"id":venue})));
+                let refreshed = run("library.venue.refresh", json!({"id":venue}));
+                assert_eq!(refreshed["refreshing"], false);
+            }
+            // No OpenAlex identity: nothing is fetched, the page comes back with refreshing false.
+            for force in [json!(null), json!(false), json!(true)] {
+                let refreshed = run("library.person.refresh", json!({"id":keep,"force":force}));
+                assert_eq!(refreshed, legacy("store_refresh", json!({"kind":"person","id":keep,"force":force})));
+                assert_eq!(refreshed["refreshing"], false);
+                assert_eq!(refreshed["person"]["id"], keep.as_str());
+            }
+            let extra = reply("library.openalex.extra", json!({"kind":"person","id":keep}));
+            assert_eq!(extra["ok"], false);
+            assert_eq!(extra["error"]["message"], "Not in OpenAlex yet");
+            // Relation maps and their centers.
+            for (kind, id) in [("person", keep.as_str()), ("tag", "methods"), ("source", first.as_str()), ("person", "missing")] {
+                assert_eq!(
+                    run("library.relations.map", json!({"kind":kind,"id":id,"limit":3})),
+                    legacy("store_relation_map", json!({"kind":kind,"id":id,"limit":3})),
+                    "{kind}"
+                );
+            }
+            assert_eq!(run("library.relations.map", json!({"kind":"tag","id":"methods"})), legacy("store_relation_map", json!({"kind":"tag","id":"methods"})));
+            // An unknown kind has no named center: null, exactly like the legacy command.
+            assert_eq!(run("library.relations.map", json!({"kind":"grant","id":"g"})), Value::Null);
+            assert_eq!(legacy("store_relation_map", json!({"kind":"grant","id":"g"})), Value::Null);
+            for text in ["love", "meth", " "] {
+                assert_eq!(run("library.relations.centers", json!({"text":text})), legacy("store_map_centers", json!({"text":text})));
+            }
+            assert!(run("library.relations.centers", json!({"text":"love"})).as_array().unwrap().iter().any(|node| node["kind"] == "person"));
+            // Highlights by source id: the same (empty) list as the legacy command.
+            assert_eq!(run("library.highlights.list", json!({"hash":second})), legacy("library_annotations", json!({"hash":second})));
+            // Dismissing works in either order; a merge folds the other person into keep.
+            assert_eq!(run("library.people.dismissMerge", json!({"personId":other,"otherId":keep})), Value::Null);
+            assert_eq!(run("library.people.mergeSuggestions", json!({})), json!([]));
+            let merged = run("library.people.merge", json!({"keep":keep,"other":other}));
+            assert_eq!(merged["id"], keep.as_str());
+            assert_eq!(run("library.person.get", json!({"id":other})), Value::Null);
+            let page = run("library.person.get", json!({"id":keep}));
+            assert_eq!(page, legacy("store_person", json!({"id":keep})));
+            let people = run("library.source.get", json!({"id":second}))["creators"][0]["personId"].clone();
+            assert_eq!(people, json!(keep));
+        });
+    }
+    #[test]
+    fn actions_documents_keep_semantic_pages_key_store_properties_and_legacy_failures() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            for params in [json!({}), json!({"projectId":null,"offset":0,"limit":200,"removed":false,"statuses":null}), json!({"removed":true,"documentHashes":["missing"]})] {
+                let page = run("library.documents.page", params.clone());
+                assert_eq!(page, legacy("semantic_library_page", params));
+                assert!(page["documents"].is_array() && page["nextOffset"].is_null());
+            }
+            // A hash naming a key-store source sets the property as a source edit.
+            let id = |title: &str| run("library.source.create", json!({"source":{"kind":"reference","title":title,"indexStatus":"metadata"}}))["id"].as_str().unwrap().to_string();
+            let (typed, old) = (id("Typed"), id("Legacy"));
+            for value in [json!(false), json!("Reading"), json!(3)] {
+                assert_eq!(run("library.source.setProperty", json!({"hash":typed,"name":"Status","value":value})), Value::Null);
+                assert_eq!(legacy("library_set_property", json!({"hash":old,"name":"Status","value":value})), Value::Null);
+                let read = |id: &str| run("library.source.get", json!({"id":id}))["properties"]["Status"].clone();
+                assert_eq!(read(&typed), value);
+                assert_eq!(read(&typed), read(&old));
+            }
+            // Hashes no document has fail exactly as the legacy commands do, changing nothing.
+            for (action, command, params) in [
+                ("library.source.setRemoved", "library_set_removed", json!({"hash":"missing","removed":true})),
+                ("library.source.setLabels", "library_set_labels", json!({"hash":"missing","tags":["x"],"collections":[]})),
+                ("library.source.updateMetadata", "library_update_metadata", json!({"hash":"missing","title":"T","year":null,"authors":[]})),
+            ] {
+                let typed = reply(action, params.clone());
+                assert_eq!(typed["ok"], false, "{action}");
+                let legacy_error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy(command, params.clone())));
+                assert!(legacy_error.is_err(), "{command} unexpectedly succeeded");
+            }
+        });
+    }
+    // Item 15: canvases and source details.
+    #[test]
+    fn actions_canvases_and_details_keep_links_mending_and_legacy_results_on_the_real_store() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Canvas card","indexStatus":"metadata","tags":["maps"]}}),
+            )["id"].as_str().unwrap().to_string();
+            let collection = run("library.collection.create", json!({"name":"Reading"}))["id"].as_str().unwrap().to_string();
+            run("library.collection.membership", json!({"ids":[source],"collectionId":collection,"present":true}));
+            // Create: the blank document, with or without a title.
+            let blank = run("library.canvas.create", json!({}));
+            assert_eq!(blank["title"], "");
+            assert_eq!(blank["doc"], json!({"version":1,"nodes":[],"edges":[]}));
+            let canvas = run("library.canvas.create", json!({"title":"Plan"}));
+            let id = canvas["id"].as_str().unwrap().to_string();
+            assert_eq!(canvas["title"], "Plan");
+            assert_eq!(run("library.canvas.list", json!({})), legacy("store_canvases", json!({})));
+            assert_eq!(run("library.canvas.list", json!({})).as_array().unwrap().len(), 2);
+            // Save: a title alone keeps the document; a document rewrites the canvas's links.
+            let doc = json!({"version":1,"nodes":[{"id":"n1","ref":{"kind":"source","id":source},"title":"Card"}],"edges":[]});
+            run("library.canvas.save", json!({"id":id,"doc":doc}));
+            let renamed = run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":null}));
+            assert_eq!(renamed["doc"], doc);
+            assert_eq!(renamed["title"], "Plan B");
+            assert_eq!(run("library.canvas.get", json!({"id":id})), legacy("store_canvas", json!({"id":id})));
+            assert_eq!(run("library.canvas.get", json!({"id":"missing"})), Value::Null);
+            let links = |kind: &str, item: &str| legacy("store_links", json!({"kind":kind,"id":item}));
+            let backlinks = links("source", &source);
+            assert!(backlinks.to_string().contains(&id), "{backlinks}");
+            // Delete, then save it back under the same id (undo): the document and links return.
+            assert_eq!(run("library.canvas.delete", json!({"id":id})), Value::Null);
+            assert_eq!(run("library.canvas.get", json!({"id":id})), Value::Null);
+            assert!(!links("source", &source).to_string().contains(&format!("\"{id}\"")));
+            run("library.canvas.save", json!({"id":id,"title":"Plan B","doc":doc}));
+            assert_eq!(run("library.canvas.get", json!({"id":id}))["doc"], doc);
+            assert!(links("source", &source).to_string().contains(&id));
+            // Source details: by id or hash, exactly the legacy result.
+            let details = run("library.source.details", json!({"hash":source}));
+            assert_eq!(details, legacy("library_metadata_details", json!({"hash":source})));
+            assert_eq!(details["tags"], json!(["maps"]));
+            assert_eq!(details["collections"], json!(["Reading"]));
+            // An unknown hash falls back to the legacy library, which has nothing for it.
+            let missing = run("library.source.details", json!({"hash":"nope"}));
+            assert_eq!(missing, legacy("library_metadata_details", json!({"hash":"nope"})));
+            assert_eq!(missing, json!({"tags":[],"collections":[],"properties":{}}));
+        });
+    }
+    // Item 12: the selection inbox, search everywhere and the scholarly lookup.
+    #[test]
+    fn actions_inbox_find_and_lookup_answer_like_the_legacy_commands_on_the_real_host() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let work = |n: u32| json!({"provider":"openalex","providerId":format!("W{n}"),"title":format!("Attention over long sequences {n}"),"authors":["A B"],"year":2025,"doi":format!("10.7/long{n}"),"ids":{"openalex":format!("W{n}")},"key":format!("doi:10.7/long{n}"),"foundBy":["openalex"],"rank":0,"landingUrl":null});
+            let works = json!({"works":[work(1),work(2)]});
+            assert_eq!(run("library.inbox.state", works.clone()), legacy("inbox_state", works.clone()));
+            assert_eq!(run("library.inbox.state", works.clone())[0]["state"], "none");
+            // Saving: the typed save and the legacy save keep their works alike.
+            let origin = json!({"kind":"reader","label":"a cited work","sourceId":null});
+            let typed = run("library.inbox.save", json!({"work":work(1),"origin":origin}));
+            let old = legacy("inbox_save", json!({"work":work(2),"origin":origin}));
+            assert_eq!((typed["state"].clone(), typed["existed"].clone()), (old["state"].clone(), old["existed"].clone()));
+            assert_eq!(typed["state"], "inbox", "{typed}");
+            assert_eq!(run("library.inbox.save", json!({"work":work(1)}))["existed"], true);
+            let states = run("library.inbox.state", works.clone());
+            assert_eq!(states, legacy("inbox_state", works));
+            let ids: Vec<String> = states.as_array().unwrap().iter().map(|s| s["itemId"].as_str().unwrap().to_string()).collect();
+            let both = |action: &str, command: &str, args: Value| {
+                let answer = run(action, args.clone());
+                assert_eq!(answer, legacy(command, args), "{action}");
+                answer
+            };
+            both("library.inbox.overview", "inbox_selection_overview", json!({"ids":ids}));
+            assert_eq!(both("library.inbox.works", "inbox_works", json!({"ids":ids})).as_array().unwrap().len(), 2);
+            // Adding into a collection, then taking the add back.
+            let collection = run("library.collection.create", json!({"name":"From the Inbox"}))["id"].as_str().unwrap().to_string();
+            let added = run("library.inbox.add", json!({"ids":[ids[0]],"collections":[collection]}));
+            assert_eq!(added["added"].as_array().unwrap().len(), 1, "{added}");
+            assert_eq!(run("library.inbox.state", json!({"works":[work(1)]}))[0]["state"], "library");
+            assert_eq!(run("library.inbox.addUndo", json!({"added":added["added"]})), json!(1));
+            assert_eq!(run("library.inbox.state", json!({"works":[work(1)]}))[0]["state"], "inbox");
+            let legacy_added = legacy("inbox_add", json!({"ids":[ids[1]]}));
+            assert_eq!(legacy_added["added"].as_array().unwrap().len(), 1);
+            assert_eq!(run("library.inbox.add", json!({"ids":[ids[1]],"collections":[]}))["skipped"][0]["reason"], legacy("inbox_add", json!({"ids":[ids[1]]}))["skipped"][0]["reason"]);
+            // Search everywhere: every caller's shape answers as the legacy command does.
+            run("library.note.save", json!({"title":"Sleep spindles","body":"Spindles and recall"}));
+            run("library.source.create", json!({"source":{"kind":"reference","title":"Sleep and memory","indexStatus":"metadata"}}));
+            for args in [
+                json!({"text":"sleep","kinds":null,"titlesOnly":false,"limit":null,"filters":[],"phase":"titles"}),
+                json!({"text":"sleep","kinds":["note"],"titlesOnly":true,"limit":4,"filters":[]}),
+                json!({"text":"sleep","counted":true,"limit":30,"filters":[],"item":null,"show":[]}),
+                json!({"text":"row","kinds":["record"],"phase":"titles","limit":60}),
+                json!({}),
+            ] {
+                let found = both("library.find", "store_find", args.clone());
+                assert!(found["titles"].is_array(), "{found}");
+            }
+            assert!(both("library.find", "store_find", json!({"text":"sleep","phase":"titles"}))["titles"].to_string().contains("Sleep spindles"));
+            // The lookup fails as the legacy command does for a resource it cannot use.
+            let failed = reply("library.scholarly.lookup", json!({"resource":""}));
+            assert_eq!(failed["error"]["code"], "execution_failed");
+            assert!(failed["error"]["message"].as_str().unwrap().contains("No usable DOI or title"), "{failed}");
+        });
+    }
+    // Item 15: reviews keep their handlers, journal and reads, by explicit review id.
+    #[test]
+    fn actions_reviews_create_import_screen_undo_and_read_like_the_legacy_commands() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| {
+                let result = reply(action, params);
+                assert_eq!(result["ok"], true, "{action}: {result}");
+                result["result"].clone()
+            };
+            let created = run("library.review.create", json!({"name":"Sleep and memory","ownerName":"Ada"}));
+            let (review, actor) = (created["reviewId"].as_str().unwrap().to_string(), created["actor"].as_str().unwrap().to_string());
+            assert_eq!(run("library.review.list", json!({})), legacy("review_list", json!({})));
+            assert_eq!(run("library.review.list", json!({}))[0]["name"], "Sleep and memory");
+            let both = |action: &str, command: &str, args: Value| {
+                let mut with_review = args.clone();
+                with_review["reviewId"] = json!(review);
+                let typed = run(action, with_review.clone());
+                assert_eq!(typed, legacy(command, with_review), "{action}");
+                typed
+            };
+            let records = json!([{"title":"Sleep spindles and recall","year":2020},{"title":"Naps and learning","year":2021}]);
+            let imported = run("library.review.importRecords", json!({"reviewId":review,"records":records,"batch":{"name":"Hand"},"actor":actor}));
+            assert_eq!(imported["report"]["added"], 2, "{imported}");
+            let stamp = both("library.review.stamp", "review_stamp", json!({}));
+            let ids = both("library.review.queue", "review_queue", json!({"stage":"ta","viewer":actor,"filter":""}));
+            assert_eq!(ids.as_array().unwrap().len(), 2, "{ids}");
+            let first = ids[0].as_str().unwrap().to_string();
+            run("library.review.decide", json!({"reviewId":review,"recordIds":[first],"stage":"ta","value":"exclude","reasons":[],"other":"","note":"Off topic","evidence":[],"actor":actor}));
+            assert_ne!(run("library.review.stamp", json!({"reviewId":review})), stamp);
+            both("library.review.record", "review_record", json!({"recordId":first,"stage":"ta","viewer":actor}));
+            both("library.review.get", "review_get", json!({"viewer":actor}));
+            both("library.review.records", "review_records", json!({"query":{},"viewer":actor}));
+            let prisma = both("library.review.prisma", "review_prisma", json!({}));
+            both("library.review.audit", "review_audit", json!({"offset":0,"limit":100}));
+            // Undo takes the decision back; the queue has both records again.
+            let undone = run("library.review.undo", json!({"reviewId":review,"actor":actor}));
+            assert_eq!(undone["recordId"], first.as_str(), "{undone}");
+            assert_eq!(both("library.review.queue", "review_queue", json!({"stage":"ta","viewer":actor,"filter":""})).as_array().unwrap().len(), 2);
+            assert_ne!(run("library.review.prisma", json!({"reviewId":review})), prisma);
+            // Notes and labels with null and omitted optional fields.
+            run("library.review.note", json!({"reviewId":review,"recordId":first,"text":"Check the full text","noteId":null,"actor":actor}));
+            run("library.review.labels", json!({"reviewId":review,"recordIds":[first],"add":["nap"],"remove":[],"actor":actor}));
+            let view = both("library.review.record", "review_record", json!({"recordId":first,"stage":"ta","viewer":actor}));
+            assert!(view.to_string().contains("Check the full text") && view.to_string().contains("nap"), "{view}");
+            // Reads that need no review, and a rename and archive through the review id.
+            assert_eq!(run("library.review.linksForSource", json!({"sourceId":"none"})), legacy("review_links_for_source", json!({"sourceId":"none"})));
+            run("library.review.rename", json!({"reviewId":review,"name":"Sleep","actor":actor}));
+            run("library.review.archive", json!({"reviewId":review,"archived":true,"actor":actor}));
+            let listed = run("library.review.list", json!({}));
+            assert_eq!((listed[0]["name"].clone(), listed[0]["archived"].clone()), (json!("Sleep"), json!(true)));
+            // A failing handler stays a structured execution failure with its own message.
+            let missing = reply("library.review.rename", json!({"reviewId":"missing","name":"x","actor":actor}));
+            assert_eq!(missing["ok"], false, "{missing}");
+            assert_eq!(missing["error"]["code"], "execution_failed");
+            assert_eq!(run("library.review.delete", json!({"reviewId":review})), json!(true));
+            assert_eq!(run("library.review.list", json!({})), json!([]));
+        });
     }
 }

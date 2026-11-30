@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WorkspaceContent, { type RecordItem } from "./WorkspaceContent";
 import type { Invoke } from "./library-api";
+import { legacyShellVerb } from "./test-action-host";
 // Exercise the parent's revision-rebase callback; the real property editor has its own suite.
 const property = vi.hoisted(() => ({ rename: undefined as undefined | ((name: string, newName: string) => Promise<unknown>) }));
 vi.mock("./RecordProperties", () => ({ RecordProperties: (props: { onRename?: typeof property.rename }) => { property.rename = props.onRename; return null; } }));
@@ -33,7 +34,8 @@ function fixture() {
     invoke, workspaces: async () => [{ id: workspaceId, name: "Research", root: "/fixture" }],
     tabAction: async (name: string, payload: unknown) => { tabs.push({ name, payload: structuredClone(payload) }); },
     on: (name: string, callback: (...args: any[]) => void) => { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name)!.add(callback); return () => listeners.get(name)?.delete(callback); },
-    action: <T,>(name: string, params: Record<string, unknown>) => { expect(params.workspaceId).toBe(workspaceId); expect(routes[name]).toBeDefined(); const { workspaceId: ws, ...args } = params; return dispatch<T>(routes[name], args, ws as string); },
+    actionWindowId: () => 7,
+    action: <T,>(name: string, params: Record<string, unknown>) => { if (name.startsWith("ui.")) { const [verb, payload] = legacyShellVerb(name, params); tabs.push({ name: verb, payload: structuredClone(payload) }); return Promise.resolve(null as T); } expect(params.workspaceId).toBe(workspaceId); expect(routes[name]).toBeDefined(); const { workspaceId: ws, ...args } = params; return dispatch<T>(routes[name], args, ws as string); },
   };
   const view = (item = record, visible = true) => <WorkspaceContent viewId={viewId} spec={{ section: "record", workspaceId, projectId, record: item }} visible={visible} tabs={{ tabs: [], activeTabId: "tab", activeViewId: viewId }} />;
   return { calls, tabs, replies, view, emit: (name: string, ...args: any[]) => listeners.get(name)?.forEach(callback => callback(...args)) };
@@ -96,7 +98,7 @@ it("preserves legacy saved-view paging, selection and inactive-view read suppres
   expect(f.calls.filter(c => c.command === "workspace_records").at(-1)?.args.offset).toBe(100);
   expect(container.textContent).toContain("101 matching items in 101 loaded records");
   await click("Page 100");
-  expect(f.tabs).toContainEqual({ name: "open-content", payload: { section: "record", workspaceId, projectId, record: expect.objectContaining({ id: "page-100" }) } });
+  expect(f.tabs).toContainEqual({ name: "open-content", payload: { section: "record", projectId, record: expect.objectContaining({ id: "page-100" }), workspaceId } });
 });
 
 it("rebases only the property's own revision and refuses unrelated changes without saving the draft", async () => {

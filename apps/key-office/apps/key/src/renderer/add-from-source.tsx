@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "./overlay-frames";
 // Adding a work to the library from another source's context: its references or related
 // works, a citation card in its PDF, a web result opened from it. A small chooser asks which
 // collections (the origin source's by default, several allowed) unless "Don't ask again" was
@@ -91,7 +92,7 @@ export async function addFromSource(invoke: Invoke, origin: AddOrigin, work: Add
 export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work: AddWork, anchor?: Element | null, remote = false): Promise<{ collections: string[]; names: string[] } | null> {
   const { workspaceId } = origin;
   const [settings, collections, from] = await Promise.all([
-    workspaceSettings(invoke, workspaceId)
+    workspaceSettings(workspaceId)
       .then((r) => r.effective)
       .catch(() => undefined),
     invoke<Collection[]>("store_collections", {}, workspaceId).catch(() => [] as Collection[]),
@@ -107,7 +108,7 @@ export async function chooseCollections(invoke: Invoke, origin: AddOrigin, work:
     );
     if (!choice) return null;
     chosen = choice.collections;
-    if (choice.dontAsk) void workspaceSettings(invoke, workspaceId, { addFromSource: "origin" }).catch(() => {});
+    if (choice.dontAsk) void workspaceSettings(workspaceId, { addFromSource: "origin" }).catch(() => {});
   }
   const names = chosen.map((id) => collections.find((c) => c.id === id)?.name).filter((name): name is string => !!name);
   return { collections: chosen, names };
@@ -135,7 +136,7 @@ export function workCandidate(work: AddWork): SourceCandidate {
 async function insertWork(invoke: Invoke, workspaceId: string, work: AddWork, collections: string[]) {
   // The source move: a work the library has (by an identifier, its link, or its title, year
   // and first author) is that source, filled in from what the context showed; else a new one.
-  const out = await moveSource(invoke, workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
+  const out = await moveSource(workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
   const source = out.source ?? (await invoke<Source>("store_source", { id: out.sourceId }, workspaceId));
   if (out.created && !source.filePath) void findPdfAfterAdd(invoke, workspaceId, source.id);
   return source;
@@ -195,23 +196,7 @@ function Chooser({ request, onDone }: { request: Request; onDone: (choice: Choic
   const rows = useMemo(() => treeOrder(request.collections), [request.collections]);
   const shown = filter.trim() ? rows.filter((r) => r.c.name.toLowerCase().includes(filter.trim().toLowerCase())) : rows;
   useDismiss(true, { refs: [box], onDismiss: () => onDone(null), scroll: false });
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    if (!request.remote) return;
-    const id = `add-from-source-${crypto.randomUUID()}`;
-    let open = true;
-    const tab = (window as unknown as { key?: { tabAction?(a: string, p?: unknown): Promise<unknown> } }).key?.tabAction;
-    void (tab?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)?.then((r) => open && setFrames(r?.frames ?? [])).catch(() => {});
-    const off = bridge().on("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off();
-      void tab?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, [request.remote]);
+  const frames = useOverlayFrames("add-from-source", !!request.remote);
   // Beside the button that asked, inside the window; centred near the top otherwise.
   const [place, setPlace] = useState<{ left: number; top: number }>();
   useLayoutEffect(() => {

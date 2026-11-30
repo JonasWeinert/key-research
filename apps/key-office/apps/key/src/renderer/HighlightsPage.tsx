@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 // Every highlight in the library in one place: filter by colour (each colour can be given a
 // meaning, like "Method" or "Disagree"), by words, grouped by source or newest first.
 // Highlights drag onto canvases and into notes (where they arrive as quotes with citations).
@@ -48,7 +49,7 @@ export function useColorLabels(workspaceId: string) {
 async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
   const sources: Source[] = [];
   for (let offset = 0; offset < 20000; offset += 500) {
-    const page = await invoke<SourcePage>("store_sources", { limit: 500, offset, sort: "added", descending: true }, workspaceId);
+    const page = await libraryAction("library.source.list", { workspaceId, limit: 500, offset, sort: "added", descending: true });
     sources.push(...page.items.filter((s) => s.annotationCount > 0));
     if (page.nextOffset == null) break;
   }
@@ -56,7 +57,7 @@ async function loadAll(invoke: Invoke, workspaceId: string): Promise<Row[]> {
   for (let i = 0; i < sources.length; i += 8) {
     const batch = await Promise.all(
       sources.slice(i, i + 8).map((source) =>
-        invoke<(Highlight & { createdAt?: string; updatedAt?: string })[]>("library_annotations", { hash: source.id }, workspaceId)
+        (libraryAction("library.highlights.list", { workspaceId, hash: source.id }) as Promise<(Highlight & { createdAt?: string; updatedAt?: string })[]>)
           .then((list) => list.filter((h) => h.text || h.comment).map((h): Row => ({ ...h, source, page: highlightPage(h), at: Date.parse(h.updatedAt ?? h.createdAt ?? "") || source.updatedAt })))
           .catch(() => []),
       ),

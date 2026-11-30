@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseFilterChips } from "./DatabaseFilterChips";
 import type { DatabaseFilter } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
@@ -13,7 +14,7 @@ it("edits and removes a nested condition without changing its sibling", async ()
   const second: DatabaseFilter = { kind: "condition", column: "b", op: "contains", value: "Old" };
   const filter: DatabaseFilter = { kind: "any", filters: [first, { kind: "not", filter: second }] };
   const change = vi.fn(); const invoke: Invoke = async <T,>() => null as T;
-  await act(async () => root.render(<DatabaseFilterChips filter={filter} columns={[{ id: "a", name: "Name", type: "text", config: {} }, { id: "b", name: "Topic", type: "text", config: {} }]} operators={{ text: ["is", "contains"] }} invoke={invoke} workspaceId="w" onChange={change} />));
+  await act(async () => root.render(<DatabaseFilterChips filter={filter} columns={[{ id: "a", name: "Name", type: "text", config: {} }, { id: "b", name: "Topic", type: "text", config: {} }]} operators={{ text: ["is", "contains"] }} invoke={withDatabaseActions(invoke)} workspaceId="w" onChange={change} />));
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Edit filter Topic contains Old"]')!.click(); });
   const input = host.querySelector<HTMLInputElement>('input[aria-label="Filter value"]')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "New"); input.dispatchEvent(new Event("input", { bubbles: true })); });

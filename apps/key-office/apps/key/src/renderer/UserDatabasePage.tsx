@@ -4,7 +4,7 @@ import { DatabaseProgress } from "./DatabaseProgress";
 import { Button, EmptyState } from "@key/design-system";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, type DatabaseColumn, DatabaseView } from "./DatabaseView";
-import { type DatabaseClient, databaseCommands, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
+import { type DatabaseClient, databaseCommands, type DatabaseRef, type DatabaseRow, type ResolvedDatabaseRef } from "./database-client";
 import { DatabaseCell } from "./DatabaseCell";
 import { DatabaseNewRow } from "./DatabaseNewRow";
 import { Icon } from "./icons";
@@ -27,8 +27,9 @@ import { DatabaseCalendarView } from "./DatabaseCalendarView";
 import { DatabaseTimeline } from "./DatabaseTimeline";
 import { UserDatabaseToolbar } from "./DatabaseToolbar";
 import { useStatusItems } from "./status-bar";
-import { DatabaseBoundSheet } from "./DatabaseBoundSheet";
+import { DatabaseAutoAddSheet, DatabaseBoundSheet } from "./DatabaseBoundSheet";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
+import { ItemPeek, ItemViewDrawer } from "./DatabaseItemView";
 import type { DatabaseFilter } from "./database-client";
 import { DatabaseOptionsSheet } from "./DatabaseOptionsSheet";
 import { DatabaseColumnTypeMenu } from "./DatabaseColumnTypeMenu";
@@ -42,6 +43,12 @@ import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";
 import { useDatabaseTable } from "./useDatabaseTable";
 import "./user-database.css";
+
+/** A new column's width by what it holds (a view's saved widths win). */
+function defaultColumnWidth(type: string, title: boolean) {
+  if (title) return 280;
+  return ({ checkbox: 96, number: 128, date: 144, createdAt: 160, updatedAt: 160, relation: 240, url: 200, text: 240 } as Record<string, number>)[type] ?? 176;
+}
 
 /** Table records have a host schema; legacy saved views stay in WorkspaceContent. */
 export default function UserDatabasePage(
@@ -100,7 +107,9 @@ export default function UserDatabasePage(
   const [viewDialog, setViewDialog] = useState(false);
   const [layoutView, setLayoutView] = useState<Record<string, unknown>>();
   const [boundOpen, setBoundOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [peek, setPeek] = useState<{ id: string; index: number }>();
+  const [itemView, setItemView] = useState<DatabaseRef>();
   const [highlighted, setHighlighted] = useState<string>();
   const [revealScroll, setRevealScroll] = useState<number>();
   const filterRequestSequence = useRef(0);
@@ -153,7 +162,7 @@ export default function UserDatabasePage(
     if (!visible || !client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
     if (client.schema.views.length && (!savedView || savedView.id !== viewId)) return;
     let active = true;
-    void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
+    void databaseCommands(workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
       if (!active) return;
       if (index === null && !revealAll && specKey !== "{}") {
         setRevealAll(true);
@@ -411,7 +420,7 @@ export default function UserDatabasePage(
     return ({
       id: column.id,
       label: column.name,
-      width: 180,
+      width: defaultColumnWidth(column.type, column.id === client?.schema?.titleColumn),
       sortField: column.id,
       icon: columnTypeIcon(column.type),
       numeric: column.type === "number",
@@ -461,7 +470,7 @@ export default function UserDatabasePage(
                   setPeek({ id: row.id, index: row.index });
                 }}
               >
-                <Icon name="external" size={12} />
+                <Icon name="expand" size={12} />
               </Button>
             </span>
           )}
@@ -505,6 +514,7 @@ export default function UserDatabasePage(
             onCommit={async (value) => {
               return client!.apply([{ type: "setCell", rowId: row.id, columnId: column.id, value }]);
             }}
+            onLinks={column.type === "relation" ? undefined : (refs) => client!.apply([{ type: "setCellLinks", rowId: row.id, columnId: column.id, refs }])}
           />
           </span>
         </>
@@ -520,7 +530,9 @@ export default function UserDatabasePage(
   };
   if (!visible) return null;
   return (
+    <ItemPeek.Provider value={setItemView}>
     <section ref={page} className="key-user-database" aria-label="Database">
+      {itemView && <ItemViewDrawer key={JSON.stringify(itemView)} root={itemView} invoke={invoke} workspaceId={workspaceId} onClose={() => setItemView(undefined)} />}
       <DatabaseViewTabs
         views={client?.schema?.views ?? []}
         selectedId={viewId}
@@ -557,6 +569,8 @@ export default function UserDatabasePage(
         <DatabaseBoundSheet
           invoke={invoke}
           workspaceId={workspaceId}
+          databaseId={record.id}
+          onAdded={() => { void client.open(); }}
           onSave={async (subjects) => {
             if (!manualOrder) {
               setRevealAll(true);
@@ -584,6 +598,7 @@ export default function UserDatabasePage(
           onClose={() => setBoundOpen(false)}
         />
       )}
+      {rulesOpen && <DatabaseAutoAddSheet workspaceId={workspaceId} databaseId={record.id} onClose={() => setRulesOpen(false)} />}
       {peek && client && (
         <DatabaseRowPeek
           key={peek.id}
@@ -627,6 +642,7 @@ export default function UserDatabasePage(
           onFilter={(filter) => saveView({ ...savedView, filter })}
           filterRequest={filterRequest}
           onAddFromLibrary={() => setBoundOpen(true)}
+          onAutoAddRules={() => setRulesOpen(true)}
         />
       )}
       {columnEditor && client && (
@@ -882,6 +898,7 @@ export default function UserDatabasePage(
       {total !== undefined && !["board", "calendar", "timeline"].includes(String(savedView?.layout)) && (
         <>
           <DatabaseView<IndexedRow>
+            fixedColumns
             ref={view}
             rows={[]}
             range={{
@@ -1054,5 +1071,6 @@ export default function UserDatabasePage(
         </>
       )}
     </section>
+    </ItemPeek.Provider>
   );
 }

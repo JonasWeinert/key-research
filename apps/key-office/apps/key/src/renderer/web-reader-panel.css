@@ -14,7 +14,7 @@
 .kx-web-highlights footer {
   margin-top: 6px;
   color: var(--kx-text-muted);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
 }
 
 /* The PDF reader's citation card, in the shell's tokens. */
@@ -37,11 +37,11 @@
   align-items: center;
   gap: 8px;
   margin: 8px 0 0;
-  padding: 8px 10px 8px 12px;
-  border-radius: 10px;
+  padding: 8px 12px 8px 12px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-save-page-offer > span {
   flex: 1;

@@ -4,6 +4,7 @@
 // The overview itself is read in Rust; `useOverview` asks for it again when the selection
 // changes, a newer request superseding an older one.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { selectionActionsFor, type SelectionContext, type SelectionGroup } from "./selection-actions";
 import { Icon, type IconName } from "./icons";
 import type { Invoke } from "./library-api";
 import { BarChart, Histogram } from "./charts/charts";
@@ -231,6 +232,14 @@ export function SelectionCharts({
       {children}
     </>
   );
+}
+
+/** The selection actions features contribute (`selection/context`, selection-actions.ts) as a
+ *  panel's buttons: the library's and the Inbox's selection panels draw them alike. */
+export function selectionActionButtons(ctx: SelectionContext, group: SelectionGroup, attempt: (busy: string, work: () => Promise<string | void>) => Promise<void>) {
+  return selectionActionsFor(ctx, group).map((a) => (
+    <ActionButton key={a.id} icon={a.icon ?? "sparkle"} label={a.label} title={a.title} onClick={() => void attempt(`${a.label.replace(/…$/, "")}…`, async () => void (await a.run(ctx)))} />
+  ));
 }
 
 export function ActionButton({ icon, label, title, disabled, danger, primary, onClick }: { icon: IconName; label: string; title?: string; disabled?: boolean; danger?: boolean; primary?: boolean; onClick: () => void }) {

@@ -36,13 +36,13 @@
   background: var(--key-ui-bg, #fafafa);
   color: var(--key-ui-text, #222);
   border: 1px solid var(--key-ui-border, #e8e8e8);
-  border-radius: 16px;
+  border-radius: var(--kx-radius-xl);
   box-shadow: 0 8px 32px rgb(0 0 0 / 12%);
   backdrop-filter: none;
   font-family: var(--key-ui-font, sans-serif);
 }
 .key-pdf-reader .pdfjs-citation-modal {
-  border-radius: 24px;
+  border-radius: var(--kx-radius-xl);
 }
 .key-pdf-reader .key-panel-header {
   min-height: 56px;
@@ -67,7 +67,7 @@
     .pdfjs-citation-modal > footer button,
     .pdfjs-citation-modal > footer a
   ) {
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   font: inherit;
   color: var(--key-ui-text, #222);
 }
@@ -106,7 +106,7 @@
     .pdfjs-result-list
   )
   > button {
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   color: var(--key-ui-text, #222);
   font: inherit;
 }
@@ -162,23 +162,23 @@
   padding: 12px;
   color: var(--key-ui-muted, #737373);
   background: var(--key-ui-surface, #f5f5f5);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--kx-radius-md) var(--kx-radius-md) 0;
 }
 .key-pdf-reader .markdown-editor-toolbar {
   padding: 4px;
   gap: 4px;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   box-shadow: none;
   background: var(--key-ui-surface, #f5f5f5);
 }
 .key-pdf-reader .markdown-editor-toolbar button {
   width: var(--key-ui-control-compact);
   height: var(--key-ui-control-compact);
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
 }
 .key-pdf-reader .markdown-editor-surface {
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--kx-radius-lg);
   background: var(--key-ui-bg, #fafafa);
   color: var(--key-ui-text, #222);
   border-color: var(--key-ui-border, #d4d4d4);
@@ -196,7 +196,7 @@
 .key-pdf-reader .pdfjs-comment-actions button {
   padding: 6px 12px;
   border: 1px solid var(--key-ui-border, #e8e8e8);
-  border-radius: 999px;
+  border-radius: var(--kx-radius-pill);
   background: var(--key-ui-bg, #fafafa);
 }
 .key-pdf-reader .pdfjs-comment-actions button:hover {
@@ -234,7 +234,7 @@
 }
 .key-pdf-reader .pdfjs-selection-toolbar button:not(.pdfjs-color-button) {
   min-height: var(--key-ui-control-compact);
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   font: var(--key-ui-text-sm)/var(--key-ui-line) var(--key-ui-font, sans-serif);
 }
 .key-pdf-reader .pdfjs-selection-toolbar .pdfjs-selection-action {
@@ -434,7 +434,7 @@
 }
 .key-pdf-reader .pdfjs-selection-toolbar .pdfjs-selection-to-note {
   width: auto;
-  padding: 0 10px 0 8px;
+  padding: 0 12px 0 8px;
   color: var(--key-ui-focus);
 }
 

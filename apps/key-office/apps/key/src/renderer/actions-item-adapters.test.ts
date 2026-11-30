@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { legacyShellVerb } from "./test-action-host";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const cite = vi.hoisted(() => ({ bibliography: vi.fn(), writeRichClipboard: vi.fn() }));
 vi.mock("./cite", () => ({ ...cite, inTextCitation: vi.fn(), renderCitations: vi.fn(), rtfDocument: vi.fn(), rtfText: vi.fn() }));
@@ -8,7 +9,7 @@ import { onLibraryChanged } from "./library-nav";
 import { specimenSources, specimenNote } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 const workspaceId = "item-workspace", source = specimenSources[0], note = { ...specimenNote, sourceId: source.id, title: "", body: "# First note\n\nOriginal body.  \n" };
-const routes: Record<string,string> = { "library.source.get":"store_source", "library.note.get":"store_note", "library.note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create" };
+const routes: Record<string,string> = { "library.source.get":"store_source", "library.note.get":"store_note", "library.note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "library.highlights.list":"library_annotations" };
 function host() {
   const calls: { command:string; args:Record<string,unknown>; workspace?:string }[] = [];
   const replies: Record<string,unknown|((args:Record<string,unknown>)=>unknown)> = { store_note:note, store_source:source, store_note_save:note, store_sources:{items:[specimenSources[1],source]}, store_collections:[], store_collection_create:{id:"inbox-created"}, library_annotations:[{id:"highlight-proof",text:"A highlighted passage",comment:"A comment",anchor:{pages:[{page:2}]}}] };
@@ -18,7 +19,7 @@ function host() {
     return dispatch(command,args,workspace);
   };
   const tabAction = vi.fn().mockResolvedValue(undefined), openPath = vi.fn();
-  (window as unknown as {key:unknown}).key = { invoke, tabAction, openPath, action:<T,>(name:string,params:Record<string,unknown>):Promise<T>=>{if(!routes[name])throw Error(`Unexpected item action ${name}`); const {workspaceId:workspace,...args}=params; return dispatch<T>(routes[name],args,workspace as string);} };
+  (window as unknown as {key:unknown}).key = { invoke, tabAction, openPath, actionWindowId:()=>7, action:<T,>(name:string,params:Record<string,unknown>):Promise<T>=>{if(name.startsWith("ui."))return tabAction(name,params);if(!routes[name])throw Error(`Unexpected item action ${name}`); const {workspaceId:workspace,...args}=params; return dispatch<T>(routes[name],args,workspace as string);} };
   return {invoke,calls,replies,tabAction,openPath};
 }
 beforeEach(()=>{forgetItems();vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(10000);cite.bibliography.mockReset();cite.writeRichClipboard.mockReset();});
@@ -67,16 +68,17 @@ it("reuses only a top-level Inbox and creates it with an explicit null parent ot
 it("uses the collection's ordered source page for bibliography and handles empty or failed reads",async()=>{
   const fixture=host();cite.bibliography.mockResolvedValue({entries:[{text:"Beta"},{text:"Alpha"}],html:"<p>References</p>",rtf:"rtf"});cite.writeRichClipboard.mockResolvedValue(undefined);
   await copyCollectionBibliography(fixture.invoke,workspaceId,"collection-proof","Proof");expect(fixture.calls[0]).toEqual({command:"store_sources",args:{collectionId:"collection-proof",limit:5000,offset:0,sort:"title"},workspace:workspaceId});
-  expect(cite.bibliography).toHaveBeenCalledWith(fixture.invoke,workspaceId,[specimenSources[1].id,source.id]);expect(cite.writeRichClipboard).toHaveBeenCalledWith({text:"Beta\n\nAlpha",html:"<p>References</p>",rtf:"rtf"});
+  expect(cite.bibliography).toHaveBeenCalledWith(workspaceId,[specimenSources[1].id,source.id]);expect(cite.writeRichClipboard).toHaveBeenCalledWith({text:"Beta\n\nAlpha",html:"<p>References</p>",rtf:"rtf"});
   fixture.replies.store_sources={items:[]};await copyCollectionBibliography(fixture.invoke,workspaceId,"empty","Empty");expect(cite.bibliography).toHaveBeenCalledOnce();
   fixture.replies.store_sources=()=>{throw Error("Read failed");};await copyCollectionBibliography(fixture.invoke,workspaceId,"failed","Failed");expect(cite.writeRichClipboard).toHaveBeenCalledOnce();
 });
 it("keeps document anchors and split placement when opening a source, with the existing page fallback",async()=>{
   const fixture=host();setShellContext({viewId:"origin-pane"});fixture.replies.store_source={...source,filePath:"/tmp/proof.docx"};
   openItemAt({kind:"source",id:source.id,anchor:"heading:methods"},"split","Document",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("open-document",{path:"/tmp/proof.docx",workspaceId,placement:"split",fromViewId:"origin-pane",anchor:"heading:methods"}));
+  // ui.document.open, read as the open-document verb main runs (test-action-host).
+  await vi.waitFor(()=>expect(fixture.tabAction.mock.calls.map(([name,params])=>name==="ui.document.open"?legacyShellVerb(name,params):[name,params])).toContainEqual(["open-document",{path:"/tmp/proof.docx",workspaceId,placement:"split",fromViewId:"origin-pane",anchor:"heading:methods"}]));
   expect(fixture.calls[0]).toEqual({command:"store_source",args:{id:source.id},workspace:workspaceId});expect(fixture.openPath).not.toHaveBeenCalled();
   fixture.tabAction.mockClear();fixture.replies.store_source=()=>{throw Error("Unavailable source");};
   openItemAt({kind:"source",id:source.id,anchor:"heading:missing"},"split","Fallback",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("open-source-page",{workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:"split",fromViewId:"origin-pane"}));
+  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.source.open",{windowId:7,workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:{mode:"split",fromViewId:"origin-pane"}}));
 });

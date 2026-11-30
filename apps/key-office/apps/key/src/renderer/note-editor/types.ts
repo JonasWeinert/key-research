@@ -8,7 +8,8 @@ export type { CitationsApi, CitedWork, WorkCardHandle, WorkCardRequest };
 /** What a link can point at. Highlights and pages are a source with an anchor; `file` is a
  * file in a linked folder. */
 export type ItemKind = "source" | "note" | "canvas" | "record" | "file" | "person" | "venue" | "topic" | "tag";
-export const ITEM_KINDS: readonly ItemKind[] = ["source", "note", "canvas", "record", "file", "person", "venue", "topic", "tag"];
+import { ITEM_KINDS } from "../item-kinds";
+export { ITEM_KINDS };
 
 export interface ItemLink {
   kind: ItemKind;

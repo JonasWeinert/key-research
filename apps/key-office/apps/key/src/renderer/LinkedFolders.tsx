@@ -2,12 +2,15 @@
 // (a folder icon with a link), each with its files as a tree that loads one level at a time. A folder's menu turns tracking (listed and watched)
 // and indexing (searchable) on and off, reveals it in Finder or unlinks it. Files act like
 // any other item: hover previews, right-click actions, dragging onto canvases and notes.
+import { shellUi } from "./actions-shell";
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
 import { openFolderTerminal } from "./files/folder-terminal";
 import { Icon, type IconName } from "./icons";
 import { openItemAt, toast } from "./item-actions";
 import { itemAttrs, itemMenuEntries, showMenu, type MenuEntry } from "./item-ui";
 import { bridge, type Invoke } from "./library-api";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
 import { ensureFileId, fileShowsAs, linkedEntries, linkedFolders, type LinkedEntries, type LinkedFile, type LinkedFolder } from "./linked-files";
 import { setItemDrag } from "./note-editor";
 import { isPresentationFile } from "./office/open";
@@ -58,7 +61,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
 
   const reload = useCallback(() => {
     if (!invoke || !workspaceId) return setFolders([]);
-    void linkedFolders(invoke, workspaceId)
+    void linkedFolders(workspaceId)
       .then(setFolders)
       .catch(() => setFolders([]));
   }, [invoke, workspaceId]);
@@ -90,10 +93,10 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       return next;
     });
 
-  const run = async (command: string, args: Record<string, unknown>) => {
+  const run = async (call: (workspaceId: string) => Promise<LinkedFolder | null | unknown>) => {
     if (!invoke || !workspaceId) return;
     try {
-      return await invoke<LinkedFolder | null>(command, args, workspaceId);
+      return (await call(workspaceId)) as LinkedFolder | null;
     } catch (e) {
       toast(String(e).replace(/^Error: /, ""));
     } finally {
@@ -103,7 +106,8 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   };
 
   const link = async () => {
-    const folder = await run("linked_folder_choose", {});
+    // Choosing shows main's folder dialog, so it stays main's command.
+    const folder = await run((workspaceId) => shellUi.linkFolder<LinkedFolder>(workspaceId));
     if (folder) {
       toggle(folder.id, true);
       toast(`Linked “${folder.name}” · ${folder.files} files`);
@@ -125,7 +129,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const openFileAt = async (folderId: string, path: string, placement: "tab" | "split" = "tab") => {
     if (!invoke || !workspaceId) return;
     try {
-      const file = await invoke<LinkedFile>("store_linked_file_at", { folderId, path }, workspaceId);
+      const file = await libraryAction("library.file.at", { workspaceId, folderId, path });
       openItemAt({ kind: "file", id: file.id }, placement, file.name, workspaceId, invoke);
     } catch (e) {
       toast(errorText(e));
@@ -134,10 +138,10 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const trashFiles = async (paths: string[]) => {
     if (!paths.length || !workspaceId) return;
     try {
-      await bridge().tabAction("files-trash", { workspaceId, paths });
+      await shellUi.trashFiles(workspaceId, paths);
       toast(paths.length === 1 ? `Moved “${paths[0].split("/").pop()}” to the Trash` : `Moved ${paths.length} files to the Trash`, undefined, {
         label: "Show Trash",
-        run: () => void bridge().openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
+        run: () => void shellUi.openPath(`${paths[0].split("/").slice(0, 3).join("/")}/.Trash`),
       });
     } catch (e) {
       toast(errorText(e));
@@ -146,7 +150,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
   const duplicateFiles = async (paths: string[]) => {
     if (!paths.length || !workspaceId) return;
     try {
-      const copies = (await bridge().tabAction("files-duplicate", { workspaceId, paths })) as unknown as string[];
+      const copies = await shellUi.duplicateFiles(workspaceId, paths);
       toast(copies.length === 1 ? `Duplicated as “${copies[0].split("/").pop()}”` : `Duplicated ${copies.length} files`);
     } catch (e) {
       toast(errorText(e));
@@ -166,7 +170,7 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       if (p.type !== "lfile") return toggle(openKeyOf(key), true);
       void openFileAt(p.folderId, p.path, how.beside ? "split" : "tab").then(() => {
         if (how.keepFocus) tree?.keepFocus(key);
-        else void bridge().tabAction("focus-content", {});
+        else void shellUi.focus("content");
       });
     },
     toggle: (key, value) => toggle(openKeyOf(key), value),
@@ -214,23 +218,23 @@ export default function LinkedFolders({ invoke, workspaceId, tree }: { invoke?: 
       {
         label: folder.tracked ? "Tracked: listed and watched" : "Track changes",
         icon: folder.tracked ? "check" : "activity",
-        run: () => void run("store_linked_set", { id: folder.id, tracked: !folder.tracked }),
+        run: () => void run((workspaceId) => libraryAction("library.folder.set", { workspaceId, id: folder.id, tracked: !folder.tracked })),
       },
       {
         label: folder.indexed ? "Indexed for search" : "Index for search",
         icon: folder.indexed ? "check" : "search",
-        run: () => void run("store_linked_set", { id: folder.id, indexed: !folder.indexed }),
+        run: () => void run((workspaceId) => libraryAction("library.folder.set", { workspaceId, id: folder.id, indexed: !folder.indexed })),
       },
       "-",
       { label: "Paste documents", icon: "copy", shortcut: SHORTCUTS.paste, run: () => document.execCommand("paste") },
       { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId!, folder.id, "", `Terminal · ${folder.name}`) },
-      { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(folder.path) },
+      { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(folder.path) },
       {
         label: "Unlink folder…",
         icon: "trash",
         run: () => {
           if (window.confirm(`Unlink “${folder.name}”? Its files stay where they are; links to them in notes and canvases will show as missing.`))
-            void run("store_linked_unlink", { id: folder.id });
+            void run((workspaceId) => libraryAction("library.folder.unlink", { workspaceId, id: folder.id }));
         },
       },
     ];
@@ -325,7 +329,7 @@ function Level(props: LevelContext & { folder: LinkedFolder; dir: string; depth:
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
-    void linkedEntries(invoke, workspaceId, folder.id, dir)
+    void linkedEntries(workspaceId, folder.id, dir)
       .then((found) => {
         if (!current) return;
         setEntries(found);
@@ -385,7 +389,7 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
   const renaming = tree?.renaming === key;
   const openFile = (placement: "tab" | "split" = "tab") => openFileAt(folder.id, file.path, placement);
   const rename = async (name: string) => {
-    const to = (await bridge().tabAction("file-rename", { workspaceId, path: file.absPath, name })) as unknown as string;
+    const to = await shellUi.renameFile(workspaceId, file.absPath, name);
     // The row follows the file to its new name.
     const rel = to && to.startsWith(folder.path) ? to.slice(folder.path.replace(/\/$/, "").length + 1) : undefined;
     if (rel) requestAnimationFrame(() => tree?.keepFocus(fileKey(folder.id, rel)));
@@ -426,20 +430,20 @@ function FileRow({ invoke, workspaceId, folder, depth, tree, file, siblings, ope
               if (e.detail > 1) return;
               void openFile(e.altKey ? "split" : "tab").then(() => tree?.keepFocus(key));
             }}
-            onDoubleClick={() => void bridge().tabAction("focus-content", {})}
+            onDoubleClick={() => void shellUi.focus("content")}
             onContextMenu={async (e) => {
               e.preventDefault();
               e.stopPropagation();
               const point = { x: e.clientX, y: e.clientY };
-              const withId = await ensureFileId(invoke, workspaceId, file).catch(() => undefined);
+              const withId = await ensureFileId(workspaceId, file).catch(() => undefined);
               if (!withId) return;
               const extra: (MenuEntry | "-")[] = [
                 { label: "Rename", icon: "pen", shortcut: SHORTCUTS.rename, disabled: folder.missing, run: () => tree?.setRenaming(key) },
                 { label: "Duplicate", icon: "copy", shortcut: SHORTCUTS.duplicate, run: () => void duplicateFiles([withId.absPath]) },
-                { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void bridge().tabAction("clipboard-write-files", { paths: [withId.absPath] }).then(() => toast(`Copied “${withId.name}”`)) },
+                { label: "Copy file", icon: "copy", shortcut: SHORTCUTS.copy, run: () => void shellUi.copyFiles([withId.absPath]).then(() => toast(`Copied “${withId.name}”`)) },
                 { label: "Open terminal here", icon: "function", disabled: folder.missing, run: () => void openFolderTerminal(workspaceId, folder.id, parentDir(file.path), `Terminal · ${file.name}`) },
-                { label: "Open in default app", icon: "external", run: () => void bridge().openPath(withId.absPath) },
-                { label: "Reveal in Finder", icon: "folder", run: () => void bridge().revealPath(withId.absPath) },
+                { label: "Open in default app", icon: "external", run: () => void shellUi.openPath(withId.absPath) },
+                { label: "Reveal in Finder", icon: "folder", run: () => void shellUi.revealPath(withId.absPath) },
                 { label: "Move to Trash", icon: "trash", shortcut: SHORTCUTS.trash, run: () => void trashFiles([withId.absPath]) },
               ];
               showMenu({ ...point, entries: itemMenuEntries([{ item: { kind: "file", id: withId.id }, title: withId.name }], extra) });

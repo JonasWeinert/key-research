@@ -20,7 +20,9 @@ const invoke: Invoke = async <T,>(command: string) => {
   if (command === "store_highlight_uses") return [] as T;
   throw Error(`Unexpected web specimen command: ${command}`);
 };
-Object.assign(window, { key: { action: <T,>(name: string, params: Record<string, unknown>) => {
+Object.assign(window, { key: { actionWindowId: () => 1, action: async <T,>(name: string, params: Record<string, unknown>) => {
+  if (name === "ui.overlay.open") return { frames: [] } as T;
+  if (name === "ui.overlay.close" || name === "ui.pane.title") return null as T;
   if(name !== "library.links.highlightUses" || params.workspaceId !== "specimen") throw Error(`Unexpected web specimen action: ${name}`);
   const { workspaceId, ...args } = params;
   return invoke<T>("store_highlight_uses", args, workspaceId as string);

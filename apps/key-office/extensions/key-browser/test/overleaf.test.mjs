@@ -56,7 +56,7 @@ for (const condition of ['missing', 'read-only', 'stale']) test(`${condition} bi
 });
 test('the worker sends bibliography text only through the narrow authenticated Rust route and remembers the project choice', async () => {
   const calls = [], w = worker({ token: 'secret', fetch: async (url, init) => { calls.push([url, JSON.parse(init.body)]); assert.equal(init.headers.authorization, 'Bearer secret'); return { ok: true, json: async () => ({ text: 'patched by Rust' }) }; }, setup(api) {
-    api.scripting = { executeScript: async options => { if (options.files) return []; const [operation, args] = options.args; calls.push([operation, args]); return [{ result: operation === 'insert' ? { pendingBibliography: true, existing: 'old', incoming: 'new' } : { ok: true } }]; } };
+    api.scripting = { executeScript: async options => { if (options.files) return []; const [operation, args] = options.args; calls.push([operation, args]); return [{ result: { result: operation === 'insert' ? { pendingBibliography: true, existing: 'old', incoming: 'new' } : { ok: true } } }]; } };
   } });
   const sender = { id: 'key-test', tab: { id: 4 }, frameId: 0, url: 'https://www.overleaf.com/project/fixture' };
   const result = await new Promise(resolve => w.events.get('message')({ keyContent: true, action: 'editor', operation: 'insert', args: { handle: 'h', citation, settings: { bibliography: 'references.bib' } } }, sender, resolve));

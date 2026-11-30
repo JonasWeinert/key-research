@@ -1,0 +1,48 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`offers the same commands in the same contexts 1`] = `
+[
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+  ],
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+  ],
+  [
+    false,
+    true,
+    false,
+    false,
+    false,
+  ],
+  [
+    false,
+    false,
+    true,
+    true,
+    false,
+  ],
+  [
+    false,
+    false,
+    false,
+    true,
+    false,
+  ],
+  [
+    false,
+    false,
+    false,
+    false,
+    false,
+  ],
+]
+`;

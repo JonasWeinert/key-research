@@ -119,6 +119,24 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::analysis::definitions());
     definitions.extend(crate::settings::definitions());
     definitions.extend(crate::property_fill::definitions());
+    definitions.extend(crate::entities::definitions());
+    definitions.extend(crate::documents::definitions());
+    definitions.extend(crate::databases::definitions());
+    // Item 13: files, terminal, media, import and citations.
+    definitions.extend(crate::files::definitions());
+    definitions.extend(crate::folders::definitions());
+    definitions.extend(crate::export::definitions());
+    definitions.extend(crate::media::definitions());
+    definitions.extend(crate::biblio::definitions());
+    definitions.extend(crate::cite::definitions());
+    definitions.extend(crate::managers::definitions());
+    // Item 15: canvases, source details and reviews.
+    definitions.extend(crate::canvases::definitions());
+    definitions.extend(crate::source_details::definitions());
+    definitions.extend(crate::reviews::definitions());
+    // Item 12: the selection inbox, search everywhere and scholarly lookups.
+    definitions.extend(crate::inbox::definitions());
+    definitions.extend(crate::find::definitions());
     definitions
 }
 pub fn desktop_catalogue() -> Catalogue {

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatabaseCell } from "./DatabaseCell";
 import type { DatabaseColumn, DatabaseRow } from "./database-client";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 
 const { open, toast } = vi.hoisted(() => ({ open: vi.fn(), toast: vi.fn() }));
 vi.mock("./item-actions", () => ({ itemIcon: () => "note", openItemAt: open, toast }));
@@ -23,7 +24,7 @@ const setInput = (input: HTMLInputElement, value: string) => {
 };
 async function render(type: string, value: unknown = null, config: unknown = {}, subject: DatabaseRow["subject"] = null) {
   const commit = vi.fn(async () => {}), move = vi.fn(), back = vi.fn();
-  await act(async () => root.render(<DatabaseCell column={column(type, config)} row={{ ...row, subject, cells: { c: value } }} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={move} onReturn={back} onCommit={commit} />));
+  await act(async () => root.render(<DatabaseCell column={column(type, config)} row={{ ...row, subject, cells: { c: value } }} position={{ row: 0, column: 0 }} refs={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSelect={() => {}} onMove={move} onReturn={back} onCommit={commit} />));
   return { commit, move, back };
 }
 
@@ -41,7 +42,7 @@ describe("database cells", () => {
   it("indents a newly inserted empty title on Tab while preserving ordinary editor navigation", async () => {
     const indent = vi.fn(), move = vi.fn(), commit = vi.fn(async () => {});
     const renderNew = async () => {
-      await act(async () => root.render(<DatabaseCell column={column("title")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" editOnMount onSelect={() => {}} onMove={move} onReturn={() => {}} onCommit={commit} onIndent={indent} />));
+      await act(async () => root.render(<DatabaseCell column={column("title")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" editOnMount onSelect={() => {}} onMove={move} onReturn={() => {}} onCommit={commit} onIndent={indent} />));
     };
     await renderNew();
     await act(async () => { keyboard(host.querySelector("input")!, "Tab"); });
@@ -92,7 +93,7 @@ describe("database cells", () => {
   it("uses a notice for invalid input and failed saves without exposing host errors", async () => {
     toast.mockClear();
     const commit = vi.fn().mockRejectedValue(new Error("internal database failure"));
-    await act(async () => root.render(<DatabaseCell column={column("number")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={commit} />));
+    await act(async () => root.render(<DatabaseCell column={column("number")} row={row} position={{ row: 0, column: 0 }} refs={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={commit} />));
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
     await act(async () => { const input = host.querySelector("input")!; setInput(input, "bad"); keyboard(input, "Enter"); });
     expect(toast).toHaveBeenCalledWith("Enter a valid number.");
@@ -104,7 +105,7 @@ describe("database cells", () => {
   it("shows coloured options and creates an option from the filtered popover", async () => {
     const create = vi.fn(async () => {});
     const config = { options: [{ id: "a", name: "Ready", color: "green" }] };
-    await act(async () => root.render(<DatabaseCell column={column("select", config)} row={{ ...row, cells: { c: "a" } }} position={{ row: 0, column: 0 }} refs={[]} invoke={invoke} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={async () => {}} onCreateOption={create} />));
+    await act(async () => root.render(<DatabaseCell column={column("select", config)} row={{ ...row, cells: { c: "a" } }} position={{ row: 0, column: 0 }} refs={[]} invoke={withDatabaseActions(invoke)} workspaceId="w" onSelect={() => {}} onMove={() => {}} onReturn={() => {}} onCommit={async () => {}} onCreateOption={create} />));
     expect(host.querySelector('.key-db-option-pill[data-color="green"]')?.textContent).toBe("Ready");
     await act(async () => { keyboard(host.querySelector("button")!, "Enter"); });
     const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Find Field option"]')!;
@@ -125,7 +126,7 @@ describe("database cells", () => {
     await act(async () => { keyboard(host.querySelector('[role="gridcell"]')!, "Enter"); });
     expect(host.querySelector("input")).toBeNull();
     expect(result.commit).not.toHaveBeenCalled();
-    expect(open).toHaveBeenCalledWith({ kind: "note", id: "bound" }, "tab", undefined, "w", invoke);
+    expect(open).toHaveBeenCalledWith({ kind: "note", id: "bound" }, "tab", undefined, "w", withDatabaseActions(invoke));
   });
   it("preserves a date-time offset when changing the date with the picker", async () => {
     const { commit } = await render("date", "2024-02-01T14:30:00+02:00");

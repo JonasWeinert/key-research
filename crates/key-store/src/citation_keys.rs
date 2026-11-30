@@ -479,6 +479,20 @@ impl Store {
         Ok(CitationKeyInfo { key: key.filter(|k| !k.is_empty()), pinned, provisional })
     }
 
+    /// The library source holding each cite key (case-insensitive, as keys are unique that
+    /// way), in the order asked; `None` for a key no live source holds. Sources in the Trash
+    /// or merged into another hold no key here.
+    pub fn sources_for_citation_keys(&self, keys: &[String]) -> Result<Vec<Option<String>>> {
+        if keys.len() > 5000 {
+            return Err("Too many citation keys in one request".into());
+        }
+        let db = self.read()?;
+        let mut statement = db
+            .prepare("SELECT id FROM sources WHERE lower(citation_key) = lower(?1) AND trashed_at IS NULL AND merged_into IS NULL LIMIT 1")
+            .map_err(e)?;
+        keys.iter().map(|key| statement.query_row([key.trim()], |r| r.get::<_, String>(0)).optional().map_err(e)).collect()
+    }
+
     /// Sets a key the user chose (pinned unless `pinned` is false). A key another source
     /// holds is refused.
     pub fn set_citation_key(&self, id: &str, key: &str, pinned: bool) -> Result<CitationKeyInfo> {
@@ -631,5 +645,19 @@ mod tests {
         assert_eq!(suffix(0), "a");
         assert_eq!(suffix(25), "z");
         assert_eq!(suffix(26), "aa");
+    }
+
+    #[test]
+    fn cite_keys_resolve_to_live_sources_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::Store::open(dir.path()).unwrap();
+        let input = |title: &str| serde_json::from_value::<crate::SourceInput>(serde_json::json!({"kind": "reference", "title": title})).unwrap();
+        let a = store.insert_source(input("One")).unwrap().id;
+        let b = store.insert_source(input("Two")).unwrap().id;
+        store.set_citation_key(&a, "doe2024", true).unwrap();
+        store.set_citation_key(&b, "roe2020", true).unwrap();
+        let found = store.sources_for_citation_keys(&["Roe2020".into(), "missing".into(), "doe2024".into()]).unwrap();
+        assert_eq!(found, vec![Some(b), None, Some(a)]);
+        assert!(store.sources_for_citation_keys(&vec![String::new(); 5001]).is_err());
     }
 }

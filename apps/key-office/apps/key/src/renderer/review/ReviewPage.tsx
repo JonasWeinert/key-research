@@ -2,6 +2,8 @@
 // Sources · Title & abstract · Full text · Extraction · Analysis) with live counts, and the
 // stage. Everything it shows comes from the review host (review-api.ts); every change goes
 // back as an event and the summary reloads.
+import { shellUi } from "../actions-shell";
+import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { downloadText } from "../db-ui";
@@ -89,7 +91,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
   seenRef.current = seen;
   useEffect(() => {
     const check = () =>
-      void invoke<{ events: number }>("review_stamp", { reviewId }, workspaceId)
+      void reviewAction<{ events: number }>(workspaceId, "library.review.stamp", { reviewId })
         .then((s) => seenRef.current !== undefined && s.events !== seenRef.current && reload())
         .catch(() => {});
     const off = bridge().on?.("review-changed", (v) => {
@@ -116,7 +118,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
   );
   // The tab shows the review's name.
   useEffect(() => {
-    if (summary?.review.name) void (window as any).key?.tabAction?.("content-title", { viewId, title: summary.review.name });
+    if (summary?.review.name) void shellUi.title(viewId, summary.review.name);
   }, [summary?.review.name, viewId]);
 
   if (error && !summary) return <div className="kx-rv-page kx-rv-missing"><p className="kx-inline-error">{error}</p></div>;
@@ -231,7 +233,7 @@ export default function ReviewPage({ invoke, workspaceId, reviewId, viewId, acti
           confirm="Delete review"
           danger
           onClose={() => setDeleting(false)}
-          onConfirm={() => api.remove().then(() => (window as any).key?.tabAction?.("close-view", { viewId }))}
+          onConfirm={() => api.remove().then(() => shellUi.closePane(viewId))}
         />
       )}
     </div>

@@ -14,7 +14,7 @@ import { mkdir, readFile, rename, writeFile, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 
-import { web, clipInput, searchInput, citeInput, bibliographyInput, type ExtensionApi } from "./extension-api";
+import { web, clipInput, previewInput, draftInput, searchInput, citeInput, bibliographyInput, documentInput, type ExtensionApi } from "./extension-api";
 
 export const BRIDGE_PORT = 47615;
 const POLL_MS = 20_000;
@@ -332,6 +332,17 @@ export class BrowserBridge {
       return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
     }
 
+    if (["targets", "styles"].includes(kind ?? "") && request.method === "GET") {
+      const send = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(value));
+      try {
+        const workspaceId = at.searchParams.get("workspaceId") ?? undefined;
+        if (workspaceId !== undefined && workspaceId.length > 200) throw Error("Invalid workspace");
+        const operation = kind === "styles" ? this.options.extension?.styles : this.options.extension?.targets;
+        if (!operation) return void send(503, { error: "Update Key to use this browser panel" });
+        return void send(200, await operation(workspaceId));
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Could not list save destinations" }); }
+    }
+
     if (kind === "clip-pdf" && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       if (!this.options.extension?.pdf) return void send(503, { error: "Browser PDF importing is unavailable" });
@@ -346,24 +357,29 @@ export class BrowserBridge {
         const path = join(directory, "Article.pdf"); await writeFile(path, body);
         const workspace = at.searchParams.get("workspaceId") || undefined;
         if (workspace && workspace.length > 200) throw Error("Invalid workspace");
-        return void send(200, await this.options.extension.pdf(path, url, workspace));
+        const sourceId = at.searchParams.get("sourceId") || undefined;
+        if (sourceId && sourceId.length > 200) throw Error("Invalid source");
+        return void send(200, await this.options.extension.pdf(path, url, workspace, sourceId));
       } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "PDF import failed" }); }
       finally { await rm(directory, { recursive: true, force: true }); }
     }
 
-    if (["clip", "search", "cite", "bibtex"].includes(kind ?? "") && request.method === "POST") {
+    if (["clip", "preview", "save", "search", "cite", "bibtex", "document"].includes(kind ?? "") && request.method === "POST") {
       const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
       const api = this.options.extension;
       if (!api) return void send(503, { error: "This version of Key does not support browser sources or citations" });
-      const body = await readBody(request, ["clip", "bibtex"].includes(kind ?? "") ? 9 * 1024 * 1024 : 64 * 1024);
+      const body = await readBody(request, ["clip", "preview", "save", "bibtex", "document"].includes(kind ?? "") ? 9 * 1024 * 1024 : 64 * 1024);
       if (!body) return void send(413, { error: "Request is too large" });
       try {
         const input = JSON.parse(body.toString("utf8"));
         let result: unknown;
-        if (kind === "clip") result = await api.clip(clipInput(input));
+        if (kind === "save") { if (!api.save) throw Error("Update Key to save edited pages"); result = await api.save({ ...clipInput(input), draft: draftInput(input?.draft) }); }
+        else if (kind === "preview") { if (!api.preview) throw Error("Update Key to preview pages"); result = await api.preview(previewInput(input)); }
+        else if (kind === "clip") result = await api.clip(clipInput(input));
+        else if (kind === "document") { if (!api.document) throw Error("Update Key to read documents in the browser panel"); result = await api.document(documentInput(input)); }
         else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
         else if (at.pathname === "/bibtex") { if (!api.bibliography) throw Error("Update Key to edit bibliographies"); const p = bibliographyInput(input); result = await api.bibliography(p.existing, p.incoming, p.workspaceId); }
-        else { const p = citeInput(input); result = await api.cite(p.ids, p.workspaceId); }
+        else { const p = citeInput(input); result = p.items || p.style || p.locale ? await api.cite(p.ids, p.workspaceId, { ...(p.items ? { items: p.items } : {}), ...(p.style ? { style: p.style } : {}), ...(p.locale ? { locale: p.locale } : {}) }) : await api.cite(p.ids, p.workspaceId); }
         return void send(200, result);
       } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
     }

@@ -54,3 +54,17 @@ test("web anchors ignore script and form text like the existing web reader", () 
   assert.deepEqual(c.anchor, { version: 1, kind: "web", selectors: [{ type: "TextQuoteSelector", exact: "evidence", prefix: "Before ", suffix: " after" }, { type: "TextPositionSelector", start: 7, end: 15 }] });
   dom.window.close();
 });
+test("page capture lists the live icon candidates for Rust to rank", () => {
+  const dom = new JSDOM(`<head><base href="https://cdn.test/a/"><link rel="apple-touch-icon-precomposed" sizes="180x180" href="touch.png"><link rel="SHORTCUT ICON" href="/favicon.ico" type="image/x-icon"><link rel="mask-icon" href="mask.svg"><link rel="manifest" href="/site.webmanifest"><link rel="icon" href="javascript:alert(1)"><link rel="stylesheet" href="s.css"><link rel="icon" href="data:image/png;base64,iVBORw0KGgo="></head><p>Body</p>`, { url: "https://publisher.test/article" });
+  try {
+    const result = capture(dom.window.document);
+    assert.deepEqual(result.icons, [
+      { url: "https://cdn.test/a/touch.png", rel: "apple-touch-icon", sizes: "180x180" },
+      { url: "https://cdn.test/favicon.ico", rel: "icon", type: "image/x-icon" },
+      { url: "https://cdn.test/a/mask.svg", rel: "mask-icon" },
+      { url: "https://cdn.test/site.webmanifest", rel: "manifest" },
+      { url: "data:image/png;base64,iVBORw0KGgo=", rel: "icon" },
+    ]);
+    assert.equal("icons" in capture(dom.window.document, { kind: "link", url: "https://other.test/" }), false);
+  } finally { dom.window.close(); }
+});

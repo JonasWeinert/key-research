@@ -39,8 +39,9 @@ export function specimenPdf(): Uint8Array {
   return new TextEncoder().encode(pdf);
 }
 
-export function createActionSpecimenHost() {
-  const sources = structuredClone(specimenSources), note = structuredClone(specimenNote);
+/** `sources` replaces the fixture library (the site icon specimen shows its own). */
+export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
+  const sources = structuredClone(options.sources ?? specimenSources), note = structuredClone(specimenNote);
   const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
   const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
   const unexpected: string[] = [];
@@ -99,15 +100,32 @@ export function createActionSpecimenHost() {
         "library.collection.create": "store_collection_create", "library.collection.update": "store_collection_update",
         "library.collection.delete": "store_collection_delete", "library.collection.reorder": "store_collection_reorder",
         "library.collection.membership": "store_membership", "library.note.get": "store_note", "library.note.list": "store_notes",
-        "library.note.save": "store_note_save", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
+        "library.note.save": "store_note_save", "library.highlights.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
         "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
         "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
         "library.reading.get": "store_reading", "library.related.list": "store_related",
+        // Item 13: files, media, import and citations.
+        "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
+        "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
+        "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
+        "library.zotero.pluginStatus": "store_zotero_plugin_status",
+        // Item 15: canvases and source details.
+        "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
+        "library.source.details": "library_metadata_details",
+        "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
       };
+      // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
+      if (name === "ui.overlay.open") return { frames: [] } as T;
+      if (name === "ui.overlay.close" || name === "ui.pane.title" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
+      // No passages wait for a source's note in the specimen.
+      if (name === "ui.note.takeAppends") return { appends: [] } as T;
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);
       }
       const { workspaceId, ...args } = params;
+      // As crates/key-actions/src/cite.rs: public links name the action's workspace in the handler's arguments.
+      if (name === "library.cite.render") { const links = args.links; delete args.links; if (links === true) args.workspaceId = workspaceId; }
+      if (name === "library.cite.links") args.workspaceId = workspaceId;
       return key.invoke<T>(commands[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
     },
     on: (event: string, callback: (payload: unknown) => void) => {
@@ -118,9 +136,9 @@ export function createActionSpecimenHost() {
     readerReady: async () => ({ source: { hash: "specimen-pdf", size: pdf.byteLength, title: "Memory, sleep and learning" }, workspaceId: specimenWorkspace }),
     readerState: () => {},
     nativeEditHistory: () => {},
+    actionWindowId: () => 1,
     tabAction: async (action: string) => {
       if (action === "global-overlay-open") return { frames: [] };
-      if (action === "take-note-appends") return [];
       if (["global-overlay-close", "content-title"].includes(action)) return null;
       unexpected.push(`tabAction:${action}`); throw Error(`Unmocked specimen tab action: ${action}`);
     },

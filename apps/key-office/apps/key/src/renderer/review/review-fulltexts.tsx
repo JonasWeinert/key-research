@@ -5,6 +5,7 @@
 // is matched by file name with a plain error where it does not fit. Files are kept with the
 // review, not added to the library (a record whose PDF the library has already is linked).
 // Matching and CSV reading are in Rust (key-review/src/records.rs).
+import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../icons";
 import { bridge } from "../library-api";
@@ -60,8 +61,7 @@ export function FullTexts(props: StageProps & { onOpen: (id: string) => void }) 
   const csvPick = useRef<HTMLInputElement>(null);
   const reload = useCallback(() => {
     // Links to the library first (a work added there since shares its file).
-    void props
-      .invoke("review_links_refresh", { reviewId: props.reviewId, actor: viewer }, props.workspaceId)
+    void reviewAction(props.workspaceId, "library.review.linksRefresh", { reviewId: props.reviewId, actor: viewer })
       .catch(() => undefined)
       .then(() => api.fulltexts())
       .then((d) => d && setData(d))

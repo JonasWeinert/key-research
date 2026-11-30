@@ -13,7 +13,7 @@ import { shortCreators, type Invoke, type Source, type SourcePage } from "./libr
 import { CITE_DRAG_TYPE, QUOTE_DRAG_TYPE, setItemDrag, type DraggedItem, type NoteEditorHandle, type QuoteInsert, type SourceRef } from "./note-editor";
 import { filterTerms, queryPattern } from "./search-highlight";
 import { FoundHit, byItem, type ItemGroup } from "./search-results";
-import SearchField from "./search-suggest";
+import SearchField from "./search-field";
 import { KindChips } from "./SearchPage";
 import type { Found } from "./unified-search";
 import "./search-page.css";

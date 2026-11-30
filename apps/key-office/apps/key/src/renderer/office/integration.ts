@@ -1,4 +1,5 @@
 import { citationHrefs } from "../public-citations";
+import { libraryAction } from "../actions-library";
 // What Key gives the DOCX editor (@key/docx-ui's HostIntegration). Citations are the notes'
 // own pieces, so citing in a document is citing in a note: Key's citation finder and `@` search,
 // the same `key://source/<id>?cite=…` links, key-cite rendering every citation of the document
@@ -19,6 +20,7 @@ import type { WorkCards } from "./work-card";
 import { SHOW_DOCUMENT_INFO } from "./editors";
 import { getSpelling, openSpellingSettings, setSpelling } from "../spelling/client";
 import { cleanEntries } from "../../shared/spelling";
+import { shellUi } from "../actions-shell";
 
 /** What the editor asks the citation finder (DocumentPane shows Key's CiteFinder). The document's
  *  style and language, when the editor passes them, are the preview's. */
@@ -55,19 +57,19 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
  *  editor's one page, shown alone (its settings are the editor's, per document and session). */
 export function filePage(context: Pick<IntegrationContext, "workspaceId" | "viewId" | "saveNow" | "format">, page: string, params?: Record<string, unknown>): boolean {
   const { workspaceId, viewId } = context;
-  const act = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, payload).catch((e) => toast(String(e).replace(/^Error: /, "")));
+  const act = (run: () => Promise<unknown>) => void run().catch((e) => toast(String(e).replace(/^Error: /, "")));
   switch (page) {
     case "new":
-      act("open-document", { workspaceId, ...(context.format === "pptx" ? { format: "pptx" } : {}) });
+      act(() => shellUi.openDocument({ workspaceId, ...(context.format === "pptx" ? { format: "pptx" as const } : {}) }));
       return true;
     case "open":
-      act("choose-document", {});
+      act(() => shellUi.chooseDocument());
       return true;
     case "save":
       context.saveNow();
       return true;
     case "saveAs":
-      act("save-document", { viewId, saveAs: true });
+      act(() => shellUi.saveDocument(viewId, true));
       return true;
     // Export (the engine's File › Export, a menu's): Key's Share for this document, whose
     // Export as has every format (renderer/share).
@@ -75,7 +77,7 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
       openShare({ target: { kind: context.format === "pptx" ? "presentation" : "document", title: "", workspaceId, viewId }, at: pointer });
       return true;
     case "print":
-      act("print-document", { viewId, ...printRange(params) });
+      act(() => shellUi.printDocument({ viewId, ...printRange(params) }));
       return true;
     case "info":
       window.dispatchEvent(new CustomEvent(SHOW_DOCUMENT_INFO, { detail: viewId }));
@@ -84,7 +86,7 @@ export function filePage(context: Pick<IntegrationContext, "workspaceId" | "view
     case "home":
       return true;
     case "close":
-      act("close-view", { viewId });
+      act(() => shellUi.closePane(viewId));
       return true;
     // Proofing and Language options are Key's, for every editor: Settings › Spelling & AutoCorrect.
     case "options":
@@ -149,7 +151,7 @@ class StyleCache {
 const styleLists = new Map<string, StyleCache>();
 function styleCache(invoke: Invoke, workspaceId: string) {
   let entry = styleLists.get(workspaceId);
-  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => listStyles(invoke, workspaceId))));
+  if (!entry) styleLists.set(workspaceId, (entry = new StyleCache(() => listStyles(workspaceId))));
   return entry;
 }
 if (typeof window !== "undefined") window.addEventListener(CITATION_STYLE_EVENT, () => styleLists.forEach((entry) => entry.forget()));
@@ -172,7 +174,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     suggest: async (query) =>
       (await sources.searchItems(query)).filter((r) => (r.itemKind ?? "source") === "source" && !r.anchor).map((r) => ({ id: r.id, title: r.title, detail: r.detail ?? "" })),
     format: async (citations, options): Promise<CitationFormatResult> => {
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: citations.map((c) => ({ items: c.items, ...(c.noteIndex > 0 ? { noteNumber: c.noteIndex } : {}) })),
         bibliography: options.bibliography,
         style: options.style || undefined,
@@ -186,12 +188,12 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
         missing: out.missing,
       };
     },
-    href: async (items, cslItems) => (await citationHrefs(invoke, workspaceId, [items], cslItems))[0],
+    href: async (items, cslItems) => (await citationHrefs(workspaceId, [items], cslItems))[0],
     parse: citedItems,
     // The document keeps its own works' CSL-JSON already.
     cslJson: async (ids) => {
       const library = ids.filter((id) => !isDocumentWork(id));
-      return library.length ? invoke<unknown[]>("store_cite_items", { ids: library }, workspaceId) : [];
+      return library.length ? libraryAction("library.cite.items", { workspaceId, ids: library }) : [];
     },
     styles: async () => (await cached.list()).styles.map((s) => ({ id: s.id, title: s.title, class: s.class })),
     defaultStyle: () => cached.current?.style ?? "",
@@ -201,7 +203,7 @@ export function citationProvider(context: Pick<IntegrationContext, "invoke" | "w
     check: async (ids) => {
       ids = ids.filter((id) => !isDocumentWork(id));
       if (!ids.length) return [];
-      const { issues } = await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", { citations: ids.map((id) => ({ items: [{ id }] })), style: cached.current?.style || undefined }, workspaceId);
+      const { issues } = await libraryAction("library.cite.check", { workspaceId, citations: ids.map((id) => ({ items: [{ id }] })), style: cached.current?.style || undefined });
       return issues.filter((i) => i.sourceId).map((i) => ({ id: i.sourceId!, severity: i.severity, message: i.message }));
     },
     importEmbedded: (items) => importEmbedded(invoke, workspaceId, items),
@@ -260,8 +262,8 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     // The Citations pane is the readers' reference list and sidebar (references.tsx).
     ...(context.cards ? { panes: { [CITATIONS_PANE]: citationsPaneFor(invoke, workspaceId, context.cards) } } : {}),
     files: {
-      open: (options) => bridge().choosePath({ mode: "open", ...filters(options.filters) }),
-      save: (options) => bridge().choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),
+      open: (options) => shellUi.choosePath({ mode: "open", ...filters(options.filters) }),
+      save: (options) => shellUi.choosePath({ mode: "save", defaultPath: options.defaultPath, ...filters(options.filters) }),
     },
     openLink: (href) => {
       if (href.startsWith("key://")) {
@@ -272,7 +274,7 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
         if (item) return openItemAt(item, "tab", undefined, workspaceId, invoke);
         return;
       }
-      void bridge().tabAction("open-url", { url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
+      void shellUi.openUrl({ url: href }).catch((e) => toast(String(e).replace(/^Error: /, "")));
     },
     onStatus: context.onStatus,
     file: (request) => filePage(context, request.page, request.params),
@@ -286,16 +288,16 @@ export function hostIntegration(context: IntegrationContext): HostIntegration {
     // document a command made (Labels, Envelopes, Merge, Compare into a new document): the
     // engine has it open already, unsaved, and it saves itself as a new document does.
     openDocument: (open) =>
-      void bridge()
-        .tabAction("open-document", { workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
+      void shellUi
+        .openDocument({ workspaceId, ...("path" in open ? { path: open.path } : "doc" in open ? { hostDoc: open.doc, title: open.title } : { template: open.template }) })
         .catch((e) => toast(String(e).replace(/^Error: /, ""))),
     // Slide Show: Key's show window full screen on the chosen display, the presenter view on the
     // other (main/slide-show.ts).
     ...(context.format === "pptx"
       ? {
           present: (request: { doc: number; from: number; rehearse?: boolean }) =>
-            void bridge()
-              .tabAction("start-show", { viewId: context.viewId, from: request.from, ...(request.rehearse ? { rehearse: true } : {}) })
+            void shellUi
+              .startShow({ viewId: context.viewId, from: request.from, ...(request.rehearse ? { rehearse: true } : {}) })
               .catch((e) => toast(String(e).replace(/^Error: /, ""))),
         }
       : {}),

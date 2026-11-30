@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 // Metadata values that lead to everything sharing them: a tag, an author, a journal, a
 // year, an item type or a property value. Inside the library a click adds the value to
 // the search as a filter token; anywhere else it opens the library filtered by it.
@@ -7,7 +8,7 @@ import type { Creator } from "./citation";
 import { OA_LABEL, bridge, creatorName, itemTypeLabel } from "./library-api";
 import { selectLibrary } from "./library-nav";
 import "./search-page.css";
-import type { SearchFilter } from "./search-suggest";
+import type { SearchFilter } from "./search-field";
 
 /** What a value click does here; without one, values are plain text. */
 export const FilterLinks = createContext<((filter: SearchFilter) => void) | undefined>(undefined);
@@ -15,7 +16,7 @@ export const FilterLinks = createContext<((filter: SearchFilter) => void) | unde
 /** Opens the library with just this filter (and no collection). */
 export function showInLibrary(workspaceId: string, filter: SearchFilter) {
   selectLibrary({ workspaceId, filters: [filter] });
-  void bridge().tabAction("open-content", { section: "sources", workspaceId });
+  void shellUi.openContent({ section: "sources", workspaceId });
 }
 
 export const sourceFilter = {

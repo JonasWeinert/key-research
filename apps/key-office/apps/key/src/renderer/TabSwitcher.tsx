@@ -1,6 +1,7 @@
 // The Ctrl-Tab overlay: the window's tabs, most recently used first, each with a number to jump
 // to. Main reads the keys (main/tab-switcher.ts) wherever focus is and sends what to draw; this
 // draws it and reports clicks. While it shows, native views stand still as pictures under it.
+import { shellUi } from "./actions-shell";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./icons";
@@ -94,7 +95,7 @@ export function TabSwitcher({ tabs, groups }: { tabs: SwitcherTab[]; groups: str
   if (!shown) return null;
   const byId = new Map(tabs.map((t) => [t.id, t]));
   const rows = shown.order.map((id) => byId.get(id)).filter((t): t is SwitcherTab => !!t);
-  const act = (op: string, args: Record<string, unknown> = {}) => void bridge().tabAction("tab-switcher", { op, ...args }).catch(() => {});
+  const act = (op: "pick" | "select" | "close-tab" | "cancel", args: { tabId?: string; index?: number } = {}) => void shellUi.tabSwitcher(op, args).catch(() => {});
   return createPortal(
     <>
       {shown.frames.map((frame) => (

@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
@@ -11,6 +12,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type Rea
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
 import { CitationKeyRow } from "./citation-keys";
 import { Icon } from "./icons";
+import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
 import { ProgressRing } from "./index-activity";
 import { useSourceProgress } from "./source-progress";
 import { ItemPage } from "./ItemPage";
@@ -172,7 +174,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     setReadableName(undefined);
     if (!storedPath || !MANAGED_FILE.test(storedPath)) return;
     let live = true;
-    void invoke<Record<string, string>>("store_file_readable_names", { ids: [sourceId] }, workspaceId)
+    void libraryAction("library.fileNames.readableNames", { workspaceId, ids: [sourceId] })
       .then((names) => live && setReadableName(names[sourceId] || undefined))
       .catch(() => {});
     return () => {
@@ -181,7 +183,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [invoke, workspaceId, sourceId, storedPath, source?.title, source?.year]);
   const loadHighlights = useCallback(
     () =>
-      invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId)
+      (libraryAction("library.highlights.list", { workspaceId, hash: sourceId }) as unknown as Promise<Highlight[]>)
         .then((list) => setHighlights(list.filter((h) => h.anchor?.kind !== "time" && h.anchor?.kind !== "region" && (h.text?.trim() || h.comment?.trim()))))
         .catch(() => setHighlights([])),
     [invoke, workspaceId, sourceId],
@@ -233,8 +235,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [sourceId, workspaceId, loadSource, loadGraph, loadNotes, loadHighlights]);
   // The tab follows the title.
   useEffect(() => {
-    if (source && viewId) void bridge().tabAction("content-title", { viewId, title: source.title || "Untitled" });
-  }, [source?.title, viewId]);
+    if (source && viewId) void shellUi.title(viewId, source.title || "Untitled", source.siteIcon ? iconUrl(source.siteIcon, 16) : undefined);
+  }, [source?.title, source?.siteIcon?.hash, viewId]);
 
   const save = async (patch: Record<string, unknown>) => {
     setError("");
@@ -293,7 +295,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const notesLoaded = useRef(false);
   const takeAppends = useCallback(async () => {
     if (!notesLoaded.current) return;
-    const queued = (await bridge().tabAction("take-note-appends", { sourceId })) as { text: string; page: number; color?: string }[];
+    const queued = await shellUi.takeNoteAppends(sourceId);
     for (const p of queued ?? []) append(quoteBlock(p.text, sourceId, p.page, p.color));
   }, [sourceId, append]);
   useEffect(() => {
@@ -312,7 +314,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     [sourceId, takeAppends],
   );
   const openNote = (note: Note) =>
-    void bridge().tabAction("open-content", { section: "note", workspaceId, noteId: note.id, title: note.title });
+    void shellUi.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
     const saved = await libraryAction("library.note.save", { id: null, sourceId, title: "", body: "", workspaceId });
     setNotes((list) => [...list, saved]);
@@ -417,10 +419,10 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const copyCitation = async (kind: "reference" | "in-text" | "bibtex") => {
     try {
       if (kind === "in-text") {
-        const c = await inTextCitation(invoke, workspaceId, sourceId);
+        const c = await inTextCitation(workspaceId, sourceId);
         await writeRichClipboard({ text: c.text, html: c.html, rtf: rtfDocument([c.rtf]) });
       } else {
-        const bib = await bibliography(invoke, workspaceId, [sourceId], kind === "bibtex" ? { style: "bibtex" } : {});
+        const bib = await bibliography(workspaceId, [sourceId], kind === "bibtex" ? { style: "bibtex" } : {});
         const entry = bib?.entries[0];
         if (!entry) throw Error("This style has no reference list");
         if (kind === "bibtex") await writeRichClipboard({ text: entry.text });
@@ -459,7 +461,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       pageCount: source.pageCount ?? 0,
     });
   const openReader = () =>
-    void bridge().tabAction("open-source-page", {
+    void shellUi.openSource({
       workspaceId,
       sourceId,
       title: source.title,
@@ -492,6 +494,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               value={source[key] as string | number | undefined}
               filter={fieldFilter(key, source[key])}
               entity={key === "containerTitle" && graph?.venue ? { kind: "venue", id: graph.venue.id, name: graph.venue.name } : undefined}
+              icon={(key === "containerTitle" || key === "publisher") && source[key] && venueIcon(source, key === "publisher" ? "publisher" : "container") ? <ContainerIcon source={source} role={key === "publisher" ? "publisher" : "container"} /> : undefined}
               onCommit={(value) => void save({ [key]: kind === "number" ? (value === "" ? null : Number(value)) : value })} />
           ))}
           <ResearchRows source={source} graph={graph} onEnrich={() => void enrich()} />
@@ -647,7 +650,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <FullTextList invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} fullTexts={fullTexts} onChanged={() => void loadSource()} onRead={() => openFile?.()} />
               <span className="kx-file-card-actions">
                 {source.filePath && (
-                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void libraryBridge().revealPath(source.filePath!)}>
+                  <button className="kx-icon-button" title="Show in Finder" aria-label="Show in Finder" onClick={() => void shellUi.revealPath(source.filePath!)}>
                     <Icon name="folder" size={13} />
                   </button>
                 )}
@@ -713,7 +716,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
         // Like a note's: what it is on the left, a few quiet actions on the right, the rest under "More".
         <header className="kx-note-page-head kx-source-page-bar">
           <span className="kx-note-source kx-kind-badge" data-kind={source.kind}>
-            <Icon name={KIND_ICON[source.kind] ?? "doc"} size={12} />
+            <SourceIcon source={source} size={12} className="kx-kind-badge-icon" typeIconName={KIND_ICON[source.kind]} />
             <select aria-label="Item type" value={source.itemType || "document"} onChange={(e) => void save({ itemType: e.target.value })}>
               {!ITEM_TYPES.some(([id]) => id === source.itemType) && <option value={source.itemType}>{itemTypeLabel(source.itemType)}</option>}
               {ITEM_TYPES.map(([id, label]) => (
@@ -746,7 +749,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <span className="kx-page-action-label">Read</span>
             </button>
           ) : source.filePath ? (
-            <button className="kx-icon-button" title="Open file" aria-label="Open file" onClick={() => void libraryBridge().openPath(source.filePath!)}>
+            <button className="kx-icon-button" title="Open file" aria-label="Open file" onClick={() => void shellUi.openPath(source.filePath!)}>
               <Icon name="external" size={14} />
             </button>
           ) : (
@@ -775,7 +778,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   ["latex", "LaTeX \\cite"],
                 ] as const
               ).map(([format, label]) => (
-                <button key={format} onClick={() => void invoke<string>("store_biblio_copy", { ids: [sourceId], format }, workspaceId).then(async (text) => {
+                <button key={format} onClick={() => void libraryAction("library.bibliography.copy", { workspaceId, ids: [sourceId], format }).then(async (text) => {
                       await navigator.clipboard.writeText(text);
                       setCopied(label);
                       setTimeout(() => setCopied(""), 1400);
@@ -786,7 +789,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               {isPdf && <button onClick={openReaderTab}>Open PDF in its own tab</button>}
               {!hasPdf && canFindPdf && <button onClick={() => void findPdf()}>Find PDF</button>}
               {!source.filePath && (source.doi || source.url) && <button onClick={() => void saveWebPage()}>Save web page</button>}
-              {source.filePath && <button onClick={() => void libraryBridge().revealPath(source.filePath!)}>Show in Finder</button>}
+              {source.filePath && <button onClick={() => void shellUi.revealPath(source.filePath!)}>Show in Finder</button>}
               <button onClick={() => void enrich()}>Look up in OpenAlex</button>
               {source.openalexId && (
                 <button onClick={() => void follow(invoke, workspaceId, "citing", `Citing “${(source.title || "Untitled").slice(0, 80)}”`, { sourceId }).catch((e) => setError(String(e)))}>Alert me to new citations</button>
@@ -846,7 +849,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader invoke={invoke} workspaceId={workspaceId} sourceId={source.id} />}
+        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader workspaceId={workspaceId} sourceId={source.id} />}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>
@@ -928,7 +931,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                       {h.reviewLink?.reviewId && (
                         <button
                           title={`From review “${h.reviewLink.reviewName ?? ""}”: open it at this record and passage`}
-                          onClick={() => void bridge().tabAction("open-content", { section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
+                          onClick={() => void shellUi.openContent({ section: "review", workspaceId, entityId: h.reviewLink!.reviewId, title: h.reviewLink!.reviewName || "Review", recordId: h.reviewLink!.recordId, stage: h.reviewLink!.stage, page: h.reviewLink!.page, quote: h.reviewLink!.quote, markId: h.reviewLink!.markId })}
                         >
                           <Icon name="checklist" size={11} /> In review
                         </button>

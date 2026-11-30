@@ -1,5 +1,6 @@
 // The panel beside a saved web page in its tab, as the PDF reader's (ReaderPanel): the
 // source's details and note, the page's highlights, and the references read from it.
+import { shellUi } from "./actions-shell";
 import { useEffect, useState, type ReactElement } from "react";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
@@ -157,7 +158,7 @@ function WebReferences({ invoke, workspaceId, sourceId }: { invoke: Invoke; work
               </span>
             )}
             {reference.matchedSourceId && (
-              <button type="button" onClick={() => void bridge().tabAction("open-source-page", { workspaceId, sourceId: reference.matchedSourceId })}>
+              <button type="button" onClick={() => void shellUi.openSource({ workspaceId, sourceId: reference.matchedSourceId ?? "" })}>
                 In your library
                 <Icon name="arrowRight" size={11} />
               </button>

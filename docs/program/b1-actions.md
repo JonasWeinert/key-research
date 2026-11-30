@@ -449,13 +449,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Passed: seven portable main contract tests, five host main-action tests, 34 focused
   main Vitest cases and full workspace typecheck. All provider requests use injected
   responses; tests open no socket and disable automatic timers.
-- [ ] 12al Migrate fill start/control/status calls to typed main actions.
+- [x] 12al Migrate fill start/control/status calls to typed main actions.
   Test: before/after real fill sheet/cell/status interactions and error recovery,
   event/unmount filtering, focused specimens, typecheck/theme/build and reviewer diff.
   AWAITING DIFF: all 10 real-control cases passed before/after migration; 38 focused
   main/control/specimen cases, full workspace typecheck, theme check and Electron bundle
-  passed. The UI item remains unticked until the reviewer captures this commit.
-- [ ] 12am Migrate workspace settings identity/preferences/indexing/reanalysis controls.
+  passed. VERIFIED (run 12): actions-fill-views/actions-fill passed again; capture
+  /tmp/b1m-shots-3 at bbe7a31a matches all 110 images of a fresh b8300ae2 recapture.
+- [x] 12am Migrate workspace settings identity/preferences/indexing/reanalysis controls.
   Test: before/after actions-workspace-views real rename/appearance/optimistic preferences,
   helper empty/false/null scope, pause/reanalysis and errors; supplemental production
   control specimens; touched regressions, typecheck/theme/build and reviewer diff.
@@ -463,8 +464,9 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   with supported legacy calls rejected afterward. All 101 focused main/renderer/contract
   regressions, 32 host action/priority tests, full workspace typecheck, theme check,
   Electron bundle and both static specimen builds passed. Four supplemental real-control
-  specimens have passing headless fixture tests; their eight light/dark PNGs await capture.
-- [ ] 12an Migrate WorkspaceContent's project/record data calls and property revision rebase.
+  specimens have passing headless fixture tests. VERIFIED (run 12): actions-workspace(-views)
+  passed again; zero-image diff in /tmp/b1m-shots-3; supplemental PNGs captured and inspected.
+- [x] 12an Migrate WorkspaceContent's project/record data calls and property revision rebase.
   Test: before/after actions-record-views new/save/in-flight/rejected/revision/membership/
   debounced paging/inactive reads; existing table autosave database-routing tests with
   legacy calls rejected; supplemental record-page specimen; typecheck/theme/build/diff.
@@ -472,7 +474,8 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   eight page/table regression tests and 49 focused final renderer/specimen/property/view
   tests passed. Full workspace typecheck, theme check, Electron bundle and both static
   specimen builds passed. The fifth supplemental specimen uses the real record page;
-  all five fixture cases pass. Capture remains separate from those build/test results.
+  all five fixture cases pass. VERIFIED (run 12): actions-record-views passed again; zero-image
+  diff in /tmp/b1m-shots-3; record-page light/dark supplemental PNGs inspected.
 - [x] 12ao Add typed main tab move/drag-split/Split Right/reorder/pin actions.
   Test: actions-tab-layout real shared model and shell effect ordering, pin boundaries,
   lone-tab launcher and drag distinctions, six-group replacement/cap, explicit ownership,
@@ -487,28 +490,359 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   ownership/focus, web navigation, effect ordering and explicit views; typecheck/build.
   Passed: all 56 focused cases across eight files, the eight history cases again after
   correcting a mock signature, full workspace typecheck and Electron bundle.
-- [ ] 12ar Migrate supported App layout/history and tab-strip reorder/drop controls.
+- [x] 12ar Migrate supported App layout/history and tab-strip reorder/drop controls.
   Test: actions-shell-layout before/after production helper and real GroupTabStrip
   keyboard interactions, exact numeric-window requests, signed reorder boundaries,
   stale/missing targets and failure propagation; tab-drag and shell/renderer regressions,
   supplemental shell-tabs specimen, typecheck/theme/build and reviewer pixel diff.
-- [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
+  Passed (run 12): reviewed Codex's interrupted work; kept it and fixed the palette's Split
+  Right, which errored instead of opening Home when no tab is active (bbe7a31a). 89 focused
+  cases across 13 files, Electron typecheck; zero-image diff in /tmp/b1m-shots-3.
+- [x] 12as Route library/note surfaces through their existing typed actions (no duplicate
+  invoke paths): Home, entity pages, merge review, highlights, Settings counts, trash/delete
+  menu, record previews, App projects/records, LibraryHome properties, switcher rename and
+  onboarding/App appearance (workspace.*). Passed: actions-library-surfaces (12 cases, run on
+  the legacy code first with B1_LEGACY=1, then strict), full vitest; zero-image diff
+  /tmp/b1m-shots-4 and -5 (826043cc, 06b65a9a).
+- [x] 12at Add typed people/venue/topic/tag pages, person/venue metric refresh, OpenAlex extra,
+  person merges, relation maps/centers and source highlights (13 Rust actions) and route
+  their surfaces; one entityPage helper replaces the renderer's command map. Passed: portable
+  library_entities, real-host actions_entities (legacy parity, merges, maps, null centers),
+  all host action/priority tests, surfaces before/after; zero-image diff /tmp/b1m-shots-5.
+- [x] 12au Add explicit shell UI actions ui.content.open, ui.source.open, ui.pane.title,
+  ui.sidebar.width, ui.inspector.width, ui.overlay.open/close and ui.window.focus. Main's
+  legacy tab actions and the catalogue now call one shared implementation each; the
+  renderer names its own window (preload actionWindowId). Four duplicated overlay-frame hooks
+  became one (overlay-frames.ts). Migrated App, Home, WorkspaceContent, CommandCenter,
+  item links, note reveal, Source/Note/Entity titles, drawer, popovers and quick look.
+  Passed: main actions-shell-content (4), renderer actions-shell-verbs (6, legacy-equivalent
+  before/after), UI spec list, full vitest, Electron build; zero-image diff /tmp/b1m-shots-8.
+- [x] 12av Add typed semantic-library document actions (library.documents.page/processing,
+  library.source.setRemoved/setLabels/updateMetadata/setProperty/purge) and route LibraryHome.
+  Passed: portable library_documents, real-host actions_documents; zero-image diff
+  /tmp/b1m-shots-9. LibraryHome is imported for its types but never rendered; it calls a
+  library_relink command no host implements (left as found; item 19 should remove the view).
+- [x] 12aw Library leftovers (branch wave/b1-lib12, fast-forwarded): six `library.inbox.*` actions
+  (state/save/overview/add/addUndo/works), `library.find` (search everywhere, global search, the
+  database relation picker) and `library.scholarly.lookup` (EntryTools, add-identifiers, the
+  readers' DOI lookup with its priority as a transport option, review records); LibraryHome's
+  details use `library.source.details`, SearchSourceMetadata `library.documents.page`, the review
+  screen's label collection add `library.collection.membership`; EntryTools' entries use
+  `library.entries.*` when a workspace is known. The unused `_invoke` argument is gone from
+  cite.ts, public-citations.ts, reference-managers-api.ts and workspaceSettings with all call sites.
+  Passed: portable 102, host action tests 48 (inbox/find parity), actions-inbox-views 5 cases
+  before (B1_LEGACY=1) and after, typecheck; gate /tmp/b1l-shots-1 at 28717be6.
+- [x] 12ax Shell verbs as main-target ui actions sharing main's one implementation with the legacy
+  tab verbs: `ui.pane.show` (the old "focus": shows a pane without moving keyboard focus),
+  `ui.workspace.switch`, `ui.capture.open`, `ui.tabSwitcher`, `ui.home.open`, `ui.record.openFile`,
+  `ui.note.takeAppends`, `ui.pane.state` (content-state), `ui.pane.saved` (content-saved),
+  `ui.search.preview` (preview-result), `ui.reader.focus` (reader-focus by workspace and hash,
+  sharing queueReaderFocus with ui.reveal) and `ui.command.run` (runViewCommand). App, WorkspaceContent,
+  SearchPage, TabSwitcher, SourcePage, note-sources, ReaderPanel, DocumentPane and CommandCenter
+  call them; every remaining open-content/open-source-page/content-title/focus-content caller
+  (web readers, source notices, db report/search, linked files, web pages, terminals, reviews,
+  canvas/review/web titles, LinkedFolders) uses ui.content.open/ui.source.open/ui.pane.title/
+  ui.window.focus. Passed: main actions-shell-verbs (3), renderer actions-shell-remaining (2, typed
+  request equals each old call site's legacy payload), test-action-host maps ui.* back to legacy
+  verbs for fixtures; full vitest 244 files/1217 tests, typecheck, Electron build, theme check;
+  gate /tmp/b1m-shots-12 at 2fcc982e, 110 images match.
+- [x] 12ay Dialogs, file opens and links as main-target ui actions (wave/b1-lib12, merged bcf3760a):
+  ui.files.add, ui.paths.import, ui.path.choose, ui.paths.choose, ui.zotero.plugin, ui.file.openIn,
+  ui.file.open, ui.file.reveal, ui.folder.link (Link a folder's chooser) and ui.url.open, each
+  sharing one main function with its legacy IPC; about 34 renderer callers moved and the preload
+  methods left without callers removed (importPaths stays for smoke scripts, zoteroPlugin as a
+  capability check). Passed: main actions-shell-dialogs (2), renderer actions-shell-dialogs (2),
+  full vitest 246 files/1221 tests, typecheck, Electron build; gate /tmp/b1l-shots-2 at 96b48685.
+  The merged head has not had its own gate yet (see run 13).
+  Renamed in item 12's last run: the dialogs and other apps are os.* actions (below); ui.files.add,
+  ui.paths.import and ui.folder.link became compositions of os.dialog.open with the existing
+  library.import.files / library.folder.link; only ui.zotero.plugin keeps its 12ay name.
+- [x] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
-- [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
+  Done in 12a–12ay and the last run (see Progress, "item 12 finished"):
+  - Native OS services under plugin architecture §2.11's `os.*` names, main-target, explicit
+    windowId, one main function each shared with the legacy path: `os.dialog.open` {title,
+    defaultPath, buttonLabel, kinds, multiple, folders: true|"only"}, `os.dialog.save`, `os.file.open`,
+    `os.file.reveal`, `os.file.openWith` {app?}, `os.url.open` (the open-url verb) and `os.share.show`
+    (the share sheet). Electron's panel options come from one place (shared/actions-os.ts), also
+    used by Linked Folders' legacy chooser. Add files = os.dialog.open(ADD_SOURCES_DIALOG) +
+    library.import.files; import paths = library.import.files (main's notification now emits
+    library-changed for store_import_files, and main's own key:import-paths runs the same action);
+    Link a folder = os.dialog.open(LINK_FOLDER_DIALOG) + library.folder.link. The preload dialog
+    IPC handlers left without callers (choose-path(s), add-files, open-path, reveal-path,
+    file-open-in) are removed. The routers accept `os.` like `ui.`, and Office may not use it.
+  - The shell's last tab verbs as ui.* actions (shared/actions-ui-verbs.ts: action → verb,
+    payload and result): ui.panel.tab/popOut/close/resize, ui.web.panel/page/findPdf,
+    ui.browser.open/bounds/close/navigate/reject/history (review embedded browser),
+    ui.pane.split/close, ui.document.open/choose/save/autosave/recovery/print/export,
+    ui.slideShow.start, ui.project.linkFolder, ui.workspace.addFiles, ui.clipboard.readFiles/
+    writeFiles, ui.file.rename/duplicate/trash, ui.share.info/save/print/officeExport,
+    ui.window.fullScreen; ui.tab.splitRight takes an optional tabId (the palette with no tab);
+    ui.content.open gains section "source" (media-open). Main's key:tab-action handler became
+    `shellVerb(w, verb, payload)`, which both it and these actions run: one implementation each.
+  - Exceptions, as recorded: actions-shell-layout's activate/close/new/tab-menu/tab-context-menu/
+    tear-off/chrome-pressed (12ar deviation), binary pasted images, main-process engine calls
+    sharing the host command, and the no-workspace fallbacks (EntryTools' all-workspaces entries,
+    reader-library-works' inbox calls). Other legacy invokes (AI setup/cost, keys, feeds, web
+    reflow, find-PDF pages, models, review AI and full-text bytes) stay with item 19's audit.
+  Passed: renderer actions-shell-tail (7 real-control cases: links, Find PDF, media, web panel,
+  documents, File menu, workspace drops, Open in; B1_LEGACY=1 on 2dcab6dc, then strict),
+  share.test (before/after), actions-shell-remaining (typed request = legacy payload for every new
+  verb), actions-shell-dialogs main (os.* and verbs reach the shared host methods; panel options
+  equal the old literals; os.* routing and Office reservation) and renderer (dialogs, imports,
+  Link a folder); full Electron vitest 247 files/1234 tests, workspace typecheck, host action
+  tests (48); gate /tmp/b1m-shots-13: 110 images match target/key-baselines-recapture.
+- [x] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
   Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
-- [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
+  Done in 13a–13g: 121 typed desktop actions over the existing host commands (Rust specs in
+  crates/key-actions files/folders/export/media/biblio/cite/managers, type mirror in
+  renderer/actions-files.ts as additions to LibraryActionContract). Final check: all 88
+  key-actions tests, the whole host binary suite (245 passed), renderer+main Vitest 1,087 cases,
+  workspace typecheck, theme check, Electron build, inventory check (legacy renderer invoke sites
+  705 → 561, typed library calls 212 → 360) and the gate below. Left on legacy, deliberately:
+  a note's pasted image (`store_media_save` with binary bytes; actions take JSON only), Link a
+  folder's chooser (`linked_folder_choose`, main's dialog), EntryTools' workspace entries
+  (LibraryHome passes an optional workspace; item 12's view), main-process engine calls (browser
+  bridge, timers, drops, downloads) that call the same host commands, and main/preload IPC that
+  opens dialogs or other apps (add files, import paths, Zotero plugin install/wake, open in,
+  reveal). Test helper: renderer/test-action-host.ts (one fake host for legacy and typed calls;
+  B1_LEGACY=1 runs the original controls).
+- [x] 13a Connected files, runs and terminals: 11 typed actions (`library.file.text.read/save`,
+  `library.file.table.read`, `library.file.run(.plan)`, `library.file.environments`,
+  `library.terminal.open/input/resize/poll/close`); ConnectedTextFile, DelimitedTable, RunControl,
+  TerminalPane and their controllers call them. Large parameters travel in the host's binary frame
+  (`actions::binary_params`, main `fileRequest`), as legacy large saves did. Tests: key-actions
+  library_files; host files_tests (revision fences, CSV, run plans, real PTY, binary params);
+  connected-text-file/TerminalPane before (B1_LEGACY=1) and after; files suite 46 cases;
+  file-transport; typecheck. Gate: /tmp/b1f-shots-1 at 441c6303, 110 images, zero changed.
+- [x] 13b Linked folders, documents, workspace entries and the source move: 28 typed actions
+  (`library.folder.*`, `library.file.get/at/read/write/prioritize/openPdf`, `library.document.*`,
+  `library.documents.folder`, `library.source.ingest/origins/conflicts/conflictCounts/
+  resolveConflicts`, `library.entries.*`, `library.projectFolders.*`,
+  `library.workspace.registerFile`). linked-files, LinkedFolders, LinkedFileView, WorkspaceSection,
+  share, source-move (moveSource, conflicts), inbox-save and App's project folder dialog call them.
+  Folder changes made through actions get main's watcher follow-up from the awaited `completed`
+  hook (`LinkedFolders.afterCommand`, shared with the legacy IPC path). Left on legacy: Link a
+  folder (`linked_folder_choose` shows main's dialog) and EntryTools (LibraryHome's entries pass an
+  optional workspace; item 12 owns that view). Tests: key-actions library_folders; host folders/
+  entries tests; main actions-files (follow-up before the answer, same calls as legacy);
+  actions-folders-views before (B1_LEGACY=1) and after; renderer suite 753 cases; typecheck.
+  Gate: /tmp/b1f-shots-2 at 54708937, 110 images, zero changed.
+- [x] 13c File names, the readable file mirror and Markdown export: 17 typed actions
+  (`library.fileNames.*`, `library.fileMirror.get/configure/run`, `library.export.markdown.*`);
+  reads and saves of one setting are separate actions over the same command. Workspace Settings ›
+  Files and › Markdown, the rename sheet, the highlight export sheet, the status item, the source
+  page's readable name and the library's drag-out paths call them (with library.history.undo,
+  library.collection.list and library.folder.list where those views used legacy reads). Tests:
+  key-actions library_export; host naming/mirror/Markdown test (real export folder); actions-
+  export-views before (B1_LEGACY=1) and after; renderer suite 755 cases; typecheck.
+  Gate: /tmp/b1f-shots-3 at 239d4fd9, 110 images, zero changed.
+- [x] 13d Media and web/media imports: 11 typed actions (`library.media.get/save/annotations/
+  parseCaptions/parseAnchor/link/importFile`, `library.source.importUrl`, `library.web.clipImport/
+  metadata/applyMetadata`). The media reader, media links, Add web or media… and dropped or pasted
+  addresses call them. Fixed a real bug: the host sent every `store_media_save` to the note-image
+  path, so a video's imported captions failed with "No image to save"; `{id, media}` now reaches
+  key-store (legacy and typed). A note's pasted image stays a host command (it is binary).
+  Tests: key-actions library_media; host media test (captions saved, note images still stored,
+  anchors, links, annotations, web metadata); media-annotations/media-open/MediaImport before
+  (B1_LEGACY=1) and after, media-routing; renderer suite; typecheck.
+  Gate: /tmp/b1f-shots-4 at 403b56d7, 110 images, zero changed.
+- [x] 13e Bibliography files, citation keys and automatic exports: 19 typed actions
+  (`library.bibliography.preview/import/progress/history/undo/export/copy/upsert`,
+  `library.citationKey.get/set/pin/regenerate/pattern/setPattern/preview`,
+  `library.autoExport.targets/save/remove/run`). The import and export sheets, the source's key
+  row, Workspace Settings › Citations & export, the auto-export status item, Copy BibTeX (source
+  page, selection panel, share menu, Inbox works) and DOCX embedded-work import call them. Fixed a
+  real bug: `store_biblio_progress` answered `{"Ok": …}` (a serialized Result), so a running import
+  showed "undefined…"; it now answers the progress or null. Tests: key-actions library_biblio;
+  host bibliography test (import, copy/export formats, .bib upsert, keys, pattern, auto-export
+  file written, undo); actions-biblio-views before (B1_LEGACY=1) and after; office/integration;
+  renderer suite 761 cases; typecheck. Gate: /tmp/b1f-shots-5 at 878f6a80, 110 images, zero changed.
+- [x] 13f Citations: 10 typed actions (`library.cite.render/attribution/resolve/links/items/
+  styles/installStyle/removeStyle/check/citedIn`). Public links name the action's own workspace in
+  the handler's arguments (resolve, links, and render with `links: true`), so no caller can name
+  another. Citation settings, the style picker, notes' citations and checks, DOCX citations, the
+  citation finder, copy links, deep links, Cited in, quote attributions and the PDF toolbar (Mark
+  as read through library.reading.get/set, the Cite source lookup and attribution) call them.
+  cite.ts/public-citations helpers keep their callers' `invoke` argument (unused, `_invoke`) to
+  avoid touching some 20 call sites in item 12's files. Tests: key-actions library_cite (workspace
+  hand-on); host citations test (render with/without links, attribution, items, styles, links,
+  resolve both workspaces, checks, cited in, install errors); actions-cite-views before
+  (B1_LEGACY=1) and after; citation-link, public-citations, CiteFinder, office/integration,
+  actions-views; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-6 at 38af0fc5, 110 images, zero changed (the PDF specimen hides the Read
+  button, so its typed calls have type and suite coverage only).
+- [x] 13g Reference managers and file imports: 25 typed actions (`library.zotero.*` for the
+  database and the Key Sync plugin, `library.endnote.*`, `library.bibFile.*`,
+  `library.import.files`, `library.source.attachFile`). The Zotero sheet, Zotero sync settings,
+  the Zotero badge and status item, Workspace Settings, the Add sheet's manager panels and the
+  EndNote/.bib panels call them; "not available" detection also recognises a missing action.
+  Choosing files, the plugin's install/wake and the timers stay main's. Tests: key-actions
+  library_managers; host reference-manager test (status parity, failing previews, a linked .bib
+  file linked/paused/synced/unlinked, file import, attach errors); ZoteroImport and AddSheet
+  before (B1_LEGACY=1) and after; renderer+main suites 1,087 cases; typecheck.
+  Gate: /tmp/b1f-shots-7 at 99e7ef7b, 110 images, zero changed.
+- [x] 14 Migrate database apply/schema/cell/view controls and remaining commands.
   Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
-- [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
+  Split into 14a–e; all ticked. No intended pixel difference.
+  - [x] 14a Rust specs for the 17 `store_database_*` commands as `library.database.*`
+    (create, open, delete, window, rowIds, rowPosition, row, cellRefs, resolve, suggestions,
+    rankBetween, operators, formulaCheck, formulaPreview, rollupFields, apply, residency) in
+    `crates/key-actions/src/databases.rs`. Closed envelopes and view specs; `apply` ops are
+    16 closed tagged variants; stored columns, views, filters, sorts and cell values stay JSON.
+    Tests: `tests/library_databases.rs` (exact args incl. omitted/null/false, refusals, schema/
+    routes) and all 77 portable tests; real host `actions/database_tests.rs` (typed database
+    built beside a legacy twin with identical apply results; window/rowIds/rowPosition over five
+    views, groups, row, cellRefs paging, resolve, suggestions, rank, operators and its error,
+    formula check/preview, rollup fields, residency, stale/invalid apply leaving state unchanged,
+    library undo of a typed delete, database delete); 35 action, 5 priority and 61 database host
+    tests passed. Commit b9765d01.
+  - [x] 14b Migrate `databaseCommands` (every table/list/gallery/board/calendar/timeline, cell,
+    relation, sub-item, rollup, schema, view and apply control), table creation and project
+    membership, and FormulaBuilder's database mode. Window paging keeps its priority as a
+    transport option. Commit 51bc4f34.
+    Tests: new `actions-database-views.test.tsx` passed before (`B1_DATABASE_BEFORE=1`, legacy
+    path) and after; the 63 existing database suites (248 tests) passed before and, after,
+    with every legacy `store_database_*` call refused and every typed call validated against
+    the Rust-published schema (`database-specimen-actions.ts`).
+  - [x] 14c Main's database residency scheduler sends `library.database.residency` through the
+    catalogue (`databaseResidencyAction`). Test: viewer-residency (7). Commit b5b03824.
+  - [x] 14d The database specimen serves the typed actions from its in-memory host. Gate:
+    `/tmp/b1d-shots-1` at b5b03824, 110 images, zero changed against the recapture baseline;
+    database table/board inspected.
+  - [x] 14e Inventory recognises `databaseAction`: no renderer `store_database_*` call remains
+    (17 typed database call sites). Final: 88 focused files/420 Vitest cases, typecheck, theme
+    check, Electron build, inventory tests and the final zero-image gate.
+    Left on legacy paths, outside 14: `store_find` in the relation picker (search-everywhere, no
+    typed action yet; item 12), and the literature-search `db_*` commands (connectors, search
+    runs; item 13's import area). Database toolbar/schema/cell keyboard commands remain in the
+    keyboard audit (coverage.md; 18/19).
+- [x] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
-- [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
+  Split into sub-items (b1-canvas worktree). Each: Rust specs with portable closed-input
+  tests, a real-host parity test, renderer migration with before (B1_LEGACY=1) / after
+  (legacy calls rejected) tests on the real controls, then a zero-image specimen diff.
+  - [x] 15a Canvases: `library.canvas.{list,get,create,save,delete}`; `create` owns the blank
+    document that App, Home and ⌘K each built. Sidebar, Home, ⌘K send, canvas page/cards
+    and item previews/Send to canvas migrated, including the page's note/record/source/
+    highlight reads onto their existing typed actions.
+    Passed: portable `library_canvases` (2), real-host `actions_canvases_and_details_*`
+    (links, delete/mend, legacy parity), `actions-canvas-views` 7 cases before (B1_LEGACY=1)
+    and after, 54 surface/specimen/item/canvas cases, 46 command cases, full typecheck.
+    Gate: /tmp/b1c-shots-1 at ad4d34f9, 110 images match; canvas light/dark inspected.
+  - [x] 15b Source details: `library.source.details` (library_metadata_details) and the search
+    hit details. LibraryHome's calls stay with item 12 (b1-migrate migrates them after merge).
+    Passed with 15a (same commit, tests and gate); an unknown hash keeps the legacy fallback.
+  - [x] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
+  - [x] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
+    check/reconcile, highlights read/apply.
+  - [x] 15e Review bound calls: every `reviewApi` method and the certainty, conduct, reporting
+    and synthesis helpers through typed `library.review.*` actions.
+    Passed (15c–e together): Rust `reviews.rs`, 145 `library.review.*` actions named after
+    their host commands (closed envelopes, original JSON passed through); portable
+    `library_reviews` (4: naming/routes, exact null/omission, rejections, every schema
+    example) and real-host `actions_reviews_*` (create/import/queue/decide/undo/notes/labels/
+    rename/archive/delete parity and failures). Renderer: every bound review helper
+    (reviewApi, links, certainty, conduct, reporting, synthesis) and the direct calls
+    (stamp, inbox import, lookup, links refresh/changes/for-source, full-text check/reconcile,
+    reader highlights) use them; review's library reads use existing typed actions.
+    `review-actions.test.ts` sweeps all 141 bound calls: the B1_LEGACY=1 file snapshot
+    equals the typed run, which also checks each call against the published closed schema.
+    `review-actions-views` 8 real-control cases pass before and after (send to review,
+    Reviews row, a source's review links confirm/reject, linked changes, undo link, open
+    full text). Kept legacy: AI suggest/extract (main's AI service between two host calls)
+    and full-text bytes (binary). Review errors now read as the host's message
+    (`errorText` unwraps typed failures). Typecheck, 218 main/renderer action/review cases.
+    Gate: /tmp/b1c-shots-2 at 88fbe6c5, 110 images match; source inspector inspected.
+  - [x] 15f Area commands: canvas/review command and selection registrations run catalogue
+    functions; final gate and full typecheck.
+    Canvas key actions are `canvas.*` focused-surface commands sharing one function each with
+    the key handler (⌘Y, arrows, tools, Space/Return/Escape stay local). New-canvas, review
+    send/new/open and the canvas palette's New note now reach data only through catalogue
+    actions; review screening keys stay per-review protocol settings. coverage.md updated.
+    Passed: `actions-canvas-views` registry case (ids/keys/surface, enabled guards, run,
+    unregister), full Electron vitest 230 files / 1137 tests, `npm run typecheck`.
+    Final gate: /tmp/b1c-shots-3 at 0689040f, 110 images match; canvas light inspected.
+- [x] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
-- [ ] 17 Add Office Vim adapters through its existing queued input path.
+  Passed: vim/core.test.ts (20), vim/prosemirror.test.ts (8: undo, marks, blocks, visual,
+  insert/dot-repeat, IME, cursor, registry), note-editor/commands/office suites (117), typecheck,
+  theme check, specimen diff (see Progress).
+- [x] 17 Add Office Vim adapters through its existing queued input path.
   Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
-- [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
-  labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
-- [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
-  Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
-  (11–18); do not claim complete coverage while any area remains.
+  Passed: vim/office.test.ts (9: DOCX/PPTX ordering behind a barrier, lines/paste/open/undo,
+  HTML clipboard, IME), office-kit input-queue tests (5), key-office docx `--test vim` (3) and
+  pptx `--test vim` (1) plus both lib unit tests, specimen diff (see Progress).
+- [x] 18 Redefined by the plugin architecture (docs/architecture/plugins.md §4.3, M4): the shell's
+  extension points are contribution points in the key-plugin-api shapes, first-party code
+  registers through them in-process (no third-party loading), one component draws each, and every
+  when-condition is evaluated by one evaluator (`renderer/contributions/when.ts`, the TS mirror of
+  `key-plugin-api::When`, sharing `crates/key-plugin-api/tests/when-fixtures.json`).
+  Points (`renderer/contributions/`): `menus` (`item/context` with 13 entries from 4 plugins,
+  `selection/context`, `toolbar/view`); keybindings (command `when` objects now go through the
+  evaluator; `keybindingsOf` states them as `Keybinding`s; menus, share actions and tooltips label
+  shortcuts from the effective keymap, `shortcutLabel`/`withShortcut`); `shareTargets` (12
+  providers with owners); `inspectorSections` (5 sections); `settings` (19 pages of both windows);
+  `views` (16 tab content types). Duplicates removed: item-ui's own menu builder (trash, rename,
+  registered actions), RelationMap's hand-built Open/Open beside, entity-ui's own choices, the
+  library and Inbox panels' two action-button builders, the selection and share registries' own
+  stores and when-evaluation, eight dead palette shortcut copies in App, hard-coded shortcut
+  labels in item menu, share, inspector, Quick Look and the tab strip, the settings windows' two
+  hard-coded section arrays, the inspector's five conditional sections and card toolbar, and 16
+  per-section branches in WorkspaceContent: 340 lines deleted from existing files (317 added
+  there, 645 in the new shared points). Left as they were: Home, the library list and record
+  pages (they need WorkspaceContent's own state), PdfReader's and the web reader's tooltips (their
+  ⇧⌘ order differs from `displayBinding`'s ⌘⇧), the Inbox row menu's own markup, the sidebar.
+  Tests, before (B1_BEFORE=1 on the replaced code) and after: `contributions/menus-behaviour`
+  (right-click menu, 9 item sets, entity choices, panels' selection actions; remapped labels after),
+  `share-behaviour` (popover for 11 kinds), `palette-behaviour` (contexts, palette rows, dispatch),
+  `inspector-behaviour` (sections, card toolbar markup), `settings-behaviour` (nav, search,
+  targets), `views-behaviour` (16 sections' pages and props); `when` (shared fixtures, also
+  `cargo test --test when_fixtures`). Gates against target/key-baselines-recapture, 110 images,
+  zero changed each: /tmp/b1m-shots-20 (menus), /tmp/b1p-shots-21 (share), -22 (palette), -23
+  (inspector), -24 (settings), -25 (views), -26 (toolbar), and the final one in Progress.
+- [x] 19 Redefined (plugins.md M5): 24 first-party manifests in `plugins/first-party/` (kernel,
+  shell, 11 core, 11 app; the §1 layer map) own every action, command, component (source file)
+  and crate through an additive `owns` section of key-plugin-api's `Manifest` (and additive
+  `kernel`/`shell` layers for the two always-on manifests). Coverage (`npm run check:ownership`,
+  `contributions/ownership.test.ts`): 444 desktop+main, 36 Office and the ui.*/os.* actions,
+  the registry commands (inventory, defaults, Vim, contributed menu actions), 880 source files and
+  26 app crates: none unowned, none doubly owned; every contribution's owner is a manifest. The 12
+  GPUI-experiment crates are outside the app (§1, last row). Rust validates every manifest
+  (`cargo test --test first_party`). Layer lint (`npm run check:layers`,
+  `tools/check-layers.mjs`, `contributions/layers.test.ts`): TS imports and crate path
+  dependencies that go up a layer or into another plugin are warnings in
+  `tools/layer-baseline.json` (555 today), which may only shrink: a new one or a stale entry
+  fails. B2/B3 contracts: see "Contracts for B2 and B3" below. Not yet: the B2/B3/agent
+  manifests (their code is on other branches), switching plugins off (M5's plugin manager).
+
+## Contracts for B2 and B3
+
+What the local API and MCP server (B2) and the CLI (B3, a client of B2) may rely on from B1,
+with the plugin architecture's changes (docs/architecture/plugins.md §2.4, §7, §8):
+
+- **One register.** Actions are the desktop catalogue (`actions_list`, version 1), main's
+  (`crates/key-actions/fixtures/main.json`), the Office definitions and the shell's `ui.*`/`os.*`
+  specs (`uiActionSpecs()`), federated by main's `ActionCatalogueService`. Each has a name,
+  title, description, `mutates`, closed JSON Schema `params` and `result`, `contexts` and
+  `target`. B2 lists them as tools; `mutates: false` maps to `readOnlyHint`. `destructive`
+  (→ `destructiveHint`) arrives with M2.
+- **Calls and errors.** `{action, params}` in; success is the action's own JSON; failure is
+  `{action, code, message}` with `code` one of `unknown_action`, `invalid_params`,
+  `target_unavailable`, `execution_failed`. Every call names its workspace explicitly; UI actions
+  (`ui.*`, `os.*`) name their window (`windowId`), and "current" state is read with `ui.context`,
+  never implied.
+- **Owners.** Every action belongs to exactly one first-party manifest (`plugins/first-party`,
+  `owns.actions`, checked by `npm run check:ownership`). From M2 routing uses the owner, and each
+  call carries a caller (`client:<tokenId>` for B2 tokens) checked against grants (§8).
+- **Commands are not API.** Palette commands, keybindings and menu entries are shell
+  contributions over actions; B2 and B3 call actions, never commands.
+- **When-conditions.** Contributions and (later) tool lists filter by when-conditions with one
+  grammar, evaluated alike in Rust (`key-plugin-api::When`) and the shell; B2's per-context
+  tool lists use the same context keys (§2.6).
+- **Names.** Not frozen until the naming review (M1, [Q4]): renamed actions keep their old name
+  as an alias for two minor releases and at least six months (§7). B2 publishes names only after it.
+- **CLI.** B3 runs no logic of its own: it is a B2 client and appears as one of its tokens.
 
 ## Progress
 
@@ -1452,3 +1786,108 @@ Continue with 12, then 13–19 in order.
 New ticks this run: **12ai, 12aj, 12ak**.
 Implemented and awaiting reviewer pixel diff: **12al, 12am, 12an**.
 Still open: **12al, 12am, 12an, 12–19**.
+
+2026-11-30, items 16 and 17 (Vim, branch wave/b1-vim):
+
+- Notes and Office Vim in `renderer/vim/` (core, session, controller, ProseMirror and office
+  adapters, status-bar indicator); host `vim.text`/`vim.edit` in the DOCX and PPTX back-ends;
+  office-kit input queue barrier ops and per-view input registration. Small hooks only in
+  NoteEditor, DocumentPane, CommandCenter and the status bar. No dependency added; no
+  permissively licensed core fits both engines, so nothing is vendored.
+- Passed: 37 Vim Vitest cases (core 20, ProseMirror 8, office 9), 117 note-editor/commands/
+  office cases, office-kit queue tests (5), key-office `cargo test -p key-office-docx -p
+  key-office-pptx --test vim` (4) and both `vim` lib tests, workspace typecheck, theme check.
+- Zero-visual gate: clean tree at a9e5cd26, fresh `/tmp/b1v-shots-2`, diff against
+  `wave-a-merge/target/key-baselines-recapture`: all 110 images match. The first capture
+  (`/tmp/b1v-shots-1`) showed 6 pixels in `video-player-light` (a video frame); it did not
+  recur on recapture and the area has no Vim code, so it is treated as environmental.
+- Mode indicator and block cursor inspected in light and dark (static page on the real CSS):
+  scratchpad `vimshots/vim-{light,dark}-*.png`.
+
+
+2026-11-30, run 12 (Claude, b1-actions):
+
+- Reviewed Codex's interrupted 12ar commit: kept it, fixed the palette's Split Right with no
+  active tab (legacy opened Home; the typed call failed), ticked 12al, 12am, 12an and 12ar.
+- Visual gate: every capture differs from `target/key-baselines` in one image only,
+  `pdf-toolbar-dark` (2 pixels, the PDF page's top corners, 148 vs 184 per channel). The
+  certified source b8300ae2 itself produced 184 at 06:14 and 148 at 10:38; at 11:21 a fresh
+  capture of b8300ae2 in a scratch worktree (scratchpad `basecheck`) matched every capture of
+  this branch on all 110 images. It is environmental. That recapture is
+  `target/key-baselines-recapture`; the gate runs against it (`/tmp/b1m/b1m-gate.sh`, inside
+  the /tmp/key-specimen.lock). `target/key-baselines` is unchanged.
+- Fixed tests broken by earlier migrations (LinkedFrom, UserDatabaseKeyboard: typed calls the
+  fixtures did not answer). Specimen hosts (main view, database, web, keyboard) now answer
+  the shell chrome actions; the keyboard specimen's palette depended on it.
+- Merged wave/b1-vim (16, 17) and wave/b1-db (14); each merge passed typecheck, full vitest,
+  host action tests and a zero-image gate (/tmp/b1m-shots-6, /tmp/b1m-shots-9). Under the
+  machine's load two timing tests (share copy cleanup, row peek) failed once in the full run
+  and passed alone.
+
+
+2026-11-30, item 13 (b1-files):
+
+- Split item 13 into 13a–13g and finished each with its Rust specs, real-host tests, before
+  (B1_LEGACY=1) and after real-control tests, a commit and a capture under the lock diffed against
+  wave-a-merge's `target/key-baselines-recapture`: /tmp/b1f-shots-1 … 7, 110 images, zero changed
+  each. A baseline run of the starting tree (06b65a9a, /tmp/b1f-shots-0) also matched.
+- Two real bugs fixed on the way: the host sent every `store_media_save` to the note-image path,
+  so a video's imported captions failed ("No image to save"); `store_biblio_progress` answered a
+  serialized `{"Ok": …}`, so a running bibliography import showed "undefined…".
+- Final gate: /tmp/b1f-shots-8 at c8684b88 (a docs-only commit after the clean 7) showed two
+  pixels of pdf-toolbar-dark changed (delta 36): the page's top corners in row 54, x=24 and
+  x=1175. The source was identical to the clean capture 7, so this is raster nondeterminism at the
+  PDF page edge, not a change; a fresh capture of the same tree, /tmp/b1f-shots-9, matched all
+  110 images. The reviewer may want to watch that row in later captures.
+
+2026-11-30, run 13 (Claude, b1-actions):
+
+- Merged wave/b1-files (item 13; 1c096955, gate /tmp/b1m-shots-10) and wave/b1-canvas (item 15;
+  6d03a59e, gate /tmp/b1m-shots-11). Shared blocks kept from both sides; desktop.json regenerated
+  from the catalogue example (277, then 428 actions), inventory regenerated. The canvas merge
+  needed HomeView's new openContent prop and a store_linked_folders stub in actions-canvas-views.
+  Each merge: typecheck, full Electron vitest, all host tests (249 passed), zero-image gate.
+- 12aw (via the b1-lib12 helper branch) and 12ax ticked; scholarly lookups finished in 7b0cda70.
+  Fixed a leaking Inbox-state batch in actions-inbox-views' fixture (unhandled rejection).
+- Item 12 stays open: the dialog/other-app actions and the remaining tab verbs listed under 12.
+- Merged wave/b1-lib12's dialog/link actions (12ay) as bcf3760a. At that point another session was
+  writing in this worktree (untracked shared/actions-os.ts, shared/actions-ui-verbs.ts,
+  renderer/actions-shell-tail.test.tsx and unstaged edits to actions-ui.ts in shared/ and main/);
+  they were left untouched and uncommitted, so no gate could run on a clean tree at bcf3760a.
+
+2026-11-30, item 12 finished (Claude, b1-actions):
+
+- Reconciled the helper's 12ay (merged bcf3760a) with the lead's naming decision: dialog and
+  other-app actions are os.* (§2.11), and the remaining tab verbs are ui.* actions running main's
+  one `shellVerb`. Kept from the helper: its call-site migration (about 34 callers, unchanged
+  apart from what shellUi now sends), the zotero-sync `plugin()` split, ui.zotero.plugin and the
+  preload cleanup; its main test was rewritten for the new actions.
+- Before (B1_LEGACY=1) on a clean 2dcab6dc, actions-biblio-views, actions-export-views and
+  actions-folders-views each fail one case in legacy mode (stale legacy fixtures, not this
+  change); they pass strict, before and after.
+- Gate /tmp/b1m-shots-13 at the commit before this note: 110 images match the recapture; against
+  target/key-baselines only pdf-toolbar-dark's known 2-pixel corner differs. Inspected
+  file-markdown-light, app-settings-dark and web-reader-light.
+- The b1-lib12 worktree is not removed: it holds an uncommitted one-line change to
+  ZoteroSyncSettings.tsx (`"zoteroPlugin" in bridge()`), so its status is not clean.
+
+
+2026-11-30, items 18 and 19 (Claude, b1-actions):
+
+- Brought in `crates/key-plugin-api` and `docs/architecture` from wave/plugin-arch (06686e8a). Changes
+  to the crate are additive: `Manifest.owns` (`Ownership`), the `kernel`/`shell` layers with their
+  validation, regenerated schema and TS shapes (`check.mjs`: 62 shapes match), shared when
+  fixtures and first-party manifest tests. One fix: `When::eval` compared `2` with `2.0` as
+  different numbers (`selection.count == 2` was false); numbers now compare by value.
+- Items 18 and 19 ticked above. Gates ran from a scratch worktree at each commit
+  (scratchpad `gate.sh`, inside the capture lock) so this one stayed editable: /tmp/b1m-shots-20,
+  /tmp/b1p-shots-21 … 27, each 110 images matching target/key-baselines-recapture with zero changed
+  pixels; the known pdf-toolbar-dark corner did not appear. Inspected source-inspector-light,
+  app-menu-dark (the item menu now drawn from contributions) and app-settings-dark at 27.
+- Final checks at 2f0dbcde: full Electron vitest 256 files / 1,249 tests (`--maxWorkers=2`), workspace
+  `npm run typecheck`, theme check, `npm run build -w @key/electron`, host action tests (48),
+  `cargo test` in key-plugin-api (all), inventory regenerated and `--check` clean, ownership and
+  layer checks clean.
+- Fixed the three legacy-mode failures: actions-biblio-views, actions-export-views and
+  actions-folders-views passed the pre-migration `invoke` argument when B1_LEGACY was set; the
+  helpers no longer take it. All nine cases pass with and without B1_LEGACY.

@@ -1,5 +1,6 @@
 // Typed calls for the advanced synthesis, the conversion helper and the exports others can
 // import (key-review's synthesis.rs, conversions.rs, interop.rs, revman.rs, migrate.rs).
+import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../library-api";
 
 export interface Coef {
@@ -186,19 +187,19 @@ export interface MigrateMapping {
 }
 
 export function synthesisApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
-    moderators: () => call<ModeratorChoice[]>("review_moderators"),
-    synthesis: (request: BaseRequest & Partial<SynthesisOptions>) => call<SynthesisResult>("review_synthesis", { request }),
-    convert: (request: { kind: string; inputs: Record<string, number>; group: string; ratio: boolean }) => call<Conversion>("review_convert", { request }),
-    conversionKinds: () => call<{ kind: string; title: string; inputs: string[] }[]>("review_conversion_kinds"),
-    exportR: (spec: AnalysisSpec) => call<ZipFile>("review_export_r", { spec }),
-    revman: () => call<ZipFile & { problems: RevmanProblem[] }>("review_revman_export"),
-    studies: (format: "ris" | "bib" | "csv", which: "included" | "excluded" | "all") => call<{ filename: string; content: string; mime: string }>("review_studies_export", { format, which }),
-    bundle: (viewer: string, plots: Record<string, string>, current: AnalysisSpec | null, anonymise: boolean) => call<ZipFile>("review_bundle", { viewer, plots, current, anonymise }),
-    saveAnalysis: (spec: AnalysisSpec, actor: string) => call("review_analysis_save", { analysis: spec, actor }),
-    migratePreview: (text: string) => call<MigratePreview>("review_migrate_preview", { text }),
-    migrate: (text: string, mapping: MigrateMapping, actor: string) => call<{ added: number; duplicates: number; decisions: number; leftUndecided: number; skipped: string[] }>("review_migrate", { text, mapping, actor }),
+    moderators: () => call<ModeratorChoice[]>("library.review.moderators"),
+    synthesis: (request: BaseRequest & Partial<SynthesisOptions>) => call<SynthesisResult>("library.review.synthesis", { request }),
+    convert: (request: { kind: string; inputs: Record<string, number>; group: string; ratio: boolean }) => call<Conversion>("library.review.convert", { request }),
+    conversionKinds: () => call<{ kind: string; title: string; inputs: string[] }[]>("library.review.conversionKinds"),
+    exportR: (spec: AnalysisSpec) => call<ZipFile>("library.review.exportR", { spec }),
+    revman: () => call<ZipFile & { problems: RevmanProblem[] }>("library.review.revmanExport"),
+    studies: (format: "ris" | "bib" | "csv", which: "included" | "excluded" | "all") => call<{ filename: string; content: string; mime: string }>("library.review.studiesExport", { format, which }),
+    bundle: (viewer: string, plots: Record<string, string>, current: AnalysisSpec | null, anonymise: boolean) => call<ZipFile>("library.review.bundle", { viewer, plots, current, anonymise }),
+    saveAnalysis: (spec: AnalysisSpec, actor: string) => call("library.review.analysisSave", { analysis: spec, actor }),
+    migratePreview: (text: string) => call<MigratePreview>("library.review.migratePreview", { text }),
+    migrate: (text: string, mapping: MigrateMapping, actor: string) => call<{ added: number; duplicates: number; decisions: number; leftUndecided: number; skipped: string[] }>("library.review.migrate", { text, mapping, actor }),
   };
 }
 export type SynthesisApi = ReturnType<typeof synthesisApi>;

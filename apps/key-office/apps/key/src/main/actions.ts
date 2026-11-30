@@ -4,7 +4,7 @@ import type { OfficeActions } from "./office-actions";
 
 export interface ActionHosts {
   /** The host's actual validated dispatch, used only for existing main UI notifications. */
-  completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void;
+  completed?(dispatch: ActionDispatch, workspaceId: string, result: unknown): void | Promise<void>;
   desktop<T>(command: string, args: Record<string, unknown>, workspaceId: string, options?: Pick<ActionTransportOptions, "gesture" | "priority">): Promise<T>;
   office: Pick<OfficeActions, "list" | "run">;
   ui?: { list(): ActionSpec[]; run(name: string, params: Record<string, unknown>): Promise<unknown> };
@@ -30,7 +30,7 @@ export function actionWorkspace(action: string, value: unknown): string {
 export function mergeCatalogues(desktop: ActionCatalogue, office: ActionSpec[], ui: ActionSpec[] = [], main: ActionSpec[] = []): ActionCatalogue {
   if (desktop.version !== 1) throw Error(`Unsupported action catalogue version ${desktop.version}`);
   if (desktop.actions.some(spec => spec.target !== "desktop")) throw Error("Desktop host returned an action owned by another target");
-  if (ui.some(spec => !spec.name.startsWith("ui.") || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
+  if (ui.some(spec => !(spec.name.startsWith("ui.") || spec.name.startsWith("os.")) || !["main", "renderer"].includes(spec.target))) throw Error("UI catalogue returned an action owned by another target");
   if (main.some(spec => !spec.name.startsWith("workspace.") || spec.target !== "main")) throw Error("Main catalogue returned an action owned by another target");
   const actions = [...desktop.actions, ...office, ...ui, ...main], names = new Set<string>();
   for (const spec of actions) {
@@ -49,7 +49,7 @@ export class ActionCatalogueService {
   }
   private async office(): Promise<ActionSpec[]> {
     return (await this.hosts.office.list()).map(spec => {
-      if (spec.name.startsWith("library.") || spec.name.startsWith("ui.") || spec.name.startsWith("workspace.")) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
+      if (["library.", "ui.", "os.", "workspace."].some(prefix => spec.name.startsWith(prefix))) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
       return { ...spec, target: "office" as const, contexts: ["document"] };
     });
   }
@@ -74,7 +74,8 @@ export class ActionCatalogueService {
       if (typeof name !== "string" || !name) return fail("actions.run", "invalid_params", "Name an action");
       if (!params || typeof params !== "object" || Array.isArray(params)) return fail(name, "invalid_params", "Parameters must be an object");
       const options = transportOptions(name, transport);
-      if (name.startsWith("ui.")) {
+      // Native OS services (os.*) are presented by main over an explicit window, as UI actions are.
+      if (name.startsWith("ui.") || name.startsWith("os.")) {
         if (!this.hosts.ui) return fail(name, "unknown_action", "No such UI action");
         return await this.hosts.ui.run(name, params) as T;
       }
@@ -107,7 +108,7 @@ export class ActionCatalogueService {
     const hints = options && { ...(options.gesture === undefined ? {} : { gesture: options.gesture }), ...(options.priority === undefined ? {} : { priority: options.priority }) };
     const reply = await (hints && Object.keys(hints).length ? this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId, hints) : this.hosts.desktop<ActionReply<T>>("actions_run", args, workspaceId));
     const result = unwrapActionReply(reply);
-    if (reply.ok && reply.dispatch) this.hosts.completed?.(reply.dispatch, workspaceId, result);
+    if (reply.ok && reply.dispatch) await this.hosts.completed?.(reply.dispatch, workspaceId, result);
     return result;
   }
   /** Preserve structured failures across Electron's error serialization boundary. */

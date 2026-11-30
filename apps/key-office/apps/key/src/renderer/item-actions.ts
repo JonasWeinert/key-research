@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { itemHrefs } from "./public-citations";
 // What every item (source, highlight, note, canvas, page) can do wherever it is shown:
@@ -106,14 +107,14 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title, kindLabel: "Note", icon: "note", subtitle, body: note.body, note, exists: true };
     }
     case "record": {
-      const record = await invoke<{ title: string; kind: string; body: string } | null>("workspace_record", { id: item.id }, workspaceId);
+      const record = await libraryAction("library.records.get", { workspaceId, id: item.id });
       if (!record) return missing("Page");
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }
     case "file":
-      return (await describeLinkedFile(invoke, workspaceId, item)) ?? missing("File");
+      return (await describeLinkedFile(workspaceId, item)) ?? missing("File");
     case "person": {
-      const page = await invoke<PersonPageData | null>("store_person", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.person.get", { workspaceId, id: item.id });
       if (!page) return missing("Person");
       const { person } = page;
       return {
@@ -134,7 +135,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "venue": {
-      const page = await invoke<VenuePageData | null>("store_venue", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.venue.get", { workspaceId, id: item.id });
       if (!page) return missing("Journal");
       const { venue } = page;
       return {
@@ -150,7 +151,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "topic": {
-      const page = await invoke<TopicPageData | null>("store_topic", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.topic.get", { workspaceId, id: item.id });
       if (!page) return missing("Topic");
       return {
         item,
@@ -163,7 +164,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "tag": {
-      const page = await invoke<TagPageData | null>("store_tag", { id: item.id }, workspaceId);
+      const page = await libraryAction("library.tag.get", { workspaceId, id: item.id });
       if (!page) return missing("Tag");
       const span = page.firstYear && page.lastYear ? (page.firstYear === page.lastYear ? `${page.firstYear}` : `${page.firstYear}–${page.lastYear}`) : "";
       return {
@@ -176,7 +177,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "canvas": {
-      const canvas = await invoke<{ title: string; doc: unknown } | null>("store_canvas", { id: item.id }, workspaceId);
+      const canvas = await libraryAction("library.canvas.get", { workspaceId, id: item.id });
       if (!canvas) return missing("Canvas");
       const doc = normalizeDoc(canvas.doc);
       return {
@@ -195,7 +196,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       const byline = [shortCreators(source.creators), source.year].filter(Boolean).join(" · ");
       if (item.anchor?.startsWith("highlight:")) {
         const id = item.anchor.slice("highlight:".length);
-        const all = await invoke<Highlight[]>("library_annotations", { hash: source.id }, workspaceId).catch(() => []);
+        const all = await libraryAction("library.highlights.list", { workspaceId, hash: source.id }).catch(() => []);
         const found = all.find((h) => h.id === id);
         if (!found) return missing("Highlight");
         const page = highlightPage(found);
@@ -232,7 +233,8 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
 export function openItemAt(item: ItemLink, placement: Placement = "tab", title?: string, workspaceId = shell.workspaceId, invoke = shell.invoke) {
   if (!workspaceId || !invoke) return;
   const where = placement === "tab" ? {} : { placement, fromViewId: shell.viewId };
-  const action = (name: string, payload: Record<string, unknown>) => void bridge().tabAction(name, { ...payload, ...where });
+  const action = (name: "open-content" | "open-source-page", payload: Record<string, unknown>) =>
+    void (name === "open-content" ? shellUi.openContent({ ...payload, ...where }) : shellUi.openSource({ ...(payload as { workspaceId: string; sourceId: string }), ...where }));
   switch (item.kind) {
     case "note":
       // A note at a heading (`heading:<slug>`): the note scrolls to it once shown (NotePage's reveal).
@@ -250,7 +252,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
     case "tag":
       return action("open-content", { section: item.kind, workspaceId, entityId: item.id, title });
     case "source": {
-      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(invoke,workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
+      if(item.anchor?.startsWith("t=")||item.anchor?.startsWith("region="))return void openMediaSource(workspaceId,item.id,item.anchor,title,where).catch(e=>toast(couldNot("open the media",e)));
       const page = item.anchor?.startsWith("page:") ? Number(item.anchor.slice(5)) : undefined;
       const highlight = item.anchor?.startsWith("highlight:") ? item.anchor.slice(10) : undefined;
       if (page !== undefined || highlight) return noteSources(invoke, workspaceId).onOpenSource(item.id, page, highlight);
@@ -292,7 +294,7 @@ export async function writeClipboard(plain: string, html?: string) {
 /** A link that pastes as a link in notes (and as its key:// address elsewhere). */
 export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
   if (!items.length) return;
-  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.invoke, shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
+  const hrefs = shell.invoke && shell.workspaceId ? await itemHrefs(shell.workspaceId, items.map(i => i.item)) : items.map(i => itemHref(i.item));
   const plain = hrefs.join("\n");
   const html = items.map(({ title },i) => `<a href="${escapeHtml(hrefs[i])}">${escapeHtml(title)}</a>`).join(", ");
   await writeClipboard(plain, html);
@@ -301,7 +303,7 @@ export async function copyItemLink(items: { item: ItemLink; title: string }[]) {
 
 /** "(Palma et al., 2022, p. 4)" in the chosen style; `page` is 0-based. */
 export async function inTextCitation(invoke: Invoke, workspaceId: string, source: Source, page?: number) {
-  return (await engineInText(invoke, workspaceId, source.id, { page })).text;
+  return (await engineInText(workspaceId, source.id, { page })).text;
 }
 
 const quoted = (text?: string) => `“${(text ?? "").replace(/\s+/g, " ").trim()}”`;
@@ -316,8 +318,8 @@ export async function copyCitation(invoke: Invoke, workspaceId: string, items: I
     const sources = [...new Set(cited.filter((i) => !i.highlight).map((i) => i.source!.id))];
     const quotes = cited.filter((i) => i.highlight);
     const [bib, rendered] = await Promise.all([
-      sources.length ? bibliography(invoke, workspaceId, sources) : Promise.resolve(undefined),
-      quotes.length ? renderCitations(invoke, workspaceId, { citations: quotes.map((q) => ({ items: [{ id: q.source!.id, locator: pageLocator(q.highlight!.page) }] })), bibliography: false }) : Promise.resolve(undefined),
+      sources.length ? bibliography(workspaceId, sources) : Promise.resolve(undefined),
+      quotes.length ? renderCitations(workspaceId, { citations: quotes.map((q) => ({ items: [{ id: q.source!.id, locator: pageLocator(q.highlight!.page) }] })), bibliography: false }) : Promise.resolve(undefined),
     ]);
     const text: string[] = [];
     const html: string[] = [];
@@ -347,7 +349,7 @@ export async function copyInTextCitation(invoke: Invoke, workspaceId: string, it
   const cited = infos.filter((info) => info.source);
   if (!cited.length) return toast("Only sources and highlights have citations");
   try {
-    const out = await renderCitations(invoke, workspaceId, {
+    const out = await renderCitations(workspaceId, {
       citations: [{ items: cited.map((info) => ({ id: info.source!.id, locator: pageLocator(info.highlight?.page) })) }],
       bibliography: false,
     });
@@ -364,7 +366,7 @@ export async function copyCollectionBibliography(invoke: Invoke, workspaceId: st
   try {
     const page = await libraryAction("library.source.list", { workspaceId, collectionId, limit: 5000, offset: 0, sort: "title" });
     if (!page.items.length) return toast(`“${name}” has no sources`);
-    const bib = await bibliography(invoke, workspaceId, page.items.map((s) => s.id));
+    const bib = await bibliography(workspaceId, page.items.map((s) => s.id));
     if (!bib) return toast("This style has no reference list");
     await writeRichClipboard({ text: bib.entries.map((e) => e.text).join("\n\n"), html: bib.html, rtf: bib.rtf });
     toast(bib.entries.length === 1 ? "Bibliography copied (1 reference)" : `Bibliography copied (${bib.entries.length} references)`);
@@ -402,17 +404,17 @@ export async function sendToCanvas(invoke: Invoke, workspaceId: string, canvasId
   const placing = items.filter((item) => !(item.kind === "canvas" && item.id === canvasId));
   const live = openCanvases.get(canvasId);
   if (live) return live(placing);
-  const stored = await invoke<{ doc: unknown } | null>("store_canvas", { id: canvasId }, workspaceId);
+  const stored = await libraryAction("library.canvas.get", { workspaceId, id: canvasId });
   if (!stored) throw Error("This canvas no longer exists");
   const before = normalizeDoc(stored.doc);
   const nodes = layoutCards(placing, belowContent(before));
-  await invoke("store_canvas_save", { id: canvasId, doc: { ...before, nodes: [...before.nodes, ...nodes] } }, workspaceId);
+  await libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...before, nodes: [...before.nodes, ...nodes] } });
   return () => {
     const ids = new Set(nodes.map((n) => n.id));
-    void invoke<{ doc: unknown } | null>("store_canvas", { id: canvasId }, workspaceId).then((now) => {
+    void libraryAction("library.canvas.get", { workspaceId, id: canvasId }).then((now) => {
       if (!now) return;
       const doc = normalizeDoc(now.doc);
-      return invoke("store_canvas_save", { id: canvasId, doc: { ...doc, nodes: doc.nodes.filter((n) => !ids.has(n.id)), edges: doc.edges.filter((e) => !ids.has(e.from.node) && !ids.has(e.to.node)) } }, workspaceId);
+      return libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...doc, nodes: doc.nodes.filter((n) => !ids.has(n.id)), edges: doc.edges.filter((e) => !ids.has(e.from.node) && !ids.has(e.to.node)) } });
     });
   };
 }

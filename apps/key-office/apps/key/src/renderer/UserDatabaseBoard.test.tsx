@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import { createDatabaseSpecimen } from "./database-specimen-model";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: ({ count }: { count: number }) => ({ getVirtualItems: () => Array.from({ length: Math.min(count, 12) }, (_, index) => ({ index, key: index, start: index * 80 })), getTotalSize: () => count * 80, measureElement: () => {}, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} unobserve() {} disconnect() {} }
 vi.stubGlobal("ResizeObserver", Observer);
@@ -16,7 +17,7 @@ it("connects the board to group windows, card moves, row creation and saved opti
   const calls: { command: string; args: Record<string, unknown> }[] = [];
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => { calls.push({ command, args: args ?? {} }); return specimen<T>(command, args, workspaceId); };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
   await act(async () => { await flush(); });
   expect(host.querySelector('[aria-label="Board"]')).not.toBeNull();
@@ -48,7 +49,7 @@ it("gives cards enough room for their chosen properties", async () => {
     return result;
   };
   const on = () => () => {};
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await flush(); });
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
   await act(async () => { await flush(); });
   const card = host.querySelector<HTMLElement>(".key-db-board-card")!;
@@ -66,7 +67,7 @@ it("shows only the child count when there is no completion column", async () => 
     if (command === "store_database_open") (result as { schema: { doneColumn: string | null } }).schema.doneColumn = null;
     return result;
   };
-  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await flush(); });
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "specimen", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={withDatabaseActions(invoke)} on={() => () => {}} visible />); await flush(); });
   await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Board")!.click(); await flush(); });
   await act(async () => { await flush(); });
   expect(host.querySelector(".key-db-board-card")?.textContent).toContain("2 sub-items");

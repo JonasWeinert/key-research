@@ -4,6 +4,7 @@ import { UiActions, type UiWindowHost } from "./actions-ui";
 import { uiWindowSnapshot } from "./actions-shell";
 import { validateUiAction } from "../shared/actions-ui";
 import { activeWorkspaceTab, allTabs, MAX_GROUPS, newTabGroup, tabsState, type WorkspaceTabsState } from "../shared/tab-model";
+import { uiVerbStubs } from "./actions-ui-stubs";
 
 function fixture() {
   const calls: string[] = [];
@@ -12,12 +13,12 @@ function fixture() {
   const launcher = vi.fn(() => "launcher");
   const layout = tabLayoutActions<typeof first>({ layout: () => calls.push("layout"), focusShown: () => calls.push("focus"), changed: () => calls.push("changed"), home: () => calls.push("home"), launcher });
   const hosts = [first, second].map((window, index): UiWindowHost => ({
-    snapshot: () => uiWindowSnapshot(index + 1, {
+    ...uiVerbStubs(), snapshot: () => uiWindowSnapshot(index + 1, {
       workspaceId: `w${index}`, groups: window.state.groups.map(g => ({ id: g.id, tabIds: g.tabs.map(t => t.id), activeTabId: g.activeTabId })),
       tabs: window.state.groups.flatMap(g => g.tabs.map(t => ({ id: t.id, groupId: g.id, title: t.id, pinned: t.pinned, views: [{ id: t.viewId, title: t.id }] }))),
       activeTabId: activeWorkspaceTab(window.state)?.id ?? null,
     }),
-    open: vi.fn(), activate: vi.fn(), close: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
+    open: vi.fn(), activate: vi.fn(), close: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(),
     move: (tab, group, index) => layout.move(window, tab, group, index), split: (tab, group, side) => layout.split(window, tab, group, side),
     splitRight: tab => layout.splitRight(window, tab), reorder: (tab, index) => layout.reorder(window, tab, index), pin: (tab, pinned) => layout.pin(window, tab, pinned),
   }));
@@ -99,7 +100,7 @@ describe("shell tab layout actions", () => {
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
     for (const [action, params] of [
       ["ui.tab.move", { tabId: "a", groupId: "g", index: -1 }], ["ui.tab.move", { tabId: "a", groupId: "g", index: null }],
-      ["ui.tab.split", { tabId: "a", groupId: "g", side: "down" }], ["ui.tab.splitRight", {}],
+      ["ui.tab.split", { tabId: "a", groupId: "g", side: "down" }], ["ui.tab.splitRight", { tabId: "" }],
       ["ui.tab.reorder", { tabId: "a", index: NaN }], ["ui.tab.reorder", { tabId: "a", index: 0.5 }],
       ["ui.tab.pin", { tabId: "a", pinned: "false" }], ["ui.tab.pin", { tabId: "a", pinned: true, force: true }],
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });

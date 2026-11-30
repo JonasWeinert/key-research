@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "./overlay-frames";
 // Key's Quick Look: one floating preview over the window, as macOS Quick Look is a panel
 // over Finder rather than a sheet. It grows from the row or card it shows and shrinks back
 // to it; the list behind keeps the keyboard, so ↑/↓ move the list's selection and the preview
@@ -12,7 +13,6 @@ import { useDismiss } from "@key-reader/ui/dismiss";
 import { ItemDetail, WorkDetail, previewPath } from "./item-detail";
 import { itemMenuEntries, showMenu, useItemInfo, useSelectedItems } from "./item-ui";
 import { copyCitation, describeItem, openItemAt, shellContext, type ItemInfo } from "./item-actions";
-import { bridge } from "./library-api";
 import { itemFromHref } from "./note-editor";
 import { openShare, selectionTarget } from "./share/share";
 import { prefetchThumbnail } from "./thumbnails";
@@ -37,29 +37,14 @@ import {
 import "./quick-look.css";
 // Add to library / Inbox for web results and linked files (the source move).
 import "./source-move-look";
+import { shellUi } from "./actions-shell";
+import { withShortcut } from "./contributions/shortcuts";
 
 type Frame = { id: string; image: string; x: number; y: number; width: number; height: number };
 
 /** Native views (a PDF, a web page) draw above the shell: while Quick Look is open they
  *  stand still as pictures, so it can float over them (as Share does). */
-function useNativeFrames() {
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    const id = `look-${crypto.randomUUID()}`;
-    let open = true;
-    void (bridge()?.tabAction?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)?.then((r) => open && setFrames(r?.frames ?? [])).catch(() => {});
-    const off = bridge()?.on?.("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off?.();
-      void bridge()?.tabAction?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, []);
-  return frames;
-}
+const useNativeFrames = () => useOverlayFrames("look");
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -328,7 +313,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         Open <kbd>↩</kbd>
       </button>
       {item && (
-        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => onOpen("split")} title="Open beside (⌥↩)">
+        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => onOpen("split")} title={withShortcut("Open beside", "selection.open-beside")}>
           <Icon name="split" size={13} /> Open beside
         </button>
       )}
@@ -338,7 +323,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         </button>
       ))}
       {citable && invoke && workspaceId && (
-        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title="Copy reference (⌘⇧C)">
+        <button type="button" className="kx-look-action" onMouseDown={keep} onClick={() => void copyCitation(invoke, workspaceId, [item!])} title={withShortcut("Copy reference", "copy-citation")}>
           <Icon name="quote" size={13} /> Copy citation
         </button>
       )}
@@ -355,7 +340,7 @@ function LookActions({ entry, info, request, onOpen }: { entry: LookEntry; info?
         </button>
       )}
       {path && (
-        <button type="button" className="kx-look-action kx-look-icon" aria-label="Show in Finder" title="Show in Finder" onMouseDown={keep} onClick={() => void bridge().revealPath(path)}>
+        <button type="button" className="kx-look-action kx-look-icon" aria-label="Show in Finder" title="Show in Finder" onMouseDown={keep} onClick={() => void shellUi.revealPath(path)}>
           <Icon name="folder" size={13} />
         </button>
       )}

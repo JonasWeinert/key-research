@@ -95,7 +95,8 @@ fn run() -> Result<(), String> {
     events::start(out.clone());
     let supersede = Arc::new(Supersede::default());
     let mut input = std::io::stdin().lock();
-    while let Some((mut envelope, binary)) = ipc::read_request(&mut input)? {
+    while let Some((mut envelope, mut binary)) = ipc::read_request(&mut input)? {
+        actions::binary_params(&mut envelope, &mut binary);
         if let Some(output) = actions::main_request(&envelope, &binary) {
             ipc::write_response(&mut *out.lock().unwrap(), envelope.id, Ok(output))?;
             continue;

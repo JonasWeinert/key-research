@@ -18,7 +18,7 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
   client: DatabaseClient; invoke: Invoke; workspaceId: string; spec: DatabaseViewSpec; startColumn: string; endColumn?: string; zoom: TimelineZoom; properties: string[]; focused: boolean;
   on: (event: string, callback: (value: unknown) => void) => () => void; onZoom: (zoom: TimelineZoom) => void; onConfigure: () => void; onCreateDate: () => void; onCollapse: (row: DatabaseWindowRow) => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
-  const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
   const [axisStart, setAxisStart] = useState(() => dayNumber(localToday())! - Math.floor(DAYS / 2));
   const [viewport, setViewport] = useState({ left: Math.floor(DAYS / 2) * widths[zoom], width: 800 });
   const [result, setResult] = useState<{ rows: DatabaseWindowRow[]; total: number; refs: import("./database-client").ResolvedDatabaseRef[] }>({ rows: [], total: 0, refs: [] });

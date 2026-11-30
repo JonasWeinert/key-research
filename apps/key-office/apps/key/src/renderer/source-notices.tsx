@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // Notices at the top of a source's page: a retraction, withdrawal, expression of concern or
 // correction (OpenAlex's flag and Crossref's notices, which carry the Retraction Watch
@@ -15,7 +16,6 @@ import { Explain } from "./explain";
 import { sourceConflicts } from "./source-move";
 import { onLibraryChanged } from "./library-nav";
 
-const tabAction = (action: string, payload: unknown) => (window as unknown as { key: { tabAction(a: string, p?: unknown): Promise<unknown> } }).key.tabAction(action, payload);
 
 export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { invoke: Invoke; workspaceId: string; source: Source; onChanged: () => void }) {
   const flag = retractionOf(source);
@@ -65,7 +65,7 @@ export function ConflictsLine({ invoke, workspaceId, sourceId, onReview }: { inv
   useEffect(() => {
     let live = true;
     const read = () =>
-      void sourceConflicts(invoke, workspaceId, sourceId)
+      void sourceConflicts(workspaceId, sourceId)
         .then((p) => live && setCount(p.changes.length))
         .catch(() => live && setCount(0));
     read();
@@ -102,7 +102,7 @@ export function VersionsLine({ invoke, workspaceId, sourceId }: { invoke: Invoke
       <Icon name="layers" size={13} />
       <span>{versions.length === 1 ? "Other version:" : "Other versions:"}</span>
       {versions.map((v) => (
-        <button key={v.id} onClick={() => void tabAction("open-source-page", { workspaceId, sourceId: v.id, title: v.title || "Untitled", read: false })}>
+        <button key={v.id} onClick={() => void shellUi.openSource({ workspaceId, sourceId: v.id, title: v.title || "Untitled", read: false })}>
           {v.title || "Untitled"}
           {v.year ? ` (${v.year}${v.itemType === "preprint" ? ", preprint" : ""})` : ""}
         </button>

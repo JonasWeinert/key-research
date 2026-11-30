@@ -1,3 +1,4 @@
+import { workspaceAction } from "./actions-workspace";
 import { Button, Input } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -304,7 +305,7 @@ export default function WorkspaceSwitcher({
                   void run(async () => {
                     // The display name; the folder keeps its name.
                     if (name.trim() && name.trim() !== selected.name)
-                      await (window as unknown as { key: { invoke: (c: string, a: unknown, w: string) => Promise<unknown> } }).key.invoke("workspace_rename", { name: name.trim() }, selected.id);
+                      await workspaceAction("workspace.rename", { workspaceId: selected.id, name: name.trim() });
                     await onSave(selected.id, icon, color);
                   });
               }}

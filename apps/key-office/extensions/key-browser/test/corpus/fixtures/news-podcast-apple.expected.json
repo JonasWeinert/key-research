@@ -1,0 +1,9 @@
+{
+  "name": "news-podcast-apple",
+  "url": "https://podcasts.apple.com/gb/podcast/the-life-scientific/id328863426",
+  "originalUrl": null,
+  "outcome": "capture-failed",
+  "expected": null,
+  "evidence": {},
+  "audit": "no article link found on https://podcasts.apple.com/gb/podcast/the-life-scientific/id328863426"
+}

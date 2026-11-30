@@ -5,6 +5,7 @@
 // Each import is a batch to inspect or remove. Exact duplicates are removed on import; likely
 // ones wait here for a person to compare. Records is every record in one table (edit, remove,
 // restore, fill missing abstracts); Duplicates lists every duplicate decision (review-records.tsx).
+import { libraryAction } from "../actions-library";
 import { useEffect, useRef, useState } from "react";
 import { EmptyState, Explain, Hint } from "../explain";
 import { GlobalDialog } from "../GlobalDrawer";
@@ -496,7 +497,7 @@ function ImportSheet({ api, viewer, notify, onChanged, file, onClose, invoke, wo
 }
 
 function LibrarySheet({ api, invoke, workspaceId, viewer, notify, onChanged, onClose }: StageProps & { onClose: () => void }) {
-  const collections = useLoad(() => invoke<Collection[]>("store_collections", {}, workspaceId).catch(() => [] as Collection[]), [workspaceId]);
+  const collections = useLoad(() => libraryAction("library.collection.list", { workspaceId }).catch(() => [] as Collection[]), [workspaceId]);
   const [scope, setScope] = useState("all");
   const [text, setText] = useState("");
   // Records from the library came from a database search most of the time: say which (or later).

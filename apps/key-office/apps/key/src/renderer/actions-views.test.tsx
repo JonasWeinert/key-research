@@ -15,6 +15,7 @@ import { UiActions, type UiWindowHost } from "../main/actions-ui";
 import { ActionCatalogueService } from "../main/actions";
 import type { RendererActionRequest } from "../shared/actions-ui";
 import { selectedItems, selectItems } from "./item-ui";
+import { uiVerbStubs } from "../main/actions-ui-stubs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;
@@ -40,8 +41,8 @@ function wireHost() {
   let listener: ((request: RendererActionRequest) => void) | undefined;
   const router = new RendererActionRouter(id => id === 7 ? { windowId: 7, alive: () => true, send: request => listener?.(request), onClosed: () => () => {} } : undefined);
   const host: UiWindowHost = {
-    snapshot: () => ({ windowId: 7, workspaceId: specimenWorkspace, focused: true, groups: [{ groupId: "g", tabIds: ["tab"], activeTabId: "tab" }], tabs: [{ tabId: "tab", groupId: "g", title: "Library", views: [{ viewId: "library-view", kind: "library", title: "Library", workspaceId: specimenWorkspace }, { viewId: "note-view", kind: "note", title: "Note", workspaceId: specimenWorkspace }] }], activeTabId: "tab", activeViewId: "library-view" }),
-    open: vi.fn(), activate: vi.fn(), close: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
+    ...uiVerbStubs(), snapshot: () => ({ windowId: 7, workspaceId: specimenWorkspace, focused: true, groups: [{ groupId: "g", tabIds: ["tab"], activeTabId: "tab" }], tabs: [{ tabId: "tab", groupId: "g", title: "Library", views: [{ viewId: "library-view", kind: "library", title: "Library", workspaceId: specimenWorkspace }, { viewId: "note-view", kind: "note", title: "Note", workspaceId: specimenWorkspace }] }], activeTabId: "tab", activeViewId: "library-view" }),
+    open: vi.fn(), activate: vi.fn(), close: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(),
   };
   const service = new ActionCatalogueService({ desktop: vi.fn(), office: { list: vi.fn(), run: vi.fn() }, ui: new UiActions({ windows: () => [host], renderer: (action, params) => router.run(action, params) }) });
   Object.assign((window as unknown as { key: object }).key, {

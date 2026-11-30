@@ -1,0 +1,31 @@
+{
+  "name": "springer-article",
+  "url": "https://link.springer.com/article/10.1007/s11192-019-03114-y",
+  "originalUrl": "https://link.springer.com/article/10.1007/s11192-019-03114-y",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "journalArticle",
+      "title": "Two new kids on the block: How do Crossref and Dimensions compare with Google Scholar, Microsoft Academic, Scopus and the Web of Science?",
+      "containerTitle": "Scientometrics",
+      "date": "2019/07",
+      "abstract": "In the last 3 years, several new (free) sources for academic publication and citation data have joined the now well-established Google Scholar, complementing th"
+    },
+    "authors": [
+      "Harzing, Anne-Wil"
+    ],
+    "identifiers": {
+      "doi": "10.1007/s11192-019-03114-y",
+      "issn": "1588-2861"
+    }
+  },
+  "evidence": {
+    "title": "citation_title",
+    "containerTitle": "citation_journal_title",
+    "date": "citation_publication_date",
+    "abstract": "dc.description",
+    "authors": "citation_author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

@@ -1,3 +1,4 @@
+import { useOverlayFrames } from "../overlay-frames";
 // Share: one button in every editor group's tab strip (beside Split Right) and one popover for
 // every kind of content (docs/share.md). The popover's sections come from the providers
 // (registry.ts, providers.ts) for what the tab shows or what is selected; it hangs under the
@@ -260,21 +261,4 @@ const hostOf = (url: string) => {
 
 /** Native views (a PDF, a web page) draw above the shell: while the popover is open they stand
  *  still as pictures, so it can hang over them. */
-function useNativeFrames() {
-  const [frames, setFrames] = useState<Frame[]>([]);
-  useEffect(() => {
-    const id = `share-${crypto.randomUUID()}`;
-    let open = true;
-    void (bridge().tabAction?.("global-overlay-open", { id }) as Promise<{ frames?: Frame[] }> | undefined)?.then((r) => open && setFrames(r?.frames ?? [])).catch(() => {});
-    const off = bridge().on("global-overlay-frames", (value) => {
-      const result = value as { id: string; frames: Frame[] };
-      if (result.id === id) setFrames(result.frames);
-    });
-    return () => {
-      open = false;
-      off();
-      void bridge().tabAction?.("global-overlay-close", { id })?.catch(() => {});
-    };
-  }, []);
-  return frames;
-}
+const useNativeFrames = () => useOverlayFrames("share");

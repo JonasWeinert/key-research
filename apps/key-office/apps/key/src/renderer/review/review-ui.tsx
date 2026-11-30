@@ -1,5 +1,6 @@
 // Small pieces the review screens share: buttons, a menu button, a status pill, a confirm sheet,
 // keyword highlighting and a hook that loads with errors kept for the screen.
+import { ActionRunError } from "../../shared/actions";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Popover } from "../db-ui";
 import { GlobalDialog } from "../GlobalDrawer";
@@ -203,7 +204,8 @@ export function useNotice() {
   return { show, view, clear };
 }
 
-export const errorText = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error: /, "");
+/** A typed action's failure reads as the host's own message, without the action name. */
+export const errorText = (e: unknown) => (e instanceof ActionRunError ? e.failure.message : String((e as Error)?.message ?? e).replace(/^Error: /, ""));
 
 export function formatDate(ms: number) {
   if (!ms) return "";

@@ -1,0 +1,28 @@
+{
+  "name": "ted-talk",
+  "url": "https://www.ted.com/talks/brene_brown_the_power_of_vulnerability",
+  "originalUrl": "https://www.ted.com/talks/brene_brown_the_power_of_vulnerability",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "videoRecording",
+      "title": "The power of vulnerability",
+      "containerTitle": "TED",
+      "date": "2010-12-23T14:45:00Z",
+      "abstract": "Brené Brown studies human connection -- our ability to empathize, belong, love. In a poignant, funny talk, she shares a deep insight from her research, one that"
+    },
+    "authors": [
+      "Brené Brown"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@ld:name",
+    "containerTitle": "@ld:publisher",
+    "date": "@ld:datePublished",
+    "abstract": "@ld:description",
+    "authors": "author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

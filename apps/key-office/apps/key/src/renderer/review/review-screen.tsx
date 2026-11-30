@@ -9,6 +9,8 @@
 // meeting a criterion (evidence with its place) and the record excluded. "List" pages through
 // every record with filters, labels and batch decisions; "Full texts" gathers the PDFs;
 // "Conflicts" is the queue of disagreements.
+import { shellUi } from "../actions-shell";
+import { libraryAction } from "../actions-library";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, Hint } from "../explain";
 import { Icon } from "../icons";
@@ -918,12 +920,12 @@ function Ids({ view, stage }: { view: RecordView; stage: Stage }) {
   return (
     <div className="kx-rv-ids">
       {m.doi && (
-        <button type="button" className="kx-link-button" onClick={() => void bridge().tabAction("open-url", { url: `https://doi.org/${m.doi}` })}>
+        <button type="button" className="kx-link-button" onClick={() => void shellUi.openUrl({ url: `https://doi.org/${m.doi}` })}>
           doi:{m.doi}
         </button>
       )}
       {m.pmid && (
-        <button type="button" className="kx-link-button" onClick={() => void bridge().tabAction("open-url", { url: `https://pubmed.ncbi.nlm.nih.gov/${m.pmid}/` })}>
+        <button type="button" className="kx-link-button" onClick={() => void shellUi.openUrl({ url: `https://pubmed.ncbi.nlm.nih.gov/${m.pmid}/` })}>
           PMID {m.pmid}
         </button>
       )}
@@ -1146,7 +1148,7 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
   const sourceId = view.sourceId;
   useEffect(() => {
     if (!sourceId) return;
-    void invoke<Highlight[]>("library_annotations", { hash: sourceId }, workspaceId).then((h) => setHighlights((h ?? []).filter((x) => x.text))).catch(() => setHighlights([]));
+    void libraryAction("library.highlights.list", { workspaceId, hash: sourceId }).then((h) => setHighlights((h ?? []).filter((x) => x.text))).catch(() => setHighlights([]));
   }, [invoke, workspaceId, sourceId]);
   // An open copy is attached straight away (kept with the review); else the publisher's page
   // opens in the browser here, which keeps watching until the PDF comes or it is closed.
@@ -1251,16 +1253,16 @@ function NoFullText(props: StageProps & { view: RecordView; reload: () => void }
 
 /** Opens a library source's PDF (or saved page) in Key's reader, in a group beside this tab. */
 export async function openFullText(invoke: StageProps["invoke"], workspaceId: string, sourceId: string) {
-  const source = await invoke<Source | null>("store_source", { id: sourceId }, workspaceId);
+  const source = await libraryAction("library.source.get", { workspaceId, id: sourceId });
   if (!source) throw Error("The library source is gone");
   const hash = source.fileHash;
   if (source.kind === "web") {
-    await bridge().tabAction("open-content", { section: "webpage", workspaceId, sourceId, title: source.title });
+    await shellUi.openContent({ section: "webpage", workspaceId, sourceId, title: source.title });
     return true;
   }
   if (!hash) return false;
-  await bridge().tabAction("open-source-page", { workspaceId, sourceId, title: source.title || "Untitled", read: true, pdf: { documentId: hash, documentHash: hash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId } });
-  await bridge().tabAction("split", { viewId: `pdf:${workspaceId}:${hash}`, edge: "right" });
+  await shellUi.openSource({ workspaceId, sourceId, title: source.title || "Untitled", read: true, pdf: { documentId: hash, documentHash: hash, title: source.title || "Untitled", pageCount: source.pageCount ?? 0, workspaceId } });
+  await shellUi.splitPane(`pdf:${workspaceId}:${hash}`, "right");
   return true;
 }
 
@@ -1584,7 +1586,7 @@ function RecordList(props: StageProps & { stage: Stage; onOpen: (id: string) => 
 }
 
 /** A label's records outside screening: to the library or one of its collections. */
-function ExportLabel({ api, summary, viewer, label, notify, invoke, workspaceId, stage }: StageProps & { stage: Stage; label: string }) {
+function ExportLabel({ api, summary, viewer, label, notify, workspaceId, stage }: StageProps & { stage: Stage; label: string }) {
   const send = async (collection?: string) => {
     const ids: string[] = [];
     for (let offset = 0; ; offset += 1000) {
@@ -1594,7 +1596,7 @@ function ExportLabel({ api, summary, viewer, label, notify, invoke, workspaceId,
     }
     const linked = await api.linkLibrary(ids, viewer);
     const sources = Object.values(linked);
-    if (collection) await invoke("store_collection_add", { collectionId: collection, sourceIds: sources }, workspaceId);
+    if (collection) await libraryAction("library.collection.membership", { workspaceId, collectionId: collection, ids: sources });
     notify(`${plural(sources.length, "record")} labelled “${label}” are in the library${collection ? " collection" : ""}`, "ok");
   };
   void summary;

@@ -1,0 +1,29 @@
+{
+  "name": "stanford-encyclopedia",
+  "url": "https://plato.stanford.edu/entries/causation-counterfactual/",
+  "originalUrl": "https://plato.stanford.edu/entries/causation-counterfactual/",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "encyclopediaArticle",
+      "title": "Counterfactual Theories of Causation",
+      "containerTitle": null,
+      "date": "2001/01/10",
+      "abstract": null
+    },
+    "authors": [
+      "Menzies, Peter",
+      "Beebee, Helen"
+    ],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "citation_title",
+    "containerTitle": null,
+    "date": "citation_publication_date",
+    "abstract": null,
+    "authors": "dc.creator",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

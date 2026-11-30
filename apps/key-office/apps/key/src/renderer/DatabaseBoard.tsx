@@ -21,7 +21,7 @@ export function DatabaseBoard({ client, invoke, workspaceId, spec, options, nest
   on: (event: string, callback: (value: unknown) => void) => () => void;
   onOptions: (options: Options) => void; onConfigure: () => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
-  const commands = useMemo(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
   const column = client.schema?.columns.find(item => item.id === options.groupColumn && ["select", "checkbox", "relation"].includes(item.type));
   const boardSpec = { ...spec, group: column?.id ?? null };
   const specKey = JSON.stringify(boardSpec);

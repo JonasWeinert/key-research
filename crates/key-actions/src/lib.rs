@@ -1,10 +1,27 @@
 //! The portable action contract. Data operations adapt existing host commands, preserving
 //! their transactions, events and worker wakeups. No renderer state or transport lives here.
 pub mod analysis;
+// Item 15: canvases, source details and reviews.
+pub mod canvases;
+pub mod reviews;
+pub mod source_details;
+pub mod inbox;
+pub mod find;
 mod contract;
 pub use contract::*;
 pub mod control;
 mod desktop;
+pub mod documents;
+pub mod databases;
+pub mod entities;
+// Item 13: files, terminal, media, import and citations.
+pub mod files;
+pub mod folders;
+pub mod export;
+pub mod media;
+pub mod biblio;
+pub mod cite;
+pub mod managers;
 pub mod fill_cells;
 pub mod fill_recipes;
 pub mod fill_runs;

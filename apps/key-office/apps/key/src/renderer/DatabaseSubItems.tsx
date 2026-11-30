@@ -19,7 +19,7 @@ export function DatabaseSubItems({ client, rowId, invoke, workspaceId, on, leave
   const writes = useRef(new Map<string, { confirmed: boolean; pending: { value: boolean }[] }>());
   const request = useRef(0);
   const pageOffset = useRef(0);
-  const commands = useCallback(() => databaseCommands(invoke, workspaceId), [invoke, workspaceId]);
+  const commands = useCallback(() => databaseCommands(workspaceId), [invoke, workspaceId]);
   const load: (offset?: number) => Promise<void> = useCallback(async (offset = 0): Promise<void> => {
     const currentRequest = ++request.current;
     // Later pages use the cell-ref command for labels; the row window also supplies

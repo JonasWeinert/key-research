@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { openMediaSource } from "./media-open";
 import { MediaImport } from "./MediaImport";
@@ -15,6 +16,7 @@ import { ActivityBanner, ProgressRing, isActive, jobProgress, referencesProgress
 import { useStatusItems } from "./status-bar";
 import { ModelProgressCard, useModelProgress } from "./model-progress";
 import { Icon } from "./icons";
+import { SourceIcon } from "./source-icon";
 import {
   KIND_ICON,
   KIND_LABEL,
@@ -39,7 +41,7 @@ import { hasExternalDrop, importDrop, setItemDrag, sourceItem } from "./item-lin
 import { SOURCE_DRAG_TYPE, currentSelection, libraryChanged, onLibraryChanged, onLibrarySelection, selectLibrary } from "./library-nav";
 import type { Creator } from "./citation";
 import { Highlight, Snippet, filterTerms, hasMatch, queryPattern } from "./search-highlight";
-import SearchField, { storeFilters, type SearchFilter } from "./search-suggest";
+import SearchField, { storeFilters, type SearchFilter } from "./search-field";
 import SourceItemPage from "./SourcePage";
 import { indexLabel } from "./SourceInspector";
 import { FilterLink, FilterLinks, sourceFilter, withFilter } from "./filter-links";
@@ -132,7 +134,7 @@ export default function ReferenceLibrary({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // A drag out of the list carries the formatted references, rendered ahead (see cite.ts).
   useEffect(() => {
-    if (selected.size) prepareReferences(invoke, workspaceId, [...selected]);
+    if (selected.size) prepareReferences(workspaceId, [...selected]);
   }, [invoke, workspaceId, selected]);
   const [focusId, setFocusId] = useState<string>();
   const [anchor, setAnchor] = useState<string>();
@@ -149,7 +151,7 @@ export default function ReferenceLibrary({
   fillTargets.current = (ids) => items.filter((s) => ids.includes(s.id));
   useEffect(
     () =>
-      registerSelectionAction({
+      registerSelectionAction("org.key.fill", {
         id: "fill.run",
         label: "Fill with AI…",
         icon: "sparkle",
@@ -698,7 +700,7 @@ export default function ReferenceLibrary({
     if (e.altKey && files.length) {
       e.preventDefault();
       // Files Key stores itself go out under their readable names.
-      void readablePaths(invoke, workspaceId, ids, files).then((paths) => bridge().startFileDrag(paths));
+      void readablePaths(workspaceId, ids, files).then((paths) => bridge().startFileDrag(paths));
       return;
     }
     e.dataTransfer.setData(SOURCE_DRAG_TYPE, JSON.stringify(ids));
@@ -727,7 +729,7 @@ export default function ReferenceLibrary({
         if (current) void latest.current.runSearch(current.query, current.limit + 120);
       },
       onOpenPassage: (hit, passage) => {
-        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(invoke,workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
+        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
 
         const current = latest.current.search;
         if (!current) return;
@@ -837,11 +839,11 @@ export default function ReferenceLibrary({
                 document.querySelector<HTMLElement>(search ? ".kx-results" : ".kx-list")?.focus();
               }}
             />
-            <MediaImport invoke={invoke} workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>
-                void bridge()
+                void shellUi
                   .addFiles(workspaceId, collectionId)
                   .then((created) => {
                     if (created.length) {
@@ -942,11 +944,11 @@ export default function ReferenceLibrary({
             onChange={setViewState}
             columns={columns}
             label={`${title}, ${total} items`}
-            empty={!loading && <EmptyState scope={scope} inCollection={!!collectionId} filtered={!!(kind || tag || filters.length)} onAdd={() => void bridge().addFiles(workspaceId, collectionId).then(() => void load(0))} />}
+            empty={!loading && <EmptyState scope={scope} inCollection={!!collectionId} filtered={!!(kind || tag || filters.length)} onAdd={() => void shellUi.addFiles(workspaceId, collectionId).then(() => void load(0))} />}
             isSelected={(source) => selected.has(source.id) || (!selected.size && focusId === source.id)}
             isFocused={(source) => focusId === source.id}
             onPointer={(source, e) => {
-              prepareReferences(invoke, workspaceId, [source.id]);
+              prepareReferences(workspaceId, [source.id]);
               select(source.id, e);
             }}
             onOpen={open}
@@ -975,7 +977,7 @@ export default function ReferenceLibrary({
                 focused={row.focused}
                 zotero={zotero}
                 onPointer={(e) => {
-                  prepareReferences(invoke, workspaceId, [source.id]);
+                  prepareReferences(workspaceId, [source.id]);
                   select(source.id, e);
                 }}
                 onOpen={() => open(source)}
@@ -1070,7 +1072,7 @@ export default function ReferenceLibrary({
                 updateSource(source);
                 if (source.collections.length !== inspector.collections.length || source.tags.join("\n") !== inspector.tags.join("\n")) libraryChanged();
               },
-              onOpenPage: (source) => void bridge().tabAction("open-source-page", { workspaceId, sourceId: source.id, title: source.title || "Untitled", read: false }),
+              onOpenPage: (source) => void shellUi.openSource({ workspaceId, sourceId: source.id, title: source.title || "Untitled", read: false }),
               onClose: () => setFocusId(undefined),
               progress: jobProgress(activity, inspector.id),
               onAgentFill: (name) => setAgent({ targets: [inspector], name }),
@@ -1164,7 +1166,7 @@ export default function ReferenceLibrary({
   );
 }
 
-function SourceRow({
+export function SourceRow({
   source,
   progress,
   top,
@@ -1222,9 +1224,7 @@ function SourceRow({
       onDragStart={onDragStart}
       {...itemAttrs({ kind: "source", id: source.id, title: source.title || "Untitled" })}
     >
-      <span className="kx-row-kind" data-kind={source.kind}>
-        <Icon name={KIND_ICON[source.kind] ?? "doc"} size={15} />
-      </span>
+      <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
       <span className="kx-row-text">
         <strong>{source.title || "Untitled"}</strong>
         <span>
@@ -1446,9 +1446,7 @@ const SearchHitRow = memo(function SearchHitRow({
               if (!(e.target as HTMLElement).closest(".kx-passage")) handlers.onOpen(source);
             }}
           >
-            <span className="kx-row-kind" data-kind={source.kind}>
-              <Icon name={KIND_ICON[source.kind] ?? "doc"} size={15} />
-            </span>
+            <SourceIcon source={source} size={15} typeIconName={KIND_ICON[source.kind]} />
             <div className="kx-hit-body">
               <strong className="kx-hit-title">
                 <Highlight text={source.title || "Untitled"} pattern={pattern} />

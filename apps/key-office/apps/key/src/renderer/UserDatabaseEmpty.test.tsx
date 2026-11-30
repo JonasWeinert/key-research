@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import UserDatabasePage from "./UserDatabasePage";
 import type { Invoke } from "./library-api";
+import { withDatabaseActions } from "./database-specimen-actions";
 vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({ getVirtualItems: () => [{ index: 0, key: 0, start: 0 }], getTotalSize: () => 34, scrollToIndex: () => {}, measure: () => {} }) }));
 class Observer { observe() {} disconnect() {} } vi.stubGlobal("ResizeObserver", Observer);
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,7 +27,7 @@ it("opens an empty table with the caret ready and carries typed text into the fi
     if (command === "store_database_apply") return pending as T;
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(host.querySelector('[role="columnheader"]')?.textContent).toContain("Title");
   const input = host.querySelector<HTMLInputElement>('input[aria-label="New row title"]')!;
   expect(document.activeElement).toBe(input);
@@ -51,7 +52,7 @@ it("offers Clear filter for an empty result and returns to the unfiltered view",
     if (command === "store_database_apply") { view = (args!.ops as { view: Record<string, unknown> }[])[0].view; revision++; return { revision, rows: [], deletedRowIds: [], entry: null } as T; }
     throw Error(command);
   };
-  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
+  await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={withDatabaseActions(invoke)} on={on} visible />); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(host.textContent).toContain("No matching rows");
   await act(async () => { [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Clear filter")!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   expect(view.filter).toBeNull();

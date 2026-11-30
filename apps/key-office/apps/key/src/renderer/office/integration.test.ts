@@ -5,13 +5,20 @@
 import { describe, expect, it } from "vitest";
 import { citeHref } from "../note-editor/citations";
 import { citationProvider, citedItems, importEmbedded, pageOf } from "./integration";
+import { actionHost, ITEM13_ROUTES } from "../test-action-host";
 
-const invoke = (handlers: Record<string, (args: any) => unknown>) =>
-  (async (command: string, args?: Record<string, unknown>) => {
+// Item 13: the same handlers answer typed actions, with the workspace in their arguments as
+// the legacy commands that read it there received it.
+const invoke = (handlers: Record<string, (args: any) => unknown>) => {
+  const answer = (async (command: string, args?: Record<string, unknown>, workspaceId?: string) => {
     const handler = handlers[command];
     if (!handler) throw Error(`unexpected ${command}`);
     return handler(args ?? {});
   }) as any;
+  const host = actionHost(answer, ITEM13_ROUTES);
+  host.install();
+  return host.invoke as any;
+};
 
 describe("DOCX citations in Key", () => {
   it("writes and reads the host public citation links", async () => {

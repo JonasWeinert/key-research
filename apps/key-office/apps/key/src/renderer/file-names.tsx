@@ -2,6 +2,8 @@
 // in the host): Workspace Settings › Files, the rename confirmation (in Settings, or a sheet for the
 // library's selection), and readable names for files dragged out of the app.
 import { openWorkspaceSettings } from "./settings-catalog";
+import { libraryAction } from "./actions-library";
+import { linkedFolders } from "./linked-files";
 import { Button } from "@key/design-system";
 import { useEffect, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
@@ -13,6 +15,7 @@ import { bridge, type Invoke } from "./library-api";
 import { ago } from "./markdown-export";
 import { Group, Row } from "./Settings";
 import "./markdown-export.css";
+import { shellUi } from "./actions-shell";
 
 export interface NamingRules {
   template: string;
@@ -67,9 +70,9 @@ const base = (path: string) => path.split("/").pop() ?? path;
 const home = (path?: string | null) => (path ?? "").replace(/^\/Users\/[^/]+/, "~");
 
 /** Paths to drag out: managed files under their readable names. */
-export async function readablePaths(invoke: Invoke, workspaceId: string | undefined, ids: string[], fallback: string[]) {
+export async function readablePaths(workspaceId: string | undefined, ids: string[], fallback: string[]) {
   try {
-    const paths = await invoke<string[]>("store_file_readable_paths", { ids }, workspaceId);
+    const paths = await libraryAction("library.fileNames.readablePaths", { workspaceId: workspaceId!, ids });
     return paths.length ? paths : fallback;
   } catch {
     return fallback;
@@ -105,11 +108,11 @@ const skipped = (plan: Plan) =>
     .filter(Boolean)
     .join(" · ");
 
-async function applyRenames(invoke: Invoke, workspaceId: string | undefined, plan: Plan) {
-  await invoke("store_file_rename_apply", { renames: plan.renames }, workspaceId);
+async function applyRenames(workspaceId: string | undefined, plan: Plan) {
+  await libraryAction("library.fileNames.renameApply", { workspaceId: workspaceId!, renames: plan.renames });
   libraryChanged();
   toast(`Renamed ${plural(plan.renames.length, "file")}`, () =>
-    void invoke("store_undo", {}, workspaceId).then(() => (libraryChanged(), toast("File names put back"))),
+    void libraryAction("library.history.undo", { workspaceId: workspaceId! }).then(() => (libraryChanged(), toast("File names put back"))),
   );
 }
 
@@ -127,31 +130,31 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
   const [mirror, setMirror] = useState<{ config: MirrorConfig; last?: MirrorSummary | null }>();
   useEffect(() => {
     if (!workspaceId) return;
-    void invoke<{ rules: NamingRules; default: NamingRules }>("store_file_naming", {}, workspaceId).then((r) => (setRules(r.rules), setFallback(r.default)));
-    void invoke<LinkedFolder[]>("store_linked_folders", {}, workspaceId).then(setFolders).catch(() => {});
-    void invoke<typeof mirror>("store_file_mirror_config", {}, workspaceId).then(setMirror).catch(() => {});
-  }, [workspaceId, invoke]);
+    void libraryAction("library.fileNames.rules", { workspaceId }).then((r) => r as { rules: NamingRules; default: NamingRules }).then((r) => (setRules(r.rules), setFallback(r.default)));
+    void linkedFolders(workspaceId).then(setFolders).catch(() => {});
+    void libraryAction("library.fileMirror.get", { workspaceId }).then((r) => setMirror(r as typeof mirror)).catch(() => {});
+  }, [workspaceId]);
   // Live examples from the library as the rules change; saved once they are valid.
   useEffect(() => {
     if (!rules || !workspaceId) return;
     const timer = setTimeout(async () => {
       try {
-        setExamples(await invoke<Example[]>("store_file_naming_preview", { rules }, workspaceId));
-        await invoke("store_file_naming", { rules }, workspaceId);
+        setExamples((await libraryAction("library.fileNames.preview", { workspaceId, rules })) as Example[]);
+        await libraryAction("library.fileNames.saveRules", { workspaceId, rules });
         setError("");
       } catch (e) {
         setError(message(e));
       }
     }, 200);
     return () => clearTimeout(timer);
-  }, [rules, workspaceId, invoke]);
+  }, [rules, workspaceId]);
   if (!rules || !fallback) return <div className="kx-settings-loading">Loading…</div>;
   const set = (patch: Partial<NamingRules>) => setRules({ ...rules, ...patch });
   const preview = async () => {
     setBusy(true);
     setError("");
     try {
-      setPlan(await invoke<Plan>("store_file_rename_plan", { rules, folders: optIn }, workspaceId));
+      setPlan((await libraryAction("library.fileNames.renamePlan", { workspaceId: workspaceId!, rules, folders: optIn })) as Plan);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -162,7 +165,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
     setBusy(true);
     setError("");
     try {
-      setMirror(await invoke<typeof mirror>("store_file_mirror", { config }, workspaceId));
+      setMirror((await libraryAction("library.fileMirror.configure", { workspaceId: workspaceId!, config })) as typeof mirror);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -191,7 +194,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
                 className="kx-settings-button kx-settings-primary"
                 disabled={busy}
                 onClick={() =>
-                  void applyRenames(invoke, workspaceId, plan)
+                  void applyRenames(workspaceId, plan)
                     .then(() => setPlan(undefined))
                     .catch((e) => setError(message(e)))
                 }
@@ -291,7 +294,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
             onChange={async (e) => {
               const config = { ...(mirror?.config ?? { byCollection: true }), enabled: e.target.checked } as MirrorConfig;
               if (config.enabled && !config.folder) {
-                const folder = await bridge().choosePath?.({ mode: "folder", title: "Mirror the library to" });
+                const folder = await shellUi.choosePath({ mode: "folder", title: "Mirror the library to" });
                 if (!folder) return;
                 config.folder = folder;
               }
@@ -302,10 +305,10 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
         {mirror?.config.enabled && (
           <>
             <Row label="Location" detail={home(mirror.config.folder)} path>
-              <button className="kx-settings-button" aria-label="Show the mirror folder in Finder" onClick={() => mirror.config.folder && void bridge().revealPath(mirror.config.folder)}>
+              <button className="kx-settings-button" aria-label="Show the mirror folder in Finder" onClick={() => mirror.config.folder && void shellUi.revealPath(mirror.config.folder)}>
                 <Icon name="folder" size={12} />
               </button>
-              <button className="kx-settings-button" onClick={() => void bridge().choosePath?.({ mode: "folder", title: "Mirror the library to" }).then((folder) => void (folder && saveMirror({ ...mirror.config, folder })))}>
+              <button className="kx-settings-button" onClick={() => void shellUi.choosePath({ mode: "folder", title: "Mirror the library to" }).then((folder) => void (folder && saveMirror({ ...mirror.config, folder })))}>
                 Change…
               </button>
             </Row>
@@ -320,7 +323,7 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
                   : "Not yet"
               }
             >
-              <button className="kx-settings-button" disabled={busy} onClick={() => void invoke<MirrorSummary>("store_file_mirror_run", {}, workspaceId).then((s) => setMirror({ ...mirror, last: s }), (e) => setError(message(e)))}>
+              <button className="kx-settings-button" disabled={busy} onClick={() => void libraryAction("library.fileMirror.run", { workspaceId: workspaceId! }).then((s) => s as MirrorSummary).then((s) => setMirror({ ...mirror, last: s }), (e) => setError(message(e)))}>
                 Update now
               </button>
             </Row>
@@ -340,8 +343,8 @@ function RenameSheet({ invoke, workspaceId, ids, onClose }: { invoke: Invoke; wo
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void invoke<Plan>("store_file_rename_plan", { ids }, workspaceId).then(setPlan, (e) => setError(message(e)));
-  }, [invoke, workspaceId, ids]);
+    void libraryAction("library.fileNames.renamePlan", { workspaceId: workspaceId!, ids }).then((plan) => setPlan(plan as Plan), (e) => setError(message(e)));
+  }, [workspaceId, ids]);
   return (
     <GlobalDrawer onClose={onClose} busy={busy} presentation="sheet" label="Rename files">
       <div className="key-property-editor kx-files-rename" role="dialog" aria-label="Rename files" data-modal-view="rename">
@@ -378,7 +381,7 @@ function RenameSheet({ invoke, workspaceId, ids, onClose }: { invoke: Invoke; wo
             onClick={async () => {
               setBusy(true);
               try {
-                await applyRenames(invoke, workspaceId, plan!);
+                await applyRenames(workspaceId, plan!);
                 onClose();
               } catch (e) {
                 setError(message(e));

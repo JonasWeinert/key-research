@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The citation finder's keyboard flow: the document's works first, ↩ adds a search result with
 // the page the query names, Space toggles, ⌥← reorders, ⌫ takes the last work out, ⌘↩ commits.
+import { actionHost, ITEM13_ROUTES } from "../test-action-host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act } from "react";
@@ -37,6 +38,7 @@ let root: Root | undefined;
 let host: HTMLDivElement;
 beforeEach(() => {
   (window as any).key = { on: () => () => {}, tabAction: async () => {}, tabs: async () => ({ tabs: [] }) };
+  actionHost(invoke as never, ITEM13_ROUTES).install();
   (window as any).requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
   Element.prototype.scrollIntoView = () => {};
   host = document.createElement("div");

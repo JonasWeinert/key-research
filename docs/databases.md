@@ -103,16 +103,41 @@ from the source-oriented `QueryFilter`, which cannot represent the same typed tr
 | `store_database_formula_preview` | `{databaseId, formula, rowIds?, limit?}` → `{rows}` with value/text/type or error/hint; at most 20 rows. |
 | `store_database_rollup_fields` | `{databaseId, relation}` → `{fields: [{id, name, type, of: "database" \| "source"}]}`. |
 | `store_database_delete` | `{databaseId}` → whether a marked table was deleted; legacy saved views are excluded. |
+| `store_database_add_choices` | `{databaseId, item}` → `{kind, kindLabel, all, subsets, present}`: what adding one item can mean. Each choice is `{id, label, kind, filters, count}`; `filters` are library filter tokens pre-filled from the item (same journal, author, tag, collection, type, year). |
+| `store_database_add_matching` | `{databaseId, kind, filters?, keepAdding?}` → `{matched, added, revision, entry, rule}`: one undoable step adding a bound row per matching item not yet present; `keepAdding` (a label) also saves an auto-add rule. |
+| `store_database_auto_add_rules` | `{databaseId}` → `[{id, databaseId, kind, filters, label, createdAt}]`. |
+| `store_database_remove_auto_add` | `{databaseId, ruleId}` → whether the rule existed; rows it added stay. |
+| `store_item_view` | `{item}` → `{item, facts, resolvedRefs, outgoing, backlinks}`: any item (a row is `record` with a `row:` anchor) with its key facts (`{label, text?, refs}`) and its own links. |
 
 Apply operations are `setCell {rowId, columnId, value}`, `addRow {rowId?, rank,
 subject?, cells?, body?, parentId?}`, `deleteRow {rowId}`, `moveRow {rowId, rank}`,
 `setParent {rowId, parentId, after?}`, `indent {rowId}`, `outdent {rowId}`, `setBody
 {rowId, body}`, `setDoneColumn {columnId}`, `addColumn {column, index?}`, `updateColumn
 {column}`, `deleteColumn {columnId}`, `reorderColumns {columnIds}`, `addView {view}`,
-`updateView {view}`, and `deleteView {viewId}`. `setParent` moves the subtree after a
+`updateView {view}`, `deleteView {viewId}` and `setCellLinks {rowId, columnId, refs}`. `setParent` moves the subtree after a
 sibling or to the first position if `after` is null; indent/outdent are no-ops when no
 appropriate sibling/parent exists. Apply emits `database-changed` with workspace, database
 and revision. Open pages also refresh after relevant library changes.
+
+## Links, two-way relations and auto-add
+
+Any non-relation column can carry links beside its value: `setCellLinks` stores them under
+the row's reserved `$links` cell as `{columnId: ItemRef[]}`. They are indexed with the
+column's owner part like relation values, resolved in windows, shown as backlinks, and
+dropped with their column. Link ends include `tag` (by name) and `collection` (by id);
+`store_link_targets` offers them only when asked for by kind.
+
+A relation limited to a database is two-way when its config names `twoWay`: the partner
+column's id in the target. Writing `twoWay: true` (and an optional `reverseName`) on
+`addColumn` or `updateColumn` creates the partner, mirrors existing values and stores both
+ids; `false`, a type change or deleting either side makes the other one-way. Adding,
+removing or deleting rows mirrors into the partner in the same transaction; a target in
+another database gets its own revision and `database-changed` event.
+
+Auto-add rules (`db_auto_add`) keep a bulk-add choice: a kind and, for sources, library
+filters. Items matching when the rule is saved count as considered (`db_auto_add_seen`);
+afterwards each new match gets one bound row, once, so a deleted row is not added back.
+The host runs the rules on an idle-class thread when the change generation moves.
 
 ## Adding a column type
 

@@ -34,6 +34,8 @@ export function commandNotifications(deps: { emit(name: string, payload?: unknow
     emit("review-changed", { workspaceId: targetWorkspace, reviewId: args?.reviewId ?? args?.id ?? (result as any)?.reviewId });
   // Linked records share their full text with the library: its views follow.
   if (LIBRARY_FILE_WRITES.has(command)) emit("library-changed");
+  // Files added as sources (library.import.files, the Add sheet and drops): every view follows.
+  if (command === "store_import_files") emit("library-changed");
   // The library's undo may take back a link change made on a source's page: reviews follow.
   if (command === "store_undo" || command === "store_redo") emit("review-changed", { workspaceId: targetWorkspace });
   // A source's details edited: open reviews with records linked to it compare again.

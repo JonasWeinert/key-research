@@ -1,5 +1,6 @@
 // The review host commands (crates/key-desktop-host/src/review_commands.rs), typed. All logic is
 // in Rust (crates/key-review); this file only names the calls and their shapes.
+import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../library-api";
 
 export type Stage = "ta" | "ft";
@@ -587,84 +588,86 @@ export interface ExportFile {
 
 /** Calls bound to one workspace and review. */
 export function reviewApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
     reviewId,
-    summary: (viewer: string) => call<Summary>("review_get", { viewer }),
-    rename: (name: string, actor: string) => call("review_rename", { name, actor }),
-    archive: (archived: boolean, actor: string) => call("review_archive", { archived, actor }),
-    remove: () => call("review_delete"),
-    saveTeam: (members: Member[], actor: string) => call("review_team_save", { members, actor }),
-    impact: (protocol: Protocol) => call<{ newVersion: boolean; ta: number; ft: number; basis: string }>("review_protocol_impact", { protocol }),
+    workspaceId,
+    summary: (viewer: string) => call<Summary>("library.review.get", { viewer }),
+    rename: (name: string, actor: string) => call("library.review.rename", { name, actor }),
+    archive: (archived: boolean, actor: string) => call("library.review.archive", { archived, actor }),
+    remove: () => call("library.review.delete"),
+    saveTeam: (members: Member[], actor: string) => call("library.review.teamSave", { members, actor }),
+    impact: (protocol: Protocol) => call<{ newVersion: boolean; ta: number; ft: number; basis: string }>("library.review.protocolImpact", { protocol }),
     saveProtocol: (protocol: Protocol, note: string, actor: string, rescreen: boolean) =>
-      call<{ version: string; number: number; newVersion: boolean; flagged: number; autoApplied: number }>("review_protocol_save", { protocol, note, actor, rescreen }),
-    readTemplate: (text: string) => call<Protocol>("review_template_read", { text }),
-    formTemplates: () => call<Form[]>("review_form_templates"),
-    criteriaSuggestions: (question: Protocol["question"]) => call<{ criteria: Criterion[]; elements: { id: string; label: string }[] }>("review_criteria_suggestions", { question }),
-    previewFile: (text: string, fileName: string) => call<{ format: string; count: number; sample: { title: string; byline: string }[]; warnings: number }>("review_preview_file", { text, fileName }),
-    importFile: (text: string, fileName: string, batch: Partial<Batch>, actor: string) => call<{ report: ImportReport; format: string; warnings: string[] }>("review_import_file", { text, fileName, batch, actor }),
-    importLibrary: (args: { ids?: string[]; query?: Record<string, unknown> }, batch: Partial<Batch>, actor: string) => call<{ report: ImportReport }>("review_import_library", { ...args, batch, actor }),
-    dbRuns: () => call<{ runId: string; label: string; startedAt: number; finishedAt?: number; state: string; total: number; fetched?: number; perConnector?: Record<string, number> }[]>("review_db_runs", { limit: 20 }),
+      call<{ version: string; number: number; newVersion: boolean; flagged: number; autoApplied: number }>("library.review.protocolSave", { protocol, note, actor, rescreen }),
+    readTemplate: (text: string) => call<Protocol>("library.review.templateRead", { text }),
+    formTemplates: () => call<Form[]>("library.review.formTemplates"),
+    criteriaSuggestions: (question: Protocol["question"]) => call<{ criteria: Criterion[]; elements: { id: string; label: string }[] }>("library.review.criteriaSuggestions", { question }),
+    previewFile: (text: string, fileName: string) => call<{ format: string; count: number; sample: { title: string; byline: string }[]; warnings: number }>("library.review.previewFile", { text, fileName }),
+    importFile: (text: string, fileName: string, batch: Partial<Batch>, actor: string) => call<{ report: ImportReport; format: string; warnings: string[] }>("library.review.importFile", { text, fileName, batch, actor }),
+    importLibrary: (args: { ids?: string[]; query?: Record<string, unknown> }, batch: Partial<Batch>, actor: string) => call<{ report: ImportReport }>("library.review.importLibrary", { ...args, batch, actor }),
+    dbRuns: () => call<{ runId: string; label: string; startedAt: number; finishedAt?: number; state: string; total: number; fetched?: number; perConnector?: Record<string, number> }[]>("library.review.dbRuns", { limit: 20 }),
     /** `keys` (the run's work keys) sends only those works; none sends the whole run. */
-    importDbRun: (runId: string, batch: Partial<Batch>, actor: string, keys?: string[], options: { searchId?: string; onlyNew?: boolean } = {}) => call<{ report: ImportReport }>("review_import_db_run", { runId, batch, actor, keys, ...options }),
-    saveSearch: (search: unknown, actor: string) => call("review_search_save", { search, actor }),
-    importRecords: (records: Partial<RecordMeta>[], batch: Partial<Batch>, actor: string) => call<{ report: ImportReport }>("review_import_records", { records, batch, actor }),
-    removeBatch: (batchId: string, actor: string) => call("review_batch_remove", { batchId, actor }),
-    pairs: (offset = 0, limit = 50) => call<{ pairs: { a: RecordMeta | null; b: RecordMeta | null; score: number; reason: string }[]; total: number }>("review_pairs", { offset, limit }),
-    resolvePair: (a: string, b: string, choice: "duplicate" | "distinct" | "restore", keep: string | undefined, actor: string) => call("review_pair_resolve", { a, b, choice, keep, actor }),
-    records: (query: ListQuery, viewer: string) => call<{ rows: ListRow[]; total: number; offset: number }>("review_records", { query, viewer }),
-    queue: (stage: Stage, viewer: string, filter = "") => call<string[]>("review_queue", { stage, viewer, filter }),
-    record: (recordId: string, stage: Stage, viewer: string) => call<RecordView>("review_record", { recordId, stage, viewer }),
+    importDbRun: (runId: string, batch: Partial<Batch>, actor: string, keys?: string[], options: { searchId?: string; onlyNew?: boolean } = {}) => call<{ report: ImportReport }>("library.review.importDbRun", { runId, batch, actor, keys, ...options }),
+    saveSearch: (search: unknown, actor: string) => call("library.review.searchSave", { search, actor }),
+    importRecords: (records: Partial<RecordMeta>[], batch: Partial<Batch>, actor: string) => call<{ report: ImportReport }>("library.review.importRecords", { records, batch, actor }),
+    removeBatch: (batchId: string, actor: string) => call("library.review.batchRemove", { batchId, actor }),
+    pairs: (offset = 0, limit = 50) => call<{ pairs: { a: RecordMeta | null; b: RecordMeta | null; score: number; reason: string }[]; total: number }>("library.review.pairs", { offset, limit }),
+    resolvePair: (a: string, b: string, choice: "duplicate" | "distinct" | "restore", keep: string | undefined, actor: string) => call("library.review.pairResolve", { a, b, choice, keep, actor }),
+    records: (query: ListQuery, viewer: string) => call<{ rows: ListRow[]; total: number; offset: number }>("library.review.records", { query, viewer }),
+    queue: (stage: Stage, viewer: string, filter = "") => call<string[]>("library.review.queue", { stage, viewer, filter }),
+    record: (recordId: string, stage: Stage, viewer: string) => call<RecordView>("library.review.record", { recordId, stage, viewer }),
     decide: (recordIds: string[], stage: Stage, value: Choice, reasons: string[], note: string, actor: string, evidence: Evidence[] = [], other = "") =>
-      call<string[]>("review_decide", { recordIds, stage, value, reasons, other, note, evidence, actor }),
+      call<string[]>("library.review.decide", { recordIds, stage, value, reasons, other, note, evidence, actor }),
     /** The latest decision, or link change made here (`link`: what it was). */
-    undo: (actor: string) => call<{ recordId: string; stage?: Stage; link?: string } | null>("review_undo", { actor }),
-    retract: (recordId: string, eventId: string, actor: string) => call("review_retract", { recordId, eventId, actor }),
-    resolve: (recordId: string, stage: Stage, value: Choice, reasons: string[], note: string, actor: string, other = "") => call("review_resolve", { recordId, stage, value, reasons, other, note, actor }),
-    reopen: (recordId: string, stage: Stage, actor: string) => call("review_reopen", { recordId, stage, actor }),
-    note: (recordId: string, text: string, actor: string, noteId?: string) => call("review_note", { recordId, text, noteId, actor }),
-    labels: (recordIds: string[], add: string[], remove: string[], actor: string) => call("review_labels", { recordIds, add, remove, actor }),
-    clearFlags: (recordIds: string[], stage: Stage, actor: string) => call("review_flags_clear", { recordIds, stage, actor }),
-    fulltext: (recordId: string, change: { status?: string; reason?: string; sourceId?: string | null }, actor: string) => call("review_fulltext", { recordId, ...change, actor }),
+    undo: (actor: string) => call<{ recordId: string; stage?: Stage; link?: string } | null>("library.review.undo", { actor }),
+    retract: (recordId: string, eventId: string, actor: string) => call("library.review.retract", { recordId, eventId, actor }),
+    resolve: (recordId: string, stage: Stage, value: Choice, reasons: string[], note: string, actor: string, other = "") => call("library.review.resolve", { recordId, stage, value, reasons, other, note, actor }),
+    reopen: (recordId: string, stage: Stage, actor: string) => call("library.review.reopen", { recordId, stage, actor }),
+    note: (recordId: string, text: string, actor: string, noteId?: string) => call("library.review.note", { recordId, text, noteId, actor }),
+    labels: (recordIds: string[], add: string[], remove: string[], actor: string) => call("library.review.labels", { recordIds, add, remove, actor }),
+    clearFlags: (recordIds: string[], stage: Stage, actor: string) => call("library.review.flagsClear", { recordIds, stage, actor }),
+    fulltext: (recordId: string, change: { status?: string; reason?: string; sourceId?: string | null }, actor: string) => call("library.review.fulltext", { recordId, ...change, actor }),
     /** Records likely in the library already (to confirm in Records, review-link-sync.tsx). */
-    possibleCount: () => call<{ count: number }>("review_link_suggestions").then((r) => r.count),
-    linkLibrary: (recordIds: string[], actor: string) => call<Record<string, string>>("review_link_library", { recordIds, actor }),
-    pilotCreate: (stage: Stage, size: number, reviewers: string[], name: string, actor: string) => call<Pilot>("review_pilot_create", { stage, size, reviewers, name, actor }),
-    pilotSet: (pilotId: string, open: boolean, actor: string) => call("review_pilot_set", { pilotId, open, actor }),
-    assign: (stage: Stage, mode: "everyone" | "split", reviewers: { id: string; share: number }[], double: number, actor: string) => call("review_assign", { stage, mode, reviewers, double, actor }),
-    agreement: (stage: Stage, pilotId?: string) => call<AgreementReport>("review_agreement", { stage, pilotId }),
-    prisma: () => call<Prisma>("review_prisma"),
-    studies: (viewer: string) => call<{ studies: StudyRow[] }>("review_studies", { viewer }),
-    extraction: (recordId: string, viewer: string) => call<ExtractionView>("review_extraction", { recordId, viewer }),
+    possibleCount: () => call<{ count: number }>("library.review.linkSuggestions").then((r) => r.count),
+    linkLibrary: (recordIds: string[], actor: string) => call<Record<string, string>>("library.review.linkLibrary", { recordIds, actor }),
+    pilotCreate: (stage: Stage, size: number, reviewers: string[], name: string, actor: string) => call<Pilot>("library.review.pilotCreate", { stage, size, reviewers, name, actor }),
+    pilotSet: (pilotId: string, open: boolean, actor: string) => call("library.review.pilotSet", { pilotId, open, actor }),
+    assign: (stage: Stage, mode: "everyone" | "split", reviewers: { id: string; share: number }[], double: number, actor: string) => call("library.review.assign", { stage, mode, reviewers, double, actor }),
+    agreement: (stage: Stage, pilotId?: string) => call<AgreementReport>("library.review.agreement", { stage, pilotId }),
+    prisma: () => call<Prisma>("library.review.prisma"),
+    studies: (viewer: string) => call<{ studies: StudyRow[] }>("library.review.studies", { viewer }),
+    extraction: (recordId: string, viewer: string) => call<ExtractionView>("library.review.extraction", { recordId, viewer }),
     extract: (recordId: string, formId: string, fieldId: string, value: unknown, extra: { quote?: string; page?: number | null; sourceId?: string | null; sourcePos?: SourcePos | null; suggested?: boolean; final?: boolean }, actor: string) =>
-      call("review_extract", { recordId, formId, fieldId, value, ...extra, actor }),
-    completeForm: (recordId: string, formId: string, actor: string) => call("review_complete_form", { recordId, formId, actor }),
-    formPreview: (form: Form, answers: Record<string, unknown>) => call<{ visible: string[]; shownWhen: Record<string, string>; error: string | null }>("review_form_preview", { form, answers }),
+      call("library.review.extract", { recordId, formId, fieldId, value, ...extra, actor }),
+    completeForm: (recordId: string, formId: string, actor: string) => call("library.review.completeForm", { recordId, formId, actor }),
+    formPreview: (form: Form, answers: Record<string, unknown>) => call<{ visible: string[]; shownWhen: Record<string, string>; error: string | null }>("library.review.formPreview", { form, answers }),
     // Where a selected passage can go in the study's forms (key-review selection.rs).
-    selectionTargets: (text: string, forms: Form[], values: Record<string, unknown>, focus?: { formId: string; fieldId: string }) => call<{ parsed: Record<string, unknown>; targets: SelectionTarget[] }>("review_selection_targets", { text, forms, values, focus: focus ?? null }),
-    parseSelection: (text: string) => call<{ numbers: number[]; estimate?: number; lower?: number; upper?: number; mean?: number; sd?: number; n?: number; events?: number; total?: number; percent?: number; min?: number; max?: number }>("review_parse_selection", { text }),
-    removeRecords: (recordIds: string[], removed: boolean, reason: string, actor: string) => call("review_records_remove", { recordIds, removed, reason, actor }),
-    editRecord: (recordId: string, fields: Partial<RecordMeta>, actor: string) => call("review_record_edit", { recordId, fields, actor }),
-    linkStudy: (recordId: string, studyOf: string | null, actor: string) => call("review_study_link", { recordId, studyOf, actor }),
-    duplicates: () => call<{ groups: DuplicateGroup[]; pairsToCheck: number }>("review_duplicates"),
-    fillMissing: (actor: string) => call<{ filled: Record<string, number>; stillMissing: number; lookupCandidates: string[] }>("review_fill_missing", { actor }),
-    enrich: (recordId: string, fields: Record<string, unknown>, from: string, actor: string, replace = false) => call<{ filled: number }>("review_enrich", { recordId, fields, from, actor, replace }),
-    batchOrigin: (batchId: string, group: Origin["group"], name: string, actor: string) => call("review_batch_origin", { batchId, group, name, actor }),
-    recordOrigin: (recordIds: string[], origin: Origin | null, actor: string) => call("review_record_origin", { recordIds, group: origin?.group ?? "", name: origin?.name ?? "", actor }),
-    fulltexts: () => call<{ rows: FullTextRow[]; have: number; need: number; notRetrievable: number }>("review_fulltexts"),
-    matchFiles: (files: DroppedFile[]) => call<MatchProposal[]>("review_fulltext_match", { files }),
-    readCsv: (text: string, files: DroppedFile[]) => call<CsvRow[]>("review_fulltext_csv_read", { text, files }),
+    selectionTargets: (text: string, forms: Form[], values: Record<string, unknown>, focus?: { formId: string; fieldId: string }) => call<{ parsed: Record<string, unknown>; targets: SelectionTarget[] }>("library.review.selectionTargets", { text, forms, values, focus: focus ?? null }),
+    parseSelection: (text: string) => call<{ numbers: number[]; estimate?: number; lower?: number; upper?: number; mean?: number; sd?: number; n?: number; events?: number; total?: number; percent?: number; min?: number; max?: number }>("library.review.parseSelection", { text }),
+    removeRecords: (recordIds: string[], removed: boolean, reason: string, actor: string) => call("library.review.recordsRemove", { recordIds, removed, reason, actor }),
+    editRecord: (recordId: string, fields: Partial<RecordMeta>, actor: string) => call("library.review.recordEdit", { recordId, fields, actor }),
+    linkStudy: (recordId: string, studyOf: string | null, actor: string) => call("library.review.studyLink", { recordId, studyOf, actor }),
+    duplicates: () => call<{ groups: DuplicateGroup[]; pairsToCheck: number }>("library.review.duplicates"),
+    fillMissing: (actor: string) => call<{ filled: Record<string, number>; stillMissing: number; lookupCandidates: string[] }>("library.review.fillMissing", { actor }),
+    enrich: (recordId: string, fields: Record<string, unknown>, from: string, actor: string, replace = false) => call<{ filled: number }>("library.review.enrich", { recordId, fields, from, actor, replace }),
+    batchOrigin: (batchId: string, group: Origin["group"], name: string, actor: string) => call("library.review.batchOrigin", { batchId, group, name, actor }),
+    recordOrigin: (recordIds: string[], origin: Origin | null, actor: string) => call("library.review.recordOrigin", { recordIds, group: origin?.group ?? "", name: origin?.name ?? "", actor }),
+    fulltexts: () => call<{ rows: FullTextRow[]; have: number; need: number; notRetrievable: number }>("library.review.fulltexts"),
+    matchFiles: (files: DroppedFile[]) => call<MatchProposal[]>("library.review.fulltextMatch", { files }),
+    readCsv: (text: string, files: DroppedFile[]) => call<CsvRow[]>("library.review.fulltextCsvRead", { text, files }),
     attach: (recordId: string, path: string, name: string, origin: string, actor: string, ownedTemp = false) =>
-      call<{ linked?: string; file?: FileRef; hash: string }>("review_fulltext_attach", { recordId, path, name, origin, ownedTemp, actor }),
-    detach: (recordId: string, actor: string) => call("review_fulltext_detach", { recordId, actor }),
-    fulltextInfo: (recordId: string) => call<{ path: string; mime: string; exists: boolean; hash?: string | null }>("review_fulltext_info", { recordId }),
-    fulltextBytes: (recordId: string) => call<Uint8Array>("review_fulltext_bytes", { recordId }),
-    toLibrary: (recordId: string, actor: string) => call<{ sourceId: string }>("review_fulltext_to_library", { recordId, actor }),
-    outcomes: () => call<{ outcome: string; timepoint: string; kind: string; studies: number }[]>("review_outcomes"),
+      call<{ linked?: string; file?: FileRef; hash: string }>("library.review.fulltextAttach", { recordId, path, name, origin, ownedTemp, actor }),
+    detach: (recordId: string, actor: string) => call("library.review.fulltextDetach", { recordId, actor }),
+    fulltextInfo: (recordId: string) => call<{ path: string; mime: string; exists: boolean; hash?: string | null }>("library.review.fulltextInfo", { recordId }),
+    // A binary reply: the existing command, not a catalogue action.
+    fulltextBytes: (recordId: string) => invoke<Uint8Array>("review_fulltext_bytes", { reviewId, recordId }, workspaceId),
+    toLibrary: (recordId: string, actor: string) => call<{ sourceId: string }>("library.review.fulltextToLibrary", { recordId, actor }),
+    outcomes: () => call<{ outcome: string; timepoint: string; kind: string; studies: number }[]>("library.review.outcomes"),
     analyse: (request: { outcome: string; timepoint?: string; options: { measure: string; method: string; hartungKnapp: boolean; level: number }; subgroups: boolean }) =>
-      call<{ analysis: Analysis; input: unknown[]; includedStudies: number }>("review_analyse", { request }),
-    exportFile: (kind: string, viewer: string) => call<ExportFile>("review_export", { kind, viewer }),
-    audit: (offset = 0, limit = 100) => call<{ events: { id: string; at: number; actor: string; actorName: string; kind: string; recordId: string | null; version: number | null; what: string }[]; total: number }>("review_audit", { offset, limit }),
+      call<{ analysis: Analysis; input: unknown[]; includedStudies: number }>("library.review.analyse", { request }),
+    exportFile: (kind: string, viewer: string) => call<ExportFile>("library.review.export", { kind, viewer }),
+    audit: (offset = 0, limit = 100) => call<{ events: { id: string; at: number; actor: string; actorName: string; kind: string; recordId: string | null; version: number | null; what: string }[]; total: number }>("library.review.audit", { offset, limit }),
     aiExtract: (recordId: string, formId: string) => invoke<{ suggested: number }>("review_ai_extract", { reviewId, recordId, formId }, workspaceId),
     aiSuggest: (recordId: string, stage: Stage) => invoke<{ value: Choice; score: number | null; rationale: string; model: string }>("review_ai_suggest", { reviewId, recordId, stage }, workspaceId),
   };
@@ -672,10 +675,10 @@ export function reviewApi(invoke: Invoke, workspaceId: string, reviewId: string)
 export type ReviewApi = ReturnType<typeof reviewApi>;
 
 export const listReviews = (invoke: Invoke, workspaceId: string) =>
-  invoke<{ id: string; name: string; createdAt: number; updatedAt: number; archived: boolean; records: number; included: number; taDone: number; taEligible: number; ftDone: number; ftEligible: number }[]>("review_list", {}, workspaceId);
+  reviewAction<{ id: string; name: string; createdAt: number; updatedAt: number; archived: boolean; records: number; included: number; taDone: number; taEligible: number; ftDone: number; ftEligible: number }[]>(workspaceId, "library.review.list");
 export const createReview = (invoke: Invoke, workspaceId: string, name: string, ownerName: string, template?: string) =>
-  invoke<{ reviewId: string; actor: string }>("review_create", { name, ownerName, template }, workspaceId);
-export const importReviewFile = (invoke: Invoke, workspaceId: string, text: string) => invoke<{ reviewId: string; added: number }>("review_import_review", { text }, workspaceId);
+  reviewAction<{ reviewId: string; actor: string }>(workspaceId, "library.review.create", { name, ownerName, template });
+export const importReviewFile = (invoke: Invoke, workspaceId: string, text: string) => reviewAction<{ reviewId: string; added: number }>(workspaceId, "library.review.importReview", { text });
 
 // ── Who is screening (a local profile per review, until sync brings accounts) ─────────────
 

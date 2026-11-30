@@ -1,0 +1,26 @@
+{
+  "name": "zenodo-record",
+  "url": "https://zenodo.org/records/1234",
+  "originalUrl": "https://zenodo.org/records/1234",
+  "outcome": "access-denied",
+  "expected": {
+    "fields": {
+      "itemType": "webpage",
+      "title": "403 Forbidden",
+      "containerTitle": null,
+      "date": null,
+      "abstract": null
+    },
+    "authors": [],
+    "identifiers": {}
+  },
+  "evidence": {
+    "title": "@title",
+    "containerTitle": null,
+    "date": null,
+    "abstract": null,
+    "authors": null,
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}

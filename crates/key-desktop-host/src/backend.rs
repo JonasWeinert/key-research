@@ -5,8 +5,12 @@ mod native_process;
 mod scholarly_resolver;
 #[path = "media_fetch.rs"]
 mod media_fetch;
+#[path = "site_icons.rs"]
+mod site_icons;
 #[path = "media_commands.rs"]
 mod media_commands;
+#[path = "browser_preview.rs"]
+mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
 #[path = "file_run.rs"]
@@ -3215,6 +3219,7 @@ impl Host {
             user_databases,
         };
         host.databases.start_background_checks();
+        host.user_databases.start_auto_add(host.library.store.clone(), host.search.library().clone());
         scholarly_resolver::start_retry_worker(host.search.library().clone());
         Ok(host)
     }
@@ -3329,6 +3334,24 @@ impl Host {
                         let id: String = arg(args, "databaseId")?;
                         json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?)?)
                     }
+                    _ => unreachable!(),
+                }
+            }));
+        }
+        if matches!(command, "store_item_view" | "store_database_add_choices" | "store_database_add_matching" | "store_database_auto_add_rules" | "store_database_remove_auto_add") {
+            return Some(tokio::task::block_in_place(|| {
+                let store = &self.library.store;
+                let library = self.search.library();
+                match command {
+                    "store_item_view" => json_output(user_database::item_view(store, library, &arg::<key_store::ItemRef>(args, "item")?)?),
+                    "store_database_add_choices" => json_output(self.user_databases.add_choices(store, library, &arg::<String>(args, "databaseId")?, &arg::<key_store::ItemRef>(args, "item")?)?),
+                    "store_database_add_matching" => {
+                        let filters: Option<Vec<key_store::Filter>> = arg(args, "filters")?;
+                        let keep: Option<String> = arg(args, "keepAdding")?;
+                        json_output(self.user_databases.add_matching(store, library, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "kind")?, &filters.unwrap_or_default(), keep.as_deref())?)
+                    }
+                    "store_database_auto_add_rules" => json_output(self.user_databases.auto_add_rules(store, &arg::<String>(args, "databaseId")?)?),
+                    "store_database_remove_auto_add" => json_output(self.user_databases.remove_auto_add_rule(store, &arg::<String>(args, "databaseId")?, &arg::<String>(args, "ruleId")?)?),
                     _ => unreachable!(),
                 }
             }));
@@ -3528,14 +3551,21 @@ impl Host {
             headers,
             body: &body,
         };
-        // A note's image arrives as bytes (pasted or dropped) rather than JSON.
-        if command == "store_media_save" {
+        // A note's image arrives as bytes (pasted or dropped) rather than JSON. A media
+        // source's state (`{id, media}`, captions imported in its reader) is key-store's.
+        if command == "store_media_save" && args.get("media").is_none() {
             return self.library.save_media(args, binary, &self.root);
         }
         if command == "file_text_save" && !binary.is_empty() {
             let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
             return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
                 .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+        }
+        if command == "web_clip_save" {
+            return tokio::task::block_in_place(|| browser_preview::save(&self.library, &self.web, args).and_then(json_output));
+        }
+        if command == "web_clip_preview" {
+            return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
         }
         if command.starts_with("web_") {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };

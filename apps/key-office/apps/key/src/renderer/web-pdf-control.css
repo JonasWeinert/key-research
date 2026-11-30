@@ -10,8 +10,8 @@
   gap: 2px;
   max-width: calc(100% - 28px);
   height: 32px;
-  padding: 0 3px 0 4px;
-  border-radius: 12px;
+  padding: 0 4px 0 4px;
+  border-radius: var(--kx-radius-lg);
   /* The reader's floating material, where it defines one. */
   background: var(--key-pdf-material, color-mix(in srgb, var(--key-ui-surface) 72%, transparent));
   backdrop-filter: blur(24px) saturate(1.8);
@@ -23,7 +23,7 @@
     0 2px 6px -2px color-mix(in srgb, var(--key-ui-text) 14%, transparent)
   );
   color: var(--key-ui-text);
-  font: 12.5px/1 var(--key-ui-font, sans-serif);
+  font: var(--kx-font-size-small)/1 var(--key-ui-font, sans-serif);
   transition:
     opacity 0.4s ease,
     transform 0.4s ease;
@@ -43,11 +43,11 @@
 .key-web-pdf button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -81,8 +81,8 @@
 .key-web-pdf-done {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 8px 0 10px;
+  gap: 4px;
+  padding: 0 8px 0 12px;
   color: var(--key-ui-text);
   font-weight: 500;
   white-space: nowrap;

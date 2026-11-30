@@ -12,13 +12,17 @@
     "alarms",
     "<all_urls>",
     "contextMenus",
-    "clipboardWrite"
+    "clipboardWrite",
+    "identity"
   ],
   "background": {
     "scripts": [
       "registry.js",
       "model.js",
       "commands.js",
+      "panel-routing.js",
+      "save-model.js",
+      "pdf-bytes.js",
       "background.js"
     ],
     "persistent": true
@@ -47,6 +51,8 @@
         "editor.js",
         "google-docs.js",
         "trigger.js",
+        "google-docs-read.js",
+        "document-api.js",
         "content.js"
       ],
       "run_at": "document_idle",
@@ -60,7 +66,6 @@
     }
   },
   "browser_action": {
-    "default_popup": "popup.html",
     "default_title": "Key"
   },
   "options_ui": {
@@ -68,9 +73,6 @@
     "open_in_tab": true
   },
   "web_accessible_resources": [
-    "picker.html",
-    "picker.js",
-    "picker.css",
     "model.js",
     "tokens.css",
     "shadow-tokens.css",
@@ -92,5 +94,10 @@
         "mac": "Command+Shift+S"
       }
     }
+  },
+  "sidebar_action": {
+    "default_panel": "panel.html",
+    "default_title": "Key",
+    "open_at_install": false
   }
 }

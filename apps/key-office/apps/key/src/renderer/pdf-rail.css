@@ -57,7 +57,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--key-ui-muted);
   cursor: pointer;
@@ -86,9 +86,9 @@
   display: flex;
   min-width: 196px;
   flex-direction: column;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--key-ui-border);
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--key-ui-surface);
   box-shadow: var(--key-ui-shadow);
   color: var(--key-ui-text);
@@ -108,9 +108,9 @@
   align-items: center;
   gap: 6px;
   height: 24px;
-  padding: 0 10px 0 6px;
+  padding: 0 12px 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;

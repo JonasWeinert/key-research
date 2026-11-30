@@ -19,7 +19,7 @@
   gap: 12px;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 10px;
+  padding: 16px 12px;
   border-right: 0.5px solid var(--kx-line-strong);
   background: var(--kx-bg-sunken);
 }
@@ -30,7 +30,7 @@
   height: 26px;
   margin-bottom: 2px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-fill-2);
   color: var(--kx-text-3);
 }
@@ -49,7 +49,7 @@
   outline: none;
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
 }
 .kx-settings-search input::placeholder {
   color: var(--kx-text-3);
@@ -68,11 +68,11 @@
   height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: transparent;
   color: var(--kx-text);
-  font: 13px var(--kx-font);
+  font: var(--kx-font-size-body) var(--kx-font);
   text-align: left;
 }
 .kx-settings-nav button:hover {
@@ -89,7 +89,7 @@
 .kx-settings-nav-empty {
   margin: 4px 8px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 /* Coloured tiles, as System Settings marks its panes. */
 .kx-settings-glyph {
@@ -99,7 +99,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--glyph);
   color: var(--kx-accent-ink);
 }
@@ -158,7 +158,7 @@
 }
 .kx-settings-body h1 {
   margin: 0;
-  font: 600 15px/1.2 var(--kx-font-display);
+  font: 600 var(--kx-font-size-title3)/1.2 var(--kx-font-display);
   letter-spacing: -0.005em;
 }
 .kx-settings-body .kx-sheet-close {
@@ -169,7 +169,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 24px 28px;
+  padding: 16px 24px 28px;
   animation: kx-settings-in 180ms var(--kx-ease);
 }
 @keyframes kx-settings-in {
@@ -188,12 +188,12 @@
 .kx-settings-group > h3 {
   margin: 0 0 6px 2px;
   color: var(--kx-text);
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
   font-weight: 600;
 }
 .kx-settings-rows {
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: var(--kx-radius-md);
   background: var(--kx-fill);
   box-shadow: inset 0 0 0 0.5px var(--kx-line);
 }
@@ -203,7 +203,7 @@
   align-items: center;
   gap: 12px;
   min-height: 40px;
-  padding: 7px 12px;
+  padding: 8px 12px;
 }
 /* Separators start at the text, as in System Settings. */
 .kx-settings-row + .kx-settings-row::before,
@@ -230,12 +230,12 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-settings-row small {
   overflow: hidden;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.35;
   text-overflow: ellipsis;
 }
@@ -263,7 +263,7 @@
 .kx-settings-footnote {
   margin: 6px 2px 0;
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.4;
 }
 .kx-settings-loading {
@@ -273,19 +273,19 @@
   gap: 8px;
   min-height: 120px;
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* Controls: one size for buttons, pop-ups and fields. */
 .kx-settings-button {
   height: 22px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), 0 0.5px 1px var(--kx-line);
   color: var(--kx-text);
-  font: 500 12px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
   white-space: nowrap;
 }
 .kx-settings-button:hover:not(:disabled) {
@@ -323,12 +323,12 @@
   max-width: 240px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), 0 0.5px 1px var(--kx-line);
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 input.kx-settings-select {
   width: 200px;
@@ -340,14 +340,14 @@ input.kx-settings-select::placeholder {
 .kx-settings-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: 22px;
   padding: 0 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
   color: var(--kx-accent-text);
-  font: 500 12.5px var(--kx-font);
+  font: 500 var(--kx-font-size-small) var(--kx-font);
 }
 .kx-settings-link:hover {
   background: var(--kx-accent-soft);
@@ -358,23 +358,23 @@ input.kx-settings-select::placeholder {
   align-items: center;
   gap: 4px;
   color: var(--kx-green);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
   font-weight: 500;
 }
 .kx-settings-state {
   color: var(--kx-text-3);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 /* One badge style for every small label next to a row's title. */
 .kx-settings-badge,
 .kx-service-badge,
 .kx-proxy-badge {
   flex: none;
-  padding: 0 5px;
-  border-radius: 4px;
+  padding: 0 4px;
+  border-radius: var(--kx-radius-xs);
   background: var(--kx-fill-2);
   color: var(--kx-text-2);
-  font-size: 10.5px;
+  font-size: var(--kx-font-size-caption);
   font-style: normal;
   font-weight: 500;
   line-height: 16px;
@@ -385,10 +385,10 @@ input.kx-settings-select::placeholder {
   flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-text-3);
   color: var(--kx-accent-ink);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 600;
 }
 
@@ -403,12 +403,12 @@ input.kx-settings-select::placeholder {
   gap: 1px;
 }
 .kx-settings-stats strong {
-  font: 600 17px/1.15 var(--kx-font-display);
+  font: 600 var(--kx-font-size-title2)/1.15 var(--kx-font-display);
   font-variant-numeric: tabular-nums;
 }
 .kx-settings-stats span {
   color: var(--kx-text-2);
-  font-size: 11.5px;
+  font-size: var(--kx-font-size-caption);
 }
 .kx-settings-stats > [data-tone="attention"] strong {
   color: var(--kx-red);
@@ -429,7 +429,7 @@ input.kx-settings-select::placeholder {
 }
 .kx-settings-keys dt {
   color: var(--kx-text);
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-settings-keys dd {
   margin: 0;
@@ -438,11 +438,11 @@ input.kx-settings-select::placeholder {
   display: inline-block;
   min-width: 22px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--kx-radius-sm);
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), 0 0.5px 0 var(--kx-line-strong);
   color: var(--kx-text-2);
-  font: 500 11.5px var(--kx-font);
+  font: 500 var(--kx-font-size-caption) var(--kx-font);
   text-align: center;
   letter-spacing: 0.04em;
 }
@@ -458,7 +458,7 @@ input.kx-settings-select::placeholder {
   grid-template-columns: 80px 1fr;
   align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-settings-form label > span {
   color: var(--kx-text-2);
@@ -468,12 +468,12 @@ input.kx-settings-select::placeholder {
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   outline: none;
   background: var(--kx-bg-raised);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong);
   color: var(--kx-text);
-  font: 12.5px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-settings-form input::placeholder {
   color: var(--kx-text-3);
@@ -488,7 +488,7 @@ input.kx-settings-select::placeholder {
 .kx-settings-form .kx-button-primary {
   height: 24px;
   padding: 0 12px;
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 
 /* About */
@@ -496,7 +496,7 @@ input.kx-settings-select::placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 8px 0 24px;
   text-align: center;
 }
@@ -505,18 +505,18 @@ input.kx-settings-select::placeholder {
   gap: 2px;
 }
 .kx-settings-about strong {
-  font: 600 17px/1.2 var(--kx-font-display);
+  font: 600 var(--kx-font-size-title2)/1.2 var(--kx-font-display);
 }
 .kx-settings-about span:not(.kx-settings-appicon) {
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-settings-appicon {
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
-  border-radius: 13px;
+  border-radius: var(--kx-radius-lg);
   background: var(--kx-accent);
   color: var(--kx-accent-ink);
   box-shadow: var(--kx-shadow-card);
@@ -531,18 +531,18 @@ input.kx-settings-select::placeholder {
 .kx-theme-picker > button {
   display: grid;
   justify-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 0;
   border: 0;
   outline: none;
   background: transparent;
   color: var(--kx-text);
-  font: 12px var(--kx-font);
+  font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-theme-picker > button > span:last-child {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 .kx-theme-preview {
   --light-bg: #e9e9ec;
@@ -555,14 +555,14 @@ input.kx-settings-select::placeholder {
   width: 100px;
   height: 64px;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--kx-radius-md);
   background: var(--light-bg);
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), var(--kx-shadow-card);
 }
 .kx-theme-preview > span:first-child {
   position: absolute;
   inset: 10px 10px 0 26px;
-  border-radius: 4px 4px 0 0;
+  border-radius: var(--kx-radius-xs) var(--kx-radius-xs) 0 0;
   background: var(--light-panel);
 }
 .kx-theme-preview > span:last-child {
@@ -571,7 +571,7 @@ input.kx-settings-select::placeholder {
   left: 33px;
   width: 30px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   background: var(--preview-accent);
 }
 .kx-theme-preview[data-theme-preview="dark"] {
@@ -602,9 +602,11 @@ input.kx-settings-select::placeholder {
   padding: 0 6px 2px;
 }
 .kx-settings-scope > small {
-  overflow: hidden;
+  /* Clip long text but leave room for the help button's focus ring. */
+  overflow: clip;
+  overflow-clip-margin: 4px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -613,11 +615,11 @@ input.kx-settings-select::placeholder {
 .kx-settings-picker {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
   height: 24px;
   color: var(--kx-text);
-  font: 600 13px var(--kx-font);
+  font: 600 var(--kx-font-size-body) var(--kx-font);
 }
 .kx-settings-title svg {
   color: var(--kx-text-2);
@@ -626,7 +628,7 @@ input.kx-settings-select::placeholder {
   position: relative;
   margin: 0 -6px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
 }
 .kx-settings-picker:has(select):hover {
   background: var(--kx-fill);
@@ -655,7 +657,7 @@ input.kx-settings-select::placeholder {
 .kx-settings-elsewhere > h4 {
   margin: 4px 6px;
   color: var(--kx-text-3);
-  font-size: 11px;
+  font-size: var(--kx-font-size-caption);
   font-weight: 500;
 }
 .kx-settings-nav .kx-settings-elsewhere button {
@@ -671,10 +673,10 @@ input.kx-settings-select::placeholder {
   align-items: center;
   gap: 8px;
   color: var(--kx-text-2);
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-settings-reset {
-  font-size: 12px;
+  font-size: var(--kx-font-size-small);
 }
 .kx-settings-swatches {
   display: flex;
@@ -689,9 +691,9 @@ input.kx-settings-select::placeholder {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kx-radius-sm);
   background: transparent;
-  font-size: 13px;
+  font-size: var(--kx-font-size-body);
 }
 .kx-settings-swatches > button:hover {
   background: var(--kx-fill-2);

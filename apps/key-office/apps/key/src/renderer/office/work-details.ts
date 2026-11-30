@@ -5,6 +5,7 @@
 // Semantic Scholar), which the host caches in the library and shares between callers. Lookups
 // never block: the card shows what is known at once and fills in; the Citations pane asks for
 // the rest in the background (priority class "background", two at a time) so cards open ready.
+import { libraryAction } from "../actions-library";
 import { useEffect, useState } from "react";
 import type { WorkInfo } from "@key/docx-ui";
 import type { ScholarlyMetadata } from "@key-reader/engines/types";
@@ -44,13 +45,13 @@ export function librarySource(invoke: Invoke, workspaceId: string, id: string): 
 const lookups = new Map<string, Promise<ScholarlyMetadata>>();
 const found = new Map<string, ScholarlyMetadata>();
 /** The readers' lookup for a DOI, one request per DOI per window (failures are asked again). */
-export function lookupDoi(invoke: Invoke, workspaceId: string, doi: string, priority: PriorityClass): Promise<ScholarlyMetadata> {
+export function lookupDoi(workspaceId: string, doi: string, priority: PriorityClass): Promise<ScholarlyMetadata> {
   const key = bareDoi(doi)!;
   const known = found.get(key);
   if (known) return Promise.resolve(known);
   let pending = lookups.get(key);
   if (!pending) {
-    pending = invoke<ScholarlyMetadata>("scholarly_lookup_resource", { resource: `https://doi.org/${key}`, $priority: priority }, workspaceId).then(
+    pending = libraryAction("library.scholarly.lookup", { workspaceId, resource: `https://doi.org/${key}` }, { priority }).then(
       (metadata) => {
         found.set(key, metadata);
         lookups.delete(key);
@@ -92,7 +93,7 @@ export function prefetchAbstracts(invoke: Invoke, workspaceId: string, works: Wo
         // Library works keep their abstract: ask only when the record has none.
         const source = work.libraryId && work.status === "certain" ? await librarySource(invoke, workspaceId, work.libraryId) : null;
         if (source?.abstract?.trim()) return;
-        await lookupDoi(invoke, workspaceId, doi, "background").catch(() => queued.delete(doi));
+        await lookupDoi(workspaceId, doi, "background").catch(() => queued.delete(doi));
       },
     });
   }
@@ -142,7 +143,7 @@ export function useWorkMetadata(invoke: Invoke, workspaceId: string, work: WorkI
   const doi = bareDoi(record?.doi ?? work?.doi);
   // Look up only what the library and the document don't say.
   const wants = !!doi && (libraryId ? source?.id === libraryId && !record?.abstract?.trim() : !(work && documentAbstract(work)));
-  const [lookup, retry] = useRetryingLookup<ScholarlyMetadata>(wants ? doi! : null, () => lookupDoi(invoke, workspaceId, doi!, "foreground"), { channel: "scholarly" });
+  const [lookup, retry] = useRetryingLookup<ScholarlyMetadata>(wants ? doi! : null, () => lookupDoi(workspaceId, doi!, "foreground"), { channel: "scholarly" });
   if (!work) return { lookup, retry };
   const value = lookup.status === "ready" ? lookup.value : lookedUp(doi);
   return { metadata: metadataOf(work, record, value), lookup, retry };

@@ -1,3 +1,4 @@
+import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
@@ -24,9 +25,9 @@ export function sourceRef(source: Source): SourceRef {
 /** A search entry as the note pickers show and insert it. */
 /** The headings of notes whose title matches `title` that match `heading` (all of them when it is
  *  empty), as link targets `key://note/<id>#heading:<slug>`. */
-export async function noteHeadingRefs(invoke: Invoke, workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
+export async function noteHeadingRefs(workspaceId: string, split: { title: string; heading: string }): Promise<SourceRef[]> {
   const { searchTitles } = await import("./unified-search");
-  const notes = split.title ? (await searchTitles(invoke, workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
+  const notes = split.title ? (await searchTitles(workspaceId, split.title, { kinds: ["note"], limit: 4 })).filter((f) => f.kind === "note") : [];
   const words = split.heading.toLowerCase();
   const out: SourceRef[] = [];
   for (const found of notes) {
@@ -81,12 +82,12 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       const { searchTitles } = await import("./unified-search");
       // "Plan#Methods": a heading of a note, as documents' headings are linked.
       const split = splitHeadingQuery(query);
-      if (split) return noteHeadingRefs(invoke, workspaceId, split);
-      return (await searchTitles(invoke, workspaceId, query, { limit: 6 })).map(foundRef);
+      if (split) return noteHeadingRefs(workspaceId, split);
+      return (await searchTitles(workspaceId, query, { limit: 6 })).map(foundRef);
     },
     searchItemsMore: async (query: string): Promise<SourceRef[]> => {
       const { searchAll } = await import("./unified-search");
-      const merged = await searchAll(invoke, workspaceId, query, { limit: 8 });
+      const merged = await searchAll(workspaceId, query, { limit: 8 });
       return [...merged.titles, ...merged.text, ...merged.meaning].map(foundRef);
     },
     citeLabel: async (ref: SourceRef, page?: number) => {
@@ -97,7 +98,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     // A note's citations in one call (numbering and disambiguation across the note).
     formatCitations: async (cites: { id: string; page?: number }[]) => {
       const { renderCitations } = await import("./cite");
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: cites.map((c) => ({ items: [{ id: c.id, locator: c.page === undefined || c.page < 0 ? undefined : String(c.page + 1) }] })),
         bibliography: false,
       });
@@ -106,7 +107,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     // The note's citations and its reference list together, in the note's style when it has one.
     renderCitations: async (request: NoteCiteRequest): Promise<NoteCiteResult> => {
       const { renderCitations } = await import("./cite");
-      const out = await renderCitations(invoke, workspaceId, {
+      const out = await renderCitations(workspaceId, {
         citations: request.citations,
         ids: request.ids,
         bibliography: request.bibliography,
@@ -116,10 +117,10 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
       return { citations: out.citations.map((c) => c.text), hrefs: out.hrefs, bibliography: out.bibliography && { entries: out.bibliography.entries, hangingIndent: out.bibliography.hangingIndent }, style: out.style };
     },
     checkCitations: async (request: { citations: NoteCiteRequest["citations"]; bibliographyIds?: string[]; style?: string; locale?: string }) =>
-      (await invoke<{ issues: NoteCheckIssue[] }>("store_cite_check", request, workspaceId)).issues,
+      (await libraryAction("library.cite.check", { workspaceId, ...request })).issues,
     listCitationStyles: async () => {
       const { listStyles } = await import("./cite");
-      return listStyles(invoke, workspaceId);
+      return listStyles(workspaceId);
     },
     restoreSource: async (id: string) => {
       await libraryAction("library.source.trash", { ids: [id], trashed: false, workspaceId });
@@ -127,7 +128,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
     },
     formatBibliography: async (ids: string[]) => {
       const { bibliography } = await import("./cite");
-      const bib = await bibliography(invoke, workspaceId, ids);
+      const bib = await bibliography(workspaceId, ids);
       return bib && { entries: bib.entries, hangingIndent: bib.hangingIndent };
     },
     onOpenItem: (item: ItemLink) => void import("./item-links").then(({ openItem }) => openItem(invoke, workspaceId, item)),
@@ -145,8 +146,8 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         if (!source) return;
         if(source.kind==="image"||source.kind==="video") {
           const {openMediaSource,focusMediaSource}=await import("./media-open");
-          if(annotationId){const annotations=await invoke<{id:string;anchor:import("./media-types").MediaAnchor}[]>("library_annotations",{hash:source.id},workspaceId);const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
-          await openMediaSource(invoke,workspaceId,source.id,undefined,source.title);
+          if(annotationId){const annotations=await libraryAction("library.highlights.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
+          await openMediaSource(workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;
@@ -161,7 +162,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
             workspaceId,
           });
           // A place in the PDF (a highlight or a quoted page): scroll there and light it up.
-          if (page !== undefined || annotationId) await key.tabAction("reader-focus", { workspaceId, documentHash, page, annotationId, text: quote });
+          if (page !== undefined || annotationId) await shellUi.readerFocus({ workspaceId, documentHash, page, annotationId, text: quote });
         } else if (source.filePath && source.kind === "web") {
           // A saved web page opens in its reader, at the highlight or the quoted passage.
           const { openWebPage } = await import("./web-page-open");

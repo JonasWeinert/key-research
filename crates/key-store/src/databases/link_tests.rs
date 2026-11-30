@@ -1,0 +1,129 @@
+//! Links attached to any column, tag and collection link ends, and two-way relations.
+use super::*;
+use serde_json::json;
+
+fn store() -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    (dir, store)
+}
+fn table(store: &Store, id: &str) {
+    let schema: Schema = serde_json::from_value(json!({"columns":[
+        {"id":"title","name":"Title","type":"title","config":{}},
+        {"id":"notes","name":"Notes","type":"text","config":{}},
+        {"id":"n","name":"Score","type":"number","config":{}}
+    ],"titleColumn":"title","views":[]})).unwrap();
+    store.create_database(id, &schema).unwrap();
+}
+fn rev(store: &Store, id: &str) -> i64 {
+    store.database(id).unwrap().unwrap().revision
+}
+fn apply(store: &Store, id: &str, ops: serde_json::Value) -> DatabaseApplyResult {
+    let ops: Vec<DatabaseOp> = serde_json::from_value(ops).unwrap();
+    store.apply_database_ops(id, rev(store, id), &ops).unwrap()
+}
+fn backlinks(store: &Store, kind: &str, id: &str) -> Vec<String> {
+    store.item_links(kind, id).unwrap().backlinks.iter().map(|l| l.from.anchor.clone().unwrap_or_default()).collect()
+}
+
+#[test]
+fn any_column_holds_links_that_are_indexed_resolved_and_pruned() {
+    let (_dir, store) = store();
+    table(&store, "db");
+    let source = store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"Linked work","tags":["malaria"]})).unwrap()).unwrap();
+    let collection = store.create_collection("Reading list", None, None).unwrap();
+    apply(&store, "db", json!([{"type":"addRow","rowId":"r","rank":"A","cells":{"title":"Row","notes":"see"}}]));
+    let refs = json!([{"kind":"source","id":source.id},{"kind":"tag","id":"malaria"},{"kind":"collection","id":collection.id},{"kind":"source","id":source.id}]);
+    let applied = apply(&store, "db", json!([{"type":"setCellLinks","rowId":"r","columnId":"notes","refs":refs}]));
+    let cells = &applied.rows[0].cells;
+    assert_eq!(cells["notes"], "see", "the value stays");
+    assert_eq!(cell_links(cells, "notes").len(), 3, "duplicates collapse");
+    assert_eq!(backlinks(&store, "source", &source.id), vec!["row:r"]);
+    // A later edit of the value keeps the links.
+    let edited = apply(&store, "db", json!([{"type":"setCell","rowId":"r","columnId":"notes","value":"changed"}]));
+    assert_eq!(cell_links(&edited.rows[0].cells, "notes").len(), 3);
+    // Tag and collection ends resolve to their names; an unused tag does not exist.
+    let ends = store.resolve_item_refs(&[ItemRef::new("tag", "malaria", None), ItemRef::new("collection", &collection.id, None), ItemRef::new("tag", "unused", None)]).unwrap();
+    assert_eq!((ends[0].title.as_str(), ends[0].exists), ("malaria", true));
+    assert_eq!((ends[1].title.as_str(), ends[1].detail.as_deref()), ("Reading list", Some("collection")));
+    assert!(!ends[2].exists);
+    // Relation columns keep their links as their value.
+    let ops: Vec<DatabaseOp> = serde_json::from_value(json!([{"type":"setCellLinks","rowId":"r","columnId":"title","refs":[{"kind":"","id":"x"}]}])).unwrap();
+    assert!(store.apply_database_ops("db", rev(&store, "db"), &ops).is_err());
+    // Clearing removes the map; deleting the column drops its links.
+    let cleared = apply(&store, "db", json!([{"type":"setCellLinks","rowId":"r","columnId":"notes","refs":[]}]));
+    assert!(!cleared.rows[0].cells.contains_key(CELL_LINKS));
+    apply(&store, "db", json!([{"type":"setCellLinks","rowId":"r","columnId":"n","refs":[{"kind":"source","id":source.id}]}]));
+    apply(&store, "db", json!([{"type":"deleteColumn","columnId":"n"}]));
+    let row = apply(&store, "db", json!([{"type":"setCell","rowId":"r","columnId":"notes","value":"x"}])).rows.remove(0);
+    assert!(!row.cells.contains_key(CELL_LINKS));
+    assert!(backlinks(&store, "source", &source.id).is_empty());
+}
+
+#[test]
+fn link_targets_offer_tags_and_collections_only_when_asked() {
+    let (_dir, store) = store();
+    store.insert_source(serde_json::from_value(json!({"kind":"reference","title":"T","tags":["malaria","maths"]})).unwrap()).unwrap();
+    store.create_collection("Malaria review", None, None).unwrap();
+    let all = store.link_targets("mal", &[], 10).unwrap();
+    assert!(!all.iter().any(|t| t.item.kind == "tag" || t.item.kind == "collection"));
+    let asked = store.link_targets("mal", &["tag".into(), "collection".into()], 10).unwrap();
+    let kinds: Vec<_> = asked.iter().map(|t| (t.item.kind.as_str(), t.title.as_str())).collect();
+    assert_eq!(kinds, vec![("tag", "malaria"), ("collection", "Malaria review")]);
+}
+
+#[test]
+fn two_way_relations_mirror_adds_removes_and_deletes_across_databases() {
+    let (_dir, store) = store();
+    table(&store, "papers");
+    table(&store, "people");
+    apply(&store, "people", json!([{"type":"addRow","rowId":"ada","rank":"A","cells":{"title":"Ada"}},{"type":"addRow","rowId":"bo","rank":"B","cells":{"title":"Bo"}}]));
+    let created = apply(&store, "papers", json!([{"type":"addColumn","column":{"id":"authors","name":"Authors","type":"relation","config":{"targetDatabase":"people","kinds":["record"],"twoWay":true,"reverseName":"Papers"}}}]));
+    assert_eq!(created.also_changed.len(), 1);
+    let papers = store.database("papers").unwrap().unwrap().schema;
+    let partner = papers.columns.iter().find(|c| c.id == "authors").unwrap().config["twoWay"].as_str().unwrap().to_string();
+    let people = store.database("people").unwrap().unwrap().schema;
+    let reverse = people.columns.iter().find(|c| c.id == partner).unwrap();
+    assert_eq!((reverse.name.as_str(), reverse.config["twoWay"].as_str()), ("Papers", Some("authors")));
+    let ada = json!({"kind":"record","id":"people","anchor":"row:ada"});
+    let bo = json!({"kind":"record","id":"people","anchor":"row:bo"});
+    let result = apply(&store, "papers", json!([{"type":"addRow","rowId":"p1","rank":"A","cells":{"title":"Paper","authors":[ada]}}]));
+    assert_eq!(result.also_changed[0].0, "people");
+    let back = |row: &str| refs_of(store.database_row("people", row).unwrap().unwrap().cells.get(&partner));
+    let p1 = ItemRef::new("record", "papers", Some("row:p1"));
+    assert_eq!(back("ada"), vec![p1.clone()]);
+    apply(&store, "papers", json!([{"type":"setCell","rowId":"p1","columnId":"authors","value":[bo]}]));
+    assert_eq!((back("ada"), back("bo")), (vec![], vec![p1.clone()]));
+    // Editing the partner side mirrors back.
+    apply(&store, "people", json!([{"type":"setCell","rowId":"ada","columnId":partner,"value":[{"kind":"record","id":"papers","anchor":"row:p1"}]}]));
+    let authors = refs_of(store.database_row("papers", "p1").unwrap().unwrap().cells.get("authors"));
+    assert_eq!(authors.len(), 2);
+    // Deleting a row removes it from its partners.
+    apply(&store, "papers", json!([{"type":"deleteRow","rowId":"p1"}]));
+    assert_eq!((back("ada"), back("bo")), (vec![], vec![]));
+    // Deleting one side makes the other one-way.
+    apply(&store, "papers", json!([{"type":"deleteColumn","columnId":"authors"}]));
+    let people = store.database("people").unwrap().unwrap().schema;
+    assert!(people.columns.iter().find(|c| c.id == partner).unwrap().config.get("twoWay").is_none());
+}
+
+#[test]
+fn turning_on_two_way_mirrors_existing_values_within_one_database() {
+    let (_dir, store) = store();
+    table(&store, "db");
+    apply(&store, "db", json!([
+        {"type":"addColumn","column":{"id":"cites","name":"Cites","type":"relation","config":{"targetDatabase":"db","kinds":["record"]}}},
+        {"type":"addRow","rowId":"a","rank":"A","cells":{"title":"A"}},
+        {"type":"addRow","rowId":"b","rank":"B","cells":{"title":"B","cites":[{"kind":"record","id":"db","anchor":"row:a"}]}}
+    ]));
+    let updated = apply(&store, "db", json!([{"type":"updateColumn","column":{"id":"cites","name":"Cites","type":"relation","config":{"targetDatabase":"db","kinds":["record"],"twoWay":true,"reverseName":"Cited by"}}}]));
+    assert!(updated.also_changed.is_empty());
+    let schema = store.database("db").unwrap().unwrap().schema;
+    let cited_by = schema.columns.iter().find(|c| c.name == "Cited by").unwrap().id.clone();
+    let a = store.database_row("db", "a").unwrap().unwrap();
+    assert_eq!(refs_of(a.cells.get(&cited_by)), vec![ItemRef::new("record", "db", Some("row:b"))]);
+}
+
+fn refs_of(value: Option<&Json>) -> Vec<ItemRef> {
+    value.and_then(Json::as_array).map(|refs| refs.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()).unwrap_or_default()
+}

@@ -1,5 +1,6 @@
 // Risk of bias and certainty of evidence host commands (key_review::certainty), typed. All logic
 // is in Rust; this file only names the calls and their shapes.
+import { reviewAction, type ReviewAction } from "./review-actions";
 import type { Invoke } from "../library-api";
 import type { Analysis, Pooled } from "./review-api";
 
@@ -210,30 +211,30 @@ export interface Sof {
 
 /** Calls bound to one workspace and review. */
 export function certaintyApi(invoke: Invoke, workspaceId: string, reviewId: string) {
-  const call = <T>(command: string, args: Record<string, unknown> = {}) => invoke<T>(command, { reviewId, ...args }, workspaceId);
+  const call = <T>(action: ReviewAction, args: Record<string, unknown> = {}) => reviewAction<T>(workspaceId, action, { reviewId, ...args });
   return {
-    tools: () => call<{ tools: RobTool[]; shipped: RobTool[]; blank: RobTool }>("review_rob_tools"),
-    saveTool: (tool: RobTool, actor: string) => call("review_rob_tool_save", { tool, actor }),
-    deleteTool: (toolId: string, actor: string) => call("review_rob_tool_delete", { toolId, actor }),
-    setup: (setup: { assessors: number | null; blind: boolean | null; tool: string }, actor: string) => call("review_rob_setup", { setup, actor }),
-    studyPlan: (studyId: string, plan: { tool: string; results: string[] | null }, actor: string) => call("review_rob_study", { studyId, plan, actor }),
-    overview: (viewer: string) => call<RobOverview>("review_rob_overview", { viewer }),
-    assessment: (studyId: string, result: string, viewer: string) => call<RobAssessment>("review_rob_assessment", { studyId, result, viewer }),
+    tools: () => call<{ tools: RobTool[]; shipped: RobTool[]; blank: RobTool }>("library.review.robTools"),
+    saveTool: (tool: RobTool, actor: string) => call("library.review.robToolSave", { tool, actor }),
+    deleteTool: (toolId: string, actor: string) => call("library.review.robToolDelete", { toolId, actor }),
+    setup: (setup: { assessors: number | null; blind: boolean | null; tool: string }, actor: string) => call("library.review.robSetup", { setup, actor }),
+    studyPlan: (studyId: string, plan: { tool: string; results: string[] | null }, actor: string) => call("library.review.robStudy", { studyId, plan, actor }),
+    overview: (viewer: string) => call<RobOverview>("library.review.robOverview", { viewer }),
+    assessment: (studyId: string, result: string, viewer: string) => call<RobAssessment>("library.review.robAssessment", { studyId, result, viewer }),
     answer: (studyId: string, result: string, domain: string, question: string | null, value: string, actor: string, extra: { reason?: string; support?: string } = {}) =>
-      call("review_rob_answer", { studyId, result, domain, question, value, actor, ...extra }),
-    evidence: (studyId: string, result: string, evidence: Partial<RobEvidence> & { domain: string }, actor: string, removed = false) => call<string>("review_rob_evidence", { studyId, result, evidence, removed, actor }),
-    complete: (studyId: string, result: string, complete: boolean, actor: string) => call("review_rob_complete", { studyId, result, complete, actor }),
-    final: (studyId: string, result: string, domain: string, value: string, note: string, actor: string) => call("review_rob_final", { studyId, result, domain, value, note, actor }),
-    migrate: (actor: string) => call<{ studies: number }>("review_rob_migrate", { actor }),
-    plots: (toolId: string, result: string | null, options?: AnalysisOptions) => call<RobPlots>("review_rob_plots", { toolId, result, options }),
-    analyse: (outcome: string, timepoint: string, options: AnalysisOptions, subgroups: boolean, mode: string) => call<RobAnalysis>("review_rob_analyse", { outcome, timepoint, options, subgroups, mode }),
-    gradeList: () => call<GradeList>("review_grade_overview"),
-    gradeOutcome: (key: string) => call<GradeOutcome>("review_grade_outcome", { key }),
-    gradePreview: (rating: Rating) => call<GradeOutcome>("review_grade_preview", { rating }),
-    gradeSet: (rating: Rating, actor: string) => call("review_grade_set", { rating, actor }),
-    gradeDelete: (key: string, actor: string) => call("review_grade_delete", { key, actor }),
-    gradeOrder: (order: string[], actor: string) => call("review_grade_order", { order, actor }),
-    sof: () => call<Sof>("review_grade_sof"),
+      call("library.review.robAnswer", { studyId, result, domain, question, value, actor, ...extra }),
+    evidence: (studyId: string, result: string, evidence: Partial<RobEvidence> & { domain: string }, actor: string, removed = false) => call<string>("library.review.robEvidence", { studyId, result, evidence, removed, actor }),
+    complete: (studyId: string, result: string, complete: boolean, actor: string) => call("library.review.robComplete", { studyId, result, complete, actor }),
+    final: (studyId: string, result: string, domain: string, value: string, note: string, actor: string) => call("library.review.robFinal", { studyId, result, domain, value, note, actor }),
+    migrate: (actor: string) => call<{ studies: number }>("library.review.robMigrate", { actor }),
+    plots: (toolId: string, result: string | null, options?: AnalysisOptions) => call<RobPlots>("library.review.robPlots", { toolId, result, options }),
+    analyse: (outcome: string, timepoint: string, options: AnalysisOptions, subgroups: boolean, mode: string) => call<RobAnalysis>("library.review.robAnalyse", { outcome, timepoint, options, subgroups, mode }),
+    gradeList: () => call<GradeList>("library.review.gradeOverview"),
+    gradeOutcome: (key: string) => call<GradeOutcome>("library.review.gradeOutcome", { key }),
+    gradePreview: (rating: Rating) => call<GradeOutcome>("library.review.gradePreview", { rating }),
+    gradeSet: (rating: Rating, actor: string) => call("library.review.gradeSet", { rating, actor }),
+    gradeDelete: (key: string, actor: string) => call("library.review.gradeDelete", { key, actor }),
+    gradeOrder: (order: string[], actor: string) => call("library.review.gradeOrder", { order, actor }),
+    sof: () => call<Sof>("library.review.gradeSof"),
   };
 }
 export type CertaintyApi = ReturnType<typeof certaintyApi>;

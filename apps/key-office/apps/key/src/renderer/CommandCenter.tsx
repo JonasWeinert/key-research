@@ -1,8 +1,11 @@
+import { shellUi } from "./actions-shell";
+import { libraryAction } from "./actions-library";
 import { registerRemoteCommands } from "./commands/remote-commands";
 import type { CommandMetadata } from "./commands/registry";
 import { activeSurface } from "./commands/surface-commands";
 import { activeEditorKind } from "./commands/editor-commands";
 import { installVim } from "./commands/navigation";
+import { installVimEditing } from "./vim/controller";
 import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
 // Copy Citation, Send to… and the shortcut list. Commands act on what is selected
@@ -10,6 +13,7 @@ import ShortcutHints from "./commands/ShortcutHints";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { commandRegistry } from "./commands/registry";
 import { commandSpec, paletteCommands } from "./commands/catalog";
+import { setEffectiveKeymap } from "./contributions/shortcuts";
 import { currentPlatform } from "./commands/keys";
 import { installShortcuts } from "./commands/dispatcher";
 import type { KeyboardSettings } from "../shared/keyboard-settings";
@@ -48,6 +52,8 @@ export default function CommandCenter({
   const current = () => selectedItems();
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
   const context = () => ({ view: viewId, editor: activeEditorKind(), surface: activeSurface(), workspace: !!workspaceId, selected: current().length > 0 });
+  // Menus and buttons label their shortcuts from the same keymap (contributions/shortcuts.ts).
+  setEffectiveKeymap(keyboard?.keymap);
   useEffect(() => installShortcuts(document, commandRegistry, {
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),
@@ -55,6 +61,8 @@ export default function CommandCenter({
   useEffect(() => installVim(document, () => keyboard?.vim === true, id => {
     void commandRegistry.execute(id, context()).catch(error => toast(String(error)));
   }), [keyboard, workspaceId, viewId]);
+  // Vim in notes, documents and decks: modes, operators and motions on the editors' own edits.
+  useEffect(() => installVimEditing(window, { enabled: () => keyboard?.vim === true, keymap: () => keyboard?.keymap ?? {}, platform: currentPlatform() }), [keyboard]);
   useEffect(() => {
     let queued = false, live = true;
     const send = () => {
@@ -74,7 +82,7 @@ export default function CommandCenter({
   }, [viewId]);
   useEffect(() => {
     if (!viewId) return;
-    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => bridge().runViewCommand?.(view, id));
+    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => shellUi.runCommand(view, id));
   }, [viewId, remoteCommands]);
   useEffect(() => onSendTo((items) => setOpen({ mode: "send", items })), []);
   // A highlight sent from a PDF reader.
@@ -105,7 +113,7 @@ export default function CommandCenter({
         case "import-zotero":
           return void window.dispatchEvent(new CustomEvent("key:open-zotero"));
         case "highlights":
-          return workspaceId && void bridge().tabAction("open-content", { section: "highlights", workspaceId });
+          return workspaceId && void shellUi.openContent({ section: "highlights", workspaceId });
         case "copy-link":
           // A text selection copies as usual; the shortcut is for items.
           if (document.getSelection()?.toString()) return;
@@ -154,12 +162,12 @@ export default function CommandCenter({
     const items = open.items;
     const created = async (kind: "canvas" | "note") => {
       if (kind === "canvas") {
-        const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspaceId);
+        const canvas = await libraryAction("library.canvas.create", { workspaceId });
         window.dispatchEvent(new Event("key:canvases-changed"));
         await sendToCanvas(invoke, workspaceId, canvas.id, items);
         openItemAt({ kind: "canvas", id: canvas.id }, "split", "Untitled canvas");
       } else {
-        const note = await invoke<Note>("store_note_save", { id: null, sourceId: null, title: "", body: "" }, workspaceId);
+        const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
         await sendToNote(invoke, workspaceId, note.id, items, mode);
         openItemAt({ kind: "note", id: note.id }, "split", "Untitled note");

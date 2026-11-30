@@ -6,6 +6,7 @@
 // citation, Edit citation opens the editor's bubble (as Enter or ⌃⌘C on the selected citation
 // does); over another manager's, Convert. Details grows it in place: abstract, identifiers,
 // where the document cites it.
+import { shellUi } from "../actions-shell";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CitationsApi, WorkCardHandle, WorkCardRequest, WorkInfo } from "@key/docx-ui";
 import { WorkCardView, type WorkCardState } from "@key-reader/pdfjs/CitationCard";
@@ -13,6 +14,7 @@ import { AddToLibraryButton, LibraryWorks, workKey, type CitedWork, type Library
 import { Icon } from "../icons";
 import { showMenu, type MenuEntry } from "../item-ui";
 import { bridge, type Invoke } from "../library-api";
+import { libraryAction } from "../actions-library";
 import { FloatingWorkCard } from "../floating-work-card";
 import { webResultOf } from "../reader-library-works";
 import { useWorkMetadata } from "./work-details";
@@ -126,7 +128,7 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         // Cancelled in the collection chooser, or nothing was added.
         return api.work(info.key)?.status === "certain" ? { sourceId: api.work(info.key)!.libraryId! } : null;
       },
-      open: (sourceId) => void bridge().tabAction("open-source-page", { workspaceId, sourceId }),
+      open: (sourceId) => void shellUi.openSource({ workspaceId, sourceId }),
       saveToInbox: async (cited) => {
         const info = infoOf(cited);
         if (!info) throw Error("This work isn’t in the document any more");
@@ -134,7 +136,7 @@ export function documentLibraryWorks(api: CitationsApi, invoke: Invoke, workspac
         return id ? "library" : "inbox";
       },
       inInbox: async (list) => {
-        const states = await invoke<{ state: string }[]>("inbox_state", { works: list.map((w) => ({ ...webResultOf(w), landingUrl: w.url ?? null })) }, workspaceId).catch(() => []);
+        const states = await libraryAction("library.inbox.state", { workspaceId, works: list.map((w) => ({ ...webResultOf(w), landingUrl: w.url ?? null })) }).catch(() => []);
         return list.filter((_, i) => states[i]?.state === "inbox").map((w) => w.key);
       },
     });

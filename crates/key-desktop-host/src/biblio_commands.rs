@@ -93,7 +93,8 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             library.openalex.wake();
             json_output(result?)
         })(),
-        "store_biblio_progress" => json_output(progress_slot().lock().map_err(|e| e.to_string()).map(|p| p.clone())),
+        // The progress itself (or null), not a serialized Result around it.
+        "store_biblio_progress" => progress_slot().lock().map_err(|e| e.to_string()).and_then(|p| json_output(p.clone())),
         "store_biblio_history" => import::history(store).and_then(json_output),
         "store_biblio_undo" => arg::<String>(args, "id").and_then(|id| json_output(import::undo(store, &id)?)),
         // A selection (`ids`), a collection or the library, as text or into `path`.
@@ -117,6 +118,8 @@ pub fn dispatch(library: &Library, command: &str, args: &Json, root: &Path) -> O
             None => json_output(export::quick_copy(store, &arg::<Vec<String>>(args, "ids")?, &arg::<String>(args, "format")?)?),
         })(),
         "store_citation_key" => arg::<String>(args, "id").and_then(|id| json_output(store.citation_key(&id)?)),
+        // { keys } -> [id | null], in order: the sources a LaTeX document's cite keys name.
+        "store_citation_key_sources" => arg::<Vec<String>>(args, "keys").and_then(|keys| json_output(store.sources_for_citation_keys(&keys)?)),
         "store_citation_key_set" => (|| {
             let id: String = arg(args, "id")?;
             let key: String = arg(args, "key")?;

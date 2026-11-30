@@ -90,9 +90,9 @@ it("keeps trimmed rename/no-op/error behavior and appearance ownership through t
 
 it("preserves settings helper reads, empty patches, false values, reset nulls and workspace scope", async () => {
   const f = fixture();
-  expect(await workspaceSettings(f.invoke, workspace.id)).toEqual(f.state);
-  await workspaceSettings(f.invoke, workspace.id, {});
-  const updated = await workspaceSettings(f.invoke, workspace.id, { citationStyle: null, lookups: false, findPdfOnAdd: false });
+  expect(await workspaceSettings(workspace.id)).toEqual(f.state);
+  await workspaceSettings(workspace.id, {});
+  const updated = await workspaceSettings(workspace.id, { citationStyle: null, lookups: false, findPdfOnAdd: false });
   expect(updated.effective.lookups).toBe(false); expect(updated.effective.citationStyle).toBe("apa");
   expect(f.calls).toEqual([
     { command: "store_workspace_settings", args: {}, workspaceId: workspace.id },

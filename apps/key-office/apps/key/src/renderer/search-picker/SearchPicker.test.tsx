@@ -7,6 +7,7 @@ import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SearchPicker } from "./SearchPicker";
+import { actionHost, INBOX_ROUTES, type ActionHost } from "../test-action-host";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 (globalThis as { React?: typeof React }).React = React;
@@ -34,10 +35,14 @@ const invoke = vi.fn(async (command: string, args: any = {}) => {
 
 let root: Root | undefined;
 let host: HTMLDivElement;
+// Search everywhere through its typed action (legacy store_find refused unless B1_LEGACY).
+let typed: ActionHost;
 beforeEach(() => {
   localStorage.clear();
   finds.length = 0;
   (window as any).key = { on: () => () => {}, tabAction: async () => {}, tabs: async () => ({ tabs: [] }), thumbnail: async () => null };
+  typed = actionHost(invoke, INBOX_ROUTES);
+  typed.install();
   (window as any).requestAnimationFrame = (fn: () => void) => setTimeout(fn, 0);
   Element.prototype.scrollIntoView = () => {};
   host = document.createElement("div");
@@ -63,7 +68,7 @@ const tab = (name: string) => Array.from(host.querySelectorAll<HTMLElement>('[ro
 function render(width: number) {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
   root = createRoot(host);
-  act(() => root!.render(<SearchPicker mode="search" invoke={invoke} workspaceId="w" placeholder="Search" start={{ kinds: [], filters: [] }} onClose={() => {}} />));
+  act(() => root!.render(<SearchPicker mode="search" invoke={typed.invoke} workspaceId="w" placeholder="Search" start={{ kinds: [], filters: [] }} onClose={() => {}} />));
 }
 
 describe("SearchPicker", () => {

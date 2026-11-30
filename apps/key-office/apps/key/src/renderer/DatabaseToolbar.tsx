@@ -11,7 +11,7 @@ import type { Invoke } from "./library-api";
 import { Icon } from "./icons";
 import { DatabaseAddMenu } from "./DatabaseAddMenu";
 
-export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary, customLayout = false }: {
+export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filter, operators, invoke, workspaceId, search, onSearch, onViewChange, onFilter, filterRequest, onAddFromLibrary, onAutoAddRules, customLayout = false }: {
   columns: DatabaseColumn<T>[];
   storedColumns: StoredColumn[];
   viewState: DatabaseViewState;
@@ -25,6 +25,7 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
   onFilter: (filter: DatabaseFilter | null) => void;
   filterRequest?: { columnId: string; token: number };
   onAddFromLibrary: () => void;
+  onAutoAddRules?: () => void;
   customLayout?: boolean;
 }) {
   const [filterOpen, setFilterOpen] = useState(false);
@@ -59,7 +60,8 @@ export function UserDatabaseToolbar<T>({ columns, storedColumns, viewState, filt
         onBlur={() => { if (!search) setSearchOpen(false); }} onKeyDown={event => { if (event.key === "Escape") { onSearch(""); setSearchOpen(false); } }} /> :
         <Button type="button" className="kx-control" aria-label="Search database" onClick={() => setSearchOpen(true)}><Icon name="search" size={14} /></Button>}
     </div>
-    <DatabaseAddMenu label="Database options" onAddFromLibrary={onAddFromLibrary} />
+    <Button type="button" className="kx-control key-db-add-library" aria-label="Add from library" title="Add from library" onClick={onAddFromLibrary}><Icon name="plus" size={14} /><span className="key-db-toolbar-label">Add from library</span></Button>
+    <DatabaseAddMenu label="Database options" onAddFromLibrary={onAddFromLibrary} onAutoAddRules={onAutoAddRules} />
   </div>
   <DatabaseFilterChips filter={filter} columns={storedColumns} operators={operators} invoke={invoke} workspaceId={workspaceId} onChange={onFilter} />
   </>;

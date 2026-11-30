@@ -22,8 +22,8 @@
   align-content: center;
   flex: none;
   width: var(--key-rail-reach);
-  padding: 5px 0;
-  border-radius: 8px;
+  padding: 4px 0;
+  border-radius: var(--kx-radius-md);
   pointer-events: auto;
   opacity: 0.7;
   /* At rest a thin halo in the window colour keeps the ticks legible over any page. */
@@ -53,7 +53,7 @@
   margin: 0;
   padding: 0 0 0 4px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--kx-radius-xs);
   background: transparent;
   color: var(--key-ui-muted);
   cursor: pointer;
@@ -76,7 +76,7 @@
 }
 .key-preview-rail-ticks > button[aria-current] .key-preview-rail-tick {
   height: 3px;
-  border-radius: 1.5px;
+  border-radius: var(--kx-radius-hair);
 }
 .key-preview-rail-ticks > button:focus-visible {
   outline: 2px solid var(--key-ui-focus);
@@ -86,7 +86,7 @@
   display: block;
   width: var(--key-rail-tick);
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--kx-radius-hair);
   background: currentColor;
   transform-origin: left center;
   /* Longest and thickest under the pointer, falling off over the ticks either side. */
@@ -146,7 +146,7 @@
 .key-preview-rail-card {
   flex-shrink: 0;
   width: 172px;
-  padding: 7px;
+  padding: 8px;
   border: 1px solid var(--key-ui-border);
   border-radius: var(--key-ui-radius-lg, 12px);
   background: var(--key-ui-surface);

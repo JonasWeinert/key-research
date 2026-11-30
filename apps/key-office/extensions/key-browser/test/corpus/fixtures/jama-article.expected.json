@@ -1,0 +1,45 @@
+{
+  "name": "jama-article",
+  "url": "https://jamanetwork.com/journals/jama/fullarticle/2761044",
+  "originalUrl": "https://doi.org/10.1001/jama.2020.1585",
+  "outcome": "page",
+  "expected": {
+    "fields": {
+      "itemType": "journalArticle",
+      "title": "Clinical Characteristics of 138 Hospitalized Patients With 2019 Novel Coronavirus–Infected Pneumonia in Wuhan, China",
+      "containerTitle": "JAMA",
+      "date": "2020/03/17",
+      "abstract": "Importance In December 2019, novel coronavirus (2019-nCoV)–infected pneumonia (NCIP) occurred in Wuhan, China. The number of cases has increased rapidly but inf"
+    },
+    "authors": [
+      "Dawei Wang",
+      "Bo Hu",
+      "Chang Hu",
+      "Fangfang Zhu",
+      "Xing Liu",
+      "Jing Zhang",
+      "Binbin Wang",
+      "Hui Xiang",
+      "Zhenshun Cheng",
+      "Yong Xiong",
+      "Yan Zhao",
+      "Yirong Li",
+      "Xinghuan Wang",
+      "Zhiyong Peng"
+    ],
+    "identifiers": {
+      "doi": "10.1001/jama.2020.1585",
+      "pmid": "32031570",
+      "issn": "0098-7484"
+    }
+  },
+  "evidence": {
+    "title": "citation_title",
+    "containerTitle": "citation_journal_title",
+    "date": "citation_publication_date",
+    "abstract": "citation_abstract",
+    "authors": "citation_author",
+    "identifiers": "Highwire/DC/PRISM/schema.org identifier or captured page URL; no registry lookup"
+  },
+  "audit": "Observed page metadata and bylines read on 2026-11-30; null means unavailable in the chosen evidence, not invented from the intended article."
+}
