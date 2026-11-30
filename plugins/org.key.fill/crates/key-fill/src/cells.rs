@@ -6,8 +6,10 @@
 // text, notes or highlights), works out each recipe's material again and compares hashes, so
 // an edit that leaves a recipe's material alone marks nothing. Cell rows are journaled with the edit that writes
 // them, so undo puts both the value and its record back.
-use crate::fill::{Passage, Recipe, build_request, material, rule_value};
-use crate::{Result, Store, e, now_ms, patch_source_row, refresh_fts};
+use crate::engine::{Passage, Recipe, build_request, material, rule_value};
+use crate::Fill;
+use key_store::plugin_store::{error as e, write_source};
+use key_store::{Result, now_ms};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -27,9 +29,28 @@ pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
            evidence TEXT NOT NULL DEFAULT '[]', passages TEXT NOT NULL DEFAULT '[]', filled_at INTEGER NOT NULL,
            user_value TEXT, edited_at INTEGER, stale TEXT, stale_at INTEGER, history TEXT NOT NULL DEFAULT '[]',
            PRIMARY KEY (source_id, property));
-         CREATE INDEX IF NOT EXISTS fill_cells_recipe ON fill_cells(recipe_id, stale);",
+         CREATE INDEX IF NOT EXISTS fill_cells_recipe ON fill_cells(recipe_id, stale);
+         -- A property renamed in the library: noted by the database itself (also while fill is
+         -- off), and followed by fill's cells, recipes and runs before fill next reads them.
+         CREATE TABLE IF NOT EXISTS fill_renames (seq INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, new_name TEXT NOT NULL);
+         CREATE TRIGGER IF NOT EXISTS fill_property_renamed AFTER UPDATE OF name ON property_definitions WHEN old.name <> new.name
+         BEGIN INSERT INTO fill_renames(name, new_name) VALUES (old.name, new.name); END;",
     )
     .map_err(e)
+}
+
+/// Follows the properties renamed since fill last looked (in order).
+pub(crate) fn follow_renames(db: &Connection) -> Result<()> {
+    let renames: Vec<(i64, String, String)> = {
+        let mut statement = db.prepare_cached("SELECT seq, name, new_name FROM fill_renames ORDER BY seq").map_err(e)?;
+        let rows = statement.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(e)?;
+        rows.collect::<std::result::Result<_, _>>().map_err(e)?
+    };
+    for (seq, name, new_name) in renames {
+        rename_property(db, &name, &new_name)?;
+        db.execute("DELETE FROM fill_renames WHERE seq = ?", [seq]).map_err(e)?;
+    }
+    Ok(())
 }
 
 fn digest(text: &str) -> String {
@@ -114,7 +135,7 @@ pub(crate) enum UserSide<'a> {
 /// Records an answer; the one before it goes to the history.
 pub(crate) fn record_answer(db: &Connection, answer: &NewAnswer, user: UserSide) -> Result<()> {
     // Follow changes from the first answer on.
-    crate::changes::cursor(db, CONSUMER)?;
+    key_store::changes::cursor(db, CONSUMER)?;
     let now = now_ms();
     let before = db
         .query_row(
@@ -184,7 +205,7 @@ const IGNORED: &[&str] = &["reading", "cited", "references", "collections", "add
 /// Brings cells up to date with the sources that changed: edits by hand are noted, and an
 /// answer whose material (or recipe) changed is marked out of date. Returns the sources read.
 pub(crate) fn sync(db: &Connection, recipes: &[Recipe], limit: usize) -> Result<usize> {
-    let log = crate::changes::read_since(db, CONSUMER, limit)?;
+    let log = key_store::changes::read_since(db, CONSUMER, limit)?;
     let Some(last) = log.last().map(|c| c.seq) else { return Ok(0) };
     let at = now_ms();
     let mut changed: Vec<String> = Vec::new();
@@ -197,7 +218,7 @@ pub(crate) fn sync(db: &Connection, recipes: &[Recipe], limit: usize) -> Result<
     }
     let by_id: HashMap<&str, &Recipe> = recipes.iter().map(|r| (r.id.as_str(), r)).collect();
     for source in &changed {
-        crate::priority::yield_if_needed();
+        key_store::priority::yield_if_needed();
         let cells: Vec<(String, String, String, String, Option<String>, Option<i64>, Option<String>, String)> = {
             let mut statement = db
                 .prepare_cached("SELECT property, recipe_id, input_hash, value, user_value, edited_at, stale, recipe_hash FROM fill_cells WHERE source_id = ?")
@@ -238,7 +259,7 @@ pub(crate) fn sync(db: &Connection, recipes: &[Recipe], limit: usize) -> Result<
             }
         }
     }
-    crate::changes::ack(db, CONSUMER, last)?;
+    key_store::changes::ack(db, CONSUMER, last)?;
     Ok(log.len())
 }
 
@@ -303,11 +324,11 @@ pub(crate) fn tokens_for(db: &Connection, id: &str, recipe: &Recipe) -> Result<u
     Ok((input / 4) as u64 + request["maxTokens"].as_u64().unwrap_or(200) / 2)
 }
 
-impl Store {
+impl Fill<'_> {
     /// Applies pending change notes to the cells (bounded; the rest wait for the next call).
     pub fn fill_sync(&self) -> Result<usize> {
         let recipes = self.fill_recipes()?;
-        let db = self.db()?;
+        let db = self.writer()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let n = sync(&tx, &recipes, 400)?;
         tx.commit().map_err(e)?;
@@ -319,7 +340,7 @@ impl Store {
     pub fn fill_marks(&self) -> Result<Json> {
         self.fill_sync()?;
         let recipes = self.fill_recipes()?;
-        let db = self.read()?;
+        let db = self.reader()?;
         let mut cells: Map<String, Json> = Map::new();
         let mut statement = db
             .prepare("SELECT source_id, property, recipe_id, stale IS NOT NULL, edited_at IS NOT NULL FROM fill_cells WHERE stale IS NOT NULL OR edited_at IS NOT NULL LIMIT 20000")
@@ -346,7 +367,7 @@ impl Store {
     /// The AI-filled cells of one source (for its details panel).
     pub fn fill_source_cells(&self, id: &str) -> Result<Json> {
         self.fill_sync()?;
-        let db = self.read()?;
+        let db = self.reader()?;
         let mut statement = db.prepare("SELECT property, stale IS NOT NULL, edited_at IS NOT NULL, recipe_id FROM fill_cells WHERE source_id = ?").map_err(e)?;
         let rows = statement.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?, r.get::<_, bool>(2)?, r.get::<_, String>(3)?))).map_err(e)?;
         let mut out = Map::new();
@@ -362,7 +383,7 @@ impl Store {
     pub fn fill_cell(&self, id: &str, property: &str) -> Result<Json> {
         self.fill_sync()?;
         let recipes = self.fill_recipes()?;
-        let db = self.read()?;
+        let db = self.reader()?;
         let row = db
             .query_row(
                 "SELECT recipe_id, method, provider, model, value, confidence, evidence, passages, filled_at, user_value, edited_at, stale, stale_at, history, run_id FROM fill_cells WHERE source_id = ?1 AND property = ?2",
@@ -390,7 +411,7 @@ impl Store {
     /// "Use AI answer again": the AI's answer becomes the value again (undoable).
     pub fn fill_cell_use_answer(&self, id: &str, property: &str) -> Result<Json> {
         let ids = vec![id.to_string()];
-        let ((), entry) = self.journaled("fill", &format!("Use the AI answer for “{property}”"), &ids, |db, rec| {
+        let ((), entry) = self.journaled_edit("fill", &format!("Use the AI answer for “{property}”"), &ids, |db, rec| {
             rec.watch_in(db, "fill_cells", "source_id", &ids)?;
             let value: Option<String> = db.query_row("SELECT value FROM fill_cells WHERE source_id = ?1 AND property = ?2", params![id, property], |r| r.get(0)).optional().map_err(e)?;
             let value = parse(Some(value.ok_or("This value has no AI answer")?));
@@ -398,9 +419,7 @@ impl Store {
             properties.insert(property.to_string(), value);
             let mut patch = Map::new();
             patch.insert("properties".into(), Json::Object(properties));
-            patch_source_row(db, id, &patch, now_ms())?;
-            crate::properties::sync_choices(db, id)?;
-            refresh_fts(db, id)?;
+            write_source(db, id, &patch, now_ms())?;
             db.execute("UPDATE fill_cells SET user_value = NULL, edited_at = NULL WHERE source_id = ?1 AND property = ?2", params![id, property]).map_err(e)?;
             Ok(())
         })?;
@@ -410,7 +429,7 @@ impl Store {
     /// "Keep mine": the user's value stays and the cell is no longer marked out of date.
     pub fn fill_cell_keep(&self, id: &str, property: &str) -> Result<Json> {
         let ids = vec![id.to_string()];
-        let ((), entry) = self.journaled("fill", &format!("Keep your value for “{property}”"), &ids, |db, rec| {
+        let ((), entry) = self.journaled_edit("fill", &format!("Keep your value for “{property}”"), &ids, |db, rec| {
             rec.watch_in(db, "fill_cells", "source_id", &ids)?;
             db.execute("UPDATE fill_cells SET stale = NULL, stale_at = NULL WHERE source_id = ?1 AND property = ?2", params![id, property]).map_err(e)?;
             Ok(())
@@ -421,7 +440,7 @@ impl Store {
     /// Out-of-date cells of a recipe (among `ids` when given): what "Fill again" runs over.
     pub fn fill_again_ids(&self, recipe_id: &str, ids: &[String], include_edited: bool) -> Result<Vec<String>> {
         self.fill_sync()?;
-        let db = self.read()?;
+        let db = self.reader()?;
         let mut statement = db
             .prepare("SELECT source_id FROM fill_cells WHERE recipe_id = ?1 AND stale IS NOT NULL AND (?2 OR edited_at IS NULL) ORDER BY stale_at LIMIT 20000")
             .map_err(e)?;
@@ -433,8 +452,9 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
-    use crate::fill::{Recipe, Rule};
-    use crate::{SourceInput, Store};
+    use crate::FillStore;
+    use crate::engine::{Recipe, Rule};
+    use key_store::{SourceInput, Store};
     use serde_json::{Map, Value as Json, json};
 
     fn add(store: &Store, title: &str, abstract_text: &str) -> String {
@@ -448,6 +468,7 @@ mod tests {
 
     fn ai_recipe(store: &Store, on_change: &str) -> Recipe {
         store
+            .fill()
             .save_fill_recipe(Recipe {
                 property: "Sample size".into(),
                 shape: "number".into(),
@@ -462,13 +483,13 @@ mod tests {
 
     /// Runs a recipe over ids with the given answers and accepts them all.
     fn fill(store: &Store, recipe: &Recipe, ids: &[String], answers: &[&str], again: bool, auto: bool) -> String {
-        let run = store.fill_run_create_again(recipe.clone(), ids, false, auto, again, Some("mock"), Some("m1")).unwrap();
-        let next = store.fill_run_next(&run.id, 10).unwrap();
+        let run = store.fill().fill_run_create_again(recipe.clone(), ids, false, auto, again, Some("mock"), Some("m1")).unwrap();
+        let next = store.fill().fill_run_next(&run.id, 10).unwrap();
         for (request, answer) in next["requests"].as_array().unwrap().iter().zip(answers) {
-            store.fill_run_answer(&run.id, request["sourceId"].as_str().unwrap(), Some(answer), None, (100, 10)).unwrap();
+            store.fill().fill_run_answer(&run.id, request["sourceId"].as_str().unwrap(), Some(answer), None, (100, 10)).unwrap();
         }
         if !auto {
-            store.fill_review(&run.id, &[], &[], &Map::new(), true).unwrap();
+            store.fill().fill_review(&run.id, &[], &[], &Map::new(), true).unwrap();
         }
         run.id
     }
@@ -479,12 +500,12 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let a = add(&store, "Alpha", "A trial with n = 40.");
         let recipe = ai_recipe(&store, "mark");
-        let db = store.read().unwrap();
+        let db = store.reader().unwrap();
         let first = super::input_hash(&db, &a, &recipe).unwrap();
         assert_eq!(first, super::input_hash(&db, &a, &recipe).unwrap());
         drop(db);
         store.update_source(&a, &patch(json!({"abstract": "A trial with n = 41."}))).unwrap();
-        assert_ne!(first, super::input_hash(&store.read().unwrap(), &a, &recipe).unwrap());
+        assert_ne!(first, super::input_hash(&store.reader().unwrap(), &a, &recipe).unwrap());
         let renamed = Recipe { name: "Another name".into(), on_change: "refill".into(), auto: true, ..recipe.clone() };
         assert_eq!(super::recipe_hash(&recipe), super::recipe_hash(&renamed));
         let changed = Recipe { instruction: "How many adults?".into(), ..recipe.clone() };
@@ -498,28 +519,28 @@ mod tests {
         let a = add(&store, "Alpha", "A trial with n = 40.");
         let recipe = ai_recipe(&store, "mark");
         fill(&store, &recipe, std::slice::from_ref(&a), &["{\"value\": 40}"], false, false);
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["value"], json!(40));
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["value"], json!(40));
         // The title is not read by this recipe (abstract only): nothing goes out of date.
         store.update_source(&a, &patch(json!({"title": "Alpha, revised"}))).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
         // The abstract is.
         store.update_source(&a, &patch(json!({"abstract": "A trial with n = 44."}))).unwrap();
-        let marks = store.fill_marks().unwrap();
+        let marks = store.fill().fill_marks().unwrap();
         assert_eq!(marks["cells"][&a]["Sample size"]["stale"], json!(true));
         assert_eq!(marks["recipes"][0]["stale"], json!(1));
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["stale"], json!("inputs"));
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["stale"], json!("inputs"));
         // Changed back: up to date again.
         store.update_source(&a, &patch(json!({"abstract": "A trial with n = 40."}))).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
         // A new instruction makes every answer of the recipe out of date; a new name does not.
-        store.save_fill_recipe(Recipe { name: "Renamed".into(), ..recipe.clone() }).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
-        store.save_fill_recipe(Recipe { instruction: "How many adults?".into(), ..recipe.clone() }).unwrap();
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["stale"], json!("recipe"));
+        store.fill().save_fill_recipe(Recipe { name: "Renamed".into(), ..recipe.clone() }).unwrap();
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
+        store.fill().save_fill_recipe(Recipe { instruction: "How many adults?".into(), ..recipe.clone() }).unwrap();
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["stale"], json!("recipe"));
         // A recipe told to do nothing marks nothing.
-        store.save_fill_recipe(Recipe { on_change: "nothing".into(), instruction: "How many adults?".into(), ..recipe }).unwrap();
+        store.fill().save_fill_recipe(Recipe { on_change: "nothing".into(), instruction: "How many adults?".into(), ..recipe }).unwrap();
         store.update_source(&a, &patch(json!({"abstract": "Changed again."}))).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
     }
 
     #[test]
@@ -528,23 +549,24 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let a = add(&store, "Alpha", "");
         let recipe = store
+            .fill()
             .save_fill_recipe(Recipe { property: "Gist".into(), shape: "text".into(), method: "ai".into(), instruction: "Gist".into(), inputs: vec!["notes".into(), "highlights".into()], ..Default::default() })
             .unwrap();
         let note = store.save_note(None, Some(&a), "First", "It works.", None).unwrap();
         store.apply_annotations(&a, &[json!({"id": "h1", "text": "works well"})], &[]).unwrap();
         fill(&store, &recipe, std::slice::from_ref(&a), &["{\"value\": \"Works\"}"], false, false);
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
         // A note's body edited.
         store.save_note(Some(&note.id), Some(&a), "First", "It does not.", None).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
         store.save_note(Some(&note.id), Some(&a), "First", "It works.", None).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
         // A highlight's comment edited.
         store.apply_annotations(&a, &[json!({"id": "h1", "text": "works well", "comment": "but slowly"})], &[]).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
         // A new note.
         store.save_note(None, Some(&a), "Second", "Another.", None).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"][&a]["Gist"]["stale"], json!(true));
     }
 
     #[test]
@@ -555,26 +577,26 @@ mod tests {
         let recipe = ai_recipe(&store, "mark");
         fill(&store, &recipe, std::slice::from_ref(&a), &["{\"value\": 40, \"evidence\": [{\"passage\": \"P1\", \"quote\": \"n = 40\"}]}"], false, false);
         store.edit_sources(std::slice::from_ref(&a), &serde_json::from_value(json!({"patch": {"properties": {"Sample size": 42}}, "byHand": true})).unwrap(), None).unwrap();
-        let cell = store.fill_cell(&a, "Sample size").unwrap();
+        let cell = store.fill().fill_cell(&a, "Sample size").unwrap();
         assert_eq!((cell["value"].clone(), cell["userValue"].clone(), cell["edited"].clone()), (json!(40), json!(42), json!(true)));
         assert_eq!(cell["evidence"][0]["quote"], json!("n = 40"));
         assert_eq!(cell["passages"][0]["label"], json!("Abstract"));
         // Use the AI answer again, then undo that: the edit comes back, both sides kept.
-        store.fill_cell_use_answer(&a, "Sample size").unwrap();
+        store.fill().fill_cell_use_answer(&a, "Sample size").unwrap();
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Sample size"], json!(40));
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["edited"], json!(false));
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["edited"], json!(false));
         store.undo().unwrap();
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Sample size"], json!(42));
-        let cell = store.fill_cell(&a, "Sample size").unwrap();
+        let cell = store.fill().fill_cell(&a, "Sample size").unwrap();
         assert_eq!((cell["value"].clone(), cell["userValue"].clone()), (json!(40), json!(42)));
         // Fill again, many times: the user's value stays, the history keeps the last five.
         for n in 0..7 {
             store.update_source(&a, &patch(json!({"abstract": format!("n = {}", 50 + n)}))).unwrap();
-            let ids = store.fill_again_ids(&recipe.id, &[], true).unwrap();
+            let ids = store.fill().fill_again_ids(&recipe.id, &[], true).unwrap();
             assert_eq!(ids, vec![a.clone()]);
             fill(&store, &recipe, &ids, &[&format!("{{\"value\": {}}}", 50 + n)], true, false);
         }
-        let cell = store.fill_cell(&a, "Sample size").unwrap();
+        let cell = store.fill().fill_cell(&a, "Sample size").unwrap();
         assert_eq!((cell["value"].clone(), cell["userValue"].clone(), cell["stale"].clone()), (json!(56), json!(42), Json::Null));
         assert_eq!(cell["history"].as_array().unwrap().len(), super::HISTORY);
         assert_eq!(cell["history"][0]["value"], json!(55));
@@ -589,19 +611,19 @@ mod tests {
         let recipe = ai_recipe(&store, "mark");
         fill(&store, &recipe, std::slice::from_ref(&a), &["{\"value\": 40}"], false, false);
         store.update_source(&a, &patch(json!({"abstract": "n = 41"}))).unwrap();
-        fill(&store, &recipe, &store.fill_again_ids(&recipe.id, &[], true).unwrap(), &["{\"value\": 41}"], true, false);
+        fill(&store, &recipe, &store.fill().fill_again_ids(&recipe.id, &[], true).unwrap(), &["{\"value\": 41}"], true, false);
         store.update_source(&a, &patch(json!({"properties": {"Sample size": 45}}))).unwrap();
         store.rename_property("Sample size", "Participants").unwrap();
         // Nothing goes out of date by the rename; the edit and the history follow the new name.
-        assert_eq!(store.fill_marks().unwrap()["cells"][&a], json!({"Participants": {"stale": false, "edited": true, "recipe": recipe.id}}));
-        let cell = store.fill_cell(&a, "Participants").unwrap();
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"][&a], json!({"Participants": {"stale": false, "edited": true, "recipe": recipe.id}}));
+        let cell = store.fill().fill_cell(&a, "Participants").unwrap();
         assert_eq!((cell["value"].clone(), cell["userValue"].clone(), cell["history"][0]["value"].clone()), (json!(41), json!(45), json!(40)));
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap(), Json::Null);
-        let renamed = store.fill_recipes().unwrap().into_iter().find(|r| r.id == recipe.id).unwrap();
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap(), Json::Null);
+        let renamed = store.fill().fill_recipes().unwrap().into_iter().find(|r| r.id == recipe.id).unwrap();
         assert_eq!(renamed.property, "Participants");
         // The inputs still count under the new name.
         store.update_source(&a, &patch(json!({"abstract": "n = 50"}))).unwrap();
-        assert_eq!(store.fill_cell(&a, "Participants").unwrap()["stale"], json!("inputs"));
+        assert_eq!(store.fill().fill_cell(&a, "Participants").unwrap()["stale"], json!("inputs"));
     }
 
     #[test]
@@ -610,15 +632,15 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let a = add(&store, "Alpha", "n = 40");
         let recipe = ai_recipe(&store, "mark");
-        let run = store.fill_run_create_again(recipe.clone(), std::slice::from_ref(&a), false, false, false, Some("mock"), Some("m1")).unwrap();
-        store.fill_run_next(&run.id, 10).unwrap();
-        store.fill_run_answer(&run.id, &a, Some("{\"value\": 40}"), None, (1, 1)).unwrap();
+        let run = store.fill().fill_run_create_again(recipe.clone(), std::slice::from_ref(&a), false, false, false, Some("mock"), Some("m1")).unwrap();
+        store.fill().fill_run_next(&run.id, 10).unwrap();
+        store.fill().fill_run_answer(&run.id, &a, Some("{\"value\": 40}"), None, (1, 1)).unwrap();
         let edits: Map<String, Json> = [(a.clone(), json!(39))].into_iter().collect();
-        store.fill_review(&run.id, &[], &[], &edits, false).unwrap();
-        let cell = store.fill_cell(&a, "Sample size").unwrap();
+        store.fill().fill_review(&run.id, &[], &[], &edits, false).unwrap();
+        let cell = store.fill().fill_cell(&a, "Sample size").unwrap();
         assert_eq!((cell["value"].clone(), cell["userValue"].clone(), cell["current"].clone()), (json!(40), json!(39), json!(39)));
-        store.fill_run_undo(&run.id).unwrap();
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap(), Json::Null);
+        store.fill().fill_run_undo(&run.id).unwrap();
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap(), Json::Null);
         assert!(store.source(&a).unwrap().unwrap().properties.get("Sample size").is_none());
     }
 
@@ -635,30 +657,30 @@ mod tests {
         store.update_source(&a, &patch(json!({"abstract": "n = 41"}))).unwrap();
         store.update_source(&b, &patch(json!({"abstract": "n = 51"}))).unwrap();
         // Still settling: nothing yet.
-        assert_eq!(store.fill_auto_candidates_settled(10, 60_000).unwrap(), json!([]));
-        let candidates = store.fill_auto_candidates_settled(10, 0).unwrap();
+        assert_eq!(store.fill().fill_auto_candidates_settled(10, 60_000).unwrap(), json!([]));
+        let candidates = store.fill().fill_auto_candidates_settled(10, 0).unwrap();
         assert_eq!(candidates[0]["ids"], json!([a.clone()]));
         assert_eq!(candidates[0]["again"], json!(true));
         // The automatic run writes directly, and leaves the edited value alone even if asked.
         let run = fill(&store, &recipe, &[a.clone(), b.clone()], &["{\"value\": 41}"], true, true);
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Sample size"], json!(41));
         assert_eq!(store.source(&b).unwrap().unwrap().properties["Sample size"], json!(55));
-        assert_eq!(store.fill_run_summary(&run).unwrap().counts["skipped"], json!(1));
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["history"][0]["value"], json!(40));
+        assert_eq!(store.fill().fill_run_summary(&run).unwrap().counts["skipped"], json!(1));
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["history"][0]["value"], json!(40));
         // The daily limit: the tokens used so far leave no room for another source.
-        store.db().unwrap().execute("UPDATE fill_runs SET tokens_in = 950 WHERE id = ?", [&run]).unwrap();
+        store.writer().unwrap().execute("UPDATE fill_runs SET tokens_in = 950 WHERE id = ?", [&run]).unwrap();
         recipe.daily_tokens = 1_000;
-        recipe = store.save_fill_recipe(recipe).unwrap();
+        recipe = store.fill().save_fill_recipe(recipe).unwrap();
         store.update_source(&a, &patch(json!({"abstract": "n = 42"}))).unwrap();
-        let capped = store.fill_auto_candidates_settled(10, 0).unwrap();
+        let capped = store.fill().fill_auto_candidates_settled(10, 0).unwrap();
         assert_eq!((capped[0]["ids"].clone(), capped[0]["capped"].clone()), (json!([]), json!(true)));
         recipe.daily_tokens = 1_000_000;
-        store.save_fill_recipe(recipe).unwrap();
-        assert_eq!(store.fill_auto_candidates_settled(10, 0).unwrap()[0]["ids"], json!([a.clone()]));
+        store.fill().save_fill_recipe(recipe).unwrap();
+        assert_eq!(store.fill().fill_auto_candidates_settled(10, 0).unwrap()[0]["ids"], json!([a.clone()]));
         // Undo the automatic run: the earlier answer and value come back.
-        store.fill_run_undo(&run).unwrap();
+        store.fill().fill_run_undo(&run).unwrap();
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Sample size"], json!(40));
-        assert_eq!(store.fill_cell(&a, "Sample size").unwrap()["value"], json!(40));
+        assert_eq!(store.fill().fill_cell(&a, "Sample size").unwrap()["value"], json!(40));
     }
 
     #[test]
@@ -667,13 +689,14 @@ mod tests {
         let store = Store::open(dir.path()).unwrap();
         let a = add(&store, "Alpha", "");
         let recipe = store
+            .fill()
             .save_fill_recipe(Recipe { property: "Shout".into(), shape: "text".into(), method: "rule".into(), rule: Rule { kind: "formula".into(), formula: "upper({Title})".into(), ..Default::default() }, ..Default::default() })
             .unwrap();
         fill(&store, &recipe, std::slice::from_ref(&a), &[], false, false);
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Shout"], json!("ALPHA"));
         store.update_source(&a, &patch(json!({"abstract": "Not read"}))).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"], json!({}));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"], json!({}));
         store.update_source(&a, &patch(json!({"title": "Beta"}))).unwrap();
-        assert_eq!(store.fill_marks().unwrap()["cells"][&a]["Shout"]["stale"], json!(true));
+        assert_eq!(store.fill().fill_marks().unwrap()["cells"][&a]["Shout"]["stale"], json!(true));
     }
 }

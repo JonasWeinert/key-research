@@ -223,7 +223,6 @@ impl Store {
             }
         }
         tx.execute("UPDATE property_provenance SET name = ?2 WHERE name = ?1", params![name, new_name]).map_err(e)?;
-        crate::fill_cells::rename_property(&tx, name, new_name)?;
         crate::formula_values::rename(&tx, name, new_name)?;
         crate::formula_values::sync(&tx)?;
         tx.commit().map_err(e)?;

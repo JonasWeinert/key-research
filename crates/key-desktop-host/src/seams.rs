@@ -7,6 +7,11 @@
 //   parseWork <an OpenAlex work> → the work in web search's result shape, or null
 //   filters <WebFilters> → OpenAlex `filter` values
 //   fields → the work fields web search asks for
+//
+// `library.indexer`: the library's indexer, told that values changed (wake → null).
+//
+// `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
+// (record {plugin, tokens} → null).
 use super::web_search::{WebSearch, filters::WebFilters, openalex};
 use key_plugin::{Service, ServiceError};
 use key_safe_http::CancellationToken;
@@ -34,5 +39,26 @@ pub fn openalex(web: Arc<WebSearch>) -> Service {
         }
         "fields" => Ok(json!(openalex::FIELDS)),
         other => Err(ServiceError::from(format!("web.openalex has no method {other}"))),
+    })
+}
+
+pub fn indexer(indexer: key_index::Indexer) -> Service {
+    Arc::new(move |method: &str, _args: &Json| match method {
+        "wake" => {
+            indexer.wake();
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),
+    })
+}
+
+pub fn usage() -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "record" => {
+            let plugin = args["plugin"].as_str().ok_or_else(|| ServiceError::from("Name the plugin".to_string()))?;
+            super::scheduler_host::tokens(plugin, args["tokens"].as_u64().unwrap_or(0));
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("scheduler.usage has no method {other}"))),
     })
 }

@@ -1,6 +1,7 @@
 import { ShellTabControlsSpecimen } from "./action-shell-controls-specimen";
 import { createRoot } from "react-dom/client";
-import FillSheet from "./FillSheet";
+import { seam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import WorkspaceSettings from "./WorkspaceSettings";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
@@ -19,6 +20,12 @@ import "./mac-shell.css";
 import "./menu.css";
 import "./action-specimen.css";
 
+// The fill sheet, from org.key.fill (loaded with the plugin index).
+const FillSheetOf = (props: import("react").ComponentProps<FillUi["Sheet"]>) => {
+  const Sheet = seam<FillUi>("org.key.fill.ui")?.Sheet;
+  return Sheet ? <Sheet {...props} /> : null;
+};
+
 const query = new URLSearchParams(location.search), surface = query.get("surface") ?? "workspace-general";
 if (!["workspace-general", "workspace-indexing", "fill-gallery", "fill-review", "record-page", "shell-tabs"].includes(surface)) throw Error("Unknown control specimen surface");
 document.documentElement.dataset.theme = query.get("theme") === "dark" ? "dark" : "light";
@@ -31,6 +38,6 @@ createRoot(document.getElementById("root")!).render(<main className="key-shell k
     ? <WorkspaceContent viewId="control-view" spec={{ section: "record", workspaceId: specimenWorkspace, record: controlRecord }} visible tabs={{ tabs: [], activeTabId: "control-tab", activeViewId: "control-view" }} />
     : surface.startsWith("workspace-")
     ? <WorkspaceSettings section={surface === "workspace-indexing" ? "indexing" : "workspace"} onSection={noop} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[controlWorkspace]} settings={specimenSettings} info={specimenInfo} onSettings={noop} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} />
-    : <FillSheet invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />}
+    : <FillSheetOf invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />}
   <GlobalDrawerHost />
 </main>);

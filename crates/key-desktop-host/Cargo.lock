@@ -2471,6 +2471,7 @@ dependencies = [
  "key-favicons",
  "key-feeds",
  "key-files",
+ "key-fill",
  "key-index",
  "key-library",
  "key-models",
@@ -2556,6 +2557,19 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "key-fill"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "regex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

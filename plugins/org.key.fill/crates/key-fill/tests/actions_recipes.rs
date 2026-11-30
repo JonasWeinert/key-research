@@ -1,4 +1,5 @@
-use key_actions::{ErrorCode, prepare};
+mod actions;
+use actions::{ErrorCode, prepare};
 use serde_json::{Value, json};
 fn params(mut args: Value) -> Value {
     args["workspaceId"] = json!("one");
@@ -104,7 +105,7 @@ fn recipes_reject_closed_nested_envelopes_and_wrong_scalar_types() {
 }
 #[test]
 fn recipe_schemas_keep_defaultable_fields_closed_and_mark_estimate_sync() {
-    let catalogue = key_actions::desktop_catalogue();
+    let catalogue = actions::desktop_catalogue();
     catalogue.validate().unwrap();
     let specs: Vec<_> = catalogue
         .actions

@@ -2,16 +2,16 @@
 // one whose material (or recipe) changed since is marked out of date. The mark opens a
 // popover with "Your value" and "AI answer" side by side, the passages the answer came from,
 // earlier answers, and "Use AI answer again", "Keep mine" and "Fill again" (with the cost
-// first). All of it is worked out in the host (key-store's fill_cells.rs); this only shows it.
+// first). All of it is worked out in the host (org.key.fill's cells.rs); this only shows it.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { Icon } from "./icons";
-import { bridge, relativeDate, type Invoke } from "./library-api";
-import { libraryAction } from "./actions-library";
-import { workspaceAction } from "./actions-workspace";
-import { Explain } from "./explain";
-import { FormulaValue } from "./formula-display";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { bridge, relativeDate, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/actions-workspace";
+import { Explain } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { FormulaValue } from "../../../apps/key-office/apps/key/src/renderer/formula-display";
 import type { Recipe } from "./FillSheet";
 import "./fill-cells.css";
 
@@ -417,4 +417,18 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
     </div>,
     document.body,
   );
+}
+
+const SourceCellsContext = createContext<Record<string, CellMark>>({});
+
+/** One source's marks, read once for every `SourceFillCellMark` below (its details panel). */
+export function SourceFillCells({ sourceId, children }: { sourceId: string; children: ReactNode }) {
+  const cells = useSourceFillCells(sourceId);
+  return <SourceCellsContext.Provider value={cells}>{children}</SourceCellsContext.Provider>;
+}
+
+/** A property's mark in a source's details, when its cell has one. */
+export function SourceFillCellMark({ sourceId, property }: { sourceId: string; property: string }) {
+  const mark = useContext(SourceCellsContext)[property];
+  return mark ? <FillCellMark sourceId={sourceId} property={property} mark={mark} /> : null;
 }

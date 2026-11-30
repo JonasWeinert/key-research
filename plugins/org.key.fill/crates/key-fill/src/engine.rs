@@ -6,9 +6,9 @@
 // the provider and hands the answer back, and the host validates it into a proposal with
 // evidence. Accepting proposals is one journaled edit per review, so a whole run can be
 // undone; values the user typed are never proposed over.
-use crate::formula::{evaluate_on, parse_date};
-use crate::properties::sync_choices;
-use crate::{Result, Store, e, new_id, now_ms, patch_source_row, refresh_fts};
+use crate::Fill;
+use key_store::plugin_store::{check_formula, error as e, evaluate_formula as evaluate_on, parse_date, source as source_row, write_source};
+use key_store::{Result, new_id, now_ms};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
@@ -34,7 +34,7 @@ pub(crate) fn ensure_schema(db: &Connection) -> Result<()> {
             db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {definition}")).map_err(e)?;
         }
     }
-    crate::fill_cells::ensure_schema(db)
+    crate::cells::ensure_schema(db)
 }
 
 /// The shapes a filled value can take, tied to the property's type.
@@ -117,7 +117,7 @@ impl Recipe {
         if !ON_CHANGE.contains(&self.on_change.as_str()) {
             self.on_change = "mark".into();
         }
-        self.daily_tokens = if self.daily_tokens == 0 { crate::fill_cells::DAILY_TOKENS } else { self.daily_tokens.clamp(1_000, 100_000_000) };
+        self.daily_tokens = if self.daily_tokens == 0 { crate::cells::DAILY_TOKENS } else { self.daily_tokens.clamp(1_000, 100_000_000) };
         match self.method.as_str() {
             "ai" => {
                 if self.instruction.trim().is_empty() || self.instruction.len() > 8192 {
@@ -129,7 +129,7 @@ impl Recipe {
             }
             "rule" => match self.rule.kind.as_str() {
                 "formula" => {
-                    crate::formula::parse(&self.rule.formula).map_err(|e| e.message)?;
+                    check_formula(&self.rule.formula).map_err(|e| e.message)?;
                 }
                 "pattern" => {
                     regex::RegexBuilder::new(&self.rule.pattern).size_limit(1 << 20).build().map_err(|_| "The pattern is not valid".to_string())?;
@@ -230,7 +230,7 @@ fn clip(text: &str, limit: usize) -> String {
 
 /// The passages a recipe reads on source `id`.
 pub(crate) fn material(db: &Connection, id: &str, recipe: &Recipe, inputs: &[String]) -> Result<Vec<Passage>> {
-    let source = db.query_row(&format!("{} WHERE s.id = ?", crate::select_sources()), [id], crate::read_source).optional().map_err(e)?.ok_or("Source not found")?;
+    let source = source_row(db, id)?.ok_or("Source not found")?;
     let mut passages: Vec<Passage> = Vec::new();
     let mut push = |label: String, text: String| {
         if !text.trim().is_empty() {
@@ -415,7 +415,7 @@ pub fn coerce(value: &Json, recipe: &Recipe) -> Result<Json> {
                 let cleaned: String = s.replace([',', ' ', '\u{a0}'], "");
                 let number = regex::Regex::new(r"^-?\d+(\.\d+)?").ok().and_then(|r| r.find(&cleaned).map(|m| m.as_str().to_string()));
                 let n: f64 = number.and_then(|n| n.parse().ok()).ok_or("The answer is not a number")?;
-                crate::formula::Value::Num(n).to_json()
+                key_store::formula::Value::Num(n).to_json()
             }
             _ => return Err("The answer is not a number".into()),
         },
@@ -454,7 +454,7 @@ pub fn coerce(value: &Json, recipe: &Recipe) -> Result<Json> {
                 _ => return Err("The answer is not a date".into()),
             };
             let days = parse_date(&text).ok_or("The answer is not a date")?;
-            crate::formula::Value::Date(days).to_json()
+            key_store::formula::Value::Date(days).to_json()
         }
         _ => {
             let text = match value {
@@ -559,10 +559,10 @@ fn writable(db: &Connection, id: &str, property: &str, refill: bool) -> Result<(
     Ok((filled, current))
 }
 
-impl Store {
+impl Fill<'_> {
     /// Every source in a collection, or in the library (not in the Trash).
     pub fn fill_scope_ids(&self, collection: Option<&str>) -> Result<Vec<String>> {
-        let db = self.read()?;
+        let db = self.reader()?;
         let sql = match collection {
             Some(_) => "SELECT s.id FROM sources s JOIN source_collections c ON c.source_id = s.id WHERE c.collection_id = ?1 AND s.trashed_at IS NULL AND s.merged_into IS NULL ORDER BY s.added_at LIMIT 20000",
             None => "SELECT id FROM sources WHERE trashed_at IS NULL AND merged_into IS NULL AND ?1 IS NULL ORDER BY added_at LIMIT 20000",
@@ -573,7 +573,8 @@ impl Store {
     }
 
     pub fn fill_recipes(&self) -> Result<Vec<Recipe>> {
-        let db = self.read()?;
+        self.follow_renames()?;
+        let db = self.reader()?;
         let mut statement = db.prepare("SELECT config FROM fill_recipes ORDER BY updated_at DESC").map_err(e)?;
         let rows = statement.query_map([], |r| r.get::<_, String>(0)).map_err(e)?;
         Ok(rows.filter_map(|r| r.ok().and_then(|c| serde_json::from_str(&c).ok())).collect())
@@ -581,7 +582,7 @@ impl Store {
 
     pub fn save_fill_recipe(&self, recipe: Recipe) -> Result<Recipe> {
         let mut recipe = recipe.validate()?;
-        let db = self.db()?;
+        let db = self.writer()?;
         let before: Option<String> = db.query_row("SELECT config FROM fill_recipes WHERE id = ?", [&recipe.id], |r| r.get(0)).optional().map_err(e)?;
         let was_auto = before.and_then(|b| serde_json::from_str::<Recipe>(&b).ok()).map(|r| (r.auto, r.auto_since));
         recipe.auto_since = match (recipe.auto, was_auto) {
@@ -594,12 +595,12 @@ impl Store {
             params![recipe.id, serde_json::to_string(&recipe).map_err(e)?, now_ms()],
         )
         .map_err(e)?;
-        crate::fill_cells::recipe_changed(&db, &recipe)?;
+        crate::cells::recipe_changed(&db, &recipe)?;
         Ok(recipe)
     }
 
     pub fn delete_fill_recipe(&self, id: &str) -> Result<()> {
-        self.db()?.execute("DELETE FROM fill_recipes WHERE id = ?", [id]).map(|_| ()).map_err(e)
+        self.writer()?.execute("DELETE FROM fill_recipes WHERE id = ?", [id]).map(|_| ()).map_err(e)
     }
 
     /// A recipe as shareable JSON (no ids or dates).
@@ -644,11 +645,11 @@ impl Store {
         if again {
             self.fill_sync()?;
         }
-        let db = self.read()?;
+        let db = self.reader()?;
         let ids = resolve(&db, ids)?;
         let (mut eligible, mut skipped) = (Vec::new(), 0);
         for id in ids.iter().take(20_000) {
-            if writable(&db, id, &recipe.property, recipe.refill)?.0 || (again && crate::fill_cells::cell_state(&db, id, &recipe)?.is_some()) {
+            if writable(&db, id, &recipe.property, recipe.refill)?.0 || (again && crate::cells::cell_state(&db, id, &recipe)?.is_some()) {
                 eligible.push(id.clone());
             } else {
                 skipped += 1;
@@ -704,7 +705,7 @@ impl Store {
             }
             self.save_property_definition(&recipe.property, &config)?;
         }
-        let db = self.db()?;
+        let db = self.writer()?;
         let tx = db.unchecked_transaction().map_err(e)?;
         let id = new_id();
         let now = now_ms();
@@ -718,7 +719,7 @@ impl Store {
             let (mut ok, current) = writable(&tx, source, &recipe.property, recipe.refill)?;
             let mut note = (!ok).then_some("Has a value you entered");
             if !ok && again {
-                match crate::fill_cells::cell_state(&tx, source, &recipe)? {
+                match crate::cells::cell_state(&tx, source, &recipe)? {
                     Some(false) => (ok, note) = (true, None),
                     Some(true) if !auto => (ok, note) = (true, Some("Keeps the value you edited; updates the AI answer")),
                     Some(true) => note = Some("Kept the value you edited"),
@@ -759,7 +760,7 @@ impl Store {
     /// The next requests to send (marked as asked); a rule recipe fills them here instead.
     /// Nothing when the run is paused, cancelled or done.
     pub fn fill_run_next(&self, run: &str, max: usize) -> Result<Json> {
-        let db = self.db()?;
+        let db = self.writer()?;
         let (recipe, status, _) = Self::run_recipe(&db, run)?;
         if status != "running" {
             return Ok(json!({ "requests": [], "status": status }));
@@ -771,9 +772,9 @@ impl Store {
         };
         let mut requests = Vec::new();
         for source in &pending {
-            crate::priority::yield_if_needed();
+            key_store::priority::yield_if_needed();
             if recipe.method == "rule" {
-                let hash = crate::fill_cells::input_hash(&db, source, &recipe).ok();
+                let hash = crate::cells::input_hash(&db, source, &recipe).ok();
                 db.execute("UPDATE fill_items SET input_hash = ?3 WHERE run_id = ?1 AND source_id = ?2", params![run, source, hash]).map_err(e)?;
                 let outcome = rule_value(&db, source, &recipe);
                 store_outcome(&db, run, source, outcome, &[])?;
@@ -784,7 +785,7 @@ impl Store {
             request["sourceId"] = json!(source);
             db.execute(
                 "UPDATE fill_items SET status = 'asked', passages = ?3, input_hash = ?4, attempts = attempts + 1 WHERE run_id = ?1 AND source_id = ?2",
-                params![run, source, serde_json::to_string(&passages).map_err(e)?, crate::fill_cells::passages_hash(&passages)],
+                params![run, source, serde_json::to_string(&passages).map_err(e)?, crate::cells::passages_hash(&passages)],
             )
             .map_err(e)?;
             requests.push(request);
@@ -797,7 +798,7 @@ impl Store {
     /// A provider's answer (or failure) for one source of a run.
     pub fn fill_run_answer(&self, run: &str, source: &str, content: Option<&str>, error: Option<&str>, tokens: (i64, i64)) -> Result<Json> {
         {
-            let db = self.db()?;
+            let db = self.writer()?;
             let (recipe, _, _) = Self::run_recipe(&db, run)?;
             let passages: Vec<Passage> = db
                 .query_row("SELECT passages FROM fill_items WHERE run_id = ?1 AND source_id = ?2", params![run, source], |r| r.get::<_, Option<String>>(0))
@@ -821,13 +822,13 @@ impl Store {
     /// Marks a run done when nothing is waiting; an automatic run then accepts its proposals.
     fn finish_if_done(&self, run: &str) -> Result<String> {
         let (status, auto, waiting): (String, bool, i64) = self
-            .db()?
+            .writer()?
             .query_row("SELECT status, auto, (SELECT count(*) FROM fill_items WHERE run_id = ?1 AND status IN ('pending', 'asked')) FROM fill_runs WHERE id = ?1", [run], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .map_err(e)?;
         if status != "running" || waiting > 0 {
             return Ok(status);
         }
-        self.db()?.execute("UPDATE fill_runs SET status = 'done', updated_at = ?2 WHERE id = ?1", params![run, now_ms()]).map_err(e)?;
+        self.writer()?.execute("UPDATE fill_runs SET status = 'done', updated_at = ?2 WHERE id = ?1", params![run, now_ms()]).map_err(e)?;
         if auto {
             self.fill_review(run, &[], &[], &Map::new(), true)?;
         }
@@ -837,7 +838,7 @@ impl Store {
     /// running | paused | cancelled. Resuming puts asked-but-unanswered sources back.
     pub fn fill_run_set_status(&self, run: &str, status: &str) -> Result<RunSummary> {
         {
-            let db = self.db()?;
+            let db = self.writer()?;
             let (_, current, _) = Self::run_recipe(&db, run)?;
             if current == "done" || current == "cancelled" {
                 return Err("This run has finished".into());
@@ -858,12 +859,12 @@ impl Store {
     }
 
     pub fn fill_run_summary(&self, run: &str) -> Result<RunSummary> {
-        let db = self.db()?;
+        let db = self.writer()?;
         summary(&db, run)
     }
 
     pub fn fill_runs(&self, limit: usize) -> Result<Vec<RunSummary>> {
-        let db = self.db()?;
+        let db = self.writer()?;
         let ids: Vec<String> = {
             let mut statement = db.prepare("SELECT id FROM fill_runs WHERE sample = 0 ORDER BY created_at DESC LIMIT ?").map_err(e)?;
             let rows = statement.query_map([limit.clamp(1, 200) as i64], |r| r.get(0)).map_err(e)?;
@@ -874,7 +875,7 @@ impl Store {
 
     /// A run with its sources: status, proposal, confidence, evidence and the passages read.
     pub fn fill_run(&self, run: &str, offset: usize, limit: usize, passages: bool) -> Result<Json> {
-        let db = self.db()?;
+        let db = self.writer()?;
         let summary = summary(&db, run)?;
         let mut statement = db
             .prepare(
@@ -901,7 +902,7 @@ impl Store {
     /// The passages one source of a run was asked about (the review's evidence).
     pub fn fill_run_passages(&self, run: &str, source: &str) -> Result<Json> {
         let text: Option<String> = self
-            .db()?
+            .writer()?
             .query_row("SELECT passages FROM fill_items WHERE run_id = ?1 AND source_id = ?2", params![run, source], |r| r.get(0))
             .optional()
             .map_err(e)?
@@ -913,7 +914,7 @@ impl Store {
     /// The accepted values are written in one journaled edit, recorded on the run for undo.
     pub fn fill_review(&self, run: &str, accept: &[String], reject: &[String], edits: &Map<String, Json>, all: bool) -> Result<Json> {
         let (recipe, provider, model): (Recipe, Option<String>, Option<String>) = {
-            let db = self.db()?;
+            let db = self.writer()?;
             let (recipe, _, _) = Self::run_recipe(&db, run)?;
             let (provider, model) = db.query_row("SELECT provider, model FROM fill_runs WHERE id = ?", [run], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
             (recipe, provider, model)
@@ -930,7 +931,7 @@ impl Store {
             hash: String,
         }
         let proposals: Vec<Chosen> = {
-            let db = self.db()?;
+            let db = self.writer()?;
             let mut statement = db
                 .prepare("SELECT source_id, value, prior, confidence, coalesce(evidence, '[]'), coalesce(passages, '[]'), coalesce(input_hash, '') FROM fill_items WHERE run_id = ?1 AND status = 'proposed' ORDER BY seq")
                 .map_err(e)?;
@@ -949,7 +950,7 @@ impl Store {
             .map(|mut c| {
                 if let Some(edited) = edits.get(&c.id) {
                     c.value = coerce(edited, &recipe)?;
-                    c.edited = !crate::fill_cells::same_value(&c.value, &c.answer);
+                    c.edited = !crate::cells::same_value(&c.value, &c.answer);
                 }
                 Ok(c)
             })
@@ -960,7 +961,7 @@ impl Store {
         let (accepted, entry) = if ids.is_empty() {
             (Vec::new(), None)
         } else {
-            self.journaled("fill", &label, &ids, |db, rec| {
+            self.journaled_edit("fill", &label, &ids, |db, rec| {
                 rec.watch_in(db, "fill_cells", "source_id", &ids)?;
                 let now = now_ms();
                 let mut accepted = Vec::new();
@@ -971,7 +972,7 @@ impl Store {
                         db.execute("UPDATE fill_items SET status = 'stale', note = 'Changed since the proposal' WHERE run_id = ?1 AND source_id = ?2", params![run, c.id]).map_err(e)?;
                         continue;
                     }
-                    let answer = crate::fill_cells::NewAnswer {
+                    let answer = crate::cells::NewAnswer {
                         source: &c.id,
                         recipe: &recipe,
                         run,
@@ -984,8 +985,8 @@ impl Store {
                         input_hash: &c.hash,
                     };
                     // A value the user edited stays; the cell only gets the new AI answer.
-                    if crate::fill_cells::cell_state(db, &c.id, &recipe)? == Some(true) && !c.edited {
-                        crate::fill_cells::record_answer(db, &answer, crate::fill_cells::UserSide::Keep)?;
+                    if crate::cells::cell_state(db, &c.id, &recipe)? == Some(true) && !c.edited {
+                        crate::cells::record_answer(db, &answer, crate::cells::UserSide::Keep)?;
                         db.execute("UPDATE fill_items SET status = 'accepted', note = 'Kept the value you edited' WHERE run_id = ?1 AND source_id = ?2", params![run, c.id]).map_err(e)?;
                         accepted.push(c.id.clone());
                         continue;
@@ -994,9 +995,7 @@ impl Store {
                     properties.insert(recipe.property.clone(), c.value.clone());
                     let mut patch = Map::new();
                     patch.insert("properties".into(), Json::Object(properties));
-                    patch_source_row(db, &c.id, &patch, now)?;
-                    sync_choices(db, &c.id)?;
-                    refresh_fts(db, &c.id)?;
+                    write_source(db, &c.id, &patch, now)?;
                     let provenance = json!({
                         "method": recipe.method, "recipe": recipe.name, "run": run, "provider": provider, "model": model,
                         "inputs": recipe.inputs, "prompt": recipe.instruction, "value": c.value, "edited": c.edited, "confidence": c.confidence, "confirmedAt": now,
@@ -1006,15 +1005,15 @@ impl Store {
                         params![c.id, recipe.property, provenance.to_string()],
                     )
                     .map_err(e)?;
-                    let user = if c.edited { crate::fill_cells::UserSide::Set(&c.value) } else { crate::fill_cells::UserSide::Clear };
-                    crate::fill_cells::record_answer(db, &answer, user)?;
+                    let user = if c.edited { crate::cells::UserSide::Set(&c.value) } else { crate::cells::UserSide::Clear };
+                    crate::cells::record_answer(db, &answer, user)?;
                     db.execute("UPDATE fill_items SET status = 'accepted', value = ?3 WHERE run_id = ?1 AND source_id = ?2", params![run, c.id, c.value.to_string()]).map_err(e)?;
                     accepted.push(c.id.clone());
                 }
                 Ok(accepted)
             })?
         };
-        let db = self.db()?;
+        let db = self.writer()?;
         for id in reject {
             db.execute("UPDATE fill_items SET status = 'rejected' WHERE run_id = ?1 AND source_id = ?2 AND status = 'proposed'", params![run, id]).map_err(e)?;
         }
@@ -1029,7 +1028,7 @@ impl Store {
 
     /// Undoes everything a run wrote (each review's journal entry); its proposals reopen.
     pub fn fill_run_undo(&self, run: &str) -> Result<Json> {
-        let journal: String = self.db()?.query_row("SELECT journal FROM fill_runs WHERE id = ?", [run], |r| r.get(0)).optional().map_err(e)?.ok_or("That fill run is gone")?;
+        let journal: String = self.writer()?.query_row("SELECT journal FROM fill_runs WHERE id = ?", [run], |r| r.get(0)).optional().map_err(e)?.ok_or("That fill run is gone")?;
         let seqs: Vec<i64> = serde_json::from_str(&journal).unwrap_or_default();
         let mut undone = 0;
         for seq in seqs.iter().rev() {
@@ -1037,7 +1036,7 @@ impl Store {
                 undone += 1;
             }
         }
-        let db = self.db()?;
+        let db = self.writer()?;
         let (recipe, _, _) = Self::run_recipe(&db, run)?;
         db.execute(
             "DELETE FROM property_provenance WHERE name = ?2 AND source_id IN (SELECT source_id FROM fill_items WHERE run_id = ?1 AND status = 'accepted')",
@@ -1050,7 +1049,7 @@ impl Store {
     }
 
     pub fn fill_run_delete(&self, run: &str) -> Result<()> {
-        self.db()?.execute("DELETE FROM fill_runs WHERE id = ?", [run]).map(|_| ()).map_err(e)
+        self.writer()?.execute("DELETE FROM fill_runs WHERE id = ?", [run]).map(|_| ()).map_err(e)
     }
 
     /// For recipes kept automatic: new sources (added since it was turned on) that hold no
@@ -1064,7 +1063,7 @@ impl Store {
     pub fn fill_auto_candidates_settled(&self, limit: usize, settle_ms: i64) -> Result<Json> {
         self.fill_sync()?;
         let recipes: Vec<Recipe> = self.fill_recipes()?.into_iter().filter(|r| r.auto || r.on_change == "refill").collect();
-        let db = self.read()?;
+        let db = self.reader()?;
         let limit = limit.clamp(1, 200) as i64;
         let mut out = Vec::new();
         for recipe in recipes {
@@ -1098,14 +1097,14 @@ impl Store {
                     )?,
                 ));
             }
-            let mut room = recipe.daily_tokens.saturating_sub(crate::fill_cells::tokens_today(&db, &recipe.id)?);
+            let mut room = recipe.daily_tokens.saturating_sub(crate::cells::tokens_today(&db, &recipe.id)?);
             for (again, found) in groups {
                 if found.is_empty() {
                     continue;
                 }
                 let mut fits = Vec::new();
                 for id in &found {
-                    let cost = crate::fill_cells::tokens_for(&db, id, &recipe)?;
+                    let cost = crate::cells::tokens_for(&db, id, &recipe)?;
                     if cost > room {
                         break;
                     }
@@ -1239,7 +1238,8 @@ fn store_outcome(db: &Connection, run: &str, source: &str, outcome: Result<Answe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SourceInput;
+    use crate::FillStore;
+    use key_store::{SourceInput, Store};
 
     fn recipe(shape: &str, options: &[&str]) -> Recipe {
         Recipe {
@@ -1294,11 +1294,11 @@ mod tests {
     fn recipes_validate_share_and_come_back() {
         assert!(Recipe { property: "X".into(), shape: "select".into(), method: "ai".into(), instruction: "x".into(), inputs: vec!["abstract".into()], ..Default::default() }.validate().is_err());
         let r = recipe("text", &[]);
-        let shared = Store::export_fill_recipe(&r).to_string();
-        let back = Store::import_fill_recipe(&shared).unwrap();
+        let shared = Fill::export_fill_recipe(&r).to_string();
+        let back = Fill::import_fill_recipe(&shared).unwrap();
         assert_eq!(back.property, "Design");
         assert_ne!(back.id, r.id);
-        assert!(Store::import_fill_recipe("{\"property\": \"x\"}").is_err());
+        assert!(Fill::import_fill_recipe("{\"property\": \"x\"}").is_err());
         for starter in starter_recipes() {
             starter.clone().validate().unwrap_or_else(|e| panic!("{}: {e}", starter.name));
         }
@@ -1317,32 +1317,32 @@ mod tests {
         let b = add(&store, "Beta", "A cohort of n = 900.", json!({}));
         let typed = add(&store, "Gamma", "n = 7", json!({"Sample size": 12}));
         let r = Recipe { property: "Sample size".into(), shape: "number".into(), method: "ai".into(), instruction: "How many?".into(), inputs: vec!["abstract".into()], ..Default::default() };
-        let estimate = store.fill_estimate(r.clone(), &[a.clone(), b.clone(), typed.clone()]).unwrap();
+        let estimate = store.fill().fill_estimate(r.clone(), &[a.clone(), b.clone(), typed.clone()]).unwrap();
         assert_eq!((estimate["eligible"].as_u64(), estimate["skipped"].as_u64()), (Some(2), Some(1)));
-        let run = store.fill_run_create(r.clone(), &[a.clone(), b.clone(), typed.clone()], false, false, Some("mock"), Some("m1")).unwrap();
+        let run = store.fill().fill_run_create(r.clone(), &[a.clone(), b.clone(), typed.clone()], false, false, Some("mock"), Some("m1")).unwrap();
         assert_eq!(run.counts["skipped"], json!(1));
         assert!(store.property_definitions().unwrap().iter().any(|d| d["name"] == "Sample size" && d["type"] == "number"));
-        let next = store.fill_run_next(&run.id, 10).unwrap();
+        let next = store.fill().fill_run_next(&run.id, 10).unwrap();
         let requests = next["requests"].as_array().unwrap();
         assert_eq!(requests.len(), 2);
         assert!(requests[0]["prompt"].as_str().unwrap().contains("n = 40"));
-        store.fill_run_answer(&run.id, &a, Some("{\"value\": 40, \"confidence\": 0.95, \"evidence\": [{\"passage\": \"P1\", \"quote\": \"n = 40\"}]}"), None, (100, 10)).unwrap();
-        let done = store.fill_run_answer(&run.id, &b, Some("{\"value\": 900}"), None, (100, 10)).unwrap();
+        store.fill().fill_run_answer(&run.id, &a, Some("{\"value\": 40, \"confidence\": 0.95, \"evidence\": [{\"passage\": \"P1\", \"quote\": \"n = 40\"}]}"), None, (100, 10)).unwrap();
+        let done = store.fill().fill_run_answer(&run.id, &b, Some("{\"value\": 900}"), None, (100, 10)).unwrap();
         assert_eq!(done["status"], json!("done"));
-        let detail = store.fill_run(&run.id, 0, 50, true).unwrap();
+        let detail = store.fill().fill_run(&run.id, 0, 50, true).unwrap();
         assert_eq!(detail["items"][0]["evidence"][0]["verified"], json!(true));
         assert_eq!(detail["run"]["tokensIn"], json!(200));
         // Someone types a value into Beta before the review: that proposal goes stale.
         store.update_source(&b, serde_json::from_value::<Map<String, Json>>(json!({"properties": {"Sample size": 901}})).as_ref().unwrap()).unwrap();
-        let review = store.fill_review(&run.id, &[], &[], &Map::new(), true).unwrap();
+        let review = store.fill().fill_review(&run.id, &[], &[], &Map::new(), true).unwrap();
         assert_eq!((review["accepted"].as_u64(), review["changedSince"].as_u64()), (Some(1), Some(1)));
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Sample size"], json!(40));
         assert_eq!(store.source(&typed).unwrap().unwrap().properties["Sample size"], json!(12));
         assert_eq!(store.property_provenance(&a).unwrap()["Sample size"]["model"], json!("m1"));
-        let undo = store.fill_run_undo(&run.id).unwrap();
+        let undo = store.fill().fill_run_undo(&run.id).unwrap();
         assert_eq!(undo["undone"], json!(1));
         assert!(store.source(&a).unwrap().unwrap().properties.get("Sample size").is_none());
-        assert_eq!(store.fill_run_summary(&run.id).unwrap().counts["proposed"], json!(1));
+        assert_eq!(store.fill().fill_run_summary(&run.id).unwrap().counts["proposed"], json!(1));
     }
 
     #[test]
@@ -1352,17 +1352,17 @@ mod tests {
         let a = add(&store, "Alpha", "We enrolled n = 1,250 adults.", json!({}));
         let b = add(&store, "Beta", "No numbers here.", json!({}));
         let r = starter_recipes().into_iter().find(|r| r.name == "Sample size (pattern)").unwrap();
-        let run = store.fill_run_create(r, &[a.clone(), b.clone()], false, false, None, None).unwrap();
-        let next = store.fill_run_next(&run.id, 10).unwrap();
+        let run = store.fill().fill_run_create(r, &[a.clone(), b.clone()], false, false, None, None).unwrap();
+        let next = store.fill().fill_run_next(&run.id, 10).unwrap();
         assert_eq!(next["requests"], json!([]));
         assert_eq!(next["status"], json!("done"));
-        let detail = store.fill_run(&run.id, 0, 10, true).unwrap();
+        let detail = store.fill().fill_run(&run.id, 0, 10, true).unwrap();
         assert_eq!(detail["items"][0]["value"], json!(1250));
         assert_eq!(detail["items"][1]["status"], json!("empty"));
         let formula = Recipe { property: "Shout".into(), shape: "text".into(), method: "rule".into(), rule: Rule { kind: "formula".into(), formula: "upper({Title})".into(), ..Default::default() }, ..Default::default() };
-        let run = store.fill_run_create(formula, std::slice::from_ref(&a), true, false, None, None).unwrap();
-        store.fill_run_next(&run.id, 10).unwrap();
-        assert_eq!(store.fill_run(&run.id, 0, 10, true).unwrap()["items"][0]["value"], json!("ALPHA"));
+        let run = store.fill().fill_run_create(formula, std::slice::from_ref(&a), true, false, None, None).unwrap();
+        store.fill().fill_run_next(&run.id, 10).unwrap();
+        assert_eq!(store.fill().fill_run(&run.id, 0, 10, true).unwrap()["items"][0]["value"], json!("ALPHA"));
     }
 
     #[test]
@@ -1370,13 +1370,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::open(dir.path()).unwrap();
         let mut r = Recipe { property: "Shout".into(), shape: "text".into(), method: "rule".into(), auto: true, rule: Rule { kind: "formula".into(), formula: "upper({Title})".into(), ..Default::default() }, ..Default::default() };
-        r = store.save_fill_recipe(r).unwrap();
+        r = store.fill().save_fill_recipe(r).unwrap();
         let a = add(&store, "Alpha", "", json!({}));
-        let candidates = store.fill_auto_candidates(10).unwrap();
+        let candidates = store.fill().fill_auto_candidates(10).unwrap();
         assert_eq!(candidates[0]["ids"], json!([a.clone()]));
-        let run = store.fill_run_create(r, &[a.clone()], false, true, None, None).unwrap();
-        store.fill_run_next(&run.id, 10).unwrap();
+        let run = store.fill().fill_run_create(r, &[a.clone()], false, true, None, None).unwrap();
+        store.fill().fill_run_next(&run.id, 10).unwrap();
         assert_eq!(store.source(&a).unwrap().unwrap().properties["Shout"], json!("ALPHA"));
-        assert_eq!(store.fill_auto_candidates(10).unwrap(), json!([]));
+        assert_eq!(store.fill().fill_auto_candidates(10).unwrap(), json!([]));
     }
 }

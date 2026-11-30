@@ -5,16 +5,16 @@
 // edit or reject each proposal, or undo the whole run. The host builds every request and
 // checks every answer (key-store's fill.rs); main sends them (main/ai/service.ts).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { libraryAction } from "./actions-library";
-import { workspaceAction } from "./actions-workspace";
-import { libraryChanged } from "./library-nav";
-import { bridge, type Collection, type Invoke } from "./library-api";
-import { Explain, Hint } from "./explain";
-import { FormulaValue } from "./formula-display";
-import type { PropertyDefinition } from "./PropertySheets";
-import "./formula-builder.css";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/actions-workspace";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { bridge, type Collection, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { FormulaValue } from "../../../apps/key-office/apps/key/src/renderer/formula-display";
+import type { PropertyDefinition } from "../../../apps/key-office/apps/key/src/renderer/PropertySheets";
+import "../../../apps/key-office/apps/key/src/renderer/formula-builder.css";
 import "./fill.css";
 import "./fill-cells.css";
 

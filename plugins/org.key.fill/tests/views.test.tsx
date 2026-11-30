@@ -2,12 +2,12 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
-import FillSheet, { FillReview, type Recipe, type RunSummary } from "./FillSheet";
-import { FillCellMark, FillCellsProvider, useSourceFillCells } from "./fill-cells";
-import type { Invoke } from "./library-api";
-import { onLibraryChanged } from "./library-nav";
-import { useFillStatus } from "./fill-status";
+vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
+import FillSheet, { FillReview, type Recipe, type RunSummary } from "../ui/FillSheet";
+import { FillCellMark, FillCellsProvider, useSourceFillCells } from "../ui/fill-cells";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { useFillStatus } from "../ui/fill-status";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const workspaceId = "fill-workspace", runId = "run-proof";
 const recipe: Recipe = { id: "recipe-proof", name: "Rule proof", description: "Local test", property: "Flag", shape: "boolean", options: [], method: "rule", task: "custom", instruction: "", inputs: [], sections: [], rule: { kind: "formula", formula: "false", pattern: "", input: "abstract" }, auto: false, refill: false, onChange: "mark", dailyTokens: 250000 };

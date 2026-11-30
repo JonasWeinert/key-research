@@ -1,4 +1,5 @@
-use key_actions::{ErrorCode, prepare};
+mod actions;
+use actions::{ErrorCode, prepare};
 use serde_json::{Value, json};
 fn params(mut args: Value) -> Value {
     args["workspaceId"] = json!("one");
@@ -99,7 +100,7 @@ fn cells_reject_bad_filters_and_hidden_current_scope() {
 }
 #[test]
 fn cell_schemas_disclose_sync_mutations_and_count_result() {
-    let catalogue = key_actions::desktop_catalogue();
+    let catalogue = actions::desktop_catalogue();
     catalogue.validate().unwrap();
     for name in [
         "fill.autoCandidates",

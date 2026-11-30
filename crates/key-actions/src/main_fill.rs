@@ -1,9 +1,86 @@
 //! Main's existing provider driver owns scheduling, secrets and abort signals. These
-//! typed intents prepare calls to it; desktop execution must never bypass that driver.
+//! typed intents prepare calls to it; desktop execution must never bypass that driver. The
+//! rest of `fill.*` is org.key.fill's (plugins/org.key.fill/manifest.json); the recipe
+//! envelope here mirrors its recipe schema.
 use crate::Target;
-use crate::desktop::{Definition, input};
-use crate::fill_recipes::{Recipe, definition, recipe_schema, scope_schema};
-use serde_json::json;
+use crate::desktop::{Definition, input, spec};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct Rule {
+    kind: String,
+    formula: String,
+    pattern: String,
+    input: String,
+}
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+#[allow(dead_code)]
+pub struct Recipe {
+    id: String,
+    name: String,
+    description: String,
+    property: String,
+    shape: String,
+    options: Vec<String>,
+    method: String,
+    task: String,
+    instruction: String,
+    inputs: Vec<String>,
+    sections: Vec<String>,
+    rule: Rule,
+    auto: bool,
+    auto_since: i64,
+    refill: bool,
+    budget: usize,
+    on_change: String,
+    daily_tokens: u64,
+}
+fn recipe_schema() -> Value {
+    let string = json!({"type":"string"});
+    let strings = json!({"type":"array","items":string});
+    json!({"type":"object","additionalProperties":false,"properties":{
+        "id":string,"name":string,"description":string,"property":string,"shape":string,
+        "options":strings,"method":string,"task":string,"instruction":string,"inputs":strings,
+        "sections":strings,"rule":{"type":"object","additionalProperties":false,"properties":{
+            "kind":string,"formula":string,"pattern":string,"input":string}},
+        "auto":{"type":"boolean"},"autoSince":{"type":"integer"},"refill":{"type":"boolean"},
+        "budget":{"type":"integer","minimum":0},"onChange":string,"dailyTokens":{"type":"integer","minimum":0}
+    }})
+}
+fn scope_schema() -> Value {
+    json!({"ids":{"type":["array","null"],"items":{"type":"string"}},
+        "all":{"type":["boolean","null"]},"collectionId":{"type":["string","null"]},
+        "again":{"type":["boolean","null"]}})
+}
+fn definition(
+    name: &str,
+    title: &str,
+    description: &str,
+    mutates: bool,
+    properties: Value,
+    required: &[&str],
+    result: Value,
+    command: &'static str,
+    prepare: fn(Value) -> Result<crate::PreparedCall, String>,
+) -> Definition {
+    Definition {
+        spec: spec(
+            name,
+            title,
+            description,
+            mutates,
+            properties,
+            required,
+            result,
+        ),
+        command,
+        prepare,
+    }
+}
 
 input!(Start, start, "fill_start", {
     recipe: Recipe, ids: Option<Vec<String>>, all: Option<bool>, collection_id: Option<String>,

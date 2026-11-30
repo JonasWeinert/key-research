@@ -64,7 +64,8 @@ import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets
 import { AddSheet } from "./AddSheet";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
-import { FillCellsProvider } from "./fill-cells";
+import { Passthrough, useSeam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { registerSelectionAction } from "./selection-actions";
 import { clickSelection, moveSelection, type ListSelection } from "./list-selection";
 import { useUiView, visibleActionView } from "./actions-react";
@@ -139,6 +140,8 @@ export default function ReferenceLibrary({
   const [focusId, setFocusId] = useState<string>();
   const [anchor, setAnchor] = useState<string>();
   const [inspector, setInspector] = useState<Source>();
+  // Filled cells' marks in the list, while org.key.fill is on.
+  const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
   const [search, setSearch] = useState<SearchState>();
   const [dropping, setDropping] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>();

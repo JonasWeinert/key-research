@@ -1,4 +1,5 @@
-use key_actions::{ErrorCode, prepare};
+mod actions;
+use actions::{ErrorCode, prepare};
 use serde_json::{Value, json};
 fn params(mut args: Value) -> Value {
     args["workspaceId"] = json!("one");
@@ -152,7 +153,7 @@ fn runs_reject_bad_envelopes_before_claiming_or_reviewing_work() {
 }
 #[test]
 fn run_schemas_keep_reads_distinct_from_stored_mutations() {
-    let catalogue = key_actions::desktop_catalogue();
+    let catalogue = actions::desktop_catalogue();
     catalogue.validate().unwrap();
     let specs: Vec<_> = catalogue
         .actions

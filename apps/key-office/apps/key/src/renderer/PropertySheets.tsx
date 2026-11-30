@@ -2,7 +2,8 @@ import { libraryAction } from "./actions-library";
 // Sheets that act on library sources: typed property definitions (create, edit,
 // rename, apply), agent fill, the tag manager and adding a reference by identifier.
 import { useCallback, useEffect, useState } from "react";
-import FillSheet from "./FillSheet";
+import { useSeam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { GlobalDialog } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import type { Invoke, Source } from "./library-api";
@@ -10,6 +11,12 @@ import PropertyEditor, { type PropertyDraft } from "./PropertyEditor";
 import { preparePropertyDraft, renamedOptions } from "./property-draft";
 import { formulaEvaluator, formulaText } from "./formula";
 import TagManagerDialog from "./TagManagerDialog";
+
+/** The fill sheet, while org.key.fill is on (nothing while it is off). */
+export function FillSheet(props: import("react").ComponentProps<FillUi["Sheet"]>) {
+  const Sheet = useSeam<FillUi>("org.key.fill.ui")?.Sheet;
+  return Sheet ? <Sheet {...props} /> : null;
+}
 
 export interface PropertyDefinition {
   name: string;

@@ -1,4 +1,4 @@
-import FillSheet from "./FillSheet";
+import { FillSheet } from "./PropertySheets";
 import {
   Button,
   Input,

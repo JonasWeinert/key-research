@@ -3,12 +3,12 @@
 // recipe at its daily limit shows a quiet note. The main process pushes `fill-progress`; a
 // click opens the review (FillSheet with the run).
 import { useEffect, useState } from "react";
-import type { Invoke } from "./library-api";
-import type { StatusItem } from "../shared/status-items";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { StatusItem } from "../../../apps/key-office/apps/key/src/shared/status-items";
 import type { RunSummary } from "./FillSheet";
-import { onLibraryChanged } from "./library-nav";
-import { workspaceAction } from "./actions-workspace";
-import { libraryAction } from "./actions-library";
+import { onLibraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import { workspaceAction } from "../../../apps/key-office/apps/key/src/renderer/actions-workspace";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 
 interface Bridge {
   on(event: string, callback: (value: unknown) => void): () => void;
