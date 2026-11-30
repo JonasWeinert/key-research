@@ -23,14 +23,14 @@ import type { Invoke } from "./library-api";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = !process.env.B1_LEGACY;
 const routes: Record<string, string> = {
-  "library.source.list": "store_sources", "library.note.save": "store_note_save", "library.note.delete": "store_note_delete",
-  "library.source.trash": "store_trash", "library.index.control": "store_index_control", "library.index.status": "store_status",
-  "library.records.get": "workspace_record", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.note.get": "store_note", "library.links.get": "store_links",
+  "library.source.list": "store_sources", "note.save": "store_note_save", "note.delete": "store_note_delete",
+  "library.source.trash": "store_trash", "search.index.control": "store_index_control", "search.index.status": "store_status",
+  "library.record.get": "workspace_record", "library.property.list": "workspace_attributes", "library.source.get": "store_source", "note.get": "store_note", "link.get": "store_links",
   "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag",
-  "library.people.mergeSuggestions": "store_merge_suggestions", "library.people.merge": "store_merge_people", "library.people.dismissMerge": "store_merge_dismiss",
-  "library.relations.map": "store_relation_map", "library.highlights.list": "library_annotations",
+  "library.person.merge.suggestions": "store_merge_suggestions", "library.person.merge": "store_merge_people", "library.person.merge.dismiss": "store_merge_dismiss",
+  "library.relation.map": "store_relation_map", "annotation.highlight.list": "library_annotations",
 };
-const refreshAction: Record<string, string> = { "library.person.refresh": "person", "library.venue.refresh": "venue" };
+const refreshAction: Record<string, string> = { "metadata.person.refresh": "person", "metadata.venue.refresh": "venue" };
 const migrated = new Set(["store_sources", "store_note_save", "store_note_delete", "store_trash", "store_index_control", "store_status", "workspace_record", "store_person", "store_venue", "store_topic", "store_tag", "store_refresh", "store_merge_suggestions", "store_merge_people", "store_merge_dismiss", "store_relation_map", "library_annotations"]);
 const source = specimenSources[0], ws = "surface-workspace";
 let root: Root, container: HTMLDivElement;

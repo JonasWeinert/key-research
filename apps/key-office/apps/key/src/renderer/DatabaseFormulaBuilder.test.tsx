@@ -18,7 +18,7 @@ it("checks database formulas with database fields and never previews source data
     throw Error(command);
   };
   (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
-    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+    expect(name).toBe("database.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   await act(async () => { root.render(<FormulaBuilder invoke={withDatabaseActions(invoke)} workspaceId="w" formula="bad" database={{ id: "db", columnId: "formula", columns: [{ id: "c", name: "Effort", type: "number", config: {} }] }} onDone={vi.fn()} onCancel={vi.fn()} />); });
@@ -44,7 +44,7 @@ it("shows database blocks and row previews and treats an absent result type as t
     throw Error(command);
   };
   (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
-    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+    expect(name).toBe("database.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host); const done = vi.fn();
   await act(async () => { root.render(<FormulaBuilder invoke={withDatabaseActions(invoke)} workspaceId="w" formula="{Title}" database={{ id: "db", columns: [{ id: "title", name: "Title", type: "title", config: {} }] }} onDone={done} onCancel={vi.fn()} />); });

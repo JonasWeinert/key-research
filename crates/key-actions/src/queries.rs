@@ -151,7 +151,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.facets",
+                "library.source.facets",
                 "Library facets",
                 "Count existing source facets using the same explicit query as the library.",
                 false,

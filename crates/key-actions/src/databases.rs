@@ -292,7 +292,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     }
     vec![
         action!(
-            "library.database.create",
+            "database.create",
             "Create a database",
             true,
             "Create an empty table database with the given title (a Title column and one table view) and return its workspace record.",
@@ -303,7 +303,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             create
         ),
         action!(
-            "library.database.open",
+            "database.open",
             "Open a database",
             false,
             "Read an explicit database's schema (columns with formula result types, title and done columns, saved views), revision and row count.",
@@ -314,7 +314,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             open
         ),
         action!(
-            "library.database.delete",
+            "database.delete",
             "Delete a database",
             true,
             "Delete an explicit database with its rows and record. Returns whether it existed.",
@@ -325,7 +325,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             delete
         ),
         action!(
-            "library.database.window",
+            "database.window",
             "Read a window of rows",
             false,
             "Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead.",
@@ -336,7 +336,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             window
         ),
         action!(
-            "library.database.rowIds",
+            "database.rowIds",
             "List row ids in view order",
             false,
             "List the ids of rows offset..offset+limit in the view's order, with the database revision.",
@@ -347,7 +347,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             row_ids
         ),
         action!(
-            "library.database.rowPosition",
+            "database.rowPosition",
             "Find a row's position",
             false,
             "Find an explicit row's zero-based position in the view, or null when the view does not show it.",
@@ -358,7 +358,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             row_position
         ),
         action!(
-            "library.database.row",
+            "database.row",
             "Read a row",
             false,
             "Read an explicit row with its cells, body and parent, or null when there is none.",
@@ -369,7 +369,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             row
         ),
         action!(
-            "library.database.cellRefs",
+            "database.cellRefs",
             "Page a relation cell",
             false,
             "Read references offset..offset+limit of an explicit row's relation cell, resolved, with the total.",
@@ -380,7 +380,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             cell_refs
         ),
         action!(
-            "library.database.resolve",
+            "database.resolve",
             "Resolve references",
             false,
             "Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order.",
@@ -391,7 +391,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             resolve
         ),
         action!(
-            "library.database.suggestions",
+            "database.suggestions",
             "Suggest rows",
             false,
             "Read a window of an explicit database's rows whose title matches the search, with its title column.",
@@ -402,7 +402,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             suggestions
         ),
         action!(
-            "library.database.rankBetween",
+            "database.rankBetween",
             "Rank between two rows",
             false,
             "Compute an ordering key strictly between left and right; null means the start or the end.",
@@ -413,7 +413,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             rank_between
         ),
         action!(
-            "library.database.operators",
+            "database.operators",
             "Filter operators by column type",
             false,
             "List the filter operators each explicit column type supports. Unknown types fail.",
@@ -424,7 +424,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             operators
         ),
         action!(
-            "library.database.formulaCheck",
+            "database.formula.check",
             "Check a row formula",
             false,
             "Check a row formula against an explicit database's columns: ok, result type, the error span, referable fields and blocks. columnId excludes that column's own value.",
@@ -435,7 +435,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             formula_check
         ),
         action!(
-            "library.database.formulaPreview",
+            "database.formula.previewRows",
             "Preview a row formula",
             false,
             "Evaluate a row formula on explicit rows (or the first rows) of a database. limit defaults to 5.",
@@ -446,7 +446,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             formula_preview
         ),
         action!(
-            "library.database.rollupFields",
+            "database.rollupFields",
             "List rollup fields",
             false,
             "List the fields a rollup over an explicit relation column (or $subitems) can read.",
@@ -457,7 +457,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             rollup_fields
         ),
         action!(
-            "library.database.apply",
+            "database.apply",
             "Apply database operations",
             true,
             "Apply row, cell, schema and view operations to an explicit database at baseRevision as one undoable step. Returns the new revision, changed rows, deleted row ids and the journal entry.",
@@ -479,7 +479,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             item_view
         ),
         action!(
-            "library.database.addChoices",
+            "database.addChoices",
             "Offer ways to add an item",
             false,
             "For an explicit item about to be added to an explicit database: whether it is already there, the count of all items of its kind, and subsets narrowed by its own properties (same journal, author, tag, collection, type, year) as filter tokens with counts.",
@@ -490,7 +490,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             add_choices
         ),
         action!(
-            "library.database.addMatching",
+            "database.addMatching",
             "Add matching items",
             true,
             "Add a bound row to an explicit database for every item of kind that matches filters (library filter tokens; sources only) and is not there yet, as one undoable step. keepAdding saves the choice as an auto-add rule with that label, which adds later matches once each.",
@@ -501,7 +501,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             add_matching
         ),
         action!(
-            "library.database.autoAddRules",
+            "database.autoAddRules",
             "List auto-add rules",
             false,
             "List an explicit database's auto-add rules: id, kind, filters, label and creation time.",
@@ -512,7 +512,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             auto_add_rules
         ),
         action!(
-            "library.database.removeAutoAdd",
+            "database.removeAutoAdd",
             "Remove an auto-add rule",
             true,
             "Remove an explicit auto-add rule from an explicit database. Rows it added stay. Returns whether it existed.",
@@ -523,7 +523,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             remove_auto_add
         ),
         action!(
-            "library.database.residency",
+            "scheduler.residency.set",
             "Set a database's residency",
             false,
             "Tell the host's resource scheduler whether an explicit database is shown, warm or put away. Stored data does not change.",

@@ -296,7 +296,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   };
   /** A new note, as a card being written in. */
   const newNoteCard = async () => {
-    const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
+    const note = await libraryAction("note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
     window.dispatchEvent(new Event("key:notes-changed"));
     const [node] = layoutCards([{ kind: "note", id: note.id, title: "Untitled note" }], viewportCentre());
     node.h = 160;
@@ -546,8 +546,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
     const source = nodeById.get(id);
     if (source?.type !== "item" || source.ref.kind !== "source" || source.ref.anchor) return;
     const [notes, highlights] = await Promise.all([
-      libraryAction("library.note.list", { workspaceId, sourceId: source.ref.id }).catch(() => []),
-      libraryAction("library.highlights.list", { workspaceId, hash: source.ref.id }).catch(() => [] as Highlight[]),
+      libraryAction("note.list", { workspaceId, sourceId: source.ref.id }).catch(() => []),
+      libraryAction("annotation.highlight.list", { workspaceId, hash: source.ref.id }).catch(() => [] as Highlight[]),
     ]);
     const already = new Set(docRef.current.nodes.filter((n): n is ItemNode => n.type === "item").map((n) => itemHref(n.ref)));
     const sourceTitle = live.get(id)?.title ?? source.title;
@@ -1271,12 +1271,12 @@ function ItemCard({
   useEffect(() => {
     let current = true;
     const loadNote = () =>
-      void libraryAction("library.note.get", { workspaceId, id })
+      void libraryAction("note.get", { workspaceId, id })
         .then((found) => current && (setNote(found ?? undefined), setMarkdown(found?.body ?? ""), setLoaded(true)))
         .catch(() => {});
     if (kind === "note") loadNote();
     if (kind === "record")
-      void libraryAction("library.records.get", { workspaceId, id })
+      void libraryAction("library.record.get", { workspaceId, id })
         .then((record) => current && (setMarkdown(record && record.kind !== "database" ? record.body : ""), setLoaded(true)))
         .catch(() => {});
     if (kind === "canvas")
@@ -1313,8 +1313,8 @@ function ItemCard({
     if (kind !== "source" || highlight || (face !== "notes" && face !== "highlights")) return;
     let current = true;
     void Promise.all([
-      libraryAction("library.note.list", { workspaceId, sourceId: id }).catch(() => []),
-      libraryAction("library.highlights.list", { workspaceId, hash: id }).catch(() => [] as Highlight[]),
+      libraryAction("note.list", { workspaceId, sourceId: id }).catch(() => []),
+      libraryAction("annotation.highlight.list", { workspaceId, hash: id }).catch(() => [] as Highlight[]),
     ]).then(([notes, highlights]) => current && setExtras({ notes: notes.filter((n) => n.body.trim()), highlights }));
     return () => {
       current = false;
@@ -1344,7 +1344,7 @@ function ItemCard({
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const saveNote = (body: string) => {
     if (!note) return;
-    const run = queue.current.then(() => libraryAction("library.note.save", { workspaceId, id: note.id, title: note.title, body }));
+    const run = queue.current.then(() => libraryAction("note.save", { workspaceId, id: note.id, title: note.title, body }));
     queue.current = run.catch(() => {});
     void run.then(() => window.dispatchEvent(new CustomEvent("key:note-saved", { detail: note.id })));
   };

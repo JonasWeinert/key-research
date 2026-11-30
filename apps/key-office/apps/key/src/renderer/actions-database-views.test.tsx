@@ -24,7 +24,7 @@ afterEach(async () => { await act(async () => root.render(null)); });
 
 type Call = { command: string; args?: Record<string, unknown>; workspaceId?: string };
 // Other catalogue actions these controls use, served by the same host.
-const others: Record<string, string> = { "library.formula.catalog": "store_formula_catalog", "library.projects.membership": "workspace_set_project_membership" };
+const others: Record<string, string> = { "database.formula.catalog": "store_formula_catalog", "library.project.setMembership": "workspace_set_project_membership" };
 let base: Invoke = async () => { throw Error("No host"); };
 (window as unknown as { key: unknown }).key = { action: (name: string, { workspaceId, ...args }: Record<string, unknown>) => base(others[name] ?? name, args, workspaceId as string) };
 function served(invoke: Invoke, actions: ActionCall[]): Invoke {
@@ -67,9 +67,9 @@ it("reads a table's window, edits a cell and adds a row through one typed path",
   expect(edit).toEqual({ command: "store_database_apply", args: { databaseId: "db", baseRevision: 3, ops: [{ type: "setCell", rowId: "r0", columnId: "text", value: "n" }] }, workspaceId: "w" });
   if (!before) {
     const names = new Set(actions.map(call => call.name));
-    for (const name of ["library.database.open", "library.database.window", "library.database.operators", "library.database.apply"]) expect(names, name).toContain(name);
-    expect(actions.find(call => call.name === "library.database.window")!.options).toEqual({ priority: "foreground" });
-    expect(actions.find(call => call.name === "library.database.apply")!.params).toEqual({ workspaceId: "w", databaseId: "db", baseRevision: 3, ops: [{ type: "setCell", rowId: "r0", columnId: "text", value: "n" }] });
+    for (const name of ["database.open", "database.window", "database.operators", "database.apply"]) expect(names, name).toContain(name);
+    expect(actions.find(call => call.name === "database.window")!.options).toEqual({ priority: "foreground" });
+    expect(actions.find(call => call.name === "database.apply")!.params).toEqual({ workspaceId: "w", databaseId: "db", baseRevision: 3, ops: [{ type: "setCell", rowId: "r0", columnId: "text", value: "n" }] });
     // Every database call took the catalogue: one typed call per host command.
     expect(actions.length).toBe(calls.filter(call => call.command.startsWith("store_database_")).length);
   }
@@ -90,7 +90,7 @@ it("checks and previews a database formula with explicit database ids", async ()
   expect(calls.find(call => call.command === "store_database_formula_check")).toEqual({ command: "store_database_formula_check", args: { databaseId: "db", formula: "{Effort}", columnId: "f" }, workspaceId: "w" });
   expect(calls.find(call => call.command === "store_database_formula_preview")).toEqual({ command: "store_database_formula_preview", args: { databaseId: "db", formula: "{Effort}", rowIds: ["r", "s"], limit: 6 }, workspaceId: "w" });
   expect(host.querySelector('[aria-label="Preview"]')?.textContent).toContain("A row");
-  if (!before) expect(actions.map(call => call.name).sort()).toEqual(["library.database.formulaCheck", "library.database.formulaPreview"]);
+  if (!before) expect(actions.map(call => call.name).sort()).toEqual(["database.formula.check", "database.formula.previewRows"]);
 });
 
 it("creates a table database before adding it to a project", async () => {
@@ -106,7 +106,7 @@ it("creates a table database before adding it to a project", async () => {
     { command: "store_database_create", args: { title: "Untitled database" }, workspaceId: "workspace" },
     { command: "workspace_set_project_membership", args: { projectId: "project", recordId: "db", present: true }, workspaceId: "workspace" },
   ]);
-  if (!before) expect(actions).toEqual([{ name: "library.database.create", params: { workspaceId: "workspace", title: "Untitled database" } }]);
+  if (!before) expect(actions).toEqual([{ name: "database.create", params: { workspaceId: "workspace", title: "Untitled database" } }]);
 });
 
 it("refuses legacy database commands and schema-invalid typed calls in the test host", async () => {
@@ -114,7 +114,7 @@ it("refuses legacy database commands and schema-invalid typed calls in the test 
   const invoke = withDatabaseActions<Invoke>(async <T,>() => null as T);
   await expect(invoke("store_database_open", { databaseId: "db" }, "w")).rejects.toThrow(/refused/);
   const action = (window as unknown as { key: { action: (name: string, params: Record<string, unknown>) => Promise<unknown> } }).key.action;
-  await expect(action("library.database.open", { workspaceId: "w", databaseId: "db", extra: 1 })).rejects.toThrow(/extra: not allowed/);
-  await expect(action("library.database.apply", { workspaceId: "w", databaseId: "db", baseRevision: 1, ops: [{ type: "rename" }] })).rejects.toThrow(/allowed shapes/);
-  await expect(action("library.database.open", { workspaceId: "all", databaseId: "db" })).rejects.toThrow(/not allowed/);
+  await expect(action("database.open", { workspaceId: "w", databaseId: "db", extra: 1 })).rejects.toThrow(/extra: not allowed/);
+  await expect(action("database.apply", { workspaceId: "w", databaseId: "db", baseRevision: 1, ops: [{ type: "rename" }] })).rejects.toThrow(/allowed shapes/);
+  await expect(action("database.open", { workspaceId: "all", databaseId: "db" })).rejects.toThrow(/not allowed/);
 });

@@ -39,7 +39,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     }
     vec![
         definition(
-            "library.fill.run.create",
+            "fill.run.create",
             "Create fill run",
             "Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.",
             true,
@@ -50,7 +50,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             create,
         ),
         definition(
-            "library.fill.run.next",
+            "fill.run.next",
             "Advance fill run",
             "Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.",
             true,
@@ -61,7 +61,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             next,
         ),
         definition(
-            "library.fill.run.answer",
+            "fill.run.answer",
             "Record fill answer",
             "Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.",
             true,
@@ -72,7 +72,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             answer,
         ),
         definition(
-            "library.fill.run.status",
+            "fill.run.status",
             "Set stored fill status",
             "Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.",
             true,
@@ -83,7 +83,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             status,
         ),
         definition(
-            "library.fill.run.list",
+            "fill.run.list",
             "List fill runs",
             "List nonsample runs, newest first, with limit defaulting to 20.",
             false,
@@ -94,7 +94,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             list,
         ),
         definition(
-            "library.fill.run.get",
+            "fill.run.get",
             "Read fill run",
             "Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.",
             false,
@@ -105,7 +105,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             get,
         ),
         definition(
-            "library.fill.run.passages",
+            "fill.run.passages",
             "Read fill evidence",
             "Read the stored evidence passages for an explicit run and source.",
             false,
@@ -116,7 +116,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             passages,
         ),
         definition(
-            "library.fill.run.review",
+            "fill.run.review",
             "Review fill proposals",
             "Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.",
             true,
@@ -127,7 +127,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             review,
         ),
         definition(
-            "library.fill.run.undo",
+            "fill.run.undo",
             "Undo fill run",
             "Undo the run's journaled reviews and reopen accepted proposals for review.",
             true,
@@ -138,7 +138,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             undo,
         ),
         definition(
-            "library.fill.run.delete",
+            "fill.run.delete",
             "Delete fill run",
             "Delete an explicit run and its proposal records through the existing handler.",
             true,

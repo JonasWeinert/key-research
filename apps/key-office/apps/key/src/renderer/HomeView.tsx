@@ -151,7 +151,7 @@ export default function HomeView({
       disabled: !workspace,
       run: async () => {
         if (!workspace) return;
-        const note = await libraryAction("library.note.save", { workspaceId: workspace.id, id: null, sourceId: null, title: "", body: "" });
+        const note = await libraryAction("note.save", { workspaceId: workspace.id, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
         openContent({ section: "note", workspaceId: workspace.id, noteId: note.id, title: "" });
       },
@@ -213,7 +213,7 @@ export default function HomeView({
           ))}
         </div>
         <ModelProgressCard progress={model} />
-        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void libraryAction("library.index.control", { workspaceId: workspace.id, action: paused ? "pause" : "resume" })} />
+        <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void libraryAction("search.index.control", { workspaceId: workspace.id, action: paused ? "pause" : "resume" })} />
         <div className="kx-section-head">
           <h2>Recently updated</h2>
           <button

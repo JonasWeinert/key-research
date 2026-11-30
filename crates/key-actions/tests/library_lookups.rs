@@ -9,24 +9,24 @@ fn lookups_preserve_order_duplicates_and_optional_refresh_flags() {
             json!({"id":"source"}),
         ),
         (
-            "library.source.enrich",
+            "metadata.enrich",
             "store_enrich",
             json!({"ids":["b","a","b"]}),
         ),
-        ("library.source.enrich", "store_enrich", json!({"ids":[]})),
-        ("library.source.refresh", "store_refresh", json!({"id":"s"})),
+        ("metadata.enrich", "store_enrich", json!({"ids":[]})),
+        ("metadata.metrics.get", "store_refresh", json!({"id":"s"})),
         (
-            "library.source.refresh",
+            "metadata.metrics.get",
             "store_refresh",
             json!({"id":"p","force":null}),
         ),
         (
-            "library.source.refresh",
+            "metadata.metrics.get",
             "store_refresh",
             json!({"id":"v","force":false}),
         ),
         (
-            "library.source.refresh",
+            "metadata.metrics.get",
             "store_refresh",
             json!({"id":"s","force":true}),
         ),
@@ -37,7 +37,7 @@ fn lookups_preserve_order_duplicates_and_optional_refresh_flags() {
         assert_eq!(call.workspace_id, "one");
         assert_eq!(call.command, command);
         let mut expected = args;
-        if name == "library.source.refresh" {
+        if name == "metadata.metrics.get" {
             expected["kind"] = json!("source");
         }
         assert_eq!(call.args, expected);
@@ -48,11 +48,11 @@ fn lookups_reject_invalid_envelopes_without_queuing_work() {
     for (name, mut params) in [
         ("library.source.graph", json!({"id":null})),
         ("library.source.graph", json!({"id":"s","focus":true})),
-        ("library.source.enrich", json!({"ids":[3]})),
-        ("library.source.enrich", json!({"ids":[],"current":true})),
-        ("library.source.refresh", json!({})),
-        ("library.source.refresh", json!({"kind":3,"id":"s"})),
-        ("library.source.refresh", json!({"id":"s","force":1})),
+        ("metadata.enrich", json!({"ids":[3]})),
+        ("metadata.enrich", json!({"ids":[],"current":true})),
+        ("metadata.metrics.get", json!({})),
+        ("metadata.metrics.get", json!({"kind":3,"id":"s"})),
+        ("metadata.metrics.get", json!({"id":"s","force":1})),
     ] {
         params["workspaceId"] = json!("one");
         assert_eq!(

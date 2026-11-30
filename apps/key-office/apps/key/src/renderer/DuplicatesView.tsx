@@ -41,7 +41,7 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
   const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
-    void libraryAction("library.duplicates.list", { withSources: true, workspaceId })
+    void libraryAction("library.duplicate.list", { withSources: true, workspaceId })
       .then(setReport)
       .catch(() => setReport({ groups: [], count: 0, exactGroups: 0, exactRemovable: 0 }));
   }, [invoke, workspaceId]);
@@ -52,7 +52,7 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
     onChanged();
     load();
   };
-  const decide = async (group: DuplicateGroup, action: "library.duplicates.distinct" | "library.versions.link") => {
+  const decide = async (group: DuplicateGroup, action: "library.duplicate.markDistinct" | "library.version.link") => {
     const op = await libraryAction(action, { ids: group.ids, workspaceId });
     done(op);
   };
@@ -102,19 +102,19 @@ export function DuplicatesView({ invoke, workspaceId, onChanged, onToast }: { in
                 <span className="kx-spacer" />
                 {group.kind === "version" ? (
                   <>
-                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicates.distinct")}>
+                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicate.markDistinct")}>
                       Not related
                     </button>
                     <button className="kx-page-action" onClick={() => setReview(group.ids)}>
                       Merge…
                     </button>
-                    <button className="kx-page-action kx-page-action-primary" onClick={() => void decide(group, "library.versions.link")}>
+                    <button className="kx-page-action kx-page-action-primary" onClick={() => void decide(group, "library.version.link")}>
                       Link as versions
                     </button>
                   </>
                 ) : (
                   <>
-                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicates.distinct")}>
+                    <button className="kx-page-action" onClick={() => void decide(group, "library.duplicate.markDistinct")}>
                       Not duplicates
                     </button>
                     <button className="kx-page-action kx-page-action-primary" onClick={() => setReview(group.ids)}>
@@ -305,10 +305,10 @@ export function SourceMergeSheet({ invoke, workspaceId, ids, onClose, onDone }: 
           )}
         </div>
         <footer className="kx-merge-actions">
-          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.duplicates.distinct", { ids, workspaceId }))} title="Never suggest these as duplicates again">
+          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.duplicate.markDistinct", { ids, workspaceId }))} title="Never suggest these as duplicates again">
             Not duplicates
           </button>
-          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.versions.link", { ids, workspaceId }))} title="Keep both, linked as versions of one work">
+          <button className="kx-page-action" disabled={busy} onClick={() => void run(() => libraryAction("library.version.link", { ids, workspaceId }))} title="Keep both, linked as versions of one work">
             Link as versions
           </button>
           <span className="kx-spacer" />

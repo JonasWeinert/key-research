@@ -40,7 +40,7 @@ it("creates and renames columns in the header, changes type, edits options, filt
   };
   const on = () => () => {};
   (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
-    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+    expect(name).toBe("database.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const click = async (element: HTMLElement | null) => { expect(element).not.toBeNull(); await act(async () => { element!.click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
   const menu = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === text) ?? null;
@@ -96,7 +96,7 @@ it("adds a validated formula and a rollup through the column picker", async () =
     throw Error(command);
   };
   (window as unknown as { key: unknown }).key = { action: <T,>(name: string, params: Record<string, unknown>) => {
-    expect(name).toBe("library.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
+    expect(name).toBe("database.formula.catalog"); expect(params).toEqual({ workspaceId: "w" }); return invoke<T>("store_formula_catalog", {}, "w");
   } };
   const click = async (element: HTMLElement | null) => { expect(element).not.toBeNull(); await act(async () => { element!.click(); await new Promise(resolve => setTimeout(resolve, 0)); }); };
   const menu = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === text) ?? null;

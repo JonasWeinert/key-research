@@ -91,19 +91,19 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       actionCalls.push(structuredClone({ name, params, options }));
       // Fixture adapter only. Production routes and schemas come from the Rust catalogue.
       const commands: Record<string, string> = {
-        "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.links.highlightUses": "store_highlight_uses",
-        "library.fill.marks": "store_fill_marks", "library.fill.sourceCells": "store_fill_source_cells",
-        "library.source.graph": "store_source_graph", "library.source.refresh": "store_refresh", "library.source.enrich": "store_enrich", "library.properties.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.facets": "store_facets",
-        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_update",
-        "library.source.trash": "store_trash", "library.source.delete": "store_delete", "library.index.prioritize": "store_index_priority",
-        "library.index.status": "store_status", "library.index.control": "store_index_control", "library.collection.list": "store_collections",
+        "link.get": "store_links", "link.targets": "store_link_targets", "link.highlightUses": "store_highlight_uses",
+        "fill.marks": "store_fill_marks", "fill.sourceCells": "store_fill_source_cells",
+        "library.source.graph": "store_source_graph", "metadata.metrics.get": "store_refresh", "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.facets": "store_facets",
+        "library.source.search": "store_search", "library.source.create": "store_create", "library.source.update": "store_edit",
+        "library.source.trash": "store_trash", "library.source.delete": "store_delete", "search.index.prioritize": "store_index_priority",
+        "search.index.status": "store_status", "search.index.control": "store_index_control", "library.collection.list": "store_collections",
         "library.collection.create": "store_collection_create", "library.collection.update": "store_collection_update",
         "library.collection.delete": "store_collection_delete", "library.collection.reorder": "store_collection_reorder",
-        "library.collection.membership": "store_membership", "library.note.get": "store_note", "library.note.list": "store_notes",
-        "library.note.save": "store_note_save", "library.highlights.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "library.note.metadata": "store_note_meta", "library.note.delete": "store_note_delete",
-        "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
-        "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
-        "library.reading.get": "store_reading", "library.related.list": "store_related",
+        "library.collection.setMembership": "store_membership", "note.get": "store_note", "note.list": "store_notes",
+        "note.save": "store_note_save", "annotation.highlight.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "note.metadata": "store_note_meta", "note.delete": "store_note_delete",
+        "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set", "history.undo": "store_undo", "history.redo": "store_redo",
+        "library.duplicate.summary": "store_duplicates_summary", "metadata.retraction.list": "store_retractions", "library.version.list": "store_versions",
+        "library.reading.get": "store_reading", "library.relation.list": "store_related",
         // Item 13: files, media, import and citations.
         "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
@@ -116,7 +116,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
-      if (name === "ui.overlay.close" || name === "ui.pane.title" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
+      if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
@@ -126,7 +126,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       // As crates/key-actions/src/cite.rs: public links name the action's workspace in the handler's arguments.
       if (name === "library.cite.render") { const links = args.links; delete args.links; if (links === true) args.workspaceId = workspaceId; }
       if (name === "library.cite.links") args.workspaceId = workspaceId;
-      return key.invoke<T>(commands[name], name === "library.source.refresh" ? { ...args, kind: "source" } : args, workspaceId as string);
+      return key.invoke<T>(commands[name], name === "metadata.metrics.get" ? { ...args, kind: "source" } : args, workspaceId as string);
     },
     on: (event: string, callback: (payload: unknown) => void) => {
       const set = listeners.get(event) ?? new Set(); listeners.set(event, set); set.add(callback);

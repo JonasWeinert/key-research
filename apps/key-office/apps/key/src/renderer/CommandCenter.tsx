@@ -167,7 +167,7 @@ export default function CommandCenter({
         await sendToCanvas(invoke, workspaceId, canvas.id, items);
         openItemAt({ kind: "canvas", id: canvas.id }, "split", "Untitled canvas");
       } else {
-        const note = await libraryAction("library.note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
+        const note = await libraryAction("note.save", { workspaceId, id: null, sourceId: null, title: "", body: "" });
         notesChanged();
         await sendToNote(invoke, workspaceId, note.id, items, mode);
         openItemAt({ kind: "note", id: note.id }, "split", "Untitled note");

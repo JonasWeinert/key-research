@@ -44,10 +44,10 @@ export interface LinkTarget extends ItemLink {
 }
 
 export const itemLinks = (invoke: Invoke, workspaceId: string, item: ItemLink) =>
-  libraryAction("library.links.get", { workspaceId, kind: item.kind, id: item.id });
+  libraryAction("link.get", { workspaceId, kind: item.kind, id: item.id });
 
 export const linkTargets = (invoke: Invoke, workspaceId: string, text: string, kinds?: string[], limit = 8) =>
-  libraryAction("library.links.targets", { workspaceId, text, kinds: kinds ?? null, limit });
+  libraryAction("link.targets", { workspaceId, text, kinds: kinds ?? null, limit });
 
 /** A picker entry as the note editor shows and inserts it. */
 export function targetRef(target: LinkTarget): SourceRef {

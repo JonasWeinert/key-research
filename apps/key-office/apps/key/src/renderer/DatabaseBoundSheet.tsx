@@ -2,7 +2,7 @@
 // belongs to a wider set asks first: only this one, all of its kind, or a subset narrowed
 // with the library's filters (the search field's filter tokens, pre-filled from the item:
 // same journal, author, tag, collection, type or year), and whether to keep adding new
-// items that match (an auto-add rule, `library.database.addMatching` with `keepAdding`).
+// items that match (an auto-add rule, `database.addMatching` with `keepAdding`).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "./item-actions";
 import { libraryAction } from "./actions-library";

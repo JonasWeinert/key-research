@@ -22,7 +22,7 @@ fn queries_preserve_every_legacy_filter_sort_and_explicit_default() {
         call("library.source.list", args.clone()).command,
         "store_sources"
     );
-    assert_eq!(call("library.facets", args.clone()).command, "store_facets");
+    assert_eq!(call("library.source.facets", args.clone()).command, "store_facets");
     let mut search = args;
     search["mode"] = json!("keyword");
     search["passagesPerSource"] = json!(0);

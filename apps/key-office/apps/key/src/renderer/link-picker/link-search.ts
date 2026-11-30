@@ -1,7 +1,7 @@
 // What a link picker offers: Key's one search (key-store find.rs through `store_find`, the
 // search the search window and the citation finder use) narrowed to the kinds a column
 // links to, titles only; or, for a relation limited to a database, that database's rows
-// (`library.database.suggestions`). The newest query wins.
+// (`database.suggestions`). The newest query wins.
 import { useEffect, useRef, useState } from "react";
 import { databaseCommands, type DatabaseRef } from "../database-client";
 import { libraryAction } from "../actions-library";

@@ -57,20 +57,20 @@ const desktop = JSON.parse(readFileSync(new URL("../../../../../../crates/key-ac
 it("uses the host's validated dispatch after success and keeps metadata out of public results", async () => {
   const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: true, result: { attribute: { name: "Stage" } }, dispatch: { command: "workspace_rename_attribute", args: { name: "Status", newName: "Stage" } } });
   const fixture = catalogue(transport as ActionHosts["desktop"]);
-  const reply = await fixture.service.reply("library.properties.rename", { workspaceId: "two", name: "Status", newName: "Stage" });
+  const reply = await fixture.service.reply("library.property.rename", { workspaceId: "two", name: "Status", newName: "Stage" });
   expect(reply).toEqual({ ok: true, result: { attribute: { name: "Stage" } } }); expect(fixture.events).toEqual([["property-definitions-changed", { workspaceId: "two", name: "Status", newName: "Stage" }]]);
 });
 it("does not broadcast failed actions or rejected requests", async () => {
-  const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: false, error: { action: "library.note.save", code: "execution_failed", message: "Write failed" } });
+  const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : { ok: false, error: { action: "note.save", code: "execution_failed", message: "Write failed" } });
   const fixture = catalogue(transport as ActionHosts["desktop"]);
-  expect(await fixture.service.reply("library.note.save", { workspaceId: "one", body: "text" })).toMatchObject({ ok: false });
-  expect(await fixture.service.reply("library.note.save", { workspaceId: "all", body: "text" })).toMatchObject({ ok: false }); expect(fixture.events).toEqual([]);
+  expect(await fixture.service.reply("note.save", { workspaceId: "one", body: "text" })).toMatchObject({ ok: false });
+  expect(await fixture.service.reply("note.save", { workspaceId: "all", body: "text" })).toMatchObject({ ok: false }); expect(fixture.events).toEqual([]);
 });
 it("keeps out-of-order completions on each request's workspace and normalized saved note", async () => {
   const pending: ((reply: ActionReply) => void)[] = [];
   const transport = vi.fn(async (command: string): Promise<unknown> => command === "actions_list" ? desktop : new Promise<ActionReply>(resolve => pending.push(resolve)));
   const fixture = catalogue(transport as ActionHosts["desktop"]);
-  const a = fixture.service.run("library.note.save", { workspaceId: "one", body: "A" }), b = fixture.service.run("library.note.save", { workspaceId: "two", body: "B" });
+  const a = fixture.service.run("note.save", { workspaceId: "one", body: "A" }), b = fixture.service.run("note.save", { workspaceId: "two", body: "B" });
   await vi.waitFor(() => expect(pending).toHaveLength(2));
   pending[1]({ ok: true, result: { id: "b", sourceId: null }, dispatch: { command: "store_note_save", args: { body: "B" } } }); await b;
   pending[0]({ ok: true, result: { id: "a", sourceId: "s" }, dispatch: { command: "store_note_save", args: { body: "A" } } }); await a;
@@ -80,21 +80,21 @@ it("keeps out-of-order completions on each request's workspace and normalized sa
 });
 it("retains record and project notifications while workspace and analysis reads stay silent", async () => {
   for (const [action, command, args, events] of [
-    ["library.records.save", "workspace_save_record", { id: "r", kind: "page", title: "Proof", properties: {}, body: "", expectedRevision: 1 }, ["library-changed"]],
-    ["library.projects.membership", "workspace_set_project_membership", { projectId: "p", recordId: "r", present: false }, ["library-changed"]],
-    ["library.projects.create", "workspace_create_project", { name: "Research" }, []],
-    ["library.projects.list", "workspace_projects", {}, []],
-    ["library.records.get", "workspace_record", { id: "r" }, []],
-    ["library.records.list", "workspace_records", { projectId: "p" }, []],
-    ["library.settings.get", "store_workspace_settings", {}, []],
-    ["library.settings.update", "store_workspace_settings", { patch: { lookups: false } }, []],
-    ["library.source.analysis", "store_analysis", { id: "s" }, []],
-    ["library.source.markdown", "store_markdown", { id: "s" }, []],
-    ["library.propertyFill.recipe.get", "workspace_agent_property", { name: "Topic" }, []],
-    ["library.propertyFill.recipe.save", "workspace_save_agent_property", { name: "Topic", config: { prompt: "Classify", inputs: ["title"] } }, []],
-    ["library.propertyFill.context", "workspace_agent_context", { hash: "source", inputs: ["title"] }, []],
-    ["library.propertyFill.apply", "workspace_apply_property_proposal", { hash: "source", name: "Flag", value: false, expectedValue: null, provenance: null }, []],
-    ["library.propertyFill.copyKnown", "workspace_fill_known_property", { hashes: ["source"], name: "Title", input: "title" }, []],
+    ["library.record.save", "workspace_save_record", { id: "r", kind: "page", title: "Proof", properties: {}, body: "", expectedRevision: 1 }, ["library-changed"]],
+    ["library.project.setMembership", "workspace_set_project_membership", { projectId: "p", recordId: "r", present: false }, ["library-changed"]],
+    ["library.project.create", "workspace_create_project", { name: "Research" }, []],
+    ["library.project.list", "workspace_projects", {}, []],
+    ["library.record.get", "workspace_record", { id: "r" }, []],
+    ["library.record.list", "workspace_records", { projectId: "p" }, []],
+    ["workspace.settings.get", "store_workspace_settings", {}, []],
+    ["workspace.settings.update", "store_workspace_settings", { patch: { lookups: false } }, []],
+    ["search.analysis.get", "store_analysis", { id: "s" }, []],
+    ["search.analysis.markdown", "store_markdown", { id: "s" }, []],
+    ["fill.property.recipe.get", "workspace_agent_property", { name: "Topic" }, []],
+    ["fill.property.recipe.save", "workspace_save_agent_property", { name: "Topic", config: { prompt: "Classify", inputs: ["title"] } }, []],
+    ["fill.property.context", "workspace_agent_context", { hash: "source", inputs: ["title"] }, []],
+    ["fill.property.apply", "workspace_apply_property_proposal", { hash: "source", name: "Flag", value: false, expectedValue: null, provenance: null }, []],
+    ["fill.property.copyKnown", "workspace_fill_known_property", { hashes: ["source"], name: "Title", input: "title" }, []],
   ] as const) {
     const transport = vi.fn(async (method: string): Promise<unknown> => method === "actions_list" ? desktop : { ok: true, result: null, dispatch: { command, args } });
     const fixture = catalogue(transport as ActionHosts["desktop"]);

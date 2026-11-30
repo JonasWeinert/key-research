@@ -19,7 +19,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.records.get",
+                "library.record.get",
                 "Read workspace record",
                 "Read one explicit legacy workspace record including body, properties and revision; a missing record returns null.",
                 false,
@@ -32,7 +32,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.records.list",
+                "library.record.list",
                 "List workspace records",
                 "Read visible records through existing project filtering, phrase search, updated-time/id ordering and pagination. Defaults are limit 100 and offset 0; the store clamps limits to 1–500.",
                 false,
@@ -45,7 +45,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.records.save",
+                "library.record.save",
                 "Save workspace record",
                 "Create or save one legacy workspace record through its existing transaction and FTS update. Existing records require their exact expectedRevision; kind, title and size validation remain in key-library.",
                 true,

@@ -9,7 +9,7 @@ import { onLibraryChanged } from "./library-nav";
 import { specimenSources, specimenNote } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 const workspaceId = "item-workspace", source = specimenSources[0], note = { ...specimenNote, sourceId: source.id, title: "", body: "# First note\n\nOriginal body.  \n" };
-const routes: Record<string,string> = { "library.source.get":"store_source", "library.note.get":"store_note", "library.note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "library.highlights.list":"library_annotations" };
+const routes: Record<string,string> = { "library.source.get":"store_source", "note.get":"store_note", "note.save":"store_note_save", "library.source.list":"store_sources", "library.collection.list":"store_collections", "library.collection.create":"store_collection_create", "annotation.highlight.list":"library_annotations" };
 function host() {
   const calls: { command:string; args:Record<string,unknown>; workspace?:string }[] = [];
   const replies: Record<string,unknown|((args:Record<string,unknown>)=>unknown)> = { store_note:note, store_source:source, store_note_save:note, store_sources:{items:[specimenSources[1],source]}, store_collections:[], store_collection_create:{id:"inbox-created"}, library_annotations:[{id:"highlight-proof",text:"A highlighted passage",comment:"A comment",anchor:{pages:[{page:2}]}}] };
@@ -80,5 +80,5 @@ it("keeps document anchors and split placement when opening a source, with the e
   expect(fixture.calls[0]).toEqual({command:"store_source",args:{id:source.id},workspace:workspaceId});expect(fixture.openPath).not.toHaveBeenCalled();
   fixture.tabAction.mockClear();fixture.replies.store_source=()=>{throw Error("Unavailable source");};
   openItemAt({kind:"source",id:source.id,anchor:"heading:missing"},"split","Fallback",workspaceId,fixture.invoke);
-  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.source.open",{windowId:7,workspaceId,sourceId:source.id,title:"Fallback",read:false,placement:{mode:"split",fromViewId:"origin-pane"}}));
+  await vi.waitFor(()=>expect(fixture.tabAction).toHaveBeenCalledWith("ui.tab.open",{windowId:7,workspaceId,target:{section:"source",sourceId:source.id,title:"Fallback",read:false},placement:{mode:"split",fromViewId:"origin-pane"}}));
 });

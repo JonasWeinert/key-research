@@ -156,7 +156,7 @@ export type ManagerPlan =
 
 /** The plan against the tags as they are now. Rejects with the reason when it cannot apply. */
 export function planChange(invoke: Invoke, workspaceId: string, plan: ManagerPlan): Promise<PlannedChange> {
-  return libraryAction("library.tags.plan", { plan, workspaceId });
+  return libraryAction("library.tag.plan", { plan, workspaceId });
 }
 
 /** `store_tag_apply_many` with `withIndex`: the whole index when items changed, else the tree. */

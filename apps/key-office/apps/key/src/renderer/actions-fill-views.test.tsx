@@ -17,11 +17,11 @@ const detail = { run: summary, items: [{ sourceId: "source-proof", title: "Proof
 const marks = { cells: { "source-proof": { stale: true, edited: true, recipe: recipe.id } }, recipes: [{ id: recipe.id, name: recipe.name, property: "Flag", stale: 2, ids: ["source-proof", "second"] }] };
 const cell = { sourceId: "source-proof", property: "Flag", recipe, recipeId: recipe.id, method: "ai", value: true, current: false, userValue: false, edited: true, stale: "inputs", filledAt: 1, evidence: detail.items[0].evidence, passages, history: [] };
 const routes: Record<string,string> = {
-  "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel", "workspace.fill.active": "fill_active",
-  "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.recipe.save": "store_fill_recipe_save", "library.fill.recipe.export": "store_fill_recipe_export", "library.fill.recipe.import": "store_fill_recipe_import", "library.fill.estimate": "store_fill_estimate",
-  "library.fill.run.get": "store_fill_run", "library.fill.run.review": "store_fill_review", "library.fill.run.undo": "store_fill_run_undo", "library.fill.run.passages": "store_fill_run_passages",
-  "library.fill.marks": "store_fill_marks", "library.fill.sourceCells": "store_fill_source_cells", "library.fill.cell.get": "store_fill_cell", "library.fill.cell.keep": "store_fill_cell_keep", "library.fill.cell.useAnswer": "store_fill_cell_use_answer", "library.fill.againIds": "store_fill_again_ids",
-  "library.properties.list": "workspace_attributes", "library.collection.list": "store_collections",
+  "fill.driver.start": "fill_start", "fill.driver.pause": "fill_pause", "fill.driver.resume": "fill_resume", "fill.driver.cancel": "fill_cancel", "fill.driver.active": "fill_active",
+  "fill.recipe.list": "store_fill_recipes", "fill.recipe.starters": "store_fill_starters", "fill.recipe.save": "store_fill_recipe_save", "fill.recipe.export": "store_fill_recipe_export", "fill.recipe.import": "store_fill_recipe_import", "fill.estimate": "store_fill_estimate",
+  "fill.run.get": "store_fill_run", "fill.run.review": "store_fill_review", "fill.run.undo": "store_fill_run_undo", "fill.run.passages": "store_fill_run_passages",
+  "fill.marks": "store_fill_marks", "fill.sourceCells": "store_fill_source_cells", "fill.cell.get": "store_fill_cell", "fill.cell.keep": "store_fill_cell_keep", "fill.cell.useAnswer": "store_fill_cell_use_answer", "fill.againIds": "store_fill_again_ids",
+  "library.property.list": "workspace_attributes", "library.collection.list": "store_collections",
 };
 function host() {
   const calls: { command: string; args: Record<string,unknown>; workspace?: string }[] = [];

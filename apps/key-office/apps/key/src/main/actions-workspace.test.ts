@@ -35,7 +35,7 @@ vi.mock("./rust-bridge", () => ({ RustHost: class {
     }
     if (command === "actions_main_prepare") {
       const { workspaceId, ...fields } = args.params;
-      return { ok: true, result: { workspaceId, command: ({ "workspace.info": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance" } as Record<string, string>)[args.action], args: fields } };
+      return { ok: true, result: { workspaceId, command: ({ "workspace.get": "workspace_info", "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance" } as Record<string, string>)[args.action], args: fields } };
     }
     if (command === "actions_main_list") return mainCatalogue();
     throw Error(`Unexpected mock host command: ${command}`);
@@ -76,11 +76,11 @@ describe("typed main workspace actions", () => {
     const { service, registry, one, two, office, desktop, saved } = await fixture();
     const before = await saved();
     const invoke = vi.spyOn(registry, "invoke");
-    const params: WorkspaceActionParams["workspace.info"] = { workspaceId: two.id };
-    const value = await service.run<WorkspaceActionResults["workspace.info"]>("workspace.info", params, { gesture: false, priority: "visible", background: true, supersede: "identity" });
+    const params: WorkspaceActionParams["workspace.get"] = { workspaceId: two.id };
+    const value = await service.run<WorkspaceActionResults["workspace.get"]>("workspace.get", params, { gesture: false, priority: "visible", background: true, supersede: "identity" });
     expect(value).toEqual({ ...two, icon: null, color: null });
     expect(mock.calls).toEqual([
-      { command: "actions_main_prepare", args: { action: "workspace.info", params }, root: join(two.root, ".key") },
+      { command: "actions_main_prepare", args: { action: "workspace.get", params }, root: join(two.root, ".key") },
       { command: "workspace_info", args: { $background: true, $supersede: "identity" }, root: join(two.root, ".key") },
     ]);
     expect(await saved()).toBe(before);
@@ -88,27 +88,27 @@ describe("typed main workspace actions", () => {
     expect((await registry.known()).find(w => w.id === one.id)).toEqual(one);
     expect(office.list).not.toHaveBeenCalled(); expect(office.run).not.toHaveBeenCalled(); expect(desktop).not.toHaveBeenCalled();
     mock.states.delete(join(two.root, ".key"));
-    expect(await service.run("workspace.info", params)).toBeNull();
+    expect(await service.run("workspace.get", params)).toBeNull();
   });
   it("refuses aggregate, unknown and unregistered workspace targets before running any identity read", async () => {
     const { service, office } = await fixture();
-    for (const workspaceId of [undefined, "all", "", "   "]) expect(await service.reply("workspace.info", { workspaceId })).toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    for (const workspaceId of [undefined, "all", "", "   "]) expect(await service.reply("workspace.get", { workspaceId })).toMatchObject({ ok: false, error: { code: "invalid_params" } });
     expect(mock.calls).toEqual([]);
     expect(await service.reply("workspace.unknown", { workspaceId: "w1" })).toMatchObject({ ok: false, error: { code: "unknown_action" } });
-    expect(await service.reply("workspace.info", { workspaceId: "missing" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Workspace is not registered" } });
+    expect(await service.reply("workspace.get", { workspaceId: "missing" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Workspace is not registered" } });
     expect(mock.calls).toEqual([]); expect(office.list).not.toHaveBeenCalled();
   });
   it("preserves Rust validation failures and refuses unexpected prepared targets", async () => {
-    const failure = { action: "workspace.info", code: "invalid_params", message: "unknown field current" };
+    const failure = { action: "workspace.get", code: "invalid_params", message: "unknown field current" };
     const invoke = vi.fn(async () => ({ ok: false, error: failure }));
     const registry = { invoke: invoke as unknown as Registry["invoke"], rename: vi.fn(), setAppearance: vi.fn() };
     const actions = new WorkspaceActions({ registry, refreshWorkspaces: vi.fn(), launcherChanged: vi.fn() });
     const service = new ActionCatalogueService({ desktop: vi.fn(), office: { list: vi.fn(), run: vi.fn() }, main: actions });
-    expect(await service.reply("workspace.info", { workspaceId: "two", current: true })).toEqual({ ok: false, error: failure });
+    expect(await service.reply("workspace.get", { workspaceId: "two", current: true })).toEqual({ ok: false, error: failure });
     expect(invoke).toHaveBeenCalledTimes(1);
     for (const result of [{ workspaceId: "other", command: "workspace_info", args: {} }, { workspaceId: "two", command: "workspace_rename", args: { name: "No" } }]) {
       invoke.mockResolvedValueOnce({ ok: true, result } as never);
-      expect(await service.reply("workspace.info", { workspaceId: "two" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: expect.stringContaining("unexpected target") } });
+      expect(await service.reply("workspace.get", { workspaceId: "two" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: expect.stringContaining("unexpected target") } });
     }
     expect(invoke).toHaveBeenCalledTimes(3);
   });
@@ -189,7 +189,7 @@ describe("typed main workspace actions", () => {
     const run = handlers.get("key:action")!;
     expect(() => run({ sender: { id: 8 } }, "workspace.rename", { workspaceId: one.id, name: "Denied" })).toThrow(/Only the workspace shell/);
     expect(mock.calls).toEqual([]);
-    expect(await run({ sender: { id: 8 } }, "workspace.info", { workspaceId: one.id })).toMatchObject({ ok: true, result: { id: one.id } });
+    expect(await run({ sender: { id: 8 } }, "workspace.get", { workspaceId: one.id })).toMatchObject({ ok: true, result: { id: one.id } });
     expect(await run({ sender: { id: 7 } }, "workspace.rename", { workspaceId: one.id, name: "Allowed" })).toMatchObject({ ok: true, result: { name: "Allowed" } });
     mock.calls.length = 0;
     expect(() => run({ sender: { id: 8 } }, "workspace.appearance.set", { workspaceId: one.id, icon: "🔬", color: "#112233" })).toThrow(/Only the workspace shell/);

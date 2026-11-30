@@ -145,7 +145,7 @@ function LibrarySelection({
   const edit = async (batch: BatchEdit, label?: string) => {
     setNotice({ text: "Saving…", tone: "busy" });
     try {
-      const op = await libraryAction("library.source.edit", { workspaceId, ids, edit: batch, ...(label ? { label } : {}) });
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: batch, ...(label ? { label } : {}) });
       say(op.entry ? op.entry.label : "Nothing changed", "done", op.entry ? undo : undefined);
       libraryChanged();
       onEdited();
@@ -196,7 +196,7 @@ function LibrarySelection({
       const inbox =
         collections.find((c) => !c.parentId && c.name === "Inbox")?.id ??
         (await libraryAction("library.collection.create", { workspaceId, name: "Inbox", parentId: null })).id;
-      const op = await libraryAction("library.source.edit", { workspaceId, ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` });
+      const op = await libraryAction("library.source.update", { workspaceId, ids, edit: { collectionsAdd: [inbox] }, label: `Send ${plural(n, "source")} to Inbox` });
       libraryChanged();
       onEdited();
       setNotice({ text: op.entry?.label ?? "Already in the Inbox", tone: "done", undo: op.entry ? undo : undefined });
@@ -372,7 +372,7 @@ function LibrarySelection({
                   title="Look the selection up in OpenAlex: authors, journal, topics, funding and citations"
                   onClick={() =>
                     void attempt("Looking up…", async () => {
-                      const count = await libraryAction("library.source.enrich", { ids, workspaceId });
+                      const count = await libraryAction("metadata.enrich", { ids, workspaceId });
                       return `Looking up ${plural(count, "source")} in OpenAlex`;
                     })
                   }
@@ -382,7 +382,7 @@ function LibrarySelection({
                   label="Check retractions"
                   onClick={() =>
                     void attempt("Checking for retractions…", async () => {
-                      const r = await libraryAction("library.retractions.check", { workspaceId, ids });
+                      const r = await libraryAction("metadata.retraction.check", { workspaceId, ids });
                       onRetractionsChecked();
                       return r.flagged ? `${r.flagged} of ${r.checked} flagged as retracted` : `Checked ${r.checked}: no retractions`;
                     })

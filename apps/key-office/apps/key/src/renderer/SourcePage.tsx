@@ -1,5 +1,5 @@
 import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
+import { libraryAction, patchSource } from "./actions-library";
 // A source as one document, like a Notion page: its title and authors, a compact grid of
 // bibliographic fields and the user's own properties, the abstract, then the note itself,
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
@@ -143,7 +143,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [live.indexStatus, source?.indexStatus]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadNotes = useCallback(
     () =>
-      libraryAction("library.note.list", { sourceId, workspaceId })
+      libraryAction("note.list", { sourceId, workspaceId })
         .then((list) => {
           pageId.current ??= list[0]?.id;
           const ours = !!list[0] && (pending.current > 0 || list[0].body === lastSent.current);
@@ -183,7 +183,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   }, [invoke, workspaceId, sourceId, storedPath, source?.title, source?.year]);
   const loadHighlights = useCallback(
     () =>
-      (libraryAction("library.highlights.list", { workspaceId, hash: sourceId }) as unknown as Promise<Highlight[]>)
+      (libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }) as unknown as Promise<Highlight[]>)
         .then((list) => setHighlights(list.filter((h) => h.anchor?.kind !== "time" && h.anchor?.kind !== "region" && (h.text?.trim() || h.comment?.trim()))))
         .catch(() => setHighlights([])),
     [invoke, workspaceId, sourceId],
@@ -192,7 +192,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     void loadSource();
     void loadGraph();
     // Cached counts (citations, FWCI) are fetched again when old; the host decides.
-    void libraryAction("library.source.refresh", { id: sourceId, workspaceId })
+    void libraryAction("metadata.metrics.get", { id: sourceId, workspaceId })
       .then((s) => {
         if (!s) return;
         setSource(s);
@@ -202,7 +202,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       .catch(() => {});
     void loadHighlights();
     void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
-    void libraryAction("library.facets", { workspaceId }).then((f) => setTagSuggestions(f.tags)).catch(() => {});
+    void libraryAction("library.source.facets", { workspaceId }).then((f) => setTagSuggestions(f.tags)).catch(() => {});
   }, [invoke, workspaceId, sourceId, loadSource, loadGraph, loadHighlights]);
   // While OpenAlex is being asked, the page follows the lookup.
   const looking = source?.enrichStatus === "requested" || source?.enrichStatus === "pending";
@@ -241,7 +241,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const save = async (patch: Record<string, unknown>) => {
     setError("");
     try {
-      const next = await libraryAction("library.source.update", { id: sourceId, patch, byHand: true, workspaceId });
+      const next = await patchSource(workspaceId, sourceId, patch);
       setSource(next);
       side?.onChanged(next);
       libraryChanged();
@@ -256,7 +256,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     const run = queue.current
       .then(async () => {
         lastSent.current = pageBody.current;
-        const saved = await libraryAction("library.note.save", { id: pageId.current ?? null, sourceId, title: "", body: pageBody.current, workspaceId });
+        const saved = await libraryAction("note.save", { id: pageId.current ?? null, sourceId, title: "", body: pageBody.current, workspaceId });
         if (!pageId.current) {
           pageId.current = saved.id;
           setNotes((list) => (list.length ? list : [saved]));
@@ -316,12 +316,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const openNote = (note: Note) =>
     void shellUi.openContent({ section: "note", workspaceId, noteId: note.id, title: note.title });
   const newNote = async () => {
-    const saved = await libraryAction("library.note.save", { id: null, sourceId, title: "", body: "", workspaceId });
+    const saved = await libraryAction("note.save", { id: null, sourceId, title: "", body: "", workspaceId });
     setNotes((list) => [...list, saved]);
   };
   const deleteNote = async (note: Note) => {
     if (note.body.trim() && !window.confirm("Delete this note?")) return;
-    await libraryAction("library.note.delete", { id: note.id, workspaceId });
+    await libraryAction("note.delete", { id: note.id, workspaceId });
     setNotes((list) => list.filter((n) => n.id !== note.id));
   };
   // Find PDF (find-pdf.ts): the host's open-access chain, else the publisher's page in the
@@ -407,7 +407,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const enrich = async () => {
     setError("");
     try {
-      await libraryAction("library.source.enrich", { ids: [sourceId], workspaceId });
+      await libraryAction("metadata.enrich", { ids: [sourceId], workspaceId });
       await loadSource();
     } catch (e) {
       setError(String(e));
@@ -471,7 +471,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
 
   const status = indexLabel(source);
   const progress = side?.progress ?? live.index;
-  const reindex = () => void libraryAction("library.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
+  const reindex = () => void libraryAction("search.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
   const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
@@ -521,7 +521,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   <button
                     aria-label={`Remove from ${names.get(id) ?? "collection"}`}
                     onClick={() =>
-                      void libraryAction("library.collection.membership", { collectionId: id, ids: [sourceId], present: false, workspaceId }).then(() => {
+                      void libraryAction("library.collection.setMembership", { collectionId: id, ids: [sourceId], present: false, workspaceId }).then(() => {
                         void loadSource();
                         libraryChanged();
                       })
@@ -537,7 +537,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 value=""
                 onChange={(e) =>
                   e.target.value &&
-                  void libraryAction("library.collection.membership", { collectionId: e.target.value, ids: [sourceId], present: true, workspaceId }).then(() => {
+                  void libraryAction("library.collection.setMembership", { collectionId: e.target.value, ids: [sourceId], present: true, workspaceId }).then(() => {
                     void loadSource();
                     libraryChanged();
                   })
@@ -796,7 +796,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               )}
               <button onClick={() => setUpdating("lookup")}>Update metadata…</button>
               {source.doi && (
-                <button onClick={() => void libraryAction("library.retractions.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
+                <button onClick={() => void libraryAction("metadata.retraction.check", { ids: [sourceId], workspaceId }).then(() => void loadSource())}>Check for retraction</button>
               )}
               <button onClick={reindex}>Re-index</button>
             </div>
@@ -1003,7 +1003,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                   compact
                   autoFocus={!note.body && note === notes[notes.length - 1]}
                   value={note.body}
-                  onChange={(body) => void libraryAction("library.note.save", { id: note.id, sourceId, title: note.title, body, workspaceId })}
+                  onChange={(body) => void libraryAction("note.save", { id: note.id, sourceId, title: note.title, body, workspaceId })}
                   searchSources={sources.searchSources}
                   resolveSource={sources.resolveSource}
                   citationFinder={sources.citationFinder}

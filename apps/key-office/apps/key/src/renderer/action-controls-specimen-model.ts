@@ -24,7 +24,7 @@ export function createActionControlsHost() {
     base.calls.push({ command, args, workspaceId: ws });
     return structuredClone(replies[command]) as T;
   };
-  const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.settings.get": "store_workspace_settings", "library.analysis.options": "store_analysis_options", "library.fill.recipes": "store_fill_recipes", "library.fill.starters": "store_fill_starters", "library.fill.run.get": "store_fill_run", "workspace.fill.active": "fill_active", "library.people.mergeSuggestions": "store_merge_suggestions" };
+  const routes: Record<string, string> = { "library.project.list": "workspace_projects", "workspace.settings.get": "store_workspace_settings", "search.analysis.options": "store_analysis_options", "fill.recipe.list": "store_fill_recipes", "fill.recipe.starters": "store_fill_starters", "fill.run.get": "store_fill_run", "fill.driver.active": "fill_active", "library.person.merge.suggestions": "store_merge_suggestions" };
   base.key.invoke = dispatch;
   const original = base.key.action;
   base.key.action = <T,>(name: string, params: Record<string, unknown>): Promise<T> => {

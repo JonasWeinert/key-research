@@ -1,0 +1,21 @@
+// Build-only debug generator: discovery exports never start an engine, app or server.
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+const temporary = await mkdtemp(join(tmpdir(), 'key-b2-catalogue-'));
+try {
+  await writeFile(join(temporary, 'Cargo.toml'), `[package]\nname = "key-b2-catalogue"\nversion = "0.1.0"\nedition = "2024"\nlicense = "MIT"\n[[bin]]\nname = "key-b2-catalogue"\npath = "main.rs"\n[dependencies]\nkey-actions = { path = ${JSON.stringify(join(root, 'crates/key-actions'))} }\nkey-office-actions = { path = ${JSON.stringify(join(root, 'crates/key-office/actions'))} }\nserde_json = "1"\n[workspace]\n`);
+  await writeFile(join(temporary, 'main.rs'), 'fn main() { println!("{}", serde_json::json!({"desktop": key_actions::desktop_catalogue(), "main": key_actions::main_catalogue(), "office": key_office_actions::specs().iter().map(|s| s.describe()).collect::<Vec<_>>() })); }\n');
+  const built = spawnSync('cargo', ['run', '--offline', '--quiet', '--manifest-path', join(temporary, 'Cargo.toml')], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  if (built.stderr) process.stderr.write(built.stderr);
+  if (built.status !== 0) throw Error('Could not generate the Rust action catalogue');
+  const input = join(temporary, 'rust.json'); await writeFile(input, built.stdout);
+  const bundle = join(temporary, 'assemble.mjs');
+  const bundled = spawnSync(join(root, 'apps/key-office/node_modules/esbuild/bin/esbuild'), [fileURLToPath(new URL('./assemble-api-reference.ts', import.meta.url)), '--bundle', '--platform=node', '--format=esm', `--outfile=${bundle}`], { cwd: root, stdio: 'inherit' });
+  if (bundled.status !== 0) throw Error('Could not bundle the reference generator');
+  const result = spawnSync(process.execPath, [bundle, input, resolve(root, 'docs/api'), ...process.argv.slice(2)], { cwd: root, stdio: 'inherit' });
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
+} finally { await rm(temporary, { recursive: true, force: true }); }

@@ -18,15 +18,15 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
         let id = &source["id"];
         let store = key_store::Store::open(root).unwrap();
         run(
-            "library.properties.save",
+            "library.property.save",
             json!({"name":"Decision","config":{"type":"select","options":["Old","New"]}}),
         );
-        let before = run("library.history.list", json!({}));
+        let before = run("history.list", json!({}));
         let provenance =
             json!({"model":"literal fixture","tokens":0,"verified":false,"future":[null,3,1,3]});
         assert_eq!(
             run(
-                "library.propertyFill.apply",
+                "fill.property.apply",
                 json!({"hash":hash,"name":"Flag","value":true,"expectedValue":false,"provenance":provenance})
             ),
             Value::Null
@@ -55,7 +55,7 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
             (" ", json!("x"), Value::Null, "bounded scalar"),
         ] {
             let failure = reply(
-                "library.propertyFill.apply",
+                "fill.property.apply",
                 json!({"hash":id,"name":name,"value":value,"expectedValue":expected,"provenance":{"wrong":true}}),
             );
             assert_eq!(failure["ok"], false, "{failure}");
@@ -80,7 +80,7 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
             );
         }
         run(
-            "library.propertyFill.apply",
+            "fill.property.apply",
             json!({"hash":id,"name":"Decision","value":"New","expectedValue":null,"provenance":null}),
         );
         assert!(
@@ -95,7 +95,7 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
             Value::Null
         );
         run(
-            "library.propertyFill.apply",
+            "fill.property.apply",
             json!({"hash":id,"name":"Structured","value":0,"expectedValue":{"old":[1,2]},"provenance":[false,null]}),
         );
         assert_eq!(
@@ -110,14 +110,14 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
         // than the legacy-library budget. Do not silently add the latter's policy here.
         let large = json!({"payload":"x".repeat(17000)});
         run(
-            "library.propertyFill.apply",
+            "fill.property.apply",
             json!({"hash":id,"name":"Flag","value":false,"expectedValue":true,"provenance":large}),
         );
         assert_eq!(
             store.property_provenance(id.as_str().unwrap()).unwrap()["Flag"],
             large
         );
-        assert_eq!(run("library.history.list", json!({})), before);
+        assert_eq!(run("history.list", json!({})), before);
         let reopened = key_store::Store::open(root).unwrap();
         assert_eq!(
             reopened
@@ -132,7 +132,7 @@ fn actions_property_fill_apply_keeps_compare_guards_provenance_choices_and_histo
             large
         );
         let missing = reply(
-            "library.propertyFill.apply",
+            "fill.property.apply",
             json!({"hash":"missing","name":"Flag","value":true,"expectedValue":null,"provenance":{}}),
         );
         assert_eq!(missing["ok"], false, "{missing}");
@@ -147,7 +147,7 @@ fn actions_property_fill_apply_retains_legacy_fallback_atomicity_and_provenance_
         let hash = "12".repeat(32);
         library.register(&hash, "Legacy proposal", 1).unwrap();
         let args = json!({"hash":hash,"name":"Flag","value":false,"expectedValue":null,"provenance":{"provider":"fixture","tokens":0}});
-        let applied = reply("library.propertyFill.apply", args.clone());
+        let applied = reply("fill.property.apply", args.clone());
         assert_eq!(applied, json!({"ok":true,"result":null}));
         assert_eq!(
             library.metadata_details(&hash).unwrap().properties["Flag"],
@@ -170,7 +170,7 @@ fn actions_property_fill_apply_retains_legacy_fallback_atomicity_and_provenance_
             ),
         ] {
             let failure = reply(
-                "library.propertyFill.apply",
+                "fill.property.apply",
                 json!({"hash":hash,"name":"Flag","value":true,"expectedValue":expected,"provenance":provenance}),
             );
             assert_eq!(failure["ok"], false, "{failure}");
@@ -193,7 +193,7 @@ fn actions_property_fill_apply_retains_legacy_fallback_atomicity_and_provenance_
         let next =
             json!({"hash":hash,"name":"Flag","value":0,"expectedValue":false,"provenance":null});
         assert_eq!(
-            reply("library.propertyFill.apply", next.clone()),
+            reply("fill.property.apply", next.clone()),
             json!({"ok":true,"result":null})
         );
         assert_eq!(
@@ -240,9 +240,9 @@ fn actions_property_fill_copy_keeps_empty_value_rules_duplicates_caps_and_metada
         let d = create(json!({"Copy":0}));
         let e = create(json!({"Copy":""}));
         let f = create(json!({"Copy":null}));
-        let before = run("library.history.list", json!({}));
+        let before = run("history.list", json!({}));
         let result = run(
-            "library.propertyFill.copyKnown",
+            "fill.property.copyKnown",
             json!({"hashes":[a,a,"missing",b,c,d,e,f],"name":"Copy","input":"title"}),
         );
         assert_eq!(
@@ -272,7 +272,7 @@ fn actions_property_fill_copy_keeps_empty_value_rules_duplicates_caps_and_metada
         ] {
             let args = json!({"hashes":[a],"name":input,"input":input});
             assert_eq!(
-                run("library.propertyFill.copyKnown", args),
+                run("fill.property.copyKnown", args),
                 json!({"filled":1,"skipped":0,"method":"Known metadata copied; no AI inference"})
             );
             assert_eq!(
@@ -284,7 +284,7 @@ fn actions_property_fill_copy_keeps_empty_value_rules_duplicates_caps_and_metada
         capped.push(a.clone());
         assert_eq!(
             run(
-                "library.propertyFill.copyKnown",
+                "fill.property.copyKnown",
                 json!({"hashes":capped,"name":"Capped","input":"title"})
             )["skipped"],
             100
@@ -297,12 +297,12 @@ fn actions_property_fill_copy_keeps_empty_value_rules_duplicates_caps_and_metada
         for hashes in [json!([]), json!(["missing"])] {
             let args = json!({"hashes":hashes,"name":"Unknown","input":"unknown"});
             assert_eq!(
-                run("library.propertyFill.copyKnown", args.clone()),
+                run("fill.property.copyKnown", args.clone()),
                 legacy("workspace_fill_known_property", args)
             );
         }
         let failure = reply(
-            "library.propertyFill.copyKnown",
+            "fill.property.copyKnown",
             json!({"hashes":[a],"name":"Unknown","input":"unknown"}),
         );
         assert_eq!(failure["ok"], false, "{failure}");
@@ -312,18 +312,18 @@ fn actions_property_fill_copy_keeps_empty_value_rules_duplicates_caps_and_metada
                 .unwrap()
                 .contains("Only known document metadata")
         );
-        assert_eq!(run("library.history.list", json!({})), before);
+        assert_eq!(run("history.list", json!({})), before);
         legacy("store_trash", json!({"ids":[a],"trashed":true}));
-        let after_trash = run("library.history.list", json!({}));
+        let after_trash = run("history.list", json!({}));
         assert_eq!(after_trash["undo"]["kind"], "trash");
         assert_eq!(
             run(
-                "library.propertyFill.copyKnown",
+                "fill.property.copyKnown",
                 json!({"hashes":[a],"name":"From trash","input":"title"})
             )["filled"],
             1
         );
-        assert_eq!(run("library.history.list", json!({})), after_trash);
+        assert_eq!(run("history.list", json!({})), after_trash);
         assert!(
             key_store::Store::open(root)
                 .unwrap()
@@ -351,7 +351,7 @@ fn actions_property_fill_context_keeps_source_aliases_input_limits_and_stored_te
     with_workspace_action_host(false, |root, legacy, reply| {
         legacy("store_index_control", json!({"action":"pause"}));
         let run = |args: Value| {
-            let result = reply("library.propertyFill.context", args);
+            let result = reply("fill.property.context", args);
             assert_eq!(result["ok"], true, "{result}");
             result["result"].clone()
         };
@@ -399,7 +399,7 @@ fn actions_property_fill_context_keeps_source_aliases_input_limits_and_stored_te
             json!({"title":"Context proof"})
         );
         let bad = reply(
-            "library.propertyFill.context",
+            "fill.property.context",
             json!({"hash":id,"inputs":["unknown"]}),
         );
         assert_eq!(bad["error"]["code"], "execution_failed");
@@ -471,7 +471,7 @@ fn actions_property_fill_context_retains_legacy_document_fallback_and_its_valida
                 .unwrap();
         }
         let args = json!({"hash":hash,"inputs":["pdfText","pageCount","authors","year","title"]});
-        let result = reply("library.propertyFill.context", args.clone());
+        let result = reply("fill.property.context", args.clone());
         assert_eq!(result["ok"], true, "{result}");
         assert_eq!(result["result"], legacy("workspace_agent_context", args));
         assert_eq!(result["result"]["title"], "Legacy context");
@@ -496,7 +496,7 @@ fn actions_property_fill_context_retains_legacy_document_fallback_and_its_valida
                 "Query returned no rows",
             ),
         ] {
-            let failure = reply("library.propertyFill.context", args);
+            let failure = reply("fill.property.context", args);
             assert_eq!(failure["ok"], false, "{failure}");
             assert!(
                 failure["error"]["message"]
@@ -526,24 +526,24 @@ fn actions_property_fill_recipes_keep_normalization_validation_extensions_and_re
             result["result"].clone()
         };
         assert_eq!(
-            run("library.propertyFill.recipe.get", json!({"name":"Topic"})),
+            run("fill.property.recipe.get", json!({"name":"Topic"})),
             Value::Null
         );
         let config = json!({"prompt":" Classify\n", "inputs":["title","abstract","title"], "future":{"enabled":false,"value":null}});
         assert_eq!(
             run(
-                "library.propertyFill.recipe.save",
+                "fill.property.recipe.save",
                 json!({"name":"  Topic  ","config":config})
             ),
             Value::Null
         );
         assert_eq!(
-            run("library.propertyFill.recipe.get", json!({"name":"Topic"})),
+            run("fill.property.recipe.get", json!({"name":"Topic"})),
             config
         );
         assert_eq!(
             run(
-                "library.propertyFill.recipe.get",
+                "fill.property.recipe.get",
                 json!({"name":"  Topic  "})
             ),
             Value::Null
@@ -571,44 +571,44 @@ fn actions_property_fill_recipes_keep_normalization_validation_extensions_and_re
             ("x".repeat(129), config.clone()),
         ] {
             let failure = reply(
-                "library.propertyFill.recipe.save",
+                "fill.property.recipe.save",
                 json!({"name":name,"config":bad}),
             );
             assert_eq!(failure["ok"], false, "{failure}");
             assert_eq!(failure["error"]["code"], "execution_failed");
             assert_eq!(
-                run("library.propertyFill.recipe.get", json!({"name":"Topic"})),
+                run("fill.property.recipe.get", json!({"name":"Topic"})),
                 config
             );
         }
         // The key-store recipe handler intentionally retains arbitrary input JSON.
         let extended = json!({"prompt":"", "inputs":[null,17], "enabled":false});
         run(
-            "library.propertyFill.recipe.save",
+            "fill.property.recipe.save",
             json!({"name":"Topic","config":extended}),
         );
         assert_eq!(
-            run("library.propertyFill.recipe.get", json!({"name":"Topic"})),
+            run("fill.property.recipe.get", json!({"name":"Topic"})),
             extended
         );
         run(
-            "library.properties.save",
+            "library.property.save",
             json!({"name":"Topic","config":{"type":"text"}}),
         );
         run(
-            "library.properties.rename",
+            "library.property.rename",
             json!({"name":"Topic","newName":"Subject"}),
         );
         assert_eq!(
-            run("library.propertyFill.recipe.get", json!({"name":"Topic"})),
+            run("fill.property.recipe.get", json!({"name":"Topic"})),
             Value::Null
         );
         assert_eq!(
-            run("library.propertyFill.recipe.get", json!({"name":"Subject"})),
+            run("fill.property.recipe.get", json!({"name":"Subject"})),
             extended
         );
         let reopened = key_store::Store::open(root).unwrap();
         assert_eq!(reopened.agent_recipe("Subject").unwrap(), Some(extended));
-        assert_eq!(run("library.history.list", json!({}))["entries"], json!([]));
+        assert_eq!(run("history.list", json!({}))["entries"], json!([]));
     });
 }

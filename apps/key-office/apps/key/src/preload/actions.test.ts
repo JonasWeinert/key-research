@@ -20,12 +20,12 @@ it("captures gesture and forwards transport separately while retaining structure
   let active = true;
   const run = actionCaller({ invoke }, () => active);
   const params = { workspaceId: "one" }, options = { supersede: "library:list", background: false };
-  expect(await run("library.summary", params, options)).toEqual(["unchanged"]);
-  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary", params, { ...options, gesture: true });
+  expect(await run("library.summary.get", params, options)).toEqual(["unchanged"]);
+  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary.get", params, { ...options, gesture: true });
   expect(options).toEqual({ supersede: "library:list", background: false });
   active = false;
-  await run("library.summary", params);
-  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary", params, undefined);
-  invoke.mockResolvedValueOnce({ ok: false, error: { action: "library.summary", code: "execution_failed", message: "Disk failure" } } as never);
-  await expect(run("library.summary", params)).rejects.toMatchObject({ failure: { action: "library.summary", message: "Disk failure" } });
+  await run("library.summary.get", params);
+  expect(invoke).toHaveBeenLastCalledWith("key:action", "library.summary.get", params, undefined);
+  invoke.mockResolvedValueOnce({ ok: false, error: { action: "library.summary.get", code: "execution_failed", message: "Disk failure" } } as never);
+  await expect(run("library.summary.get", params)).rejects.toMatchObject({ failure: { action: "library.summary.get", message: "Disk failure" } });
 });

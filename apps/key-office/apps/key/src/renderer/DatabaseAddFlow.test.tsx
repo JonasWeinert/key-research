@@ -57,7 +57,7 @@ it("one picked item offers all of its kind or a subset, and keeps adding new mat
   expect(button("Add 6 rows")).toBeDefined();
   await act(async () => button("Add 6 rows").click());
   await tick();
-  const call = actions.find(item => item.name === "library.database.addMatching")!;
+  const call = actions.find(item => item.name === "database.addMatching")!;
   expect(call.params).toMatchObject({ databaseId: "db", kind: "source", filters: [{ field: "venue", op: "is", value: "v1" }], keepAdding: "New sources: Journal The Lancet" });
   expect(added).toHaveBeenCalledWith(2);
   expect(save).not.toHaveBeenCalled();

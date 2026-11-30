@@ -65,7 +65,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
 
   useEffect(() => {
     let current = true;
-    void libraryAction("library.note.get", { id: noteId, workspaceId })
+    void libraryAction("note.get", { id: noteId, workspaceId })
       .then((loaded) => {
         if (!current) return;
         if (!loaded) return setError("This note no longer exists.");
@@ -116,7 +116,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   const save = async (patch: Partial<{ title: string; body: string }>) => {
     latest.current = { ...latest.current, ...patch };
     try {
-      await enqueue(() => libraryAction("library.note.save", { id: noteId, title: latest.current.title, body: latest.current.body, workspaceId }));
+      await enqueue(() => libraryAction("note.save", { id: noteId, title: latest.current.title, body: latest.current.body, workspaceId }));
       noteSaved(noteId);
       if (patch.title !== undefined) {
         void shellUi.title(viewId, patch.title);
@@ -128,7 +128,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
   };
   const saveMeta = async (patch: MetaPatch) => {
     try {
-      const next = await enqueue(() => libraryAction("library.note.metadata", { id: noteId, patch, workspaceId }));
+      const next = await enqueue(() => libraryAction("note.metadata", { id: noteId, patch, workspaceId }));
       // Only the metadata: the editor keeps what it shows, which may be newer than the row.
       setNote((old) => old && { ...old, fields: next.fields, properties: next.properties, appearance: next.appearance, updatedAt: next.updatedAt });
       noteSaved(noteId);
@@ -192,7 +192,7 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
                   <button
                     onClick={async () => {
                       if (!window.confirm("Delete this note? This cannot be undone.")) return;
-                      await libraryAction("library.note.delete", { id: noteId, workspaceId });
+                      await libraryAction("note.delete", { id: noteId, workspaceId });
                       notesChanged();
                       setError("This note was deleted.");
                       setNote(undefined);

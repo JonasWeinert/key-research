@@ -127,7 +127,7 @@ describe("the shell's last tab verbs (ui.*)", () => {
     expect(await run("ui.file.trash", { paths: ["/w/a.md"] })).toEqual({ paths: ["/w/a.md"] });
     expect(await run("ui.share.info", { viewId: "gone" })).toEqual({ info: null });
     expect(await run("ui.window.fullScreen", {})).toEqual({ fullScreen: true });
-    expect(await run("ui.tab.splitRight", {})).toEqual(snapshot);
+    expect(await run("ui.tab.split", { direction: "right" })).toEqual(snapshot);
     expect(events).toEqual([
       ["panel-tab", { viewId: "v", tab: "notes" }], ["panel-resize", { viewId: "v", ratio: 0.4, done: true }], ["web-panel", { viewId: "v", tab: "highlights" }],
       ["find-pdf-banner", { viewId: "v", op: "open", url: "https://p", x: 1, y: 2 }],

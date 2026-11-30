@@ -20,10 +20,13 @@ import DatabaseConnectorsSettings from "./DatabaseConnectorsSettings";
 import AiSetup from "./AiSetup";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
-import { settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
+import { contributedSettingsPage, settingsGroups, settingsSections, matches, openWorkspaceSettings, type SectionInfo, type SettingsSection } from "./settings-catalog";
 import { Explain, Glossary, Hint, resetTips, setTipsShown, useTips } from "./explain";
 import { hintText, type ExplainId, type HintId } from "./help-content";
 import { shellUi } from "./actions-shell";
+// App plugins' renderer entries (renderer/plugins/*.tsx) contribute their pages; the shell
+// finds them by convention and never imports a plugin by name.
+import.meta.glob("./plugins/*.tsx", { eager: true });
 
 export type { SettingsSection } from "./settings-catalog";
 
@@ -233,6 +236,7 @@ export default function Settings({
       elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
+      {contributedSettingsPage("app", section)?.({ workspaces })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
@@ -464,7 +468,7 @@ function Workspaces({
   const [counts, setCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     for (const w of workspaces)
-      void libraryAction("library.index.status", { workspaceId: w.id })
+      void libraryAction("search.index.status", { workspaceId: w.id })
         .then((s) => setCounts((c) => ({ ...c, [w.id]: s.counts.all })))
         .catch(() => {});
   }, [invoke, workspaces]);

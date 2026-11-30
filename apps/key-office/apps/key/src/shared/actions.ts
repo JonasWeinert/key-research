@@ -6,6 +6,8 @@ export interface ActionSpec {
   description: string;
   kinds: string[];
   mutates: boolean;
+  /** A write that loses or overwrites data beyond undo (key-actions `register::DESTRUCTIVE`). */
+  destructive?: boolean;
   params: Record<string, unknown>;
   result: Record<string, unknown>;
   contexts: string[];

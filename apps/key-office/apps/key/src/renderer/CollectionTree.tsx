@@ -206,8 +206,8 @@ export default function CollectionTree({
       const listed: string[] = JSON.parse(e.dataTransfer.getData(SOURCE_DRAG_TYPE) || "[]");
       const ids = [...new Set(listed.length ? listed : readItemDrag(e.dataTransfer).filter((item) => item.kind === "source").map((item) => item.id))];
       if (ids.length && target && workspaceId)
-        void changed(libraryAction("library.collection.membership", { collectionId: target.id, ids, present: true, workspaceId })).then(() =>
-          toast(`Added ${ids.length === 1 ? "1 source" : `${ids.length} sources`} to ${target.name}`, () => void changed(libraryAction("library.collection.membership", { collectionId: target.id, ids, present: false, workspaceId }))),
+        void changed(libraryAction("library.collection.setMembership", { collectionId: target.id, ids, present: true, workspaceId })).then(() =>
+          toast(`Added ${ids.length === 1 ? "1 source" : `${ids.length} sources`} to ${target.name}`, () => void changed(libraryAction("library.collection.setMembership", { collectionId: target.id, ids, present: false, workspaceId }))),
         );
     },
   });

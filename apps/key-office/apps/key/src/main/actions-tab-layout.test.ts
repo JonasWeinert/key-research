@@ -46,7 +46,7 @@ describe("shell tab layout actions", () => {
   it("moves a named hidden tab, inserts at the requested index and removes an emptied source group", async () => {
     const { first, calls, run } = fixture();
     const source = first.state.groups[0].id;
-    await run("ui.tab.split", { tabId: "a", groupId: source, side: "left" });
+    await run("ui.tab.split", { tabId: "a", groupId: source, direction: "left" });
     const target = first.state.groups[0].id;
     expect(first.state.groups.map(g => g.tabs.map(t => t.id))).toEqual([["a"], ["b", "c"]]);
     await run("ui.tab.move", { tabId: "b", groupId: target, index: 0 });
@@ -61,24 +61,24 @@ describe("shell tab layout actions", () => {
     const { first, calls, launcher, run } = fixture();
     first.state = tabsState([{ id: "a", viewId: "va" }]);
     const groupId = first.state.groups[0].id;
-    await run("ui.tab.split", { tabId: "a", groupId, side: "right" });
+    await run("ui.tab.split", { tabId: "a", groupId, direction: "right" });
     expect(first.state.groups).toHaveLength(1); expect(launcher).not.toHaveBeenCalled();
-    await run("ui.tab.splitRight", { tabId: "a" });
+    await run("ui.tab.split", { tabId: "a", direction: "right" });
     expect(first.state.groups.map(g => [g.size, g.tabs[0].viewId])).toEqual([[0.5, "va"], [0.5, "launcher"]]);
     expect(launcher).toHaveBeenCalledTimes(1); expect(calls).toEqual(["layout", "focus", "layout", "focus"]);
     expect(allTabs(first.state).filter(t => t.viewId === "va")).toHaveLength(1);
   });
   it("moves a named tab on Split Right and preserves the six-group limit without creating views", async () => {
     const { first, calls, launcher, run } = fixture();
-    await run("ui.tab.splitRight", { tabId: "a" });
+    await run("ui.tab.split", { tabId: "a", direction: "right" });
     expect(first.state.groups.map(g => g.tabs.map(t => t.id))).toEqual([["b", "c"], ["a"]]);
     expect(launcher).not.toHaveBeenCalled();
     const groups = Array.from({ length: MAX_GROUPS }, (_, i) => newTabGroup([{ id: `t${i}`, viewId: `v${i}` }], 1 / MAX_GROUPS));
     first.state = { groups, activeGroupId: groups[0].id };
     const before = structuredClone(first.state), previousCalls = [...calls];
-    await run("ui.tab.splitRight", { tabId: "t0" });
+    await run("ui.tab.split", { tabId: "t0", direction: "right" });
     expect(first.state).toEqual(before); expect(calls).toEqual(previousCalls); expect(launcher).not.toHaveBeenCalled();
-    await run("ui.tab.split", { tabId: "t0", groupId: groups[1].id, side: "right" });
+    await run("ui.tab.split", { tabId: "t0", groupId: groups[1].id, direction: "right" });
     expect(first.state.groups).toHaveLength(MAX_GROUPS);
     expect(first.state.groups.map(g => g.tabs[0].id)).toEqual(["t1", "t0", "t2", "t3", "t4", "t5"]);
     expect(first.state.groups.some(g => g.id === groups[0].id)).toBe(false);
@@ -86,7 +86,7 @@ describe("shell tab layout actions", () => {
     // A drag may replace an emptied group at the limit, but may not add a seventh.
     first.state.groups[0].tabs.push({ id: "extra", viewId: "extra-view" });
     const full = structuredClone(first.state);
-    await run("ui.tab.split", { tabId: "t1", groupId: first.state.groups[1].id, side: "left" });
+    await run("ui.tab.split", { tabId: "t1", groupId: first.state.groups[1].id, direction: "left" });
     expect(first.state).toEqual(full);
   });
   it("rejects sibling-window/stale ids and malformed inputs before layout, focus or persistence", async () => {
@@ -94,13 +94,13 @@ describe("shell tab layout actions", () => {
     const before: WorkspaceTabsState[] = structuredClone([first.state, second.state]);
     for (const [action, params] of [
       ["ui.tab.move", { tabId: "a", groupId: second.state.groups[0].id }],
-      ["ui.tab.split", { tabId: "other", groupId: first.state.groups[0].id, side: "left" }],
-      ["ui.tab.splitRight", { tabId: "missing" }], ["ui.tab.reorder", { tabId: "other", index: 0 }],
+      ["ui.tab.split", { tabId: "other", groupId: first.state.groups[0].id, direction: "left" }],
+      ["ui.tab.split", { tabId: "missing", direction: "right" }], ["ui.tab.reorder", { tabId: "other", index: 0 }],
       ["ui.tab.pin", { tabId: "a", pinned: true, windowId: 99 }],
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
     for (const [action, params] of [
       ["ui.tab.move", { tabId: "a", groupId: "g", index: -1 }], ["ui.tab.move", { tabId: "a", groupId: "g", index: null }],
-      ["ui.tab.split", { tabId: "a", groupId: "g", side: "down" }], ["ui.tab.splitRight", { tabId: "" }],
+      ["ui.tab.split", { tabId: "a", groupId: "g", direction: "down" }], ["ui.tab.split", { tabId: "", direction: "right" }],
       ["ui.tab.reorder", { tabId: "a", index: NaN }], ["ui.tab.reorder", { tabId: "a", index: 0.5 }],
       ["ui.tab.pin", { tabId: "a", pinned: "false" }], ["ui.tab.pin", { tabId: "a", pinned: true, force: true }],
     ] as const) await expect(run(action, params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });

@@ -25,11 +25,11 @@ const blank = { version: 1, nodes: [], edges: [] };
 // Fixture adapter only: production routes and the blank document come from the Rust catalogue.
 const routes: Record<string, string> = {
   "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
-  "library.source.details": "library_metadata_details", "library.documents.page": "semantic_library_page",
-  "library.note.save": "store_note_save", "library.note.list": "store_notes", "library.note.get": "store_note", "library.note.delete": "store_note_delete",
-  "library.highlights.list": "library_annotations", "library.records.get": "workspace_record", "library.source.get": "store_source", "library.source.list": "store_sources",
-  "library.links.get": "store_links", "library.links.targets": "store_link_targets", "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set",
-  "library.index.status": "store_status", "library.history.undo": "store_undo",
+  "library.source.details": "library_metadata_details", "library.document.list": "semantic_library_page",
+  "note.save": "store_note_save", "note.list": "store_notes", "note.get": "store_note", "note.delete": "store_note_delete",
+  "annotation.highlight.list": "library_annotations", "library.record.get": "workspace_record", "library.source.get": "store_source", "library.source.list": "store_sources",
+  "link.get": "store_links", "link.targets": "store_link_targets", "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set",
+  "search.index.status": "store_status", "history.undo": "store_undo",
   "library.folder.list": "store_linked_folders",
   // The canvas palette's search may still run after a test ends; it finds nothing.
   "library.find": "store_find",
@@ -54,7 +54,7 @@ function host(replies: Record<string, unknown | ((args: Record<string, unknown>)
     const { workspaceId, ...args } = params;
     if (name === "library.canvas.create") return answer<T>("store_canvas_save", { id: null, title: args.title ?? "", doc: blank }, workspaceId as string);
     // The note save action leaves absent ids out, exactly as the Rust preparation does.
-    if (name === "library.note.save") return answer<T>("store_note_save", Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null)), workspaceId as string);
+    if (name === "note.save") return answer<T>("store_note_save", Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null)), workspaceId as string);
     if (!routes[name]) throw Error(`Unexpected action ${name}`);
     return answer<T>(routes[name], args, workspaceId as string);
   });

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 #[test]
 fn main_workspace_info_is_closed_explicit_and_prepared_without_desktop_execution() {
-    let call = prepare_main("workspace.info", json!({"workspaceId":"two"})).unwrap();
+    let call = prepare_main("workspace.get", json!({"workspaceId":"two"})).unwrap();
     assert_eq!(call.workspace_id, "two");
     assert_eq!(call.command, "workspace_info");
     assert_eq!(call.args, json!({}));
@@ -15,18 +15,18 @@ fn main_workspace_info_is_closed_explicit_and_prepared_without_desktop_execution
         json!({"workspaceId":"one","current":true}),
     ] {
         assert_eq!(
-            prepare_main("workspace.info", params).unwrap_err().code,
+            prepare_main("workspace.get", params).unwrap_err().code,
             ErrorCode::InvalidParams
         );
     }
     assert_eq!(
-        prepare("workspace.info", json!({"workspaceId":"one"}))
+        prepare("workspace.get", json!({"workspaceId":"one"}))
             .unwrap_err()
             .code,
         ErrorCode::UnknownAction
     );
     assert_eq!(
-        prepare_main("library.summary", json!({"workspaceId":"one"}))
+        prepare_main("library.summary.get", json!({"workspaceId":"one"}))
             .unwrap_err()
             .code,
         ErrorCode::UnknownAction
@@ -46,7 +46,7 @@ fn main_catalogue_fixture_has_explicit_ownership_and_nullable_identity() {
         assert_eq!(spec.params["required"][0], "workspaceId");
     }
     let spec = &catalogue.actions[0];
-    assert_eq!(spec.name, "workspace.info");
+    assert_eq!(spec.name, "workspace.get");
     assert!(!spec.mutates);
     assert_eq!(spec.result["type"], json!(["object", "null"]));
 }

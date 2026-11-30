@@ -25,7 +25,7 @@ function host() {
   const actions: { name: string; params: Record<string, unknown> }[] = [];
   (window as unknown as { key: unknown }).key = { invoke, action: <T,>(name: string, params: Record<string, unknown>): Promise<T> => {
     actions.push(structuredClone({ name, params })); expect(["one", "two"]).toContain(params.workspaceId);
-    const routes: Record<string, string> = { "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.trash": "store_trash", "library.note.get": "store_note", "library.index.status": "store_status" };
+    const routes: Record<string, string> = { "library.source.get": "store_source", "library.source.list": "store_sources", "library.source.trash": "store_trash", "note.get": "store_note", "search.index.status": "store_status" };
     if (!routes[name]) throw Error(`Unexpected adapter action ${name}`);
     const { workspaceId, ...args } = params; return dispatch<T>(routes[name], args, workspaceId as string);
   } };

@@ -2,7 +2,7 @@
   "version": 1,
   "actions": [
     {
-      "name": "workspace.info",
+      "name": "workspace.get",
       "title": "Get workspace identity",
       "description": "Read the named workspace's stored identity; null when it is not initialized. Does not create or focus a window.",
       "kinds": [
@@ -200,7 +200,7 @@
       "target": "main"
     },
     {
-      "name": "workspace.fill.start",
+      "name": "fill.driver.start",
       "title": "Start fill run",
       "description": "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
       "kinds": [
@@ -359,7 +359,7 @@
       "target": "main"
     },
     {
-      "name": "workspace.fill.pause",
+      "name": "fill.driver.pause",
       "title": "Pause fill run",
       "description": "Abort the named run's in-flight provider work before persisting paused status through the existing driver.",
       "kinds": [
@@ -396,7 +396,7 @@
       "target": "main"
     },
     {
-      "name": "workspace.fill.resume",
+      "name": "fill.driver.resume",
       "title": "Resume fill run",
       "description": "Persist running status and resume the named run through the existing driver, retaining its duplicate-driver guard.",
       "kinds": [
@@ -433,7 +433,7 @@
       "target": "main"
     },
     {
-      "name": "workspace.fill.cancel",
+      "name": "fill.driver.cancel",
       "title": "Cancel fill run",
       "description": "Abort the named run's in-flight provider work before persisting cancelled status through the existing driver.",
       "kinds": [
@@ -470,7 +470,7 @@
       "target": "main"
     },
     {
-      "name": "workspace.fill.active",
+      "name": "fill.driver.active",
       "title": "Get active fill runs",
       "description": "Return the named workspace's active driver summaries. The first call watches automatic recipes and resumes persisted running runs after restart; discovery can start provider work.",
       "kinds": [

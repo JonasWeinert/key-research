@@ -10,7 +10,7 @@ import type { Registry } from "./workspaces";
 import type { ActionCatalogue } from "../shared/actions";
 
 const catalogue = (): ActionCatalogue => JSON.parse(readFileSync(new URL("../../../../../../crates/key-actions/fixtures/main.json", import.meta.url), "utf8"));
-const commands: Record<string, string> = { "workspace.fill.start": "fill_start", "workspace.fill.pause": "fill_pause", "workspace.fill.resume": "fill_resume", "workspace.fill.cancel": "fill_cancel", "workspace.fill.active": "fill_active" };
+const commands: Record<string, string> = { "fill.driver.start": "fill_start", "fill.driver.pause": "fill_pause", "fill.driver.resume": "fill_resume", "fill.driver.cancel": "fill_cancel", "fill.driver.active": "fill_active" };
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
 async function fixture(configured = true) {
@@ -63,9 +63,9 @@ describe("main fill driver catalogue", () => {
       f.runs.set("one:foreign", { id: "foreign", status: "running", recipe: { method: "ai" } });
       f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => options.signal!.addEventListener("abort", () => reject(Error("Stopped")), { once: true })));
     }
-    expect(await typed.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
+    expect(await typed.service.run("fill.driver.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
     for (const f of [legacy, typed]) await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
-    expect(await typed.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
+    expect(await typed.service.run("fill.driver.active", { workspaceId: "two" })).toEqual(await legacy.ai.handle("fill_active", {}, "two"));
     expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
     expect(typed.calls.filter(c => c.command === "store_fill_runs")).toEqual([{ command: "store_fill_runs", args: { limit: 20 }, workspaceId: "two" }]);
     expect(typed.calls.filter(c => c.command === "store_fill_run_next").map(c => c.args.runId)).toEqual(["running"]);
@@ -81,16 +81,16 @@ describe("main fill driver catalogue", () => {
   it("retains swallowed restart-list failure and does not retry once that workspace is watched", async () => {
     const f = await fixture(false), original = f.invoke.getMockImplementation()!;
     f.invoke.mockImplementation(async (command, args, ws) => { if (command === "store_fill_runs") throw Error("Listing unavailable"); return original(command, args, ws); });
-    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    expect(await f.service.run("fill.driver.active", { workspaceId: "two" })).toEqual([]);
     f.invoke.mockClear();
-    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    expect(await f.service.run("fill.driver.active", { workspaceId: "two" })).toEqual([]);
     expect(f.invoke.mock.calls.map(c => c[0])).toEqual(["actions_main_prepare"]);
     expect(f.fetch).not.toHaveBeenCalled(); expect(f.events).toEqual([]);
   });
   it("retains restart errors without a provider and watches automatic candidates only for explicit workspaces", async () => {
     const f = await fixture(false);
     f.runs.set("two:restart", { id: "restart", status: "running", recipe: { method: "ai" } });
-    expect(await f.service.run("workspace.fill.active", { workspaceId: "two" })).toEqual([]);
+    expect(await f.service.run("fill.driver.active", { workspaceId: "two" })).toEqual([]);
     await f.finished();
     expect(f.calls.find(c => c.command === "store_fill_run_answer")?.args).toMatchObject({ runId: "restart", sourceId: "source", error: expect.stringContaining("Choose an AI provider") });
     f.calls.length = 0; f.events.length = 0;
@@ -124,7 +124,7 @@ describe("main fill driver catalogue", () => {
         });
       }
       const expected = await legacy.ai.handle(`fill_${operation}`, { runId: "run" }, "two");
-      expect(await typed.service.run(`workspace.fill.${operation}`, { workspaceId: "two", runId: "run" })).toEqual(expected);
+      expect(await typed.service.run(`fill.driver.${operation}`, { workspaceId: "two", runId: "run" })).toEqual(expected);
       for (const f of [legacy, typed]) await vi.waitFor(() => expect(f.events.filter(e => e.value.run?.status === (operation === "pause" ? "paused" : "cancelled"))).toHaveLength(2));
       expect(signals.every(signal => signal.aborted)).toBe(true);
       expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
@@ -137,14 +137,14 @@ describe("main fill driver catalogue", () => {
     f.runs.set("one:run", { id: "run", status: "paused", recipe: { method: "ai" } });
     f.runs.set("two:run", { id: "run", status: "paused", recipe: { method: "ai" } });
     f.fetch.mockImplementation((_url, options) => new Promise<Response>((_resolve, reject) => options.signal!.addEventListener("abort", () => reject(Error("Stopped")), { once: true })));
-    expect(await f.service.run("workspace.fill.resume", { workspaceId: "two", runId: "run" })).toMatchObject({ id: "run", status: "running" });
+    expect(await f.service.run("fill.driver.resume", { workspaceId: "two", runId: "run" })).toMatchObject({ id: "run", status: "running" });
     await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
-    await f.service.run("workspace.fill.resume", { workspaceId: "two", runId: "run" });
+    await f.service.run("fill.driver.resume", { workspaceId: "two", runId: "run" });
     expect(f.fetch).toHaveBeenCalledOnce(); expect(f.calls.every(c => c.workspaceId === "two")).toBe(true);
     expect(f.runs.get("one:run").status).toBe("paused");
-    await f.service.run("workspace.fill.pause", { workspaceId: "one", runId: "run" });
+    await f.service.run("fill.driver.pause", { workspaceId: "one", runId: "run" });
     expect(f.fetch.mock.calls[0][1].signal?.aborted).toBe(false);
-    await f.service.run("workspace.fill.cancel", { workspaceId: "two", runId: "run" });
+    await f.service.run("fill.driver.cancel", { workspaceId: "two", runId: "run" });
     await vi.waitFor(() => expect(f.events.filter(e => e.value.workspaceId === "two" && e.value.run?.status === "cancelled")).toHaveLength(2));
     expect(f.calls.filter(c => c.command === "store_fill_run_next")).toHaveLength(1);
     expect(f.calls.filter(c => c.command === "store_fill_run_status").map(c => [c.workspaceId, c.args.status])).toEqual([["two", "running"], ["two", "running"], ["one", "paused"], ["two", "cancelled"]]);
@@ -156,14 +156,14 @@ describe("main fill driver catalogue", () => {
     await vi.waitFor(() => expect(f.fetch).toHaveBeenCalledOnce());
     const original = f.invoke.getMockImplementation()!;
     f.invoke.mockImplementation(async (command, args, ws) => { if (command === "store_fill_run_status") throw Error("Status write rejected"); return original(command, args, ws); });
-    expect(await f.service.reply("workspace.fill.pause", { workspaceId: "two", runId: "run" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Status write rejected" } });
+    expect(await f.service.reply("fill.driver.pause", { workspaceId: "two", runId: "run" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Status write rejected" } });
     expect(f.fetch.mock.calls[0][1].signal?.aborted).toBe(true);
     await vi.waitFor(() => expect(f.calls.filter(c => c.command === "store_fill_run")).toHaveLength(3));
     expect(f.runs.get("two:run").status).toBe("running");
     expect(f.calls.some(c => c.command === "store_fill_run_answer")).toBe(false);
     f.invoke.mockImplementation(original);
     for (const operation of ["pause", "resume", "cancel"]) {
-      expect(await f.service.reply(`workspace.fill.${operation}`, { workspaceId: "two", runId: "missing" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Run not found" } });
+      expect(await f.service.reply(`fill.driver.${operation}`, { workspaceId: "two", runId: "missing" })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Run not found" } });
     }
     expect(f.fetch).toHaveBeenCalledOnce();
   });
@@ -171,7 +171,7 @@ describe("main fill driver catalogue", () => {
     const args = { recipe: { method: "rule", rule: { kind: "formula", formula: "false" } }, ids: ["b", "a", "b"], collectionId: "collection", all: false, sample: true, auto: false, again: true };
     const legacy = await fixture(false), typed = await fixture(false);
     const expected = await legacy.ai.handle("fill_start", args, "two");
-    expect(await typed.service.run("workspace.fill.start", { workspaceId: "two", ...args })).toEqual(expected);
+    expect(await typed.service.run("fill.driver.start", { workspaceId: "two", ...args })).toEqual(expected);
     await legacy.finished(); await typed.finished();
     expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
     expect(typed.calls.find(c => c.command === "store_fill_run_create")).toEqual({ command: "store_fill_run_create", workspaceId: "two", args: { ...args, provider: "rule", model: null } });
@@ -181,7 +181,7 @@ describe("main fill driver catalogue", () => {
   it("uses the configured model with unchanged completion evidence, tokens and final events", async () => {
     const legacy = await fixture(), typed = await fixture();
     const args = { recipe: { method: "ai", property: "Flag" }, ids: ["source"], sample: false };
-    expect(await typed.service.run("workspace.fill.start", { workspaceId: "two", ...args })).toEqual(await legacy.ai.handle("fill_start", args, "two"));
+    expect(await typed.service.run("fill.driver.start", { workspaceId: "two", ...args })).toEqual(await legacy.ai.handle("fill_start", args, "two"));
     await legacy.finished(); await typed.finished();
     expect(typed.calls.filter(c => c.command !== "actions_main_prepare")).toEqual(legacy.calls);
     expect(typed.events).toEqual(legacy.events);
@@ -194,25 +194,25 @@ describe("main fill driver catalogue", () => {
   });
   it("keeps unavailable-provider and rejected-create failures free of driver/provider work", async () => {
     const unavailable = await fixture(false);
-    expect(await unavailable.service.reply("workspace.fill.start", { workspaceId: "two", recipe: { method: "ai" } })).toMatchObject({ ok: false, error: { action: "workspace.fill.start", code: "execution_failed", message: expect.stringContaining("Choose an AI provider") } });
+    expect(await unavailable.service.reply("fill.driver.start", { workspaceId: "two", recipe: { method: "ai" } })).toMatchObject({ ok: false, error: { action: "fill.driver.start", code: "execution_failed", message: expect.stringContaining("Choose an AI provider") } });
     expect(unavailable.calls.map(c => c.command)).toEqual(["actions_main_prepare"]); expect(unavailable.fetch).not.toHaveBeenCalled();
     const rejected = await fixture();
     const original = rejected.invoke.getMockImplementation()!;
     rejected.invoke.mockImplementation(async (command, args, ws) => { if (command === "store_fill_run_create") throw Error("Invalid recipe"); return original(command, args, ws); });
-    expect(await rejected.service.reply("workspace.fill.start", { workspaceId: "two", recipe: { method: "rule" } })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Invalid recipe" } });
+    expect(await rejected.service.reply("fill.driver.start", { workspaceId: "two", recipe: { method: "rule" } })).toMatchObject({ ok: false, error: { code: "execution_failed", message: "Invalid recipe" } });
     expect(rejected.events).toEqual([]); expect(rejected.fetch).not.toHaveBeenCalled(); expect(rejected.runs.size).toBe(0);
   });
   it("uses pure host preparation, retains validation errors and refuses mismatched command/workspace", async () => {
     const f = await fixture();
-    for (const workspaceId of [undefined, "all", "", "  "]) expect(await f.service.reply("workspace.fill.start", { workspaceId, recipe: {} })).toMatchObject({ ok: false, error: { code: "invalid_params" } });
+    for (const workspaceId of [undefined, "all", "", "  "]) expect(await f.service.reply("fill.driver.start", { workspaceId, recipe: {} })).toMatchObject({ ok: false, error: { code: "invalid_params" } });
     expect(f.invoke).not.toHaveBeenCalled();
-    f.invoke.mockResolvedValueOnce({ ok: false, error: { action: "workspace.fill.start", code: "invalid_params", message: "unknown field provider" } });
-    expect(await f.service.reply("workspace.fill.start", { workspaceId: "two", recipe: {}, provider: "other" })).toMatchObject({ ok: false, error: { code: "invalid_params", message: "unknown field provider" } });
+    f.invoke.mockResolvedValueOnce({ ok: false, error: { action: "fill.driver.start", code: "invalid_params", message: "unknown field provider" } });
+    expect(await f.service.reply("fill.driver.start", { workspaceId: "two", recipe: {}, provider: "other" })).toMatchObject({ ok: false, error: { code: "invalid_params", message: "unknown field provider" } });
     for (const result of [{ workspaceId: "other", command: "fill_start", args: {} }, { workspaceId: "two", command: "store_fill_run_create", args: {} }]) {
       f.invoke.mockResolvedValueOnce({ ok: true, result });
-      expect(await f.service.reply("workspace.fill.start", { workspaceId: "two", recipe: {} })).toMatchObject({ ok: false, error: { code: "execution_failed", message: expect.stringContaining("unexpected target") } });
+      expect(await f.service.reply("fill.driver.start", { workspaceId: "two", recipe: {} })).toMatchObject({ ok: false, error: { code: "execution_failed", message: expect.stringContaining("unexpected target") } });
     }
     expect(f.runs.size).toBe(0); expect(f.fetch).not.toHaveBeenCalled();
-    expect(() => requireWorkspaceActionOwner("workspace.fill.start", false)).not.toThrow();
+    expect(() => requireWorkspaceActionOwner("fill.driver.start", false)).not.toThrow();
   });
 });

@@ -6,7 +6,7 @@ fn params(mut args: Value) -> Value {
 }
 #[test]
 fn settings_keep_explicit_patch_keys_and_exact_legacy_json_reset_values() {
-    let get = prepare("library.settings.get", params(json!({}))).unwrap();
+    let get = prepare("workspace.settings.get", params(json!({}))).unwrap();
     assert_eq!(get.command, "store_workspace_settings");
     assert_eq!(get.args, json!({}));
     for patch in [
@@ -16,7 +16,7 @@ fn settings_keep_explicit_patch_keys_and_exact_legacy_json_reset_values() {
         json!({"citationStyle":false,"citationLocale":[],"lookups":"false","findPdfOnAdd":{},"addFromSource":7,"battery":false}),
     ] {
         let args = json!({"patch":patch});
-        let call = prepare("library.settings.update", params(args.clone())).unwrap();
+        let call = prepare("workspace.settings.update", params(args.clone())).unwrap();
         assert_eq!(call.workspace_id, "one");
         assert_eq!(call.command, "store_workspace_settings");
         assert_eq!(call.args, args);
@@ -25,17 +25,17 @@ fn settings_keep_explicit_patch_keys_and_exact_legacy_json_reset_values() {
 #[test]
 fn settings_close_both_envelopes_and_require_an_explicit_patch_for_updates() {
     for (name, args) in [
-        ("library.settings.get", json!({"patch":{}})),
-        ("library.settings.update", json!({})),
-        ("library.settings.update", json!({"patch":null})),
-        ("library.settings.update", json!({"patch":[]})),
+        ("workspace.settings.get", json!({"patch":{}})),
+        ("workspace.settings.update", json!({})),
+        ("workspace.settings.update", json!({"patch":null})),
+        ("workspace.settings.update", json!({"patch":[]})),
         (
-            "library.settings.update",
+            "workspace.settings.update",
             json!({"patch":{},"current":true}),
         ),
-        ("library.settings.update", json!({"patch":{"theme":"dark"}})),
+        ("workspace.settings.update", json!({"patch":{"theme":"dark"}})),
         (
-            "library.settings.update",
+            "workspace.settings.update",
             json!({"patch":{"lookups":false,"future":1}}),
         ),
     ] {
@@ -49,7 +49,7 @@ fn settings_close_both_envelopes_and_require_an_explicit_patch_for_updates() {
 fn settings_specs_declare_read_migration_and_close_patch_field_names() {
     let catalogue = key_actions::desktop_catalogue();
     catalogue.validate().unwrap();
-    for name in ["library.settings.get", "library.settings.update"] {
+    for name in ["workspace.settings.get", "workspace.settings.update"] {
         let spec = catalogue.actions.iter().find(|s| s.name == name).unwrap();
         assert!(spec.mutates, "reading settings can persist legacy defaults");
         assert_eq!(spec.params["additionalProperties"], false);

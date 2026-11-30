@@ -14,7 +14,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.analysis.options",
+                "search.analysis.options",
                 "Read or update analysis options",
                 "Read the current layout-engine choice and outdated PDF count; explicit layoutModel changes the existing indexer option and reanalyzeOutdated=true queues outdated PDFs through its existing worker. Omitted/null flags retain current behavior.",
                 true,
@@ -27,7 +27,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.analysis",
+                "search.analysis.get",
                 "Read source analysis",
                 "Read one explicit source's existing analysis, bibliography, citations, sections, layout-model state and indexing job without starting analysis.",
                 false,
@@ -43,7 +43,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.markdown",
+                "search.analysis.markdown",
                 "Read analyzed source text",
                 "Read one explicit source's stored Markdown; null when analysis has not stored it.",
                 false,
@@ -56,7 +56,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.source.reanalyze",
+                "search.analysis.rerun",
                 "Queue source reanalysis",
                 "Clear the explicit source's existing analysis, references and citations, queue it for indexing and focus its reference worker through the existing handler. The legacy handler also returns true for a missing id.",
                 true,

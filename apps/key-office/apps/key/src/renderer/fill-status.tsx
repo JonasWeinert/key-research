@@ -27,7 +27,7 @@ export function useFillStatus(invoke: Invoke, workspaceId?: string): { item?: St
     setRuns({});
     setCapped([]);
     if (!workspaceId) return;
-    void workspaceAction("workspace.fill.active", { workspaceId })
+    void workspaceAction("fill.driver.active", { workspaceId })
       .then((list) => setRuns(Object.fromEntries((list ?? []).map((r) => [r.id, r]))))
       .catch(() => {});
     const offProgress = bridge()?.on("fill-progress", (value) => {
@@ -44,7 +44,7 @@ export function useFillStatus(invoke: Invoke, workspaceId?: string): { item?: St
       pending = setTimeout(() => {
         setRuns((all) => {
           for (const id of Object.keys(all))
-            void libraryAction("library.fill.run.get", { workspaceId, runId: id, limit: 1 })
+            void libraryAction("fill.run.get", { workspaceId, runId: id, limit: 1 })
               .then((r) => setRuns((now) => (now[id] ? { ...now, [id]: { ...now[id], ...r.run } } : now)))
               .catch(() => setRuns(({ [id]: _gone, ...rest }) => rest));
           return all;

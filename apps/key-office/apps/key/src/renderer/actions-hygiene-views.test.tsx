@@ -62,15 +62,15 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
   Object.assign((window as unknown as { key: object }).key, { action: <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions) => {
     actions.push(structuredClone({ name, params, options }));
     const routes: Record<string, string> = {
-      "library.source.enrich": "store_enrich", "library.properties.list": "workspace_attributes", "library.source.selection": "store_selection_overview", "library.source.edit": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
-      "library.history.undo": "store_undo", "library.history.list": "store_journal", "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set",
-      "library.duplicates.list": "store_duplicates", "library.duplicates.summary": "store_duplicates_summary", "library.duplicates.distinct": "store_mark_distinct",
-      "library.merge.preview": "store_merge_preview", "library.merge.apply": "store_merge_sources", "library.merge.exact": "store_merge_exact", "library.versions.link": "store_link_versions",
-      "library.metadata.preview": "store_refresh_metadata", "library.metadata.apply": "store_apply_metadata", "library.metadata.addPublished": "store_add_published",
-      "library.retractions.list": "store_retractions", "library.retractions.dismiss": "store_retraction_dismiss", "library.retractions.check": "store_retraction_check",
-      "library.tags.index": "store_tag_index", "library.tags.suggestions": "store_tag_suggestions", "library.tags.apply": "store_tag_apply_many",
-      "library.tags.plan": "store_tag_plan",
-      "library.reading.get": "store_reading", "library.reading.set": "store_set_reading_status", "library.related.list": "store_related", "library.related.link": "store_link_related", "library.source.list": "store_sources",
+      "metadata.enrich": "store_enrich", "library.property.list": "workspace_attributes", "library.source.selection": "store_selection_overview", "library.source.update": "store_edit", "library.collection.create": "store_collection_create", "library.collection.list": "store_collections",
+      "history.undo": "store_undo", "history.list": "store_journal", "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set",
+      "library.duplicate.list": "store_duplicates", "library.duplicate.summary": "store_duplicates_summary", "library.duplicate.markDistinct": "store_mark_distinct",
+      "library.merge.preview": "store_merge_preview", "library.merge.apply": "store_merge_sources", "library.merge.exact": "store_merge_exact", "library.version.link": "store_link_versions",
+      "metadata.preview": "store_refresh_metadata", "metadata.apply": "store_apply_metadata", "metadata.published.add": "store_add_published",
+      "metadata.retraction.list": "store_retractions", "metadata.retraction.dismiss": "store_retraction_dismiss", "metadata.retraction.check": "store_retraction_check",
+      "library.tag.list": "store_tag_index", "library.tag.suggest": "store_tag_suggestions", "library.tag.apply": "store_tag_apply_many",
+      "library.tag.plan": "store_tag_plan",
+      "library.reading.get": "store_reading", "library.reading.set": "store_set_reading_status", "library.relation.list": "store_related", "library.relation.link": "store_link_related", "library.source.list": "store_sources",
     };
     if (!routes[name]) throw Error(`Unexpected action ${name}`);
     expect(params.workspaceId).toBe(workspaceId);
@@ -216,7 +216,7 @@ it("requests tag plans through the catalogue with an explicit workspace", async 
   const fixture = host({ store_tag_plan: change });
   const plan = { type: "color" as const, tags: ["ml"], color: null };
   expect(await planChange(fixture.invoke, workspaceId, plan)).toEqual(change);
-  expect(fixture.actions).toEqual([{ name: "library.tags.plan", params: { workspaceId, plan }, options: undefined }]);
+  expect(fixture.actions).toEqual([{ name: "library.tag.plan", params: { workspaceId, plan }, options: undefined }]);
 });
 
 it("keeps named-source reading status menus and explicit automatic reset", async () => {

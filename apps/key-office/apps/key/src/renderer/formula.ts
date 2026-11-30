@@ -19,7 +19,7 @@ export type FormulaEval = (formula: string) => Promise<FormulaResult>;
 /** Evaluates formulas over one source (by id) or over given values. */
 export function formulaEvaluator(invoke: Invoke, workspaceId: string | undefined, target: { id?: string; properties?: Record<string, unknown> }): FormulaEval {
   return (formula) =>
-    libraryAction("library.formula.evaluate", { formula, id: target.id ?? null, properties: target.id ? null : scalars(target.properties ?? {}), workspaceId: workspaceId ?? "" }).catch((e) => ({ error: String(e).replace(/^Error: /, "") }));
+    libraryAction("database.formula.evaluate", { formula, id: target.id ?? null, properties: target.id ? null : scalars(target.properties ?? {}), workspaceId: workspaceId ?? "" }).catch((e) => ({ error: String(e).replace(/^Error: /, "") }));
 }
 
 /** Only values a formula can read (others would make every formula fail). */

@@ -96,7 +96,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     estimate_params["recipe"] = recipe.clone();
     vec![
         definition(
-            "library.fill.recipes",
+            "fill.recipe.list",
             "List fill recipes",
             "Read saved recipes in the existing update order.",
             false,
@@ -107,7 +107,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             recipes,
         ),
         definition(
-            "library.fill.starters",
+            "fill.recipe.starters",
             "List starter recipes",
             "Read Key's built-in fill recipe gallery without saving it.",
             false,
@@ -118,7 +118,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             starters,
         ),
         definition(
-            "library.fill.recipe.save",
+            "fill.recipe.save",
             "Save fill recipe",
             "Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.",
             true,
@@ -129,7 +129,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             save,
         ),
         definition(
-            "library.fill.recipe.delete",
+            "fill.recipe.delete",
             "Delete fill recipe",
             "Delete an explicit saved recipe; existing run snapshots and answers remain.",
             true,
@@ -140,7 +140,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             delete,
         ),
         definition(
-            "library.fill.recipe.export",
+            "fill.recipe.export",
             "Export fill recipe",
             "Validate a recipe and return shareable JSON text without ids or automatic-fill dates.",
             false,
@@ -151,7 +151,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             export,
         ),
         definition(
-            "library.fill.recipe.import",
+            "fill.recipe.import",
             "Import fill recipe",
             "Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.",
             false,
@@ -162,7 +162,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             import,
         ),
         definition(
-            "library.fill.recipe.validate",
+            "fill.recipe.validate",
             "Validate fill recipe",
             "Return the store's validated recipe and defaults without saving it.",
             false,
@@ -173,7 +173,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
             validate,
         ),
         definition(
-            "library.fill.estimate",
+            "fill.estimate",
             "Estimate fill run",
             "Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.",
             true,

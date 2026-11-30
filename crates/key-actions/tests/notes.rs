@@ -13,11 +13,11 @@ fn notes_keep_bodies_verbatim_and_preserve_create_update_and_source_defaults() {
         "{\"type\":\"doc\",\"content\":[]}",
         "é 🦀 \\cite{x}\r\n",
     ] {
-        let saved = call("library.note.save", json!({"body":body}));
+        let saved = call("note.save", json!({"body":body}));
         assert_eq!(saved.command, "store_note_save");
         assert_eq!(saved.args, json!({"body":body}));
         let updated = call(
-            "library.note.save",
+            "note.save",
             json!({"id":"note","sourceId":"s","title":"","body":body}),
         );
         assert_eq!(
@@ -27,19 +27,19 @@ fn notes_keep_bodies_verbatim_and_preserve_create_update_and_source_defaults() {
     }
     assert_eq!(
         call(
-            "library.note.save",
+            "note.save",
             json!({"id":null,"sourceId":null,"title":null,"body":""})
         )
         .args,
         json!({"body":""})
     );
-    assert_eq!(call("library.note.list", json!({})).args, json!({}));
+    assert_eq!(call("note.list", json!({})).args, json!({}));
     assert_eq!(
-        call("library.note.list", json!({"sourceId":null})).args,
+        call("note.list", json!({"sourceId":null})).args,
         json!({})
     );
     assert_eq!(
-        call("library.note.list", json!({"sourceId":"s"})).args,
+        call("note.list", json!({"sourceId":"s"})).args,
         json!({"sourceId":"s"})
     );
 }
@@ -47,12 +47,12 @@ fn notes_keep_bodies_verbatim_and_preserve_create_update_and_source_defaults() {
 fn notes_route_reads_metadata_and_undoable_delete_without_changing_payloads() {
     let patch =
         json!({"fields":{"year":null},"properties":{"flag":false},"appearance":{"icon":"🌱"}});
-    let meta = call("library.note.metadata", json!({"id":"n","patch":patch}));
+    let meta = call("note.metadata", json!({"id":"n","patch":patch}));
     assert_eq!(meta.command, "store_note_meta");
     assert_eq!(meta.args, json!({"id":"n","patch":patch}));
     for (name, command) in [
-        ("library.note.get", "store_note"),
-        ("library.note.delete", "store_note_delete"),
+        ("note.get", "store_note"),
+        ("note.delete", "store_note_delete"),
     ] {
         let actual = call(name, json!({"id":"n"}));
         assert_eq!(actual.command, command);
@@ -71,7 +71,7 @@ fn notes_reject_invalid_bodies_and_untyped_envelope_fields() {
         let mut params = params;
         params["workspaceId"] = json!("one");
         assert_eq!(
-            prepare("library.note.save", params).unwrap_err().code,
+            prepare("note.save", params).unwrap_err().code,
             ErrorCode::InvalidParams
         );
     }

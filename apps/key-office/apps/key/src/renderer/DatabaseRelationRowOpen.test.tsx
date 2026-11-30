@@ -18,5 +18,5 @@ it("opens a relation chip for a database row with its row anchor", async () => {
   expect(host.textContent).toContain("Target row");
   await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
   // The database fixture's action wrapper forwards an (absent) transport-options argument.
-  expect(action.mock.calls.map(call => call.slice(0, 2))).toEqual([["ui.content.open", { windowId: 7, workspaceId: "w", content: { section: "record", record: { id: "table" }, reveal: "row:row-42" } }]]);
+  expect(action.mock.calls.map(call => call.slice(0, 2))).toEqual([["ui.tab.open", { windowId: 7, workspaceId: "w", target: { section: "record", record: { id: "table" }, reveal: "row:row-42" } }]]);
 });

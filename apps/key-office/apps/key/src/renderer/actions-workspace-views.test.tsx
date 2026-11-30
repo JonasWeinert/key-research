@@ -13,8 +13,8 @@ import type { Invoke } from "./library-api";
 const workspace = { id: "workspace-two", name: "Research", root: "/fixture/Research", icon: "", color: "" };
 const routes: Record<string, string> = {
   "workspace.rename": "workspace_rename", "workspace.appearance.set": "workspace_set_appearance",
-  "library.settings.get": "store_workspace_settings", "library.settings.update": "store_workspace_settings",
-  "library.analysis.options": "store_analysis_options", "library.index.control": "store_index_control",
+  "workspace.settings.get": "store_workspace_settings", "workspace.settings.update": "store_workspace_settings",
+  "search.analysis.options": "store_analysis_options", "search.index.control": "store_index_control",
 };
 function fixture() {
   const base = createActionSpecimenHost();

@@ -42,7 +42,7 @@ export default function MetadataUpdateSheet({
     let live = true;
     const load = conflicts
       ? Promise.all(ids.map((id) => sourceConflicts(workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
-      : libraryAction("library.metadata.preview", { ids, workspaceId });
+      : libraryAction("metadata.preview", { ids, workspaceId });
     void load
       .then((list) => {
         if (!live) return;
@@ -76,7 +76,7 @@ export default function MetadataUpdateSheet({
       const items = proposals
         .map((p) => ({ id: p.id, fields: Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new])) }))
         .filter((i) => Object.keys(i.fields).length);
-      const op = await libraryAction("library.metadata.apply", { items, workspaceId });
+      const op = await libraryAction("metadata.apply", { items, workspaceId });
       libraryChanged();
       onDone(op.entry?.label ?? "Nothing changed");
     } catch (e) {
@@ -87,7 +87,7 @@ export default function MetadataUpdateSheet({
   };
   const linkPublished = async (p: RefreshProposal) => {
     if (!p.published) return;
-    const result = await libraryAction("library.metadata.addPublished", { id: p.id, published: p.published, workspaceId });
+    const result = await libraryAction("metadata.published.add", { id: p.id, published: p.published, workspaceId });
     setLinked({ ...linked, [p.id]: result.id });
     libraryChanged();
   };

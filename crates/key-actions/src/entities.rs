@@ -97,7 +97,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         ),
         Definition {
             spec: spec(
-                "library.person.refresh",
+                "metadata.person.refresh",
                 "Refresh a person's metrics",
                 "Read an explicit person's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
                 true,
@@ -110,7 +110,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.venue.refresh",
+                "metadata.venue.refresh",
                 "Refresh a journal's metrics",
                 "Read an explicit journal's page with cached OpenAlex counts, letting the existing worker refresh stale counts in the background when automatic lookups are on or force is true. refreshing reports whether it started.",
                 true,
@@ -123,7 +123,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.openalex.extra",
+                "metadata.citationsByYear.get",
                 "Read OpenAlex citations by year",
                 "Ask OpenAlex now for an explicit person's, journal's or source's citations by year (and a source's related works). Fails when the entity has no OpenAlex identity yet; nothing is stored.",
                 false,
@@ -136,7 +136,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.people.mergeSuggestions",
+                "library.person.merge.suggestions",
                 "List possible duplicate people",
                 "List unanswered pairs of people who might be the same, each with the suggested person to keep, the other and the reason, oldest first.",
                 false,
@@ -149,7 +149,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.people.merge",
+                "library.person.merge",
                 "Merge two people",
                 "Fold the explicit other person into keep: its sources, spellings, identifiers keep lacks and links. Returns the kept person.",
                 true,
@@ -162,7 +162,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.people.dismissMerge",
+                "library.person.merge.dismiss",
                 "Not the same person",
                 "Dismiss the merge suggestion between two explicit people, in either order, so it is not suggested again.",
                 true,
@@ -175,7 +175,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.relations.map",
+                "library.relation.map",
                 "Read a relation map",
                 "Read the relations around an explicit center for the relation map. kind is person, venue, topic (or field), tag, collection or source; a center that does not exist, including one of another kind, is null. limit defaults to 8 and is clamped to 1–40 per relation.",
                 false,
@@ -188,7 +188,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.relations.centers",
+                "library.relation.centers",
                 "Find relation map centers",
                 "Find up to ten people, journals, topics and tags with a word starting with the text, most-used first, as relation map centers. Blank text finds none.",
                 false,
@@ -201,7 +201,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.highlights.list",
+                "annotation.highlight.list",
                 "List a source's highlights",
                 "List the highlights and notes on the source an explicit source id or file content hash names, in their stored order. A hash no source has falls back to the existing legacy-library annotations.",
                 false,

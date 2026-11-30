@@ -78,17 +78,17 @@ describe("pane history shell actions", () => {
   it("routes named visible panes/panels and returns the existing shell state independently of engines", async () => {
     const { pane, actions, host, records, renderer } = fixture();
     const service = new ActionCatalogueService({ desktop: vi.fn(), office: { list: vi.fn(), run: vi.fn() }, ui: actions });
-    expect(await service.run("ui.pane.history", { windowId: 1, viewId: pane.id, step: -1 })).toMatchObject({ activeViewId: pane.id });
+    expect(await service.run("ui.pane.navigate", { windowId: 1, viewId: pane.id, step: -1 })).toMatchObject({ activeViewId: pane.id });
     expect(pane.title).toBe("previous"); expect(host.history).toHaveBeenLastCalledWith("pane", -1);
     records.set("panel", { id: "panel", kind: "home", ...entry("panel-now"), forward: [entry("panel-next")] });
-    await actions.run("ui.pane.history", { windowId: 1, viewId: "panel", step: 1 });
+    await actions.run("ui.pane.navigate", { windowId: 1, viewId: "panel", step: 1 });
     expect(records.get("panel")?.title).toBe("panel-next"); expect(renderer).not.toHaveBeenCalled();
-    expect(actions.list().find(s => s.name === "ui.pane.history")).toMatchObject({ target: "main", mutates: true });
+    expect(actions.list().find(s => s.name === "ui.pane.navigate")).toMatchObject({ target: "main", mutates: true });
   });
   it("rejects hidden/stale/foreign panes and malformed directions without navigating or using focus fallback", async () => {
     const { pane, actions, host, calls } = fixture(), before = structuredClone(pane);
-    for (const params of [{ windowId: 1, viewId: "hidden-pane", step: -1 }, { windowId: 1, viewId: "foreign", step: 1 }, { windowId: 2, viewId: "pane", step: -1 }]) await expect(actions.run("ui.pane.history", params)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
-    for (const params of [{ windowId: 1, step: -1 }, ...[0, -2, 2, "-1", NaN, null].map(step => ({ windowId: 1, viewId: "pane", step })), { windowId: 1, viewId: "pane", step: -1, count: 2 }]) await expect(actions.run("ui.pane.history", params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });
+    for (const params of [{ windowId: 1, viewId: "hidden-pane", step: -1 }, { windowId: 1, viewId: "foreign", step: 1 }, { windowId: 2, viewId: "pane", step: -1 }]) await expect(actions.run("ui.pane.navigate", params)).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+    for (const params of [{ windowId: 1, step: -1 }, ...[0, -2, 2, "-1", NaN, null].map(step => ({ windowId: 1, viewId: "pane", step })), { windowId: 1, viewId: "pane", step: -1, count: 2 }]) await expect(actions.run("ui.pane.navigate", params)).rejects.toMatchObject({ failure: { code: "invalid_params" } });
     expect(pane).toEqual(before); expect(host.history).not.toHaveBeenCalled(); expect(calls).toEqual([]);
   });
 });

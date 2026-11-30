@@ -43,7 +43,7 @@ export function databaseResidencies(viewers: DatabaseViewer[], shown: ReadonlySe
 /** Serialize changes per database so a slow put-away cannot overtake showing the same table. */
 /** The scheduler's one host call: the typed catalogue action, never a second code path. */
 export function databaseResidencyAction(run: (name: string, params: Record<string, unknown>) => Promise<unknown>) {
-  return ({ workspaceId, id, state }: DatabaseResidencyTarget) => run("library.database.residency", { workspaceId, databaseId: id, state });
+  return ({ workspaceId, id, state }: DatabaseResidencyTarget) => run("scheduler.residency.set", { workspaceId, databaseId: id, state });
 }
 export class DatabaseResidencyController {
   private entries = new Map<string, { target: DatabaseResidencyTarget; applied?: DatabaseResidency; running: boolean; present: boolean }>();

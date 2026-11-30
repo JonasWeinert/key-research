@@ -112,7 +112,7 @@ async function applyRenames(workspaceId: string | undefined, plan: Plan) {
   await libraryAction("library.fileNames.renameApply", { workspaceId: workspaceId!, renames: plan.renames });
   libraryChanged();
   toast(`Renamed ${plural(plan.renames.length, "file")}`, () =>
-    void libraryAction("library.history.undo", { workspaceId: workspaceId! }).then(() => (libraryChanged(), toast("File names put back"))),
+    void libraryAction("history.undo", { workspaceId: workspaceId! }).then(() => (libraryChanged(), toast("File names put back"))),
   );
 }
 

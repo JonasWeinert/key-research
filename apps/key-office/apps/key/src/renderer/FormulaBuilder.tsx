@@ -713,7 +713,7 @@ export default function FormulaBuilder({
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    void libraryAction("library.formula.catalog", { workspaceId: workspaceId ?? "" }).then((source) => setCatalog(database ? {
+    void libraryAction("database.formula.catalog", { workspaceId: workspaceId ?? "" }).then((source) => setCatalog(database ? {
       ...source, fields: [], properties: database.columns.map((column) => ({ name: column.name, type: column.type === "formula" ? column.resultType ?? "text" : column.type, group: "properties", kind: column.type })), templates: [],
     } : source)).catch((e) => setError(errorText(e)));
     void invoke<{ configured: boolean }>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
@@ -731,7 +731,7 @@ export default function FormulaBuilder({
     const timer = setTimeout(() => {
       const check = database
         ? databaseCommands(workspaceId ?? "").formulaCheck(database.id, formula, database.columnId).then((result): Analysis => ({ ok: result.ok, resultType: result.resultType ?? "text", highlights: [], warnings: [], blocks: result.blocks ?? undefined, ...(result.error ? { error: { message: result.error.message, start: result.error.from, end: result.error.to } } : {}) }))
-        : libraryAction("library.formula.analyze", { formula, name: name || null, workspaceId: workspaceId ?? "" });
+        : libraryAction("database.formula.analyze", { formula, name: name || null, workspaceId: workspaceId ?? "" });
       void check
         .then((a) => {
           if (!live) return;
@@ -741,7 +741,7 @@ export default function FormulaBuilder({
         .catch((e) => { if (live) { setAnalysis(undefined); setError(errorText(e)); } });
       void (database
         ? databaseCommands(workspaceId ?? "").formulaPreview(database.id, formula, sampleIds?.slice(0, 6), 6)
-        : libraryAction("library.formula.preview", { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6, workspaceId: workspaceId ?? "" }))
+        : libraryAction("database.formula.preview", { formula, ids: sampleIds?.length ? sampleIds.slice(0, 6) : null, limit: 6, workspaceId: workspaceId ?? "" }))
         .then((r) => live && setRows(r.rows))
         .catch(() => {});
     }, 120);
@@ -758,7 +758,7 @@ export default function FormulaBuilder({
   // Edits build on the newest tree, not on the last analysis (which may lag one edit behind).
   const setBlocks = (next: Block) => {
     tree.current = next;
-    void libraryAction("library.formula.print", { blocks: next, workspaceId: workspaceId ?? "" })
+    void libraryAction("database.formula.format", { blocks: next, workspaceId: workspaceId ?? "" })
       .then((r) => setFormula(r.formula))
       .catch((e) => setError(errorText(e)));
   };
@@ -793,7 +793,7 @@ export default function FormulaBuilder({
     if (!slot || !root) return start(text);
     const piece = database
       ? await databaseCommands(workspaceId ?? "").formulaCheck(database.id, text).catch(() => undefined)
-      : await libraryAction("library.formula.analyze", { formula: text, workspaceId: workspaceId ?? "" }).catch(() => undefined);
+      : await libraryAction("database.formula.analyze", { formula: text, workspaceId: workspaceId ?? "" }).catch(() => undefined);
     if (piece?.blocks && tree.current) setBlocks(setAt(tree.current, slot, piece.blocks));
   };
 

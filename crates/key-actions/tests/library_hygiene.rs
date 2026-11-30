@@ -9,17 +9,17 @@ fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
 fn hygiene_actions_preserve_exact_json_and_existing_routes() {
     for (name, command, args) in [
         (
-            "library.source.edit",
+            "library.source.update",
             "store_edit",
             json!({"ids":["b","a","b"],"edit":{"patch":{"title":"é 🦀","volume":null,"starred":false,"properties":{"x":[1,null]}},"tagsAdd":[],"collectionsRemove":["c"],"formulas":{"Age":"2026 - [year]"},"byHand":false},"label":"Explicit batch"}),
         ),
         (
-            "library.duplicates.list",
+            "library.duplicate.list",
             "store_duplicates",
             json!({"withSources":false}),
         ),
         (
-            "library.duplicates.summary",
+            "library.duplicate.summary",
             "store_duplicates_summary",
             json!({}),
         ),
@@ -35,44 +35,44 @@ fn hygiene_actions_preserve_exact_json_and_existing_routes() {
         ),
         ("library.merge.exact", "store_merge_exact", json!({})),
         (
-            "library.duplicates.distinct",
+            "library.duplicate.markDistinct",
             "store_mark_distinct",
             json!({"ids":["a","b"]}),
         ),
         (
-            "library.versions.link",
+            "library.version.link",
             "store_link_versions",
             json!({"ids":["a","b"],"linked":false}),
         ),
-        ("library.versions.list", "store_versions", json!({"id":"a"})),
+        ("library.version.list", "store_versions", json!({"id":"a"})),
         (
-            "library.metadata.preview",
+            "metadata.preview",
             "store_refresh_metadata",
             json!({"ids":[]}),
         ),
         (
-            "library.metadata.apply",
+            "metadata.apply",
             "store_apply_metadata",
             json!({"items":[{"id":"a","fields":{"abstract":null,"year":2026}}]}),
         ),
         (
-            "library.metadata.addPublished",
+            "metadata.published.add",
             "store_add_published",
             json!({"id":"a","published":{"doi":"10.1234/p","title":null,"venue":"Journal","year":2026,"sourceId":null}}),
         ),
-        ("library.retractions.list", "store_retractions", json!({})),
+        ("metadata.retraction.list", "store_retractions", json!({})),
         (
-            "library.retractions.seen",
+            "metadata.retraction.markSeen",
             "store_retractions_seen",
             json!({}),
         ),
         (
-            "library.retractions.dismiss",
+            "metadata.retraction.dismiss",
             "store_retraction_dismiss",
             json!({"ids":["a"],"dismissed":false}),
         ),
         (
-            "library.retractions.check",
+            "metadata.retraction.check",
             "store_retraction_check",
             json!({"ids":[]}),
         ),
@@ -87,13 +87,13 @@ fn hygiene_actions_preserve_exact_json_and_existing_routes() {
 fn hygiene_optional_inputs_retain_missing_null_false_and_empty_distinctions() {
     for (name, required, field, values) in [
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{}}),
             "label",
             vec![Value::Null, json!("")],
         ),
         (
-            "library.duplicates.list",
+            "library.duplicate.list",
             json!({}),
             "withSources",
             vec![Value::Null, json!(false)],
@@ -105,19 +105,19 @@ fn hygiene_optional_inputs_retain_missing_null_false_and_empty_distinctions() {
             vec![Value::Null, json!("a")],
         ),
         (
-            "library.versions.link",
+            "library.version.link",
             json!({"ids":[]}),
             "linked",
             vec![Value::Null, json!(false)],
         ),
         (
-            "library.retractions.dismiss",
+            "metadata.retraction.dismiss",
             json!({"ids":[]}),
             "dismissed",
             vec![Value::Null, json!(false)],
         ),
         (
-            "library.retractions.check",
+            "metadata.retraction.check",
             json!({}),
             "ids",
             vec![Value::Null, json!([])],
@@ -135,20 +135,20 @@ fn hygiene_optional_inputs_retain_missing_null_false_and_empty_distinctions() {
 fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
     for (name, args) in [
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"byHand":null}}),
         ),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"tagsAdd":[3]}}),
         ),
-        ("library.source.edit", json!({"ids":[],"edit":{"patch":[]}})),
+        ("library.source.update", json!({"ids":[],"edit":{"patch":[]}})),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"formulas":false}}),
         ),
         (
-            "library.source.edit",
+            "library.source.update",
             json!({"ids":[],"edit":{"tagAdd":[]}}),
         ),
         (
@@ -160,27 +160,27 @@ fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
             json!({"request":{"keep":"a","others":[3]}}),
         ),
         (
-            "library.metadata.apply",
+            "metadata.apply",
             json!({"items":[{"id":"a","fields":null}]}),
         ),
         (
-            "library.metadata.apply",
+            "metadata.apply",
             json!({"items":[{"id":"a","fields":{},"selected":true}]}),
         ),
         (
-            "library.metadata.addPublished",
+            "metadata.published.add",
             json!({"id":"a","published":{"doi":"10.1/p","year":1.5}}),
         ),
         (
-            "library.metadata.addPublished",
+            "metadata.published.add",
             json!({"id":"a","published":{"doi":"10.1/p","url":"https://example.test"}}),
         ),
-        ("library.retractions.check", json!({"ids":"all"})),
+        ("metadata.retraction.check", json!({"ids":"all"})),
         (
-            "library.retractions.dismiss",
+            "metadata.retraction.dismiss",
             json!({"ids":[],"dismissed":"false"}),
         ),
-        ("library.duplicates.list", json!({"withSources":1})),
+        ("library.duplicate.list", json!({"withSources":1})),
     ] {
         let mut params = args;
         params["workspaceId"] = json!("one");
@@ -194,7 +194,7 @@ fn hygiene_rejects_unknown_and_malformed_nested_inputs_before_dispatch() {
         .actions
         .into_iter()
         .filter(|s| {
-            s.name.starts_with("library.merge.") || s.name.starts_with("library.retractions.")
+            s.name.starts_with("library.merge.") || s.name.starts_with("metadata.retraction.")
         })
     {
         assert_eq!(

@@ -149,7 +149,7 @@ function useRun(invoke: Invoke, workspaceId: string, runId?: string, passages = 
   const [detail, setDetail] = useState<{ run: RunSummary; items: Item[] }>();
   const load = useCallback(() => {
     if (!runId) return setDetail(undefined);
-    void libraryAction("library.fill.run.get", { workspaceId, runId, limit: 500, passages })
+    void libraryAction("fill.run.get", { workspaceId, runId, limit: 500, passages })
       .then(setDetail)
       .catch(() => {});
   }, [invoke, workspaceId, runId, passages]);
@@ -351,17 +351,17 @@ export function FillReview({ invoke, workspaceId, runId, onSaved }: { invoke: In
           <span style={{ width: `${run.total ? (run.done / run.total) * 100 : 0}%` }} />
         </span>
         {running && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.pause", { workspaceId, runId }))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("fill.driver.pause", { workspaceId, runId }))}>
             <Icon name="pause" size={11} /> Pause
           </button>
         )}
         {run.status === "paused" && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.resume", { workspaceId, runId }))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("fill.driver.resume", { workspaceId, runId }))}>
             <Icon name="play" size={11} /> Resume
           </button>
         )}
         {(running || run.status === "paused") && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("workspace.fill.cancel", { workspaceId, runId }))}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => workspaceAction("fill.driver.cancel", { workspaceId, runId }))}>
             Cancel
           </button>
         )}
@@ -378,11 +378,11 @@ export function FillReview({ invoke, workspaceId, runId, onSaved }: { invoke: In
         <Explain help="fill.review" />
         <span className="kx-spacer" />
         {run.undoable && (
-          <button type="button" className="kx-settings-button" onClick={() => void act(() => libraryAction("library.fill.run.undo", { workspaceId, runId }), (r) => `Undid the run: ${plural(r.reopened, "value")} back to review`)}>
+          <button type="button" className="kx-settings-button" onClick={() => void act(() => libraryAction("fill.run.undo", { workspaceId, runId }), (r) => `Undid the run: ${plural(r.reopened, "value")} back to review`)}>
             <Icon name="undo" size={11} /> Undo run
           </button>
         )}
-        <button type="button" className="kx-settings-button kx-service-primary" disabled={!proposed} onClick={() => void act(() => libraryAction("library.fill.run.review", { workspaceId, runId, all: true }), (r) => `Saved ${plural(r.accepted, "value")}${r.changedSince ? `; ${r.changedSince} changed since and were left alone` : ""}`)}>
+        <button type="button" className="kx-settings-button kx-service-primary" disabled={!proposed} onClick={() => void act(() => libraryAction("fill.run.review", { workspaceId, runId, all: true }), (r) => `Saved ${plural(r.accepted, "value")}${r.changedSince ? `; ${r.changedSince} changed since and were left alone` : ""}`)}>
           Accept all {proposed ? `(${proposed})` : ""}
         </button>
       </div>
@@ -400,12 +400,12 @@ export function FillReview({ invoke, workspaceId, runId, onSaved }: { invoke: In
               recipe={run.recipe}
               review
               onAccept={(edited) =>
-                void act(() => libraryAction("library.fill.run.review", { workspaceId, runId, ...(edited === undefined ? { accept: [item.sourceId] } : { edits: { [item.sourceId]: edited } }) }), (r) =>
+                void act(() => libraryAction("fill.run.review", { workspaceId, runId, ...(edited === undefined ? { accept: [item.sourceId] } : { edits: { [item.sourceId]: edited } }) }), (r) =>
                   r.changedSince ? `“${item.title}” changed since the proposal and was left alone` : `Saved ${plural(r.accepted, "value")}`,
                 )
               }
-              onReject={() => void act(() => libraryAction("library.fill.run.review", { workspaceId, runId, reject: [item.sourceId] }), () => `Rejected the value for “${item.title}”`)}
-              loadPassages={() => libraryAction("library.fill.run.passages", { workspaceId, runId, sourceId: item.sourceId })}
+              onReject={() => void act(() => libraryAction("fill.run.review", { workspaceId, runId, reject: [item.sourceId] }), () => `Rejected the value for “${item.title}”`)}
+              loadPassages={() => libraryAction("fill.run.passages", { workspaceId, runId, sourceId: item.sourceId })}
             />
           ))
         ) : (
@@ -455,13 +455,13 @@ export default function FillSheet({
   const [dailyCost, setDailyCost] = useState<number>();
   const { detail: test } = useRun(invoke, workspaceId, testRun, true);
 
-  const loadRecipes = useCallback(() => void libraryAction("library.fill.recipes", { workspaceId }).then(setSaved).catch(() => {}), [invoke, workspaceId]);
+  const loadRecipes = useCallback(() => void libraryAction("fill.recipe.list", { workspaceId }).then(setSaved).catch(() => {}), [invoke, workspaceId]);
   useEffect(() => {
-    void libraryAction("library.properties.list", { workspaceId }).then(setDefinitions).catch(() => {});
-    void libraryAction("library.fill.starters", { workspaceId }).then(setStarters).catch(() => {});
+    void libraryAction("library.property.list", { workspaceId }).then(setDefinitions).catch(() => {});
+    void libraryAction("fill.recipe.starters", { workspaceId }).then(setStarters).catch(() => {});
     void libraryAction("library.collection.list", { workspaceId }).then(setCollections).catch(() => {});
     void invoke<typeof ai>("ai_status", {}, workspaceId).then(setAi).catch(() => setAi({ configured: false }));
-    void libraryAction("library.fill.marks", { workspaceId })
+    void libraryAction("fill.marks", { workspaceId })
       .then((m) => setStale(m?.recipes ?? []))
       .catch(() => {});
     loadRecipes();
@@ -509,7 +509,7 @@ export default function FillSheet({
   const saveOnly = async () => {
     setBusy(true);
     try {
-      const final = await libraryAction("library.fill.recipe.save", { workspaceId, recipe });
+      const final = await libraryAction("fill.recipe.save", { workspaceId, recipe });
       setRecipe(final);
       loadRecipes();
       setError(`Saved “${final.name}”`);
@@ -524,7 +524,7 @@ export default function FillSheet({
     if (step !== 4) return;
     let live = true;
     setEstimate(undefined);
-    void libraryAction("library.fill.estimate", { workspaceId, recipe, ...scopeArgs })
+    void libraryAction("fill.estimate", { workspaceId, recipe, ...scopeArgs })
       .then(async (e) => {
         const cost = recipe.method === "ai" ? await invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: e.inputTokens, outputTokens: e.outputTokens }, workspaceId).catch(() => ({ cost: undefined })) : { cost: 0 };
         if (live) setEstimate({ ...e, cost: cost.cost });
@@ -542,11 +542,11 @@ export default function FillSheet({
       const args = sample ? { ids: targets.length >= 3 ? targets : [], all: targets.length < 3 } : scopeArgs;
       let final = recipe;
       if (!sample && (saveRecipe || recipe.auto || recipe.onChange === "refill")) {
-        final = await libraryAction("library.fill.recipe.save", { workspaceId, recipe });
+        final = await libraryAction("fill.recipe.save", { workspaceId, recipe });
         setRecipe(final);
         loadRecipes();
       }
-      const summary = await workspaceAction("workspace.fill.start", { workspaceId, recipe: final, sample, ...args });
+      const summary = await workspaceAction("fill.driver.start", { workspaceId, recipe: final, sample, ...args });
       if (scope === "again" && !sample) setStale((all) => all.filter((r) => r.id !== final.id));
       if (sample) setTestRun(summary.id);
       else setFullRun(summary.id);
@@ -680,7 +680,7 @@ export default function FillSheet({
               </section>
               <div className="kx-fill-share">
                 <Explain help="fill.recipes" label="Share a recipe" />
-                <button type="button" className="kx-fill-link" disabled={!recipe.property.trim()} onClick={() => void libraryAction("library.fill.recipe.export", { workspaceId, recipe }).then((r) => navigator.clipboard?.writeText(r.text)).then(() => setError("Recipe copied as text")).catch((e) => setError(errorText(e)))}>
+                <button type="button" className="kx-fill-link" disabled={!recipe.property.trim()} onClick={() => void libraryAction("fill.recipe.export", { workspaceId, recipe }).then((r) => navigator.clipboard?.writeText(r.text)).then(() => setError("Recipe copied as text")).catch((e) => setError(errorText(e)))}>
                   Copy recipe
                 </button>
                 <button type="button" className="kx-fill-link" onClick={() => setImporting("")}>
@@ -694,7 +694,7 @@ export default function FillSheet({
                       className="kx-settings-button"
                       disabled={!importing.trim()}
                       onClick={() =>
-                        void libraryAction("library.fill.recipe.import", { workspaceId, text: importing })
+                        void libraryAction("fill.recipe.import", { workspaceId, text: importing })
                           .then((r) => {
                             pick(r);
                             setImporting(undefined);

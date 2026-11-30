@@ -26,7 +26,7 @@ const routes: Record<string, string> = {
   "library.inbox.add": "inbox_add", "library.inbox.addUndo": "inbox_add_undo", "library.inbox.works": "inbox_works",
   "library.find": "store_find", "library.scholarly.lookup": "scholarly_lookup_resource",
   "library.entries.list": "workspace_entries", "library.entries.get": "workspace_entry", "library.entries.save": "workspace_save_entry",
-  "library.bibliography.copy": "store_biblio_copy", "library.settings.get": "workspace_settings", "library.source.get": "store_source",
+  "library.bibliography.copy": "store_biblio_copy", "workspace.settings.get": "workspace_settings", "library.source.get": "store_source",
 };
 const migrated = new Set(["inbox_state", "inbox_save", "inbox_selection_overview", "inbox_add", "inbox_add_undo", "inbox_works", "store_find", "scholarly_lookup_resource", "workspace_entry", "workspace_save_entry"]);
 const ws = "inbox-workspace";

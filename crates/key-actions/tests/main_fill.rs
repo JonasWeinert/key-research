@@ -3,7 +3,7 @@ use serde_json::json;
 
 #[test]
 fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
-    let call = prepare_main("workspace.fill.active", json!({"workspaceId":"two"})).unwrap();
+    let call = prepare_main("fill.driver.active", json!({"workspaceId":"two"})).unwrap();
     assert_eq!(call.workspace_id, "two");
     assert_eq!(call.command, "fill_active");
     assert_eq!(call.args, json!({}));
@@ -14,7 +14,7 @@ fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
         json!({"workspaceId":"two","resume":false}),
     ] {
         assert_eq!(
-            prepare_main("workspace.fill.active", params)
+            prepare_main("fill.driver.active", params)
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidParams
@@ -23,14 +23,14 @@ fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
     let spec = main_catalogue()
         .actions
         .into_iter()
-        .find(|s| s.name == "workspace.fill.active")
+        .find(|s| s.name == "fill.driver.active")
         .unwrap();
     assert!(spec.mutates);
     assert_eq!(spec.target, Target::Main);
     assert_eq!(spec.params["required"], json!(["workspaceId"]));
     assert_eq!(spec.result["type"], "array");
     assert_eq!(
-        prepare("workspace.fill.active", json!({"workspaceId":"two"}))
+        prepare("fill.driver.active", json!({"workspaceId":"two"}))
             .unwrap_err()
             .code,
         ErrorCode::UnknownAction
@@ -40,9 +40,9 @@ fn main_fill_active_is_explicit_closed_and_advertises_restart_side_effects() {
 #[test]
 fn main_fill_controls_require_explicit_run_and_never_become_desktop_primitives() {
     for (name, command) in [
-        ("workspace.fill.pause", "fill_pause"),
-        ("workspace.fill.resume", "fill_resume"),
-        ("workspace.fill.cancel", "fill_cancel"),
+        ("fill.driver.pause", "fill_pause"),
+        ("fill.driver.resume", "fill_resume"),
+        ("fill.driver.cancel", "fill_cancel"),
     ] {
         for run in ["run", "  unchanged  ", ""] {
             let call = prepare_main(name, json!({"workspaceId":"two","runId":run})).unwrap();
@@ -90,7 +90,7 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
     ] {
         let mut params = fields.clone();
         params["workspaceId"] = json!("two");
-        let call = prepare_main("workspace.fill.start", params).unwrap();
+        let call = prepare_main("fill.driver.start", params).unwrap();
         assert_eq!(call.workspace_id, "two");
         assert_eq!(call.command, "fill_start");
         assert_eq!(call.args, fields);
@@ -109,7 +109,7 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
         let mut params = fields;
         params["workspaceId"] = json!("two");
         assert_eq!(
-            prepare_main("workspace.fill.start", params)
+            prepare_main("fill.driver.start", params)
                 .unwrap_err()
                 .code,
             ErrorCode::InvalidParams
@@ -118,7 +118,7 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
     for workspace in [json!(null), json!("all"), json!(" ")] {
         assert_eq!(
             prepare_main(
-                "workspace.fill.start",
+                "fill.driver.start",
                 json!({"workspaceId":workspace,"recipe":{}})
             )
             .unwrap_err()
@@ -128,7 +128,7 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
     }
     assert_eq!(
         prepare(
-            "workspace.fill.start",
+            "fill.driver.start",
             json!({"workspaceId":"two","recipe":{}})
         )
         .unwrap_err()
@@ -138,7 +138,7 @@ fn main_fill_start_keeps_exact_closed_recipe_scope_without_provider_override() {
     let spec = main_catalogue()
         .actions
         .into_iter()
-        .find(|s| s.name == "workspace.fill.start")
+        .find(|s| s.name == "fill.driver.start")
         .unwrap();
     assert_eq!(spec.target, Target::Main);
     assert!(spec.mutates);

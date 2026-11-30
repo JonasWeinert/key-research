@@ -52,19 +52,19 @@ fn reading_and_related_actions_preserve_ids_hashes_and_exact_optional_values() {
             "store_set_reading_status",
             json!({"ids":["a"]}),
         ),
-        ("library.related.list", "store_related", json!({"id":"a"})),
+        ("library.relation.list", "store_related", json!({"id":"a"})),
         (
-            "library.related.link",
+            "library.relation.link",
             "store_link_related",
             json!({"a":"a","b":"b"}),
         ),
         (
-            "library.related.link",
+            "library.relation.link",
             "store_link_related",
             json!({"a":"a","b":"b","linked":null}),
         ),
         (
-            "library.related.link",
+            "library.relation.link",
             "store_link_related",
             json!({"a":"a","b":"b","linked":false}),
         ),
@@ -87,8 +87,8 @@ fn reading_and_related_actions_reject_malformed_inputs_before_dispatch() {
             json!({"ids":["a"],"status":"finished"}),
         ),
         ("library.reading.set", json!({"ids":[false]})),
-        ("library.related.link", json!({"a":"a"})),
-        ("library.related.link", json!({"a":"a","b":"b","linked":0})),
+        ("library.relation.link", json!({"a":"a"})),
+        ("library.relation.link", json!({"a":"a","b":"b","linked":0})),
     ] {
         let mut params = args;
         params["workspaceId"] = json!("one");

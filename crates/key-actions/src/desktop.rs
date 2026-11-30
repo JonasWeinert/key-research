@@ -92,6 +92,7 @@ pub(crate) fn spec(
         description: description.into(),
         kinds: vec!["library".into()],
         mutates,
+        destructive: crate::is_destructive(name),
         params: json!({"type":"object", "properties":props, "required":required, "additionalProperties":false}),
         result,
         contexts: vec!["workspace".into()],
@@ -155,6 +156,7 @@ pub fn desktop_routes() -> std::collections::BTreeMap<String, &'static str> {
 
 /// Validate typed inputs before dispatching anything. There is no arbitrary command action.
 pub fn prepare(name: &str, params: Value) -> Result<PreparedCall, ActionError> {
+    let name = crate::resolve_alias(name);
     let definition = definitions()
         .into_iter()
         .find(|d| d.spec.name == name)

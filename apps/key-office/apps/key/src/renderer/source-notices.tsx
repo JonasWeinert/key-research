@@ -22,7 +22,7 @@ export function RetractionNotice({ invoke, workspaceId, source, onChanged }: { i
   const kind = source.retractionKind;
   const notice = source.retractionNotice;
   const dismiss = (dismissed: boolean) =>
-    void libraryAction("library.retractions.dismiss", { ids: [source.id], dismissed, workspaceId }).then(() => {
+    void libraryAction("metadata.retraction.dismiss", { ids: [source.id], dismissed, workspaceId }).then(() => {
       onChanged();
       libraryChanged();
     });
@@ -89,7 +89,7 @@ export function VersionsLine({ invoke, workspaceId, sourceId }: { invoke: Invoke
   const [versions, setVersions] = useState<Source[]>([]);
   useEffect(() => {
     let live = true;
-    void libraryAction("library.versions.list", { id: sourceId, workspaceId })
+    void libraryAction("library.version.list", { id: sourceId, workspaceId })
       .then((v) => live && setVersions(v))
       .catch(() => {});
     return () => {

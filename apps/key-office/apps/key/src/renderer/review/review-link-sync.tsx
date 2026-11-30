@@ -48,7 +48,7 @@ export function linkApi(invoke: Invoke, workspaceId: string, reviewId: string) {
 
 /** Undoes a link change where it was made: the review's link undo, or the library's ⌘Z. */
 export function undoLink(invoke: Invoke, workspaceId: string, reviewId: string, origin: Origin, actor: string) {
-  return origin === "library" ? libraryAction("library.history.undo", { workspaceId }) : linkApi(invoke, workspaceId, reviewId).undo(actor);
+  return origin === "library" ? libraryAction("history.undo", { workspaceId }) : linkApi(invoke, workspaceId, reviewId).undo(actor);
 }
 
 const LIBRARY_EVENTS = ["library-changed", "library-sources-changed", "source-metadata-changed"];

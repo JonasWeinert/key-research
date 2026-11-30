@@ -1,0 +1,12 @@
+{
+  "name": "@key/key-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Key MCP stdio launcher for a running local app",
+  "license": "MIT",
+  "engines": { "node": ">=22.12.0" },
+  "bin": { "key-mcp": "bin/key-mcp.mjs" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" }
+}

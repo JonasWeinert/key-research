@@ -9,22 +9,22 @@ export interface ActionWorkspaceInfo {
   color?: string | null;
 }
 export interface WorkspaceActionParams {
-  "workspace.info": { workspaceId: string };
+  "workspace.get": { workspaceId: string };
   "workspace.rename": { workspaceId: string; name: string };
   "workspace.appearance.set": { workspaceId: string; icon: string; color: string };
-  "workspace.fill.start": { workspaceId: string; recipe: FillRecipe; ids?: string[] | null; all?: boolean | null; collectionId?: string | null; again?: boolean | null; sample?: boolean | null; auto?: boolean | null };
-  "workspace.fill.pause": { workspaceId: string; runId: string };
-  "workspace.fill.resume": { workspaceId: string; runId: string };
-  "workspace.fill.cancel": { workspaceId: string; runId: string };
-  "workspace.fill.active": { workspaceId: string };
+  "fill.driver.start": { workspaceId: string; recipe: FillRecipe; ids?: string[] | null; all?: boolean | null; collectionId?: string | null; again?: boolean | null; sample?: boolean | null; auto?: boolean | null };
+  "fill.driver.pause": { workspaceId: string; runId: string };
+  "fill.driver.resume": { workspaceId: string; runId: string };
+  "fill.driver.cancel": { workspaceId: string; runId: string };
+  "fill.driver.active": { workspaceId: string };
 }
 export interface WorkspaceActionResults {
-  "workspace.info": ActionWorkspaceInfo | null;
+  "workspace.get": ActionWorkspaceInfo | null;
   "workspace.rename": ActionWorkspaceInfo;
   "workspace.appearance.set": ActionWorkspaceInfo;
-  "workspace.fill.start": RunSummary;
-  "workspace.fill.pause": RunSummary;
-  "workspace.fill.resume": RunSummary;
-  "workspace.fill.cancel": RunSummary;
-  "workspace.fill.active": RunSummary[];
+  "fill.driver.start": RunSummary;
+  "fill.driver.pause": RunSummary;
+  "fill.driver.resume": RunSummary;
+  "fill.driver.cancel": RunSummary;
+  "fill.driver.active": RunSummary[];
 }

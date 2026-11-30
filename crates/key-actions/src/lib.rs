@@ -1,5 +1,10 @@
 //! The portable action contract. Data operations adapt existing host commands, preserving
 //! their transactions, events and worker wakeups. No renderer state or transport lives here.
+mod register;
+pub use register::{
+    ALIASES, DEPRECATED_SINCE, DESTRUCTIVE, PARAMETER_MAPPED, RegisterTable, is_destructive, register_table,
+    resolve_alias,
+};
 pub mod analysis;
 // Item 15: canvases, source details and reviews.
 pub mod canvases;

@@ -68,7 +68,7 @@ it("link chips drill into documents in place, open entities and ⌘-clicks in a 
   await act(async () => button("Ada Okafor").click());
   expect(open).toHaveBeenLastCalledWith({ kind: "person", id: "p1" }, "tab", "Ada Okafor", "w", run);
   await act(async () => button("Thesis").click());
-  expect(ui).toHaveBeenCalledWith("ui.content.open", { windowId: 7, workspaceId: "w", content: { section: "sources" } });
+  expect(ui).toHaveBeenCalledWith("ui.tab.open", { windowId: 7, workspaceId: "w", target: { section: "sources" } });
   expect(peek).toHaveBeenCalledTimes(1);
 });
 

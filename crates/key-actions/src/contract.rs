@@ -22,6 +22,9 @@ pub struct Spec {
     pub description: String,
     pub kinds: Vec<String>,
     pub mutates: bool,
+    /// A write that loses or overwrites data beyond undo (`register::DESTRUCTIVE`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub destructive: bool,
     pub params: Value,
     pub result: Value,
     pub contexts: Vec<String>,

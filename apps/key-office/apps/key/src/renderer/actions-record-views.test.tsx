@@ -12,7 +12,7 @@ vi.mock("./RecordProperties", () => ({ RecordProperties: (props: { onRename?: ty
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const workspaceId = "record-workspace", viewId = "record-view", projectId = "project";
 const record: RecordItem = { id: "page", kind: "page", title: "Research", body: "Original body", revision: 4, properties: { Flag: false } };
-const routes: Record<string, string> = { "library.projects.list": "workspace_projects", "library.records.list": "workspace_records", "library.records.save": "workspace_save_record", "library.records.get": "workspace_record", "library.projects.membership": "workspace_set_project_membership", "library.properties.rename": "workspace_rename_attribute" };
+const routes: Record<string, string> = { "library.project.list": "workspace_projects", "library.record.list": "workspace_records", "library.record.save": "workspace_save_record", "library.record.get": "workspace_record", "library.project.setMembership": "workspace_set_project_membership", "library.property.rename": "workspace_rename_attribute" };
 function fixture() {
   const calls: { command: string; args: any; workspaceId?: string }[] = [], tabs: { name: string; payload: any }[] = [];
   const listeners = new Map<string, Set<(...args: any[]) => void>>();

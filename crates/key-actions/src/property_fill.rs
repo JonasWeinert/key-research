@@ -33,7 +33,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
     vec![
         Definition {
             spec: spec(
-                "library.propertyFill.apply",
+                "fill.property.apply",
                 "Apply guarded property proposal",
                 "Apply an explicit scalar only while the stored property equals expectedValue, and retain the supplied provenance. Source ids and file hashes keep the existing host compatibility/fallback, select-option synchronization and transaction behavior; no new undo entry is added.",
                 true,
@@ -46,7 +46,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.propertyFill.copyKnown",
+                "fill.property.copyKnown",
                 "Copy known metadata to property",
                 "Copy known title/authors/year/pageCount into empty properties, retaining the existing ordered first-100 source-hash handling, duplicate/missing skips and metadata validation. Existing values are preserved; no provider or inference is run and no new undo behavior is introduced.",
                 true,
@@ -59,7 +59,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.propertyFill.context",
+                "fill.property.context",
                 "Read property fill inputs",
                 "Read explicitly requested stored metadata or leading text for a source id or file hash, retaining the existing legacy-library fallback and per-handler input/text limits. Input names and order reach the original handler unchanged; no extraction or provider is started.",
                 false,
@@ -72,7 +72,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.propertyFill.recipe.get",
+                "fill.property.recipe.get",
                 "Read property fill instructions",
                 "Read the legacy per-property fill configuration by its exact name; a missing configuration returns null. This is separate from the newer fill-run recipes.",
                 false,
@@ -85,7 +85,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.propertyFill.recipe.save",
+                "fill.property.recipe.save",
                 "Save property fill instructions",
                 "Save the legacy per-property fill configuration through the existing prompt/input validation and name normalization. Configuration JSON remains store data, including extension fields; this does not run a provider or start a fill run.",
                 true,

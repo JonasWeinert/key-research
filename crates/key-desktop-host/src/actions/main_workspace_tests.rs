@@ -34,19 +34,19 @@ fn prepare(action: &str, params: Value) -> Value {
 fn actions_main_fill_intents_are_pure_and_cannot_bypass_the_provider_driver() {
     for (name, command, fields) in [
         (
-            "workspace.fill.start",
+            "fill.driver.start",
             "fill_start",
             json!({"recipe":{"method":"rule"},"ids":["b","a"],"sample":false}),
         ),
-        ("workspace.fill.active", "fill_active", json!({})),
-        ("workspace.fill.pause", "fill_pause", json!({"runId":"run"})),
+        ("fill.driver.active", "fill_active", json!({})),
+        ("fill.driver.pause", "fill_pause", json!({"runId":"run"})),
         (
-            "workspace.fill.resume",
+            "fill.driver.resume",
             "fill_resume",
             json!({"runId":"run"}),
         ),
         (
-            "workspace.fill.cancel",
+            "fill.driver.cancel",
             "fill_cancel",
             json!({"runId":"run"}),
         ),
@@ -73,7 +73,7 @@ fn actions_main_preparation_is_closed_pure_and_not_a_desktop_execution_alias() {
         listed,
         serde_json::to_value(key_actions::main_catalogue()).unwrap()
     );
-    let args = json!({"action":"workspace.info","params":{"workspaceId":"one"}});
+    let args = json!({"action":"workspace.get","params":{"workspaceId":"one"}});
     let envelope = request("actions_main_prepare", args.clone());
     assert_eq!(
         output(main_request(&envelope, &[]).unwrap()),
@@ -83,15 +83,15 @@ fn actions_main_preparation_is_closed_pure_and_not_a_desktop_execution_alias() {
     assert_eq!(envelope.id, 83);
     for (args, binary) in [
         (
-            json!({"action":"workspace.info","params":{"workspaceId":"one"},"command":"workspace_rename"}),
+            json!({"action":"workspace.get","params":{"workspaceId":"one"},"command":"workspace_rename"}),
             vec![],
         ),
         (
-            json!({"action":"workspace.info","params":{"workspaceId":"one","name":"No write"}}),
+            json!({"action":"workspace.get","params":{"workspaceId":"one","name":"No write"}}),
             vec![],
         ),
         (
-            json!({"action":"workspace.info","params":{"workspaceId":"all"}}),
+            json!({"action":"workspace.get","params":{"workspaceId":"all"}}),
             vec![],
         ),
         (args, vec![1]),
@@ -100,12 +100,12 @@ fn actions_main_preparation_is_closed_pure_and_not_a_desktop_execution_alias() {
         assert_eq!(failed["error"]["code"], "invalid_params");
     }
     assert_eq!(
-        prepare("library.summary", json!({"workspaceId":"one"}))["error"]["code"],
+        prepare("library.summary.get", json!({"workspaceId":"one"}))["error"]["code"],
         "unknown_action"
     );
     let mut desktop = request(
         "actions_run",
-        json!({"action":"workspace.info","params":{"workspaceId":"one"}}),
+        json!({"action":"workspace.get","params":{"workspaceId":"one"}}),
     );
     assert_eq!(
         normalize(&mut desktop, &[]).unwrap_err().code,
@@ -122,7 +122,7 @@ fn actions_main_workspace_info_keeps_real_identity_nullability_and_history() {
             let history = legacy("store_journal", json!({}));
             let before = legacy("workspace_info", json!({}));
             assert_eq!(before.is_null(), !initialized);
-            let call = prepare("workspace.info", json!({"workspaceId":"one"}));
+            let call = prepare("workspace.get", json!({"workspaceId":"one"}));
             assert_eq!(call["ok"], true);
             assert_eq!(
                 legacy(

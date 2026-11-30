@@ -131,3 +131,7 @@ beyond confirming it): see `docs/program/a0-db-paging.md`.
 ## A10. The browser extension, done properly
 
 The whole brief is at the top of `docs/program/a10-extension.md` (sections "What to build", "Testing on real pages", "Boundaries"). Item 0 appends the plan and `## Checklist` below the brief in that same file; keep the brief.
+
+## B2. Local API and MCP server
+
+The whole brief is in `docs/program/b2-api.md`.

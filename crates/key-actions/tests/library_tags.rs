@@ -7,24 +7,24 @@ fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
 #[test]
 fn tag_queries_preserve_defaults_null_empty_and_zero() {
     for (name, command, args) in [
-        ("library.tags.index", "store_tag_index", json!({})),
+        ("library.tag.list", "store_tag_index", json!({})),
         (
-            "library.tags.suggestions",
+            "library.tag.suggest",
             "store_tag_suggestions",
             json!({}),
         ),
         (
-            "library.tags.suggestions",
+            "library.tag.suggest",
             "store_tag_suggestions",
             json!({"dismissed":null,"maxThemes":null}),
         ),
         (
-            "library.tags.suggestions",
+            "library.tag.suggest",
             "store_tag_suggestions",
             json!({"dismissed":[],"maxThemes":0}),
         ),
         (
-            "library.tags.convertDefaults",
+            "library.tag.previewConversion",
             "store_tag_convert_defaults",
             json!({"tags":["b","a","b"]}),
         ),
@@ -52,7 +52,7 @@ fn all_tag_plan_variants_retain_explicit_values_and_order() {
         json!({"type":"color","tags":["a"],"color":null}),
         json!({"type":"color","tags":["a"],"color":"blue"}),
     ] {
-        let result = call("library.tags.plan", json!({"plan":plan}));
+        let result = call("library.tag.plan", json!({"plan":plan}));
         assert_eq!(result.command, "store_tag_plan");
         assert_eq!(result.args, json!({"plan":plan}));
     }
@@ -65,7 +65,7 @@ fn tag_apply_preserves_nested_operations_json_data_and_optional_flags() {
         json!({"operations":[{"replace":[{"from":"a"}]},{"tree":{"a":null}}],"withIndex":false}),
         json!({"operations":[{"replace":[{"from":"a","to":["b","c"]}],"tree":{"c":{"parent":"Methods","custom":[false,null]}},"property":{"name":"Flag","config":{"type":"boolean","future":null},"values":[["b",false],["c",{"nested":null}]],"removeTags":false}}],"label":"Exact label","withIndex":true}),
     ] {
-        let result = call("library.tags.apply", args.clone());
+        let result = call("library.tag.apply", args.clone());
         assert_eq!(result.command, "store_tag_apply_many");
         assert_eq!(result.args, args);
     }
@@ -73,56 +73,56 @@ fn tag_apply_preserves_nested_operations_json_data_and_optional_flags() {
 #[test]
 fn tag_inputs_reject_unknown_nested_keys_invalid_plans_and_malformed_pairs() {
     for (name, args) in [
-        ("library.tags.index", json!({"workspace":"other"})),
-        ("library.tags.suggestions", json!({"maxThemes":-1})),
-        ("library.tags.suggestions", json!({"dismissed":[false]})),
+        ("library.tag.list", json!({"workspace":"other"})),
+        ("library.tag.suggest", json!({"maxThemes":-1})),
+        ("library.tag.suggest", json!({"dismissed":[false]})),
         (
-            "library.tags.plan",
+            "library.tag.plan",
             json!({"plan":{"type":"rename","tag":"a","to":"b","typo":true}}),
         ),
         (
-            "library.tags.plan",
+            "library.tag.plan",
             json!({"plan":{"type":"future","tags":[]}}),
         ),
         (
-            "library.tags.plan",
+            "library.tag.plan",
             json!({"plan":{"type":"property","name":"P","propertyType":false,"values":[],"removeTags":true}}),
         ),
         (
-            "library.tags.plan",
+            "library.tag.plan",
             json!({"plan":{"type":"hierarchy","splits":[{"tag":"a","path":[],"other":true}]}}),
         ),
         (
-            "library.tags.plan",
+            "library.tag.plan",
             json!({"plan":{"type":"color","tags":[],"color":3}}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"replace":[{"from":"a","to":null}]}]}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"replace":[{"from":"a","too":[]}]}]}),
         ),
-        ("library.tags.apply", json!({"operations":[{"tree":[]}]})),
+        ("library.tag.apply", json!({"operations":[{"tree":[]}]})),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"property":{"name":"P","config":{},"values":[["a"]]}}]}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"property":{"name":"P","config":{},"values":[["a",1,2]]}}]}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"property":{"name":"P","values":[]}}]}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"property":{"name":"P","config":null,"values":[]}}]}),
         ),
         (
-            "library.tags.apply",
+            "library.tag.apply",
             json!({"operations":[{"property":{"name":"P","config":{},"values":[],"removeTag":true}}]}),
         ),
     ] {

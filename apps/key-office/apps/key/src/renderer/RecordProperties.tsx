@@ -64,7 +64,7 @@ export function RecordProperties({
     let active = true;
     if (!workspaceId) return;
     const load = () => {
-      void libraryAction("library.properties.list", { workspaceId })
+      void libraryAction("library.property.list", { workspaceId })
         .then((rows) => {
           if (active) setDefinitions(rows);
         })
@@ -202,7 +202,7 @@ export function RecordProperties({
         )
           renamedFormula = result.attribute.formula;
       }
-      const latestDefinitions = await libraryAction("library.properties.list", { workspaceId });
+      const latestDefinitions = await libraryAction("library.property.list", { workspaceId });
       const { name: _existingName, ...existingConfig } = latestDefinitions.find(
         (d) => d.name === key,
       ) ?? { name: key };
@@ -212,7 +212,7 @@ export function RecordProperties({
         ...(draft.type === "select" ? { options } : {}),
         ...(draft.type === "formula" ? { formula: renamedFormula } : {}),
       };
-      await libraryAction("library.properties.save", { name: key, config, workspaceId });
+      await libraryAction("library.property.save", { name: key, config, workspaceId });
       setDefinitions((old) => [
         ...old.filter((d) => d.name !== key && d.name !== originalName),
         { name: key, ...config },

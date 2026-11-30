@@ -58,7 +58,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
         },
         Definition {
             spec: spec(
-                "library.summary",
+                "library.summary.get",
                 "Library summary",
                 "Read the existing source and note counts for one workspace.",
                 false,
