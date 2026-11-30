@@ -68,6 +68,9 @@ pub struct Call {
     /// The person approved this call after an earlier `confirm` verdict.
     #[serde(default)]
     pub confirmed: bool,
+    /// For a `workspace` confirmation: `"all"` when the person chose All workspaces.
+    #[serde(default)]
+    pub grant_scope: Option<String>,
 }
 
 fn empty_object() -> Value {

@@ -261,6 +261,8 @@ fn plugins_call_with_their_manifest_grants() {
     };
     assert_eq!(code(&k.decide(plugin("library.summary.get")).verdict), "plugin_disabled", "a disabled plugin cannot call");
     k.enable("org.example.beta").unwrap();
+    assert_eq!(code(&k.decide(plugin("library.summary.get")).verdict), "confirm", "asked once in w1 (Q13)");
+    k.grant_workspace("org.example.beta", Some("w1"), true).unwrap();
     assert_eq!(code(&k.decide(plugin("library.summary.get")).verdict), "allow");
     assert_eq!(code(&k.decide(plugin("library.source.get")).verdict), "scope_denied");
     assert!(matches!(k.decide(plugin("note.delete")).verdict, Verdict::Refuse { ref message, .. } if message == "This API client is read-only"), "writes need itemsWrite");
@@ -326,4 +328,49 @@ fn the_ledger_follows_lifecycle_and_calls() {
     assert!(k.scheduler.account("org.key.review").is_some());
     let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
     assert!(activity.to_string().contains("org.key.review"));
+}
+
+#[test]
+fn third_party_plugins_ask_once_per_workspace_and_all_workspaces_is_offered() {
+    let dir = tempfile::tempdir().unwrap();
+    let choices = dir.path().join("plugins.json");
+    let mut all = first_party();
+    all.push(consumer());
+    let mut k = Kernel::new(Registry::from_manifests(all.clone()), Audit::memory(), Some(choices.clone()));
+    k.enable("org.example.alpha").ok();
+    k.enable("org.example.beta").unwrap();
+    let beta = Caller::Plugin { plugin_id: "org.example.beta".into() };
+    let in_ws = |ws: &str, confirmed: bool, scope: Option<&str>| {
+        let mut c = call(beta.clone(), "library.summary.get", json!({"workspaceId": ws}));
+        c.workspace_id = Some(ws.into());
+        c.confirmed = confirmed;
+        c.grant_scope = scope.map(str::to_string);
+        c
+    };
+    // Asked in Key's sheet the first time in a workspace.
+    assert!(matches!(k.decide(in_ws("w1", false, None)).verdict, Verdict::Confirm { by: Asker::Key, ref reason } if reason == "workspace"));
+    assert_eq!(k.decide(in_ws("w1", true, None)).verdict, Verdict::Allow);
+    // Once only.
+    assert_eq!(k.decide(in_ws("w1", false, None)).verdict, Verdict::Allow);
+    assert_eq!(code(&k.decide(in_ws("w2", false, None)).verdict), "confirm");
+    // It sees only the workspaces it was allowed.
+    assert_eq!(k.scope_workspace(&beta, None, "w1"), Verdict::Allow);
+    assert_eq!(code(&k.scope_workspace(&beta, None, "w2")), "scope_denied");
+    let windows = [WindowFacts { window_id: 1, workspace_id: "w1".into(), view_workspace_ids: vec![] }, WindowFacts { window_id: 2, workspace_id: "w2".into(), view_workspace_ids: vec![] }];
+    assert_eq!(k.scope_windows(&beta, None, &windows).unwrap(), vec![1]);
+    // The choice outlives the process.
+    let mut again = Kernel::new(Registry::from_manifests(all.clone()), Audit::memory(), Some(choices.clone()));
+    assert_eq!(again.decide(in_ws("w1", false, None)).verdict, Verdict::Allow);
+    // All workspaces, from the same sheet.
+    assert_eq!(again.decide(in_ws("w2", true, Some("all"))).verdict, Verdict::Allow);
+    assert_eq!(again.decide(in_ws("w9", false, None)).verdict, Verdict::Allow);
+    // Revoked: asked again.
+    again.grant_workspace("org.example.beta", None, false).unwrap();
+    assert_eq!(code(&again.decide(in_ws("w1", false, None)).verdict), "confirm");
+    // First-party plugins are granted every workspace at build time.
+    let feeds = Caller::Plugin { plugin_id: "org.key.feeds".into() };
+    let mut c = call(feeds.clone(), "org.key.feeds.refresh", json!({"workspaceId": "w5"}));
+    c.workspace_id = Some("w5".into());
+    assert_ne!(code(&again.decide(c).verdict), "confirm");
+    assert_eq!(again.scope_workspace(&feeds, None, "w5"), Verdict::Allow);
 }

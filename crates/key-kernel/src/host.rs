@@ -160,6 +160,15 @@ struct OsPath {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct GrantWorkspace {
+    plugin: String,
+    /// None: All workspaces.
+    #[serde(default)]
+    workspace_id: Option<String>,
+    granted: bool,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct OsCall {
     decision: u64,
     #[serde(default = "empty")]
@@ -347,6 +356,12 @@ impl Host {
             "os.services.invoke" => {
                 let c: OsCall = args(a)?;
                 self.native.invoke_service(&mut self.kernel, c.decision, c.request)?
+            }
+            "grants.workspaces.get" => serde_json::to_value(k.workspace_grants.get(&args::<Id>(a)?.id)).map_err(|e| e.to_string())?,
+            "grants.workspaces.set" => {
+                let g: GrantWorkspace = args(a)?;
+                k.grant_workspace(&g.plugin, g.workspace_id.as_deref(), g.granted)?;
+                serde_json::to_value(k.workspace_grants.get(&g.plugin)).map_err(|e| e.to_string())?
             }
             "os.fake.calls" => json!({"calls": self.native.platform.recorded()}),
             other => return Err(format!("Unknown kernel command: {other}")),

@@ -37,6 +37,8 @@ export interface KernelCall {
   spec?: SpecFacts;
   facts?: { window?: WindowFacts; document?: DocumentFacts };
   confirmed?: boolean;
+  /** For a `workspace` confirmation (Q13): "all" when the person chose All workspaces. */
+  grantScope?: "workspace" | "all";
 }
 
 export type Verdict =
@@ -91,3 +93,6 @@ export type OsInstruction = OsOpenPanel | OsSavePanel | OsShare | OsDrag | OsNot
 export interface OsPrepared { ticket: number; instruction: OsInstruction }
 /** `os.mail.compose`: the kernel hands it to the person's mail app. */
 export interface OsMail { to?: string[]; subject?: string; body?: string; attachments?: string[] }
+
+/** A plugin's workspace grant (Q13): all workspaces, or the ones the person allowed. */
+export interface PluginWorkspaces { all: boolean; workspaces: string[] }

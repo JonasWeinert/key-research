@@ -9,7 +9,7 @@ import { RustHost, type HostRequest } from "../rust-bridge";
 import type { ApiGrant } from "../../shared/local-api";
 import {
   KERNEL_UNAVAILABLE, type AuditEntry, type Caller, type KernelCall, type KernelDecision, type KernelEffect,
-  type OsMail, type OsPrepared, type PluginInfo, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
+  type OsMail, type OsPrepared, type PluginInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
 } from "../../shared/kernel";
 
 export interface KernelClientOptions {
@@ -174,6 +174,11 @@ export class KernelClient {
     clear: () => this.invoke<void>("secrets.clear"),
     unlock: () => this.invoke<SecretsStatus>("secrets.unlock"),
     import: async (secrets: Record<string, { value: string; updatedAt?: number }>) => (await this.invoke<{ imported: number }>("secrets.import", { secrets })).imported,
+  };
+  /** Per-workspace grants for plugins (Q13). `workspaceId` undefined: All workspaces. */
+  readonly workspaceGrants = {
+    get: (plugin: string) => this.invoke<PluginWorkspaces>("grants.workspaces.get", { id: plugin }),
+    set: (plugin: string, workspaceId: string | undefined, granted: boolean) => this.invoke<PluginWorkspaces>("grants.workspaces.set", { plugin, ...(workspaceId ? { workspaceId } : {}), granted }),
   };
   readonly os = {
     open: (path: string, caller?: Caller) => this.invoke<void>("os.file.open", { path, ...(caller ? { caller } : {}) }),
