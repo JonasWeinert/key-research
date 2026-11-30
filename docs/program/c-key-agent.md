@@ -424,3 +424,26 @@ files were discarded and no user work existed at the start.
   folder) with Stop, which revokes the caller and stops the thread (LocalApiSettings.test.tsx;
   specimen /tmp/key-c-local-api-shots/b2-local-api-clients-{light,dark}.png inspected).
 - Patch 0006 pushed to the fork's `key` branch.
+
+### 2026-11-30 — agent UX pass (wave/agent-ux)
+
+- Sidebar resizable through the `panels` point (PanelBinding `minWidth`/`maxWidth`, 300–720, remembered,
+  double-click resets; the total still reaches main through `ui.inspector.setWidth`).
+- Conversation: turns, Markdown (Lezer GFM: tables, task lists, code with syntax colours and copy,
+  key:// links open as Key tabs), thinking folded, copy/ask again/edit-and-resend, times on hover,
+  frame-batched streaming, follow-until-scrolled with "Latest", virtualised from 120 blocks.
+- Tool rows in words with icon, duration and status; reads/searches fold; Key calls labelled from
+  the catalogue (session-tools reports each call); long output folded.
+- Approvals pinned above the composer: preview (diff or Key arguments), Allow once (Return), Allow
+  for thread (service rules: edits, one program, one action; never destructive), Decline (Esc) with a
+  note sent after the turn.
+- Composer: model/agent popover (grouped, searchable, keyboard, Set up…), permissions picker,
+  slash commands, @-mentions via library.find, drops of Key items and files, context chips.
+- Threads: recency groups, search, status, rename/archive/delete (key-agent-core `sessions.rename`,
+  `sessions.delete`), ⌘N; window with resizable/collapsing columns, diff pane with word highlights,
+  ANSI terminal; setup with copyable steps and Check again.
+- Tests: AgentViews.test.tsx (15), rendering.test.tsx (8), model.test.ts (6), panels-behaviour (2),
+  service-threads.test.ts (7), key-agent-core 23+3; `scripts/agent-specimen.cjs` (geometry at
+  300–640px sidebars and 900–1600px windows, resize, streaming layout shift, 1,000-turn thread).
+- Depends on real providers: model lists (Codex/ACP models are typed names; Claude aliases),
+  provider slash commands, per-file revert, edit-and-resend as a true rewind (it sends again).

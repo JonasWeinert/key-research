@@ -154,7 +154,7 @@
 .kx-agent-prose li > :is(ul, ol) { margin-top: var(--kx-space-1); }
 .kx-agent-prose li::marker { color: var(--kx-text-2); }
 .kx-agent-prose li.is-task { list-style: none; display: flex; gap: var(--kx-space-2); margin-left: calc(-1 * var(--kx-space-5)); }
-.kx-agent-task { display: grid; place-items: center; width: 14px; height: 14px; flex: none; margin-top: 3px; border-radius: var(--kx-radius-xs); border: 1px solid var(--kx-line-strong); }
+.kx-agent-task { display: grid; place-items: center; width: 14px; height: 14px; flex: none; margin-top: var(--kx-space-1); border-radius: var(--kx-radius-xs); border: 1px solid var(--kx-line-strong); }
 .kx-agent-task.is-done { border-color: var(--kx-accent); background: var(--kx-accent); color: var(--kx-accent-ink); }
 .kx-agent-prose blockquote { padding-left: var(--kx-space-3); border-left: 2px solid var(--kx-line-strong); color: var(--kx-text-2); }
 .kx-agent-prose blockquote > :last-child { margin-bottom: 0; }
