@@ -5,6 +5,7 @@
 // does not recognise stays in the field, editable and flagged. Return looks each token up
 // and adds it (`web_add_identifiers`, one call per token so each shows its own progress); a
 // link is first resolved to its DOI (`scholarly_lookup_resource`).
+import { libraryAction } from "./actions-library";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
 import { openItemAt } from "./item-actions";
@@ -167,7 +168,7 @@ export const IdentifierField = forwardRef<
   const lookUp = async (token: IdToken): Promise<Partial<IdToken>> => {
     let text = queryText(token);
     if (token.kind === "url") {
-      const found = await invoke<{ doi?: string | null }>("scholarly_lookup_resource", { resource: token.value }, workspaceId);
+      const found = await libraryAction("library.scholarly.lookup", { workspaceId, resource: token.value });
       if (!found?.doi) return { state: "notFound", message: "No DOI was found for this link" };
       text = found.doi;
     }

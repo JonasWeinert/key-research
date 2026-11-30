@@ -7291,28 +7291,28 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/add-identifiers.tsx",
-      "line": 122,
+      "line": 123,
       "method": "invoke",
       "name": "web_read_identifiers",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/add-identifiers.tsx",
-      "line": 170,
-      "method": "invoke",
-      "name": "scholarly_lookup_resource",
+      "line": 171,
+      "method": "libraryAction",
+      "name": "library.scholarly.lookup",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/add-identifiers.tsx",
-      "line": 174,
+      "line": 175,
       "method": "invoke",
       "name": "web_add_identifiers",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/add-identifiers.tsx",
-      "line": 207,
+      "line": 208,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
@@ -8831,16 +8831,16 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/office/work-details.ts",
-      "line": 37,
+      "line": 38,
       "method": "invoke",
       "name": "store_source",
       "dynamic": false
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/office/work-details.ts",
-      "line": 53,
-      "method": "invoke",
-      "name": "scholarly_lookup_resource",
+      "line": 54,
+      "method": "libraryAction",
+      "name": "library.scholarly.lookup",
       "dynamic": false
     },
     {
@@ -9146,9 +9146,9 @@
     },
     {
       "path": "apps/key-office/apps/key/src/renderer/review/review-records.tsx",
-      "line": 417,
-      "method": "invoke",
-      "name": "scholarly_lookup_resource",
+      "line": 418,
+      "method": "libraryAction",
+      "name": "library.scholarly.lookup",
       "dynamic": false
     },
     {

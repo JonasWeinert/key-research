@@ -9,6 +9,7 @@
 // from OpenAlex, Crossref and PubMed, each value noting where it came from. Duplicates lists
 // every duplicate decision, automatic and by hand, with the record kept, why they matched, and
 // "Not duplicates" to split them again. All of it is events in the review's log (undoable).
+import { libraryAction } from "../actions-library";
 import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GlobalDialog } from "../GlobalDrawer";
@@ -414,7 +415,7 @@ async function lookUp(invoke: StageProps["invoke"], workspaceId: string, m: Pick
   // By title (or link): the reader's scholarly lookup.
   const resource = m.url?.trim() || m.title?.trim();
   if (!resource) return null;
-  const r = await invoke<{ source: string; title?: string; abstractText?: string | null; authors?: string[]; year?: number | null; journal?: string | null; doi?: string | null; certainty?: string | null }>("scholarly_lookup_resource", { resource }, workspaceId);
+  const r = await libraryAction("library.scholarly.lookup", { workspaceId, resource });
   take(r);
   return { source: r.source || "online lookup", fields };
 }
