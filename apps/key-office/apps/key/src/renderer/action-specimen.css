@@ -1,0 +1,7 @@
+/* Fixture geometry only; production components keep their own styling. */
+html, body, #root { height: 100%; }
+.b1-specimen { height: 100vh; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.b1-specimen-inspectors { height: 100%; display: flex; justify-content: center; }
+.b1-specimen-source { width: 640px; height: 100%; overflow: auto; }
+.b1-specimen-note { width: 760px; margin: 48px auto; overflow: auto; }
+.b1-specimen-menu-trigger { position: absolute; top: 160px; left: 320px; }

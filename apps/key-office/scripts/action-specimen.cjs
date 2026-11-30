@@ -1,0 +1,51 @@
+// Explicit headless capture; import is inert. All requests are fulfilled from disk.
+const assert = require('node:assert/strict');
+const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./specimen-harness.cjs');
+const cases = require('../apps/key/src/renderer/action-specimen-cases.json');
+
+async function main() {
+  const browser = await launchBrowser();
+  try {
+    for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases)) {
+      // A context per image prevents selection, preferences, caches or editor state leaking.
+      const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
+      try {
+        const page = await context.newPage(), errors = [];
+        page.setDefaultTimeout(20000);
+        page.on('pageerror', error => errors.push(error.message));
+        await page.addInitScript(blockAppActivation);
+        await page.clock.setFixedTime(new Date('2026-11-30T12:00:00Z'));
+        await serveStatic(page, '/tmp/key-action-specimen');
+        await page.goto(`https://specimen.test/action-specimen.html?surface=${surface}&theme=${theme}`);
+        if (surface === 'app-menu') {
+          await page.locator('.kx-library').getByText('Memory, sleep and learning', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Source actions', exact: true }).click();
+        }
+        if (surface === 'pdf-toolbar') {
+          await page.waitForFunction(() => window.__PDFJS_READY__ || window.__PDFJS_ERROR__);
+          assert.equal(await page.evaluate(() => window.__PDFJS_ERROR__), undefined);
+          await page.getByLabel('Page 1 of 1', { exact: true }).waitFor();
+        }
+        const view = page.locator(fixture.selector);
+        await view.waitFor();
+        // Check real loaded content as well as the enclosing element.
+        await page.waitForFunction(({ selector, text }) => document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').includes(text), fixture);
+        if (surface === 'source-inspector') {
+          await page.locator('.kx-inspector-facts').getByText('Journal of Learning', { exact: true }).waitFor();
+          await page.getByLabel('Title', { exact: true }).waitFor();
+          assert.equal(await page.getByLabel('Journal', { exact: true }).inputValue(), 'Journal of Learning');
+        }
+        if (surface === 'canvas') assert.equal(await page.locator('.kx-canvas-node').count(), 3);
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForFunction(() => !document.getAnimations().some(animation => animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity));
+        await page.mouse.move(1195, 895);
+        assert.deepEqual(await page.evaluate(() => window.actionSpecimenHost.unexpected), [], `${surface}: unexpected host calls`);
+        assert.deepEqual(errors, [], `${surface}: page errors`);
+        await page.screenshot({ path: shot(surface, theme), animations: 'disabled' });
+        console.log(`${surface} (${theme}): real view content and mocked-host checks passed`);
+      } finally { await context.close(); }
+    }
+  } finally { await browser.close(); }
+}
+module.exports = { cases };
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

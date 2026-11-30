@@ -1,7 +1,7 @@
 // Shared socket-free specimen loader. This module never starts a browser on import.
 const fs = require('node:fs');
 const path = require('node:path');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webm': 'video/webm', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webm': 'video/webm', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
 function staticResponse(root, request, hostname = 'specimen.test') {
   const url = new URL(request.url());
   if (url.hostname !== hostname) return null;

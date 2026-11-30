@@ -1,0 +1,10 @@
+{
+  "library-list": { "selector": ".kx-library", "text": "Memory, sleep and learning" },
+  "source-inspector": { "selector": ".kx-page-properties", "text": "Journal" },
+  "pdf-toolbar": { "selector": ".key-pdf-toolbar", "text": "1 / 1" },
+  "notes-editor": { "selector": ".ProseMirror", "text": "Compare the methods" },
+  "canvas": { "selector": ".kx-canvas-world", "text": "Research question" },
+  "app-settings": { "selector": ".kx-settings", "text": "Appearance" },
+  "app-sheet": { "selector": "[role=dialog]", "text": "Add to library" },
+  "app-menu": { "selector": "[role=menu]", "text": "Copy reference" }
+}

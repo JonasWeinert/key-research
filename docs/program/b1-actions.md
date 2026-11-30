@@ -123,6 +123,8 @@ command/control files being migrated. No schema/vendor changes, API, MCP, CLI or
 No new third-party dependency planned. Existing serde/serde_json: MIT OR Apache-2.0;
 React/Vite/Vitest: MIT; TypeScript and Playwright: Apache-2.0. PNG diff reuses Playwright's
 bundled pngjs (MIT) through an isolated tested adapter, without copying its code.
+The main-view specimen also uses the already-installed PDF.js (Apache-2.0), with an
+original one-page PDF served by its mocked range host; no new package is added.
 Keep `CARGO_TARGET_DIR`/profile variables; debug builds only.
 
 ### Headless tests and baseline approach
@@ -157,9 +159,12 @@ tests and explicit reviewer integration checks for those.
   Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
 - [x] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
   Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
-- [ ] 3 Add the missing main-view specimens (the eight builders: static builds with a mocked
+- [x] 3 Add the missing main-view specimens (the eight builders: static builds with a mocked
   host, light and dark) and wire them into `specimen:shots`/`specimen:baselines`. Test: they
-  build headlessly (no capture needed in the sandbox).
+  build headlessly (no capture needed in the sandbox):
+  `npm run specimen:baselines -w @key/electron -- --build-only`, the 18 cases in
+  `src/renderer/action-specimen.test.tsx`, the seven Node surface/harness/diff cases,
+  full workspace typecheck and theme-color check all pass.
   ANSWERED (reviewer): writing and building specimens needs no Chrome. Write them now. The
   reviewer captures outside the sandbox, inspects both themes and ticks 3b.
 - [ ] 3b Reviewer only: capture and inspect the fresh baselines. Agents do not tick this.
@@ -183,36 +188,36 @@ tests and explicit reviewer integration checks for those.
   Test: `src/main/actions-routing.test.ts` for concurrency, closure, timeout, stale replies
   and explicit targets; full typecheck.
 - [ ] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
-  Test: renderer/host integration tests and pixel diff (depends on 3, 10).
-  BLOCKED: The real renderer integration changes UI code and requires item 3's fresh,
+  Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
+  BLOCKED: The real renderer integration changes UI code and requires item 3b's fresh,
   inspected baselines. Item 10 supplies tested transport/adapters; wiring actual renderer
   action handlers and exposing their specs belongs here after that gate.
 - [ ] 12 Migrate shell/library/notes commands and controls to catalogue calls.
-  Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3, 11).
-  BLOCKED: Requires the baseline evidence in 3 and explicit renderer actions in 11.
+  Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
+  BLOCKED: Requires the baseline evidence in 3b and explicit renderer actions in 11.
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
-  Test: focused area suites, action side-effect tests and pixel diff (3, 11).
+  Test: focused area suites, action side-effect tests and pixel diff (3b, 11).
   BLOCKED: This area migration includes real controls and their context resolution;
-  its required baseline/renderer prerequisites 3 and 11 are open.
+  its required baseline/renderer prerequisites 3b and 11 are open.
 - [ ] 14 Migrate database apply/schema/cell/view controls and remaining commands.
-  Test: database action/keyboard/paging/undo suites and database pixel diff (3, 11).
-  BLOCKED: Requires captured database/main-view baselines in 3 and renderer actions in 11.
+  Test: database action/keyboard/paging/undo suites and database pixel diff (3b, 11).
+  BLOCKED: Requires captured database/main-view baselines in 3b and renderer actions in 11.
 - [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
-  Test: area action/keyboard behaviour tests and light/dark pixel diff (3, 11).
-  BLOCKED: Requires the inspected UI baselines in 3 and renderer context/actions in 11.
+  Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
+  BLOCKED: Requires the inspected UI baselines in 3b and renderer context/actions in 11.
 - [ ] 16 Add notes rich-text Vim adapter through explicit engine operations.
-  Test: movement/operators, IME, single undo, selection and pixel diff (3, 12).
-  BLOCKED: The rich-text UI adapter requires 3 and 12; the existing keyboard audit remains open.
+  Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
+  BLOCKED: The rich-text UI adapter requires 3b and 12; the existing keyboard audit remains open.
 - [ ] 17 Add Office Vim adapters through its existing queued input path.
-  Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3, 11).
-  BLOCKED: Requires the UI baseline gate in 3 and explicit renderer actions/context in 11.
+  Test: DOCX/PPTX key/patch ordering, clipboard/IME/undo and pixel diff (3b, 11).
+  BLOCKED: Requires the UI baseline gate in 3b and explicit renderer actions/context in 11.
 - [ ] 18 Consolidate proven duplicate controls into shared components; derive shortcut
-  labels from effective bindings. Test: interaction suites and zero-pixel diff (3).
-  BLOCKED: Existing UI component extraction requires item 3's captured/inspected baselines.
+  labels from effective bindings. Test: interaction suites and zero-pixel diff (3b).
+  BLOCKED: Existing UI component extraction requires item 3b's captured/inspected baselines.
 - [ ] 19 Reconcile complete action/command/component coverage and document B2/B3 contracts.
   Test: inventory completeness, touched suites, full typecheck/theme check/pixel diff
   (11–18); do not claim complete coverage while any area remains.
-  BLOCKED: Whole-app completeness depends on open migrations 11–18 and baseline item 3.
+  BLOCKED: Whole-app completeness depends on open migrations 11–18 and baseline item 3b.
   The foundation contracts and current verification are recorded below for later work.
 
 ## Progress

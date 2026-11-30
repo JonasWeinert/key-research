@@ -9,6 +9,10 @@ test('static specimens confine paths, refuse network and support media ranges', 
   const request = (url, range) => ({ url: () => url, headers: () => range ? { range } : {} });
   try {
     fs.writeFileSync(path.join(root, 'movie.webm'), '0123456789');
+    fs.writeFileSync(path.join(root, 'pdf.worker.mjs'), 'worker fixture');
+    fs.writeFileSync(path.join(root, 'font.woff2'), 'font fixture');
+    assert.equal(staticResponse(root, request('https://specimen.test/pdf.worker.mjs')).contentType, 'text/javascript');
+    assert.equal(staticResponse(root, request('https://specimen.test/font.woff2')).contentType, 'font/woff2');
     assert.equal(staticResponse(root, request('https://other.test/movie.webm')), null);
     assert.equal(staticResponse(root, request('https://specimen.test/%2e%2e%2fsecret')), null);
     assert.equal(staticResponse(root, request('https://specimen.test/missing')), null);
