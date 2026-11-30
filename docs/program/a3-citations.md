@@ -59,7 +59,7 @@ profile environment. Check free disk before work and stop below 25 GB.
 - [x] 0 Plan written — test: inspected program rules, source paths, clean git status and 106 GB free.
 - [x] 1 Build and parse the Rust wire format and shared fixtures — test: links::tests::wire_fixtures.
 - [x] 2 Bound CSL metadata and choose public identifiers — test: links::tests::metadata_budget_and_identifiers.
-- [ ] 3 Supply the outside-Key TypeScript port — test: shared/links.test.ts against the same JSON fixtures.
+- [x] 3 Supply the outside-Key TypeScript port — test: shared/links.test.ts against the same JSON fixtures.
 - [ ] 4 Expose library-backed citation links and host configuration — test: citation link service unit tests.
 - [ ] 5 Render safe public references and registry links — test: site model unit tests including malicious input.
 - [ ] 6 Add accessible light/dark page and explanation — test: static document checks and headless page assertions.
