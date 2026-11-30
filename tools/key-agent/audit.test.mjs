@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { ATTRIBUTION, audit, auditLicences, notice } from "./audit.mjs";
+import { ATTRIBUTION, NOTICES, audit, auditLicences, auditNotices, notice } from "./audit.mjs";
 import { mkdirSync } from "node:fs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 function fixture(t) {
@@ -89,4 +89,13 @@ test("the licence check walks the installed closure and fails on a non-permissiv
   assert.throws(() => auditLicences(modules), /No licence text/);
   pkg("effect", { version: "4.1.5", license: "MIT" });
   assert.throws(() => auditLicences(modules), /not the pinned 4.1.6/);
+});
+
+test("Key's committed notices carry key-agent and effect (MIT) and no Anthropic SDK", () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+  const text = readFileSync(join(root, NOTICES), "utf8");
+  assert.equal(auditNotices(text), true);
+  assert.throws(() => auditNotices(text.replace(/^effect .*$/m, "")), /lack effect/);
+  assert.throws(() => auditNotices(`${text}\n@anthropic-ai/claude-agent-sdk 0.3.321: SEE LICENSE IN README.md\n`), /Anthropic SDK/);
+  assert.throws(() => auditNotices(text.replace(ATTRIBUTION, "")), /attribution/);
 });

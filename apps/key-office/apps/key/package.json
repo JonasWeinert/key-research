@@ -107,7 +107,11 @@
       },
       {
         "from": "../../../../target/key-agent-runtime",
-        "to": "key-agent"
+        "to": "key-agent",
+        "filter": [
+          "key-agent-runtime.mjs",
+          "LICENSE*"
+        ]
       },
       {
         "from": "../../extensions/key-browser/dist",

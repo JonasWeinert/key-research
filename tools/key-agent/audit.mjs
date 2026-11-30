@@ -137,10 +137,26 @@ export function notice(root = ROOT, modules = null) {
   return text;
 }
 
+/** Key's committed third-party notices (apps/key/build/THIRD-PARTY-NOTICES.txt, which packaging
+ *  ships): they carry the fork's attribution and MIT text and every runtime package's licence,
+ *  and name no Anthropic SDK, which Key does not bundle (Claude Code runs as the user's CLI). */
+export const NOTICES = "apps/key-office/apps/key/build/THIRD-PARTY-NOTICES.txt";
+export function auditNotices(text, runtimePackages = [{ name: "effect", license: "MIT" }]) {
+  if (!text.includes(ATTRIBUTION)) throw new Error("Notices lack the unofficial-fork attribution");
+  if (!text.includes("Copyright (c) 2026 T3 Tools Inc.")) throw new Error("Notices lack the fork's MIT copyright");
+  for (const { name, license } of runtimePackages) {
+    if (!new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")} [0-9][^ ]* \\(in the key-agent runtime\\): ${license}$`, "m").test(text)) throw new Error(`Notices lack ${name} (${license})`);
+  }
+  const sdk = /@anthropic-ai\/|claude-agent-sdk|anthropic-sdk/i.exec(text);
+  if (sdk) throw new Error(`Notices name an Anthropic SDK (${sdk[0]}); Key must not bundle one`);
+  return true;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const report = audit();
     if (process.argv[2]) report.licences = auditLicences(resolve(process.argv[2]));
+    report.notices = auditNotices(readFileSync(join(ROOT, NOTICES), "utf8"));
     console.log(JSON.stringify(report));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
