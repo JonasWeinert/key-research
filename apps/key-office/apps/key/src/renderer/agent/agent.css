@@ -271,16 +271,18 @@
 @keyframes kx-agent-rise { from { opacity: 0; transform: translate(-50%, 4px); } }
 
 /* The pending question, pinned above the composer. */
-.kx-agent-dock-approval { flex: none; padding: var(--kx-space-2) var(--kx-agent-gutter) 0; max-height: 55%; overflow: auto; }
+/* The card never scrolls its buttons away: its middle scrolls when the pane is short. */
+.kx-agent-dock-approval { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; max-height: 60%; padding: var(--kx-space-2) var(--kx-agent-gutter) 0; }
 .kx-agent-main .kx-agent-dock-approval { --kx-agent-gutter: var(--kx-space-6); }
 .kx-agent-approval {
-  display: flex; flex-direction: column; gap: var(--kx-space-2); max-width: var(--kx-agent-measure); margin: 0 auto; padding: var(--kx-space-3);
+  display: flex; flex-direction: column; gap: var(--kx-space-2); min-height: 0; width: 100%; box-sizing: border-box; max-width: var(--kx-agent-measure); margin: 0 auto; padding: var(--kx-space-3);
   border-radius: var(--kx-radius-lg); border: 0.5px solid color-mix(in srgb, var(--kx-amber) 50%, var(--kx-line-strong));
   background: var(--kx-bg-raised); box-shadow: var(--kx-shadow-card); animation: kx-agent-rise-card var(--kx-duration) var(--kx-ease);
 }
 @keyframes kx-agent-rise-card { from { opacity: 0; transform: translateY(4px); } }
 .kx-agent-approval.is-destructive { border-color: color-mix(in srgb, var(--kx-red) 55%, var(--kx-line-strong)); }
-.kx-agent-approval header { display: flex; align-items: center; gap: var(--kx-space-2); min-width: 0; }
+.kx-agent-approval-body { display: flex; flex-direction: column; gap: var(--kx-space-2); flex: 0 1 auto; min-height: 0; overflow: auto; }
+.kx-agent-approval header { flex: none; display: flex; align-items: center; gap: var(--kx-space-2); min-width: 0; }
 .kx-agent-approval-icon { display: grid; place-items: center; width: var(--kx-space-6); height: var(--kx-space-6); flex: none; border-radius: var(--kx-radius-sm); color: var(--kx-amber); background: color-mix(in srgb, var(--kx-amber) 14%, transparent); }
 .kx-agent-approval.is-destructive .kx-agent-approval-icon { color: var(--kx-red); background: color-mix(in srgb, var(--kx-red) 12%, transparent); }
 .kx-agent-approval-ask { flex: 1; min-width: 0; font-weight: var(--kx-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -296,7 +298,7 @@
 .kx-agent-args.is-card { padding: var(--kx-space-2); border-radius: var(--kx-radius-sm); background: var(--kx-bg-sunken); max-height: 160px; overflow: auto; }
 .kx-agent-approval-note { resize: vertical; min-height: 48px; padding: var(--kx-space-1_5) var(--kx-space-2); border-radius: var(--kx-radius-sm); border: 0.5px solid var(--kx-line-strong); background: var(--kx-bg); color: var(--kx-text); font: inherit; outline: none; }
 .kx-agent-approval-note:focus { border-color: var(--kx-accent); box-shadow: 0 0 0 3px var(--kx-accent-soft); }
-.kx-agent-approval footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--kx-space-2); margin-top: var(--kx-space-1); }
+.kx-agent-approval footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--kx-space-2); margin-top: var(--kx-space-1); }
 
 .kx-agent-button {
   display: inline-flex; align-items: center; justify-content: center; height: var(--kx-control-h); padding: 0 var(--kx-space-3); flex: none; white-space: nowrap;
@@ -362,6 +364,10 @@
 @container agent-panel (max-width: 400px) {
   .kx-agent-pill-provider { display: none; }
   .kx-agent-header-meta { display: none; }
+}
+@container agent-panel (max-width: 400px) {
+  .kx-agent-approval footer .kx-agent-button { flex: 1 1 0; }
+  .kx-agent-approval footer .kx-agent-button.is-primary { order: -1; flex-basis: 100%; }
 }
 @container agent-panel (max-width: 340px) {
   .kx-agent-pill.is-quiet .kx-agent-pill-text, .kx-agent-pill.is-quiet .kx-agent-pill-chevron { display: none; }

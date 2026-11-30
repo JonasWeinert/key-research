@@ -76,6 +76,7 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
         <span className="kx-agent-approval-ask">{q.ask}</span>
         {count > 1 && <span className="kx-agent-approval-count">{index + 1} of {count}</span>}
       </header>
+      <div className="kx-agent-approval-body">
       {q.target && <div id={`${item.id}-target`} className={`kx-agent-approval-target${q.mono ? " is-mono" : ""}`} title={q.target}>{q.target}</div>}
       {detail && <p className="kx-agent-approval-detail">{detail}</p>}
       {item.destructive && <p className="kx-agent-approval-warning"><Icon name="warning" size={12} />This can’t be undone.</p>}
@@ -90,6 +91,7 @@ export function ApprovalCard({ item, diffs, index, count, onAnswer, autoFocus = 
       {noting && (
         <textarea className="kx-agent-approval-note" autoFocus rows={2} value={note} placeholder="Tell the agent what to do instead (optional)" aria-label="Note to the agent" onChange={(e) => setNote(e.target.value)} />
       )}
+      </div>
       <footer>
         <button type="button" className="kx-agent-button" onClick={decline} title="Decline (Esc)">{note.trim() ? "Decline with note" : "Decline"}</button>
         {q.thread && !noting && (

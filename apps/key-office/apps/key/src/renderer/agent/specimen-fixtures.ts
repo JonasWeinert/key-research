@@ -2,7 +2,8 @@
 // Key's tool gate report it (the event shapes of main/agent/runtime.ts and service.ts).
 import type { Entry, ProviderStatus, ThreadSummary } from "./model";
 
-const now = Date.UTC(2026, 10, 30, 14, 5);
+// Relative to now, so times and the running turn's elapsed time read as they would.
+const now = Math.floor(Date.now() / 60_000) * 60_000;
 const at = (minutes: number) => now - minutes * 60_000;
 
 export const PROVIDERS: ProviderStatus[] = [
@@ -116,7 +117,7 @@ function longThread(turns: number): Entry[] {
     entries.push({ type: "user", text: `Check source ${i + 1} for a page locator and fix its citation.`, at: t });
     entries.push({ type: "tool.started", itemId: `c${i}`, kind: "command", title: `rg -n "source-${i + 1}" chapters/`, detail: null, at: t });
     entries.push({ type: "tool.completed", itemId: `c${i}`, status: "completed", output: Array.from({ length: i % 10 === 0 ? 400 : 3 }, (_, k) => `chapters/ch${k % 7}.md:${k + 10}: see source ${i + 1}`).join("\n"), at: t + 300 });
-    entries.push({ type: "message.completed", itemId: `m${i}`, text: `Source ${i + 1} is cited **${(i % 4) + 1} times**; the locator is \`p. ${i + 3}\`. Nothing else needed changing.`, at: t + 600 });
+    entries.push({ type: "message.completed", itemId: `m${i}`, text: `Source ${i + 1} is cited **${(i % 4) + 1 === 1 ? "once" : `${(i % 4) + 1} times`}**; the locator is \`p. ${i + 3}\`. Nothing else needed changing.`, at: t + 600 });
     entries.push({ type: "turn.completed", status: "completed", error: null, at: t + 600 });
   }
   return entries;
