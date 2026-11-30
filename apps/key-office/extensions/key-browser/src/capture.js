@@ -2,6 +2,28 @@
   const K = root.KeyBrowser ??= {};
   const MAX_HTML = 8 * 1024 * 1024;
   const web = value => { try { const u = new URL(value); return ["http:", "https:"].includes(u.protocol) ? u.href : ""; } catch { return ""; } };
+  const ICON_RELS = ["manifest", "apple-touch-icon", "mask-icon", "icon"];
+  /**
+   * The page's icon candidates as the live DOM has them (scripts often add or swap them
+   * after load): `link rel=icon`, `shortcut icon`, `apple-touch-icon(-precomposed)` with
+   * sizes, `mask-icon` and the web manifest. Key ranks, fetches and stores them in Rust.
+   */
+  K.iconCandidates = function (doc) {
+    const icons = [];
+    for (const link of doc.querySelectorAll("link[rel][href]")) {
+      const tokens = (link.getAttribute("rel") || "").toLowerCase().split(/\s+/);
+      const rel = ICON_RELS.find(r => tokens.some(t => r === "apple-touch-icon" ? t.startsWith(r) : t === r));
+      if (!rel) continue;
+      const href = link.href || "";
+      const url = /^data:image\//i.test(href) ? (href.length <= 1_400_000 ? href : "") : web(href);
+      if (!url || url.length > 1_400_000) continue;
+      const sizes = (link.getAttribute("sizes") || "").trim().toLowerCase().slice(0, 200);
+      const type = (link.getAttribute("type") || "").trim().toLowerCase().slice(0, 100);
+      icons.push({ url, rel, ...(sizes ? { sizes } : {}), ...(type ? { type } : {}) });
+      if (icons.length >= 32) break;
+    }
+    return icons;
+  };
   /** Capture DOM evidence only. Extraction, identification and matching belong to Rust. */
   K.capture = function (doc, intent = {}) {
     const pageUrl = web(doc.location.href);
@@ -44,7 +66,7 @@
     if (new TextEncoder().encode(html).length > MAX_HTML) throw Error("This page is too large to save (8 MB maximum)");
     const targetElement = kind === "image" ? [...doc.images].find(e => e.currentSrc === target || e.src === target) : kind === "link" ? [...doc.links].find(e => e.href === target) : kind === "video" ? [...doc.querySelectorAll("video")].find(e => e.currentSrc === target || e.src === target) : null;
     const targetTitle = targetElement?.getAttribute("alt") || targetElement?.getAttribute("title") || (kind === "link" ? targetElement?.textContent : "");
-    return { kind, url: target, pageUrl, title: (["link","image","video"].includes(kind) ? targetTitle?.trim() || target : doc.title || target).slice(0, 300), html, ...(anchor ? { anchor } : {}) };
+    return { kind, url: target, pageUrl, title: (["link","image","video"].includes(kind) ? targetTitle?.trim() || target : doc.title || target).slice(0, 300), html, ...(anchor ? { anchor } : {}), ...(["page", "selection"].includes(kind) ? { icons: K.iconCandidates(doc) } : {}) };
   };
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);

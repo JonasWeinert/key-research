@@ -2,6 +2,21 @@
 export interface Clip {
   kind: "page" | "selection" | "pdf" | "image" | "video" | "link";
   url: string; pageUrl: string; title: string; html: string; anchor?: unknown; workspaceId?: string;
+  /** The page's icon candidates (capture.js `iconCandidates`); Rust ranks and fetches them. */
+  icons?: IconCandidate[];
+}
+export interface IconCandidate { url: string; rel: "icon" | "apple-touch-icon" | "mask-icon" | "manifest" | "browser"; sizes?: string; type?: string }
+export function iconsInput(raw: unknown): IconCandidate[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length > 32) throw Error("Invalid page icons");
+  return raw.map(value => {
+    const v = value as Record<string, unknown> | null;
+    const rel = text(v?.rel, 20, "icon relation") as IconCandidate["rel"];
+    if (!["icon", "apple-touch-icon", "mask-icon", "manifest", "browser"].includes(rel)) throw Error("Invalid icon relation");
+    const raw = text(v?.url, 1_400_000, "icon URL");
+    const url = /^data:image\/[a-z0-9.+-]+[;,]/i.test(raw) ? raw : web(raw);
+    return { url, rel, ...(v?.sizes === undefined ? {} : { sizes: text(v.sizes, 200, "icon sizes") }), ...(v?.type === undefined ? {} : { type: text(v.type, 100, "icon type") }) };
+  });
 }
 export interface PreviewInput extends Clip { enrich: boolean }
 export interface ExtensionApi {
@@ -38,7 +53,7 @@ export function clipInput(raw: unknown): Clip {
       !Number.isInteger(p.start) || !Number.isInteger(p.end) || p.start! < 0 || p.end! < p.start! || p.end! - p.start! !== q.exact.length) throw Error("Invalid selection anchor");
   }
   return { kind: v.kind!, url: web(v.url), pageUrl: web(v.pageUrl), title: text(v.title, 300, "page title"), html,
-    ...(v.kind === "selection" ? { anchor: v.anchor } : {}), ...(v.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }) };
+    ...(v.kind === "selection" ? { anchor: v.anchor } : {}), ...(v.icons === undefined ? {} : { icons: iconsInput(v.icons) }), ...(v.workspaceId === undefined ? {} : { workspaceId: text(v.workspaceId, 200, "workspace") }) };
 }
 export function searchInput(raw: unknown) {
   const v = raw as Record<string, unknown> | null;

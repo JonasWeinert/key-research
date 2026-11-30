@@ -3546,6 +3546,8 @@ else
       // (`key-office-host --extract`, key-index).
       process.env.KEY_OFFICE_HOST_EXECUTABLE ??= app.isPackaged ? join(process.resourcesPath, "backend/key-office-host") : join(root, "apps/key/src-tauri/target/debug/key-office-host");
       process.env.KEY_CITATION_STYLES_DIR = join(app.getPath("userData"), "citation-styles");
+      // Site icons, shared by every workspace and stored once per icon (key-favicons).
+      process.env.KEY_ICON_DIR ??= join(app.getPath("userData"), "icons");
       // The shipped CSL styles and locales (CC BY-SA data files, read by the host on demand).
       process.env.KEY_CITATION_DATA_DIR ??= app.isPackaged ? join(process.resourcesPath, "citation") : join(root, "data/citation");
       // The DOCX editor's bundled Language packs (spelling and hyphenation beyond English; separate
