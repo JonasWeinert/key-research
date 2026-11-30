@@ -90,7 +90,7 @@ Open:
 - K1/K8: register each loaded plugin's `upgrade` export as the host's `Upgrader`
   (`plugin_data_commands::upgrader`, `NoUpgrader` today: an old record fails with a clear message).
 - K1: call `plugin.data.declare` when a plugin is enabled.
-- K3: run `plugin.data.upgrade.step` (until `remaining` is 0) and `plugin.data.sweep` as idle jobs.
+- K3: run `plugin.data.upgrade.step` (until `remaining` is 0) and `plugin.data.sweep` as idle jobs. key-scheduler takes jobs from manifests but leaves the kernel unscheduled, so the kernel needs its own idle jobs.
 - K4: the uninstall sheet (Keep / Export, then delete / Delete) in Settings › Plugins, a plugin
   field column type in the library table (`plugin.data.columns`, `plugin.data.columnValues`,
   sort `plugin:<key>`) and an inspector section for queryable fields (writes with `undoable`).
