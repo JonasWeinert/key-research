@@ -150,7 +150,7 @@ tests and explicit reviewer integration checks for those.
 
 - [x] 0 Plan written. Test: inspect named architecture sources, clean Git state, main
   ancestry and disk space; validate checklist structure.
-- [ ] 1 Commit reproducible action inventory with owner paths and invocation counts.
+- [x] 1 Commit reproducible action inventory with owner paths and invocation counts.
   Test: `node --test scripts/action-inventory.test.mjs` and regenerate/compare.
 - [ ] 2 Add baseline manifests and fail-closed PNG diff for existing/database surfaces.
   Test: `node --test scripts/specimen-diff.test.mjs` and static build-only suite.
