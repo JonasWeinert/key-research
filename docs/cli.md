@@ -91,8 +91,8 @@ key add 10.1000/xyz --collection Thesis --tags sleep,to-read
 key add 10.1000/xyz --inbox                       # keep it in the Inbox
 key add 10.1000/xyz --no-lookup                   # no metadata lookup; Key enriches later
 
-key open 9f1c2e…                                  # by id
-key open walker sleep 2017 --read                 # best search match, in the reader
+key open 9f1c2e…                                  # by id: a source, note, canvas or record
+key open walker sleep 2017 --read                 # best keyword match, in the reader
 
 key cite 9f1c… 2b7a… --style apa                  # bibliography as text
 key cite 9f1c… 2b7a… --inline                     # one in-text citation: (Walker, 2017; …)
@@ -195,7 +195,7 @@ Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
 | `workspaces` | `{default, workspaces:[{id,name,default}]}` |
 | `search` | `{query, count, results:[{id,title,authors[],year,type,kind,venue,doi,score,passage:{text,page}\|null}]}` |
 | `add` | `{added:[{input,id,title,state,existed}], failed:[{input,error}]}` |
-| `open` | `{opened:{id,title,windowId,read}}` |
+| `open` | `{opened:{id,kind,title,windowId,read}}` (kind: source, note, canvas or record) |
 | `cite` | `{format, style, ids, text, missing, copied}` |
 | `bib export` | `{format, count, text\|path, collection}` |
 | `collections` | `{collections:[{id,name,parentId,path}]}`; create `{collection}`; add/remove `{collection:{id,path},changed,present}` |

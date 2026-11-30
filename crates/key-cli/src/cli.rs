@@ -207,7 +207,7 @@ pub struct Add {
 
 #[derive(Args, Debug)]
 pub struct Open {
-    /// Source id, or words to search for (opens the best match)
+    /// Id of a source, note, canvas or record, or words to search for (opens the best match)
     #[arg(required = true, num_args = 1..)]
     pub target: Vec<String>,
     /// Open it in the reader

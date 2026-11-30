@@ -61,6 +61,8 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
       "library.bibliography.export": () => ({ count: 2, text: "@article{walker2017}\n@article{walker2019}\n" }),
       "library.tag.list": () => ({ tags: [{ name: "sleep", count: 2 }], items: [], sourceCount: 2, tree: {} }),
       "note.list": () => [{ id: "n1", title: "Reading notes", body: "# Notes\n", sourceId: null, createdAt: 0, updatedAt: 0 }],
+      "library.canvas.get": () => null,
+      "library.record.get": () => null,
       "note.get": (p) => p.id === "n1" ? { id: "n1", title: "Reading notes", body: "# Notes\n", sourceId: null, createdAt: 0, updatedAt: 0 } : null,
       "note.save": (p) => ({ id: p.id ?? "n2", title: p.title ?? "Untitled", body: p.body, sourceId: p.sourceId ?? null, createdAt: 0, updatedAt: 1 }),
       "library.record.list": () => [{ id: "d1", kind: "database", title: "Reading log", properties: { table: true }, body: "", revision: 1, updatedAt: 0, documentHash: null }],
@@ -192,8 +194,27 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
   it("opens a source in the workspace's window", async () => {
     const open = await key(["open", "s1", "--read", "--json"]);
     expect(open.code).toBe(0);
-    expect(open.json()).toEqual({ opened: { id: "s1", title: "Sleep and memory consolidation", windowId: 1, read: true } });
+    expect(open.json()).toEqual({ opened: { id: "s1", kind: "source", title: "Sleep and memory consolidation", windowId: 1, read: true } });
     expect(last("ui.openSource")?.params).toMatchObject({ workspaceId: "w1", sourceId: "s1", read: true });
+    // Without --read it is still the source page.
+    expect((await key(["open", "s2", "--json"])).code).toBe(0);
+    expect(last("ui.openSource")?.params).toMatchObject({ workspaceId: "w1", sourceId: "s2" });
+  });
+
+  it("resolves an id to its kind and reports one that names nothing", async () => {
+    const note = await key(["open", "n1", "--json"]);
+    expect(note.json()).toEqual({ opened: { id: "n1", kind: "note", title: "Reading notes", windowId: 1, read: false } });
+    expect(last("ui.openContent")?.params).toMatchObject({ section: "note", noteId: "n1" });
+    const unknown = await key(["open", "0123456789abcdef01234567"]);
+    expect(unknown.code).toBe(7);
+    expect(unknown.err).toContain("No source, note, canvas or record `0123456789abcdef01234567`");
+    expect(unknown.err).not.toContain("Invalid content view");
+  });
+
+  it("confirms an action that answers nothing instead of printing null", async () => {
+    const piped = await key(["run", "library.source.get", "--id", "missing"]);
+    expect(piped.code).toBe(0); expect(piped.out).toBe("");
+    expect((await key(["run", "library.source.get", "--id", "missing", "--json"])).out.trim()).toBe("null");
   });
 
   it("follows Key's confirmation for destructive actions", async () => {
@@ -225,12 +246,15 @@ describe.skipIf(process.env.KEY_API_SOCKET_TESTS !== "1")("key command line over
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     await vi.waitFor(() => expect(text).toContain('"id":2'), { timeout: 5000 });
-    send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "library.collection.list", arguments: { workspaceId: "w1" } } });
+    // Tool names have `_` for `.`; the workspace `key mcp` serves is filled in.
+    send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "library_collection_list", arguments: {} } });
     await vi.waitFor(() => expect(text).toContain('"id":3'), { timeout: 5000 });
     child.stdin.end();
     const replies = text.trim().split("\n").map((line) => JSON.parse(line));
     expect(replies.find((r) => r.id === 1).result.serverInfo).toBeDefined();
-    expect(replies.find((r) => r.id === 2).result.tools.some((t: { name: string }) => t.name === "library.source.search")).toBe(true);
+    const tools: { name: string }[] = replies.find((r) => r.id === 2).result.tools;
+    expect(tools.some((t) => t.name === "library_source_search")).toBe(true);
+    for (const tool of tools) expect(tool.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
     expect(replies.find((r) => r.id === 3).result.structuredContent.result[0]).toMatchObject({ id: "c1", name: "Thesis" });
   });
 
