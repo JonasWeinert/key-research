@@ -134,3 +134,10 @@ input and output, registered in one catalogue that the UI, the CLI, the local AP
 server all call, as `docs/office/actions.md` already does for documents. Write new wave A code
 so that this is easy: logic in functions with explicit parameters, no logic in event
 handlers, no UI state read from inside logic.
+
+## Feature documentation after reconciliation
+
+Current behavior and verification limits: [media sources](../media-sources.md),
+[files and terminal](../files-and-terminal.md), [citation links](../citation-links.md),
+[browser extension](../browser-extension.md) and [keyboard commands](../keyboard.md).
+A0–A5 retain their historical progress; A9 retains the active reconciliation checklist.

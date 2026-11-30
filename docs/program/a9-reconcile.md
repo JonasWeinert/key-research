@@ -50,6 +50,9 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
 - The A9 brief supersedes earlier streams' screenshot requirements: build and validate the
   capture scripts here, and explicitly defer image capture/inspection to the reviewer.
 
+- Item 10 retires A0–A5 to progress records. This active A9 file retains its plan and
+  checklist so the requested per-item workflow and remaining blocker stay reviewable.
+
 ## Checklist
 
 - [x] 1 After the merge: `npm run typecheck`, the full `npm test` in `apps/key-office`,
@@ -103,7 +106,7 @@ Preserve supplied Cargo target/profile variables and stop if free space drops be
       options, the in-page picker on the contenteditable, textarea, Overleaf-like and
       Docs-like fixtures, the keyboard settings sheet and the Cmd-hold hints. Light and
       dark.
-- [ ] 10 Docs: one `docs/` page per feature (media sources, files and terminal, citation
+- [x] 10 Docs: one `docs/` page per feature (media sources, files and terminal, citation
       links, browser extension, keyboard) describing what was built, how it works, what
       is visually unverified; the `docs/program/a*.md` files keep only their progress.
 
@@ -317,3 +320,21 @@ app typecheck, theme and whitespace checks. No Chrome process was launched, and 
 PNG was captured or inspected. The A9 rule explicitly delegates capture/inspection to
 the reviewer. Native focus, real-service DOM/paste acceptance, installed-app activation,
 fonts/layout and user keyboard/IME behavior remain unverified. Logs: /tmp/a9-specimens-*.log.
+
+### Item 10 — feature guides and retired stream plans
+
+Added docs/media-sources.md, files-and-terminal.md, citation-links.md, browser-extension.md
+and keyboard.md. Each describes actual behavior, core/transport ownership, verification,
+dependencies and visual/live-service limits. Updated the extension README's stale shim and
+unsupported-service claims and its packaging/reload/specimen instructions. Program README
+links the guides. A0–A5 now retain only their historical progress records with guide links;
+a byte-for-byte comparison confirmed every original Progress body is preserved. The A5
+remaining audit is retained in the keyboard guide, command coverage inventory and A9 item 3.
+As noted in Deviations, this active A9 plan/checklist remains for the required workflow.
+
+Observed passes: two Node documentation contract tests (local links, visual disclosures,
+retired/active record structure), 109 focused integration tests in 27 Vitest files covering
+commands/files/note picker/stream-based bridge, theme check and git whitespace check. The
+documentation test initially rejected a line-wrapped disclosure; whitespace normalization
+fixed that test and the complete rerun passed. Logs: /tmp/a9-final-{focused,theme}.log.
+No browser or visible app was launched.
