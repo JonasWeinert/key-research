@@ -195,11 +195,19 @@ Done:
 - Audit items 2–7 and 10 (palette empty text and footer, inspector notes preview and page label, Settings focus, Tags chip and fixed trailing columns, drop zone, `canvas.css` split and tokenised chrome). Whole-window shell specimens (sidebar, tab strip, status bar, Home, library, search) and Settings › Plugins specimens.
 - `check:ui-standards --all` is clean outside the database files (content stylesheets marked `ui-standards: content`, specimen hosts skipped).
 
+Done in K4b (`wave/k4b-shell`):
+- The `hosts` point (`contributions/hosts.tsx`): slots `app.start`/`app.end` (sheets, dialogs, overlays), `sidebar.footer`, `pane.dock` (a reader's docked panel, first host that accepts it) and `web.chrome` (over a browser tab's page), plus window drop targets. BiblioSheets, the reader panels (PDF and web), BrowserBar, Find PDF banner, sign-in card, the Zotero sheet, the tag manager, the review sheets, Add from source, the tracked-file, Markdown export and rename sheets and the model progress line are contributed from `renderer/plugins/*` (new: `ai`, `access`, `pdf`, `zotero`). App imports no plugin: its layer-lint entries went from 22 to 0 (baseline 487 → 461 with status-bar's three and `actions-library` → WorkspaceContent's one).
+- Palette rows: the area rows (new note, new canvas, library, tags, database search, reviews, highlights) are `palette` menu contributions; group `lead` puts them before the shell's own rows, keeping the order.
+- Status bar: the Zotero item (`zotero-status.tsx`, `leading`) and the background-work item (`work-status.tsx`, search) are contributions; a contributed item can open a popover (`popover`) and set its class. The bar shows the first item of an id.
+- Audit 8: the file view's inline error banner (`files/FileBanner.tsx`) and one 28px control height in the file, run and terminal toolbars, now the design system's `Toolbar`. Audit 9: the media annotation's place is a tag pill. The tag manager focuses its filter first, not the help button.
+- Audit 11: shell specimens for row hover, row selection with its preview, the 900px window, the tag manager and onboarding; a capture of the media annotations list. The capture runner takes `width` and `steps` (dispatch, click, hover, wait) per case.
+- Pixel gate: `target/key-baselines-k4b` at f85c22c3 (action, shell, media, files and keyboard specimens, 66 PNGs). Structural moves: every action and shell shot identical; deliberate changes reviewed as before/after sheets in `target/k4b-sheets`.
+
 Open:
-- App still imports areas for its sheets and hosts (BiblioSheets, ReaderPanel, WebReaderPanel, BrowserBar, Zotero sheet, TagManagerHost, ReviewSheetsHost, AddFromSource, model progress, palette rows such as tags/databases/reviews): needs an `overlays`/hosts point and palette rows as menu contributions. The status bar's Zotero item and work item are still the shell's.
-- Audit item 1, adopting `List`/`ListRow`/`SectionHeader`/`Toolbar`/`FieldRow` across views (library rows, inspector sections, "Linked from", tag manager, launcher, settings rows, files and terminal toolbars).
-- Audit items 8 (file view: inline banner, one 28px toolbar height) and 9 (media annotation chip as a tag pill).
-- Audit item 11, remaining specimens: tag manager, review screens, onboarding, launcher, hover and selected rows, 900px width.
+- `hosts` has no key-plugin-api shape yet (the TS data is local to the shell: id, slot, order, `ui`); add `Host` to `key-plugin-api` and the manifest schema with K8's declarative contributions.
+- Audit item 1, the rest: `List`/`ListRow`, `SectionHeader` and `FieldRow` are not yet adopted in the library rows, inspector sections, "Linked from", the tag manager rows, the launcher list or settings rows. Their rows are richer than `ListRow` (two-line clamps, top-aligned icons, 58px library rows), so each needs a decision on extending the primitive or keeping a modifier. Done: the files and terminal toolbars (`Toolbar`) and one rule for `.kx-inspector-actions`.
+- Audit item 11, the rest: specimens for the review screens and the launcher (the launcher is its own window, `main/launcher.ts`).
+- `app-settings` and the Settings › Plugins shots differ from the f85c22c3 baseline by K10's new Appearance row; recapture the baseline after K10.
 - Core plugins have no switch yet (Settings › Plugins shows them as always on); K7 decides when they can be switched off. (K7)
 - Database stylesheets: 469 `check:ui-standards --all` violations remain (db-ux). (db-ux)
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
