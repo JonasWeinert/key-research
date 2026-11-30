@@ -477,3 +477,30 @@
 .key-db-board-add { text-align: left; padding: 8px; }
 .key-db-board-hidden { display: flex; flex-direction: column; gap: 8px; min-width: 140px; }
 .key-db-layout-empty { padding: 24px; color: var(--kx-text-2); }
+
+.key-db-timeline { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; padding: 12px; }
+.key-db-timeline-toolbar { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.key-db-timeline-body { display: flex; flex: 1; min-height: 0; overflow-y: auto; }
+.key-db-timeline-titles { flex: 0 0 230px; min-width: 0; }
+.key-db-timeline-title-head { height: 32px; padding: 6px 8px; border-bottom: 1px solid var(--kx-line); color: var(--kx-text-2); }
+.key-db-timeline-title { display: flex; align-items: center; overflow: hidden; border-bottom: 1px solid var(--kx-line); }
+.key-db-timeline-title button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.key-db-timeline-title span { color: var(--kx-text-2); }
+.key-db-timeline-scroll { flex: 1; min-width: 0; overflow-x: auto; }
+.key-db-timeline-axis { position: relative; background: var(--kx-bg-raised); }
+.key-db-timeline-ticks { position: relative; height: 32px; border-bottom: 1px solid var(--kx-line); }
+.key-db-timeline-ticks span { position: absolute; overflow: hidden; white-space: nowrap; height: 32px; padding: 6px 4px; border-left: 1px solid var(--kx-line); color: var(--kx-text-2); font-size: 11px; }
+.key-db-timeline-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--kx-accent); pointer-events: none; }
+.key-db-timeline-bar { position: absolute; height: 28px; display: flex; align-items: center; overflow: hidden; border-radius: 5px; background: var(--kx-accent); color: var(--kx-bg); cursor: grab; touch-action: none; }
+.key-db-timeline-bar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-db-timeline-bar button { width: 8px; align-self: stretch; cursor: ew-resize; flex-shrink: 0; }
+
+.key-db-board button, .key-db-calendar button, .key-db-timeline button { font: inherit; color: inherit; }
+.key-db-board-column header button, .key-db-board-add, .key-db-board-hidden button, .key-db-calendar-toolbar button, .key-db-calendar-day-header button, .key-db-timeline-toolbar button, .key-db-timeline-title button, .key-db-timeline-bar button { border: 0; background: transparent; border-radius: 4px; }
+.key-db-board-column header button:hover, .key-db-board-add:hover, .key-db-board-hidden button:hover, .key-db-calendar-toolbar button:hover, .key-db-calendar-day-header button:hover, .key-db-timeline-toolbar button:hover, .key-db-timeline-title button:hover { background: var(--kx-bg-sunken); }
+.key-db-board-add { color: var(--kx-text-2); }
+.key-db-calendar-day-header button { color: var(--kx-text-2); }
+.key-db-calendar-card { border: 0; border-radius: 4px; padding: 4px 6px; background: var(--kx-bg-raised); color: var(--kx-text); }
+.key-db-timeline-bar button { padding: 0; background: transparent; }
+.key-db-timeline-bar button:hover { background: var(--kx-bg-sunken); }
+.key-db-timeline-scroll { overflow-y: hidden; }

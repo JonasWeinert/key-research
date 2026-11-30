@@ -52,7 +52,7 @@ Rules for this half:
       dragging a row to another day changes the date, rows without a date listed in a
       "No date" tray. Only the visible range is requested.
   Unblocked: the contract questions are answered in docs/databases-contract-2.md.
-- [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
+- [x] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
       with day / week / month / quarter zoom, a title column at the left (nested when the
       view is nested), drag a bar to move it and its ends to resize, today marked. Only
       the visible range is requested.
@@ -81,6 +81,8 @@ Rules for this half:
 - For a calendar or timeline move to a local time that does not exist during a daylight-saving transition, specify whether to reject it or normalize it. The unconnected model currently uses JavaScript's local-time normalization; ambiguous local times use the earlier occurrence.
 
 ## Progress
+
+- 6.17: Connected the timeline to host overlap windows, nested titles and disclosure, scrolling date axes, all four zooms, bar moves and endpoint resizing, and saved layout options. Five focused vitest files passed (22 tests), including page-level move, resize and zoom checks. A headless specimen run captured board, calendar and timeline in both themes; inspection led to themed controls and clearer point bars. The screenshots do not establish native-app, real-host, pointer-device, accessibility or other viewport behavior.
 
 - 6.16: Connected the month/week calendar to host-filtered visible-range and undated windows, date moves, day-specific row creation, and the saved mode and date column. The specimen includes a calendar; additional matching rows can be loaded in pages. Six focused vitest files passed (12 tests), including host-shaped page interaction tests, and Electron typecheck passed. The calendar remains visually unverified and has not been tested with the real host.
 

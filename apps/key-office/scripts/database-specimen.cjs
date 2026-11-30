@@ -124,7 +124,18 @@ async function main() {
       assert.equal(await page.getByRole("button", { name: /Columns/ }).count(), 0);
       assert.equal(await page.getByRole("button", { name: /Group/ }).count(), 0);
       await page.screenshot({ path: `/tmp/database-specimen-${theme}-gallery.png` });
-      console.log(`${theme}: table, nested list and gallery inspected; disclosure and virtualization verified`);
+      await page.getByRole("tab", { name: "Board" }).click();
+      await page.locator(".key-db-board-card").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-board.png` });
+      await page.getByRole("tab", { name: "Calendar" }).click();
+      await page.locator(".key-db-calendar-day").first().waitFor();
+      await page.getByRole("button", { name: "Next period" }).click();
+      await page.locator(".key-db-calendar-card").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-calendar.png` });
+      await page.getByRole("tab", { name: "Timeline" }).click();
+      await page.locator(".key-db-timeline-bar").first().waitFor();
+      await page.screenshot({ path: `/tmp/database-specimen-${theme}-timeline.png` });
+      console.log(`${theme}: table, nested list, gallery, board, calendar and timeline captured`);
     }
     assert.deepEqual(errors, []);
   } finally {

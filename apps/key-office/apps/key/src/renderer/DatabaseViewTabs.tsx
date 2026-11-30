@@ -46,7 +46,7 @@ export function DatabaseViewTabs({ views, selectedId, onSelect, onAdd, onRename,
     <Button type="button" aria-label="Add view" title="Add view" onClick={onAdd}><Icon name="plus" size={14} /></Button>
     {menu && <ContextMenu x={menu.x} y={menu.y} label={`${String(menu.view.name ?? "View")} view`} onClose={() => setMenu(undefined)}>
       {close => <>
-        <Button type="button" role="menuitem" disabled={typeof menu.view.layout === "string" && !["table", "board", "list", "gallery", "calendar"].includes(menu.view.layout)} onClick={() => { const target = menu.view; close(); onLayout(target); }}>Layout…</Button>
+        <Button type="button" role="menuitem" onClick={() => { const target = menu.view; close(); onLayout(target); }}>Layout…</Button>
         <Button type="button" role="menuitem" onClick={() => { const target = menu.view; close(); onDuplicate(target); }}>Duplicate</Button>
         <Button type="button" role="menuitem" disabled={views.length <= 1} onClick={() => { const target = menu.view; close(); onDelete(target); }}>Delete</Button>
       </>}

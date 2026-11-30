@@ -111,6 +111,7 @@ export function createDatabaseSpecimen(): Invoke {
     },
     { id: "board", name: "Board", layout: "board", nested: true, sorts: [], options: { board: { groupColumn: "status", hiddenGroups: [], collapsedGroups: [], properties: ["date"] } }, columns: viewColumns(["title", "status", "date"]) },
     { id: "calendar", name: "Calendar", layout: "calendar", sorts: [], options: { calendar: { dateColumn: "date", mode: "month" } }, columns: viewColumns(["title", "date"]) },
+    { id: "timeline", name: "Timeline", layout: "timeline", nested: true, sorts: [], options: { timeline: { startColumn: "date", zoom: "week", properties: ["status"] } }, columns: viewColumns(["title", "status", "date"]) },
   ];
   // The specimen stands in for the host: date comparisons use civil dates or instants.
   const compareDate = (value: string, bound: string) => value.includes("T")
