@@ -282,9 +282,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   real-host recipe normalization, import safety and eligible-scope parity.
   Passed: all portable tests plus the three focused recipe/schema tests and the real
   host recipe test. Eight actions; nested recipes/rules are closed and defaultable.
-- [ ] 12s Add typed Rust fill run lifecycle/answer/review/undo actions.
+- [x] 12s Add typed Rust fill run lifecycle/answer/review/undo actions.
   Test: portable library_fill_runs exact JSON/invalid envelopes/routes; real-host
   ordered rule/AI proposals, evidence, token accounting, review guards and undo parity.
+  Passed: all portable tests (including three run tests) and the real-host run test.
+  Ten actions retain ordered deduplication, false edit values and sample/history rules.
 - [ ] 12t Add typed Rust fill cell provenance/refill/candidate actions.
   Test: portable library_fill_cells closed/default/JSON/routes; real-host stale/edited
   marks, refill filters, keep/use-answer and journal undo parity.

@@ -1066,6 +1066,163 @@ mod tests {
     }
 
     #[test]
+    fn actions_fill_runs_keep_order_evidence_tokens_review_guards_and_undo() {
+        with_action_host(|legacy, run| {
+            let a=run("library.source.create",json!({"source":{"kind":"reference","title":"Alpha","abstract":"A trial with n = 40.","indexStatus":"metadata"}}))["id"].clone();
+            let b=run("library.source.create",json!({"source":{"kind":"reference","title":"Beta","abstract":"A trial with n = 90.","indexStatus":"metadata"}}))["id"].clone();
+            let typed=run("library.source.create",json!({"source":{"kind":"reference","title":"Typed","indexStatus":"metadata","properties":{"Count":12}}}))["id"].clone();
+            let recipe = json!({"id":"count-recipe","property":"Count","shape":"number","method":"ai","instruction":"How many?","inputs":["abstract"]});
+            let created = run(
+                "library.fill.run.create",
+                json!({"recipe":recipe,"ids":[b,a,b,typed],"provider":"mock","model":"model-one","sample":false,"auto":false}),
+            );
+            let id = created["id"].clone();
+            assert_eq!(created["total"], 3);
+            assert_eq!(created["counts"]["skipped"], 1);
+            assert_eq!(
+                run(
+                    "library.fill.run.status",
+                    json!({"runId":id,"status":"paused"})
+                )["status"],
+                "paused"
+            );
+            assert_eq!(
+                run("library.fill.run.next", json!({"runId":id})),
+                json!({"requests":[],"status":"paused"})
+            );
+            assert_eq!(
+                run(
+                    "library.fill.run.status",
+                    json!({"runId":id,"status":"running"})
+                )["status"],
+                "running"
+            );
+            let next = run("library.fill.run.next", json!({"runId":id,"max":10}));
+            assert_eq!(next["requests"].as_array().unwrap().len(), 2);
+            assert_eq!(next["requests"][0]["sourceId"], b);
+            assert_eq!(next["requests"][1]["sourceId"], a);
+            assert!(
+                next["requests"][0]["prompt"]
+                    .as_str()
+                    .unwrap()
+                    .contains("n = 90")
+            );
+            run(
+                "library.fill.run.answer",
+                json!({"runId":id,"sourceId":b,"content":"{\"value\":90}","tokensIn":100,"tokensOut":10}),
+            );
+            assert_eq!(
+                run(
+                    "library.fill.run.answer",
+                    json!({"runId":id,"sourceId":a,"content":"{\"value\":40,\"evidence\":[{\"passage\":\"P1\",\"quote\":\"n = 40\"}]}","tokensIn":200,"tokensOut":20})
+                )["status"],
+                "done"
+            );
+            let args = json!({"runId":id,"offset":0,"limit":10,"passages":true});
+            let detail = run("library.fill.run.get", args.clone());
+            assert_eq!(detail, legacy("store_fill_run", args));
+            assert_eq!(detail["run"]["tokensIn"], 300);
+            assert_eq!(detail["run"]["tokensOut"], 30);
+            assert_eq!(detail["items"][1]["evidence"][0]["verified"], true);
+            assert_eq!(
+                run(
+                    "library.fill.run.get",
+                    json!({"runId":id,"offset":1,"limit":1,"passages":false})
+                )["items"][0]["sourceId"],
+                a
+            );
+            assert_eq!(
+                run(
+                    "library.fill.run.passages",
+                    json!({"runId":id,"sourceId":a})
+                ),
+                legacy("store_fill_run_passages", json!({"runId":id,"sourceId":a}))
+            );
+            assert_eq!(
+                run("library.fill.run.list", json!({"limit":20})),
+                legacy("store_fill_runs", json!({"limit":20}))
+            );
+            run(
+                "library.source.update",
+                json!({"id":b,"patch":{"properties":{"Count":91}},"byHand":true}),
+            );
+            let reviewed = run("library.fill.run.review", json!({"runId":id,"all":true}));
+            assert_eq!(reviewed["accepted"], 1);
+            assert_eq!(reviewed["changedSince"], 1);
+            assert_eq!(
+                run("library.source.get", json!({"id":a}))["properties"]["Count"],
+                40
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":b}))["properties"]["Count"],
+                91
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":typed}))["properties"]["Count"],
+                12
+            );
+            let undone = run("library.fill.run.undo", json!({"runId":id}));
+            assert_eq!(undone, json!({"undone":1,"reopened":1}));
+            assert!(
+                run("library.source.get", json!({"id":a}))["properties"]
+                    .get("Count")
+                    .is_none()
+            );
+            assert_eq!(
+                run(
+                    "library.fill.run.review",
+                    json!({"runId":id,"reject":[a],"all":false})
+                )["rejected"],
+                1
+            );
+            assert_eq!(
+                run("library.fill.run.delete", json!({"runId":id})),
+                Value::Null
+            );
+            assert_eq!(run("library.fill.run.list", json!({})), json!([]));
+            // A sample rule run is local, does not ask a provider, and stays out of run history.
+            let rule = json!({"property":"Flag","shape":"boolean","method":"rule","rule":{"kind":"formula","formula":"false"}});
+            let sample = run(
+                "library.fill.run.create",
+                json!({"recipe":rule,"ids":[a],"sample":true}),
+            )["id"]
+                .clone();
+            assert_eq!(
+                run("library.fill.run.next", json!({"runId":sample})),
+                json!({"requests":[],"status":"done"})
+            );
+            let mut edits = json!({});
+            edits[a.as_str().unwrap()] = json!(false);
+            assert_eq!(
+                run(
+                    "library.fill.run.review",
+                    json!({"runId":sample,"edits":edits})
+                )["accepted"],
+                1
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":a}))["properties"]["Flag"],
+                false
+            );
+            assert_eq!(run("library.fill.run.list", json!({})), json!([]));
+            let failed = run(
+                "library.fill.run.create",
+                json!({"recipe":recipe,"ids":[a]}),
+            )["id"]
+                .clone();
+            run("library.fill.run.next", json!({"runId":failed}));
+            run(
+                "library.fill.run.answer",
+                json!({"runId":failed,"sourceId":a,"error":"Fixture provider failure","content":null,"tokensIn":null}),
+            );
+            assert_eq!(
+                run("library.fill.run.get", json!({"runId":failed}))["items"][0]["error"],
+                "Fixture provider failure"
+            );
+        });
+    }
+
+    #[test]
     fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
         let mut request = envelope(
             "library.source.refresh",

@@ -109,7 +109,13 @@ fn recipe_schemas_keep_defaultable_fields_closed_and_mark_estimate_sync() {
     let specs: Vec<_> = catalogue
         .actions
         .iter()
-        .filter(|s| s.name.starts_with("library.fill."))
+        .filter(|s| {
+            s.name.starts_with("library.fill.recipe.")
+                || matches!(
+                    s.name.as_str(),
+                    "library.fill.recipes" | "library.fill.starters" | "library.fill.estimate"
+                )
+        })
         .collect();
     assert_eq!(specs.len(), 8);
     for spec in specs {
