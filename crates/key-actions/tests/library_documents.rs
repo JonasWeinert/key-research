@@ -20,7 +20,11 @@ fn document_actions_keep_exact_arguments_including_null_and_false() {
             "library_processing_control",
             json!({"hash":"h","action":"retry"}),
         ),
-        ("library.document.delete", "library_purge", json!({"hash":"h"})),
+        (
+            "library.document.delete",
+            "library_purge",
+            json!({"hash":"h"}),
+        ),
         (
             "library.document.setRemoved",
             "library_set_removed",
@@ -66,7 +70,10 @@ fn document_actions_reject_missing_and_unknown_fields() {
             "library.document.setRemoved",
             json!({"hash":"h","removed":"yes"}),
         ),
-        ("library.document.setLabels", json!({"hash":"h","tags":["x"]})),
+        (
+            "library.document.setLabels",
+            json!({"hash":"h","tags":["x"]}),
+        ),
         (
             "library.document.update",
             json!({"hash":"h","title":"T","authors":"A"}),

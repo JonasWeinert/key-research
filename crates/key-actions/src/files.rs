@@ -30,7 +30,15 @@ pub(crate) fn def(
     prepare: fn(Value) -> Result<crate::PreparedCall, String>,
 ) -> Definition {
     Definition {
-        spec: spec(name, title, description, mutates, properties, required, result),
+        spec: spec(
+            name,
+            title,
+            description,
+            mutates,
+            properties,
+            required,
+            result,
+        ),
         command,
         prepare,
     }

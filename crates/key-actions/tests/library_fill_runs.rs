@@ -22,11 +22,7 @@ fn runs_preserve_order_scope_flags_tokens_and_arbitrary_review_values() {
             "store_fill_run_create",
             json!({"recipe":{},"ids":null,"all":null,"collectionId":null,"again":null,"sample":null,"auto":null,"provider":null,"model":null}),
         ),
-        (
-            "fill.run.next",
-            "store_fill_run_next",
-            json!({"runId":"r"}),
-        ),
+        ("fill.run.next", "store_fill_run_next", json!({"runId":"r"})),
         (
             "fill.run.next",
             "store_fill_run_next",
@@ -48,11 +44,7 @@ fn runs_preserve_order_scope_flags_tokens_and_arbitrary_review_values() {
             json!({"runId":"r","status":"future-state"}),
         ),
         ("fill.run.list", "store_fill_runs", json!({})),
-        (
-            "fill.run.list",
-            "store_fill_runs",
-            json!({"limit":null}),
-        ),
+        ("fill.run.list", "store_fill_runs", json!({"limit":null})),
         (
             "fill.run.get",
             "store_fill_run",
@@ -68,11 +60,7 @@ fn runs_preserve_order_scope_flags_tokens_and_arbitrary_review_values() {
             "store_fill_run_passages",
             json!({"runId":"r","sourceId":"s"}),
         ),
-        (
-            "fill.run.review",
-            "store_fill_review",
-            json!({"runId":"r"}),
-        ),
+        ("fill.run.review", "store_fill_review", json!({"runId":"r"})),
         (
             "fill.run.review",
             "store_fill_review",
@@ -83,11 +71,7 @@ fn runs_preserve_order_scope_flags_tokens_and_arbitrary_review_values() {
             "store_fill_review",
             json!({"runId":"r","accept":["b","a","b"],"reject":["c"],"edits":{"a":false,"b":null,"c":[],"d":{"nested":0}},"all":true}),
         ),
-        (
-            "fill.run.undo",
-            "store_fill_run_undo",
-            json!({"runId":"r"}),
-        ),
+        ("fill.run.undo", "store_fill_run_undo", json!({"runId":"r"})),
         (
             "fill.run.delete",
             "store_fill_run_delete",
@@ -103,18 +87,12 @@ fn runs_preserve_order_scope_flags_tokens_and_arbitrary_review_values() {
 #[test]
 fn runs_reject_bad_envelopes_before_claiming_or_reviewing_work() {
     for (name, args) in [
-        (
-            "fill.run.create",
-            json!({"recipe":{},"current":true}),
-        ),
+        ("fill.run.create", json!({"recipe":{},"current":true})),
         (
             "fill.run.create",
             json!({"recipe":{"rule":{"formula":false}}}),
         ),
-        (
-            "fill.run.create",
-            json!({"recipe":{},"provider":false}),
-        ),
+        ("fill.run.create", json!({"recipe":{},"provider":false})),
         ("fill.run.create", json!({"recipe":{},"sample":0})),
         ("fill.run.next", json!({"runId":"r","max":-1})),
         ("fill.run.next", json!({"runId":"r","max":0.5})),
@@ -127,17 +105,11 @@ fn runs_reject_bad_envelopes_before_claiming_or_reviewing_work() {
             "fill.run.answer",
             json!({"runId":"r","sourceId":"s","tokensIn":1.5}),
         ),
-        (
-            "fill.run.status",
-            json!({"runId":"r","status":null}),
-        ),
+        ("fill.run.status", json!({"runId":"r","status":null})),
         ("fill.run.list", json!({"limit":-1})),
         ("fill.run.get", json!({"runId":"r","passages":1})),
         ("fill.run.get", json!({"runId":"r","offset":-1})),
-        (
-            "fill.run.passages",
-            json!({"runId":"r","sourceId":null}),
-        ),
+        ("fill.run.passages", json!({"runId":"r","sourceId":null})),
         ("fill.run.review", json!({"runId":"r","accept":[3]})),
         ("fill.run.review", json!({"runId":"r","edits":[]})),
         ("fill.run.review", json!({"runId":"r","all":0})),

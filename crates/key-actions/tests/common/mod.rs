@@ -18,7 +18,10 @@ pub fn rejected(cases: &[(&str, Value)]) {
     for (name, params) in cases {
         let mut params = params.clone();
         params["workspaceId"] = json!("one");
-        assert_eq!(prepare(name, params).unwrap_err().code, ErrorCode::InvalidParams, "{name}");
+        assert_eq!(
+            prepare(name, params).unwrap_err().code,
+            ErrorCode::InvalidParams,
+            "{name}"
+        );
     }
 }
-

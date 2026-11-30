@@ -17,7 +17,12 @@ pub fn blank_doc() -> Value {
 /// A new, empty canvas: the existing save with no id, the given title (or none) and the blank document.
 pub fn create(params: Value) -> Result<crate::PreparedCall, String> {
     let mut call = create_input(params)?;
-    let title = call.args.get("title").and_then(Value::as_str).unwrap_or("").to_string();
+    let title = call
+        .args
+        .get("title")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     call.args = json!({"id":null,"title":title,"doc":blank_doc()});
     Ok(call)
 }

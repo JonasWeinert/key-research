@@ -163,7 +163,17 @@ pub enum AddKind {
     Collection,
     File,
 }
-pub const ADD_KINDS: &[&str] = &["source", "note", "canvas", "person", "venue", "topic", "tag", "collection", "file"];
+pub const ADD_KINDS: &[&str] = &[
+    "source",
+    "note",
+    "canvas",
+    "person",
+    "venue",
+    "topic",
+    "tag",
+    "collection",
+    "file",
+];
 input!(SetResidency, residency, "store_database_residency", { database_id: String, state: Residency, });
 
 fn string() -> Value {
@@ -244,14 +254,22 @@ pub(crate) fn op_schema() -> Value {
             vec!["column"],
         ),
         ("updateColumn", json!({"column":column()}), vec!["column"]),
-        ("deleteColumn", json!({"columnId":string()}), vec!["columnId"]),
+        (
+            "deleteColumn",
+            json!({"columnId":string()}),
+            vec!["columnId"],
+        ),
         (
             "reorderColumns",
             json!({"columnIds":strings()}),
             vec!["columnIds"],
         ),
         ("addView", json!({"view":{"type":"object"}}), vec!["view"]),
-        ("updateView", json!({"view":{"type":"object"}}), vec!["view"]),
+        (
+            "updateView",
+            json!({"view":{"type":"object"}}),
+            vec!["view"],
+        ),
         ("deleteView", json!({"viewId":string()}), vec!["viewId"]),
         (
             "setCellLinks",
@@ -275,7 +293,8 @@ pub(crate) fn definitions() -> Vec<Definition> {
     let any = json!({"type":"object"});
     let window_result = json!({"type":"object","properties":{"revision":{"type":"integer"},"rows":{"type":"array","items":{"type":"object"}},"groups":{"type":"array","items":{"type":"object"}},"total":{"type":"integer","minimum":0},"resolvedRefs":{"type":"array","items":{"type":"object"}}},"required":["revision","rows","groups","total","resolvedRefs"]});
     let paged = |extra: Value| {
-        let mut props = json!({"databaseId":string(),"view":view_spec(),"offset":count(),"limit":count()});
+        let mut props =
+            json!({"databaseId":string(),"view":view_spec(),"offset":count(),"limit":count()});
         for (key, value) in extra.as_object().unwrap() {
             props[key] = value.clone();
         }
@@ -284,7 +303,15 @@ pub(crate) fn definitions() -> Vec<Definition> {
     macro_rules! action {
         ($name:literal, $title:literal, $mutates:expr, $description:literal, $props:expr, $required:expr, $result:expr, $command:literal, $run:ident) => {
             Definition {
-                spec: spec($name, $title, $description, $mutates, $props, $required, $result),
+                spec: spec(
+                    $name,
+                    $title,
+                    $description,
+                    $mutates,
+                    $props,
+                    $required,
+                    $result,
+                ),
                 command: $command,
                 prepare: $run,
             }

@@ -8,11 +8,7 @@ fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
 fn tag_queries_preserve_defaults_null_empty_and_zero() {
     for (name, command, args) in [
         ("library.tag.list", "store_tag_index", json!({})),
-        (
-            "library.tag.suggest",
-            "store_tag_suggestions",
-            json!({}),
-        ),
+        ("library.tag.suggest", "store_tag_suggestions", json!({})),
         (
             "library.tag.suggest",
             "store_tag_suggestions",
