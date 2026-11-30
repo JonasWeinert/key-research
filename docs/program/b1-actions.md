@@ -227,13 +227,11 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
 
 - [x] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
   Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
-- [x] 12a Preserve action gesture, priority, background and supersession transport metadata.
-  Test: `src/preload/actions.test.ts`, `src/main/actions.test.ts`,
-  `src/main/actions-priority.test.ts`, full typecheck and Electron bundle build.
-- [x] 12b Add Rust source-list/facet/search/create actions with exact legacy query semantics.
-  Test: portable `library_queries`/catalogue/route tests and real temporary-store host parity.
-- [x] 12c Add Rust history, persisted UI and indexing actions for shell/library controls.
-  Test: portable `library_control` tests, real host undo/redo/indexing tests and route tests.
+- [x] 12a–c Preserve action transport scheduling and add Rust list/search/create and
+  history/persisted UI/indexing contracts. Completed separately in 14507cf9, 18b3952a
+  and 7dcfd3f1. Tests: preload/main action and priority tests, portable library_queries/
+  library_control/catalogue/routes tests, real-host query/undo/indexing parity, full
+  typecheck and Electron bundle build.
 - [x] 12d Migrate supported source/query/collection/note/history/index data calls in App,
   WorkspaceSection, ReferenceLibrary, CollectionTree, NoteLibrary, NotePage, SourcePage,
   Inspector and the journal helper to typed catalogue calls, preserving queues/events.
@@ -243,6 +241,14 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   Verified 2026-11-30: supplied reviewer diff after 249d9434 covers dc4dfddd and reports
   all 110 light/dark images matching, zero changed pixels at channel tolerance 8.
   Re-ran the real action/view and specimen suites: 26 tests passed.
+- [x] 12e Add portable Rust batch edit, duplicate/merge, metadata and retraction contracts.
+  Test: portable `library_hygiene` closed/nested input and exact argument tests, schema
+  fixture/route tests and real temporary-store merge/undo/manual-origin/notice parity.
+  Passed: 22 portable Rust tests, the real-host hygiene test and three TS contract/priority
+  cases. No renderer/control changes in this item; existing domain handlers are reused.
+- [ ] 12f Add portable Rust tag index, suggestions, plans and journaled apply contracts.
+  Test: portable `library_tags` nested operation/plan validation and exact JSON tests,
+  schema fixture/route tests and real temporary-store plan/apply/undo/index parity.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

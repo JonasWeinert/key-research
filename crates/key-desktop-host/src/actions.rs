@@ -411,4 +411,126 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn actions_hygiene_preserves_real_batch_origins_merge_aliases_notes_undo_and_notices() {
+        with_action_host(|legacy, run| {
+            let a = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"One work","doi":"10.1234/same","tags":["first"],"indexStatus":"metadata"}}),
+            );
+            let b = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"One work","doi":"10.1234/same","tags":["second"],"indexStatus":"metadata"}}),
+            );
+            let (aid, bid) = (a["id"].as_str().unwrap(), b["id"].as_str().unwrap());
+            let ids = json!([aid, bid]);
+            let report = run("library.duplicates.list", json!({"withSources":false}));
+            assert_eq!(
+                report,
+                legacy("store_duplicates", json!({"withSources":false}))
+            );
+            assert_eq!(report["exactGroups"], 1);
+            assert!(run("library.duplicates.summary", json!({}))["count"].is_number());
+            run(
+                "library.source.edit",
+                json!({"ids":ids,"edit":{"patch":{"year":2026,"volume":null},"tagsAdd":["batch"]},"label":"Batch proof"}),
+            );
+            let edited = run("library.source.get", json!({"id":aid}));
+            assert_eq!(edited["year"], 2026);
+            assert!(
+                edited["editedFields"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("year"))
+            );
+            let step = run("library.history.undo", json!({}));
+            assert_eq!(step["entry"]["label"], "Batch proof");
+            assert!(run("library.source.get", json!({"id":aid}))["year"].is_null());
+            run("library.versions.link", json!({"ids":ids}));
+            assert_eq!(
+                run("library.versions.list", json!({"id":aid})),
+                legacy("store_versions", json!({"id":aid}))
+            );
+            assert_eq!(
+                run("library.versions.list", json!({"id":aid}))[0]["id"],
+                bid
+            );
+            run("library.versions.link", json!({"ids":ids,"linked":false}));
+            assert!(
+                run("library.versions.list", json!({"id":aid}))
+                    .as_array()
+                    .unwrap()
+                    .is_empty()
+            );
+            run("library.duplicates.distinct", json!({"ids":ids}));
+            assert_eq!(run("library.duplicates.list", json!({}))["count"], 0);
+            run("library.history.undo", json!({}));
+            let note = run(
+                "library.note.save",
+                json!({"sourceId":bid,"body":"merge body é"}),
+            );
+            let preview = run("library.merge.preview", json!({"ids":ids,"keep":aid}));
+            assert_eq!(
+                preview,
+                legacy("store_merge_preview", json!({"ids":ids,"keep":aid}))
+            );
+            assert_eq!(preview["notes"], 1);
+            let merged = run(
+                "library.merge.apply",
+                json!({"request":{"keep":aid,"others":[bid],"fields":{"title":"Chosen title"}}}),
+            );
+            assert!(merged["entry"].is_object());
+            assert_eq!(run("library.source.get", json!({"id":bid}))["id"], aid);
+            assert_eq!(
+                run("library.note.get", json!({"id":note["id"]}))["sourceId"],
+                aid
+            );
+            assert_eq!(
+                run("library.source.get", json!({"id":aid}))["title"],
+                "Chosen title"
+            );
+            run("library.history.undo", json!({}));
+            assert_eq!(run("library.source.get", json!({"id":bid}))["id"], bid);
+            assert_eq!(
+                run("library.note.get", json!({"id":note["id"]}))["sourceId"],
+                bid
+            );
+            run(
+                "library.metadata.apply",
+                json!({"items":[{"id":aid,"fields":{"year":2025,"abstract":"Chosen update"}}]}),
+            );
+            assert_eq!(run("library.source.get", json!({"id":aid}))["year"], 2025);
+            run("library.history.undo", json!({}));
+            assert!(run("library.source.get", json!({"id":aid}))["year"].is_null());
+            // Empty explicit queues exercise network-capable routes without network I/O.
+            assert_eq!(
+                run("library.metadata.preview", json!({"ids":[]})),
+                json!([])
+            );
+            assert_eq!(
+                run("library.retractions.check", json!({"ids":[]})),
+                json!({"checked":0,"flagged":0})
+            );
+            run(
+                "library.source.update",
+                json!({"id":aid,"patch":{"retracted":1},"byHand":false}),
+            );
+            assert_eq!(
+                run("library.retractions.list", json!({})),
+                legacy("store_retractions", json!({}))
+            );
+            assert_eq!(run("library.retractions.list", json!({}))["flagged"], 1);
+            assert_eq!(run("library.retractions.dismiss", json!({"ids":[aid]})), 1);
+            assert_eq!(run("library.retractions.list", json!({}))["flagged"], 0);
+            run(
+                "library.retractions.dismiss",
+                json!({"ids":[aid],"dismissed":false}),
+            );
+            assert_eq!(run("library.retractions.list", json!({}))["flagged"], 1);
+            assert_eq!(run("library.retractions.seen", json!({})), true);
+            assert_eq!(run("library.retractions.list", json!({}))["unseen"], 0);
+            assert!(run("library.merge.exact", json!({}))["entry"].is_object());
+        });
+    }
 }
