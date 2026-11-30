@@ -1,16 +1,19 @@
 (function () {
+  globalThis.KeyBrowser?.disposeContent?.();
+  for (const host of document.querySelectorAll("[data-key-browser]")) host.remove();
   if (globalThis.keyBrowserContentInstalled) return;
   globalThis.keyBrowserContentInstalled = true;
   const api = globalThis.browser ?? globalThis.chrome;
   const K = globalThis.KeyBrowser;
-  let target, overlay, saved, trigger, button, settings = K.settings();
+  let target, overlay, saved, trigger, button, inputTimer, removePickerListener, settings = K.settings();
   const advanced = e => e?.closest?.(".cm-editor, .CodeMirror, .monaco-editor, .ProseMirror");
-  const eligible = e => K.editorFor(e) || advanced(e);
+  const eligible = e => !K.unsupportedService(location.href) && (K.editorFor(e) || advanced(e));
   const send = async message => { const result = await api.runtime.sendMessage({ keyContent: true, ...message }); if (result?.ok === false) throw Error(result.error); return result; };
-  function close() {
+  function close(restoreFocus = true) {
+    clearTimeout(inputTimer); removePickerListener?.(); removePickerListener = undefined;
     overlay?.remove(); overlay = undefined;
     if (saved?.handle) void send({ action: "editor", operation: "cancel", args: { handle: saved.handle } }).catch(() => {});
-    target?.focus(); saved = undefined;
+    if (restoreFocus) target?.focus(); saved = undefined;
   }
   function notice(message) {
     overlay?.remove();
@@ -25,6 +28,7 @@
     card.append(text, dismiss); root.append(sheet, css, card); document.documentElement.append(overlay);
   }
   async function open(auto = false) {
+    clearTimeout(inputTimer);
     if (overlay) return;
     const blocked = K.unsupportedService(location.href);
     if (blocked) { if (!auto) notice(blocked); return; }
@@ -54,6 +58,7 @@
           saved = undefined; close();
         } catch (error) { notice(error.message); }
       };
+      removePickerListener = () => removeEventListener("message", receive);
       addEventListener("message", receive);
       frame.addEventListener("load", () => frame.focus(), { once: true });
       document.documentElement.append(frame);
@@ -74,11 +79,30 @@
     shadow.append(tokens, css, control);
     document.documentElement.append(button);
   }
-  document.addEventListener("focusin", event => { if (eligible(event.target)) { target = event.target; showButton(); } else if (!event.target.closest?.("[data-key-browser]")) { button?.remove(); } });
-  document.addEventListener("input", event => { if (!overlay && eligible(event.target)) { target = event.target; void open(true); } });
-  document.addEventListener("contextmenu", event => { if (eligible(event.target)) target = event.target; });
-  addEventListener("scroll", () => button?.remove(), true);
-  addEventListener("resize", () => button?.remove());
-  api.runtime.onMessage.addListener((message, sender) => { if (sender.id !== api.runtime.id) return; if (message.keyCommand === "insert") void open(); if (message.keyCommand === "notice") notice(String(message.text).slice(0, 500)); });
-  void send({ action: "state" }).then(state => { settings = K.settings(state.settings); }).catch(() => {});
+  const onFocus = event => { if (eligible(event.target)) { target = event.target; showButton(); } else if (!event.target.closest?.("[data-key-browser]")) { button?.remove(); } };
+  const onInput = event => {
+    clearTimeout(inputTimer);
+    if (!overlay && eligible(event.target)) {
+      target = event.target;
+      const expected = target;
+      inputTimer = setTimeout(() => { if (target === expected) void open(true); }, 120);
+    }
+  };
+  const onContext = event => { if (eligible(event.target)) target = event.target; };
+  const onScroll = () => button?.remove();
+  const onMessage = (message, sender) => { if (sender.id !== api.runtime.id) return; if (message.keyCommand === "insert") void open(); if (message.keyCommand === "notice") notice(String(message.text).slice(0, 500)); };
+  document.addEventListener("focusin", onFocus);
+  document.addEventListener("input", onInput);
+  document.addEventListener("contextmenu", onContext);
+  addEventListener("scroll", onScroll, true); addEventListener("resize", onScroll);
+  api.runtime.onMessage.addListener(onMessage);
+  K.disposeContent = () => {
+    document.removeEventListener("focusin", onFocus); document.removeEventListener("input", onInput); document.removeEventListener("contextmenu", onContext);
+    removeEventListener("scroll", onScroll, true); removeEventListener("resize", onScroll);
+    api.runtime.onMessage.removeListener?.(onMessage);
+    close(false); button?.remove();
+    globalThis.keyBrowserContentInstalled = false;
+  };
+  onFocus({ target: document.activeElement });
+  void send({ action: "state" }).then(state => { settings = K.settings(state.settings); showButton(); }).catch(() => {});
 })();

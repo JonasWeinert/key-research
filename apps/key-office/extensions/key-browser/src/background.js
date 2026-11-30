@@ -20,6 +20,8 @@ const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
 const KEY = "http://127.0.0.1:47615";
 const VERSION = api.runtime.getManifest().version;
+// Keep the pairing secret in trusted extension contexts (Chromium MV3).
+void api.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => undefined);
 /** How long a page that shows no PDF is left to move on, or to finish, by itself. */
 const SETTLE_MS = 4000;
 
@@ -435,3 +437,16 @@ api.tabs.onRemoved.addListener((tabId) => {
 
 // All browser-native entry points dispatch the same D2-shaped commands.
 KeyBrowser.installCommands(api, clipTab);
+
+// Extension reloads invalidate old content contexts. Reinstall once per extension session,
+// without navigating tabs or taking focus. Ordinary worker wake-ups keep session storage.
+async function restoreContentScripts() {
+  if (!api.scripting || (await api.storage.session.get("contentReady")).contentReady) return;
+  const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
+  for (const tab of tabs) {
+    if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["model.js", "editor.js", "trigger.js", "content.js"] }).catch(() => undefined);
+  }
+  await api.storage.session.set({ contentReady: true });
+}
+void restoreContentScripts().catch(() => undefined);

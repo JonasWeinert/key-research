@@ -9,7 +9,7 @@ try {
   const context = await browser.newContext();
   await context.addInitScript(({ citation }) => {
     const listeners = [];
-    globalThis.chrome = { runtime: { id: "fixture", getURL: file => `https://key-extension.test/${file}`, onMessage: { addListener: fn => listeners.push(fn) },
+    globalThis.chrome = { runtime: { id: "fixture", getURL: file => `https://key-extension.test/${file}`, onMessage: { addListener: fn => listeners.push(fn), removeListener: fn => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); } },
       sendMessage: async msg => {
         if (msg.keyContent) return { settings: { theme: "light", floatingButton: true } };
         if (msg.keyUi === "state") return { paired: true, connected: true, canCite: true, settings: { theme: "light", plainFormat: "markdown" }, workspace: { id: "w", name: "Research" } };
@@ -47,6 +47,13 @@ try {
   assert.equal(await page.locator("textarea").evaluate(el => document.activeElement === el), true);
   await page.evaluate(() => keyFixtureCommand("insert"));
   await picker.getByRole("combobox").waitFor();
+  await picker.getByRole("combobox").press("Escape");
+  await page.locator("iframe").waitFor({ state: "detached" });
+  // A rebuilt content script replaces its listeners and affordances without a tab reload.
+  await page.addScriptTag({ content: readFileSync(new URL("../src/content.js", import.meta.url), "utf8") });
+  await page.evaluate(() => keyFixtureCommand("insert"));
+  await picker.getByRole("combobox").waitFor();
+  assert.equal(await page.locator("iframe").count(), 1);
   await picker.getByRole("combobox").press("Escape");
   await page.locator("iframe").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);

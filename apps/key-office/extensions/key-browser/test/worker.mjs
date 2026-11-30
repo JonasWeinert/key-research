@@ -1,6 +1,6 @@
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
-export function worker({ token, fetch = async () => ({ status: 204 }) } = {}) {
+export function worker({ token, fetch = async () => ({ status: 204 }), setup } = {}) {
   const events = new Map();
   const event = name => ({ addListener(fn) { events.set(name, fn); } });
   const local = { token };
@@ -14,6 +14,7 @@ export function worker({ token, fetch = async () => ({ status: 204 }) } = {}) {
     tabs: { onUpdated: event("updated"), onCreated: event("created"), onRemoved: event("removed") },
     webRequest: { onHeadersReceived: event("headers") },
   };
+  setup?.(chrome);
   const context = vm.createContext({ chrome, fetch, URL, URLSearchParams, Headers, TextDecoder, Blob, setTimeout, clearTimeout, console });
   vm.runInContext(readFileSync(new URL("../src/model.js", import.meta.url), "utf8"), context);
   vm.runInContext(readFileSync(new URL("../src/commands.js", import.meta.url), "utf8"), context);
