@@ -14,11 +14,14 @@
 // While a tab waits for the person, a small card on the page says what Key needs there
 // (`guide`): it covers nothing they have to reach and can be hidden.
 // State lives in session storage: Chromium stops the worker between events.
+if (typeof importScripts === "function") importScripts("model.js", "commands.js");
 const api = globalThis.browser ?? globalThis.chrome;
 const FIREFOX = typeof api.webRequest.filterResponseData === "function";
 const NAME = FIREFOX ? "firefox" : "chrome";
 const KEY = "http://127.0.0.1:47615";
 const VERSION = api.runtime.getManifest().version;
+// Keep the pairing secret in trusted extension contexts (Chromium MV3).
+void api.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => undefined);
 /** How long a page that shows no PDF is left to move on, or to finish, by itself. */
 const SETTLE_MS = 4000;
 
@@ -32,6 +35,16 @@ async function key(path, init = {}) {
 const report = (id, status, detail = "") => key(`/status/${id}`, { method: "POST", body: JSON.stringify({ status, detail }) }).catch(() => undefined);
 
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.keyContent === true) {
+    if (sender.id !== api.runtime.id || !Number.isInteger(sender.tab?.id) || !/^https?:\/\//.test(sender.url ?? "")) return undefined;
+    void contentRequest(message, sender).then(respond, error => respond({ ok: false, error: String(error.message ?? error) }));
+    return true;
+  }
+  if (typeof message?.keyUi === "string") {
+    if (sender.id !== api.runtime.id || !sender.url?.startsWith(api.runtime.getURL(""))) return undefined;
+    void uiRequest(message).then(respond, error => respond({ ok: false, error: String(error.message ?? error) }));
+    return true;
+  }
   // Only Key's own pairing page (pair.js runs nowhere else).
   if (typeof message?.keyPair !== "string" || !/^http:\/\/127\.0\.0\.1:47615\/pair\//.test(sender.url ?? "")) return undefined;
   api.storage.local.set({ token: message.keyPair }).then(() => {
@@ -40,6 +53,81 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   });
   return true;
 });
+
+async function captureTab(tabId, intent = {}) {
+  if (!Number.isInteger(tabId)) throw Error("Choose a browser tab");
+  if (api.scripting) {
+    await api.scripting.executeScript({ target: { tabId }, files: ["capture.js"] });
+    return (await api.scripting.executeScript({ target: { tabId }, func: (intent) => globalThis.KeyBrowser.capture(document, intent), args: [intent] }))[0]?.result;
+  }
+  await api.tabs.executeScript(tabId, { file: "capture.js" });
+  return (await api.tabs.executeScript(tabId, { code: `KeyBrowser.capture(document, ${JSON.stringify(intent)})` }))[0];
+}
+async function clipTab(tabId, intent = {}) {
+  const tab = await api.tabs.get(tabId);
+  let response, title = tab.title || "Browser source";
+  if (intent.kind === "pdf" || (!intent.kind && KeyBrowser.pageCapabilities(tab).kind === "pdf")) {
+    const url = KeyBrowser.pageCapabilities(tab).url;
+    if (!url) throw Error("Choose a web PDF to save");
+    const fetched = await fetch(url, { credentials: "include" });
+    if (!fetched.ok) throw Error(`The PDF could not be fetched (${fetched.status})`);
+    if (Number(fetched.headers?.get("content-length")) > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
+    const blob = await fetched.blob();
+    if (blob.size > 300 * 1024 * 1024) throw Error("PDF exceeds 300 MB");
+    if (new TextDecoder("latin1").decode(await blob.slice(0, 5).arrayBuffer()) !== "%PDF-") throw Error("This response is not a PDF");
+    const params = new URLSearchParams({ url, ...(intent.workspaceId ? { workspaceId: intent.workspaceId } : {}) });
+    response = await key(`/clip-pdf?${params}`, { method: "POST", headers: { "content-type": "application/pdf" }, body: blob });
+  } else {
+    const capture = await captureTab(tabId, intent);
+    if (!capture) throw Error("Could not read this page");
+    title = capture.title;
+    response = await key("/clip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...capture, workspaceId: intent.workspaceId }) });
+  }
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error ?? "Key could not save this source");
+  const { recent } = await api.storage.local.get("recent");
+  const saved = { id: result.id, title: result.title || title, savedAt: Date.now() };
+  await api.storage.local.set({ recent: KeyBrowser.recentClips([saved, ...KeyBrowser.recentClips(recent).filter(c => c.id !== saved.id)]) });
+  return { ok: true, ...saved };
+}
+async function contentRequest(message, sender) {
+  if (message.action === "state") {
+    const { settings } = await api.storage.local.get("settings");
+    return { settings: KeyBrowser.settings(settings) };
+  }
+  if (message.action !== "editor" || !["save", "insert", "cancel"].includes(message.operation)) throw Error("Unknown content action");
+  if (!api.scripting) throw Error("Advanced editor insertion currently needs Chromium");
+  const target = { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] };
+  if (message.operation === "save") await api.scripting.executeScript({ target, world: "MAIN", files: ["model.js", "editor.js", "adapters.js"] });
+  const [answer] = await api.scripting.executeScript({ target, world: "MAIN", func: (operation, args) => globalThis.KeyBrowser.adapterOperation(operation, args), args: [message.operation, message.args ?? {}] });
+  if (!answer?.result) throw Error("The page editor did not answer");
+  return answer.result;
+}
+async function uiRequest(message) {
+  if (["search", "cite"].includes(message.keyUi)) {
+    const payload = message.keyUi === "search" ? { query: message.query, workspaceId: message.workspaceId } : { ids: message.ids, workspaceId: message.workspaceId };
+    const response = await key(`/${message.keyUi}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const answer = await response.json();
+    if (!response.ok) throw Error(answer.error ?? "Key could not complete this citation request");
+    return answer;
+  }
+  if (message.keyUi === "clip") return clipTab(message.tabId, { ...message.intent, workspaceId: message.workspaceId });
+  if (message.keyUi === "state") {
+    const paired = !!(await token());
+    const info = paired ? await key("/info").then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    const { settings } = await api.storage.local.get("settings");
+    const { recent } = await api.storage.local.get("recent");
+    return { paired, connected: !!info, canClip: !!info?.canClip, canCite: !!info?.canCite, workspace: info?.workspace, settings: KeyBrowser.settings(settings), recent: KeyBrowser.recentClips(recent) };
+  }
+  if (message.keyUi === "settings") {
+    const settings = KeyBrowser.settings(message.settings);
+    await api.storage.local.set({ settings });
+    return { ok: true, settings };
+  }
+  if (message.keyUi === "clearRecent") { await api.storage.local.remove("recent"); return { ok: true }; }
+  if (message.keyUi === "disconnect") { await api.storage.local.remove("token"); return { ok: true }; }
+  throw Error("Unknown extension action");
+}
 
 // ── Jobs ──
 const jobs = async () => (await api.storage.session.get("jobs")).jobs ?? {};
@@ -61,6 +149,9 @@ async function finish(tabId, status, detail, { close = true } = {}) {
   await save(all);
   if (status) await report(job.id, status, detail);
   if (close) for (const id of tabs) await api.tabs.remove(id).catch(() => undefined);
+  if (!Object.keys(await jobs()).length && (await api.storage.session.get("reloadPending")).reloadPending) {
+    await api.storage.session.remove("reloadPending"); api.runtime.reload();
+  }
 }
 
 async function keyGroup(windowId, tabId) {
@@ -71,6 +162,10 @@ async function keyGroup(windowId, tabId) {
 }
 
 async function begin(job) {
+  if (job.kind === "reload") {
+    if (Object.keys(await jobs()).length) return api.storage.session.set({ reloadPending: true });
+    return api.runtime.reload();
+  }
   const all = await jobs();
   const mine = Object.entries(all).find(([, j]) => j.id === job.for && !j.child);
   // Key asks to see a job's tab (the person is to finish something there), or to drop it.
@@ -345,3 +440,19 @@ api.tabs.onRemoved.addListener((tabId) => {
     await finish(tabId, "closed", "", { close: false });
   })();
 });
+
+// All browser-native entry points dispatch the same D2-shaped commands.
+KeyBrowser.installCommands(api, clipTab);
+
+// Extension reloads invalidate old content contexts. Reinstall once per extension session,
+// without navigating tabs or taking focus. Ordinary worker wake-ups keep session storage.
+async function restoreContentScripts() {
+  if (!api.scripting || (await api.storage.session.get("contentReady")).contentReady) return;
+  const tabs = await api.tabs.query({ url: ["http://*/*", "https://*/*"] });
+  for (const tab of tabs) {
+    if (!Number.isInteger(tab.id) || new URL(tab.url).hostname === "127.0.0.1") continue;
+    await api.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["model.js", "editor.js", "trigger.js", "content.js"] }).catch(() => undefined);
+  }
+  await api.storage.session.set({ contentReady: true });
+}
+void restoreContentScripts().catch(() => undefined);

@@ -1,0 +1,31 @@
+/* Shared extension UI model. No page HTML, credentials or library logic. */
+(function (root) {
+  const K = root.KeyBrowser ??= {};
+  K.pageCapabilities = function (tab = {}) {
+    let url;
+    try { url = new URL(tab.url); } catch { /* privileged / blank page */ }
+    const web = url && ["http:", "https:"].includes(url.protocol);
+    const pdf = !!web && /\.pdf$/i.test(url.pathname);
+    return { url: web ? url.href : "", title: String(tab.title ?? "Untitled page").slice(0, 300),
+      canClip: !!web, kind: pdf ? "pdf" : "page",
+      detail: web ? (pdf ? "Save this PDF to your library" : "Save this page to your library") : "Open a web page to save it to Key" };
+  };
+  K.unsupportedService = function (url) {
+    let u; try { u = new URL(url); } catch { return ""; }
+    if ((u.hostname === "overleaf.com" || u.hostname.endsWith(".overleaf.com")) && u.pathname.startsWith("/project/")) return "Overleaf citation insertion needs the project bibliography integration. This document was left unchanged.";
+    if (u.hostname === "docs.google.com" && u.pathname.startsWith("/document/")) return "Google Docs citation insertion needs a validated Docs integration. This document was left unchanged.";
+    return "";
+  };
+  K.settings = function (value = {}) {
+    return { theme: ["light", "dark", "system"].includes(value?.theme) ? value.theme : "system",
+      plainFormat: ["latex", "markdown", "pandoc"].includes(value?.plainFormat) ? value.plainFormat : "markdown",
+      citeCommand: ["cite", "citep", "citet", "parencite", "textcite", "autocite"].includes(value?.citeCommand) ? value.citeCommand : "cite",
+      floatingButton: value?.floatingButton !== false };
+  };
+  K.recentClips = function (clips) {
+    return (Array.isArray(clips) ? clips : []).filter(c => c && typeof c.id === "string" && typeof c.title === "string")
+      .slice(0, 20).map(c => ({ id: c.id.slice(0, 200), title: c.title.slice(0, 300), savedAt: Number.isFinite(c.savedAt) ? c.savedAt : 0 }));
+  };
+  K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key is not running";
+  if (typeof module !== "undefined") module.exports = K;
+})(globalThis);

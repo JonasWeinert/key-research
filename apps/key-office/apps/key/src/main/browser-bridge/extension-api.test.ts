@@ -1,0 +1,72 @@
+import { mkdtemp, readFile, access, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { describe, expect, it, vi } from "vitest";
+import { BrowserBridge } from "./bridge";
+import { clipInput, type ExtensionApi } from "./extension-api";
+/** Exercise the real bridge handler/authentication on streams, with no TCP socket. */
+async function route(path: string, body?: unknown, headers: Record<string, string> = {}, api?: ExtensionApi, incoming = "unused") {
+  const bridge = new BrowserBridge({ file: "unused", incoming, extension: api });
+  (bridge as any).paired = [{ id: "chrome", token: "a".repeat(43), name: "Chrome", pairedAt: 1 }];
+  const req = Readable.from(body === undefined ? [] : [Buffer.from(typeof body === "string" ? body : JSON.stringify(body))]) as any;
+  req.method = body === undefined ? "GET" : "POST";
+  req.url = path;
+  req.headers = { host: "127.0.0.1:47615", authorization: `Bearer ${"a".repeat(43)}`, ...headers };
+  let status = 0, content = "";
+  const res = { writeHead(s: number) { status = s; return this; }, end(b?: string) { content = b ?? ""; return this; } };
+  await (bridge as any).handle(req, res);
+  return { status, content };
+}
+const api = () => ({ info: vi.fn(async () => ({ canClip: true, canCite: true })), clip: vi.fn(async () => ({ id: "s", title: "Page" })), search: vi.fn(async () => ({ items: [{ id: "s", title: "Paper" }] })), cite: vi.fn(async () => ({ text: "(Doe)", href: "https://cite.test/r/-" })) });
+describe("extension routes", () => {
+  it("authenticates before reading or dispatching source and citation data", async () => {
+    const service = api();
+    for (const path of ["/clip", "/search", "/cite"]) {
+      expect((await route(path, {}, { origin: "https://evil.test" }, service)).status).toBe(403);
+      expect((await route(path, {}, { authorization: "Bearer wrong" }, service)).status).toBe(401);
+    }
+    expect((await route("/search", {}, { authorization: `Bearer ${"é".repeat(43)}` }, service)).status).toBe(401);
+    expect(service.clip).not.toHaveBeenCalled();
+    expect(service.search).not.toHaveBeenCalled();
+    expect(service.cite).not.toHaveBeenCalled();
+  });
+  it("validates search, source ids and payloads and never exposes tokens", async () => {
+    const service = api();
+    const search = await route("/search", { query: "Doe", workspaceId: "w" }, {}, service);
+    expect(search.status).toBe(200);
+    expect(service.search).toHaveBeenCalledWith("Doe", "w");
+    const cite = await route("/cite", { ids: ["s", "s"], workspaceId: "w" }, {}, service);
+    expect(cite.status).toBe(200);
+    expect(service.cite).toHaveBeenCalledWith(["s"], "w");
+    expect(search.content + cite.content).not.toContain("a".repeat(43));
+    for (const [path, body] of [["/search", { query: "x".repeat(501) }], ["/cite", { ids: [] }], ["/cite", { ids: [null] }], ["/clip", { kind: "bad" }], ["/search", "{"]]) {
+      expect((await route(path as string, body, {}, service)).status).toBe(400);
+    }
+    expect((await route("/search", { query: "x" })).status).toBe(503);
+    expect((await route("/search", "x".repeat(65537), {}, service)).status).toBe(413);
+  });
+  it("imports only authenticated PDF bytes and removes temporary files", async () => {
+    const incoming = await mkdtemp(join(tmpdir(), "key-bridge-pdf-"));
+    let file = "";
+    const service = { ...api(), pdf: vi.fn(async (path: string, url: string, workspace?: string) => {
+      file = path; expect(await readFile(path, "utf8")).toBe("%PDF-1.7 fixture");
+      expect(url).toBe("https://publisher.test/a.pdf"); expect(workspace).toBe("w");
+      return { id: "pdf", title: "Paper" };
+    }) };
+    const path = "/clip-pdf?url=https%3A%2F%2Fpublisher.test%2Fa.pdf&workspaceId=w";
+    try {
+      expect((await route(path, "%PDF-1.7 fixture", {}, service, incoming)).status).toBe(200);
+      await expect(access(file)).rejects.toThrow();
+      expect((await route(path, "<html>Sign in</html>", {}, service, incoming)).status).toBe(400);
+      expect((await route(path, "%PDF-1.7 fixture", { origin: "https://evil.test" }, service, incoming)).status).toBe(403);
+      expect(service.pdf).toHaveBeenCalledTimes(1);
+    } finally { await rm(incoming, { recursive: true, force: true }); }
+  });
+  it("accepts only bounded web capture evidence and discards extraneous commands", () => {
+    const input = { kind: "page", url: "https://publisher.test/", pageUrl: "https://publisher.test/", title: "Paper", html: "<meta name=citation_title content=Paper>", command: "store_trash" };
+    expect(clipInput(input)).not.toHaveProperty("command");
+    for (const url of ["file:///private/data", "javascript:alert(1)", "https://user:pass@publisher.test/"]) expect(() => clipInput({ ...input, url })).toThrow();
+    expect(() => clipInput({ ...input, html: "é".repeat(5 * 1024 * 1024) })).toThrow();
+  });
+});

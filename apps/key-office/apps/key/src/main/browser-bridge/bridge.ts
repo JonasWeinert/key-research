@@ -10,9 +10,11 @@
 // The extension keeps one request to /next open, so Key never has to open an address in the
 // browser to start a job (which would bring the browser forward).
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
+
+import { web, clipInput, searchInput, citeInput, type ExtensionApi } from "./extension-api";
 
 export const BRIDGE_PORT = 47615;
 const POLL_MS = 20_000;
@@ -81,7 +83,7 @@ export interface PersonNeeded {
   host: string;
   browser: { id: string; name: string };
 }
-type Job = { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
+type Job = { kind: "reload" } | { kind: "pdf"; id: string; url: string; stay?: boolean; pdf?: string; title?: string; doi?: string } | { kind: "show" | "cancel"; for: string };
 interface Line {
   queue: Job[];
   waiting?: (job?: Job) => void;
@@ -99,7 +101,10 @@ interface Running {
   page?: { path: string; url: string };
 }
 
-const sameToken = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const sameToken = (a: string, b: string) => {
+  const left = Buffer.from(a), right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+};
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Whether a request may be answered at all: for this server, and not from a web page. */
@@ -126,6 +131,9 @@ export class BrowserBridge {
       incoming: string;
       port?: number;
       now?: () => number;
+      /** Explicit development opt-in; never reload a production browser implicitly. */
+      developmentReload?: boolean;
+      extension?: ExtensionApi;
       /** Shows the extension's folder for that kind of browser in the file manager (the
        * connect page's button); false when this build of Key carries no extension. */
       revealExtension?(kind: "chrome" | "firefox"): boolean;
@@ -202,6 +210,17 @@ export class BrowserBridge {
   connected(preferred?: string): PairedBrowser | undefined {
     const live = this.paired.filter((b) => this.isConnected(b.id));
     return live.find((b) => b.id === preferred) ?? live[0];
+  }
+
+  /** Reloads paired extensions over their existing authenticated job channel. */
+  reloadExtensions(): number {
+    if (!this.options.developmentReload || this.running.size) return 0;
+    const browsers = this.paired.filter((b) => this.isConnected(b.id));
+    for (const browser of browsers) {
+      const line = this.line(browser.id);
+      if (!line.queue.some((job) => job.kind === "reload")) this.send(browser.id, { kind: "reload" });
+    }
+    return browsers.length;
   }
 
   /** The address to open in `browser` so its extension takes Key's token. */
@@ -309,6 +328,45 @@ export class BrowserBridge {
     const line = this.line(browser.id);
     line.seen = this.now();
 
+    if (kind === "info" && request.method === "GET") {
+      return void response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ browser: browser.id, ...(await this.options.extension?.info() ?? { canClip: false, canCite: false }) }));
+    }
+
+    if (kind === "clip-pdf" && request.method === "POST") {
+      const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
+      if (!this.options.extension?.pdf) return void send(503, { error: "Browser PDF importing is unavailable" });
+      let url: string;
+      try { url = web(at.searchParams.get("url")); } catch { return void send(400, { error: "Invalid PDF URL" }); }
+      const body = await readBody(request, MAX_PDF);
+      if (!body) return void send(413, { error: "PDF exceeds 300 MB" });
+      if (body.subarray(0, 5).toString("latin1") !== "%PDF-") return void send(400, { error: "This response is not a PDF" });
+      const directory = join(this.options.incoming, randomUUID());
+      try {
+        await mkdir(directory, { recursive: true });
+        const path = join(directory, "Article.pdf"); await writeFile(path, body);
+        const workspace = at.searchParams.get("workspaceId") || undefined;
+        if (workspace && workspace.length > 200) throw Error("Invalid workspace");
+        return void send(200, await this.options.extension.pdf(path, url, workspace));
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "PDF import failed" }); }
+      finally { await rm(directory, { recursive: true, force: true }); }
+    }
+
+    if (["clip", "search", "cite"].includes(kind ?? "") && request.method === "POST") {
+      const send = (status: number, result: unknown) => response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(result));
+      const api = this.options.extension;
+      if (!api) return void send(503, { error: "This version of Key does not support browser sources or citations" });
+      const body = await readBody(request, kind === "clip" ? 9 * 1024 * 1024 : 64 * 1024);
+      if (!body) return void send(413, { error: "Request is too large" });
+      try {
+        const input = JSON.parse(body.toString("utf8"));
+        let result: unknown;
+        if (kind === "clip") result = await api.clip(clipInput(input));
+        else if (kind === "search") { const p = searchInput(input); result = await api.search(p.query, p.workspaceId); }
+        else { const p = citeInput(input); result = await api.cite(p.ids, p.workspaceId); }
+        return void send(200, result);
+      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
+    }
+
     if (kind === "next" && request.method === "GET") {
       const version = at.searchParams.get("version")?.slice(0, 20);
       if (version && version !== browser.version) {
@@ -409,11 +467,13 @@ function readBody(request: IncomingMessage, limit: number) {
   return new Promise<Buffer | undefined>((resolve) => {
     const parts: Buffer[] = [];
     let size = 0;
+    let exceeded = false;
     request.on("data", (chunk: Buffer) => {
+      if (exceeded) return;
       size += chunk.length;
       if (size > limit) {
+        exceeded = true;
         resolve(undefined);
-        request.destroy();
       } else parts.push(chunk);
     });
     request.on("end", () => resolve(Buffer.concat(parts)));
