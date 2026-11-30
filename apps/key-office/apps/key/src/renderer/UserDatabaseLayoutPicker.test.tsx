@@ -40,3 +40,34 @@ it("creates a required date column and saves it on the calendar view", async () 
   expect(host.querySelector('[aria-label="Calendar"]')).not.toBeNull();
   await act(async () => root.unmount()); host.remove();
 });
+
+it.each([
+  ["Table", "table", undefined],
+  ["List", "list", undefined],
+  ["Gallery", "gallery", undefined],
+  ["Board", "board", { board: { groupColumn: "status", hiddenGroups: [], collapsedGroups: [], properties: [] } }],
+  ["Calendar", "calendar", { calendar: { dateColumn: "date", mode: "month" } }],
+  ["Timeline", "timeline", { timeline: { startColumn: "date", zoom: "week", properties: [] } }],
+] as const)("creates a %s view with its initial options", async (label, layout, options) => {
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  const columns = [{ id: "title", name: "Title", type: "title", config: {} }, { id: "status", name: "Status", type: "select", config: { options: [] } }, { id: "date", name: "Date", type: "date", config: {} }];
+  const ops = vi.fn();
+  let revision = 1;
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_open") return { revision, rowCount: 0, schema: { columns, titleColumn: "title", views: [{ id: "all", name: "All", layout: "table" }] } } as T;
+    if (command === "store_database_operators") return {} as T;
+    if (command === "store_database_window") return { revision, rows: [], groups: [], total: 0, resolvedRefs: [] } as T;
+    if (command === "store_database_apply") { ops(args!.ops); return { revision: ++revision, rows: [], deletedRowIds: [], entry: null } as T; }
+    throw Error(command);
+  };
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await flush(); });
+  await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Add view"]')!.click(); });
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="View name"]')!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Roadmap"); input.dispatchEvent(new Event("input", { bubbles: true })); [...host.querySelectorAll<HTMLButtonElement>("fieldset button")].find(button => button.textContent === label)!.click(); });
+  await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await flush(); });
+  const view = (ops.mock.calls[0][0] as { type: string; view: Record<string, unknown> }[])[0];
+  expect(view.type).toBe("addView");
+  expect(view.view).toMatchObject({ name: "Roadmap", layout });
+  expect(view.view.options).toEqual(options);
+  await act(async () => root.unmount()); host.remove();
+});

@@ -385,6 +385,10 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 6c.1 follows the checklist's later clarification: the stale test now operates
+  the icon picker, and integration tests create each layout and check its initial
+  options. Sixteen focused tests passed; the earlier full-suite failure is superseded.
+
 - Phase 6 added snapshot-evaluated formulas and batched rollups, indexed row find,
   nested sub-items, completion counts, and table, board, list, gallery, calendar and
   timeline views. The renderer keeps the host's ordering and uses group-local or

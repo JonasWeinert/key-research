@@ -304,7 +304,7 @@ The two phase 6 branches are merged here (`user-databases` now contains the inte
 work). From now on one agent works the whole tree: `crates/`, `apps/` and `docs/`. The
 interface was built against a mocked host; this phase makes it true against the real one.
 
-- [ ] 6c.1 `DatabaseViewNameSheet.test.tsx > creates the chosen layout` fails after the
+- [x] 6c.1 `DatabaseViewNameSheet.test.tsx > creates the chosen layout` fails after the
       merge. Fix the cause, not the test.
       ANSWERED: the test is stale, not the code. Rewrite it to exercise the six-layout icon
       picker (choose each layout, check the created view's layout and options). Tick then.
@@ -383,8 +383,8 @@ interface was built against a mocked host; this phase makes it true against the 
       library and host database tests, and "Progress and deviations" updated: what phase 6
       built, the contract as it now stands, and what is visually unverified. Fold what
       still matters from `docs/databases-checklist-ui.md` into the plan.
-      BLOCKED: The full Electron run has the unresolved 6c.1 stale-select test failure.
-      Nine `src/main/ai/client.test.ts` tests also cannot bind loopback in this sandbox.
+      BLOCKED: The recorded full Electron run preceded the 6c.1 test correction and must
+      be rerun. Nine `src/main/ai/client.test.ts` tests cannot bind loopback in this sandbox.
       Workspace typecheck, the theme check, 73 store database tests, three library
       record tests, 44 host database tests and the host fixture test passed.
 
