@@ -27,9 +27,11 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   const container = useRef<HTMLDivElement>(null);
   const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
   const alive = useRef(true);
+  const cellWrites = useRef(new Map<string, { confirmed: unknown; pending: { value: unknown }[] }>());
   useEffect(() => {
     let active = true;
     alive.current = true;
+    cellWrites.current.clear();
     void (async () => {
       const [full, window] = await Promise.all([commands.row(client.databaseId, rowId), commands.window(client.databaseId, spec, index, 1).catch(() => null)]);
       if (!full) { if (active) setRow(null); return; }
@@ -78,10 +80,27 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
               setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: column.type === "multiSelect" ? [...new Set([...selected, id])] : id } } : current);
             }} position={{ row: 0, column: columnIndex }} invoke={invoke} workspaceId={workspaceId} onSelect={() => {}} onMove={() => {}} onReturn={() => {}}
             onCommit={async value => {
-              const before = row.cells[column.id];
+              let writes = cellWrites.current.get(column.id);
+              if (!writes) {
+                writes = { confirmed: row.cells[column.id], pending: [] };
+                cellWrites.current.set(column.id, writes);
+              }
+              const edit = { value };
+              writes.pending.push(edit);
               setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: value } } : current);
-              try { return await client.apply([{ type: "setCell", rowId, columnId: column.id, value }]); }
-              catch (reason) { setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: before } } : current); throw reason; }
+              try {
+                const result = await client.apply([{ type: "setCell", rowId, columnId: column.id, value }]);
+                const saved = result.rows.find(item => item.id === rowId);
+                writes.confirmed = saved && Object.prototype.hasOwnProperty.call(saved.cells, column.id) ? saved.cells[column.id] : value;
+                return result;
+              } finally {
+                writes.pending = writes.pending.filter(item => item !== edit);
+                if (cellWrites.current.get(column.id) === writes) {
+                  const displayed = writes.pending.length ? writes.pending[writes.pending.length - 1].value : writes.confirmed;
+                  if (!writes.pending.length) cellWrites.current.delete(column.id);
+                  setRow(current => current ? { ...current, cells: { ...current.cells, [column.id]: displayed } } : current);
+                }
+              }
             }} />
         </div>)}</div>
         <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} leave={leave} />

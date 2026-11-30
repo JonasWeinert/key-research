@@ -390,6 +390,11 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 also fixes overlapping optimistic cell edits in the row sheet and
+  sub-item checklist: failed writes now reveal the latest pending or confirmed value,
+  rather than restoring a value from another failed edit. Eight focused tests and
+  Electron typecheck passed. The full review is still in progress.
+
 - Phase 7.4 review in progress: hidden panes now release renderer windows and do not
   refresh until visible, while pending writes finish. Late window results and canceled
   refresh errors are discarded. The relation picker preserves row anchors and filters

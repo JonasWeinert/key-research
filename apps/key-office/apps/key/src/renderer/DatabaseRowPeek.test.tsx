@@ -94,3 +94,26 @@ it("waits for the final body save before navigating and keeps the row open on fa
   expect(navigate).toHaveBeenCalledWith(1);
   expect(writes.at(-1)).toBe("Before after");
 });
+
+it("rolls back overlapping failed edits to the last confirmed cell value", async () => {
+  const row = { id: "r", databaseId: "db", rank: "A", subject: null, cells: { title: "Row", done: false }, body: "", revision: 1, createdAt: 0, updatedAt: 0 };
+  const invoke: Invoke = async <T,>(command: string) => {
+    if (command === "store_database_row") return row as T;
+    if (command === "store_database_window") return { revision: 1, rows: [{ ...windowRow(row), parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], total: 1, groups: [], resolvedRefs: [] } as T;
+    throw Error(command);
+  };
+  const failures: ((error: Error) => void)[] = [];
+  const apply = vi.fn(() => new Promise((_resolve, reject) => failures.push(reject)));
+  const client = { databaseId: "db", revision: 1, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseRowPeek client={client} rowId="r" index={0} total={1} onNavigate={async () => {}} spec={{}} invoke={invoke} workspaceId="w" onClose={() => {}} />); });
+  await vi.waitFor(() => expect(host.querySelector('[role="checkbox"]')).not.toBeNull());
+  const checkbox = () => host.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+  await act(async () => checkbox().click());
+  expect(checkbox().getAttribute("aria-checked")).toBe("true");
+  await act(async () => checkbox().click());
+  expect(checkbox().getAttribute("aria-checked")).toBe("false");
+  await act(async () => { failures[0](Error("first failed")); await Promise.resolve(); });
+  expect(checkbox().getAttribute("aria-checked")).toBe("false");
+  await act(async () => { failures[1](Error("second failed")); await Promise.resolve(); });
+  expect(checkbox().getAttribute("aria-checked")).toBe("false");
+});

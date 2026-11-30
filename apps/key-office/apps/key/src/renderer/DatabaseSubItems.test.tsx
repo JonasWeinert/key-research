@@ -15,7 +15,7 @@ it("requests direct children and checks, opens and adds them through the host", 
     if (command === "store_database_rank_between") return "B" as T;
     throw Error(command);
   };
-  const apply = vi.fn(async () => ({}));
+  const apply = vi.fn(async () => ({ revision: 2, rows: [], deletedRowIds: [], entry: null }));
   const client = { databaseId: "db", databaseRowCount: 1, schema: { titleColumn: "title", doneColumn: "done", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
   const leave = vi.fn(async () => {});
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
@@ -37,7 +37,7 @@ it("uses the designated checkbox and hides checks when none is designated", asyn
   const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
   const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", first: false, second: true }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false };
   const invoke: Invoke = async <T,>(command: string) => { if (command === "store_database_window") return { revision: 1, rows: [child], total: 1, groups: [], resolvedRefs: [] } as T; throw Error(command); };
-  const apply = vi.fn(async () => ({}));
+  const apply = vi.fn(async () => ({ revision: 2, rows: [], deletedRowIds: [], entry: null }));
   const schema = { titleColumn: "title", doneColumn: "second" as string | null, columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "first", name: "First", type: "checkbox", config: {} }, { id: "second", name: "Second", type: "checkbox", config: {} }], views: [] };
   const client = { databaseId: "db", schema, apply } as unknown as DatabaseClient;
   const leave = async () => {};
@@ -50,5 +50,24 @@ it("uses the designated checkbox and hides checks when none is designated", asyn
   await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={leave} />); });
   expect(element.querySelector('[role="checkbox"]')).toBeNull();
   expect(element.textContent).toContain("Sub-items (1)");
+  await act(async () => root.unmount()); element.remove();
+});
+
+it("keeps the latest check visible and restores the confirmed value after failures", async () => {
+  const element = document.createElement("div"); document.body.appendChild(element); const root = createRoot(element);
+  const child = { id: "c", rank: "A", subject: null, cells: { title: "Child", done: false }, revision: 1, createdAt: 0, updatedAt: 0, parentId: "p", depth: 0, childCount: 0, childDone: 0, context: false };
+  const invoke: Invoke = async <T,>(command: string) => { if (command === "store_database_window") return { revision: 1, rows: [child], total: 1, groups: [], resolvedRefs: [] } as T; throw Error(command); };
+  const failures: ((error: Error) => void)[] = [];
+  const apply = vi.fn(() => new Promise((_resolve, reject) => failures.push(reject)));
+  const client = { databaseId: "db", schema: { titleColumn: "title", doneColumn: "done", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "done", name: "Done", type: "checkbox", config: {} }], views: [] }, apply } as unknown as DatabaseClient;
+  await act(async () => { root.render(<DatabaseSubItems client={client} rowId="p" invoke={invoke} workspaceId="w" leave={async () => {}} />); });
+  const check = () => element.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+  await act(async () => check().click());
+  await act(async () => check().click());
+  expect(check().getAttribute("aria-checked")).toBe("false");
+  await act(async () => { failures[0](Error("first failed")); await Promise.resolve(); });
+  expect(check().getAttribute("aria-checked")).toBe("false");
+  await act(async () => { failures[1](Error("second failed")); await Promise.resolve(); });
+  expect(check().getAttribute("aria-checked")).toBe("false");
   await act(async () => root.unmount()); element.remove();
 });
