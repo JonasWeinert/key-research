@@ -457,6 +457,8 @@ export interface Bridge extends Partial<RendererActionBridge> {
   /** Forgets a workspace (its folder stays); answers with the workspace this window now shows. */
   removeWorkspace?(workspaceId: string): Promise<{ workspaceId: string }>;
   tabAction(action: string, payload?: unknown): Promise<unknown>;
+  /** This window's numeric id for explicit ui.* catalogue calls (renderer/actions-shell.ts). */
+  actionWindowId?(): number;
   /** The office actions' catalogue (main/office-actions.ts, docs/office/actions.md). */
   officeActions(kind?: string): Promise<{ name: string; title: string; description: string; kinds: string[]; mutates: boolean; params: unknown; result: unknown }[]>;
   /** Runs an office action by name (`document.info`, `citations.cite`…). */

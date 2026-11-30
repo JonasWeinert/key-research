@@ -18,7 +18,7 @@ function fixture() {
   const step = (direction: number) => stepPaneHistory<Content, View>(pane, direction, effects);
   const snapshot: UiWindow = { windowId: 1, workspaceId: "w", focused: true, groups: [{ groupId: "g", tabIds: ["tab", "hidden"], activeTabId: "tab" }], tabs: [{ tabId: "tab", groupId: "g", title: "Note", views: [{ viewId: pane.id, kind: "note", title: "Note", workspaceId: "w" }, { viewId: "panel", kind: "source", title: "Details", workspaceId: "w" }] }, { tabId: "hidden", groupId: "g", title: "Hidden", views: [{ viewId: "hidden-pane", kind: "note", title: "Hidden", workspaceId: "w" }] }], activeTabId: "tab", activeViewId: pane.id };
   const host: UiWindowHost = {
-    snapshot: () => snapshot, open: vi.fn(), activate: vi.fn(), close: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(),
+    snapshot: () => snapshot, open: vi.fn(), activate: vi.fn(), close: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(), move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(), groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(),
     history: vi.fn((id, direction) => stepPaneHistory<Content, View>(records.get(id), direction, effects)),
   };
   const renderer = vi.fn();

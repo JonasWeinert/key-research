@@ -14,7 +14,7 @@ function windowHost(windowId: number) {
     activate: vi.fn(tabId => { state = activateWorkspaceTab(state, tabId); }),
     close: vi.fn(async tabId => { state = closeWorkspaceTab(state, tabId); return true; }),
     move: vi.fn(), split: vi.fn(), splitRight: vi.fn(), reorder: vi.fn(), pin: vi.fn(),
-    groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(),
+    groupFocus: vi.fn(), groupResize: vi.fn(), groupEqualize: vi.fn(), history: vi.fn(), focus: vi.fn(), revealPdf: vi.fn(), openContent: vi.fn(), openSource: vi.fn(), setTitle: vi.fn(), sidebarWidth: vi.fn(), inspectorWidth: vi.fn(), overlay: vi.fn(), focusWindow: vi.fn(),
   };
   return host;
 }

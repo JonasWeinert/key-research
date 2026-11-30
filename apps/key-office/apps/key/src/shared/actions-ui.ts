@@ -45,7 +45,28 @@ export interface UiActionParams {
   "ui.pane.focus": { windowId: number; viewId: string };
   "ui.selection.set": { windowId: number; viewId: string; ids: string[] };
   "ui.reveal": { windowId: number; viewId: string; anchor: UiRevealAnchor };
+  "ui.content.open": { windowId: number; workspaceId?: string; content: UiShellContent; placement?: UiPlacement };
+  "ui.source.open": { windowId: number; workspaceId: string; sourceId: string; title?: string; read?: boolean; pdf?: Record<string, unknown>; placement?: UiPlacement };
+  "ui.pane.title": { windowId: number; viewId: string; title: string };
+  "ui.sidebar.width": { windowId: number; width: number | null };
+  "ui.inspector.width": { windowId: number; width: number };
+  "ui.overlay.open": { windowId: number; overlayId: string };
+  "ui.overlay.close": { windowId: number; overlayId: string };
+  "ui.window.focus": { windowId: number; target: "shell" | "content" };
 }
+/** Where an opened view goes: beside a pane ("split") or in its place with history ("here"). Omitted: a tab in the focused group. */
+export interface UiPlacement { mode: "split" | "here"; fromViewId: string }
+/** Every content section the shell opens, with its explicit identity. */
+export type UiShellContent =
+  | { section: "sources" | "records" | "highlights" | "search" | "inbox" | "databases"; projectId?: string | null }
+  | { section: "note"; noteId: string; title?: string; reveal?: string }
+  | { section: "canvas"; canvasId: string; title?: string }
+  | { section: "record"; record: Record<string, unknown>; projectId?: string | null; reveal?: string }
+  | { section: "file"; fileId: string; title?: string }
+  | { section: "terminal"; folderId: string; dir?: string; title?: string }
+  | { section: "webpage"; sourceId: string; title?: string }
+  | { section: "person" | "venue" | "topic" | "tag"; entityId: string; title?: string }
+  | { section: "review"; entityId: string; title?: string; recordId?: string; stage?: string; page?: number; quote?: string; markId?: string };
 export type UiActionName = keyof UiActionParams;
 export interface RendererActionRequest { requestId: string; action: string; params: Record<string, unknown> }
 export interface RendererActionBridge {
@@ -69,6 +90,7 @@ const ids: Schema = { type: "array", items: id, uniqueItems: true };
 const inputIds: Schema = { ...ids, maxItems: 10_000 };
 const array = (items: Schema): Schema => ({ type: "array", items });
 const literal = (...values: string[]): Schema => ({ type: "string", enum: values });
+const placement = object({ mode: literal("split", "here"), fromViewId: id });
 const view = object({ viewId: id, kind: text, title: text, workspaceId: nullableId, item: object({ kind: id, id }) }, ["viewId", "kind", "title", "workspaceId"]);
 const windowState = object({ windowId, workspaceId: id, focused: { enum: [true, false] }, groups: array(object({ groupId: id, tabIds: array(id), activeTabId: nullableId, size: { type: "number" } }, ["groupId", "tabIds", "activeTabId"])), tabs: array(object({ tabId: id, groupId: id, title: text, pinned: { enum: [true, false] }, views: array(view) }, ["tabId", "groupId", "title", "views"])), activeGroupId: id, activeTabId: nullableId, activeViewId: nullableId }, ["windowId", "workspaceId", "focused", "groups", "tabs", "activeTabId", "activeViewId"]);
 export const rendererUiContextSchema = object({
@@ -101,6 +123,24 @@ const specs: { [K in UiActionName]: { title: string; description: string; params
     object({ kind: literal("text"), text: { ...id, maxLength: 4000 } }),
     object({ kind: literal("heading"), anchor: { ...id, pattern: "^heading:.+" } }),
   ] } }), result: { oneOf: [object({ queued: { enum: [true] } }), object({ found: { enum: [true, false] } })] }, target: "renderer" },
+  "ui.content.open": { title: "Open content", description: "Opens library, note, canvas, record, file, terminal, web page, entity or review content in the named window, as the shell's own links do: content already open is focused where it is, otherwise it opens as a tab in the window's focused group, or beside (split) or in place of (here) placement.fromViewId. A note may reveal a passage or heading, a record a row, a review a record. workspaceId may be omitted only for sources, meaning the window's own workspace.", params: object({ windowId, workspaceId: id, content: { oneOf: [
+    object({ section: literal("sources", "records", "highlights", "search", "inbox", "databases"), projectId: nullableId }, ["section"]),
+    object({ section: literal("note"), noteId: id, title: text, reveal: text }, ["section", "noteId"]),
+    object({ section: literal("canvas"), canvasId: id, title: text }, ["section", "canvasId"]),
+    object({ section: literal("record"), record: {}, projectId: nullableId, reveal: text }, ["section", "record"]),
+    object({ section: literal("file"), fileId: id, title: text }, ["section", "fileId"]),
+    object({ section: literal("terminal"), folderId: id, dir: text, title: text }, ["section", "folderId"]),
+    object({ section: literal("webpage"), sourceId: id, title: text }, ["section", "sourceId"]),
+    object({ section: literal("person", "venue", "topic", "tag"), entityId: id, title: text }, ["section", "entityId"]),
+    object({ section: literal("review"), entityId: id, title: text, recordId: id, stage: text, page: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }, quote: text, markId: id }, ["section", "entityId"]),
+  ] }, placement }, ["windowId", "content"]), result: windowState, target: "main" },
+  "ui.source.open": { title: "Open a source page", description: "Opens an explicit source's page in the named window (focused where already open). With read and the source's PDF, opens its reader with the page as the reader's panel instead; placement applies only without read.", params: object({ windowId, workspaceId: id, sourceId: id, title: text, read: { enum: [true, false] }, pdf: {}, placement }, ["windowId", "workspaceId", "sourceId"]), result: windowState, target: "main" },
+  "ui.pane.title": { title: "Set a pane title", description: "Sets the tab title the named note, source, web page, canvas, entity or review pane shows (its content's own name), cut to 200 characters; blank uses Untitled note, Untitled canvas or Untitled. Hidden and docked panes may be titled.", params: object({ windowId, viewId: id, title: text }), result: windowState, target: "main" },
+  "ui.sidebar.width": { title: "Set the sidebar width", description: "Lays the named window's native views out beside a sidebar of this width, clamped to 0–360; null uses the default 240.", params: object({ windowId, width: { anyOf: [{ type: "number" }, { type: "null" }] } }), result: windowState, target: "main" },
+  "ui.inspector.width": { title: "Set the inspector width", description: "Lays the named window's native views out beside an inspector of this width, clamped to 0–480 (0: closed).", params: object({ windowId, width: { type: "number" } }), result: windowState, target: "main" },
+  "ui.overlay.open": { title: "Show an overlay", description: "Marks a shell overlay (a sheet or drawer, by its own id) as covering the named window's native views and returns still frames of those views for the overlay to draw behind it.", params: object({ windowId, overlayId: id }), result: object({ frames: { type: "array", items: {} } }), target: "main" },
+  "ui.overlay.close": { title: "Hide an overlay", description: "Ends the named overlay in the named window, showing its native views again. Closing an overlay that is no longer the current one changes nothing.", params: object({ windowId, overlayId: id }), result: windowState, target: "main" },
+  "ui.window.focus": { title: "Focus window chrome or content", description: "Gives keyboard focus to the named window's shell chrome (sidebar, tab strip) or back to its shown content.", params: object({ windowId, target: literal("shell", "content") }), result: windowState, target: "main" },
 };
 
 /** The small schema vocabulary above is validated from the published schema itself. */

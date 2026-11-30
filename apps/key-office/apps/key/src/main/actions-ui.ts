@@ -1,6 +1,6 @@
 /** UI routing only. Window adapters reuse the shell's existing tab/save/reader paths. */
 import { ActionRunError } from "../shared/actions";
-import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiRevealAnchor, type UiWindow } from "../shared/actions-ui";
+import { uiActionSpecs, validateUiAction, validateUiResult, type RendererUiContext, type UiActionName, type UiActionParams, type UiOpenContent, type UiPlacement, type UiRevealAnchor, type UiShellContent, type UiWindow } from "../shared/actions-ui";
 
 export interface UiWindowHost {
   snapshot(): UiWindow;
@@ -18,12 +18,21 @@ export interface UiWindowHost {
   history(viewId: string, step: -1 | 1): void;
   focus(viewId: string): void;
   revealPdf(viewId: string, anchor: Extract<UiRevealAnchor, { kind: "pdf" }>): void;
+  /** The shell's own content verbs, shared with its legacy tab actions. */
+  openContent(workspaceId: string | undefined, content: UiShellContent, placement?: UiPlacement): Promise<void>;
+  openSource(source: Omit<UiActionParams["ui.source.open"], "windowId">): Promise<void>;
+  setTitle(viewId: string, title: string): void;
+  sidebarWidth(width: number | null): void;
+  inspectorWidth(width: number): void;
+  overlay(overlayId: string, open: boolean): Promise<{ frames: unknown[] } | void>;
+  focusWindow(target: "shell" | "content"): void;
 }
 export interface UiHosts {
   windows(): UiWindowHost[];
   renderer<T>(action: string, params: Record<string, unknown>): Promise<T>;
 }
 const unavailable = (action: string, message: string): never => { throw new ActionRunError({ action, code: "target_unavailable", message }); };
+const invalid = (action: string, message: string): never => { throw new ActionRunError({ action, code: "invalid_params", message }); };
 
 export class UiActions {
   constructor(private readonly hosts: UiHosts) {}
@@ -85,6 +94,31 @@ export class UiActions {
       }
       case "ui.group.equalize":
         window.groupEqualize(); return window.snapshot();
+      case "ui.content.open": {
+        const { workspaceId, content, placement } = p as UiActionParams["ui.content.open"];
+        if (!workspaceId && content.section !== "sources") return invalid(name, "workspaceId is required except for the window's own sources");
+        await window.openContent(workspaceId, content, placement); return window.snapshot();
+      }
+      case "ui.source.open": {
+        const { windowId: _, ...source } = p as UiActionParams["ui.source.open"];
+        await window.openSource(source); return window.snapshot();
+      }
+      case "ui.pane.title": {
+        const { viewId, title } = p as UiActionParams["ui.pane.title"];
+        // Titles follow content even while its tab is hidden or docked as a panel.
+        if (!state.tabs.some(tab => tab.views.some(view => view.viewId === viewId))) return unavailable(name, "The specified view does not belong to this window");
+        window.setTitle(viewId, title); return window.snapshot();
+      }
+      case "ui.sidebar.width":
+        window.sidebarWidth((p as UiActionParams["ui.sidebar.width"]).width); return window.snapshot();
+      case "ui.inspector.width":
+        window.inspectorWidth((p as UiActionParams["ui.inspector.width"]).width); return window.snapshot();
+      case "ui.overlay.open":
+        return { frames: ((await window.overlay((p as UiActionParams["ui.overlay.open"]).overlayId, true)) ?? { frames: [] }).frames };
+      case "ui.overlay.close":
+        await window.overlay((p as UiActionParams["ui.overlay.close"]).overlayId, false); return window.snapshot();
+      case "ui.window.focus":
+        window.focusWindow((p as UiActionParams["ui.window.focus"]).target); return window.snapshot();
       default: {
         const viewId = (p as UiActionParams["ui.pane.focus"]).viewId;
         const tab = state.tabs.find(tab => tab.views.some(view => view.viewId === viewId));

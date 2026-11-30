@@ -597,6 +597,53 @@ function snapshot(w: ShellWindow) {
     activeViewId: activeViewId(w),
   };
 }
+/** The shell's content verbs: one implementation for its legacy tab actions and the typed UI catalogue. */
+async function openContentVerb(w: ShellWindow, p: any) {
+  await withPlacement(p, () => openContent(w, p));
+  // A note opened at a passage (renderer/note-reveal.ts).
+  if (p.section === "note" && typeof p.reveal === "string" && p.reveal) emitTo(w, "note-reveal", { noteId: p.noteId, text: p.reveal.slice(0, 600) });
+  // A review opened at a record and passage (a mirrored highlight on the source's page).
+  if (p.section === "review" && typeof p.recordId === "string") emitTo(w, "review-reveal", { reviewId: p.entityId, recordId: p.recordId, stage: p.stage, page: p.page, quote: p.quote, markId: p.markId });
+}
+async function openSourcePageVerb(w: ShellWindow, p: any) {
+  if (!p.workspaceId || !p.sourceId) throw Error("Choose a source");
+  await withPlacement(p.read ? {} : p, () => openSourcePage(w, p));
+}
+function setContentTitle(w: ShellWindow, viewId: string, title: unknown) {
+  const view = views.get(viewId);
+  if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
+  view!.title = String(title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
+  tabsChanged(w);
+}
+function setSidebarWidth(w: ShellWindow, width: unknown) {
+  w.sidebarWidth = width !== null && Number.isFinite(Number(width)) ? Math.max(0, Math.min(360, Number(width))) : 240;
+  placeViews(w);
+}
+function setInspectorWidth(w: ShellWindow, width: unknown) {
+  w.inspectorWidth = Math.max(0, Math.min(480, Number(width) || 0));
+  placeViews(w);
+}
+async function openOverlay(w: ShellWindow, id: string) {
+  w.globalOverlay = id;
+  w.overlayCaptureKey = "";
+  const frames = await captureOverlayFrames(w);
+  if (w.globalOverlay === id) {
+    w.overlayCaptureKey = overlayKey(w);
+    layout(w);
+  }
+  return { frames };
+}
+function closeOverlay(w: ShellWindow, id: unknown) {
+  if (w.globalOverlay !== id) return;
+  w.globalOverlay = undefined;
+  w.overlayCaptureKey = "";
+  ++w.overlayCaptureSequence;
+  layout(w);
+}
+function focusWindowPart(w: ShellWindow, target: "shell" | "content") {
+  if (target === "content") return focusShown(w);
+  if (!w.window.isDestroyed()) w.window.webContents.focus();
+}
 const uiHosts = new WeakMap<ShellWindow, UiWindowHost>();
 /** Catalogue actions use an explicit shell; legacy menus keep their existing focus paths. */
 function uiHost(w: ShellWindow): UiWindowHost {
@@ -622,6 +669,18 @@ function uiHost(w: ShellWindow): UiWindowHost {
     groupEqualize: () => shellGroupLayout.equalize(w),
     history: (viewId, step) => stepHistory(w, viewId, step),
     focus: viewId => { focus(viewId); focusShown(w); },
+    openContent: async (workspaceId, content, placement) => {
+      await openContentVerb(w, { ...content, ...(workspaceId ? { workspaceId } : {}), ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
+      layout(w);
+    },
+    openSource: async ({ placement, ...source }) => {
+      await openSourcePageVerb(w, { ...source, ...(placement ? { placement: placement.mode, fromViewId: placement.fromViewId } : {}) });
+    },
+    setTitle: (viewId, title) => setContentTitle(w, viewId, title),
+    sidebarWidth: width => setSidebarWidth(w, width),
+    inspectorWidth: width => setInspectorWidth(w, width),
+    overlay: async (overlayId, open) => { if (open) return openOverlay(w, overlayId); closeOverlay(w, overlayId); },
+    focusWindow: target => focusWindowPart(w, target),
     revealPdf: (viewId, anchor) => {
       const view = views.get(viewId);
       if (!view || view.kind !== "pdf" || shellOfView(viewId) !== w) throw Error("The PDF is no longer in this window");
@@ -4067,6 +4126,10 @@ else
         if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
         view.view?.webContents.send("registered-command", id);
       });
+      // A shell's own numeric window id: its ui.* catalogue calls name it explicitly.
+      ipcMain.on("key:action-window-id", (event) => {
+        event.returnValue = shellBySender(event.sender.id)?.window.id ?? 0;
+      });
       ipcMain.on("key:commands", (event, metadata) => {
         const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
         if (owner) {
@@ -4734,27 +4797,13 @@ else
       ipcMain.handle("key:tab-action", async (event, action, p = {}) => {
         const w = shell(event.sender.id);
         switch (action) {
-          case "global-overlay-open": {
-            w.globalOverlay = String(p.id);
-            w.overlayCaptureKey = "";
-            const frames = await captureOverlayFrames(w);
-            if (w.globalOverlay === p.id) {
-              w.overlayCaptureKey = overlayKey(w);
-              layout(w);
-            }
-            return { frames };
-          }
+          case "global-overlay-open":
+            return openOverlay(w, String(p.id));
           case "full-screen-state":
             return w.window.isFullScreen();
-          case "global-overlay-close": {
-            if (w.globalOverlay === p.id) {
-              w.globalOverlay = undefined;
-              w.overlayCaptureKey = "";
-              ++w.overlayCaptureSequence;
-              layout(w);
-            }
+          case "global-overlay-close":
+            closeOverlay(w, p.id);
             return;
-          }
           case "preview-result": {
             const source = views.get(p.sourceViewId);
             if (!source?.content || !p.hit?.id || !p.hit?.documentHash)
@@ -4874,10 +4923,8 @@ else
           // The sidebar keeps the keyboard after a row opened something (Space, a click), or
           // hands it to what opened (⌘↓, a double-click).
           case "focus-shell":
-            if (!w.window.isDestroyed()) w.window.webContents.focus();
-            return true;
           case "focus-content":
-            focusShown(w);
+            focusWindowPart(w, action === "focus-shell" ? "shell" : "content");
             return true;
           // The sidebar's file commands (renderer/LinkedFolders): Finder's Copy and Paste of
           // files, Duplicate, Rename and Move to Trash.
@@ -5023,11 +5070,7 @@ else
             break;
           }
           case "open-content":
-            await withPlacement(p, () => openContent(w, p));
-            // A note opened at a passage (renderer/note-reveal.ts).
-            if (p.section === "note" && typeof p.reveal === "string" && p.reveal) emitTo(w, "note-reveal", { noteId: p.noteId, text: p.reveal.slice(0, 600) });
-            // A review opened at a record and passage (a mirrored highlight on the source's page).
-            if (p.section === "review" && typeof p.recordId === "string") emitTo(w, "review-reveal", { reviewId: p.entityId, recordId: p.recordId, stage: p.stage, page: p.page, quote: p.quote, markId: p.markId });
+            await openContentVerb(w, p);
             break;
           case "history":
             stepHistory(w, String(p.viewId ?? activeViewId(w) ?? ""), Number(p.step) < 0 ? -1 : 1);
@@ -5057,13 +5100,9 @@ else
             return snapshot(w);
           }
           // A note's tab follows its title as it is edited.
-          case "content-title": {
-            const view = views.get(p.viewId);
-            if (!["note", "source", "webpage", "canvas", ...ENTITY_SECTIONS].includes(view?.content?.section ?? "")) throw Error("Not a note, source or canvas page");
-            view!.title = String(p.title || (view!.content!.section === "note" ? "Untitled note" : view!.content!.section === "canvas" ? "Untitled canvas" : "Untitled")).slice(0, 200);
-            tabsChanged(w);
+          case "content-title":
+            setContentTitle(w, p.viewId, p.title);
             return snapshot(w);
-          }
           case "content-saved": {
             const view = views.get(p.viewId);
             if (view?.content?.section !== "record")
@@ -5137,14 +5176,10 @@ else
             return snapshot(w);
           }
           case "sidebar-width":
-            w.sidebarWidth = Number.isFinite(Number(p.width))
-              ? Math.max(0, Math.min(360, Number(p.width)))
-              : 240;
-            placeViews(w);
+            setSidebarWidth(w, p.width);
             return snapshot(w);
           case "inspector-width":
-            w.inspectorWidth = Math.max(0, Math.min(480, Number(p.width) || 0));
-            placeViews(w);
+            setInspectorWidth(w, p.width);
             return snapshot(w);
           // A tab dropped from a drag: into a group's strip at `index`, or into a new group
           // on a group's `side` (see tab-strip.tsx).
@@ -5243,8 +5278,7 @@ else
             return snapshot(w);
           }
           case "open-source-page":
-            if (!p.workspaceId || !p.sourceId) throw Error("Choose a source");
-            await withPlacement(p.read ? {} : p, () => openSourcePage(w, p));
+            await openSourcePageVerb(w, p);
             return snapshot(w);
           // Multiple windows: move a tab out to a new window or into another one.
           case "pop-out":

@@ -4,7 +4,7 @@ import { uiActionSpecs, validateUiAction, type UiActionName } from "./actions-ui
 describe("explicit UI action contracts", () => {
   it("publishes closed inputs and independently owned version-1 specs", () => {
     const specs = uiActionSpecs();
-    expect(specs.map(spec => spec.name)).toEqual(["ui.context", "ui.tab.open", "ui.tab.activate", "ui.tab.close", "ui.tab.move", "ui.tab.split", "ui.tab.splitRight", "ui.tab.reorder", "ui.tab.pin", "ui.group.focus", "ui.group.resize", "ui.group.equalize", "ui.pane.history", "ui.pane.focus", "ui.selection.set", "ui.reveal"]);
+    expect(specs.map(spec => spec.name)).toEqual(["ui.context", "ui.tab.open", "ui.tab.activate", "ui.tab.close", "ui.tab.move", "ui.tab.split", "ui.tab.splitRight", "ui.tab.reorder", "ui.tab.pin", "ui.group.focus", "ui.group.resize", "ui.group.equalize", "ui.pane.history", "ui.pane.focus", "ui.selection.set", "ui.reveal", "ui.content.open", "ui.source.open", "ui.pane.title", "ui.sidebar.width", "ui.inspector.width", "ui.overlay.open", "ui.overlay.close", "ui.window.focus"]);
     for (const spec of specs) { expect(spec.params.additionalProperties).toBe(false); expect(spec.description).not.toBe(""); expect(spec.result).toHaveProperty(spec.name === "ui.reveal" ? "oneOf" : "properties"); }
     specs[0].params.type = "corrupted"; expect(uiActionSpecs()[0].params.type).toBe("object");
     expect(validateUiAction("ui.context", {})).toEqual({});

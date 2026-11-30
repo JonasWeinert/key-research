@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld("key", {
     ipcRenderer.invoke("key:open-source", source, hit, results),
   tabAction: (action: string, payload?: unknown) =>
     ipcRenderer.invoke("key:tab-action", action, payload),
+  /** This window's numeric id, the explicit windowId of its own ui.* catalogue calls. */
+  actionWindowId: () => ipcRenderer.sendSync("key:action-window-id") as number,
   officeActions: (kind?: string) => ipcRenderer.invoke("key:office-actions", kind),
   officeAction: (name: string, params?: Record<string, unknown>) => ipcRenderer.invoke("key:office-action", name, params),
   actions: (workspaceId: string) => ipcRenderer.invoke("key:actions", workspaceId),
