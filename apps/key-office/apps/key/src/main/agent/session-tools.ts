@@ -19,14 +19,18 @@ export const approvalCard = (approval: Pick<AgentApproval, "spec" | "arguments">
 /** Key's tools for one session: a B2 caller limited to the session's workspace, narrowed by
  *  the gate to the current view, with every write asked on the thread's approval card. */
 export function toolsOpener(sessions: () => ApiSessions | undefined, core: AgentCore, service: AgentService): AgentToolsOpener {
-  return async (threadId, workspaceId, title) => {
+  return async (threadId, workspaceId, title, folder) => {
     const seam = sessions();
     if (!seam) return null;
     await core.invoke("grant.set", { sessionId: threadId, grant: { workspaceId, actions: ["*"], allowMutations: true } });
     let gate: AgentToolGate | undefined;
     return seam.open({
-      name: `Agent: ${title}`,
+      name: title,
       workspaceId,
+      // The thread's working folder, which the user chose, is the caller's only file grant.
+      folder,
+      // Settings › Local API › Stop ends the thread too.
+      stop: async () => { await service.stop(threadId); },
       // The gate passes B2's own specs and replies through, filtered: B2's shapes, typed structurally here.
       wrap: (actions, clientId) => (gate = new AgentToolGate(actions, core, (id) => (id === clientId ? threadId : null), (approval, signal) =>
         service.requestApproval(threadId, approvalCard(approval), signal).then((allow) => (allow ? "allowOnce" : "deny")))) as unknown as ApiActions,

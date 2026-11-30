@@ -91,6 +91,21 @@ export default function LocalApiSettings({ workspaces, api = bridge().localApi }
         )}
       </Group>
 
+      {(status?.sessions?.length ?? 0) > 0 && (
+        <Group title={`Agent sessions (${status!.sessions!.length})`} footer="Each running agent thread has its own connection, limited to its workspace and its folder. Stopping one revokes it and stops the thread.">
+          {status!.sessions!.map((session) => {
+            const workspace = workspaces.find((w) => w.id === session.workspaceId)?.name ?? session.workspaceId;
+            const started = new Date(session.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+            const folder = session.fileRoots[0]?.split("/").filter(Boolean).pop();
+            return (
+              <Row key={session.id} label={session.name} detail={[workspace, `Started ${started}`, folder ? `Files in ${folder}` : "No files"].join(" · ")}>
+                <button className="kx-settings-button" aria-label={`Stop ${session.name}`} disabled={busy || !api.stopSession} onClick={() => void run(async () => { await api.stopSession!(session.id); applyStatus(await api.status()); })}>Stop</button>
+              </Row>
+            );
+          })}
+        </Group>
+      )}
+
       {token && (
         <Group title="New token" footer="Key shows a token once. Store it in the client's secret storage; you can revoke it here at any time.">
           <div className="kx-settings-row kx-local-api-token">

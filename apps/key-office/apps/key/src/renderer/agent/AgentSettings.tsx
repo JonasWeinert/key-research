@@ -37,9 +37,10 @@ export function AgentSettings({ api }: { api: Pick<AgentApi, "providers" | "inst
           </Select>
         </Row>
       </Group>
-      <Group title="Key's tools" footer="Each thread gets its own connection to Key, limited to its workspace and closed when the thread stops.">
+      <Group title="Key's tools" footer="Each thread gets its own connection to Key, limited to its workspace and its folder and closed when the thread stops. Running threads are listed in Settings › Local API.">
         <Row label="What the agent can use" detail="The actions that fit the view you are in: library tools in the library, document tools in a document." />
         <Row label="Changes" detail="Every change to your library or documents asks on the thread first. Moving to another view withdraws a question you have not answered." />
+        <Row label="Files" detail="Only in the thread’s folder: documents and files elsewhere are refused." />
         <Row label="Open and save dialogs" detail="Always ask in Key, whatever the thread’s permissions." />
       </Group>
     </>

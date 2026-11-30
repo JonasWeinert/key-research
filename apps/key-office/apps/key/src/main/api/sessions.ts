@@ -4,19 +4,31 @@
 // runs while any session is open, independently of the user's Local API setting.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute } from "node:path";
 import type { ActionSpec } from "../../shared/actions";
 import type { ApiActions, ApiSession, ApiSessionOptions, ApiSessions } from "../../shared/api-sessions";
-import { SEALED_OS_SERVICES, osService, type ApiClient, type ApiGrant } from "../../shared/local-api";
+import { SEALED_OS_SERVICES, osService, type ApiClient, type ApiGrant, type ApiSessionInfo } from "../../shared/local-api";
 import { ExternalActions, type ExternalActionDependencies } from "./dispatch";
 import { ApiHttpHandler } from "./http";
 import { ApiMcp } from "./mcp";
 
 /** A session caller may use Key's actions in its one workspace. Destructive calls ask the
- *  session's owner; dialogs and drag-out ask in Key; links and other OS services are off. */
-export const sessionGrant = (workspaceId: string): ApiGrant => ({
+ *  session's owner; dialogs and drag-out ask in Key; links and other OS services are off. The
+ *  folder the user chose, and nothing else, is its file grant (Office and `os.file.*`). */
+export const sessionGrant = (workspaceId: string, folder: string | null = null): ApiGrant => ({
   readOnly: false, workspaceIds: [workspaceId], actionNames: null, preapprovedDestructive: false,
-  os: ["dialogs", "dragOut"], openExternalUrl: false, fileRoots: [],
+  os: folder ? ["dialogs", "dragOut", "openWith"] : ["dialogs", "dragOut"], openExternalUrl: false, fileRoots: folder ? [folder] : [],
 });
+
+/** The chosen folder, canonical; anything but an existing absolute directory grants no files. */
+async function grantedFolder(folder: string | null | undefined): Promise<string | null> {
+  if (!folder || !isAbsolute(folder)) return null;
+  try {
+    const canonical = await realpath(folder);
+    return (await stat(canonical)).isDirectory() && canonical !== "/" ? canonical : null;
+  } catch { return null; }
+}
 
 interface Entry { client: ApiClient; digest: Buffer; options: ApiSessionOptions; mcp: ApiMcp }
 const digest = (token: string) => createHash("sha256").update(token).digest();
@@ -71,7 +83,7 @@ export class ApiSessionHost implements ApiSessions {
   async open(options: ApiSessionOptions): Promise<ApiSession> {
     if (!options.workspaceId || options.workspaceId === "all") throw new Error("An API session needs one workspace");
     const id = randomUUID(), token = `key_${randomBytes(32).toString("base64url")}`;
-    const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant: sessionGrant(options.workspaceId) };
+    const client: ApiClient = { id, name: options.name, createdAt: new Date().toISOString(), grant: sessionGrant(options.workspaceId, await grantedFolder(options.folder)) };
     const scoped = options.wrap ? options.wrap(this.actions, id) : this.actions;
     this.sessions.set(id, { client, digest: digest(token), options, mcp: new ApiMcp(scoped) });
     try {
@@ -85,6 +97,19 @@ export class ApiSessionHost implements ApiSessions {
       await this.close(id);
       throw error;
     }
+  }
+
+  /** The open sessions, for Settings › Local API. */
+  list(): ApiSessionInfo[] {
+    return [...this.sessions.values()].map(({ client }) => ({ id: client.id, name: client.name, workspaceId: client.grant.workspaceIds![0], startedAt: client.createdAt, fileRoots: [...client.grant.fileRoots] }));
+  }
+
+  /** Settings › Local API › Stop: the caller is revoked at once, then its process is stopped. */
+  async stopSession(id: string): Promise<void> {
+    const entry = this.sessions.get(id);
+    if (!entry) throw new Error("That session has already ended");
+    await this.close(id);
+    await entry.options.stop().catch(() => undefined);
   }
 
   private async close(id: string): Promise<void> {

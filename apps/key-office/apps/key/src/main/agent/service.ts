@@ -14,7 +14,7 @@ export type AgentCreate = {
 };
 /** Key's tools for a running session: an MCP endpoint, closed when the session ends. */
 export type AgentToolsSession = { mcp: { url: string; headers: Record<string, string> }; close(): Promise<void> };
-export type AgentToolsOpener = (threadId: string, workspaceId: string, title: string) => Promise<AgentToolsSession | null>;
+export type AgentToolsOpener = (threadId: string, workspaceId: string, title: string, folder: string | null) => Promise<AgentToolsSession | null>;
 /** A question for the user on the thread's approval card. */
 export type AgentApprovalCard = { title: string; detail: string | null };
 export type AgentBroadcast = (event: { threadId: string; event: AgentRuntimeEvent | { type: "thread.changed" } }) => void;
@@ -179,7 +179,7 @@ export class AgentService {
       if (!setup) throw new Error("This thread has no agent");
       const ready = entries.findLast((entry) => entry.type === "session.ready");
       // Key's tools: the session's own API caller, served to the agent over MCP.
-      const tools = this.openTools ? await this.openTools(id, session.grant.workspaceId, session.title).catch(() => null) : null;
+      const tools = this.openTools ? await this.openTools(id, session.grant.workspaceId, session.title, typeof setup.cwd === "string" ? setup.cwd : null).catch(() => null) : null;
       if (tools) this.tools.set(id, tools);
       await this.runtime.invoke("session.start", {
         sessionId: id,

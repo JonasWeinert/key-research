@@ -414,3 +414,13 @@ files were discarded and no user work existed at the start.
 - Screenshots (inspected): /tmp/key-agent-shots, 14 PNGs, panel inside the shell's CSS and
   contribution path, window via the contributed page, light and dark. Limits: mocked host, no
   Electron chrome or vibrancy, the shell around the panel is a static frame, not a live App.
+
+### 2026-11-30 — lead decisions applied
+
+- A session caller's file grant is the thread's working folder (canonical, existing, not `/`),
+  with `os [openWith]` added only then; elsewhere Office and file actions are refused
+  (api/sessions.test.ts: inside allowed, outside refused, no folder no file tools).
+- Settings › Local API shows a read-only Agent sessions group (thread, workspace, started at,
+  folder) with Stop, which revokes the caller and stops the thread (LocalApiSettings.test.tsx;
+  specimen /tmp/key-c-local-api-shots/b2-local-api-clients-{light,dark}.png inspected).
+- Patch 0006 pushed to the fork's `key` branch.

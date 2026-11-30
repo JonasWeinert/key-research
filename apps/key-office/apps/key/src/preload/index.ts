@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("key", {
     configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),
     issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
     revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
+    stopSession: (id: string) => ipcRenderer.invoke("key:local-api-stop-session", id),
   },
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),

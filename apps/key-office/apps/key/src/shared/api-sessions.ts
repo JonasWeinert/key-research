@@ -17,6 +17,11 @@ export interface ApiSessionOptions {
   name: string;
   /** The one workspace the caller's grant covers. */
   workspaceId: string;
+  /** The folder the user chose for the process (an agent thread's working folder): the only
+   *  files Office and `os.file.*` actions may use. None grants no files. */
+  folder?: string | null;
+  /** Ends the process when the person stops the session in Settings › Local API. */
+  stop(): Promise<void>;
   /** Narrows what the caller's MCP server lists and runs (the agent's view filter). */
   wrap?(actions: ApiActions, clientId: string): ApiActions;
   /** A destructive call to approve. Sealed OS services (dialogs, drag-out) never come here:

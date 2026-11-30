@@ -1,6 +1,9 @@
 // org.key.api's session seam on loopback: a session caller's grant, where its questions go,
 // and that its token dies with the session.
 import { afterEach, describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ActionReply, ActionSpec } from "../../shared/actions";
 import { ApiSessionHost } from "./sessions";
 
@@ -14,6 +17,7 @@ const actions = [
   spec("os.dialog.open", { mutates: false, target: "main" }),
   spec("os.url.open", { target: "main" }),
   spec("os.share.items", { target: "main" }),
+  spec("os.file.open", { target: "main" }),
 ];
 const stops: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const stop of stops.splice(0)) await stop(); });
@@ -44,10 +48,11 @@ async function rpc(session: { mcp: { url: string; headers: Record<string, string
 describe("ApiSessionHost", () => {
   it("grants one workspace, sends destructive calls to the session and sealed OS calls to Key", async () => {
     const { sessions, asked, ran } = host();
-    const session = await sessions.open({ name: "Agent: Test", workspaceId: "w", confirm: async (s) => { asked.push(`session:${s.name}`); return true; } });
+    const session = await sessions.open({ name: "Agent: Test", workspaceId: "w", confirm: async (s) => { asked.push(`session:${s.name}`); return true; }, stop: async () => {} });
     const listed = (await rpc(session, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name);
     // Links and open OS services are outside a session's grant; dialogs are in, and always ask.
     expect(listed).toEqual(["library.source.get", "library.source.delete", "os.dialog.open"]);
+    expect(session.mcp.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp\?workspaceId=w$/);
     expect((await rpc(session, "tools/call", { name: "library.source.delete", arguments: { workspaceId: "w", ids: ["a"] } })).body.result.isError).toBeUndefined();
     expect((await rpc(session, "tools/call", { name: "os.dialog.open", arguments: {} })).body.result.isError).toBeUndefined();
     expect(asked).toEqual(["session:library.source.delete", "key:os.dialog.open"]);
@@ -58,13 +63,40 @@ describe("ApiSessionHost", () => {
 
   it("refuses another session's token, and the endpoint closes with its last session", async () => {
     const { sessions } = host();
-    const one = await sessions.open({ name: "One", workspaceId: "w", confirm: async () => false });
-    const two = await sessions.open({ name: "Two", workspaceId: "w", confirm: async () => false });
+    const one = await sessions.open({ name: "One", workspaceId: "w", confirm: async () => false, stop: async () => {} });
+    const two = await sessions.open({ name: "Two", workspaceId: "w", confirm: async () => false, stop: async () => {} });
     expect(new URL(one.mcp.url).port).toBe(new URL(two.mcp.url).port);
     await two.close();
     expect((await rpc(two, "tools/list", {})).status).toBe(401);
     expect((await rpc(one, "tools/list", {})).status).toBe(200);
     await one.close();
     await expect(rpc(one, "tools/list", {})).rejects.toThrow();
+  });
+
+  it("grants the thread's folder and nothing else, lists sessions and stops them from Settings", async () => {
+    const { sessions, ran } = host();
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "key-api-session-")));
+    stops.push(async () => rmSync(root, { recursive: true, force: true }));
+    const folder = join(root, "thesis"), outside = join(root, "elsewhere");
+    for (const dir of [folder, outside]) mkdirSync(dir);
+    writeFileSync(join(folder, "draft.docx"), "x"); writeFileSync(join(outside, "secret.docx"), "x");
+    let stopped = 0;
+    const session = await sessions.open({ name: "Tidy the methods", workspaceId: "w", folder, confirm: async () => false, stop: async () => { stopped++; } });
+    const listed = (await rpc(session, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name);
+    expect(listed).toContain("os.file.open");
+    const inside = await rpc(session, "tools/call", { name: "os.file.open", arguments: { path: join(folder, "draft.docx") } });
+    expect(inside.body.result.isError).toBeUndefined();
+    const refused = await rpc(session, "tools/call", { name: "os.file.open", arguments: { path: join(outside, "secret.docx") } });
+    expect(refused.body.result.isError).toBe(true);
+    expect(ran).toEqual(["os.file.open"]);
+    // Without a folder there are no file actions at all.
+    const bare = await sessions.open({ name: "No folder", workspaceId: "w", confirm: async () => false, stop: async () => {} });
+    expect((await rpc(bare, "tools/list", {})).body.result.tools.map((t: { name: string }) => t.name)).not.toContain("os.file.open");
+    expect(sessions.list().map((s) => [s.name, s.workspaceId, s.fileRoots])).toEqual([["Tidy the methods", "w", [folder]], ["No folder", "w", []]]);
+    await sessions.stopSession(session.clientId);
+    expect(stopped).toBe(1);
+    expect((await rpc(session, "tools/list", {})).status).toBe(401);
+    expect(sessions.list().map((s) => s.name)).toEqual(["No folder"]);
+    await expect(sessions.stopSession(session.clientId)).rejects.toThrow(/already ended/);
   });
 });

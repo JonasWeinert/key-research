@@ -148,10 +148,12 @@ The inspected new dependency licences and exact versions are in
 
 Key's own agent threads (`org.key.agent`) do not use these tokens. `org.key.api` provides the
 `org.key.api.sessions` seam (`apps/key-office/apps/key/src/shared/api-sessions.ts`): each running
-thread gets an in-memory caller whose grant covers its one workspace, with destructive calls asked
-on the thread's approval card and dialogs and drag-out asked in Key. Its MCP endpoint is a separate
-`127.0.0.1` listener on a random port that exists only while a thread runs, whether or not Allow
-local connections is on. Settings does not list these callers; stopping the thread revokes it.
+thread gets an in-memory caller whose grant covers its one workspace and, as its only file
+grant, the thread's working folder (Office and `os.file.*` actions inside it; refused elsewhere).
+Destructive calls ask on the thread's approval card; dialogs and drag-out ask in Key. Its MCP
+endpoint is a separate `127.0.0.1` listener on a random port that exists only while a thread runs,
+whether or not Allow local connections is on. Settings › Local API lists running sessions under
+Agent sessions (thread, workspace, start time); Stop revokes the caller and stops the thread.
 
 ## Generated reference and checks
 

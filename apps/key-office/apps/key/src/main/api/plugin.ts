@@ -33,6 +33,7 @@ const plugin: MainPlugin = {
       }),
     });
     const stopSessions = context.provide(API_SESSIONS_SEAM, sessions);
+    runtime.settings.useSessions(sessions);
     const stopSettings = registerApiSettingsIpc(context.ipc, runtime.settings, (sender) => context.requireShell(sender));
     const stopChanges = context.onWorkspaceChange((workspaceId, name) => runtime?.changed(workspaceId, name));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());

@@ -143,7 +143,7 @@ describe.skipIf(!existsSync(core))("Key's tools through MCP", () => {
     const { service, events, host, sessions } = boot(r, []);
     const context = { workspaceId: "w", view: "library" as const, documentKind: null, activeResourceId: null, selection: null };
     const thread = await service.create({ provider: "codex", access: "ask", cwd: r.workspace, context });
-    const tools = await toolsOpener(() => sessions, host, service)(thread.session.id, "w", "Live");
+    const tools = await toolsOpener(() => sessions, host, service)(thread.session.id, "w", "Live", r.workspace);
     expect(tools).not.toBeNull();
     const client = new Client({ name: "live-check", version: "1.0.0" });
     await client.connect(new StreamableHTTPClientTransport(new URL(tools!.mcp.url), { requestInit: { headers: tools!.mcp.headers } }));
