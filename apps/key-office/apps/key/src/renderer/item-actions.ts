@@ -177,7 +177,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       };
     }
     case "canvas": {
-      const canvas = await invoke<{ title: string; doc: unknown } | null>("store_canvas", { id: item.id }, workspaceId);
+      const canvas = await libraryAction("library.canvas.get", { workspaceId, id: item.id });
       if (!canvas) return missing("Canvas");
       const doc = normalizeDoc(canvas.doc);
       return {
@@ -404,17 +404,17 @@ export async function sendToCanvas(invoke: Invoke, workspaceId: string, canvasId
   const placing = items.filter((item) => !(item.kind === "canvas" && item.id === canvasId));
   const live = openCanvases.get(canvasId);
   if (live) return live(placing);
-  const stored = await invoke<{ doc: unknown } | null>("store_canvas", { id: canvasId }, workspaceId);
+  const stored = await libraryAction("library.canvas.get", { workspaceId, id: canvasId });
   if (!stored) throw Error("This canvas no longer exists");
   const before = normalizeDoc(stored.doc);
   const nodes = layoutCards(placing, belowContent(before));
-  await invoke("store_canvas_save", { id: canvasId, doc: { ...before, nodes: [...before.nodes, ...nodes] } }, workspaceId);
+  await libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...before, nodes: [...before.nodes, ...nodes] } });
   return () => {
     const ids = new Set(nodes.map((n) => n.id));
-    void invoke<{ doc: unknown } | null>("store_canvas", { id: canvasId }, workspaceId).then((now) => {
+    void libraryAction("library.canvas.get", { workspaceId, id: canvasId }).then((now) => {
       if (!now) return;
       const doc = normalizeDoc(now.doc);
-      return invoke("store_canvas_save", { id: canvasId, doc: { ...doc, nodes: doc.nodes.filter((n) => !ids.has(n.id)), edges: doc.edges.filter((e) => !ids.has(e.from.node) && !ids.has(e.to.node)) } }, workspaceId);
+      return libraryAction("library.canvas.save", { workspaceId, id: canvasId, doc: { ...doc, nodes: doc.nodes.filter((n) => !ids.has(n.id)), edges: doc.edges.filter((e) => !ids.has(e.from.node) && !ids.has(e.to.node)) } });
     });
   };
 }

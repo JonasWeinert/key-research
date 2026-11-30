@@ -453,7 +453,7 @@ export default function WorkspaceSection({
       await libraryAction("library.note.save", { id: entry.id, sourceId: note.sourceId ?? null, title: next, body: note.body, workspaceId });
       notesChanged();
     } else if (entry.kind === "canvas") {
-      await invoke("store_canvas_save", { id: entry.id, title: next }, workspaceId);
+      await libraryAction("library.canvas.save", { id: entry.id, title: next, workspaceId });
       window.dispatchEvent(new Event("key:canvases-changed"));
     } else if (entry.kind === "file") {
       const file = files.get(entry.id);
@@ -491,9 +491,9 @@ export default function WorkspaceSection({
     }
     const snapshots: { id: string; title: string; doc: unknown }[] = [];
     for (const c of canvases) {
-      const saved = await invoke<{ id: string; title: string; doc: unknown }>("store_canvas", { id: c.id }, workspaceId).catch(() => undefined);
+      const saved = await libraryAction("library.canvas.get", { id: c.id, workspaceId }).catch(() => undefined);
       if (saved) snapshots.push(saved);
-      await invoke("store_canvas_delete", { id: c.id }, workspaceId);
+      await libraryAction("library.canvas.delete", { id: c.id, workspaceId });
     }
     for (const n of notes) await libraryAction("library.note.delete", { id: n.id, workspaceId });
     if (notes.length) notesChanged();
@@ -503,7 +503,7 @@ export default function WorkspaceSection({
       toast(gone.length === 1 ? `Deleted “${gone[0].title}”` : `Deleted ${gone.length} items`, async () => {
         // Deleting a note is a step of the library's journal; a canvas is saved again as it was.
         for (let i = 0; i < notes.length; i++) await libraryAction("library.history.undo", { workspaceId });
-        for (const c of snapshots) await invoke("store_canvas_save", { id: c.id, title: c.title, doc: c.doc }, workspaceId);
+        for (const c of snapshots) await libraryAction("library.canvas.save", { id: c.id, title: c.title, doc: c.doc, workspaceId });
         notesChanged();
         window.dispatchEvent(new Event("key:canvases-changed"));
       });
@@ -529,8 +529,9 @@ export default function WorkspaceSection({
         fileInto(folder, [`note:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "canvas") {
-        const canvas = await invoke<{ doc: unknown }>("store_canvas", { id: entry.id }, workspaceId);
-        const copy = await invoke<{ id: string }>("store_canvas_save", { id: null, title: `${entry.title} copy`, doc: canvas.doc }, workspaceId);
+        const canvas = await libraryAction("library.canvas.get", { id: entry.id, workspaceId });
+        if (!canvas) throw Error("This canvas no longer exists.");
+        const copy = await libraryAction("library.canvas.save", { id: null, title: `${entry.title} copy`, doc: canvas.doc, workspaceId });
         fileInto(folder, [`canvas:${copy.id}`], after);
         made++;
       } else if (entry?.kind === "file") {

@@ -2,6 +2,7 @@
 // "New systematic review…" and "Open review file…", the library's "Send to review…" for a
 // selection of sources and database search's for a run's results. A review opens as an ordinary
 // tab (section "review").
+import { reviewAction } from "./review-actions";
 import { useEffect, useState } from "react";
 import { Popover } from "../db-ui";
 import { GlobalDialog } from "../GlobalDrawer";
@@ -246,7 +247,7 @@ function SendSheet({ invoke, workspaceId, sourceIds, itemIds, onClose }: { invok
     const api = reviewApi(invoke, workspaceId, reviewId);
     const who = await actorFor(api, reviewId, actor);
     const { report } = itemIds
-      ? await invoke<{ report: { added: number; duplicates: number } }>("review_import_inbox", { reviewId, ids: itemIds, batch: { group: "other", name: "Other" }, actor: who }, workspaceId)
+      ? await reviewAction<{ report: { added: number; duplicates: number } }>(workspaceId, "library.review.importInbox", { reviewId, ids: itemIds, batch: { group: "other", name: "Other" }, actor: who })
       : await api.importLibrary({ ids: sourceIds }, { group: "databases", name: "" }, who);
     toast(`${plural(report.added, itemIds ? "work" : "source")} sent to the review${report.duplicates ? ` (${report.duplicates} already there)` : ""}`);
   };

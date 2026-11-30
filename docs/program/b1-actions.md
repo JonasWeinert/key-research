@@ -657,8 +657,52 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
     typed action yet; item 12), and the literature-search `db_*` commands (connectors, search
     runs; item 13's import area). Database toolbar/schema/cell keyboard commands remain in the
     keyboard audit (coverage.md; 18/19).
-- [ ] 15 Migrate canvas/review/source-details/metadata actions and commands.
+- [x] 15 Migrate canvas/review/source-details/metadata actions and commands.
   Test: area action/keyboard behaviour tests and light/dark pixel diff (3b, 11).
+  Split into sub-items (b1-canvas worktree). Each: Rust specs with portable closed-input
+  tests, a real-host parity test, renderer migration with before (B1_LEGACY=1) / after
+  (legacy calls rejected) tests on the real controls, then a zero-image specimen diff.
+  - [x] 15a Canvases: `library.canvas.{list,get,create,save,delete}`; `create` owns the blank
+    document that App, Home and ⌘K each built. Sidebar, Home, ⌘K send, canvas page/cards
+    and item previews/Send to canvas migrated, including the page's note/record/source/
+    highlight reads onto their existing typed actions.
+    Passed: portable `library_canvases` (2), real-host `actions_canvases_and_details_*`
+    (links, delete/mend, legacy parity), `actions-canvas-views` 7 cases before (B1_LEGACY=1)
+    and after, 54 surface/specimen/item/canvas cases, 46 command cases, full typecheck.
+    Gate: /tmp/b1c-shots-1 at ad4d34f9, 110 images match; canvas light/dark inspected.
+  - [x] 15b Source details: `library.source.details` (library_metadata_details) and the search
+    hit details. LibraryHome's calls stay with item 12 (b1-migrate migrates them after merge).
+    Passed with 15a (same commit, tests and gate); an unknown hash keeps the legacy fallback.
+  - [x] 15c Review index and entry: list, create, import, stamp, inbox import and lookup.
+  - [x] 15d Review links, full texts and reader: link refresh/changes/suggestions, full-text
+    check/reconcile, highlights read/apply.
+  - [x] 15e Review bound calls: every `reviewApi` method and the certainty, conduct, reporting
+    and synthesis helpers through typed `library.review.*` actions.
+    Passed (15c–e together): Rust `reviews.rs`, 145 `library.review.*` actions named after
+    their host commands (closed envelopes, original JSON passed through); portable
+    `library_reviews` (4: naming/routes, exact null/omission, rejections, every schema
+    example) and real-host `actions_reviews_*` (create/import/queue/decide/undo/notes/labels/
+    rename/archive/delete parity and failures). Renderer: every bound review helper
+    (reviewApi, links, certainty, conduct, reporting, synthesis) and the direct calls
+    (stamp, inbox import, lookup, links refresh/changes/for-source, full-text check/reconcile,
+    reader highlights) use them; review's library reads use existing typed actions.
+    `review-actions.test.ts` sweeps all 141 bound calls: the B1_LEGACY=1 file snapshot
+    equals the typed run, which also checks each call against the published closed schema.
+    `review-actions-views` 8 real-control cases pass before and after (send to review,
+    Reviews row, a source's review links confirm/reject, linked changes, undo link, open
+    full text). Kept legacy: AI suggest/extract (main's AI service between two host calls)
+    and full-text bytes (binary). Review errors now read as the host's message
+    (`errorText` unwraps typed failures). Typecheck, 218 main/renderer action/review cases.
+    Gate: /tmp/b1c-shots-2 at 88fbe6c5, 110 images match; source inspector inspected.
+  - [x] 15f Area commands: canvas/review command and selection registrations run catalogue
+    functions; final gate and full typecheck.
+    Canvas key actions are `canvas.*` focused-surface commands sharing one function each with
+    the key handler (⌘Y, arrows, tools, Space/Return/Escape stay local). New-canvas, review
+    send/new/open and the canvas palette's New note now reach data only through catalogue
+    actions; review screening keys stay per-review protocol settings. coverage.md updated.
+    Passed: `actions-canvas-views` registry case (ids/keys/surface, enabled guards, run,
+    unregister), full Electron vitest 230 files / 1137 tests, `npm run typecheck`.
+    Final gate: /tmp/b1c-shots-3 at 0689040f, 110 images match; canvas light inspected.
 - [x] 16 Add notes rich-text Vim adapter through explicit engine operations.
   Test: movement/operators, IME, single undo, selection and pixel diff (3b, 12).
   Passed: vim/core.test.ts (20), vim/prosemirror.test.ts (8: undo, marks, blocks, visual,

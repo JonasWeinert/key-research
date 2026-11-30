@@ -4,6 +4,7 @@
 // here. The attempt lasts while this is open: across pages, sign-ins and proxies, until a PDF is
 // caught or the person closes it. A caught PDF is checked (is it this record's work, more than a
 // preview page?) and attached to the record (kept with the review), and the reader takes over.
+import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
 import { bridge } from "../library-api";
@@ -156,11 +157,11 @@ export function ReviewBrowser(props: StageProps & { view: RecordView; url: strin
         const bytes = Uint8Array.from(atob(caught.base64), (c) => c.charCodeAt(0));
         const read = await pdfFirstPages(bytes.buffer as ArrayBuffer).catch(() => ({ title: "", text: "", pages: 0 }));
         const doi = /\b10\.\d{4,9}\/[^\s"<>]+/.exec(read.text)?.[0]?.replace(/[.,;)\]]+$/, "") ?? "";
-        const check = await invoke<{ verdict: string; foundTitle: string; foundDoi: string; otherRecord?: { title: string } }>(
-          "review_fulltext_check",
-          { reviewId, recordId: view.meta.id, file: { name: "", path: caught.path, title: read.title, doi, text: read.text } },
-          workspaceId,
-        ).catch(() => ({ verdict: "unknown", foundTitle: "", foundDoi: "", otherRecord: undefined }));
+        const check = await reviewAction<{ verdict: string; foundTitle: string; foundDoi: string; otherRecord?: { title: string } }>(workspaceId, "library.review.fulltextCheck", {
+          reviewId,
+          recordId: view.meta.id,
+          file: { name: "", path: caught.path, title: read.title, doi, text: read.text },
+        }).catch(() => ({ verdict: "unknown", foundTitle: "", foundDoi: "", otherRecord: undefined }));
         if (check.verdict === "other")
           return setQuestion({
             kind: "other",

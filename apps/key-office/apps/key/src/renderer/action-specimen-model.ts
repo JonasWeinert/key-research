@@ -108,6 +108,10 @@ export function createActionSpecimenHost() {
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
         "library.zotero.pluginStatus": "store_zotero_plugin_status",
+        // Item 15: canvases and source details.
+        "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
+        "library.source.details": "library_metadata_details",
+        "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;

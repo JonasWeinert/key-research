@@ -487,7 +487,7 @@ export default function App() {
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId) return setCanvases([]);
-    const load = () => void invoke<{ id: string; title: string }[]>("store_canvases", {}, workspaceId).then(setCanvases).catch(() => setCanvases([]));
+    const load = () => void libraryAction("library.canvas.list", { workspaceId }).then(setCanvases).catch(() => setCanvases([]));
     load();
     window.addEventListener("key:canvases-changed", load);
     return () => window.removeEventListener("key:canvases-changed", load);
@@ -498,7 +498,7 @@ export default function App() {
     void task(async () => {
       setCreateMenu(false);
       if (!workspaceId) throw Error("Choose a workspace to create a canvas.");
-      const canvas = await invoke<{ id: string; title: string }>("store_canvas_save", { id: null, title: "", doc: { version: 1, nodes: [], edges: [] } }, workspaceId);
+      const canvas = await libraryAction("library.canvas.create", { workspaceId });
       window.dispatchEvent(new Event("key:canvases-changed"));
       openCanvas(canvas);
     });

@@ -2,6 +2,7 @@
 // step by the host (key-desktop-host review_commands/library_links.rs). Here: the "In your
 // library" chip on the record, following library changes live, and the choice when the review and
 // the library hold different files for the same work.
+import { reviewAction } from "./review-actions";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "../icons";
 import { bridge } from "../library-api";
@@ -62,7 +63,7 @@ export function LibraryLink({ view, reload, invoke, workspaceId, reviewId, viewe
       clearTimeout(timer);
       timer = setTimeout(() => {
         // The library changed: links follow it (merges, newly added works), then the record.
-        void invoke<{ linked: number; repointed: number; shared: number; conflicts: Conflict[] }>("review_links_refresh", { reviewId, actor: viewer }, workspaceId)
+        void reviewAction<{ linked: number; repointed: number; shared: number; conflicts: Conflict[] }>(workspaceId, "library.review.linksRefresh", { reviewId, actor: viewer })
           .catch(() => undefined)
           .then((r) => {
             // A record linked with a different file of its own: which one does the work keep?
@@ -87,7 +88,7 @@ export function LibraryLink({ view, reload, invoke, workspaceId, reviewId, viewe
     if (!ask) return;
     setBusy(true);
     try {
-      await invoke("review_fulltext_reconcile", { reviewId, recordId: ask.recordId, choice, actor: viewer }, workspaceId);
+      await reviewAction(workspaceId, "library.review.fulltextReconcile", { reviewId, recordId: ask.recordId, choice, actor: viewer });
       notify(choice === "library" ? "Using the library's file" : choice === "review" ? "The library now uses this file too" : "Both files kept", "ok");
       set(undefined);
       reload();

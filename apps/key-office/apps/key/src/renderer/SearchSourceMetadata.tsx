@@ -1,3 +1,4 @@
+import { libraryAction } from "./actions-library";
 import { Button } from "@key/design-system";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
@@ -39,11 +40,7 @@ export default function SearchSourceMetadata({
         { documentHashes: [hit.documentHash], offset: 0, limit: 1 },
         scope,
       ),
-      invoke<{
-        tags: string[];
-        collections: string[];
-        properties: Record<string, unknown>;
-      }>("library_metadata_details", { hash: hit.documentHash }, scope),
+      libraryAction("library.source.details", { workspaceId: scope ?? "", hash: hit.documentHash }),
     ])
       .then(([page, meta]) => {
         if (live) {
