@@ -181,6 +181,11 @@ tests and explicit reviewer integration checks for those.
   12g/i and 12j/l/o are grouped with original test/commit evidence retained in Progress,
   keeping 25 entries. Formula blocks remain explicit JSON data to preserve the existing printer's
   null/empty/default behavior; the surrounding input is closed. No area completion implied.
+- Run 7 isolates fill recipe contracts (12r), run lifecycle/review (12s), cell provenance
+  (12t) and supported desktop control calls (12u). Main provider scheduling and abort
+  stay in item 12; stored run primitives do not claim to start/stop main’s driver.
+  Completed 12k/m/n/p/q are grouped with their original evidence retained in Progress,
+  keeping 25 checklist entries. Recipe defaults/normalisation stay in key-store.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
   have independent headless tests. Item 11 and all later UI items still require the
@@ -264,42 +269,29 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   closed-input/default/order tests and real-host graph/cached-refresh/duplicate/empty/
   missing/trashed enrichment parity also passed, bringing the portable count to 34.
   Refresh injects constant kind=source; no focused-kind lookup. No view changed here.
-- [x] 12k Migrate shared property definition hooks, sheets and record-property controls.
-  Test: `actions-property-views.test.tsx` real controls before/after (create, rename,
-  explicit false, option changes, cancellation, errors and retained configuration),
-  hygiene/action/view/specimen regressions, full typecheck/theme/build and reviewer diff.
-  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
-  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
-  Re-ran all four pending control/adapter suites together: 18 cases passed.
-- [x] 12m Migrate property formula evaluator and builder controls to the catalogue.
-  Test: `actions-formula-views.test.tsx` real before/after debounced analysis, ordered
-  samples, stale replies, blocks, errors and explicit values; database-builder regression,
-  property/action/view/specimen tests, full typecheck/theme/build and reviewer pixel diff.
-  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
-  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
-  Re-ran all four pending control/adapter suites together: 18 cases passed.
-- [x] 12n Migrate note picker/source adapters and shared workspace status polling.
-  Test: `actions-library-adapters.test.ts` before/after cache invalidation, restore false,
-  query/headings, shared polling, cadence, workspace isolation, visibility and stale/error
-  replies; real action/view/specimen/note regressions, full typecheck/theme/build and diff.
-  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
-  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
-  Re-ran all four pending control/adapter suites together: 18 cases passed.
-- [x] 12p Migrate source graph/refresh/lookup and selection lookup controls.
-  Test: real `actions-lookup-views.test.tsx` before/after cached source/graph load,
-  explicit lookup/reload and error behavior; selection lookup counts, existing action/
-  hygiene/view/specimen regressions, full typecheck/theme/build and reviewer pixel diff.
-  Verified 2026-11-30: supplied reviewer diff after 90f53613 covers this migration;
-  all 110 light/dark images match, zero changed pixels at channel tolerance 8.
-  Re-ran all four pending control/adapter suites together: 18 cases passed.
-- [x] 12q Share successful-command notifications between legacy IPC and catalogue calls.
-  Test: `actions-events.test.ts` exact property/note/link/review/tag/file events, silent
-  reads/failures, actual catalogue dispatch and out-of-order workspace isolation; Rust
-  dispatch-metadata success/failure/legacy tests, catalogue/priority/IPC regressions,
-  full typecheck and Electron build. Internal host metadata must not reach public results.
-  Passed: seven notification cases, 22 focused TS catalogue/priority/contract cases,
-  all 12 host action tests, full typecheck and Electron build. The extracted legacy
-  rules/sets match byte for byte after indentation. No view/control or CSS changed.
+- [x] 12k/m/n/p/q Migrate shared property/formula controls, note/status adapters and
+  source lookup controls, and share legacy notifications with successful catalogue calls.
+  Completed separately in c160a6d1, 7b34e9df, b55143aa, 989287d0 and 6e025e98.
+  Tests: real before/after actions-property/formula/lookup-views and library-adapters,
+  actions-events, host dispatch metadata, full typecheck/theme/build and reviewer diff.
+  Verified 2026-11-30: reviewer diff after 90f53613 covers all five; 110 light/dark
+  images match, zero changed pixels at tolerance 8. All 18 pending control/adapter
+  cases passed again. Run 6 retains each migration's detailed evidence and limits.
+- [x] 12r Add typed Rust fill recipe/gallery/import/export/validation/estimate actions.
+  Test: portable library_fill_recipes closed/nested/default/JSON/scope/schema/routes;
+  real-host recipe normalization, import safety and eligible-scope parity.
+  Passed: all portable tests plus the three focused recipe/schema tests and the real
+  host recipe test. Eight actions; nested recipes/rules are closed and defaultable.
+- [ ] 12s Add typed Rust fill run lifecycle/answer/review/undo actions.
+  Test: portable library_fill_runs exact JSON/invalid envelopes/routes; real-host
+  ordered rule/AI proposals, evidence, token accounting, review guards and undo parity.
+- [ ] 12t Add typed Rust fill cell provenance/refill/candidate actions.
+  Test: portable library_fill_cells closed/default/JSON/routes; real-host stale/edited
+  marks, refill filters, keep/use-answer and journal undo parity.
+- [ ] 12u Migrate fill recipe/review/cell controls' supported desktop calls.
+  Test: real before/after actions-fill-views recipe/estimate/review/passages/error,
+  cell provenance/refill controls; action/view/specimen regressions, full typecheck,
+  theme/build and reviewer pixel diff. Main's provider driver remains in item 12.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.

@@ -4,6 +4,7 @@ mod contract;
 pub use contract::*;
 pub mod control;
 mod desktop;
+pub mod fill_recipes;
 pub mod formulas;
 pub mod hygiene;
 pub mod library;

@@ -969,6 +969,103 @@ mod tests {
         });
     }
     #[test]
+    fn actions_fill_recipes_keep_store_normalization_import_safety_and_scope_precedence() {
+        with_action_host(|legacy, run| {
+            let recipe = json!({"id":"fill-proof","name":"  Proof  ","property":" Score ","shape":"number","method":"rule","rule":{"kind":"formula","formula":"0"},"budget":0,"onChange":"unknown","dailyTokens":0});
+            let validated = run("library.fill.recipe.validate", json!({"recipe":recipe}));
+            assert_eq!(
+                validated,
+                legacy("store_fill_validate", json!({"recipe":recipe}))
+            );
+            assert_eq!(validated["name"], "Proof");
+            assert_eq!(validated["property"], "Score");
+            assert_eq!(validated["budget"], 16000);
+            assert_eq!(validated["onChange"], "mark");
+            assert_eq!(validated["dailyTokens"], 250000);
+            assert_eq!(
+                run("library.fill.starters", json!({})),
+                legacy("store_fill_starters", json!({}))
+            );
+            assert_eq!(run("library.fill.recipes", json!({})), json!([]));
+            let mut automatic = recipe.clone();
+            automatic["auto"] = json!(true);
+            automatic["onChange"] = json!("refill");
+            let saved = run("library.fill.recipe.save", json!({"recipe":automatic}));
+            assert!(saved["autoSince"].as_i64().unwrap() > 0);
+            assert_eq!(
+                run("library.fill.recipe.save", json!({"recipe":saved}))["autoSince"],
+                saved["autoSince"]
+            );
+            assert_eq!(
+                run("library.fill.recipes", json!({})),
+                legacy("store_fill_recipes", json!({}))
+            );
+            let exported = run("library.fill.recipe.export", json!({"recipe":saved}));
+            assert_eq!(
+                exported,
+                legacy("store_fill_recipe_export", json!({"recipe":saved}))
+            );
+            let text: Value = serde_json::from_str(exported["text"].as_str().unwrap()).unwrap();
+            assert!(text.get("id").is_none());
+            assert!(text.get("autoSince").is_none());
+            let imported = run(
+                "library.fill.recipe.import",
+                json!({"text":exported["text"]}),
+            );
+            assert_ne!(imported["id"], saved["id"]);
+            assert_eq!(imported["auto"], false);
+            assert_eq!(imported["onChange"], "mark");
+            assert_eq!(
+                run("library.fill.recipes", json!({}))
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                1
+            );
+            let a = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"A","indexStatus":"metadata"}}),
+            );
+            let b = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"B","indexStatus":"metadata","properties":{"Score":12}}}),
+            );
+            let c = run("library.collection.create", json!({"name":"Scope"}));
+            run(
+                "library.collection.membership",
+                json!({"collectionId":c["id"],"ids":[a["id"]]}),
+            );
+            for scope in [
+                json!({}),
+                json!({"ids":null,"all":false}),
+                json!({"ids":[],"all":true}),
+                json!({"collectionId":c["id"]}),
+                json!({"ids":[b["id"]],"all":true,"collectionId":c["id"],"again":false}),
+            ] {
+                let mut args = scope;
+                args["recipe"] = recipe.clone();
+                assert_eq!(
+                    run("library.fill.estimate", args.clone()),
+                    legacy("store_fill_estimate", args)
+                );
+            }
+            assert_eq!(
+                run("library.fill.estimate", json!({"recipe":recipe}))["sources"],
+                0
+            );
+            let estimate = run("library.fill.estimate", json!({"recipe":recipe,"all":true}));
+            assert_eq!(estimate["sources"], 2);
+            assert_eq!(estimate["eligible"], 1);
+            assert_eq!(estimate["skipped"], 1);
+            assert_eq!(
+                run("library.fill.recipe.delete", json!({"id":saved["id"]})),
+                Value::Null
+            );
+            assert_eq!(run("library.fill.recipes", json!({})), json!([]));
+        });
+    }
+
+    #[test]
     fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
         let mut request = envelope(
             "library.source.refresh",
