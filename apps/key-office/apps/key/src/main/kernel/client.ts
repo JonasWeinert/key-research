@@ -20,6 +20,8 @@ export interface KernelClientOptions {
   plugins: string;
   /** Third-party plugin package folders in developer mode (K5): declared, off until enabled. */
   packages?: string[];
+  /** Key's own WASM plugin packages (plugins/packages, K8): declared like first-party manifests. */
+  firstPartyPackages?: string[];
   /** Where kernel.secrets keeps its file; secrets commands fail without it. */
   secretsDir?: string;
   secretsBackend?: "local" | "keychain";
@@ -62,7 +64,7 @@ export class KernelClient {
   private process(): RustHost {
     if (this.host) return this.host;
     mkdirSync(this.options.dataDir, { recursive: true });
-    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins, ...(this.options.packages ?? []).flatMap((p) => ["--plugin-package", p])];
+    const args = ["--data-dir", this.options.dataDir, "--plugins", this.options.plugins, ...(this.options.packages ?? []).flatMap((p) => ["--plugin-package", p]), ...(this.options.firstPartyPackages ?? []).flatMap((p) => ["--first-party-package", p])];
     if (this.options.secretsDir) args.push("--secrets-dir", this.options.secretsDir, "--secrets-backend", this.options.secretsBackend ?? "local");
     const host: RustHost = new RustHost({
       executable: this.options.executable, args, label: "Key's kernel",
