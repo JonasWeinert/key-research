@@ -1,3 +1,4 @@
 //! Shared connected-folder operations. No UI or application state.
 pub mod content;
 pub mod windows;
+pub mod save;
