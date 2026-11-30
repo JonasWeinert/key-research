@@ -77,8 +77,26 @@ export function citeParamItems(href: string | null | undefined): CiteItemRef[] |
   }
 }
 
+/** Recognise the public wire envelope without treating arbitrary web links as sources.
+ * Full metadata validation and URL construction belong to the Rust host. The host may be
+ * configured by another Key installation, so recognition is independent of this app's host. */
+export function publicCitationSource(href: string | null | undefined): string | null {
+  if (!href || href.length > 16000) return null;
+  try {
+    const u = new URL(href);
+    if (u.protocol !== "https:" || u.username || u.password || !/^\/r\/[^/]+$/.test(u.pathname)) return null;
+    for (const key of ["k", "w", "m"]) if (u.searchParams.getAll(key).length !== 1 || !u.searchParams.get(key)) return null;
+    if (!/^[A-Za-z0-9_-]{1,2048}$/.test(u.searchParams.get("m")!)) return null;
+    const publicId = decodeURIComponent(u.pathname.slice(3));
+    if (!(publicId === "-" || /^(doi|isbn|arxiv|pmid|pmcid|url):.+$/s.test(publicId))) return null;
+    return u.searchParams.get("k");
+  } catch { return null; }
+}
+
 /** The works a Key citation address names (its `cite` parameter, or the source and page). */
 export function parseCiteHref(href: string | null | undefined): CiteItemRef[] | null {
+  const publicId = publicCitationSource(href);
+  if (publicId) return citeParamItems(href) ?? [{ id: publicId }];
   if (!href?.startsWith(SOURCE_HREF_PREFIX)) return null;
   const cited = citeParamItems(href);
   if (cited) return cited;

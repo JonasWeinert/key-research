@@ -1,3 +1,4 @@
+import { publicCitationSource } from "@key/office-kit/citations/model";
 import type { ReactNode, Ref } from "react";
 import type { CitationsApi } from "@key/office-kit/citations/surface";
 import type { CitedWork, WorkCardHandle, WorkCardRequest } from "@key/office-kit/host/integration";
@@ -227,6 +228,11 @@ function citedPageAnchor(href: string): string | undefined {
 }
 
 export function itemFromHref(href: string | null | undefined): ItemLink | null {
+  const publicId = publicCitationSource(href);
+  if (publicId) {
+    const anchor = citedPageAnchor(href!);
+    return { kind: "source", id: publicId, ...(anchor ? { anchor } : {}) };
+  }
   if (!href || !href.startsWith(ITEM_HREF_PREFIX)) return null;
   // `?page=3` from older notes; `?cite=…` on citations (see citations.ts).
   const match = /^([a-z]+)\/([^?#]+)(?:\?(?:page=(\d+)|[^#]*))?(?:#(.+))?$/.exec(href.slice(ITEM_HREF_PREFIX.length));

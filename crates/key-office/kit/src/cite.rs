@@ -5,6 +5,17 @@
 //! part; PPTX: run links and tags).
 
 use serde::{Deserialize, Serialize};
+// Compile the same pure implementation in this independent office workspace. This avoids
+// pulling the library store/CSL engine into the Office host or maintaining another parser.
+#[path = "../../../key-cite/src/links.rs"]
+#[allow(dead_code)]
+mod public_links;
+
+fn public_link(href: &str) -> Option<public_links::CitationLink> {
+    if !href.starts_with("https://") { return None; }
+    let u = url::Url::parse(href).ok()?;
+    public_links::parse(&u.origin().ascii_serialization(), href).ok()
+}
 
 /// One cited work, the same shape as Key's note `CiteItem` (`renderer/cite.ts`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -29,7 +40,7 @@ pub struct CiteItemRef {
 
 /// Whether a link is a Key citation (or another link to Key's library).
 pub fn is_key_link(href: &str) -> bool {
-    href.starts_with("key://source/")
+    href.starts_with("key://source/") || public_link(href).is_some()
 }
 
 /// `%XX` escapes (and `+` as a space) decoded; invalid UTF-8 is replaced.
@@ -54,7 +65,8 @@ pub fn percent_decode(s: &str) -> String {
 
 /// The works a Key citation address names: its `cite` parameter, else its source.
 pub fn items_of_href(href: &str) -> Vec<CiteItemRef> {
-    let rest = href.strip_prefix("key://source/").unwrap_or("");
+    let public = public_link(href);
+    let rest = if public.is_some() { href.split_once("/r/").map_or("", |(_, r)| r) } else { href.strip_prefix("key://source/").unwrap_or("") };
     let rest = rest.split('#').next().unwrap_or("");
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
     if let Some(raw) = query.split('&').find_map(|p| p.strip_prefix("cite="))
@@ -65,7 +77,7 @@ pub fn items_of_href(href: &str) -> Vec<CiteItemRef> {
             return items;
         }
     }
-    let id = percent_decode(path);
+    let id = public.map_or_else(|| percent_decode(path), |l| l.key_id);
     if id.is_empty() { Vec::new() } else { vec![CiteItemRef { id, ..Default::default() }] }
 }
 
@@ -166,6 +178,16 @@ impl CiteIds {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn public_addresses_keep_citations_editable() {
+        let href = public_links::citation_href("https://custom.example", "ws", &serde_json::json!({"DOI":"10.1000/x"}), &serde_json::json!([{"id":"s1","locator":"12"},{"id":"s2"}])).unwrap();
+        assert!(is_key_link(&href));
+        let items = items_of_href(&href);
+        assert_eq!(items.len(),2); assert_eq!(items[0].locator.as_deref(),Some("12"));
+        assert!(!is_key_link("https://example.org/r/-?k=a&w=b&m=invalid"));
+        assert!(items_of_href("https://example.org/?cite=%5B%7B%22id%22%3A%22x%22%7D%5D").is_empty());
+    }
 
     #[test]
     fn an_address_names_its_cited_works_or_its_source() {

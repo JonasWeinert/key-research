@@ -54,6 +54,13 @@ profile environment. Check free disk before work and stop below 25 GB.
 - Citation groups retain the legacy `cite` parameter in addition to D1's k/w/m; removing it
   would lose locators, prefixes and additional works on export and reimport.
 
+- Office engine submodules (`vendor/key-docx` and `vendor/key-pptx`) are absent in this
+  worktree. Full Office workspace tests cannot resolve their manifests. A small standalone
+  test manifest in `sites/cite/office-link-tests/` compiles the actual Rust citation source
+  and shared parser directly; engine round-trip verification remains a reconciliation check.
+- The Office workspace compiles the exact pure `key-cite/src/links.rs` source by path,
+  avoiding a duplicate Rust parser and a dependency on the library/CSL engine.
+
 ## Checklist
 
 - [x] 0 Plan written — test: inspected program rules, source paths, clean git status and 106 GB free.
@@ -64,7 +71,7 @@ profile environment. Check free disk before work and stop below 25 GB.
 - [x] 5 Render safe public references and registry links — test: site model unit tests including malicious input.
 - [x] 6 Add accessible light/dark page and explanation — test: static document checks and headless page assertions.
 - [x] 7 Build static Worker assets and deployment README — test: build output/config checks (no deploy).
-- [ ] 8 Recognise public citations while retaining legacy links — test: office-kit and note recognition tests.
+- [x] 8 Recognise public citations while retaining legacy links — test: office-kit and note recognition tests.
 - [ ] 9 Use host links in notes, copy-link and Markdown/HTML paths — test: note citation integration/export tests.
 - [ ] 10 Carry public links in Office citations — test: Office action/provider and Rust recognition tests.
 - [ ] 11 Route citation deep links to their workspace or offer add — test: deep-link routing with mocked host/source move.
