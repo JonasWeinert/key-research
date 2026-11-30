@@ -21,6 +21,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check:theme-colors": "node tools/check-theme-colors.mjs",
     "check:layers": "node tools/check-layers.mjs",
+    "plugins:packages": "node tools/plugin-packages.mjs",
     "check:ownership": "node scripts/ownership.mjs",
     "check:ui-standards": "node tools/check-ui-standards.mjs",
     "test:ui-standards": "node --test tools/check-ui-standards.test.mjs",

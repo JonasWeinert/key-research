@@ -32,7 +32,8 @@ export default defineConfig({
         ),
       },
     },
-    server: { port: 5199 },
+    // Plugin packages' ui/ (plugins/<id>) sit outside this package.
+    server: { port: 5199, fs: { allow: [resolve(__dirname, "../../..")] } },
     build: {
       rollupOptions: {
         input: {
