@@ -95,6 +95,7 @@ export class DatabaseClient {
   private requestId = 0;
   private epoch = 0;
   private disposed = false;
+  private suspended = false;
   private pending: Pending[] = [];
   private applying = false;
   private refreshAfterApply = false;
@@ -135,8 +136,9 @@ export class DatabaseClient {
   subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   private notify() { for (const listener of this.listeners) listener(); }
   async open() {
+    if (this.suspended && this.opened) return this.opened;
     const opened = await this.commands.open(this.databaseId);
-    if (this.disposed) return opened;
+    if (this.disposed || this.suspended) return opened;
     if (this.applying && this.opened && opened.revision > this.opened.revision) { this.deferredDatabaseRevision = Math.max(this.deferredDatabaseRevision, opened.revision); return this.opened; }
     if (!this.opened || opened.revision >= this.opened.revision) { this.opened = opened; this.projectedSchema = undefined; }
     this.changedProjection();
@@ -151,6 +153,7 @@ export class DatabaseClient {
     return this.projectedSchema;
   }
   get revision() { return this.opened?.revision; }
+  get isSuspended() { return this.suspended; }
   get rowVersion() { return this.cacheRevision; }
   get rowCount() { return this.opened ? this.projection().length : undefined; }
   get databaseRowCount() { return this.opened?.rowCount; }
@@ -211,6 +214,7 @@ export class DatabaseClient {
   }
   private invalidateWatches() { for (const ref of this.watched) ref.token = undefined; }
   private eventRefresh() {
+    if (this.suspended) return;
     if (this.applying) { this.refreshAfterApply = true; this.epoch++; this.inFlight.clear(); }
     else { this.invalidateWatches(); this.discardStaleOnRefresh = true; this.refresh(); }
   }
@@ -233,6 +237,18 @@ export class DatabaseClient {
     for (const page of this.inFlight.keys()) if (!this.desired.has(page)) this.inFlight.delete(page);
   }
   setPriority(priority: "foreground" | "visible") { this.priority = priority; }
+  /** Hidden panes release their windows and do not reload them on background events. */
+  setSuspended(suspended: boolean) {
+    if (this.disposed || this.suspended === suspended) return;
+    this.suspended = suspended;
+    if (suspended) {
+      this.invalidateWatches();
+      this.invalidate();
+      this.notify();
+    } else {
+      this.refresh();
+    }
+  }
   /** Requests the visible range and one page of margin on either side. */
   setViewport(view: DatabaseViewSpec, offset: number, count: number, priority: "foreground" | "visible" = "foreground") {
     this.setViewportRanges(view, [{ offset, count }], priority);
@@ -254,16 +270,19 @@ export class DatabaseClient {
   }
   private invalidate() { this.epoch++; this.windows.clear(); this.cacheRevision = undefined; this.discardStaleOnRefresh = false; this.staleWindows.clear(); this.inFlight.clear(); this.windowTotal = undefined; this.windowGroups = []; this.changedProjection(); }
   refresh() {
-    if (this.disposed) return;
+    if (this.disposed || this.suspended) return;
     this.epoch++;
     this.inFlight.clear();
     this.staleWindows = new Set(this.windows.keys());
     // Keep the visible rows until their replacement arrives.
-    void this.open().then(() => this.fetchDesired()).catch(error => { this.error = error; this.notify(); });
+    const epoch = this.epoch;
+    void this.open().then(() => this.fetchDesired()).catch(error => {
+      if (!this.disposed && !this.suspended && this.epoch === epoch) { this.error = error; this.notify(); }
+    });
     this.notify();
   }
   private fetchDesired() {
-    if (!this.opened || this.disposed || (this.applying && this.refreshAfterApply)) return;
+    if (!this.opened || this.disposed || this.suspended || (this.applying && this.refreshAfterApply)) return;
     for (const offset of this.desired) {
       if ((this.windows.has(offset) && !this.staleWindows.has(offset)) || this.inFlight.has(offset)) continue;
       const epoch = this.epoch;

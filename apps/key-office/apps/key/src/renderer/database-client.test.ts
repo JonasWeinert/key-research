@@ -147,6 +147,60 @@ describe("database client", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("releases windows while hidden, finishes writes, and reloads on return", async () => {
+    const { client, commands, calls, listeners, setRevision } = fixture();
+    client.setViewport({}, 0, 20);
+    await client.open(); await settled();
+    expect(client.rowAt(0)?.row.id).toBe("r0");
+    const write = deferred<DatabaseApply>();
+    vi.spyOn(commands, "apply").mockReturnValueOnce(write.promise);
+    const pending = client.apply([{ type: "setCell", rowId: "r0", columnId: "title", value: "Edited" }]);
+    client.setSuspended(true);
+    expect(client.cachedWindowCount).toBe(0);
+    expect(client.rowAt(0)).toBeUndefined();
+    const before = calls.length;
+    listeners.get("library-changed")?.(null);
+    listeners.get("database-changed")?.({ workspaceId: "w", databaseId: "db", revision: 2 });
+    setRevision(2);
+    write.resolve({ revision: 2, rows: [], deletedRowIds: [], entry: null });
+    await pending; await settled();
+    expect(calls).toHaveLength(before);
+    expect(client.cachedWindowCount).toBe(0);
+    client.setSuspended(false);
+    await settled();
+    expect(client.rowAt(0)?.row.id).toBe("r0");
+    expect(calls.slice(before).some(call => call.command === "store_database_open")).toBe(true);
+    expect(calls.slice(before).some(call => call.command === "store_database_window")).toBe(true);
+    client.dispose();
+  });
+
+  it("discards a window that completes after the pane is hidden", async () => {
+    const { client, commands } = fixture();
+    const response = deferred<Awaited<ReturnType<typeof commands.window>>>();
+    vi.spyOn(commands, "window").mockReturnValueOnce(response.promise);
+    client.setViewport({}, 0, 1);
+    await client.open();
+    client.setSuspended(true);
+    response.resolve({ revision: 1, total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Source", exists: true }], rows: [row(0)] });
+    await settled();
+    expect(client.cachedWindowCount).toBe(0);
+    expect(client.groupRefs).toEqual([]);
+    client.dispose();
+  });
+
+  it("ignores a refresh failure after the pane is hidden", async () => {
+    const { client, commands } = fixture();
+    await client.open();
+    const response = deferred<Awaited<ReturnType<typeof commands.open>>>();
+    vi.spyOn(commands, "open").mockReturnValueOnce(response.promise);
+    client.refresh();
+    client.setSuspended(true);
+    response.reject(new Error("Database was put away"));
+    await settled();
+    expect(client.error).toBeNull();
+    client.dispose();
+  });
+
   it("shows queued edits immediately and sends each batch at the returned revision", async () => {
     const { client, commands } = fixture();
     await client.open();

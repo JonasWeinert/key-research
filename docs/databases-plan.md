@@ -390,6 +390,13 @@ what you touched until the last phase.
 
 ## Progress and deviations
 
+- Phase 7.4 review in progress: hidden panes now release renderer windows and do not
+  refresh until visible, while pending writes finish. Late window results and canceled
+  refresh errors are discarded. The relation picker preserves row anchors and filters
+  them when binding whole subjects; target-database suggestions and calendar cards now
+  show bound subject titles. Fifty focused tests and Electron typecheck passed. The full
+  diff review remains open, as does 6c.7's bounded relation paging.
+
 - Phase 7.3 removes unused database declarations, imports and parameters. Thirteen
   focused renderer test files (67 tests) and workspace typecheck passed. The extra
   unused-declaration check flags React imports required by the classic JSX test

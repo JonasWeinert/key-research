@@ -52,6 +52,43 @@ describe("relation cell picker", () => {
     await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
     expect(save).toHaveBeenCalledWith([{ kind: "record", id: "target", anchor: "row:row" }]);
   });
+  it("uses the subject title for a bound row in a target database", async () => {
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { titleColumn: "title", columns: [], views: [] } } as T;
+      if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", subject: { kind: "source", id: "s" }, cells: { title: "Old title" } }], total: 1, groups: [], resolvedRefs: [{ kind: "source", id: "s", title: "Current title", exists: true }] } as T;
+      throw Error(command);
+    };
+    await act(async () => {
+      root.render(<DatabaseRelationEditor column={{ ...column, config: { targetDatabase: "target" } }} value={[]} invoke={invoke} workspaceId="w" onSave={() => {}} onCancel={() => {}} onMove={() => {}} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(document.querySelector(".ne-menu")?.textContent).toContain("Current title");
+    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Old title");
+  });
+  it("preserves row anchors from title search and excludes them for subjects", async () => {
+    search.mockResolvedValue([]);
+    const invoke: Invoke = async <T,>(command: string) => {
+      if (command === "store_find") return { titles: [{ id: "db", title: "Task row", detail: "Tasks", anchor: "row:r1" }, { id: "page", title: "Whole page" }] } as T;
+      throw Error(command);
+    };
+    const save = vi.fn();
+    const props = { column: { ...column, config: { kinds: ["record"] } }, value: [], invoke, workspaceId: "w", onSave: save, onCancel: () => {}, onMove: () => {} };
+    await act(async () => {
+      root.render(<DatabaseRelationEditor {...props} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const suggestion = [...document.querySelectorAll<HTMLButtonElement>(".ne-menu-item")].find(button => button.textContent?.includes("Task row"));
+    expect(suggestion).toBeDefined();
+    await act(async () => suggestion!.click());
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Done")!.click());
+    expect(save).toHaveBeenCalledWith([{ kind: "record", id: "db", anchor: "row:r1" }]);
+    await act(async () => {
+      root.render(<DatabaseRelationEditor {...props} allowAnchors={false} />);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(document.querySelector(".ne-menu")?.textContent).not.toContain("Task row");
+    expect(document.querySelector(".ne-menu")?.textContent).toContain("Whole page");
+  });
   it("excludes anchored items when selecting row subjects", async () => {
     search.mockResolvedValue([{ kind: "note", id: "n", title: "Whole note" }, { kind: "note", id: "n", title: "Section", anchor: "heading:a" }]);
     const invoke: Invoke = async <T,>() => null as T;

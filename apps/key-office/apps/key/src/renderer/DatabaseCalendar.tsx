@@ -1,6 +1,7 @@
 import { Button } from "@key/design-system";
 import { useEffect, useRef, useState } from "react";
-import type { DatabaseWindowRow } from "./database-client";
+import type { DatabaseWindowRow, ResolvedDatabaseRef } from "./database-client";
+import { displayCell } from "./database-cell-model";
 import { calendarRange, dayNumber, shiftCalendarAnchor } from "./database-calendar-model";
 import { calendarWeekSegments } from "./database-calendar-layout";
 import { Popover } from "./db-ui";
@@ -8,9 +9,10 @@ import { Popover } from "./db-ui";
 type Mode = "month" | "week";
 
 /** Displays host-filtered rows; membership and ordering are supplied by the host. */
-export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, undated, onAnchor, onMode, onAdd, onMove, onOpen }: {
+export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, undated, datedRefs = [], undatedRefs = [], onAnchor, onMode, onAdd, onMove, onOpen }: {
   anchor: string; mode: Mode; dateColumn: string; titleColumn: string;
   rows: DatabaseWindowRow[]; undated: DatabaseWindowRow[];
+  datedRefs?: ResolvedDatabaseRef[]; undatedRefs?: ResolvedDatabaseRef[];
   onAnchor: (date: string) => void; onMode: (mode: Mode) => void;
   onAdd: (date: string) => void; onMove: (row: DatabaseWindowRow, date: string, sourceDay?: string) => void;
   onOpen: (row: DatabaseWindowRow) => void;
@@ -31,9 +33,11 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
   const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const titleField = { id: titleColumn, name: "", type: "title", config: {} };
+  const title = (row: DatabaseWindowRow, refs: ResolvedDatabaseRef[]) => displayCell(titleField, row, refs) || "Untitled";
   const card = (row: DatabaseWindowRow, day?: string) => <Button type="button" key={row.id} className="key-db-calendar-card" draggable
     onDragStart={event => { dragging.current = { row, day }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", row.id); }}
-    onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(row)}>{String(row.cells[titleColumn] || "Untitled")}</Button>;
+    onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(row)}>{title(row, undatedRefs)}</Button>;
   return <section className="key-db-calendar" aria-label="Calendar">
     <header className="key-db-calendar-toolbar">
       <Button type="button" aria-label="Previous period" onClick={() => onAnchor(shiftCalendarAnchor(anchor, mode, -1))}>‹</Button>
@@ -59,12 +63,12 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
             </div>;
           })}
           <div className="key-db-calendar-segments">{segments.filter(segment => segment.lane < slots).map(segment => <div key={segment.row.id} className="key-db-calendar-segment" style={{ gridColumn: `${segment.start + 1} / ${segment.end + 2}`, top: 30 + segment.lane * 24 }}>
-            <Button type="button" className="key-db-calendar-card" draggable onDragStart={event => { const rect = event.currentTarget.getBoundingClientRect(); const part = rect.width ? Math.max(0, Math.min(segment.end - segment.start, Math.floor((event.clientX - rect.left) / rect.width * (segment.end - segment.start + 1)))) : 0; dragging.current = { row: segment.row, day: weekDays[segment.start + part] }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", segment.row.id); }} onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(segment.row)}>{String(segment.row.cells[titleColumn] || "Untitled")}</Button>
+            <Button type="button" className="key-db-calendar-card" draggable onDragStart={event => { const rect = event.currentTarget.getBoundingClientRect(); const part = rect.width ? Math.max(0, Math.min(segment.end - segment.start, Math.floor((event.clientX - rect.left) / rect.width * (segment.end - segment.start + 1)))) : 0; dragging.current = { row: segment.row, day: weekDays[segment.start + part] }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", segment.row.id); }} onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(segment.row)}>{title(segment.row, datedRefs)}</Button>
           </div>)}</div>
         </div>;
       })}
     </div>
-    {more && <Popover anchor={more.anchor} label={`Rows on ${more.day}`} onClose={() => setMore(undefined)}>{more.rows.map(row => <Button type="button" key={row.id} onClick={() => { setMore(undefined); onOpen(row); }}>{String(row.cells[titleColumn] || "Untitled")}</Button>)}</Popover>}
+    {more && <Popover anchor={more.anchor} label={`Rows on ${more.day}`} onClose={() => setMore(undefined)}>{more.rows.map(row => <Button type="button" key={row.id} onClick={() => { setMore(undefined); onOpen(row); }}>{title(row, datedRefs)}</Button>)}</Popover>}
     <aside className="key-db-calendar-tray" aria-label="No date"><strong>No date</strong>{undated.map(row => card(row))}</aside>
   </section>;
 }

@@ -37,15 +37,26 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
         const commands = databaseCommands(invoke, workspaceId);
         const opened = await commands.open(config.targetDatabase);
         const page = await commands.window(config.targetDatabase, { search: query }, 0, 30);
-        return page.rows.map(row => ({ id: config.targetDatabase!, itemKind: "record" as const, anchor: `row:${row.id}`, title: String(row.cells[opened.schema.titleColumn] ?? "Untitled") }));
+        return page.rows.map(row => {
+          const item = row.subject;
+          const subject = item && page.resolvedRefs.find(ref =>
+            ref.kind === item.kind && ref.id === item.id && (ref.anchor ?? null) === (item.anchor ?? null));
+          return {
+            id: config.targetDatabase!, itemKind: "record" as const, anchor: `row:${row.id}`,
+            title: subject?.exists ? subject.title : String(row.cells[opened.schema.titleColumn] ?? "Untitled"),
+          };
+        });
       }
       const wantRecords = !config.kinds || config.kinds.includes("record");
       const [targets, pages] = await Promise.all([
         linkTargets(invoke, workspaceId, query.trim(), config.kinds, allowAnchors ? 12 : 60),
-        wantRecords ? invoke<{ titles: { id: string; title: string; detail?: string }[] }>("store_find", { text: query.trim(), kinds: ["record"], phase: "titles", limit: 12 }, workspaceId) : Promise.resolve({ titles: [] }),
+        wantRecords ? invoke<{ titles: { id: string; title: string; detail?: string; anchor?: string | null }[] }>("store_find", { text: query.trim(), kinds: ["record"], phase: "titles", limit: allowAnchors ? 12 : 60 }, workspaceId) : Promise.resolve({ titles: [] }),
       ]);
       const other = targets.filter(target => allowAnchors || !target.anchor).map(targetRef);
-      const records: SourceRef[] = pages.titles.map(page => ({ id: page.id, title: page.title, detail: page.detail, itemKind: "record" }));
+      const records: SourceRef[] = pages.titles.filter(page => allowAnchors || !page.anchor).map(page => ({
+        id: page.id, title: page.title, detail: page.detail, itemKind: "record",
+        ...(page.anchor ? { anchor: page.anchor } : {}),
+      }));
       return records.length ? [...records.slice(0, 6), ...other.slice(0, 12 - Math.min(records.length, 6))] : other.slice(0, 12);
     };
     void search().then(found => { if (active) setSuggestions(found); }).catch(() => { if (active) setSuggestions([]); }).finally(() => { if (active) setLoading(false); });

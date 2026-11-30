@@ -84,7 +84,7 @@ export default function UserDatabasePage(
     selectRange,
     saveView,
     updateView,
-  } = useDatabaseTable({ databaseId: record.id, workspaceId, invoke, on, focused, reportError });
+  } = useDatabaseTable({ databaseId: record.id, workspaceId, invoke, on, focused, visible, reportError });
   const [nestedDrop, setNestedDrop] = useState<{ id: string; zone: NestedDrop; depth: number }>();
   const [newRow, setNewRow] = useState<string>();
   const [rowMenu, setRowMenu] = useState<
@@ -142,7 +142,7 @@ export default function UserDatabasePage(
     }
   };
   useEffect(() => {
-    if (!client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
+    if (!visible || !client?.schema || total === undefined || !reveal || handledReveal.current === reveal.token) return;
     if (client.schema.views.length && (!savedView || savedView.id !== viewId)) return;
     let active = true;
     void databaseCommands(invoke, workspaceId).rowPosition(record.id, reveal.rowId, spec).then((index) => {
@@ -177,9 +177,10 @@ export default function UserDatabasePage(
     invoke,
     workspaceId,
     record.id,
+    visible,
   ]);
   useEffect(() => {
-    if (revealScroll === undefined || !client) return;
+    if (!visible || revealScroll === undefined || !client) return;
     const group = client.groups.find((group) =>
       revealScroll >= group.offset && revealScroll < group.offset + group.count
     );
@@ -507,6 +508,7 @@ export default function UserDatabasePage(
     const settings = layout === "calendar" ? { ...layoutOptions?.calendar, dateColumn: column.id, mode: layoutOptions?.calendar?.mode ?? "month" } : { ...layoutOptions?.timeline, startColumn: column.id, endColumn: undefined, zoom: layoutOptions?.timeline?.zoom ?? "week", properties: layoutOptions?.timeline?.properties ?? [] };
     void rowAction(async () => { await client.apply([{ type: "addColumn", column }, { type: "updateView", view: { ...savedView, options: { ...options, [layout]: settings } } }]); await client.open(); });
   };
+  if (!visible) return null;
   return (
     <section ref={page} className="key-user-database" aria-label="Database">
       <DatabaseViewTabs

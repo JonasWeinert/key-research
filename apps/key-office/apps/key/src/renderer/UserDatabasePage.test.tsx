@@ -82,4 +82,31 @@ describe("table database page", () => {
     expect(host.textContent).toContain("row-45000");
     expect(host.textContent).not.toContain("row-0");
   });
+  it("does not reopen a hidden database on library events", async () => {
+    const calls: string[] = [];
+    const listeners = new Map<string, (value: unknown) => void>();
+    const invoke: Invoke = async <T,>(command: string) => {
+      calls.push(command);
+      if (command === "store_database_operators") return {} as T;
+      if (command === "store_database_open") return { revision: 1, rowCount: 1, schema: { columns: [{ id: "title", name: "Title", type: "title", config: {} }], titleColumn: "title", views: [] } } as T;
+      if (command === "store_database_window") return { revision: 1, rows: [{ id: "row", rank: "A", subject: null, cells: {}, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }], groups: [], total: 1, resolvedRefs: [] } as T;
+      throw Error(command);
+    };
+    const on = (event: string, callback: (value: unknown) => void) => { listeners.set(event, callback); return () => listeners.delete(event); };
+    const record = { id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } };
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible={false} />); await flush(); });
+    expect(calls).toEqual([]);
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+    expect(host.textContent).toContain("row");
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible={false} />); await flush(); });
+    expect(host.textContent).toBe("");
+    const before = calls.length;
+    await act(async () => { listeners.get("library-changed")?.(null); await flush(); });
+    expect(calls).toHaveLength(before);
+    await act(async () => { root.render(<UserDatabasePage record={record} workspaceId="w" invoke={invoke} on={on} visible />); await flush(); });
+    await act(async () => { await flush(); });
+    expect(calls.slice(before)).toContain("store_database_window");
+    expect(host.textContent).toContain("row");
+  });
 });

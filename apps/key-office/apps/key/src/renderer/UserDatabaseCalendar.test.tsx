@@ -53,3 +53,23 @@ it("replaces calendar pages with bounded host windows", async () => {
   expect(host.textContent).not.toContain("Row 0"); expect(host.textContent).toContain("Row 200");
   await act(async () => root.unmount()); host.remove();
 });
+
+it("uses each calendar window's resolved subjects for bound row titles", async () => {
+  const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
+  const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+    if (command === "store_database_open") return { revision: 1, rowCount: 2, schema: { titleColumn: "title", columns: [{ id: "title", name: "Title", type: "title", config: {} }, { id: "date", name: "Date", type: "date", config: {} }], views: [{ id: "c", name: "Calendar", layout: "calendar", options: { calendar: { dateColumn: "date", mode: "month" } } }] } } as T;
+    if (command === "store_database_operators") return {} as T;
+    if (command === "store_database_window") {
+      const undated = (args!.view as { filter: { op: string } }).filter.op === "empty";
+      const id = undated ? "undated" : "dated";
+      return { revision: 1, total: 1, groups: [], resolvedRefs: [{ kind: "source", id, title: undated ? "Undated subject" : "Dated subject", exists: true }], rows: [{ id, rank: "A", subject: { kind: "source", id }, cells: { title: "Stale title", date: undated ? null : new Date().toISOString().slice(0, 10) }, revision: 1, createdAt: 0, updatedAt: 0, parentId: null, depth: 0, childCount: 0, childDone: 0, context: false }] } as T;
+    }
+    throw Error(command);
+  };
+  await act(async () => { root.render(<UserDatabasePage record={{ id: "db", kind: "database", title: "Table", body: "", revision: 1, properties: { table: true } }} workspaceId="w" invoke={invoke} on={() => () => {}} visible />); await flush(); });
+  await act(async () => { await flush(); });
+  expect(host.querySelector(".key-db-calendar-segment")?.textContent).toContain("Dated subject");
+  expect(host.querySelector('[aria-label="No date"]')?.textContent).toContain("Undated subject");
+  expect(host.textContent).not.toContain("Stale title");
+  await act(async () => root.unmount()); host.remove();
+});

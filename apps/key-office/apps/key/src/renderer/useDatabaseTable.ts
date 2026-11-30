@@ -13,11 +13,12 @@ interface Options {
   invoke: Invoke;
   on: (event: string, callback: (value: unknown) => void) => () => void;
   focused: boolean;
+  visible?: boolean;
   reportError: (message?: string) => void;
 }
 
 /** Own the host-backed table's view, selection and bounded paging state. */
-export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused, reportError }: Options) {
+export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused, visible = true, reportError }: Options) {
   const [client, setClient] = useState<DatabaseClient>();
   const [, redraw] = useState(0);
   const [selected, setSelected] = useState<Map<string, number>>(new Map());
@@ -35,10 +36,11 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
   useEffect(() => {
     let active = true;
     const next = new DatabaseClient(databaseCommands(invoke, workspaceId), workspaceId, databaseId, on);
+    next.setSuspended(!visible);
     setClient(next);
     const off = next.subscribe(() => redraw((n) => n + 1));
-    void next.open().catch((error) => {
-      if (active) {
+    if (visible) void next.open().catch((error) => {
+      if (active && !next.isSuspended) {
         next.error = error;
         redraw((n) => n + 1);
       }
@@ -49,6 +51,16 @@ export function useDatabaseTable({ databaseId, workspaceId, invoke, on, focused,
       next.dispose();
     };
   }, [invoke, workspaceId, databaseId, on]);
+  useEffect(() => {
+    client?.setSuspended(!visible);
+    if (!visible) {
+      setSelected(new Map());
+      selectionAnchor.current = undefined;
+      for (const token of selectionTokens.current.values()) client?.unwatchToken(token);
+      selectionTokens.current.clear();
+      selectionRequest.current++;
+    }
+  }, [client, visible]);
   useEffect(() => {
     client?.setPriority(focused ? "foreground" : "visible");
   }, [client, focused]);
