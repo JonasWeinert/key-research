@@ -89,6 +89,12 @@ work (105 GB available); preserve cargo environment and use no release build.
 - [x] 11 Wire keyboard/Vim adapters for lists, tables, trees and readers with visible focus.
   Test: `commands/navigation.test.ts` checks focus/selection boundaries and edit protection; specimen tests real focus.
 - [ ] 12 Audit remaining view actions and editor command adapters without breaking local keymaps.
+  BLOCKED: Complete “every action” coverage cannot be verified before A1/A2/A4 register
+  their new views in the reconciled branch. The existing-view audit and note/office/PDF
+  adapters pass `commands/coverage.test.ts`; remaining local migration work is explicitly
+  listed in `commands/coverage.md` (canvas/review/database/file actions, toolbar/context
+  labels and rich-text Vim operators). This item stays open; the passing adapter subset
+  does not prove the full requirement.
   Test: `commands/coverage.test.ts` inventories registered surfaces and verifies adapter command/context contracts.
 - [ ] 13 Build and inspect the mocked keyboard specimen in light and dark.
   Test: static Vite build plus `scripts/keyboard-specimen.cjs`; inspect `/tmp/keyboard-specimen-*.png`.

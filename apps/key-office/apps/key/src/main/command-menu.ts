@@ -1,7 +1,7 @@
 /** Native menus project renderer metadata; execution returns to the owning renderer. */
 import { electronAccelerator, resolvedBinding, type KeyPlatform } from "../shared/command-keys";
 import { validateKeymap, type Keymap } from "../shared/keyboard-settings";
-export interface MenuCommand { id: string; title: string; keys?: Partial<Record<KeyPlatform, readonly string[]>>; when?: Record<string, string | boolean> }
+export interface MenuCommand { id: string; title: string; category?: string; keys?: Partial<Record<KeyPlatform, readonly string[]>>; when?: Record<string, string | boolean> }
 export function menuCommands(input: unknown): MenuCommand[] {
   if (!Array.isArray(input)) return [];
   return input.slice(0, 1000).flatMap(raw => {
@@ -12,7 +12,7 @@ export function menuCommands(input: unknown): MenuCommand[] {
       keys[platform] = validated.keymap.binding ?? [];
     }
     const when = raw.when && typeof raw.when === "object" ? Object.fromEntries(Object.entries(raw.when).filter(([k, v]) => k.length < 80 && (typeof v === "string" || typeof v === "boolean"))) as MenuCommand["when"] : undefined;
-    return [{ id: raw.id, title: raw.title, keys, when }];
+    return [{ id: raw.id, title: raw.title, category: typeof raw.category === "string" ? raw.category.slice(0, 200) : "Reader", keys, when }];
   });
 }
 interface MenuEntry { id?: string; label?: string; accelerator?: string; click?: (...args: any[]) => void; submenu?: any; registerAccelerator?: boolean }

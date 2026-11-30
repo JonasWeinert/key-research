@@ -436,6 +436,8 @@ export interface WorkspaceSummary {
 }
 
 export interface Bridge {
+  viewCommands?(viewId: string): Promise<import("./commands/registry").CommandMetadata[]>;
+  runViewCommand?(viewId: string, id: string): Promise<unknown>;
   runShellCommand?(id: string): void;
   syncCommands?(metadata: unknown): void;
   appSettings(): Promise<{ settings: AppSettings; info: AppInfo }>;

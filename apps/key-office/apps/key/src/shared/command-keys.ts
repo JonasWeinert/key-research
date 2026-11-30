@@ -28,7 +28,7 @@ export function resolvedBinding(value: string, platform: KeyPlatform): string {
 export type KeyPress = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> & { code?: string };
 export function matchesBinding(value: string, event: KeyPress, platform: KeyPlatform): boolean {
   const b = parseBinding(resolvedBinding(value, platform));
-  if (event.metaKey !== b.modifiers.includes("Meta") || event.ctrlKey !== b.modifiers.includes("Ctrl") || event.altKey !== b.modifiers.includes("Alt") || event.shiftKey !== b.modifiers.includes("Shift")) return false;
+  if (event.metaKey !== b.modifiers.includes("Meta") || event.ctrlKey !== b.modifiers.includes("Ctrl") || event.altKey !== b.modifiers.includes("Alt") || (event.shiftKey !== b.modifiers.includes("Shift") && !(b.key === "Plus" && event.key === "+" && event.shiftKey))) return false;
   const key = event.key === " " ? "Space" : event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === (b.key === "Plus" ? "+" : b.key)) return true;
   // Option and Shift change event.key (⌥⌘, -> ≤); use physical codes only for shortcuts.

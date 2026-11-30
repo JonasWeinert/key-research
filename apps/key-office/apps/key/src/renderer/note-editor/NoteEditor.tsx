@@ -1,3 +1,4 @@
+import { registerEditorCommands } from "../commands/editor-commands";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
@@ -8,7 +9,7 @@ import { BlockGutter } from "./blockGutter";
 import { BubbleToolbar, normalizeUrl } from "./BubbleToolbar";
 import { NoteKeymap, SourceLinks } from "./behaviors";
 import { LibraryDrop, insertQuoteAt, insertReferenceAt } from "./insertions";
-import { NoteMenus, embedPluginKey, linkPluginKey, slashPluginKey, sourcePluginKey } from "./menus";
+import { SLASH_ITEMS, NoteMenus, embedPluginKey, linkPluginKey, slashPluginKey, sourcePluginKey } from "./menus";
 import type { MenuController, MenuState } from "./menus";
 import { NoteMedia } from "./mediaBehaviors";
 import { QuotePaste } from "./quotePaste";
@@ -366,6 +367,20 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
     [],
   );
   editorRef.current = editor;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    return registerEditorCommands("note", editor.view.dom, [
+      ...SLASH_ITEMS.map(item => ({ id: `block.${item.id}`, title: item.label, category: item.group,
+        enabled: () => editor.isEditable,
+        run: () => { const from = editor.state.selection.from; item.run(editor, { from, to: from }); },
+      })),
+      ...([ ["bold", "Bold", "Mod+b"], ["italic", "Italic", "Mod+i"], ["strike", "Strikethrough", "Mod+Shift+x"], ["code", "Inline code", "Mod+e"] ] as const).map(([id, title, shortcut]) => ({
+        id: `format.${id}`, title, category: "Format", shortcut, enabled: () => editor.isEditable,
+        run: () => { const chain = editor.chain().focus(); if (id === "bold") chain.toggleBold().run(); else if (id === "italic") chain.toggleItalic().run(); else if (id === "strike") chain.toggleStrike().run(); else chain.toggleCode().run(); },
+      })),
+    ]);
+  }, [editor]);
+
 
   // a different note loaded from outside: replace without emitting onChange
   useEffect(() => {

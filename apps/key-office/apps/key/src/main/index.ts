@@ -4055,11 +4055,28 @@ else
         const owner = record ? shellOfView(record.id) : shellBySender(event.sender.id);
         if (owner && typeof id === "string" && /^[a-zA-Z][a-zA-Z0-9_.-]{0,127}$/.test(id)) emitTo(owner, "command", id);
       });
+      ipcMain.handle("key:view-commands", (event, viewId) => {
+        const owner = shell(event.sender.id), view = views.get(viewId);
+        if (!view || shellOfView(viewId) !== owner || view.kind === "web") return [];
+        return rendererCommands.get(view.view?.webContents.id ?? -1) ?? [];
+      });
+      ipcMain.handle("key:run-view-command", (event, viewId, id) => {
+        const owner = shell(event.sender.id), view = views.get(viewId);
+        if (!view || shellOfView(viewId) !== owner || view.kind === "web" || !rendererCommands.get(view.view?.webContents.id ?? -1)?.some(spec => spec.id === id)) return;
+        view.view?.webContents.send("registered-command", id);
+      });
       ipcMain.on("key:commands", (event, metadata) => {
         const owner = liveShells().find(w => w.window.webContents.id === event.sender.id);
-        if (!owner) return;
+        if (owner) {
+          rendererCommands.set(event.sender.id, menuCommands(metadata));
+          if (owner === focusedShell()) refreshMenu();
+          return;
+        }
+        const record = bound(event.sender.id);
+        if (!record || record.kind === "web") return;
+        const readerOwner = shellOfView(record.id);
         rendererCommands.set(event.sender.id, menuCommands(metadata));
-        if (owner === focusedShell()) refreshMenu();
+        if (readerOwner) emitTo(readerOwner, "view-commands-changed", { viewId: record.id });
       });
       ipcMain.handle("key:app-settings", async (event) => {
         // A workspace window, or the workspaces window (its first-use tips read the settings).

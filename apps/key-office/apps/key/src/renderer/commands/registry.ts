@@ -14,6 +14,8 @@ export interface CommandSpec {
   allowInInput?: boolean;
   allowInModal?: boolean;
   repeat?: boolean;
+  /** Suppress a former editor shortcut when a user has remapped or disabled it. */
+  ownsDefaultKeys?: boolean;
   keywords?: string;
   icon?: string;
 }

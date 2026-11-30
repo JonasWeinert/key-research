@@ -1,3 +1,6 @@
+import { registerRemoteCommands } from "./commands/remote-commands";
+import type { CommandMetadata } from "./commands/registry";
+import { activeEditorKind } from "./commands/editor-commands";
 import { installVim } from "./commands/navigation";
 import ShortcutHints from "./commands/ShortcutHints";
 // Answers the Go menu's commands for the window: Open Quickly, Commands, Copy Link,
@@ -27,7 +30,9 @@ export default function CommandCenter({
   commands,
   section,
   keyboard,
+  viewId,
 }: {
+  viewId?: string;
   keyboard?: KeyboardSettings;
   invoke: Invoke;
   workspaceId?: string;
@@ -41,18 +46,35 @@ export default function CommandCenter({
   const close = () => setOpen(undefined);
   const current = () => selectedItems();
   useSyncExternalStore(commandRegistry.subscribe, commandRegistry.snapshot, commandRegistry.snapshot);
-  const context = () => ({ workspace: !!workspaceId, selected: current().length > 0 });
+  const context = () => ({ view: viewId, editor: activeEditorKind(), workspace: !!workspaceId, selected: current().length > 0 });
   useEffect(() => installShortcuts(document, commandRegistry, {
     platform: currentPlatform(), keymap: () => keyboard?.keymap ?? {}, context,
     onError: error => toast(String(error)),
-  }), [keyboard, workspaceId]);
+  }), [keyboard, workspaceId, viewId]);
   useEffect(() => installVim(document, () => keyboard?.vim === true, id => {
     void commandRegistry.execute(id, context()).catch(error => toast(String(error)));
-  }), [keyboard, workspaceId]);
+  }), [keyboard, workspaceId, viewId]);
   useEffect(() => {
-    const send = () => bridge().syncCommands?.(commandRegistry.metadata());
-    send(); return commandRegistry.subscribe(send);
+    let queued = false, live = true;
+    const send = () => {
+      if (queued) return; queued = true;
+      queueMicrotask(() => { queued = false; if (live) bridge().syncCommands?.(commandRegistry.metadata()); });
+    };
+    send(); const off = commandRegistry.subscribe(send);
+    return () => { live = false; off(); };
   }, []);
+  const [remoteCommands, setRemoteCommands] = useState<CommandMetadata[]>([]);
+  useEffect(() => {
+    let live = true;
+    setRemoteCommands([]);
+    const load = () => { if (viewId) void bridge().viewCommands?.(viewId).then(specs => { if (live) setRemoteCommands(specs); }).catch(() => {}); };
+    load(); const off = bridge().on("view-commands-changed", value => { if ((value as { viewId?: string })?.viewId === viewId) load(); });
+    return () => { live = false; off(); };
+  }, [viewId]);
+  useEffect(() => {
+    if (!viewId) return;
+    return registerRemoteCommands(commandRegistry, viewId, remoteCommands, (view, id) => bridge().runViewCommand?.(view, id));
+  }, [viewId, remoteCommands]);
   useEffect(() => onSendTo((items) => setOpen({ mode: "send", items })), []);
   // A highlight sent from a PDF reader.
   useEffect(() => bridge().on("send-items", (items) => setOpen({ mode: "send", items: items as DraggedItem[] })), []);
@@ -124,7 +146,7 @@ export default function CommandCenter({
     return () => {
       window.removeEventListener("key:command", local); off(); disposers.forEach(dispose => dispose());
     };
-  }, [invoke, workspaceId, commands]);
+  }, [invoke, workspaceId, commands, viewId]);
   if (!open || !workspaceId) return <ShortcutHints keymap={keyboard?.keymap ?? {}} context={context} />;
   const registered = paletteCommands(commandRegistry, context(), keyboard?.keymap ?? {}, currentPlatform());
   if (open.mode === "send") {

@@ -18,6 +18,12 @@ export function shortcutCandidates(registry: CommandRegistry, keymap: Keymap, pl
 /** Ambiguity is deliberately inert; Settings explains how to resolve the conflict. */
 export function dispatchShortcut(registry: CommandRegistry, keymap: Keymap, platform: Platform, event: ShortcutEvent, state: DispatchState, error: (error: unknown) => void): boolean {
   const candidates = shortcutCandidates(registry, keymap, platform, event, state);
+  if (!candidates.length && !event.isComposing && !event.defaultPrevented && event.keyCode !== 229 && !event.getModifierState?.("AltGraph")) {
+    // Editor-local keymaps must not resurrect a disabled/reassigned default binding.
+    return registry.list().some(spec => spec.ownsDefaultKeys && Object.hasOwn(keymap, spec.id) &&
+      (!state.editable || spec.allowInInput) && (!state.modal || spec.allowInModal) && registry.available(spec.id, state.context) &&
+      (spec.keys?.[platform] ?? []).some(keys => matchesBinding(keys, event, platform)));
+  }
   if (candidates.length !== 1) return false;
   void registry.execute(candidates[0], state.context).catch(error);
   return true;

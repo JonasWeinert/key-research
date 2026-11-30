@@ -24,6 +24,7 @@ it("supports Option punctuation, shifted shortcuts and space", () => {
   expect(matchesBinding("Mod+Shift+[", press("{", { code: "BracketLeft", metaKey: true, shiftKey: true }), "mac")).toBe(true);
   expect(matchesBinding("Space", press(" "), "mac")).toBe(true);
   expect(matchesBinding("Plus", press("+"), "mac")).toBe(true);
+  expect(matchesBinding("Mod+Plus", press("+", { metaKey: true, shiftKey: true }), "mac")).toBe(true);
 });
 it("rejects incomplete, repeated and ambiguous modifiers", () => {
   for (const value of ["", "Mod", "Cmd+", "Mod+Ctrl+k", "Ctrl+Ctrl+k", "Hyper+k", "Mod+thing", "Mod++"]) expect(() => normalizeBinding(value)).toThrow();
