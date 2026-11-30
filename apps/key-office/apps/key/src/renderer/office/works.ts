@@ -157,7 +157,7 @@ export async function addWorks(invoke: Invoke, workspaceId: string, items: unkno
   // One at a time: the same work twice in the document is the first one's source.
   for (let i = 0; i < items.length; i++) {
     const item = (items[i] ?? {}) as Csl;
-    const out = await moveSource(invoke, workspaceId, cslCandidate(item), origin, {
+    const out = await moveSource(workspaceId, cslCandidate(item), origin, {
       to,
       collections: ids[i] ? [] : where.collections,
       // A work the matcher knows (a Zotero item Key synced, a Key id) is reconciled into that source.

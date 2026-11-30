@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { actionHost, ITEM13_ROUTES } from "./test-action-host";
 import {test,expect,vi} from 'vitest';
 import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {CitationOffer,CitationLinkHost,followCitation,type CitationResolution} from './citation-link';
 import type {Invoke} from './library-api';
 const mock = vi.hoisted(()=>({listener:undefined as undefined | ((url:unknown)=>void),open:vi.fn(),toast:vi.fn()}));
-vi.mock('./library-api',()=>({bridge:()=>({on:(_name:string,fn:(url:unknown)=>void)=>{mock.listener=fn;return ()=>{mock.listener=undefined;};}})}));
+vi.mock('./library-api',()=>({bridge:()=>({action:(...a:unknown[])=>(window as unknown as {key:{action:(...a:unknown[])=>unknown}}).key.action(...a),on:(_name:string,fn:(url:unknown)=>void)=>{mock.listener=fn;return ()=>{mock.listener=undefined;};}})}));
 vi.mock('./item-actions',()=>({openItemAt:mock.open,toast:mock.toast}));
 vi.mock('./GlobalDrawer',()=>({GlobalDrawer:({children}:{children:unknown})=>children}));
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT=true;
@@ -40,7 +41,8 @@ test('the deep-link host calls the existing source move only after Add to librar
   };
   const div=document.createElement('div'),root=createRoot(div);document.body.append(div);
   try {
-    await act(async()=>root.render(<CitationLinkHost invoke={invoke} workspaceId="local"/>));
+    const fake=actionHost(invoke,ITEM13_ROUTES);fake.install();
+    await act(async()=>root.render(<CitationLinkHost invoke={fake.invoke} workspaceId="local"/>));
     await act(async()=>mock.listener?.('key://cite/doi%3A10.1000%2Fx?k=a&w=other'));
     expect(commands.map(c=>c.command)).toEqual(['store_cite_resolve']);
     await act(async()=>div.querySelectorAll('button')[0].click());
@@ -48,6 +50,6 @@ test('the deep-link host calls the existing source move only after Add to librar
     await act(async()=>mock.listener?.('key://cite/doi%3A10.1000%2Fx?k=a&w=other'));
     await act(async()=>div.querySelectorAll('button')[1].click());
     expect(commands.at(-1)).toMatchObject({command:'source_ingest',workspaceId:'local',args:{candidate:resolution.candidate,origin:{kind:'citation-link'},target:{to:'library'},match:'auto'}});
-    expect(mock.open).toHaveBeenCalledWith({kind:'source',id:'added'},'tab',undefined,'local',invoke);
+    expect(mock.open).toHaveBeenCalledWith({kind:'source',id:'added'},'tab',undefined,'local',fake.invoke);
   } finally {await act(async()=>root.unmount());div.remove();}
 });

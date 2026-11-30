@@ -103,6 +103,8 @@ export function createActionSpecimenHost() {
         "library.ui.get": "store_ui_get", "library.ui.set": "store_ui_set", "library.history.undo": "store_undo", "library.history.redo": "store_redo",
         "library.duplicates.summary": "store_duplicates_summary", "library.retractions.list": "store_retractions", "library.versions.list": "store_versions",
         "library.reading.get": "store_reading", "library.related.list": "store_related",
+        // Item 13: files, media, import and citations.
+        "library.source.conflicts": "source_conflicts",
       };
       if (!commands[name] || params.workspaceId !== specimenWorkspace) {
         unexpected.push(`action:${name}`); throw Error(`Unmocked specimen action: ${name}`);

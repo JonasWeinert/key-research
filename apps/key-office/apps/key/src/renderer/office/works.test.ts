@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // A document's works and the library: certain, likely and no matches (a Zotero URI among
 // them), asked once until the library changes, and adding without duplicating.
+import { actionHost, ITEM13_ROUTES } from "../test-action-host";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { libraryChanged } from "../library-nav";
 import { citationProvider } from "./integration";
@@ -62,6 +63,7 @@ beforeEach(() => {
   ingested = [];
   created = 0;
   (window as any).key = { on: () => () => {}, tabAction: async () => {} };
+  actionHost(invoke as never, ITEM13_ROUTES).install();
   libraryChanged();
 });
 

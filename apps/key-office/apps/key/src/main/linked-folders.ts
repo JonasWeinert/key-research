@@ -51,9 +51,16 @@ export class LinkedFolders {
       return this.handle("store_linked_link", { path: chosen.filePaths[0] }, workspaceId);
     }
     const result = await this.invoke<any>(command, args, workspaceId);
+    await this.afterCommand(command, args, result, workspaceId);
+    return result;
+  }
+
+  /** After a command that changes which folders are watched (legacy or a typed action's
+   *  dispatch): watch the folders again and tell the windows. */
+  async afterCommand(command: string, args: any, result: any, workspaceId: string) {
+    if (!CHANGES_FOLDERS.has(command)) return;
     await this.reload(workspaceId);
     this.changed({ workspaceId, folderId: result?.id ?? args?.id });
-    return result;
   }
 
   close() {

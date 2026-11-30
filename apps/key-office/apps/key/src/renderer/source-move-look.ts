@@ -38,7 +38,7 @@ registerLookActions((entry, info) => {
   const file = info?.file && !info.file.missing && !info.source ? info.file : undefined;
   if (!file) return [];
   const add = () =>
-    void moveSource(invoke, workspaceId, { title: info?.title ?? entry.title ?? file.path.split("/").pop(), attachments: [{ kind: "file", path: file.path }] }, { kind: "quicklook", label: "Quick Look" })
+    void moveSource(workspaceId, { title: info?.title ?? entry.title ?? file.path.split("/").pop(), attachments: [{ kind: "file", path: file.path }] }, { kind: "quicklook", label: "Quick Look" })
       .then(said)
       .catch(failed);
   return [{ id: "add-library", label: "Add to library", icon: "plus", run: add }];

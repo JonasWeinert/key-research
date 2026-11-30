@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { bridge, type Invoke } from "./library-api";
 import LinkedFrom from "./LinkedFrom";
+import "./actions-files";
+import { libraryAction } from "./actions-library";
 import { fileShowsAs, formatSize, linkedFile, linkedFolders, openLinkedFile, type LinkedFile } from "./linked-files";
 import { fileCommands } from "./files/commands";
 import { registerSurfaceCommands } from "./commands/surface-commands";
@@ -28,15 +30,15 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
     let active = true, generation = 0;
     const load = async () => {
       const current = ++generation;
-      const found = await linkedFile(invoke, workspaceId, fileId).catch(() => null);
+      const found = await linkedFile(workspaceId, fileId).catch(() => null);
       if (!active || current !== generation) return;
       setFile(found);
-      if (found) void linkedFolders(invoke, workspaceId).then((all) => { if (active && current === generation) setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""); }, () => {});
+      if (found) void linkedFolders(workspaceId).then((all) => { if (active && current === generation) setFolderName(all.find((f) => f.id === found.folderId)?.name ?? ""); }, () => {});
     };
     setFile(undefined);
     setBinary(false);
     void load();
-    void invoke("store_linked_priority", { id: fileId }, workspaceId).catch(() => {});
+    void libraryAction("library.file.prioritize", { workspaceId, id: fileId }).catch(() => {});
     const off = bridge().on("linked-folders-changed", (value) => {
       if ((value as { workspaceId?: string })?.workspaceId === workspaceId) void load();
     });

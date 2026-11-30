@@ -51,3 +51,19 @@ export const FILE_ROUTES: Record<string, string> = {
   "library.terminal.open": "file_terminal_open", "library.terminal.input": "file_terminal_input", "library.terminal.resize": "file_terminal_resize",
   "library.terminal.poll": "file_terminal_poll", "library.terminal.close": "file_terminal_close",
 };
+
+export const FOLDER_ROUTES: Record<string, string> = {
+  "library.folder.list": "store_linked_folders", "library.folder.link": "store_linked_link", "library.folder.set": "store_linked_set",
+  "library.folder.unlink": "store_linked_unlink", "library.folder.sync": "store_linked_sync", "library.folder.entries": "store_linked_entries",
+  "library.file.get": "store_linked_file", "library.file.at": "store_linked_file_at", "library.file.read": "store_linked_read",
+  "library.file.write": "store_linked_write", "library.file.prioritize": "store_linked_priority", "library.file.openPdf": "store_linked_open_pdf",
+  "library.document.file": "store_document_file", "library.document.moved": "store_document_moved", "library.document.source": "store_document_source",
+  "library.documents.folder": "store_documents_folder", "library.source.ingest": "source_ingest", "library.source.origins": "source_origins",
+  "library.source.conflicts": "source_conflicts", "library.source.conflictCounts": "source_conflict_counts", "library.source.resolveConflicts": "source_conflicts_resolve",
+  "library.entries.list": "workspace_entries", "library.entries.get": "workspace_entry", "library.entries.save": "workspace_save_entry",
+  "library.projectFolders.link": "workspace_link_folder", "library.projectFolders.list": "workspace_linked_folders", "library.projectFolders.scan": "workspace_scan_linked_folder",
+  "library.workspace.registerFile": "workspace_register_file",
+};
+
+/** Every item 13 route, for tests whose views reach several areas. */
+export const ITEM13_ROUTES: Record<string, string> = { ...FILE_ROUTES, ...FOLDER_ROUTES };

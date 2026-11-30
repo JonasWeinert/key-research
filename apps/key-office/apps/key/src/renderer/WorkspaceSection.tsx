@@ -200,7 +200,7 @@ export default function WorkspaceSection({
   const readFiles = useCallback(
     (ids: string[]) => {
       if (!workspaceId || !ids.length) return;
-      void Promise.all(ids.map((id) => linkedFile(invoke, workspaceId, id).catch(() => null))).then((found) =>
+      void Promise.all(ids.map((id) => linkedFile(workspaceId, id).catch(() => null))).then((found) =>
         setFiles((now) => {
           const next = new Map(now);
           ids.forEach((id, i) => next.set(id, found[i] && !found[i]!.missing ? found[i] : null));
@@ -536,7 +536,7 @@ export default function WorkspaceSection({
         const file = files.get(entry.id);
         if (!file) continue;
         const [copy] = (await bridge().tabAction("files-duplicate", { workspaceId, paths: [file.absPath] })) as unknown as string[];
-        const found = copy ? await invoke<{ id?: string; name: string; absPath: string } | null>("store_document_file", { path: copy }, workspaceId).catch(() => null) : null;
+        const found = copy ? await libraryAction("library.document.file", { workspaceId, path: copy }).catch(() => null) : null;
         if (found?.id) {
           setFiles((now) => new Map(now).set(found.id!, found as LinkedFile));
           if (folder !== ROOT) fileInto(folder, [`file:${found.id}`], after);

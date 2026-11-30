@@ -104,3 +104,88 @@ fn actions_large_parameters_arrive_in_the_binary_frame() {
     binary_params(&mut envelope, &mut binary);
     assert_eq!(binary, b"{}");
 }
+
+#[test]
+fn actions_folders_documents_and_source_moves_match_the_legacy_commands() {
+    with_workspace_action_host(false, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        let files = outside();
+        std::fs::create_dir(files.path().join("sub")).unwrap();
+        std::fs::write(files.path().join("sub/note.md"), "# Heading\n\nBody").unwrap();
+        std::fs::write(files.path().join("paper.txt"), "text").unwrap();
+        let folder = run("library.folder.link", json!({"path":files.path()}));
+        let id = folder["id"].as_str().unwrap().to_string();
+        assert_eq!(run("library.folder.list", json!({})), legacy("store_linked_folders", json!({})));
+        assert_eq!(run("library.folder.list", json!({})).as_array().unwrap().len(), 1);
+        for dir in [json!(null), json!(""), json!("sub")] {
+            assert_eq!(run("library.folder.entries", json!({"folderId":id,"dir":dir})), legacy("store_linked_entries", json!({"folderId":id,"dir":dir})));
+        }
+        let note = run("library.file.at", json!({"folderId":id,"path":"sub/note.md"}));
+        let file = note["id"].as_str().unwrap().to_string();
+        assert_eq!(run("library.file.get", json!({"id":file})), legacy("store_linked_file", json!({"id":file})));
+        assert_eq!(run("library.file.get", json!({"id":"missing"})), Value::Null);
+        assert_eq!(run("library.file.read", json!({"id":file}))["text"], "# Heading\n\nBody");
+        assert_eq!(run("library.file.prioritize", json!({"id":file})), json!(true));
+        let stale = reply("library.file.write", json!({"id":file,"text":"lost","expectedMtime":1}));
+        assert_eq!(stale["ok"], false);
+        assert_eq!(std::fs::read_to_string(files.path().join("sub/note.md")).unwrap(), "# Heading\n\nBody");
+        run("library.file.write", json!({"id":file,"text":"# New"}));
+        assert_eq!(std::fs::read_to_string(files.path().join("sub/note.md")).unwrap(), "# New");
+        let text = run("library.file.at", json!({"folderId":id,"path":"paper.txt"}))["id"].clone();
+        assert_eq!(reply("library.file.openPdf", json!({"id":text}))["error"]["message"], "Not a PDF");
+        // Tracking off and on again, then a sync of named paths.
+        let off = run("library.folder.set", json!({"id":id,"tracked":false}));
+        assert_eq!(off["tracked"], false);
+        assert_eq!(run("library.folder.set", json!({"id":id,"tracked":true,"indexed":null}))["tracked"], true);
+        std::fs::write(files.path().join("added.md"), "new").unwrap();
+        let report = run("library.folder.sync", json!({"id":id,"paths":["added.md"]}));
+        assert!(report.is_object(), "{report}");
+        assert!(run("library.folder.entries", json!({"folderId":id}))["files"].as_array().unwrap().iter().any(|f| f["name"] == "added.md"));
+        // Documents: a path inside the folder is its linked file; outside, null.
+        let path = files.path().join("sub/note.md");
+        assert_eq!(run("library.document.file", json!({"path":path}))["id"], file.as_str());
+        assert_eq!(run("library.document.file", json!({"path":"/nowhere/x.docx"})), Value::Null);
+        assert_eq!(run("library.document.source", json!({"path":path})), legacy("store_document_source", json!({"path":path})));
+        let documents = run("library.documents.folder", json!({}));
+        assert_eq!(documents["tracked"], true);
+        assert_eq!(run("library.documents.folder", json!({}))["id"], documents["id"]);
+        run("library.folder.unlink", json!({"id":id}));
+        assert!(run("library.folder.list", json!({})).as_array().unwrap().iter().all(|f| f["id"] != id.as_str()));
+
+        // The source move: a work goes in, a second arrival with other details records conflicts.
+        let moved = run("library.source.ingest", json!({"candidate":{"title":"Moved work","doi":"10.1234/moved","year":2020},"origin":{"kind":"test"},"target":{"to":"library"}}));
+        let source = moved["sourceId"].as_str().or(moved["id"].as_str()).map(str::to_string).unwrap_or_else(|| panic!("{moved}"));
+        let again = legacy("source_ingest", json!({"candidate":{"title":"Moved work (revised)","doi":"10.1234/moved","year":2021},"origin":{"kind":"test"}}));
+        assert!(again.is_object());
+        assert_eq!(run("library.source.origins", json!({"id":source})), legacy("source_origins", json!({"id":source})));
+        let proposal = run("library.source.conflicts", json!({"id":source}));
+        assert_eq!(proposal, legacy("source_conflicts", json!({"id":source})));
+        assert_eq!(run("library.source.conflictCounts", json!({"ids":[source]})), legacy("source_conflict_counts", json!({"ids":[source]})));
+        let resolved = run("library.source.resolveConflicts", json!({"id":source,"apply":{},"dismiss":["title","year"]}));
+        assert!(resolved.is_object(), "{resolved}");
+        assert_eq!(run("library.source.conflictCounts", json!({"ids":[source]})), legacy("source_conflict_counts", json!({"ids":[source]})));
+    });
+}
+
+#[test]
+fn actions_workspace_entries_and_project_folders_match_the_legacy_commands() {
+    with_workspace_action_host(true, |_, legacy, reply| {
+        let run = |action: &str, params: Value| ok(reply, action, params);
+        assert_eq!(run("library.entries.list", json!({})), legacy("workspace_entries", json!({})));
+        let saved = run("library.entries.save", json!({"sourceType":"web","title":"Saved page","url":"https://example.test","content":"Body","properties":{"flag":false}}));
+        let id = saved["id"].as_str().unwrap().to_string();
+        assert_eq!(run("library.entries.get", json!({"id":id})), legacy("workspace_entry", json!({"id":id})));
+        let list = run("library.entries.list", json!({"query":"Saved","limit":5,"offset":0}));
+        assert_eq!(list, legacy("workspace_entries", json!({"query":"Saved","limit":5,"offset":0})));
+        assert_eq!(list["total"], 1);
+        let stale = reply("library.entries.save", json!({"id":id,"sourceType":"web","title":"Lost","expectedRevision":99}));
+        assert_eq!(stale["ok"], false);
+        assert_eq!(run("library.entries.get", json!({"id":id}))["title"], "Saved page");
+        let project = run("library.projects.create", json!({"name":"Folders"}));
+        let files = outside();
+        let link = run("library.projectFolders.link", json!({"projectId":project["id"],"path":files.path()}));
+        assert_eq!(run("library.projectFolders.list", json!({})), legacy("workspace_linked_folders", json!({})));
+        let scan = run("library.projectFolders.scan", json!({"id":link["id"],"maxEntries":10}));
+        assert!(scan.is_object(), "{scan}");
+    });
+}

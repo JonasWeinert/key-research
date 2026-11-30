@@ -41,7 +41,7 @@ export default function MetadataUpdateSheet({
   useEffect(() => {
     let live = true;
     const load = conflicts
-      ? Promise.all(ids.map((id) => sourceConflicts(invoke, workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
+      ? Promise.all(ids.map((id) => sourceConflicts(workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
       : libraryAction("library.metadata.preview", { ids, workspaceId });
     void load
       .then((list) => {
@@ -67,7 +67,7 @@ export default function MetadataUpdateSheet({
         for (const p of proposals) {
           const apply = Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new]));
           const dismiss = p.changes.filter((c) => !picked[`${p.id}:${c.field}`]).map((c) => c.field);
-          const op = await resolveConflicts(invoke, workspaceId, p.id, apply, dismiss);
+          const op = await resolveConflicts(workspaceId, p.id, apply, dismiss);
           label ||= op.entry?.label ?? "";
         }
         onDone(label || "Kept the library's details");

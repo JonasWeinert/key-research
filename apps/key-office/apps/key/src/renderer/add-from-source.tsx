@@ -135,7 +135,7 @@ export function workCandidate(work: AddWork): SourceCandidate {
 async function insertWork(invoke: Invoke, workspaceId: string, work: AddWork, collections: string[]) {
   // The source move: a work the library has (by an identifier, its link, or its title, year
   // and first author) is that source, filled in from what the context showed; else a new one.
-  const out = await moveSource(invoke, workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
+  const out = await moveSource(workspaceId, workCandidate(work), work.from ?? { kind: "reader", label: "a cited work" }, { to: "library", collections });
   const source = out.source ?? (await invoke<Source>("store_source", { id: out.sourceId }, workspaceId));
   if (out.created && !source.filePath) void findPdfAfterAdd(invoke, workspaceId, source.id);
   return source;

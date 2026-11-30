@@ -217,7 +217,7 @@ export const IdentifierField = forwardRef<
   const saveAsPage = async (token: IdToken) => {
     patch(token.id, { state: "looking", message: undefined });
     try {
-      const out = await moveSource(invoke, workspaceId, { kind: "web", itemType: "webpage", title: token.value, url: token.value }, { kind: "link", label: "a pasted link", url: token.value }, { collectionId: collectionId ?? null });
+      const out = await moveSource(workspaceId, { kind: "web", itemType: "webpage", title: token.value, url: token.value }, { kind: "link", label: "a pasted link", url: token.value }, { collectionId: collectionId ?? null });
       const id = out.source?.id ?? out.sourceId ?? undefined;
       patch(token.id, { state: out.created ? "added" : "exists", sourceId: id, title: out.source?.title || token.value, message: "Saved as a web page" });
       libraryChanged();

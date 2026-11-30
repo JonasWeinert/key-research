@@ -111,7 +111,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }
     case "file":
-      return (await describeLinkedFile(invoke, workspaceId, item)) ?? missing("File");
+      return (await describeLinkedFile(workspaceId, item)) ?? missing("File");
     case "person": {
       const page = await libraryAction("library.person.get", { workspaceId, id: item.id });
       if (!page) return missing("Person");

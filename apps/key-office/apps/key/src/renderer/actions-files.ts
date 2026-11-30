@@ -5,6 +5,9 @@ import type { TerminalPoll } from "./files/terminal-controller";
 import type { RunResult } from "./files/run-controller";
 import type { RunPlanResult } from "./files/RunControl";
 import type { TableData } from "./files/DelimitedTable";
+import type { LinkedEntries, LinkedFile, LinkedFolder } from "./linked-files";
+import type { ConflictProposal, MoveResult } from "./source-move";
+import type { SourceEntry } from "./EntryTools";
 export type { LibraryActionContract } from "./actions-library";
 
 declare module "./actions-library" {
@@ -20,5 +23,34 @@ declare module "./actions-library" {
     "library.terminal.resize": [{ session: number; cols: number; rows: number }, null];
     "library.terminal.poll": [{ session: number }, TerminalPoll];
     "library.terminal.close": [{ session: number }, null];
+    // 13b: linked folders, documents, workspace entries and the source move.
+    "library.folder.list": [Record<string, never>, LinkedFolder[]];
+    "library.folder.link": [{ path: string }, LinkedFolder];
+    "library.folder.set": [{ id: string; tracked?: boolean | null; indexed?: boolean | null }, LinkedFolder];
+    "library.folder.unlink": [{ id: string }, unknown];
+    "library.folder.sync": [{ id: string; paths?: string[] | null }, Record<string, unknown>];
+    "library.folder.entries": [{ folderId: string; dir?: string | null }, LinkedEntries];
+    "library.file.get": [{ id: string }, LinkedFile | null];
+    "library.file.at": [{ folderId: string; path: string }, LinkedFile];
+    "library.file.read": [{ id: string }, { file: LinkedFile; text: string }];
+    "library.file.write": [{ id: string; text: string; expectedMtime?: number | null }, LinkedFile];
+    "library.file.prioritize": [{ id: string }, boolean];
+    "library.file.openPdf": [{ id: string }, { id: string }];
+    "library.document.file": [{ path: string }, { id?: string; name: string; absPath: string } | null];
+    "library.document.moved": [{ from: string; to: string }, unknown];
+    "library.document.source": [{ path: string }, { id: string; title: string; primary: boolean } | null];
+    "library.documents.folder": [Record<string, never>, LinkedFolder];
+    "library.source.ingest": [{ candidate: Record<string, unknown>; origin?: Record<string, unknown> | null; target?: Record<string, unknown> | null; match?: string | null; inboxWork?: Record<string, unknown> | null }, MoveResult & Record<string, unknown>];
+    "library.source.origins": [{ id: string }, unknown];
+    "library.source.conflicts": [{ id: string }, ConflictProposal];
+    "library.source.conflictCounts": [{ ids: string[] }, Record<string, number>];
+    "library.source.resolveConflicts": [{ id: string; apply?: Record<string, unknown> | null; dismiss?: string[] | null }, { affected: number; entry?: { label: string } | null }];
+    "library.entries.list": [{ projectId?: string | null; query?: string | null; limit?: number | null; offset?: number | null }, { entries: SourceEntry[]; total: number; nextOffset: number | null }];
+    "library.entries.get": [{ id: string }, SourceEntry];
+    "library.entries.save": [{ id?: string | null; sourceType: string; title: string; url?: string | null; content?: string | null; properties?: Record<string, unknown> | null; expectedRevision?: number | null; projectId?: string | null }, SourceEntry];
+    "library.projectFolders.link": [{ projectId: string; path: string }, { id: string }];
+    "library.projectFolders.list": [Record<string, never>, unknown[]];
+    "library.projectFolders.scan": [{ id: string; maxEntries?: number | null }, Record<string, unknown>];
+    "library.workspace.registerFile": [{ path: string; editor: string; title: string }, Record<string, unknown>];
   }
 }

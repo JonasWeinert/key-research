@@ -65,7 +65,7 @@ export function ConflictsLine({ invoke, workspaceId, sourceId, onReview }: { inv
   useEffect(() => {
     let live = true;
     const read = () =>
-      void sourceConflicts(invoke, workspaceId, sourceId)
+      void sourceConflicts(workspaceId, sourceId)
         .then((p) => live && setCount(p.changes.length))
         .catch(() => live && setCount(0));
     read();

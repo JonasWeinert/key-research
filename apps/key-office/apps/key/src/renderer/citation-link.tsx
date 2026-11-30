@@ -29,7 +29,7 @@ export function CitationLinkHost({invoke,workspaceId}:{invoke:Invoke;workspaceId
     const current = generation.current;
     setBusy(true); setError(undefined);
     try {
-      const result = await moveSource(invoke,workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
+      const result = await moveSource(workspaceId,resolution.candidate,{kind:'citation-link',label:'A shared citation',url:resolution.publicId});
       if (current !== generation.current) return;
       if (!result.sourceId) throw Error('The source could not be added.');
       setResolution(undefined); open(result.sourceId);
