@@ -1,6 +1,6 @@
 // Files in linked folders as items (`key://file/<id>`): what they are called and where they
-// live, and how they open — PDFs in the reader, everything else in a file pane (Markdown
-// editable, other files previewed). The folders themselves are listed by LinkedFolders.
+// live, and how they open — PDFs in the reader, detected text in the source editor,
+// and binary files in a preview. The folders themselves are listed by LinkedFolders.
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import type { ItemInfo } from "./item-actions";
 import { bridge, type Invoke } from "./library-api";

@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { EditorView } from "@codemirror/view";
+import { SearchQuery, setSearchQuery, replaceAll } from "@codemirror/search";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import ConnectedTextFile from "./ConnectedTextFile";
+import type { Invoke } from "../library-api";
+vi.mock("../library-api", () => ({ bridge: () => ({ on: () => () => {} }) }));
+let element: HTMLDivElement; let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+  (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  element = document.createElement("div"); document.body.append(element); root = createRoot(element);
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
+afterEach(async () => { await act(async () => root.unmount()); element.remove(); vi.unstubAllGlobals(); });
+const revision = { size: 12, modified: "1", changed: "1", identity: "file", hash: "old" };
+it("edits actual CodeMirror state, searches/replaces and preserves mixed disk newlines", async () => {
+  const saved: string[] = []; let conflict = false;
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown> = {}) => {
+    if (command === "file_text_read") return { text: "one\r\ntwo\nthree\rfour", revision, encoding: "utf8", editable: true, complete: true, offset: 0, nextOffset: 19 };
+    if (command === "file_text_save") { if (conflict) throw Error("The file was changed in another app."); saved.push(String(args.text)); return revision; }
+    throw Error(command);
+  });
+  await act(async () => root.render(<React.StrictMode><ConnectedTextFile invoke={invoke as Invoke} workspaceId="w" id="f" name="data.txt" onBinary={() => { throw Error("Not binary"); }} /></React.StrictMode>));
+  const view = EditorView.findFromDOM(element.querySelector(".cm-editor") as HTMLElement)!;
+  await act(async () => view.dispatch({ changes: { from: 0, to: 3, insert: "ONE" } }));
+  expect(saved[0]).toBe("ONE\r\ntwo\nthree\rfour");
+  await act(async () => (Array.from(element.querySelectorAll("button")).find((b) => b.textContent === "Find and replace")!).click());
+  expect(element.querySelector('.cm-search input[name="search"]')).not.toBeNull();
+  await act(async () => { view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: "two", replace: "TWO" })) }); replaceAll(view); });
+  expect(saved.at(-1)).toBe("ONE\r\nTWO\nthree\rfour");
+  conflict = true;
+  await act(async () => view.dispatch({ changes: { from: 0, insert: "unsaved " } }));
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain("changed in another app");
+  expect(view.state.doc.toString()).toContain("unsaved ONE");
+  expect(view.contentDOM.getAttribute("contenteditable")).toBe("false");
+});
+it("offers formatted Markdown without dropping the source view", async () => {
+  const invoke = vi.fn(async () => ({ text: "# Title", revision, encoding: "utf8", editable: true, complete: true, offset: 0, nextOffset: 7 }));
+  await act(async () => root.render(<ConnectedTextFile invoke={invoke as Invoke} workspaceId="w" id="m" name="note.md" onBinary={() => {}} formatted={(text) => <div data-formatted>{text}</div>} />));
+  await act(async () => (Array.from(element.querySelectorAll("button")).find((b) => b.textContent === "Formatted")!).click());
+  expect(element.querySelector("[data-formatted]")?.textContent).toBe("# Title");
+  await act(async () => (Array.from(element.querySelectorAll("button")).find((b) => b.textContent === "Source")!).click());
+  expect(element.querySelector(".cm-editor")).not.toBeNull();
+});

@@ -1,0 +1,15 @@
+.kx-file-editor { display: flex; flex-direction: column; min-height: 320px; height: min(65vh, 760px); border: 1px solid var(--kx-line-strong); border-radius: 8px; overflow: hidden; background: var(--kx-bg); color: var(--kx-text); }
+.kx-file-toolbar { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border-bottom: 1px solid var(--kx-line-strong); color: var(--kx-text-2); font: 12px var(--kx-font); }
+.kx-file-toolbar-spacer { flex: 1; }
+.kx-file-toolbar button, .kx-file-paging button { border: 0; border-radius: 5px; background: transparent; color: var(--kx-text); font: inherit; padding: 4px 7px; cursor: pointer; }
+.kx-file-toolbar button:hover, .kx-file-toolbar button[aria-pressed="true"] { background: var(--kx-accent-soft); }
+.kx-file-toolbar button:focus-visible { outline: 2px solid var(--kx-accent); }
+.kx-file-editor-mount { flex: 1; min-height: 0; }
+.kx-file-status, .kx-file-paging { display: flex; gap: 10px; align-items: center; color: var(--kx-text-2); font: 12px var(--kx-font); padding: 8px 0; }
+.kx-file-error { color: var(--kx-code-ink); }
+.kx-file-table { overflow: auto; max-height: 65vh; border: 1px solid var(--kx-line-strong); border-radius: 8px; }
+.kx-file-table table { border-collapse: collapse; width: 100%; font: 12px/1.5 var(--kx-font); }
+.kx-file-table td, .kx-file-table th { border: 1px solid var(--kx-line-strong); padding: 6px 10px; text-align: left; white-space: pre-wrap; }
+.kx-file-table th { position: sticky; top: 0; background: var(--kx-bg); color: var(--kx-text-2); }
+
+.kx-file-open-in select { font: 12px var(--kx-font); color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: 5px; padding: 4px 7px; }

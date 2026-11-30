@@ -20,6 +20,16 @@
     "perf-budget": "node scripts/perf-budget.cjs"
   },
   "dependencies": {
+    "@codemirror/state": "6.7.4",
+    "@codemirror/view": "6.43.11",
+    "@codemirror/commands": "6.11.0",
+    "@codemirror/language": "6.12.4",
+    "@codemirror/search": "6.7.2",
+    "@codemirror/autocomplete": "6.20.3",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-html": "6.4.12",
+    "@codemirror/lang-css": "6.3.1",
+    "@lezer/highlight": "1.2.3",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "pdfjs-dist": "5.4.624",
@@ -42,6 +52,7 @@
     "@tiptap/extension-bubble-menu": "3.31.0"
   },
   "devDependencies": {
+    "jsdom": "28.1.0",
     "electron": "^43.3.0",
     "electron-vite": "^5.0.0",
     "electron-builder": "^26.0.12",

@@ -9,6 +9,12 @@ mod media_fetch;
 mod media_commands;
 #[path = "library_store.rs"]
 mod library_store;
+#[path = "file_run.rs"]
+mod file_run;
+#[path = "file_terminal.rs"]
+mod file_terminal;
+#[path = "file_commands.rs"]
+mod file_commands;
 #[path = "linked_folders.rs"]
 mod linked_folders;
 #[path = "cite_commands.rs"]
@@ -3387,6 +3393,9 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
+        if let Some(result) = tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, args)) {
+            return Some(result);
+        }
         // The source move (source_move.rs) is the library's too.
         if command.starts_with("store_") || command.starts_with("source_") {
             let library = &self.library;
@@ -3453,7 +3462,8 @@ impl Host {
         }
     }
     pub fn can_suspend(&self) -> bool {
-        !self.library.indexer.is_busy()
+        self.library.file_terminals.is_empty()
+            && !self.library.indexer.is_busy()
             && !self.feeds.busy()
             && self.imports.is_empty()
             && self
@@ -3521,6 +3531,11 @@ impl Host {
         // A note's image arrives as bytes (pasted or dropped) rather than JSON.
         if command == "store_media_save" {
             return self.library.save_media(args, binary, &self.root);
+        }
+        if command == "file_text_save" && !binary.is_empty() {
+            let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
+            return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
+                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
         }
         if command.starts_with("web_") {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };
