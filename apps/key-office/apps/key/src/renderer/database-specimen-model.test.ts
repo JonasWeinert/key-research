@@ -72,6 +72,23 @@ it("provides list and gallery views and a collapsible nested task fixture", asyn
   expect((await window(["row-0"])).rows.map(row => row.id)).toEqual(["row-0", "row-4", "row-5", "row-6", "row-7"]);
 });
 
+it("retains and marks ancestors of nested matches before paging and honors collapse", async () => {
+  const invoke = createDatabaseSpecimen();
+  const view = { nested: true, search: "Research project 004" };
+  const request = (collapsedRows: string[], offset = 0) => invoke<{ total: number; rows: { id: string; depth: number; context: boolean; childCount: number }[] }>("store_database_window", { view: { ...view, collapsedRows }, offset, limit: 2 });
+  const first = await request([]);
+  expect(first.total).toBe(3);
+  expect(first.rows).toMatchObject([
+    { id: "row-0", depth: 0, context: true, childCount: 2 },
+    { id: "row-2", depth: 1, context: true, childCount: 1 },
+  ]);
+  expect((await request([], 2)).rows).toMatchObject([{ id: "row-3", depth: 2, context: false }]);
+  expect(await invoke("store_database_row_ids", { view, offset: 0, limit: 10 })).toMatchObject({ ids: ["row-0", "row-2", "row-3"] });
+  expect(await request(["row-2"])).toMatchObject({ total: 2, rows: [{ id: "row-0" }, { id: "row-2" }] });
+  const filtered = await invoke<{ rows: { id: string; context: boolean }[] }>("store_database_window", { view: { nested: true, filter: { kind: "condition", column: "$parent", op: "is", value: "row-2" } }, offset: 0, limit: 10 });
+  expect(filtered.rows).toMatchObject([{ id: "row-0", context: true }, { id: "row-2", context: true }, { id: "row-3", context: false }]);
+});
+
 it("windows within one host group", async () => {
   const invoke = createDatabaseSpecimen();
   const result = await invoke<{ total: number; rows: { cells: { status: string } }[] }>("store_database_window", { view: { group: "status" }, group: "review", offset: 1, limit: 2 });

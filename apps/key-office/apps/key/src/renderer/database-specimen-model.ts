@@ -144,11 +144,22 @@ export function createDatabaseSpecimen(): Invoke {
     const value = relationValue(row);
     return value ? `${value.kind}:${value.id}${value.anchor ? `#${value.anchor}` : ""}` : "";
   };
-  const filtered = (view: DatabaseViewSpec) => {
-    let result = rows.filter((row) =>
+  const rowMatches = (row: DatabaseRow, view: DatabaseViewSpec) =>
       (!view.filter || matches(row, view.filter)) &&
-      (!view.search || String(row.cells.title).toLowerCase().includes(view.search.toLowerCase()))
-    );
+      (!view.search || String(row.cells.title ?? "").toLowerCase().includes(view.search.toLowerCase()));
+  const filtered = (view: DatabaseViewSpec) => {
+    let result = rows.filter(row => rowMatches(row, view));
+    if (view.nested) {
+      const included = new Set(result.map(row => row.id));
+      for (const row of result) {
+        let parent = parents.get(row.id);
+        while (parent && !included.has(parent)) {
+          included.add(parent);
+          parent = parents.get(parent);
+        }
+      }
+      result = rows.filter(row => included.has(row.id));
+    }
     if (view.group === "status") {
       result = [...result].sort((a, b) =>
         options.findIndex((option) => option.id === a.cells.status) -
@@ -159,7 +170,7 @@ export function createDatabaseSpecimen(): Invoke {
       const order = [...new Set(result.map(relationKey))];
       result = [...result].sort((a, b) => order.indexOf(relationKey(a)) - order.indexOf(relationKey(b)));
     }
-    if (view.nested && !view.filter) {
+    if (view.nested) {
       const ordered: typeof result = [];
       const add = (parent: string | undefined) => {
         for (const row of result.filter(item => parents.get(item.id) === parent)) {
@@ -221,7 +232,7 @@ export function createDatabaseSpecimen(): Invoke {
           let depth = 0, parent = parents.get(row.id);
           while (view.nested && parent) { depth++; parent = parents.get(parent); }
           const children = rows.filter(item => parents.get(item.id) === row.id);
-          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: false };
+          return { ...row, parentId: parents.get(row.id) ?? null, depth, childCount: children.length, childDone: doneColumn ? children.filter(item => item.cells[doneColumn!] === true).length : 0, context: !!view.nested && !rowMatches(row, view) };
         }),
         resolvedRefs: view.group === "relation" ? [...refs, ...groups.flatMap(group => {
           const ref = group.value as DatabaseRef | null;
