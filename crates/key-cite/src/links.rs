@@ -105,6 +105,7 @@ pub fn compact_metadata(csl: &Value) -> Value {
     let mut out = Map::new();
     for (key, limit) in [("type", 60), ("title", 480), ("container-title", 200), ("volume", 32), ("issue", 32), ("page", 64), ("publisher", 160), ("URL", 300)] {
         if let Some(s) = csl[key].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+            if key == "URL" && (!safe_web_url(s) || s.len() > limit) { continue; }
             out.insert(key.into(), json!(shorten(s, limit)));
         }
     }
@@ -142,7 +143,7 @@ pub fn public_id(csl: &Value) -> String {
         }
     }
     if let Some(s) = csl["number"].as_str().and_then(|s| s.strip_prefix("arXiv:")) { return format!("arxiv:{s}"); }
-    if let Some(s) = csl["URL"].as_str().filter(|s| s.len() <= 1800 && Url::parse(s).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())) { return format!("url:{s}"); }
+    if let Some(s) = csl["URL"].as_str().filter(|s| s.len() <= 1800 && safe_web_url(s)) { return format!("url:{s}"); }
     "-".into()
 }
 
@@ -160,6 +161,41 @@ pub fn citation_href(host: &str, workspace: &str, csl: &Value, items: &Value) ->
 /// App settings are read by the caller; there is one default in shared/config.json.
 pub fn configured_origin(settings: &Value) -> Result<String, String> {
     origin(settings["citationHost"].as_str().filter(|s| !s.is_empty()).unwrap_or(&default_origin()))
+}
+
+/// Deep links may omit metadata (older external callers); the public page includes it.
+pub fn parse_deep_link(href: &str) -> Result<CitationLink, String> {
+    let u = Url::parse(href).map_err(|_| "Invalid citation deep link")?;
+    if u.scheme() != "key" || u.host_str() != Some("cite") || !u.username().is_empty() || u.password().is_some() || u.port().is_some() {
+        return Err("Invalid citation deep link".into());
+    }
+    let mut public = format!("{}/r/{}?{}", default_origin(), u.path().trim_start_matches('/'), u.query().unwrap_or(""));
+    if !u.query_pairs().any(|(k,_)| k == "m") { public.push_str("&m=e30"); }
+    parse(&default_origin(), &public)
+}
+
+/// Plan opening without leaking source IDs across workspaces or writing anything. The
+/// supplied lookup is called only for the named workspace; adding remains an explicit intent.
+pub fn resolve(link: &CitationLink, workspace: &str, has_source: impl FnOnce(&str) -> Result<bool, String>) -> Result<Value, String> {
+    use serde_json::json;
+    let source_id = if link.workspace_id == workspace && has_source(&link.key_id)? { Some(link.key_id.as_str()) } else { None };
+    let mut csl = compact_metadata(&link.metadata);
+    // Reuse the source move's CSL importer, adding only validated public fields.
+    if let Some((kind, id)) = link.public_id.split_once(':') {
+        let key = match kind { "doi" => Some("DOI"), "isbn" => Some("ISBN"), "pmid" => Some("PMID"), "pmcid" => Some("PMCID"), _ => None };
+        if let Some(key) = key { csl[key] = json!(id); }
+        if kind == "arxiv" { csl["number"] = json!(format!("arXiv:{id}")); }
+        if kind == "url" && safe_web_url(id) { csl["URL"] = json!(id); }
+    }
+    let can_add = csl["title"].as_str().is_some_and(|s| !s.is_empty()) || link.public_id != "-";
+    let title = csl["title"].as_str().filter(|s| !s.is_empty()).unwrap_or(if link.public_id == "-" { "Untitled reference" } else { &link.public_id }).to_string();
+    let mut candidate = json!({"csl":csl,"title":title});
+    if let Some(id) = link.public_id.strip_prefix("arxiv:") { candidate["arxivId"] = json!(id); }
+    Ok(json!({"sourceId":source_id,"sourceWorkspaceId":link.workspace_id,"publicId":link.public_id,"title":title,"candidate":candidate,"canAdd":can_add}))
+}
+
+fn safe_web_url(s: &str) -> bool {
+    Url::parse(s).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some() && u.username().is_empty() && u.password().is_none())
 }
 
 #[cfg(test)]
@@ -193,6 +229,25 @@ mod tests {
         assert_eq!(u.query_pairs().find(|(k,_)| k == "cite").unwrap().1, serde_json::to_string(&items).unwrap());
         assert!(citation_href(&host,"workspace",&json!({}),&json!([])).is_err());
         assert!(configured_origin(&json!({"citationHost":"javascript:x"})).is_err());
+    }
+    #[test]
+    fn citation_deep_links() {
+        use serde_json::json;
+        let link = parse_deep_link("key://cite/doi%3A10.1000%2Fx?k=s1&w=original").unwrap();
+        assert_eq!(link.metadata,json!({}));
+        let local = resolve(&link,"original",|id| Ok(id == "s1")).unwrap();
+        assert_eq!(local["sourceId"],"s1");
+        let missing = resolve(&link,"original",|_| Ok(false)).unwrap();
+        assert_eq!(missing["candidate"]["csl"]["DOI"],"10.1000/x");
+        let other = resolve(&link,"another",|_| panic!("must not look up another workspace's opaque id")).unwrap();
+        assert!(other["sourceId"].is_null()); assert_eq!(other["canAdd"],true);
+        for bad in ["https://cite/s?k=a&w=b", "key://source/a", "key://cite/doi%ZZ?k=a&w=b", "key://cite/-?k=a&w=b&w=c"] { assert!(parse_deep_link(bad).is_err(),"{bad}"); }
+        let blank = parse_deep_link("key://cite/-?k=a&w=b").unwrap();
+        assert_eq!(resolve(&blank,"b",|_| Ok(false)).unwrap()["canAdd"],false);
+        let hostile = CitationLink {metadata:json!({"title":"Work","URL":"file:///private","abstract":"secret"}),..link};
+        let out = resolve(&hostile,"another",|_| Ok(false)).unwrap();
+        assert!(out["candidate"]["csl"].get("URL").is_none());
+        assert!(out["candidate"]["csl"].get("abstract").is_none());
     }
     #[test]
     fn wire_fixtures() {

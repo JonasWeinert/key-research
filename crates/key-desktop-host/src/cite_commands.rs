@@ -102,6 +102,12 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
             value["style"] = serde_json::to_value(styles().summary(&style_id)).map_err(|e| e.to_string())?;
             json_output(value)
         })(),
+        "store_cite_resolve" => (|| {
+            let workspace: String = arg(args, "workspaceId")?;
+            let href: String = arg(args, "url")?;
+            let link = key_cite::links::parse_deep_link(&href)?;
+            json_output(key_cite::links::resolve(&link, &workspace, |id| library.store.source(id).map(|s| s.is_some_and(|s| s.trashed_at.is_none())))?)
+        })(),
         // Public links, built once in Rust for notes, Office, copy and the browser bridge.
         "store_cite_links" => (|| {
             let workspace: String = arg(args, "workspaceId")?;

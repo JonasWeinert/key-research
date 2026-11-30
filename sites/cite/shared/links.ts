@@ -42,7 +42,11 @@ const shorten = (s: string, n: number) => { let out = ""; for (const c of s) { i
 export function compactMetadata(csl: Metadata): Metadata {
   const out: Metadata = {};
   for (const [key,n] of Object.entries({type:60,title:480,"container-title":200,volume:32,issue:32,page:64,publisher:160,URL:300})) {
-    const v = csl[key]; if (typeof v === "string" && v.trim()) out[key] = shorten(v.trim(),n);
+    const v = csl[key];
+    if (typeof v === "string" && v.trim()) {
+      if (key === "URL" && (!safeUrl(v.trim()) || bytes(v.trim()).length > n)) continue;
+      out[key] = shorten(v.trim(),n);
+    }
   }
   if (Array.isArray(csl.author)) {
     const names = csl.author.slice(0,6).filter(n=>n && typeof n === "object").map(name=> {
@@ -67,6 +71,8 @@ export function publicId(csl: Metadata): string {
     const s = csl[key]; if (typeof s === "string" && s.trim() && bytes(s.trim()).length <= 1800) return `${prefix}:${prefix === "doi" ? s.trim().replace(/^(https:\/\/doi.org\/|doi:)/,"") : s.trim()}`;
   }
   if (typeof csl.number === "string" && csl.number.startsWith("arXiv:")) return `arxiv:${csl.number.slice(6)}`;
-  if (typeof csl.URL === "string" && bytes(csl.URL).length <= 1800) { try { const u = new URL(csl.URL); if (["http:","https:"].includes(u.protocol)) return `url:${csl.URL}`; } catch {} }
+  if (typeof csl.URL === "string" && bytes(csl.URL).length <= 1800) { try { if (safeUrl(csl.URL)) return `url:${csl.URL}`; } catch {} }
   return "-";
 }
+
+function safeUrl(s:string):boolean { try { const u = new URL(s); return ["http:","https:"].includes(u.protocol) && !u.username && !u.password; } catch { return false; } }

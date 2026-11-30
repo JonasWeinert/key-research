@@ -20,6 +20,8 @@ export function listenForDeepLinks() {
     event.preventDefault();
     take(url);
   });
+  // A first launch on Windows/Linux carries the URL on its command line too.
+  process.argv.filter((a) => a.startsWith(`${SCHEME}://`)).forEach(take);
   // Windows and Linux pass the link to a second instance on its command line.
   app.on("second-instance", (_event, argv) => argv.filter((a) => a.startsWith(`${SCHEME}://`)).forEach(take));
 }

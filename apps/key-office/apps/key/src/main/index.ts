@@ -54,6 +54,7 @@ import { serveStatusItems } from "./status-items";
 import { STATUS_BAR_HEIGHT } from "../shared/status-items";
 import { registerMediaScheme, routeEmbeddedMedia, serveNoteMedia } from "./note-media";
 import { deliverDeepLinks, listenForDeepLinks } from "./deep-links";
+import { citationTarget } from "./citation-deep-links";
 import { BrowserService, creatingPage } from "./browser/pages";
 import { browserSession, clearBrowsingData } from "./browser/profile";
 import { createWebTab, type WebTabState } from "./browser/tab";
@@ -2354,10 +2355,11 @@ async function switchWorkspace(w: ShellWindow, workspaceId: string, newWindow = 
 /** A `key://` link from another app: shown by the front workspace window, or, with none open,
  * by the most recent workspace, opened for it (the link waits until that window listens). */
 function sendItemLink(url: string) {
-  const w = focusedShell();
+  const preferred = citationTarget(url, knownWorkspaces.map(k => k.id));
+  const w = preferred ? liveShells().find(s => s.workspaceId === preferred) : focusedShell();
   if (!w || w.window.isDestroyed()) {
-    const id = windowState.recent.find((r) => knownWorkspaces.some((k) => k.id === r)) ?? knownWorkspaces[0]?.id;
-    if (launcherMode && id) void openFromLauncher(id, {}).then(() => launcher?.close(), () => launcher?.show());
+    const id = preferred ?? windowState.recent.find((r) => knownWorkspaces.some((k) => k.id === r)) ?? knownWorkspaces[0]?.id;
+    if ((launcherMode || preferred) && id) void openFromLauncher(id, {}).then(() => launcher?.close(), () => launcher?.show());
     else launcher?.show();
     return false;
   }
