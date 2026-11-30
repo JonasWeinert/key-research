@@ -4727,6 +4727,7 @@ dependencies = [
 name = "key-store"
 version = "0.1.0"
 dependencies = [
+ "key-favicons",
  "regex",
  "rusqlite",
  "serde",

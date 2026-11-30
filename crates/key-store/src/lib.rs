@@ -37,6 +37,7 @@ pub mod field_query;
 pub mod web_references;
 pub mod web_pages;
 pub mod web_meta;
+pub mod icons;
 pub mod media;
 pub mod html_dom;
 pub mod feeds;
@@ -592,6 +593,7 @@ impl Store {
         ingest::ensure_schema(&conn)?;
         formula::register(&conn)?;
         formula_values::ensure_schema(&conn)?;
+        icons::ensure_schema(&conn)?;
         // Once: sources the library already has with a title and authors but no identifier
         // join the lookups, behind everything else.
         if conn.query_row("SELECT 1 FROM meta WHERE key = 'titleLookupBackfill'", [], |_| Ok(())).optional().map_err(e)?.is_none() {
@@ -1573,6 +1575,7 @@ fn select_sources() -> String {
         .map(String::from),
     );
     columns.extend(Store::reading_columns().map(String::from));
+    columns.extend(icons::COLUMNS.map(String::from));
     format!("SELECT {} FROM sources s", columns.join(", "))
 }
 
@@ -1632,6 +1635,7 @@ fn read_source(row: &Row) -> rusqlite::Result<Source> {
         fields: {
             let mut fields = fields;
             reading::decorate(&mut fields, row.get(index + 20)?, row.get(index + 21)?);
+            icons::decorate(&mut fields, [row.get(index + 22)?, row.get(index + 23)?, row.get(index + 24)?]);
             fields
         },
     })
