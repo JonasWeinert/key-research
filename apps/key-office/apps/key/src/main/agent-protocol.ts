@@ -1,0 +1,61 @@
+// The main-process plumbing for crates/key-agent-core's framed commands.
+// Provider prompts and catalogue execution are deliberately absent until runtime/B2 integration.
+export type AgentView = "home" | "library" | "database" | "source" | "note" | "document" | "files" | "terminal" | "agent";
+export type AgentContext = {
+  workspaceId: string | null;
+  view: AgentView;
+  documentKind: string | null;
+  activeResourceId: string | null;
+  selection: { resourceIds: string[]; text: string | null } | null;
+};
+export type AgentGrant = { workspaceId: string; actions: string[]; allowMutations: boolean };
+export type AgentActionSpec = {
+  name: string; title: string; description: string; kinds: string[]; mutates: boolean;
+  params: Record<string, unknown>; result: Record<string, unknown>;
+  contexts?: AgentView[]; requiresSelection?: boolean;
+};
+export type AgentDiscovery = { version: number; actions: AgentActionSpec[] };
+export type AgentSession = {
+  id: string; title: string; grant: AgentGrant; context: AgentContext; contextRevision: number;
+  contextHistory: { revision: number; context: AgentContext }[];
+};
+export type AgentApprovalStatus = "pending" | "allowed" | "denied" | "consumed" | "revoked";
+export type AgentApprovalCall = {
+  sessionId: string; approvalId: string; contextRevision: number;
+  action: string; arguments: Record<string, unknown>;
+};
+export type AgentApproval = Omit<AgentApprovalCall, "approvalId"> & {
+  id: string; spec: AgentActionSpec; status: AgentApprovalStatus;
+};
+export type AgentCapabilities = {
+  protocolVersion: number; engineAvailable: boolean; providers: string[]; features: string[];
+};
+export type AgentTool = {
+  name: string; title: string; description: string;
+  inputSchema: Record<string, unknown>; outputSchema: Record<string, unknown>;
+  annotations: { readOnlyHint: boolean };
+};
+export interface AgentArgs {
+  "agent.capabilities": Record<string, never>;
+  "sessions.open": { sessionId: string; title: string; grant: AgentGrant; context: AgentContext };
+  "sessions.list": Record<string, never>;
+  "sessions.read": { sessionId: string };
+  "context.set": { sessionId: string; expectedRevision: number; context: AgentContext };
+  "catalogue.set": { discovery: AgentDiscovery };
+  "tools.list": { sessionId: string };
+  "approvals.request": AgentApprovalCall;
+  "approvals.resolve": { sessionId: string; approvalId: string; contextRevision: number; decision: "allowOnce" | "deny" };
+  "approvals.consume": AgentApprovalCall;
+}
+export interface AgentResults {
+  "agent.capabilities": AgentCapabilities;
+  "sessions.open": AgentSession;
+  "sessions.list": AgentSession[];
+  "sessions.read": AgentSession;
+  "context.set": AgentSession;
+  "catalogue.set": { actions: number };
+  "tools.list": AgentTool[];
+  "approvals.request": AgentApproval;
+  "approvals.resolve": AgentApproval;
+  "approvals.consume": AgentApproval;
+}

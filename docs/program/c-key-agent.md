@@ -231,7 +231,8 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
   session lifecycle. Do not tick for an unavailable-provider placeholder.
   BLOCKED: No upstream node_modules; the local pnpm cache has Effect platform 4.1.5,
   not the pinned 4.1.6, and its package index has no Effect 4.1.6. Offline install
-  reports ENOTCACHED. `node tools/key-agent/runtime-preflight.mjs` reports missing
+  reports ENOTCACHED; an explicit pinned fetch also fails with DNS ENOTFOUND for
+  registry.npmjs.org. `node tools/key-agent/runtime-preflight.mjs` reports missing
   pinned packages. The cached Claude SDK 0.3.321 LICENSE.md says “All rights reserved”
   and refers to external legal agreements; it is not an approved permissive dependency.
   Do not bundle that SDK. An external agent/ACP route needs a separately tested adapter.
@@ -239,7 +240,7 @@ profile environment unchanged; debug builds only. Recheck disk before large buil
 - [x] 8 Bind one-shot approvals to session, action, arguments and context revision;
   test: Cargo filter `approvals` covers deny, allow once, duplicate decisions,
   cross-session/context revocation, stale dispatch and recovery after restart.
-- [ ] 9 Add an opt-in main-process supervisor using RustHost and the foundation host;
+- [x] 9 Add an opt-in main-process supervisor using RustHost and the foundation host;
   test: focused `agent-host.test.ts` checks real framed calls, crash/restart, events
   and shutdown without Electron. Do not register a nonworking agent UI.
 - [ ] 10 Connect Codex through the retained upstream native adapter; test: offline

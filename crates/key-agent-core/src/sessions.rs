@@ -414,7 +414,7 @@ mod tests {
         for data in [
             b"partial".to_vec(),
             vec![b' '; MAX_STATE as usize + 1],
-            original.iter().copied().collect::<Vec<_>>(),
+            original.to_vec(),
         ] {
             fs::write(&path, &data).unwrap();
             if data == original {
