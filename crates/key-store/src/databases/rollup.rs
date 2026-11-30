@@ -95,6 +95,22 @@ impl super::Store {
         schema: &super::Schema,
         rows: &mut [super::SnapshotRow],
     ) -> super::Result<()> {
+        self.hydrate_database_rollups_with(schema, rows, |schema, plan, rows| {
+            self.default_rollup_subjects(schema, plan, rows)
+        })
+    }
+
+    /// Resolve target-row lookup and formula inputs with the caller's subject resolver.
+    pub fn hydrate_database_rollups_with(
+        &self,
+        schema: &super::Schema,
+        rows: &mut [super::SnapshotRow],
+        mut resolve: impl FnMut(
+            &super::Schema,
+            &super::RowFormulaPlan,
+            &mut [super::SnapshotRow],
+        ) -> super::Result<Vec<super::SubjectFormulaFields>>,
+    ) -> super::Result<()> {
         let mut relations: std::collections::BTreeMap<&str, Vec<&super::Column>> =
             std::collections::BTreeMap::new();
         for column in schema.columns.iter().filter(|c| c.kind == "rollup") {
@@ -111,7 +127,8 @@ impl super::Store {
                 .iter()
                 .map(|column| column.config.get("field").and_then(Json::as_str))
                 .collect::<Vec<_>>();
-            let projections = self.database_rollup_target_projections(&refs, &fields)?;
+            let projections =
+                self.database_rollup_target_projections(&refs, &fields, &mut resolve)?;
             for (column, values) in columns.iter().zip(projections) {
                 let function = column
                     .config
@@ -139,8 +156,31 @@ impl super::Store {
         field: Option<&str>,
     ) -> super::Result<Vec<Option<Json>>> {
         Ok(self
-            .database_rollup_target_projections(refs, &[field])?
+            .database_rollup_target_projections(refs, &[field], &mut |schema, plan, rows| {
+                self.default_rollup_subjects(schema, plan, rows)
+            })?
             .remove(0))
+    }
+
+    fn default_rollup_subjects(
+        &self,
+        schema: &super::Schema,
+        plan: &super::RowFormulaPlan,
+        rows: &mut [super::SnapshotRow],
+    ) -> super::Result<Vec<super::SubjectFormulaFields>> {
+        self.hydrate_database_lookups(schema, rows)?;
+        let sources = self.database_formula_source_fields(plan, rows)?;
+        Ok(rows
+            .iter()
+            .map(|row| {
+                row.subject
+                    .as_ref()
+                    .filter(|s| s.kind == "source")
+                    .and_then(|s| sources.get(&s.id))
+                    .cloned()
+                    .unwrap_or_default()
+            })
+            .collect())
     }
 
     // Resolve all requested fields for a relation from one target batch.
@@ -148,6 +188,11 @@ impl super::Store {
         &self,
         refs: &[crate::ItemRef],
         fields: &[Option<&str>],
+        resolve: &mut impl FnMut(
+            &super::Schema,
+            &super::RowFormulaPlan,
+            &mut [super::SnapshotRow],
+        ) -> super::Result<Vec<super::SubjectFormulaFields>>,
     ) -> super::Result<Vec<Vec<Option<Json>>>> {
         use std::collections::HashMap;
         let source_fields = fields
@@ -206,22 +251,26 @@ impl super::Store {
                 continue;
             };
             let (indices, mut rows): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
-            self.hydrate_database_lookups(schema, &mut rows)?;
             let plan = super::RowFormulaPlan::new(schema);
-            let subjects = self.database_formula_source_fields(&plan, &rows)?;
-            for (index, row) in indices.into_iter().zip(rows) {
+            let needs_subjects = fields.iter().flatten().any(|field| {
+                schema.columns.iter().any(|column| {
+                    column.id == *field && matches!(column.kind.as_str(), "lookup" | "formula")
+                })
+            });
+            let subjects = if needs_subjects {
+                resolve(schema, &plan, &mut rows)?
+            } else {
+                vec![super::SubjectFormulaFields::default(); rows.len()]
+            };
+            if subjects.len() != rows.len() {
+                return Err("Rollup target subjects do not match rows".into());
+            }
+            for ((index, row), subject) in indices.into_iter().zip(rows).zip(subjects) {
                 for (field, projection) in fields.iter().zip(&mut output) {
                     let column =
                         field.and_then(|name| schema.columns.iter().find(|c| c.id == name));
                     let value = match column {
                         Some(c) if c.kind == "formula" => {
-                            let subject = row
-                                .subject
-                                .as_ref()
-                                .filter(|s| s.kind == "source")
-                                .and_then(|s| subjects.get(&s.id))
-                                .cloned()
-                                .unwrap_or_default();
                             match plan.evaluate(&row, &subject, &c.id) {
                                 Ok(crate::formula::Value::List(_)) => {
                                     serde_json::json!({"error": "Formula must return a scalar value"})
@@ -566,7 +615,21 @@ mod tests {
             store
                 .database_rollup_target_projections(
                     &refs,
+                    &[Some("score"), None],
+                    &mut |_, _, _| { panic!("raw target fields do not need subject resolution") }
+                )
+                .unwrap(),
+            vec![
+                vec![Some(json!(3)), Some(Json::Null), None],
+                vec![Some(Json::Null), Some(Json::Null), None]
+            ]
+        );
+        assert_eq!(
+            store
+                .database_rollup_target_projections(
+                    &refs,
                     &[Some("result"), Some("year"), None, Some("year")],
+                    &mut |schema, plan, rows| store.default_rollup_subjects(schema, plan, rows),
                 )
                 .unwrap(),
             vec![

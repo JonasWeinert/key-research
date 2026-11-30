@@ -1174,7 +1174,18 @@ fn hydrate_lookups(
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<(), String> {
-    store.hydrate_database_rollups(schema, rows)?;
+    store.hydrate_database_rollups_with(schema, rows, |schema, plan, targets| {
+        hydrate_formula_inputs_inner(store, library, plan, schema, targets, false)
+    })?;
+    hydrate_subject_lookups(store, library, schema, rows)
+}
+
+fn hydrate_subject_lookups(
+    store: &Store,
+    library: &key_library::Library,
+    schema: &Schema,
+    rows: &mut [SnapshotRow],
+) -> Result<(), String> {
     if !schema.columns.iter().any(|column| column.kind == "lookup") {
         return Ok(());
     }
@@ -1250,6 +1261,17 @@ fn hydrate_formula_inputs(
     schema: &Schema,
     rows: &mut [SnapshotRow],
 ) -> Result<Vec<SubjectFormulaFields>, String> {
+    hydrate_formula_inputs_inner(store, library, plan, schema, rows, true)
+}
+
+fn hydrate_formula_inputs_inner(
+    store: &Store,
+    library: &key_library::Library,
+    plan: &RowFormulaPlan,
+    schema: &Schema,
+    rows: &mut [SnapshotRow],
+    include_rollups: bool,
+) -> Result<Vec<SubjectFormulaFields>, String> {
     let fields = plan.subject_fields();
     let mut lookup_schema = schema.clone();
     for (index, field) in fields.iter().enumerate() {
@@ -1266,7 +1288,11 @@ fn hydrate_formula_inputs(
             });
         }
     }
-    hydrate_lookups(store, library, &lookup_schema, rows)?;
+    if include_rollups {
+        hydrate_lookups(store, library, &lookup_schema, rows)?;
+    } else {
+        hydrate_subject_lookups(store, library, &lookup_schema, rows)?;
+    }
     let sources = store.database_formula_source_fields(plan, rows)?;
     let mut result = Vec::with_capacity(rows.len());
     for row in rows {
@@ -1421,6 +1447,32 @@ mod tests {
         store.update_source(&source.id, json!({"year":2030}).as_object().unwrap()).unwrap();
         crate::events::library_changed();
         assert_eq!(lifecycle.window(&store, &library, &table.id, &sort, 0, 1).unwrap().rows[0].cells["year"], json!(2030.0));
+    }
+
+    #[test]
+    fn rollups_resolve_target_row_workspace_lookups_and_formulas() {
+        let root = tempfile::tempdir().unwrap();
+        let store = Store::open(root.path()).unwrap();
+        let library = key_library::Library::open(root.path()).unwrap();
+        let lifecycle = Lifecycle::default();
+        let target = lifecycle.create(&store, &library, "Targets").unwrap();
+        let page = library.save_record(None, "page", "Page", &json!({"score":7}), "", None).unwrap();
+        let mut target_schema = default_schema();
+        target_schema.columns.push(Column { id:"score".into(), name:"Score".into(), kind:"lookup".into(), config:json!({"property":"score"}) });
+        target_schema.columns.push(Column { id:"double".into(), name:"Double".into(), kind:"formula".into(), config:json!({"formula":"{Score} * 2"}) });
+        store.save_database_schema(&target.id, &target_schema).unwrap();
+        store.save_database_row(&target.id, Some("target"), "A", Some(&ItemRef::new("record", &page.id, None)), &Default::default(), "").unwrap();
+        let table = lifecycle.create(&store, &library, "Rollups").unwrap();
+        let mut schema = default_schema();
+        schema.columns.push(Column { id:"refs".into(), name:"Refs".into(), kind:"relation".into(), config:json!({}) });
+        for (id, field) in [("score_rollup", "score"), ("double_rollup", "double")] {
+            schema.columns.push(Column { id:id.into(), name:id.into(), kind:"rollup".into(), config:json!({"relation":"refs", "field":field, "fn":"sum"}) });
+        }
+        store.save_database_schema(&table.id, &schema).unwrap();
+        store.save_database_row(&table.id, Some("row"), "A", None, json!({"refs":[{"kind":"record", "id":target.id, "anchor":"row:target"}]}).as_object().unwrap(), "").unwrap();
+        let window = lifecycle.window(&store, &library, &table.id, &ViewSpec::default(), 0, 1).unwrap();
+        assert_eq!(window.rows[0].cells["score_rollup"], json!(7.0));
+        assert_eq!(window.rows[0].cells["double_rollup"], json!(14.0));
     }
 
     #[test]
