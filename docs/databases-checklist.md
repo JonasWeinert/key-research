@@ -196,6 +196,17 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
 
 ## Phase 6: formulas, rollups, find
 
+Phase 6 is split across two agents in two worktrees so they can run at the same time.
+This file is the store and host half: work only under `crates/` and `docs/` here, never
+under `apps/`. The interface half is `docs/databases-checklist-ui.md`, worked in the
+`user-databases-ui` worktree, and it builds against "Contract for phase 6" in the plan.
+Implement that contract exactly. If a shape has to differ, do not just change it: add a
+line to "Contract changes" at the end of the contract section in the plan saying what
+changed and why, so the two halves can be reconciled when the branches are merged.
+
+Disk: free space is being watched. Debug builds only for key-desktop-host. Release builds
+only for `cargo test --release -p key-store` performance tests.
+
 - [x] 6.0 Visual fixes from the reviewer's look at `/tmp/database-specimen-*.png`. Re-shoot
       the specimen headlessly after each and look again.
       (a) Header column dividers sit about 8 px right of the body's cell dividers; header
@@ -231,9 +242,6 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       sum / average / min / max / earliest / latest of a field of the targets (a column of
       the target database, or a lookup field of a source), resolved in batch for the rows
       needed. Invalidated by the host generation counter. Tests.
-- [ ] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
-      reuses `FormulaBuilder.tsx` with the database's columns as its fields; rollup has a
-      small popover (relation, field, function). vitest for the model parts.
 - [ ] 6.5 Rows in global find (`find.rs`) and the `[[` picker: a row is found by its title
       and text cells, shown with its database's name, and opens the database at the row.
       Keep it indexed (FTS maintained on row write in the same transaction), not scanned.
@@ -241,8 +249,6 @@ thing (`LibraryHome.tsx`, `LibraryTable.tsx`, `motion/table`, `PropertyEditor.ts
       load, sort on a formula column, filter on a formula column, first window, RSS after
       load and at peak, debug and release. Targets: sort on a formula column under 60 ms
       in release once values are cached, first window unaffected by formulas outside it.
-The items below were added by the user while phase 6 was running. They belong to phase 6.
-
 - [ ] 6.8 Sub-items, storage and engine. A row can have a parent row in the same database
       (a todo with subtasks, to any depth). Next key-store migration: nullable `parent_id`
       on `db_rows` referencing `db_rows(id)`, indexed with (database_id, parent_id, rank);
@@ -265,13 +271,6 @@ The items below were added by the user while phase 6 was running. They belong to
       the user creating a relation column; a rollup over "Sub-items" gives progress
       (percent of a checkbox column checked, count done of total) shown as a small
       progress bar cell. Uses the rollup type from 6.3.
-- [ ] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
-      by depth, "New sub-item" in the row menu and by pressing Tab on a new empty row;
-      Tab and Shift-Tab indent and outdent the focused row when its title is not being
-      edited (keep cell-to-cell Tab while editing as it is today, and say what you chose);
-      dragging a row onto another makes it a sub-item, dragging between rows places it as
-      a sibling at that depth, with a drop indicator showing the depth. The row page lists
-      its sub-items with add, check and open, and shows its parent as a breadcrumb.
 - [ ] 6.12 View layouts, model and host. A view's `layout` is one of table, board, list,
       gallery, calendar, timeline, each with its own saved options (board: group column
       and optional sub-group; gallery and list: which properties show on a card or row,
@@ -282,33 +281,6 @@ The items below were added by the user while phase 6 was running. They belong to
       range: add range operators for date columns (on or after, on or before, between,
       and relative ones: today, this week, this month, next / past N days) to the date
       column type, usable in ordinary filters too. Tests for each layout's windowing.
-- [ ] 6.13 Board layout: columns from a select (or checkbox, or relation) column in option
-      order with counts and an optional "No value" column; cards show the title and the
-      chosen properties; dragging a card to another column sets the cell, dragging within
-      a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
-      column adds a row with that value; columns can be hidden and collapsed. Sub-items
-      show as a progress line on the parent's card when nested.
-- [ ] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
-      trailing text and pills), sub-items nested with disclosure triangles, the same
-      selection, context menu, keyboard and "New" row as the table.
-- [ ] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
-      properties, three card sizes, virtualized by row of cards.
-- [ ] 6.16 Calendar layout: month and week, rows placed by the view's date column
-      (spanning days when the date has an end), "+" on a day adds a row with that date,
-      dragging a row to another day changes the date, rows without a date listed in a
-      "No date" tray. Only the visible range is requested.
-- [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
-      with day / week / month / quarter zoom, a title column at the left (nested when the
-      view is nested), drag a bar to move it and its ends to resize, today marked. Only
-      the visible range is requested.
-- [ ] 6.18 Layout picker: adding a view offers the six layouts with icons; a view's menu
-      has Layout and the layout's options; switching layout keeps the view's filter, sorts
-      and name. Each layout handles its empty state and a missing required column (a
-      calendar with no date column offers to choose or create one).
-- [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
-      shoot each in light and dark, look at them, fix what is wrong, and list what the
-      screenshots cannot show. vitest for every new `*-model.ts`.
-
 - [ ] 6.20 "Progress and deviations" updated (do this last in phase 6).
 
 ## Phase 7: finish

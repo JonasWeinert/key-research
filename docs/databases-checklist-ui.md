@@ -1,0 +1,69 @@
+# User databases: interface checklist (phase 6)
+
+The design is in `databases-plan.md`. This file is the queue for the interface half of
+phase 6, worked in the `user-databases-ui` worktree while the store and host half
+(`databases-checklist.md`) is worked in another worktree at the same time.
+
+Rules for this half:
+- Work only under `apps/` and in this file. Never edit `crates/`, `databases-plan.md` or
+  `databases-checklist.md`: the other agent is editing them and the branches get merged.
+- The host does not yet have sub-items, layouts, date ranges, formulas or rollups. Build
+  against "Contract for phase 6" in the plan, exactly: put the new shapes in
+  `database-client.ts` types and make the mocked host of the headless specimen and the
+  vitest fakes return them. Do not build or run the Rust host.
+- If the contract is missing something you need or a shape is unworkable, do not invent a
+  different one silently: add a line under "Contract requests" at the end of this file
+  with what you need and what you assumed meanwhile.
+- The renderer never sorts, filters, groups, searches or nests rows itself.
+- Tick an item only when it is implemented, its vitest tests pass, and it is committed.
+  If an item is wrong or impossible add a `BLOCKED:` line under it and go on.
+- Progress notes for this half go under "Progress" at the end of this file.
+
+## Phase 6 UI
+
+- [ ] 6.4 Renderer: Formula and Rollup in the column type picker; the formula editor
+      reuses `FormulaBuilder.tsx` with the database's columns as its fields; rollup has a
+      small popover (relation, field, function). vitest for the model parts.
+- [ ] 6.11 Sub-items in the table UI: a disclosure triangle in the title cell, indentation
+      by depth, "New sub-item" in the row menu and by pressing Tab on a new empty row;
+      Tab and Shift-Tab indent and outdent the focused row when its title is not being
+      edited (keep cell-to-cell Tab while editing as it is today, and say what you chose);
+      dragging a row onto another makes it a sub-item, dragging between rows places it as
+      a sibling at that depth, with a drop indicator showing the depth. The row page lists
+      its sub-items with add, check and open, and shows its parent as a breadcrumb.
+- [ ] 6.13 Board layout: columns from a select (or checkbox, or relation) column in option
+      order with counts and an optional "No value" column; cards show the title and the
+      chosen properties; dragging a card to another column sets the cell, dragging within
+      a column reorders (manual rank) when the view is unsorted; "+" at the foot of a
+      column adds a row with that value; columns can be hidden and collapsed. Sub-items
+      show as a progress line on the parent's card when nested.
+- [ ] 6.14 List layout: one compact line per row (title, then chosen properties as quiet
+      trailing text and pills), sub-items nested with disclosure triangles, the same
+      selection, context menu, keyboard and "New" row as the table.
+- [ ] 6.15 Gallery layout: a responsive grid of cards with the title and chosen
+      properties, three card sizes, virtualized by row of cards.
+- [ ] 6.16 Calendar layout: month and week, rows placed by the view's date column
+      (spanning days when the date has an end), "+" on a day adds a row with that date,
+      dragging a row to another day changes the date, rows without a date listed in a
+      "No date" tray. Only the visible range is requested.
+- [ ] 6.17 Timeline layout: rows as bars from start to end date on a scrolling time axis
+      with day / week / month / quarter zoom, a title column at the left (nested when the
+      view is nested), drag a bar to move it and its ends to resize, today marked. Only
+      the visible range is requested.
+- [ ] 6.18 Layout picker: adding a view offers the six layouts with icons; a view's menu
+      has Layout and the layout's options; switching layout keeps the view's filter, sorts
+      and name. Each layout handles its empty state and a missing required column (a
+      calendar with no date column offers to choose or create one).
+- [ ] 6.19 Extend the headless specimen with one view per layout and a nested task list;
+      shoot each in light and dark, look at them, fix what is wrong, and list what the
+      screenshots cannot show. vitest for every new `*-model.ts`.
+- [ ] 6.21 `npm run typecheck`, the vitest files touched, `npm run check:theme-colors`,
+      and "Progress" below updated with what was built and what is visually unverified.
+
+## Contract requests
+
+(none yet)
+
+## Progress
+
+(nothing yet)

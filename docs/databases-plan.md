@@ -254,6 +254,80 @@ Memory:
   anything multi-step, no layout jumps, no spinners for local work.
 - Pure logic goes in a `*-model.ts` with vitest tests, like `database-view-model.ts`.
 
+## Contract for phase 6
+
+Phase 6 is built by two agents at once: one on the store and host (`crates/`), one on the
+interface (`apps/`). This section is what they both build to. Everything already listed for
+the `store_database_*` commands under "Progress and deviations" stays as it is; these are
+additions.
+
+View (an entry of `schema.views`), added fields:
+- `layout`: `"table" | "board" | "list" | "gallery" | "calendar" | "timeline"`.
+- `nested`: boolean (default false).
+- `collapsedRows`: string[] of row ids whose sub-items are hidden in this view.
+- `options`: per layout, all optional:
+  `board: {groupColumn, subGroupColumn?, hiddenGroups: string[], collapsedGroups: string[], properties: string[]}`,
+  `list: {properties: string[]}`,
+  `gallery: {properties: string[], size: "small" | "medium" | "large"}`,
+  `calendar: {dateColumn, mode: "month" | "week"}`,
+  `timeline: {startColumn, endColumn?, zoom: "day" | "week" | "month" | "quarter", properties: string[]}`.
+  Column references are column ids.
+
+`ViewSpec` (what a window is asked for), added fields:
+- `nested?: boolean`, `collapsedRows?: string[]`.
+
+`store_database_window`, added argument:
+- `group?: string`: the `key` of one group of this view. `offset` and `total` then count
+  within that group (a board column windows on its own).
+
+Window result, added fields:
+- each group: `key: string`, a stable id for the group (a select option id, `"true"` /
+  `"false"`, a ref as `kind:id`, a date bucket, `""` for no value), beside the existing
+  `value`, `count`, `offset`.
+- each row: `parentId: string | null`, `depth: number` (0 at top level; always 0 when the
+  view is not nested), `childCount: number` (direct sub-items, regardless of filter),
+  `context: boolean` (true when the row is shown only as an ancestor of a match).
+
+Built-in columns, usable wherever a column id is (view columns, filters, sorts, rollup
+config) but not listed in `schema.columns`: `$parent` (a relation to at most one row of
+this database) and `$subitems` (a relation to this row's direct sub-items).
+Filter operators on `$parent`: `empty`, `notEmpty`, `is`, `isNot` (value: a row id).
+
+Date column filter operators, added: `onOrAfter`, `onOrBefore` (value: ISO date),
+`between` (value: `{start, end}`, inclusive), `relative` (value: `"today"`, `"thisWeek"`,
+`"thisMonth"`, `"nextDays:N"`, `"pastDays:N"`). A date with an end matches a range when
+the two ranges overlap.
+
+`store_database_apply` ops, added:
+- `{type: "setParent", rowId, parentId: string | null, after?: string | null}`: moves the
+  row and its subtree under `parentId` (null: top level), placed after the sibling
+  `after` (null or absent: first).
+- `{type: "indent", rowId}`: becomes the last sub-item of its previous sibling in manual
+  order; a no-op without one. `{type: "outdent", rowId}`: becomes the next sibling of its
+  parent; a no-op at top level.
+- the existing add-rows op accepts `parentId?: string | null`.
+- deleting a row deletes its subtree.
+
+Column types, added:
+- `formula`: config `{formula: string}`. The schema's column carries a read-only
+  `resultType: "text" | "number" | "date" | "boolean"` filled by the host. A cell value is
+  the computed value, or `{error: string}`.
+- `rollup`: config `{relation: <column id or "$subitems">, field: <column id of the
+  target database, or null for the rows themselves>, fn: "count" | "countValues" | "sum" |
+  "average" | "min" | "max" | "earliest" | "latest" | "percentChecked"}`. A cell value is a
+  number or date, and for `percentChecked` `{done: number, total: number}`.
+- a command to check a formula before saving it:
+  `store_database_formula_check({databaseId, formula, columnId?})` →
+  `{ok: boolean, resultType?, error?: {message, from, to}, fields: [{id, name, type}]}`.
+
+Find: database rows appear in `store_find` results and the link picker as
+`{kind: "record", id: <database id>, anchor: "row:<row id>"}` with the row's title as the
+title and the database's name as the detail.
+
+Contract changes:
+
+(none yet)
+
 ## Phases
 
 Each phase ends with its own tests passing and one or more commits. Run only the tests of
