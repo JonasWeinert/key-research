@@ -7,6 +7,7 @@ mod desktop;
 pub mod formulas;
 pub mod hygiene;
 pub mod library;
+pub mod lookups;
 pub mod mutations;
 pub mod notes;
 pub mod properties;

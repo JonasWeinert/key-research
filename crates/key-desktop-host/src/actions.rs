@@ -914,4 +914,40 @@ mod tests {
             assert_eq!(run("library.history.list", json!({})), journal);
         });
     }
+    #[test]
+    fn actions_lookups_keep_cached_graph_metrics_and_explicit_enrichment_counts() {
+        with_action_host(|legacy, run| {
+            // No identifiers and a short title: enrichment cannot issue a network lookup.
+            let source = run(
+                "library.source.create",
+                json!({"source":{"kind":"reference","title":"Local","indexStatus":"metadata"}}),
+            );
+            let id = source["id"].as_str().unwrap();
+            let graph = run("library.source.graph", json!({"id":id}));
+            assert_eq!(graph, legacy("store_source_graph", json!({"id":id})));
+            assert!(graph["people"].is_array());
+            assert!(graph["topics"].is_array());
+            for flag in [
+                json!({}),
+                json!({"force":null}),
+                json!({"force":false}),
+                json!({"force":true}),
+            ] {
+                let mut params = flag;
+                params["id"] = json!(id);
+                let refreshed = run("library.source.refresh", params.clone());
+                params["kind"] = json!("source");
+                assert_eq!(refreshed, legacy("store_refresh", params));
+                assert_eq!(refreshed["id"], id);
+                assert_eq!(refreshed["refreshing"], false);
+            }
+            assert_eq!(run("library.source.enrich", json!({"ids":[]})), 0);
+            assert_eq!(
+                run("library.source.enrich", json!({"ids":[id,"missing",id]})),
+                2
+            );
+            run("library.source.trash", json!({"ids":[id]}));
+            assert_eq!(run("library.source.enrich", json!({"ids":[id]})), 0);
+        });
+    }
 }

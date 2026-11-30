@@ -1,5 +1,5 @@
 /** Typed renderer calls into the Rust catalogue. No data logic or legacy fallback. */
-import { bridge, type Collection, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourcePage } from "./library-api";
+import { bridge, type Collection, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
 import type { SelectionOverview } from "./SelectionPanel";
@@ -25,6 +25,9 @@ type Empty = Record<string, never>;
 type HistoryStep = { entry: JournalEntry | null; state: Record<string, unknown> };
 export type WorkspaceProperty = { name: string; type?: string; options?: string[]; formula?: string } & Record<string, unknown>;
 export interface LibraryActionContract {
+  "library.source.graph": [Id, SourceGraph];
+  "library.source.enrich": [Ids, number];
+  "library.source.refresh": [Id & { force?: boolean | null }, (Source & { refreshing?: boolean }) | null];
   "library.formula.catalog": [Empty, import("./FormulaBuilder").Catalog];
   "library.formula.status": [Empty, { updating: boolean }];
   "library.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, import("./formula").FormulaResult];

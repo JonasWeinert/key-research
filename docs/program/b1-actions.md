@@ -175,9 +175,10 @@ tests and explicit reviewer integration checks for those.
   Remaining shell UI operations, source lookup/property controls and note/editor commands
   stay in 12; PDF toolbar/media controls stay in 13. Neither area is certified complete.
 - Run 6 isolates property contracts (12j) and shared property controls (12k) from 12.
-  Formula contracts (12l) and controls (12m) are isolated too. Completed 4–7, 12e/f/h
-  12g/i and 12j/l are grouped with original test/commit evidence retained in Progress, keeping
-  25 entries. Formula blocks remain explicit JSON data to preserve the existing printer's
+  Formula contracts/controls (12l/m), note/status adapters (12n) and source lookup
+  contracts/controls (12o/p) are isolated too. Completed 4–7, 8–10, 11a–c/11, 12e/f/h,
+  12g/i and 12j/l are grouped with original test/commit evidence retained in Progress,
+  keeping 25 entries. Formula blocks remain explicit JSON data to preserve the existing printer's
   null/empty/default behavior; the surrounding input is closed. No area completion implied.
 - Item 11 is split into contract (11a), main ownership/routing (11b), renderer transport
   (11c), then real-view integration (11). The first three change no view or control and
@@ -210,20 +211,11 @@ tests and explicit reviewer integration checks for those.
   Completed separately in run 1. Tests: contract cross-language fixtures, portable
   library_reads/library_mutations/notes closed-input and exact-argument tests, full
   typecheck; original implementation and verification evidence is retained in run 1.
-- [x] 8 Expose host list/run through existing dispatch and scheduling.
-  Test: focused host action tests with temporary stores, legacy/result/error parity,
-  portable catalogue/route tests, host compile, and `actions-priority.test.ts` proving
-  Electron's transmitted priority matches each underlying command. The host priority
-  table supplies the route map; TypeScript never maintains a second action/command map.
-- [x] 9–10 Federate desktop/Office catalogues with explicit workspace routing and bounded
-  named-renderer routing with lifecycle cleanup. Completed separately in run 1.
-  Tests: main actions, Office regression and actions-routing concurrency/closure/timeout/
-  stale-reply/explicit-target suites; full typecheck.
-- [x] 11a–c Publish explicit UI schemas, federate ownership-aware discovery/dispatch and
-  install bounded renderer request/reply lifecycle and adapters. Completed separately in
-  b4b97865, 1db0d56b and bd1bf4ce. Tests: `src/shared/actions-ui.test.ts`,
-  `src/main/actions-ui.test.ts`, `src/renderer/actions.test.ts`, catalogue/IPC/routing
-  regressions, full typecheck and Electron production bundle (build only).
+- [x] 8–10 Expose host action list/run through existing dispatch/scheduling and federate
+  desktop/Office with explicit workspace ownership and bounded renderer routing.
+  Completed separately in run 1. Tests: real host action/parity/undo and priority
+  tests, main actions/Office/IPC/routing concurrency/closure/timeout/stale-reply suites,
+  portable catalogue/routes and full typecheck. Original evidence remains in run 1.
 **Reviewer rule (2026-11-30, overrides the notes above):** waiting for the reviewer's pixel
 diff or for an earlier item in this list is never BLOCKED. Work the items in order. When an
 item's implementation and tests are done, commit it and add an `AWAITING DIFF:` line under it
@@ -231,8 +223,12 @@ item's implementation and tests are done, commit it and add an `AWAITING DIFF:` 
 AWAITING DIFF item whose commits the diff at the top of your prompt covers with zero changed
 images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero changed.
 
-- [x] 11 Implement real `ui.context`, tab/pane/selection/reveal actions with explicit IDs.
-  Test: renderer/host integration tests and pixel diff (depends on 3b, 10).
+- [x] 11a–c/11 Publish explicit UI schemas/ownership-aware transport and integrate real
+  context, tab, pane, selection and reveal actions. Completed separately in b4b97865,
+  1db0d56b, bd1bf4ce and c51c522d. Tests: actions-ui, renderer transport/lifecycle,
+  main catalogue/IPC/routing, real library/note integration, full typecheck/build and
+  reviewer pixel diff. The diff after a03a49bb showed all 110 images match; item 11
+  was separately ticked in be2168f6. Run 3 retains detailed behavior and test evidence.
 - [x] 12a–c Preserve action transport scheduling and add Rust list/search/create and
   history/persisted UI/indexing contracts. Completed separately in 14507cf9, 18b3952a
   and 7dcfd3f1. Tests: preload/main action and priority tests, portable library_queries/
@@ -288,6 +284,16 @@ images. Item 11 is ticked: the diff after a03a49bb showed 110 images, zero chang
   AWAITING DIFF: five adapter tests passed before/after; 50 focused renderer tests,
   full typecheck/theme check, Electron build and static main-view build passed. The
   next reviewer diff must include this adapter migration. No rendered markup changed.
+- [x] 12o Add Rust source graph, cached metrics refresh and enrichment contracts.
+  Test: portable `library_lookups` closed inputs/order/defaults/schema/routes and real
+  host cached graph/refresh parity, false/null/true flags, duplicate/empty/missing/trashed
+  source enrichment counts with no possible network lookup; full typecheck.
+  Passed: all 34 portable tests, the real-host lookup test and full typecheck. Refresh
+  names a source id and injects the existing constant kind=source; no focused-kind lookup.
+- [ ] 12p Migrate source graph/refresh/lookup and selection lookup controls.
+  Test: real `actions-lookup-views.test.tsx` before/after cached source/graph load,
+  explicit lookup/reload and error behavior; selection lookup counts, existing action/
+  hygiene/view/specimen regressions, full typecheck/theme/build and reviewer pixel diff.
 - [ ] 12 Migrate remaining shell/library/notes commands and controls to catalogue calls.
   Test: focus/remap/selection/note suites, undo/indexing tests and pixel diff (3b, 11).
 - [ ] 13 Migrate files/terminal/media/import/citation controls, adding their Rust specs.
