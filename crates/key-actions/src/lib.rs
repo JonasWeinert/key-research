@@ -6,4 +6,4 @@ mod desktop;
 pub mod library;
 pub mod mutations;
 pub mod notes;
-pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, prepare};
+pub use desktop::{PreparedCall, WorkspaceId, desktop_catalogue, desktop_routes, prepare};

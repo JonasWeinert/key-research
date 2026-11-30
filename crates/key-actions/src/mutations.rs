@@ -176,6 +176,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id", "patch"],
                 source_result(),
             ),
+            command: "store_update",
             prepare: |p| typed(p, source_update),
         },
         Definition {
@@ -188,6 +189,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["ids"],
                 count.clone(),
             ),
+            command: "store_trash",
             prepare: |p| typed(p, source_trash),
         },
         Definition {
@@ -200,6 +202,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["ids"],
                 count.clone(),
             ),
+            command: "store_delete",
             prepare: |p| typed(p, source_delete),
         },
         Definition {
@@ -212,6 +215,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["ids"],
                 count.clone(),
             ),
+            command: "store_bulk_tag",
             prepare: |p| typed(p, source_tag),
         },
         Definition {
@@ -224,6 +228,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &[],
                 json!({"type":"array","items":collection}),
             ),
+            command: "store_collections",
             prepare: |p| typed(p, collection_list),
         },
         Definition {
@@ -236,6 +241,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["name"],
                 collection,
             ),
+            command: "store_collection_create",
             prepare: |p| typed(p, collection_create),
         },
         Definition {
@@ -248,6 +254,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id"],
                 json!({"type":"boolean","const":true}),
             ),
+            command: "store_collection_update",
             prepare: |p| typed(p, collection_update),
         },
         Definition {
@@ -260,6 +267,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["ids"],
                 json!({"type":"boolean","const":true}),
             ),
+            command: "store_collection_reorder",
             prepare: |p| typed(p, collection_reorder),
         },
         Definition {
@@ -272,6 +280,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id"],
                 json!({"type":"null"}),
             ),
+            command: "store_collection_delete",
             prepare: |p| typed(p, collection_delete),
         },
         Definition {
@@ -284,6 +293,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["collectionId", "ids"],
                 count,
             ),
+            command: "store_membership",
             prepare: |p| typed(p, membership),
         },
     ]

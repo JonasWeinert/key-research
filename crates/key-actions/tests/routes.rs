@@ -1,0 +1,41 @@
+use serde_json::{Value, json};
+fn example(schema: &Value) -> Value {
+    match schema["type"]
+        .as_str()
+        .or_else(|| schema["type"].as_array().and_then(|a| a[0].as_str()))
+        .unwrap()
+    {
+        "object" => {
+            let mut result = json!({});
+            for key in schema["required"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                result[key] = if key == "workspaceId" {
+                    json!("one")
+                } else {
+                    example(&schema["properties"][key])
+                };
+            }
+            result
+        }
+        "string" => json!(""),
+        "array" => json!([]),
+        "integer" | "number" => json!(0),
+        "boolean" => json!(false),
+        "null" => Value::Null,
+        other => panic!("Unhandled schema type {other}"),
+    }
+}
+#[test]
+fn scheduling_routes_match_real_typed_preparation_for_every_action() {
+    let routes = key_actions::desktop_routes();
+    let catalogue = key_actions::desktop_catalogue();
+    assert_eq!(routes.len(), catalogue.actions.len());
+    for spec in catalogue.actions {
+        let call = key_actions::prepare(&spec.name, example(&spec.params)).unwrap();
+        assert_eq!(routes[&spec.name], call.command, "{}", spec.name);
+    }
+}

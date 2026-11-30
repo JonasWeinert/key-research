@@ -53,6 +53,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id"],
                 nullable_source,
             ),
+            command: "store_source",
             prepare: |p| typed(p, source_get),
         },
         Definition {
@@ -65,6 +66,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &[],
                 json!({"type":"object","properties":{"sources":{"type":"integer"},"notes":{"type":"integer"}},"required":["sources","notes"]}),
             ),
+            command: "store_summary",
             prepare: |p| typed(p, summary),
         },
         Definition {
@@ -77,6 +79,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["ids"],
                 json!({"type":"object","description":"The existing key-store SelectionOverview"}),
             ),
+            command: "store_selection_overview",
             prepare: |p| typed(p, source_selection),
         },
     ]

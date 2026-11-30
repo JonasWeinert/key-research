@@ -45,6 +45,7 @@ impl PreparedCall {
 
 pub(crate) struct Definition {
     pub spec: Spec,
+    pub command: &'static str,
     pub prepare: fn(Value) -> Result<PreparedCall, String>,
 }
 pub(crate) fn typed<T: DeserializeOwned>(
@@ -92,6 +93,13 @@ pub fn desktop_catalogue() -> Catalogue {
         version: VERSION,
         actions: definitions().into_iter().map(|d| d.spec).collect(),
     }
+}
+/// Transport scheduling metadata, not another TS-maintained action/command map.
+pub fn desktop_routes() -> std::collections::BTreeMap<String, &'static str> {
+    definitions()
+        .into_iter()
+        .map(|d| (d.spec.name, d.command))
+        .collect()
 }
 
 /// Validate typed inputs before dispatching anything. There is no arbitrary command action.

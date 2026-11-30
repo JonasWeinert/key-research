@@ -80,6 +80,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &[],
                 json!({"type":"array","items":note}),
             ),
+            command: "store_notes",
             prepare: |p| typed(p, list),
         },
         Definition {
@@ -92,6 +93,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id"],
                 nullable_note,
             ),
+            command: "store_note",
             prepare: |p| typed(p, get),
         },
         Definition {
@@ -104,6 +106,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["body"],
                 note.clone(),
             ),
+            command: "store_note_save",
             prepare: |p| typed(p, save),
         },
         Definition {
@@ -116,6 +119,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id", "patch"],
                 note,
             ),
+            command: "store_note_meta",
             prepare: |p| typed(p, metadata),
         },
         Definition {
@@ -128,6 +132,7 @@ pub(crate) fn definitions() -> Vec<Definition> {
                 &["id"],
                 json!({"type":"null"}),
             ),
+            command: "store_note_delete",
             prepare: |p| typed(p, delete),
         },
     ]

@@ -173,7 +173,9 @@ tests and explicit reviewer integration checks for those.
   Test: portable note tests for null source IDs, create/update, metadata and invalid bodies.
 - [x] 8 Expose host list/run through existing dispatch and scheduling.
   Test: focused host action tests with temporary stores, legacy/result/error parity,
-  portable catalogue tests and host compile.
+  portable catalogue/route tests, host compile, and `actions-priority.test.ts` proving
+  Electron's transmitted priority matches each underlying command. The host priority
+  table supplies the route map; TypeScript never maintains a second action/command map.
 - [x] 9 Federate desktop and Office catalogues in main with explicit workspace routing.
   Test: `src/main/actions.test.ts`, Office regression suite and full workspace typecheck.
 - [ ] 10 Add bounded routing to named renderer windows with lifecycle cleanup.
