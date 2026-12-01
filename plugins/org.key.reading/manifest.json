@@ -15,6 +15,13 @@
     "kind": "rust",
     "crate": "key-reading"
   },
+  "scheduling": {
+    "commands": [
+      { "command": "store_reading" },
+      { "command": "store_reading_event", "class": "interactive" },
+      { "command": "store_set_reading_status", "class": "interactive", "changesSources": true }
+    ]
+  },
   "owns": {
     "actions": [
       "library.reading.*"

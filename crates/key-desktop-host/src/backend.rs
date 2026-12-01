@@ -3576,8 +3576,8 @@ impl Host {
         if command == "web_clip_preview" {
             return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
         }
-        // `web_access_*` are org.key.access's (its package, below), through `metadata.scholarAccess`.
-        if command.starts_with("web_") && !command.starts_with("web_access_") {
+        // A package's `web_*` commands (org.key.access's) are its own, answered below.
+        if command.starts_with("web_") && !self.plugins.claims(command) {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };
             // Large arguments (every page of a merge) arrive as JSON in the binary frame.
             let large = (!binary.is_empty()).then(|| serde_json::from_slice::<serde_json::Value>(binary)).transpose().map_err(|e| e.to_string())?;

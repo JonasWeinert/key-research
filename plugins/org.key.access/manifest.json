@@ -216,6 +216,13 @@
       }
     ]
   },
+  "scheduling": {
+    "commands": [
+      { "command": "web_access_institutions", "slow": true },
+      { "command": "web_access_routes", "slow": true },
+      { "command": "web_access_platforms", "slow": true }
+    ]
+  },
   "owns": {
     "actions": [
       "access.*"

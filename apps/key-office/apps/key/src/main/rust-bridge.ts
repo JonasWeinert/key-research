@@ -96,12 +96,20 @@ const BACKGROUND_QUEUED = 64;
 /** Waiting this long counts as one class better, so background work still moves. */
 const AGING_MS = 2000;
 /** Network commands, until the host's table says otherwise. */
-const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_access_|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
+const SLOW_FALLBACK = /^(web_search|web_lookup|web_find_pdf|web_add_identifiers|scholarly_|global_search|store_zotero_|store_import_zotero|feeds_refresh|feeds_discover|feeds_subscribe|store_openalex_)/;
+/** Packages' own slow commands (manifest `scheduling.commands`), as the host's table has them. */
+const PACKAGE_SLOW = new Set(
+  Object.values(import.meta.glob<{ default: { scheduling?: { commands?: { command: string; slow?: boolean }[] } } }>("../../../../../../plugins/org.key.*/manifest.json", { eager: true }))
+    .flatMap(({ default: manifest }) => manifest.scheduling?.commands ?? [])
+    .filter((c) => c.slow)
+    .map((c) => c.command),
+);
+const slowFallback = (command: string) => SLOW_FALLBACK.test(command) || PACKAGE_SLOW.has(command);
 
 /** Host-supplied action routes preserve legacy scheduling without duplicating the map. */
 export function classifyHostRequest(command: string, args: Record<string, unknown>, options: InvokeOptions, table?: PriorityTable): { rank: number; slow: boolean } {
   const effective = command === "actions_run" && typeof args.action === "string" ? table?.actionRoutes?.[args.action] ?? command : command;
-  const slow = table ? !table.quick.includes(effective) && table.slowPrefixes.some(p => effective.startsWith(p)) : SLOW_FALLBACK.test(effective);
+  const slow = table ? !table.quick.includes(effective) && table.slowPrefixes.some(p => effective.startsWith(p)) : slowFallback(effective);
   let name: PriorityClass | undefined = (typeof args.$priority === "string" && CLASSES.includes(args.$priority as PriorityClass) ? args.$priority as PriorityClass : undefined) ?? options.priority;
   if (!name && args.$background === true) name = "background";
   if (!name) name = table?.classes[effective] ?? (BACKGROUND.has(effective) ? "background" : table?.default ?? "foreground");

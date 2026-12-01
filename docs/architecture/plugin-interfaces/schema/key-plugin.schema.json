@@ -2776,6 +2776,13 @@
           "items": {
             "$ref": "#/$defs/ScheduledJob"
           }
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommandScheduling"
+          },
+          "description": "First party only: how the desktop host schedules the host commands its crate answers\n(`key_plugin::register!`'s `commands`), so the host's tables need not name them."
         }
       }
     },
@@ -2862,6 +2869,33 @@
         "workspace",
         "app"
       ]
+    },
+    "CommandScheduling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "The command's exact name."
+        },
+        "class": {
+          "$ref": "#/$defs/Class",
+          "description": "The class it runs at unless its caller asks for another (default foreground).",
+          "default": "foreground"
+        },
+        "slow": {
+          "type": "boolean",
+          "description": "Waits on the network or runs long: never interactive, and bounded in flight by the bridge."
+        },
+        "changesSources": {
+          "type": "boolean",
+          "description": "Changes sources' details: open views of them refresh after it."
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "description": "One host command of a first-party package's crate, as the desktop host's scheduling sees it\n(its priority table, the Electron bridge's slow lane and the ledger's booking)."
     },
     "Distribution": {
       "type": "object",

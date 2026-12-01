@@ -630,6 +630,20 @@ export interface SchedulerRequest {
   resident?: Resident | null;
   memoryMb?: number | null;
   jobs?: ScheduledJob[];
+  /** First party only: how the desktop host schedules the host commands the package's crate
+   *  answers (its priority table, the bridge's slow lane, the ledger's booking). */
+  commands?: CommandScheduling[];
+}
+
+export interface CommandScheduling {
+  /** The command's exact name. */
+  command: string;
+  /** Default foreground. */
+  class?: Class;
+  /** Waits on the network or runs long: never interactive, bounded in flight. */
+  slow?: boolean;
+  /** Changes sources' details: open views of them refresh after it. */
+  changesSources?: boolean;
 }
 
 export interface Resident {

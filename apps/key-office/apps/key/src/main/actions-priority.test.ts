@@ -16,3 +16,9 @@ it("keeps old-host fallbacks and explicit background priority behavior", () => {
   expect(classifyHostRequest("store_status", { $priority: "interactive" }, {}, table).rank).toBe(0);
   expect(classifyHostRequest("store_summary", {}, {}, undefined)).toEqual({ rank: 1, slow: false });
 });
+it("takes packages' slow commands from their manifests before the host's table arrives", () => {
+  // org.key.access's `scheduling.commands`: its institution lookup and routes wait on the network.
+  for (const command of ["web_access_institutions", "web_access_routes", "web_access_platforms"]) expect(classifyHostRequest(command, {}, { gesture: true }, undefined)).toEqual({ rank: 1, slow: true });
+  expect(classifyHostRequest("web_access_other", {}, {}, undefined).slow).toBe(false);
+  expect(classifyHostRequest("store_set_reading_status", {}, {}, undefined).slow).toBe(false);
+});
