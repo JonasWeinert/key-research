@@ -20,6 +20,8 @@ import { WORKSPACE_COLORS, WORKSPACE_ICONS } from "./WorkspaceSwitcher";
 import { libraryAction } from "./actions-library";
 import { workspaceAction } from "./actions-workspace";
 import { shellUi } from "./actions-shell";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 /** Bulk indexing on battery: what each choice does, in plain words. */
 const BATTERY_MODES: [BatteryMode, string, string][] = [
@@ -325,6 +327,8 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
   const failed = counts?.attention ?? 0;
   const lookups = ws.state?.effective.lookups ?? true;
   const ownLookups = ws.state?.own.lookups;
+  // Looking sources up is org.key.metadata's: its row leaves with it, its choice is kept.
+  const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
   return (
     <>
       <Group title="Indexing" help="settings.search.indexing" footer={message || "Indexing reads each source once so search can find it. Sources you open or scroll to go first."}>
@@ -412,7 +416,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
         </Row>
       </Group>
       <Group title="Lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
-        <Row
+        {metadata && <Row
           label="Look up new sources in OpenAlex"
           detail={
             !lookups
@@ -429,7 +433,7 @@ function Indexing({ invoke, workspaceId, ws }: { invoke: Invoke; workspaceId: st
               <input type="checkbox" className="kx-switch" aria-label="Look up new sources in OpenAlex" checked={lookups} onChange={(e) => void ws.patch({ lookups: e.target.checked })} />
             </Overridable>
           )}
-        </Row>
+        </Row>}
         <Row label="Find PDFs automatically" help="settings.libraries.find-pdf" detail="Look for a free, legal (open-access) PDF when a reference without one is added.">
           <input
             type="checkbox"

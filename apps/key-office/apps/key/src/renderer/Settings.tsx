@@ -14,6 +14,7 @@ import type { AiModels, ModelsListing } from "../../../../../../plugins/org.key.
 import { useLibraryStatus } from "./index-activity";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
 import CitationSettings from "./CitationSettings";
 import SpellingSettings from "./SpellingSettings";
@@ -546,9 +547,11 @@ function SearchSettings({
 
 /** What leaves this Mac, and the default for automatic lookups. */
 function PrivacySettings({ settings, onSettings }: { settings: AppSettings; onSettings: (patch: Partial<AppSettings>) => void }) {
+  // The lookups' settings are org.key.metadata's: they leave with it and keep their values.
+  const metadata = useSeam<MetadataLookups>("org.key.metadata.lookups");
   return (
     <>
-      <Group title="Metadata lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
+      {metadata && <Group title="Metadata lookups" help="settings.search.metadata" footer="Only identifiers and titles are sent to OpenAlex and Crossref, never your files or notes.">
         <Row label="Look up new sources automatically" detail="Fills in authors, journal, topics, citation counts and retractions. The default for every workspace; a workspace can choose its own.">
           <input
             type="checkbox"
@@ -568,7 +571,7 @@ function PrivacySettings({ settings, onSettings }: { settings: AppSettings; onSe
             onBlur={(e) => e.target.value.trim() !== settings.openalexMailto && onSettings({ openalexMailto: e.target.value.trim() })}
           />
         </Row>
-      </Group>
+      </Group>}
       <Group title="What leaves this Mac">
         <Row label="Your files, notes and searches" detail="Stay on this Mac. Search runs on a local model." />
         <Row label="Identifiers and titles" detail="To OpenAlex and Crossref, when lookups are on or you ask." />
