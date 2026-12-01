@@ -16,6 +16,8 @@ export function setDocumentEditor(viewId: string, editor: EditorController | nul
 }
 
 export const documentEditor = (viewId: string) => editors.get(viewId);
+/** Every document tab's editor in this window, by view id (a review places its outputs in one). */
+export const documentEditors = () => [...editors];
 
 export function onDocumentEditors(listener: () => void): () => void {
   listeners.add(listener);

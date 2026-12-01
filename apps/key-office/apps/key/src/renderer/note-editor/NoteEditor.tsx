@@ -482,6 +482,14 @@ export default function NoteEditor(props: NoteEditorProps): JSX.Element {
           if (!editor.isDestroyed && editor.state.doc.textBetween(range.from, range.to) === text) editor.chain().deleteRange(range).run();
         };
       },
+      insertHtml: (html) => {
+        const from = editor.state.selection.to;
+        if (!editor.chain().focus().insertContentAt(from, html).run()) return null;
+        const to = editor.state.selection.to;
+        return () => {
+          if (!editor.isDestroyed) editor.chain().deleteRange({ from, to }).run();
+        };
+      },
     };
     const focused = () => editorTargetFocused(own);
     editor.on("focus", focused);
