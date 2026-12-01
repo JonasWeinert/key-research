@@ -41,6 +41,8 @@ import type { ActivityContext } from "./contributions/activity";
 import "./shell/layout.css";
 import { dragPassedOn, onDragEnded } from "./drag-tracking";
 import { withShortcut } from "./contributions/shortcuts";
+// The help point: plugins' help topics in the palette and the Help menu, and their sheet.
+import "./contributions/help";
 // Loaded on first use: most sessions never open these.
 const Settings = lazyComponent(() => import("./Settings").then((m) => m.default));
 const WorkspaceSettings = lazyComponent(() => import("./WorkspaceSettings").then((m) => m.default));

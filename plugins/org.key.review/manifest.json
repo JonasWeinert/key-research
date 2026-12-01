@@ -7032,6 +7032,42 @@
         },
         "result": {}
       }
+    ],
+    "help": [
+      {
+        "id": "systematic-reviews",
+        "title": "Systematic reviews",
+        "summary": "How a review runs in Key: the protocol, screening titles and full texts, extraction, risk of bias and meta-analysis, with the PRISMA 2020 flow diagram counted as you go.",
+        "explain": "review.what",
+        "keywords": "prisma meta-analysis screening protocol",
+        "order": 10,
+        "links": [
+          {
+            "label": "PRISMA 2020 statement",
+            "url": "https://www.prisma-statement.org/prisma-2020"
+          },
+          {
+            "label": "Cochrane Handbook",
+            "url": "https://training.cochrane.org/handbook"
+          }
+        ]
+      },
+      {
+        "id": "risk-of-bias",
+        "title": "Risk of bias",
+        "summary": "Judging whether a study’s design or conduct could have pushed its result away from the truth, domain by domain, with RoB 2, ROBINS-I and the other tools.",
+        "explain": "review.rob",
+        "keywords": "rob2 robins quadas newcastle-ottawa",
+        "order": 20
+      },
+      {
+        "id": "certainty",
+        "title": "Certainty of the evidence (GRADE)",
+        "summary": "Rating how sure you can be about each outcome’s pooled result, and the Summary of findings table it explains.",
+        "explain": "review.grade",
+        "keywords": "grade summary of findings sof",
+        "order": 30
+      }
     ]
   },
   "owns": {

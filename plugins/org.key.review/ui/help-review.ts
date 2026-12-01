@@ -1,6 +1,6 @@
-// The systematic review's explanations (spread into help-content.ts's HELP; the help registry is the shell's,
-// so they stay with it while org.key.review is a package), for newcomers and experienced teams alike.
-import type { HelpEntry } from "./help-content";
+// The systematic review's explanations (org.key.review's, contributed to the shell's help
+// registry when the package loads), for newcomers and experienced teams alike.
+import { contributeHelp, type HelpEntry } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 // std-D: advanced synthesis and exports.
 import { SYNTHESIS_HELP } from "./help-review-synthesis";
 
@@ -280,3 +280,11 @@ export const REVIEW_HELP = {
   // std-D: advanced synthesis and exports.
   ...SYNTHESIS_HELP,
 } satisfies Record<string, HelpEntry>;
+
+type Entries = typeof REVIEW_HELP;
+declare module "../../../apps/key-office/apps/key/src/renderer/help-content" {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface ContributedHelp extends Entries {}
+}
+
+contributeHelp("org.key.review", REVIEW_HELP);

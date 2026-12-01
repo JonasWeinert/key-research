@@ -1,6 +1,6 @@
 // Explanations for the advanced synthesis, the conversion helper and the exports (spread into
 // help-review.ts). Plain language first; the method's name and source after.
-import type { HelpEntry } from "./help-content";
+import type { HelpEntry } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 
 export const SYNTHESIS_HELP = {
   "review.dependence": {

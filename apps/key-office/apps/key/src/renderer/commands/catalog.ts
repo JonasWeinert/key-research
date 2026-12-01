@@ -37,7 +37,8 @@ export const COMMAND_DEFAULTS: Record<string, Partial<CommandSpec>> = {
  *  Default keys come from the shell's table above and from plugins' manifests. */
 export function commandSpec(command: Command, enabled?: CommandSpec["enabled"]): CommandSpec {
   return {
-    id: command.id, title: command.label, category: "Workspace", ...COMMAND_DEFAULTS[command.id], ...manifestDefaults(command.id),
+    // A plugin's help topic (contributions/help.tsx) goes in the Help menu.
+    id: command.id, title: command.label, category: command.id.startsWith("help.") ? "Help" : "Workspace", ...COMMAND_DEFAULTS[command.id], ...manifestDefaults(command.id),
     icon: command.icon, keywords: command.keywords, enabled, run: command.run,
   };
 }
