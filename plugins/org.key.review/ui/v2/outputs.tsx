@@ -11,7 +11,7 @@ import type { NotesEditing } from "../../../../apps/key-office/apps/key/src/rend
 import { Icon, type IconName } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewContext } from "./ReviewTab";
 import { Banner, Btn, LoadError, Segmented, Sheet, useLoad } from "./kit";
-import { SNIPPETS, errorText, type Output, type Payload, type Target } from "./model";
+import { SNIPPETS, errorText, type Output, type Payload, type ReviewCalls, type Target } from "./model";
 import { extensionBlock, payloadHtml, placeInDocx } from "./place";
 
 type Kind = { id: string; label: string; icon: IconName; output: Output; figure: boolean };
@@ -39,7 +39,7 @@ export function outputKinds(cx: ReviewContext): Kind[] {
 const kindKey = (o: Record<string, unknown>) => (o.kind === "rob" ? `rob-${o.toolId}-${o.as ?? "traffic"}` : o.kind === "forest" || o.kind === "funnel" ? `${o.kind}-${o.analysisId}` : o.kind === "snippet" ? `snippet-${o.section}` : String(o.kind));
 
 /** Where outputs can go from this window, kept current as documents and notes open and close. */
-function usePlaces(): Where[] {
+function usePlaces(calls: ReviewCalls): Where[] {
   const office = useSeam<OfficeEditors>("org.key.office.editors");
   const notes = useSeam<NotesEditing>("org.key.notes.editing");
   const [tick, setTick] = useState(0);
@@ -63,24 +63,38 @@ function usePlaces(): Where[] {
       places.push({ id: `note:${i}`, label: i === 0 ? "The note you last edited" : `Open note ${i + 1}`, detail: "At the cursor, with a link back to the review", icon: "note", target: "note", run: async (p) => (note.insertHtml!(payloadHtml(p)) ? "Inserted into the note" : Promise.reject(Error("The note did not take it. Click into it and try again."))) });
     });
     places.push(
-      { id: "latex", label: "Overleaf (LaTeX)", detail: "Through Key’s browser extension, at the cursor in the open .tex file", icon: "globe", target: "latex", run: sendToExtension },
-      { id: "googleDocs", label: "Google Docs", detail: "Through Key’s browser extension, pasted at the cursor", icon: "globe", target: "googleDocs", run: sendToExtension },
+      { id: "latex", label: "Overleaf (LaTeX)", detail: "Through Key’s browser extension, at the cursor in the open .tex file", icon: "globe", target: "latex", run: sendToExtension(calls, "overleaf") },
+      { id: "googleDocs", label: "Google Docs", detail: "Through Key’s browser extension, pasted at the cursor", icon: "globe", target: "googleDocs", run: sendToExtension(calls, "googleDocs") },
       { id: "copy", label: "Copy", detail: "HTML and plain text on the clipboard", icon: "copy", target: "generic", run: copyPayload },
     );
     return places;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, office, notes]);
+  }, [tick, office, notes, calls]);
 }
 
-/** The extension's block insert: the payload waits for the panel in the browser (pending insert). */
-async function sendToExtension(p: Payload) {
-  const key = (window as unknown as { key?: { extensionBlock?: (block: unknown) => Promise<{ delivered: boolean }> } }).key;
-  if (key?.extensionBlock) {
-    const r = await key.extensionBlock(extensionBlock(p));
-    if (r.delivered) return "Sent to the browser: inserted at the cursor";
-  }
-  await copyPayload(p);
-  return "Copied. In the browser, open Key’s panel and choose Insert from review, or paste.";
+/** The extension's block insert through the browser bridge's outbox: the paired extension pulls
+ *  the block and places it at the cursor of the open document; Key follows it until it is placed.
+ *  With no browser connected (or the bridge off) the block goes on the clipboard instead. */
+function sendToExtension(calls: ReviewCalls, editor: "overleaf" | "googleDocs") {
+  return async (p: Payload) => {
+    try {
+      const put = await calls.outboxPut(extensionBlock(p), { editor });
+      if (put.connected) {
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const s = await calls.outboxStatus(put.id);
+          if (s.state === "inserted") return editor === "overleaf" ? "Inserted at the cursor in Overleaf" : "Pasted at the cursor in Google Docs";
+          if (s.state === "failed" || s.state === "expired") throw Error(s.detail || "The browser could not insert it");
+        }
+        return "Sent to the browser: it goes in when the document is open there";
+      }
+    } catch (e) {
+      await copyPayload(p);
+      return `${errorText(e)} Copied to the clipboard instead.`;
+    }
+    await copyPayload(p);
+    return "No browser with the Key extension is connected. Copied to the clipboard: paste it into the document.";
+  };
 }
 async function copyPayload(p: Payload) {
   const text = p.latex ?? p.text ?? "";
@@ -95,7 +109,7 @@ async function copyPayload(p: Payload) {
 
 export function OutputsSheet({ cx, initial, onClose }: { cx: ReviewContext; initial?: Record<string, unknown> & { kind: string }; onClose: () => void }) {
   const kinds = outputKinds(cx);
-  const places = usePlaces();
+  const places = usePlaces(cx.calls);
   const [kindId, setKindId] = useState(() => (initial ? kindKey(initial) : kinds[0].id));
   const kind = kinds.find((k) => k.id === kindId) ?? kinds[0];
   const [format, setFormat] = useState<"svg" | "png">("svg");

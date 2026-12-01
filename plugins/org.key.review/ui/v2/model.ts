@@ -216,6 +216,11 @@ export function reviewCalls(workspaceId: string) {
     gradeList: (reviewId: string) => planned<unknown>("review.grade.list", { reviewId }),
     checklist: (reviewId: string) => planned<{ items: { id: string; section: string; label: string; status: string; where?: string }[] }>("review.checklist", { reviewId }),
     migratePreview: (reviewId: string, path: string) => planned("review.migrate.preview", { reviewId, path }),
+    /** The browser bridge's outbox (main/plugin.ts): the paired extension takes the block and
+     *  inserts it into the open Overleaf or Google Docs document. */
+    outboxPut: (block: Record<string, unknown>, target: { editor: "overleaf" | "googleDocs" | "generic"; url?: string }) =>
+      planned<{ id: string; queued: boolean; connected: boolean }>("review.outbox.put", { block, target }),
+    outboxStatus: (id: string) => planned<{ id: string; state: "pending" | "inserted" | "failed" | "expired"; detail?: string }>("review.outbox.status", { id }),
     revman: (reviewId: string) => planned<unknown>("review.revman", { reviewId }),
     studiesExport: (reviewId: string, format: "ris" | "bibtex" | "csv", which = "included") => planned<unknown>("review.studies.export", { reviewId, format, which }),
     bundle: (reviewId: string, person?: string) => planned<unknown>("review.bundle", { reviewId, person }),

@@ -243,3 +243,22 @@ it("finds a full text through Key's PDF finder and follows the job until it ends
   expect(sent("review.fulltext.find")).toEqual([expect.objectContaining({ person: "p_ana", rowIds: [expect.any(String)] })]);
   expect(sent("review.fulltext.findStatus").length).toBe(2);
 });
+
+it("sends an output to Overleaf through the browser bridge's outbox, and to the clipboard when no browser is connected", async () => {
+  const copied: string[] = [];
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void copied.push(t) } });
+  let connected = true;
+  overrides.set("review.outbox.put", () => ({ id: "o1", queued: true, connected }));
+  overrides.set("review.outbox.status", () => ({ id: "o1", state: "inserted" }));
+  await open("overview", "p_ana", { kind: "outputs", output: { kind: "prisma" } });
+  await click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Overleaf"))!);
+  await click(button("Insert"));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 700))));
+  expect(sent("review.outbox.put")).toEqual([expect.objectContaining({ target: { editor: "overleaf" }, block: expect.objectContaining({ marker: `key-review:${spec.id}/prisma` }) })]);
+  expect(document.body.textContent).toContain("Inserted at the cursor in Overleaf");
+  connected = false;
+  await click(button("Insert"));
+  await settle();
+  expect(copied.length).toBe(1);
+  expect(document.body.textContent).toContain("No browser with the Key extension is connected");
+});
