@@ -48,14 +48,6 @@ contextBridge.exposeInMainWorld("key", {
       return () => ipcRenderer.removeListener("plugin-ui:message", listener);
     },
   },
-  localApi: {
-    status: () => ipcRenderer.invoke("key:local-api-status"),
-    configure: (configuration: unknown) => ipcRenderer.invoke("key:local-api-configure", configuration),
-    issue: (name: string, grant: unknown) => ipcRenderer.invoke("key:local-api-issue", name, grant),
-    revoke: (id: string) => ipcRenderer.invoke("key:local-api-revoke", id),
-    stopSession: (id: string) => ipcRenderer.invoke("key:local-api-stop-session", id),
-    activity: (id: string) => ipcRenderer.invoke("key:local-api-activity", id),
-  },
   // Settings › Plugins › Activity (main/scheduler-activity.ts).
   scheduler: {
     activity: () => ipcRenderer.invoke("key:scheduler-activity"),
@@ -71,11 +63,6 @@ contextBridge.exposeInMainWorld("key", {
       ipcRenderer.on("theme-changed", listener);
       return () => ipcRenderer.removeListener("theme-changed", listener);
     },
-  },
-  cliInstall: {
-    status: () => ipcRenderer.invoke("key:cli-status"),
-    install: (dir: string) => ipcRenderer.invoke("key:cli-install", dir),
-    uninstall: (dir: string) => ipcRenderer.invoke("key:cli-uninstall", dir),
   },
   appSettings: () => ipcRenderer.invoke("key:app-settings"),
   setAppSettings: (patch: unknown) => ipcRenderer.invoke("key:set-app-settings", patch),

@@ -32,6 +32,186 @@
     }
   ],
   "owns": {
-    "actions": []
+    "actions": [
+      "api.*"
+    ]
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "api.status",
+        "title": "Local API status",
+        "description": "Settings › Local API: whether the server listens, its port, the clients, their live use and the agent sessions.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "api.configure",
+        "title": "Configure the local API",
+        "description": "Settings › Local API: turn local connections on or off and choose the port.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "port": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "enabled",
+            "port"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "api.clients.issue",
+        "title": "Add an API client",
+        "description": "Settings › Local API: make a client with its grant and show its token once.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "grant": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "name",
+            "grant"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "api.clients.revoke",
+        "title": "Revoke an API client",
+        "description": "Settings › Local API: end a client's access; its streams close and later requests are refused.",
+        "mutates": true,
+        "destructive": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "null"
+        }
+      },
+      {
+        "name": "api.clients.activity",
+        "title": "API client activity",
+        "description": "Settings › Local API: a client's recent calls over REST, MCP and the CLI, from the audit log.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "workspaceId",
+            "clientId"
+          ]
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "api.sessions.stop",
+        "title": "Stop an agent session",
+        "description": "Settings › Local API: revoke an agent session's caller and stop its thread.",
+        "mutates": true,
+        "destructive": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ]
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ]
   }
 }

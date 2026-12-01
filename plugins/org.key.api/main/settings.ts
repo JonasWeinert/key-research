@@ -1,4 +1,3 @@
-import type { IpcMain } from "electron";
 import type { ApiClientActivity, ApiConfiguration, ApiGrant, ApiSessionInfo, LocalApiSettingsBridge, LocalApiStatus } from "../ui/api";
 import type { CallerActivity } from "../../../apps/key-office/apps/key/src/shared/kernel";
 import type { ApiCredentials } from "./credentials";
@@ -26,13 +25,16 @@ export class ApiSettings implements LocalApiSettingsBridge {
   issue(name: string, grant: ApiGrant) { return this.credentials.issue(name, grant); }
   async revoke(id: string) { if (typeof id !== "string" || !id || id.length > 128) throw Error("Name the API client to revoke"); await this.credentials.revoke(id); }
 }
-export function registerApiSettingsIpc(ipc: Pick<IpcMain, "handle" | "removeHandler">, settings: LocalApiSettingsBridge, authorize: (sender: number) => void): () => void {
-  const channels = ["key:local-api-status", "key:local-api-configure", "key:local-api-issue", "key:local-api-revoke", "key:local-api-stop-session", "key:local-api-activity"];
-  ipc.handle(channels[0], event => { authorize(event.sender.id); return settings.status(); });
-  ipc.handle(channels[1], (event, configuration: ApiConfiguration) => { authorize(event.sender.id); return settings.configure(configuration); });
-  ipc.handle(channels[2], (event, name: string, grant: ApiGrant) => { authorize(event.sender.id); return settings.issue(name, grant); });
-  ipc.handle(channels[3], (event, id: string) => { authorize(event.sender.id); return settings.revoke(id); });
-  ipc.handle(channels[4], (event, id: string) => { authorize(event.sender.id); return settings.stopSession?.(id); });
-  ipc.handle(channels[5], (event, id: string) => { authorize(event.sender.id); return settings.activity?.(id) ?? []; });
-  return () => channels.forEach(channel => ipc.removeHandler(channel));
+/** Settings › Local API as the package's user-only actions (manifest `userOnly`): the kernel lets
+ *  only the person's windows run them and main takes them only from a workspace shell, so no API,
+ *  MCP, CLI, agent or plugin caller can mint a token or change the listener. */
+export function apiSettingsActions(settings: LocalApiSettingsBridge): Record<string, (params: Record<string, unknown>) => Promise<unknown>> {
+  return {
+    "api.status": () => settings.status(),
+    "api.configure": (p) => settings.configure({ enabled: p.enabled as boolean, port: p.port as number }),
+    "api.clients.issue": (p) => settings.issue(p.name as string, p.grant as ApiGrant),
+    "api.clients.revoke": async (p) => { await settings.revoke(p.id as string); return null; },
+    "api.clients.activity": async (p) => (await settings.activity?.(p.clientId as string)) ?? [],
+    "api.sessions.stop": async (p) => { await settings.stopSession?.(p.id as string); return null; },
+  };
 }
