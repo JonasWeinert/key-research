@@ -10,9 +10,9 @@
 // publisher that refuses, or asks for the person when nobody is there, is left alone for a
 // while. Without a connected browser the answer says so ("not-connected": the extension is
 // offered) and the page opens in Key's browser as before.
-import type { AccessSetting } from "../shared/access";
-import type { BrowserBridge, FetchFailure, PersonNeeded } from "./browser-bridge/bridge";
-import { Pacer } from "./browser-bridge/pace";
+import type { AccessSetting } from "../../../apps/key-office/apps/key/src/shared/access";
+import type { BrowserBridge, FetchFailure, PersonNeeded } from "../../../apps/key-office/apps/key/src/main/browser-bridge/bridge";
+import { Pacer } from "../../../apps/key-office/apps/key/src/main/browser-bridge/pace";
 
 export interface AccessRoutes {
   /** The address the routes lead to (a DOI's first hop, resolved by the host). */

@@ -4,7 +4,6 @@ import KeyboardSettings from "./commands/KeyboardSettings";
 // Settings, with a search over the sections. Everything here applies to Key on this Mac;
 // what belongs to one workspace is in Workspace Settings (WorkspaceSettings.tsx), which uses
 // the same frame. Sections are listed in settings-catalog.ts. Styles in settings.css.
-import { InstitutionalAccess } from "./InstitutionalAccess";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon, type IconName } from "./icons";
@@ -241,7 +240,7 @@ export default function Settings({
       elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
-      {contributedSettingsPage("app", section)?.({ workspaces })}
+      {contributedSettingsPage("app", section)?.({ workspaces, workspaceId: host, settings, onSettings })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
@@ -253,11 +252,6 @@ export default function Settings({
         <>
           <WebSearchSettings invoke={invoke} settings={settings} onSettings={onSettings} onOpenServices={() => onSection("services")} />
           <BrowserSettings settings={settings} onSettings={onSettings} />
-        </>
-      )}
-      {section === "access" && (
-        <>
-          <InstitutionalAccess settings={settings} onSettings={onSettings} />
         </>
       )}
       {section === "services" && (

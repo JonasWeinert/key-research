@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+// Turning org.key.access off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
+// renderer and main: every access surface goes at once (Settings › Library access, the passkey
+// sign-in card over a browser tab, the notice that a fetch waits in the person's browser), the
+// rest of Settings keeps its pages and order, main's half stops (its actions are refused, its
+// `org.key.access.route` seam goes) and Find PDF does without it, and turning it on brings all of
+// it back without a reload. The kernel's and the host's halves are tested in
+// crates/key-access/tests/lifecycle.rs.
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
+import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
+import { contributedSettingsPage, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { specimenSettings } from "../../../apps/key-office/apps/key/src/renderer/action-specimen-model";
+import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser-bridge/access-seam";
+import { ACCESS_ROUTE, type AccessRouteSeam } from "../main/api";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const ACCESS = "org.key.access";
+// The preload bridge, as far as Settings › Library access uses it: typed actions (each recorded;
+// the kernel refuses the plugin's while it is off, as crates/key-access/tests/lifecycle.rs shows).
+const asked: { name: string; params: Record<string, unknown> }[] = [];
+const answers: Record<string, unknown> = {
+  "access.status.get": { listening: true, available: true, browsers: [{ id: "chrome", name: "Google Chrome", connected: true, version: "1.4.0" }], installed: [{ id: "chrome", name: "Google Chrome" }] },
+  "access.platform.list": { platforms: [{ id: "elsevier", name: "Elsevier" }] },
+  "access.proxy.list": { proxies: [] },
+};
+(globalThis as { key?: object }).key = {
+  on: () => () => {},
+  action: async (name: string, params: Record<string, unknown>) => {
+    asked.push({ name, params });
+    if (name.startsWith("access.") && !isPluginEnabled(ACCESS)) throw Error("Institutional access is turned off in Settings › Plugins");
+    return answers[name] ?? null;
+  },
+  invoke: async () => null,
+};
+beforeAll(async () => {
+  // As the shell does: every plugin's renderer half, the packages' with them.
+  await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
+});
+afterEach(resetPluginsForTest);
+
+const appPages = () => settingsSections("app").map((s) => s.id);
+const surfaces = () => ({
+  settings: appPages().includes("access"),
+  hosts: hosts.all().filter((c) => c.owner === ACCESS).map((c) => `${c.data.slot} ${c.data.id}`).sort(),
+});
+
+it("loads from the package through the shell's plugin index, with its page where it always was", async () => {
+  const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
+  expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.access/ui/index.tsx"))).toBe(true);
+  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you", "web.chrome sign-in-card"] });
+  const pages = appPages();
+  expect(pages.slice(pages.indexOf("web"), pages.indexOf("web") + 3)).toEqual(["web", "access", "services"]);
+});
+
+it("hides every access surface while it is off, keeps the rest of Settings, and brings them back", async () => {
+  const before = appPages();
+  await kernelPlugins.setEnabled({ pluginId: ACCESS, enabled: false });
+  expect(isPluginEnabled(ACCESS)).toBe(false);
+  expect(surfaces()).toEqual({ settings: false, hosts: [] });
+  expect(contributedSettingsPage("app", "access")).toBeUndefined();
+  expect(appPages()).toEqual(before.filter((id) => id !== "access"));
+  await kernelPlugins.setEnabled({ pluginId: ACCESS, enabled: true });
+  expect(surfaces()).toEqual({ settings: true, hosts: ["app.end needs-you", "web.chrome sign-in-card"] });
+  expect(appPages()).toEqual(before);
+});
+
+it("draws Settings › Library access with the plugin's typed actions only", async () => {
+  const render = contributedSettingsPage("app", "access")!;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  asked.length = 0;
+  await act(async () => root.render(<>{render({ workspaces: [], workspaceId: "w1", settings: specimenSettings, onSettings: () => {} })}</>));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(host.textContent).toContain("Your institution");
+  expect(host.textContent).toContain("Connected · extension 1.4.0");
+  expect(asked.map((a) => a.name).sort()).toEqual(["access.platform.list", "access.proxy.list", "access.status.get"]);
+  expect(asked.every((a) => a.params.workspaceId === "w1")).toBe(true);
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+it("stops main's half with the plugin: its actions and route go, Find PDF does without them, and both come back", async () => {
+  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
+  const { WebSearch } = await import("../../../apps/key-office/apps/key/src/main/web-search/index");
+  const { default: access } = await import("../main/plugin");
+  const fetchPdf = vi.fn(async () => ({ ok: true as const, path: "/tmp/job/a.pdf", from: "https://cdn.example/a.pdf" }));
+  const browser: BrowserAccessSeam = {
+    bridge: () => ({ connected: () => ({ id: "chrome", name: "Google Chrome" }) as never, fetchPdf: fetchPdf as never }),
+    status: async () => ({ listening: true, browsers: [], installed: [] }),
+    pair: vi.fn(async () => undefined),
+    show: async () => ({ shown: true }),
+    unpair: () => null,
+    settings: () => ({ browserRoute: true, pace: { default: [2, 3], publishers: {} } }),
+    needsYou: () => {},
+    savedProxy: () => undefined,
+    direct: async () => undefined,
+    proxies: async () => ({ proxies: [] }),
+    importProxies: async () => ({}),
+  };
+  const invoke = vi.fn(async () => ({ routes: [{ kind: "direct", url: "https://publisher.example/a", label: "The page as it is" }], pace: { min: 0, max: 0 } }));
+  const plugins = new MainPlugins([access]);
+  plugins.provideHost(BROWSER_ACCESS, browser);
+  await plugins.activate(() => ({ invoke }) as never);
+  const route = () => plugins.service<AccessRouteSeam>(ACCESS_ROUTE);
+  expect(route()?.available()).toBe(true);
+  expect(await plugins.runAction("access.status.get", { workspaceId: "w1" })).toMatchObject({ listening: true, available: true, settings: { browserRoute: true } });
+  // Find PDF for a library source: the host's answer is "behind the publisher's page".
+  const host = vi.fn(async () => ({ status: "browser", url: "https://doi.org/10.1/x" }));
+  const attachPdf = vi.fn(async () => undefined);
+  const search = new WebSearch({ invoke: host, emit: vi.fn(), anyWorkspace: () => "w1", accessRoute: route, attachPdf });
+  expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "one" }, "w1")).toMatchObject({ status: "attached", via: "browser" });
+  expect(invoke).toHaveBeenCalledWith("w1", "web_access_routes", expect.objectContaining({ url: "https://doi.org/10.1/x" }));
+
+  await plugins.stateChanged({ id: ACCESS, state: "disabled" });
+  expect(route()).toBeUndefined();
+  await expect(plugins.runAction("access.status.get", { workspaceId: "w1" })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+  fetchPdf.mockClear();
+  attachPdf.mockClear();
+  // Off: the open-access chain's answer as it is; the page opens in Key's browser, no browser fetch.
+  expect(await search.handle("web_find_pdf", { id: "s1", title: "A paper", through: "one" }, "w1")).toEqual({ status: "browser", url: "https://doi.org/10.1/x" });
+  expect(fetchPdf).not.toHaveBeenCalled();
+  expect(attachPdf).not.toHaveBeenCalled();
+
+  await plugins.stateChanged({ id: ACCESS, state: "enabled" });
+  expect(route()?.available()).toBe(true);
+  expect(await plugins.runAction("access.publisher.retry", { workspaceId: "w1" })).toBeNull();
+  await plugins.stop();
+});

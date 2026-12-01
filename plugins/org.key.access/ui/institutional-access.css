@@ -52,8 +52,10 @@ button.kx-access-result:focus-visible {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+/* As the page has always shown it: the footnote's margin (settings.css used to load after this
+   file and win; the package's styles now load after the shell's). */
 .kx-access-lede {
-  margin: 0 2px 12px;
+  margin: 6px 2px 0;
 }
 .kx-access-mark {
   display: grid;

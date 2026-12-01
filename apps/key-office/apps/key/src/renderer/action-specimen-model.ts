@@ -27,11 +27,12 @@ export const specimenCanvas: CanvasDoc = {
   edges: [{ id: "supports", from: { node: "question" }, to: { node: "evidence" }, label: "Evidence", color: "ink" }],
 };
 export const specimenSettings: AppSettings = { theme: "light", onboarded: true, layoutModel: true, zoteroSync: false, openalex: true, openalexMailto: "", openalexApiKey: "", webProviders: {}, addFromSource: "ask", keyboard: { keymap: {}, vim: false } };
-const specimenAccess = {
-  status: { listening: true, available: true, browsers: [{ id: "chrome", name: "Google Chrome", connected: true, version: "1.4.0" }], installed: [{ id: "chrome", name: "Google Chrome" }, { id: "firefox", name: "Firefox" }] },
-  platforms: { platforms: [{ id: "elsevier", name: "Elsevier" }, { id: "springer", name: "Springer Nature" }, { id: "wiley", name: "Wiley" }] },
+/** Settings › Library access (org.key.access's actions): one browser connected, Zotero's proxy found. */
+const specimenAccess: Record<string, unknown> = {
+  "access.status.get": { listening: true, available: true, browsers: [{ id: "chrome", name: "Google Chrome", connected: true, version: "1.4.0" }], installed: [{ id: "chrome", name: "Google Chrome" }, { id: "firefox", name: "Firefox" }] },
+  "access.platform.list": { platforms: [{ id: "elsevier", name: "Elsevier" }, { id: "springer", name: "Springer Nature" }, { id: "wiley", name: "Wiley" }] },
+  "access.proxy.list": { proxies: [{ name: "LSE Library", hosts: ["sciencedirect.example", "wiley.example"], enabled: true }] },
 };
-const specimenProxies = { proxies: [{ name: "LSE Library", hosts: ["sciencedirect.example", "wiley.example"], enabled: true }] };
 export const specimenInfo: AppInfo = { version: "0.1.0", electron: "43.3.0", platform: "darwin", userData: "/fixture/Key", workspaceParent: "/fixture/Workspaces", modelDir: "/fixture/Models", zoteroDir: "", zoteroFound: false, notices: null };
 
 // A valid, original, one-page PDF. The real PDF.js reader asks our host for byte ranges.
@@ -142,6 +143,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
+      if (Object.hasOwn(specimenAccess, name) && params.workspaceId === specimenWorkspace) return structuredClone(specimenAccess[name]) as T;
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
@@ -163,9 +165,6 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
     readerState: () => {},
     nativeEditHistory: () => {},
     actionWindowId: () => 1,
-    // Settings › Library access (org.key.access): one browser connected, Zotero's proxy found.
-    access: async (action: string) => structuredClone(specimenAccess[action as keyof typeof specimenAccess] ?? null),
-    proxies: async (action: string) => (action === "get" ? structuredClone(specimenProxies) : null),
     tabAction: async (action: string) => {
       if (action === "global-overlay-open") return { frames: [] };
       if (["global-overlay-close", "content-title"].includes(action)) return null;
@@ -268,7 +267,6 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     tabs: async () => structuredClone(tabs),
     // Pressing a row (window chrome follows the press); a selected source asks about its PDF.
     tabAction: async (name: string) => (name === "chrome-pressed" ? null : base.key.tabAction(name)),
-    access: async () => null,
     findPdfState: async () => ({ busy: false }),
     appSettings: async () => ({ settings: { ...structuredClone(specimenSettings), ...settings }, info: specimenInfo }),
     statusItems: async () => ({}),

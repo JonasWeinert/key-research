@@ -93,7 +93,8 @@ import { createWebTab, type WebTabState } from "./browser/tab";
 import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-in";
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
-import { AccessRoute } from "./access-route";
+import type { BrowserAccessSeam } from "./browser-bridge/access-seam";
+import type { AccessRouteSeam } from "../../../../../../plugins/org.key.access/main/api";
 import { browserExtensionApi } from "./browser-bridge/sources";
 import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
@@ -1512,7 +1513,7 @@ const hostOfUrl = (url: string) => {
 };
 // PDFs through the person's own browser (browser-bridge, access-route).
 let browserBridge: BrowserBridge | undefined;
-let accessRoute: AccessRoute | undefined;
+// Find PDF through the institution is org.key.access's (plugins/org.key.access/main), by its seam.
 /** A fetch waits for the person in their browser: the system's notification says so (they may
  * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
  * own notice stays in its windows until it is over (renderer: App.tsx). */
@@ -4214,29 +4215,61 @@ else
         browserBridge.onChange(() => emit("access-changed"));
         app.on("will-quit", () => browserBridge?.stop());
       }
-      const bridge = browserBridge;
-      if (bridge)
-        accessRoute = new AccessRoute({
-          bridge,
-          settings: () => appSettings.get().access,
-          routes: (args, workspaceId) => registry.invoke("web_access_routes", args, workspaceId),
-          // Said in every window of Key, until it is over (renderer: App.tsx).
-          needsYou: (need) => {
-            emit("access-needs-you", need);
-            accessNotification(need);
-          },
-          // The person's own library proxy (from Zotero) for the site, when they have one.
-          savedProxy: (url) => {
-            const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
-            const through = proxy && toProxy(proxy, url);
-            return through ? { url: through, name: proxy.name } : undefined;
-          },
-          // Key's own browser, off screen: the PDF where the page gives it as it is.
-          direct: async (url) => {
-            const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
-            return file?.path;
-          },
-        });
+      // Institutional access (org.key.access's main half) fetches PDFs through the bridge, Key's
+      // own browser and the person's proxies; the browser shell lends them as a seam.
+      appPlugins.provideHost("org.key.browser.access", {
+        bridge: () => browserBridge,
+        status: async () => {
+          const status = browserBridge?.status() ?? { listening: false, browsers: [] };
+          const installed = installedBridgeBrowsers();
+          // A browser set to download PDFs also saves what Key fetches through it: said in Settings.
+          const browsers = await Promise.all(
+            status.browsers.map(async (b) => {
+              const known = bridgeBrowser(b.id);
+              const downloads = known ? await downloadsPdfs(known).catch(() => undefined) : undefined;
+              return downloads ? { ...b, downloadsPdfs: true, pdfSetting: PDF_SETTING_ADDRESS[known!.kind] } : b;
+            }),
+          );
+          return { listening: status.listening, browsers, installed: installed.map((b) => ({ id: b.id, name: b.name })) };
+        },
+        pair: async (id) => {
+          const browser = bridgeBrowser(id);
+          if (!browser) throw Error("Unknown browser");
+          if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
+          // Key's own page in that browser: it walks through installing the extension and connects.
+          await openInBrowser(browser, browserBridge.beginPairing(browser));
+        },
+        show: async (jobId) => {
+          // The tab that waits for the person, in front, in its browser.
+          const browser = browserBridge?.show(jobId);
+          const known = browser && bridgeBrowser(browser.id);
+          if (known) await activateBrowser(known);
+          return { shown: !!browser };
+        },
+        unpair: (id) => browserBridge?.unpair(id),
+        settings: () => appSettings.get().access,
+        // Said in every window of Key, until it is over (the plugin's notice), and by the system.
+        needsYou: (need) => {
+          emit("access-needs-you", need);
+          accessNotification(need);
+        },
+        // The person's own library proxy (from Zotero) for the site, when they have one.
+        savedProxy: (url) => {
+          const proxy = proxyService && proxyForHost(proxyService.data.proxies, hostOfUrl(url));
+          const through = proxy && toProxy(proxy, url);
+          return through ? { url: through, name: proxy.name } : undefined;
+        },
+        // Key's own browser, off screen: the PDF where the page gives it as it is.
+        direct: async (url) => {
+          const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
+          return file?.path;
+        },
+        proxies: async () => {
+          if (!proxyService) throw Error("The browser is still starting");
+          return proxyService.snapshot();
+        },
+        importProxies: (options) => importLibraryProxies(options),
+      } satisfies BrowserAccessSeam);
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
       signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
       signInService.install(join(__dirname, "../preload"));
@@ -4285,7 +4318,7 @@ else
         invoke: (c, a, w, o) => registry.invoke(c, a, w, o),
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
-        accessRoute: () => accessRoute,
+        accessRoute: () => appPlugins.service<AccessRouteSeam>("org.key.access.route"),
         savesPdfs: async (name) => {
           const browser = installedBridgeBrowsers().find((b) => b.name === name);
           return !!browser && (await downloadsPdfs(browser)) === true;
@@ -4761,46 +4794,8 @@ else
         shell(event.sender.id);
         return importZotero(options);
       });
-      // Institutional access (Settings › Library access): the institution lookup, the browsers
-      // with the Key extension, and connecting one.
-      ipcMain.handle("key:access", async (event, action, payload) => {
-        const w = shell(event.sender.id);
-        const workspaceId = w.workspaceId;
-        if (action === "status") {
-          const status = browserBridge?.status() ?? { listening: false, browsers: [] };
-          const installed = installedBridgeBrowsers();
-          // A browser set to download PDFs also saves what Key fetches through it: said in Settings.
-          const browsers = await Promise.all(
-            status.browsers.map(async (b) => {
-              const known = bridgeBrowser(b.id);
-              const downloads = known ? await downloadsPdfs(known).catch(() => undefined) : undefined;
-              return downloads ? { ...b, downloadsPdfs: true, pdfSetting: PDF_SETTING_ADDRESS[known!.kind] } : b;
-            }),
-          );
-          return { ...status, browsers, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
-        }
-        if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
-        if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
-        if (action === "pair") {
-          const browser = bridgeBrowser(String(payload ?? ""));
-          if (!browser) throw Error("Unknown browser");
-          if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
-          // Key's own page in that browser: it walks through installing the extension and connects.
-          await openInBrowser(browser, browserBridge.beginPairing(browser));
-          return {};
-        }
-        if (action === "show") {
-          // The tab that waits for the person, in front, in its browser.
-          const browser = browserBridge?.show(String(payload ?? ""));
-          const app = browser && bridgeBrowser(browser.id);
-          if (app) await activateBrowser(app);
-          return { shown: !!browser };
-        }
-        if (action === "unpair") return browserBridge?.unpair(String(payload ?? ""));
-        if (action === "retry") return void accessRoute?.forget();
-        throw Error("Unknown access action");
-      });
-      // Library proxies for the in-app browser (Settings › Library access).
+      // Library proxies for the in-app browser (the browser's; smokes read and import them here,
+      // Settings › Library access through org.key.access's actions).
       ipcMain.handle("key:proxies", async (event, action, payload) => {
         shell(event.sender.id);
         if (!proxyService) throw Error("The browser is still starting");

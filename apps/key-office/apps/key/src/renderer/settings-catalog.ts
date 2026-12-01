@@ -59,9 +59,13 @@ export interface SettingsPageContext {
 }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
-/** Adds a page to a settings window; the returned function takes it away. */
-export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo, render?: SettingsPageBinding["render"], sections?: boolean) {
-  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: group * 1000 + order++ } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
+/** Adds a page to a settings window; the returned function takes it away. `after`: the page sits
+ *  right after that page of the window (a package's page keeps the place it had before its area
+ *  moved), else after the group's pages so far. */
+export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo & { after?: string }, render?: SettingsPageBinding["render"], sections?: boolean) {
+  const after = info.after ? settingsPages.all().find(({ data }) => data.id === `${window}.${info.after}`) : undefined;
+  const at = after ? Number(after.data.schema.order ?? 0) + 0.5 : group * 1000 + order++;
+  return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: at } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
 }
 /** Sections plugins draw on a page another owns, in `order` (Workspace Settings › Zotero holds
  *  org.key.zotero's, org.key.endnote's and org.key.bibtex's). */
@@ -82,7 +86,6 @@ page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
 page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" });
-page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
 page("org.key.shell", "app", 3, { id: "plugins", label: "Plugins", icon: "puzzle", keywords: "plugins extensions add-ons switch off disable enable core app permissions activity monitor cpu memory network tokens wake-ups resident background scheduler pause limits idle battery energy" }, () => createElement(PluginsSettings));

@@ -1,0 +1,39 @@
+// Institutional access's typed actions (manifest.json `contributes.actions`), as the renderer
+// calls them: the kernel decides each one (refused while the plugin is off) and routes it to the
+// workspace host (institutions, routes, publishers) or to the plugin's main half (status,
+// browsers, proxies). No raw IPC or host call for access is made from the renderer.
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { AccessInstitution, AccessSetting } from "../../../apps/key-office/apps/key/src/shared/access";
+
+export interface AccessStatus {
+  listening: boolean;
+  available: boolean;
+  /** `downloadsPdfs`: the browser saves PDFs to disk instead of showing them, so what Key
+   * fetches through it also lands in Downloads; `pdfSetting` is where that is changed. */
+  browsers: { id: string; name: string; connected: boolean; version?: string; downloadsPdfs?: boolean; pdfSetting?: string }[];
+  installed: { id: string; name: string }[];
+  settings?: AccessSetting;
+}
+export interface LibraryProxy {
+  name: string;
+  hosts: string[];
+  enabled: boolean;
+}
+type Empty = Record<string, never>;
+
+export interface AccessActionContract {
+  "access.status.get": [Empty, AccessStatus];
+  "access.institution.list": [{ query: string }, { institutions: AccessInstitution[] }];
+  "access.platform.list": [Empty, { platforms: { id: string; name: string }[] }];
+  "access.browser.connect": [{ browser: string }, Record<string, unknown>];
+  "access.browser.disconnect": [{ browser: string }, unknown];
+  "access.browser.show": [{ jobId: string }, { shown: boolean }];
+  "access.publisher.retry": [Empty, null];
+  "access.proxy.list": [Empty, { proxies: LibraryProxy[] }];
+  "access.proxy.import": [{ follow?: boolean }, { data?: { proxies?: LibraryProxy[] } }];
+}
+
+type Params<K extends keyof AccessActionContract> = { workspaceId: string } & (AccessActionContract[K][0] extends Empty ? object : AccessActionContract[K][0]);
+export function accessAction<K extends keyof AccessActionContract>(name: K, params: Params<K>): Promise<AccessActionContract[K][1]> {
+  return bridge().action(name, params as Record<string, unknown>);
+}

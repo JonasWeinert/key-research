@@ -1,6 +1,7 @@
-// Institutional access settings (Settings › Web › Library access): the institution, the
-// browser route for PDFs and its pace. Shared by the main process (which
-// stores and validates them) and the renderer (which shows them). See main/access-route.ts.
+// The app setting `access` (Settings › Library access): the institution, the browser route for
+// PDFs and its pace. Part of the settings storage, which keeps and validates every app setting
+// (main/app-settings.ts); org.key.access shows and uses it (plugins/org.key.access). It holds no
+// secret: sign-ins stay in the person's browser.
 /** [least, most] seconds between two fetches from one publisher. */
 export type PaceRange = [number, number]
 export interface AccessInstitution {
