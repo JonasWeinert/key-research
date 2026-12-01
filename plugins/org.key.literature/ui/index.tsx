@@ -15,7 +15,7 @@ import { addConcept, addTerms, cleanQuery, describeQuery, emptyQuery, isEmptyQue
 import { QueryBuilder } from "./db-query-builder";
 import { QueryText } from "./db-query-text";
 import { dbSearchApi } from "./db-search-api";
-import { DatabasesPill, openDatabaseSearch } from "./db-search-entry";
+import { DatabasesPill, openDatabaseSearch, PickerDatabasesButton } from "./db-search-entry";
 import { TranslationsPanel, useQueryPreview } from "./db-translations";
 // What the query builder draws with, wherever it is shown (the Database search tab, a review).
 import "./db-search.css";
@@ -33,7 +33,7 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "databases", ti
   run: ({ workspaceId }) => workspaceId && openDatabaseSearch(workspaceId),
 });
 
-provideSeam<LiteratureEntry>(OWNER, "org.key.literature.entry", { openDatabaseSearch, DatabasesPill });
+provideSeam<LiteratureEntry>(OWNER, "org.key.literature.entry", { openDatabaseSearch, DatabasesPill, PickerDatabasesButton });
 provideSeam<LiteratureSettings>(OWNER, "org.key.literature.settings", { ConnectorsGroup: DatabaseConnectorsSettings });
 provideSeam<LiteratureSearch>(OWNER, "org.key.literature.search", {
   dbSearchApi,
