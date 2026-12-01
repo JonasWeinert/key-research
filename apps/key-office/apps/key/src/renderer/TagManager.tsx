@@ -12,6 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { entityFilter } from "./entity-ui";
 import { showInLibrary } from "./filter-links";
+import { Button } from "@key/design-system";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
@@ -643,13 +644,15 @@ export default function TagManager({ invoke, workspaceId, onClose, focus }: { in
           )}
           <span className="kx-spacer" />
           {undoable && (
-            <button className="kx-tm-button" disabled={busy} onClick={() => void undo()} title="Undo (⌘Z)">
+            <Button type="button" disabled={busy} onClick={() => void undo()} title="Undo (⌘Z)">
               <Icon name="undo" size={12} /> Undo
-            </button>
+            </Button>
           )}
-          <button className="kx-tm-button kx-tm-primary" disabled={busy} onClick={onClose}>
+          {/* One default button per surface: while a merge, nest or convert form is open its
+              own button is the default one, and Done is a plain push button. */}
+          <Button type="button" variant={panel.mode === "suggestions" || panel.mode === "history" ? "primary" : undefined} disabled={busy} onClick={onClose}>
             Done
-          </button>
+          </Button>
         </footer>
         {menu && tree && (
           <RowMenu
@@ -1041,7 +1044,7 @@ function SuggestionCard({
       )}
       {error && <p className="kx-tm-problem kx-tm-card-error">{error}</p>}
       <div className="kx-tm-card-actions">
-        <button className="kx-tm-button kx-tm-primary kx-tm-small kx-tm-apply" data-pending={pending || undefined} disabled={busy || pending || !s.change} onClick={onApply} aria-label={pending ? "Applying" : "Apply"}>
+        <button className="kx-tm-button kx-tm-quiet kx-tm-small kx-tm-apply" data-pending={pending || undefined} disabled={busy || pending || !s.change} onClick={onApply} aria-label={pending ? "Applying" : "Apply"}>
           {pending ? (
             <motion.span className="kx-tm-apply-check" initial={reduce ? false : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={reduce ? { duration: 0 } : SPRING}>
               <Icon name="check" size={11} />
@@ -1050,7 +1053,7 @@ function SuggestionCard({
             "Apply"
           )}
         </button>
-        <button className="kx-tm-button kx-tm-small" disabled={busy || pending} onClick={onEdit}>
+        <button className="kx-tm-button kx-tm-quiet kx-tm-small" data-tone="plain" disabled={busy || pending} onClick={onEdit}>
           Edit…
         </button>
         <span className="kx-spacer" />
@@ -1104,7 +1107,7 @@ function History({ history, undoable, busy, onUndo }: { history: HistoryEntry[];
             <small>{entry.undone ? "Undone" : entry.count ? plural(entry.count, "item") : "Tree only"}</small>
           </span>
           {entry === undoable && (
-            <button className="kx-tm-button kx-tm-small" disabled={busy} onClick={onUndo} title="Undo (⌘Z)">
+            <button className="kx-tm-button kx-tm-quiet kx-tm-small" disabled={busy} onClick={onUndo} title="Undo (⌘Z)">
               Undo
             </button>
           )}
@@ -1556,13 +1559,13 @@ function ActionPanel({
       </div>
       <footer>
         <span className="kx-spacer" />
-        <button type="button" className="kx-tm-button" onClick={onCancel}>
+        <Button type="button" onClick={onCancel}>
           Cancel
-        </button>
-        <button type="submit" className="kx-tm-button kx-tm-primary" data-danger={panel.mode === "delete" || undefined} disabled={!ready}>
+        </Button>
+        <Button type="submit" variant="primary" data-danger={panel.mode === "delete" || undefined} disabled={!ready}>
           {busy ? <span className="kx-tm-spinner kx-tm-spinner-small kx-tm-spinner-ink" /> : null}
           {panel.mode === "merge" ? "Merge" : panel.mode === "nest" || panel.mode === "hierarchy" ? "Nest" : panel.mode === "delete" ? "Remove" : "Convert"}
-        </button>
+        </Button>
       </footer>
     </form>
   );
