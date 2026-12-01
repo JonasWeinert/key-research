@@ -107,7 +107,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | EndNote sync, .bib sync † | `key-endnote`, `main/endnote-sync.ts`, `main/bib-sync.ts` | app | `org.key.endnote`, `org.key.bibtex` |
 | AI property fill † | `fill*.rs`, `FillSheet.tsx`, `main/actions-fill*` | app | `org.key.fill` |
 | Literature database search † | `key-connectors`, `DatabaseSearchPage.tsx`, `db-*.tsx` | app | `org.key.literature` |
-| Institutional access † | `InstitutionalAccess.tsx`, `access-route.ts` | app | `org.key.access` (provides `metadata.fulltext`) |
+| Institutional access † | `plugins/org.key.access` (package: `crates/key-access`, `main/`, `ui/`) | app | `org.key.access` (provides `org.key.access.route`; asks `metadata.scholarAccess`) |
 | GPUI reader experiment | `experiments/gpui-pdf-reader`, `key-*-gpui`, `key-extension-*` | outside the app | prior art, see [§3.2](#32-wasm-components) |
 
 ---

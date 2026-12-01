@@ -400,6 +400,42 @@ input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
 | A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
 | Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
 
+## Phase 2b: org.key.access (wave/p-access)
+
+Done: institutional access is the package `plugins/org.key.access`. Rust: `crates/key-access`
+answers `web_access_institutions`, `web_access_routes` and `web_access_platforms` (the names main
+used) as the typed actions `access.institution.list`, `access.route.list` and
+`access.platform.list`, asking the host's new seam `metadata.scholarAccess` (seams.rs: the host's
+`web_search/access.rs` over key-scholar-access, web search's client and cache); the host no
+longer routes `web_access_*` through web search. Main: `main/plugin.ts` holds `AccessRoute`
+(moved with its test), provides `org.key.access.route` (available, fetch, forget, message) and
+runs seven main actions (`access.status.get`, `access.browser.connect`/`disconnect`/`show`,
+`access.publisher.retry`, `access.proxy.list`/`import`), which replace the `key:access` IPC and
+preload's `access`; the browser shell lends it `org.key.browser.access`. Find PDF (a source's and,
+through `org.key.web.findPdf`, a review record's) asks the route by name and goes without it while
+access is off. UI: Settings › Library access (typed actions only), the passkey sign-in card and
+the "needs you in your browser" notice (moved out of App.tsx) are contributions. Tests:
+`key-access` lifecycle (2: kernel routes and refuses all ten actions while off, restored; host
+answers through the seam, refuses while off, asks nothing, restored), the host's `access` tests
+(8 seam-function tests, 1 package test `plugins/org.key.access/tests/host.rs`),
+`tests/disable.test.tsx` (4: surfaces hidden and restored with Settings' order kept, the page
+uses typed actions only, main's actions and route stop, Find PDF degrades and comes back),
+`tests/access-route.test.ts` (moved), `browser-route.test.ts` (+1: access off). Pixels: new
+specimens `settings-access` and `web-signin-card`; zero changed pixels on 22 shots (both themes:
+the two new ones, app settings pages, shell home and library, library list, source inspector,
+Workspace Settings › Zotero) against the baseline at 06d2f357. Layer baseline 367 → 361.
+
+| Item | Status |
+|---|---|
+| `key-scholar-access` stays the metadata area's (the layer map; Find PDF's `direct_pdf` uses it too); the package's crate is the command surface over the `metadata.scholarAccess` seam. Lead: move the routing half (`routes`, institutions, pace) into `key-access` and keep only `direct_pdf` in metadata? | decide |
+| `source-full-texts.tsx` was listed as access's but is the library's (a source's PDFs and saved pages, the kept publisher's page): now owned by `org.key.library` | done |
+| `shared/access.ts` (the `access` app setting and its sanitizer) is now the settings storage's (`org.key.kernel`), as app-settings validates every setting; it holds no secret | done |
+| `key:proxies` IPC stays (the in-app browser's proxies; smokes use it); Settings › Library access uses `access.proxy.list`/`import` | open |
+| The BrowserBridge, pairing page and Key's own browser stay the shell's (`main/browser-bridge`, `main/browser`), lent through `org.key.browser.access`; the bridge's other uses (clips, cite, outbox) are not access's | done |
+| With access off, Key's own off-screen browser no longer tries the publisher's page before Find PDF gives up (that try was part of the access route) | accept |
+| The action specimen's shell surfaces `shell-review*` time out on base 558e30d8 (review v2's `review.list` was unmocked; mocked now, the review screens still time out): not access's, left for the review owners | open |
+| `priority.rs`, `scheduler_host.rs` and main's `SLOW_FALLBACK` still name `web_access_` | open |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

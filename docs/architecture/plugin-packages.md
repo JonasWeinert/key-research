@@ -357,3 +357,22 @@ on first use; a library event it must follow while off is recorded by a trigger 
 `useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
 AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
+
+## 15. org.key.access
+
+Moved: the host's `web_access_*` commands, now answered by `crates/key-access` (`register!`) as
+the typed actions `access.institution.list`, `access.route.list` and `access.platform.list`;
+what Key knows of publishers and institutions (`key-scholar-access`, the metadata area's, with web
+search's bounded client and cache) stays in the host behind the seam `metadata.scholarAccess`.
+Main's half (`main/plugin.ts`) holds the route through the person's browser (`access-route.ts`)
+and seven `"target": "main"` actions (status, connect, disconnect, show the waiting tab, ask
+publishers again, list and import library proxies) that replace the `key:access` IPC. It reaches
+the browser shell through the main seam `org.key.browser.access` (`main/browser-bridge/
+access-seam.ts`: the bridge, Key's own browser, the person's proxies, the settings, the notices)
+and provides `org.key.access.route` to Find PDF (main's web search, and with it a review's full
+text find through `org.key.web.findPdf`); while the plugin is off Find PDF goes without it: the
+open-access chain's answer stands and the publisher's page opens in Key's browser. UI (`ui/`):
+Settings › Library access (a settings page placed with `after: "web"`, so it keeps its place),
+the passkey sign-in card over a browser tab, and the "needs you in your browser" notice (an
+`app.end` host). A package page whose styles used to load before the shell's: keep the computed
+result (`.kx-access-lede` keeps the footnote margin it always showed).
