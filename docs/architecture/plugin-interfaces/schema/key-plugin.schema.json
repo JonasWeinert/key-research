@@ -935,6 +935,13 @@
             "$ref": "#/$defs/HostContribution"
           },
           "description": "What the plugin mounts at the app level, outside any one view (the shell's `hosts` point)."
+        },
+        "help": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HelpTopic"
+          },
+          "description": "Help topics: shown in the Help menu and the command palette while the plugin is on."
         }
       }
     },
@@ -2378,6 +2385,77 @@
         "web.chrome"
       ],
       "description": "The places the shell offers for `hosts` contributions."
+    },
+    "HelpTopic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`[a-z0-9-]`, 1 to 32 characters, unique within the plugin."
+        },
+        "title": {
+          "type": "string",
+          "description": "The menu item and palette row, 1 to 48 characters."
+        },
+        "summary": {
+          "type": "string",
+          "description": "What the topic is about, in one or two sentences (at most 280 characters)."
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HelpLink"
+          },
+          "description": "Where to read on: `https` links, opened in the browser."
+        },
+        "keywords": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Extra words the palette matches."
+        },
+        "explain": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "First-party: the id of an explanation the plugin's UI contributes, shown in the sheet."
+        },
+        "order": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "description": "Its place among the topics (lower first)."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "summary"
+      ],
+      "description": "A help topic (the `help` point): the Help menu and the command palette list it by its title;\nchoosing it shows its summary and links in a sheet. A first-party plugin may also name one of\nthe explanations its UI contributes (`explain`), shown in full in the sheet."
+    },
+    "HelpLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "1 to 60 characters."
+        },
+        "url": {
+          "type": "string",
+          "description": "An `https` address."
+        }
+      },
+      "required": [
+        "label",
+        "url"
+      ]
     },
     "HookRegistration": {
       "type": "object",

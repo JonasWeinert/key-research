@@ -98,12 +98,14 @@ Done: `crates/key-scheduler` (ledger, shares, preemption, idle borrowing on the 
 |---|---|
 | One app-wide ledger: `key-kernel-host` holds it and is the only authority. Hosts are attached in their prelude (`scheduler_remote`), request and return background permits as events over their channel (granted by the kernel's `scheduler.permit.granted`), report calls, tokens and database residency (`scheduler.report`), and hold what the kernel says is held (`scheduler.held`); `main/scheduler-bridge.ts` carries the messages. `scheduler.*` actions run in the kernel (except `scheduler.residency.set`, which runs in its host and is reported); the monitor reads only the kernel. A host run on its own keeps its local ledger. Tests: `crates/key-kernel/tests/ledger.rs` (2), `scheduler_host` remote test, `scheduler-bridge.test.ts` (2, real kernel), `scheduler-activity.test.ts` | done (wave/k1b-native b978972d, 5038ad2f) |
 | `docs/api/catalogue.json` was stale on main (K2's `plugin.data.*` and K3's `scheduler.*` were missing); regenerated here. API clients are refused `plugin.data.*` before their input is read, so the closed-input contract skips them: decide whether they belong in the public catalogue | open (K2) |
-| A host whose permit request gets no answer runs its work after 120 s (a kernel that is down must not stall its loops); hosts' slots are not released when a host exits (only through `scheduler.permits.release`, not yet called on host exit). `PluginActivity.tsx` still merges a list, now of one | open |
+| A host whose permit request gets no answer runs its work after 120 s (a kernel that is down must not stall its loops). `PluginActivity.tsx` still merges a list, now of one | open |
+| Hosts' slots are released when a host stops: the workspace registry reports every closed, idle-retired or exited host (`onHostClosed`) and main calls `SchedulerBridge.hostClosed` (`scheduler.permits.release`). Test: `actions-workspace.test.ts` "says when a host stops" | done (d7adfe6d) |
 | K1 adapter: the registry calls `register`/`unregister` and `invoke(action)`; `kernel.activity.list` is an alias of `scheduler.activity.list` | done (wave/k1-kernel) |
 | Indexing CPU is not metered (key-index threads); idle borrowing does not yet widen key-index's own concurrency (pause and pressure hold it) | open |
 | Main's PDF and document viewer residency is not reported to the ledger (databases are) | open |
 | Network bytes are not booked (needs the `net` service, K1); tokens only for fill runs, not the AI assistant or agent | open |
 | Per-instance memory and the unload and job callbacks act only for sandboxed runtimes (K5, K8); compiled-in plugins are measured | open (K5, K8) |
+| Per-job next-run times and sub-minute cadence: a job is due a period after its last run or when it asked (`job_done_next`, `scheduler.jobs.done {nextInMs}`; a job's action may answer `{ nextRunInMs }`, 1 s to a week); a job of under a minute waits a grace of one period, not a minute; `scheduler.jobs.due` answers `nextInMs` and main asks again then (at least every minute) instead of polling each minute; the activity monitor shows each job's cadence, last run and next run (`JobRow.dueAt`, `nextRun`). Tests: key-scheduler `sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next`, key-kernel `the_kernel_declares_plugin_data_and_schedules_its_idle_jobs`, `plugin-data.test.ts` (5), `PluginActivity.test.tsx` (jobs). Screenshots: `k3-plugin-activity-jobs-{light,dark}` | done (ed7671f8) |
 | Feed polling keeps its own tick, gated by the ledger; it becomes a declared scheduled job when feeds is a package. Jobs' `when` conditions are not evaluated (K6) | job done (wave/p-feeds: `feeds.poll`, manifest `scheduling.jobs`); `when` open (K6) |
 | Uninstall in the monitor is disabled for built-in plugins and not wired for installed ones (K7). The page sits in Key Settings as "Plugin activity"; K4 nests it under Settings › Plugins. A resident grant uses the default budget (no budget editor yet) | K4 part done (wave/k4-ui: Activity is a tab of Settings › Plugins); open (K7) |
 
@@ -170,9 +172,9 @@ sheet's rows no longer squeeze titles to a word per line (`shell-feeds` only). L
 | Polling: the first check after launch now waits for the ledger's job (a minute or two; on battery about five) instead of the old 20 s start delay; follows, imports and changed subscriptions are still checked at once | verify (acceptable?) |
 | `inbox.css` is the library's only; feeds' manager, Follow toggle and settings-glyph rules moved to `ui/feeds.css`; feeds imports nothing of the library's at run time (types only) | done |
 | The packaged app's new layout (`plugins/first-party/*.json`, `plugins/org.key.*/manifest.json`) is untested without a `dist:mac` run | verify |
-| The Inbox's retention policy and purge are the library's (`inbox_retention`, `purge_inbox_items`, meta key `feeds.retention` kept so settings survive); feeds' settings page and `poll` job call them, so with feeds off nothing is purged. Decide whether the library should purge on its own | decide |
+| The Inbox's retention policy and purge are the library's (`inbox_retention`, `purge_inbox_items`, meta key `feeds.retention` kept so settings survive). Lead's decision: the library purges on its own. Now its daily manifest job `inboxPurge` runs the new typed `library.inbox.purge` (`inbox_purge`) on the ledger, with feeds on or off; feeds' poll still purges too. Saved items (also once dismissed), works the user saved and added items are never purged. A first-party plugin's job may run an action it owns in Key's catalogue (`owns.actions`), and the kernel lets a plugin run its own actions, writes included. Tests: key-store `triage_states_views_and_retention`, key-kernel `the_library_purges_its_inbox_as_a_daily_job`, key-plugin-api `jobs_run_actions_the_plugin_contributes_or_first_party_owns`, key-actions `library_inbox`, the host's `the_inbox_works_with_feeds_turned_off` | done (e72597a1, fc9352aa) |
 | Feeds reaches the library seam as key-store methods (a kernel crate), not as a host JSON service; enough while key-store is shared | note |
-| Pre-existing: unfollowing removes dismissed items the user saved (dismissing clears `saved`, and such items have no sender); kept as it was | open |
+| Unfollowing removed items the user saved then dismissed, and any dismissed work saved from elsewhere (no sender) on any unfollow. Now dismissing keeps `saved` (views and counts leave dismissed items out; undoing a dismissal brings it back saved), and a sender that stops removes only items it brought that are not saved, saved by the user or added. Tests: key-feeds `unfollowing_keeps_items_saved_then_dismissed`, key-store `a_sender_that_stops_takes_only_what_it_alone_brought`, `triage_states_views_and_retention` | done (77f8c9f4) |
 
 ## Phase 2b: org.key.canvas (wave/p-canvas)
 
@@ -205,8 +207,8 @@ eagerly in the specimen gives zero changed pixels).
 | Item | Status |
 |---|---|
 | The canvas specimen's CSS now loads lazily (like the app); accept its recaptured baseline, or keep an eager import in the specimen builders (one layer entry) | decide |
-| `new-canvas`'s default ⌘⌥C stays in the shell's `commands/catalog.ts`: contributions cannot declare keys yet | open |
-| `tests/canvas-views.test.tsx` still holds item 15's search-details test (`SearchSourceMetadata`) beside the canvas ones; move it back to the app when that file is next touched | open |
+| `new-canvas`'s default ⌘⌥C moved to the canvas manifest (`contributes.keybindings`): manifest keybindings join the shell's defaults (`contributions/keybindings.ts`), the person's keymap overrides them, `keymapConflicts` covers them and `keybindings.test.ts` checks every first-party manifest against the shell's keys. A first-party plugin may bind a shell command it owns (`owns.commands`); chords are validated. The canvas surface's own keys (`canvas.*`) stay in its `CanvasPage` (already the package's) | done (ac62df2b, fc9352aa) |
+| `tests/canvas-views.test.tsx` held item 15's search-details test (`SearchSourceMetadata`); moved to the app's `SearchSourceMetadata.test.tsx` | done (bb7d19d8) |
 | Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | done (wave/parity-fixes: restore asks each kind's typed read, `main/saved-tabs.ts`; a turned-off plugin's tab restores as a turned-off tab with "Turn on <plugin>", `PluginOffView` in `contributions/views.tsx`) |
 | `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
 
@@ -239,7 +241,8 @@ the 32 review entries removed, none added.
 | Item | Status |
 |---|---|
 | Layer lint ignores `[dev-dependencies]` (tests read records files with key-biblio; run time goes through `bibtex.records`). Accept, or move the parsing tests into `tests/host.rs` | decide |
-| Review help texts moved to the shell's help registry (`help-review.ts`, `help-review-synthesis.ts`) because the registry is typed and shell-owned, as feeds' were; a help contribution point would let packages own them | decide |
+| Help contribution point (lead's decision): manifests declare `contributes.help` topics (key-plugin-api `HelpTopic`: title, summary, https links, keywords, first-party `explain`), listed as "Help: …" palette rows and in a new Help menu (main's `helpMenu` from the window's Help-category commands), opening a sheet with the summary, the package's explanation and links; a plugin that is off takes its topics with it. Packages own their explanations: `contributeHelp` (typed through `ContributedHelp` declaration merging) with review's `help-review*.ts` moved into its package and feeds', literature's, fill's and Zotero's entries into their `ui/help.ts` (the shell keeps only what it names). Topics: review 3, feeds 2, literature 2, fill 2, Zotero 2. Tests: `help-behaviour.test.tsx` (4), `help-content.test.ts`, key-plugin-api `help_topics_and_keybindings_are_checked`. Screenshots: `help-topic-{review,feeds}-{light,dark}` | done (c8730a24) |
+| The API and CLI packages (merged after this) still keep their explanations in the shell's registry; move them with `contributeHelp` like the others | open (API/CLI owner) |
 | `review-search.tsx` still imports literature's `db-search.css` and `db-boolean.css` (CSS is not counted by the lint; kept for identical pixels); the source page's review-link styles stay in `source-full-texts.css` | open |
 | The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
 | `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
@@ -252,7 +255,7 @@ the 32 review entries removed, none added.
   - CASP: 11 checklists, verbatim CC BY-NC-SA.
   - Extension outbox.
   - Main checks: vitest 1604 pass; key-review 159 pass.
-  - Open: editing an agreed answer directly in an extraction table sub-row doesn't yet count as consensus.
+  - Done (cd20f7f5): an agreed answer typed into an extraction table sub-row counts as that person's consensus: the table as its sub-rows hold it, named after the newest editor, written to `<field>.final` and kept on later writes. Test: `extraction_round_trips_through_its_databases`. Sub-rows a person adds or deletes without editing a cell are not noticed (row adds and deletes are not in the cell history).
   - Open: 9 minor narrow-pane wraps in the review UX harness.
 
 Design: `docs/program/review-v2.md`. Engine done (phase 2, no new UI): the v1 storage
@@ -298,7 +301,7 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 
 | Item | Status |
 |---|---|
-| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs | open (K3) |
+| The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs. The ledger part is done (ed7671f8: sub-minute cadence, a job's own pace through `nextRunInMs`); moving the timers is open (the on-focus runs need a way to ask for a job now) | open |
 | The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts` (workspace registry, app settings `zoteroSync`, the browser's proxies); they run Zotero's actions as the plugin and the timer skips while Zotero is off. Lead's decision: fine for now | decided (for now) |
 | `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | moved (wave/parity-fixes): `key-biblio` is `org.key.citations`'; the baseline relabels `key-desktop-host → key-biblio` and trades `key-biblio → key-cite` for `key-bibsync → key-biblio` (key-review's is a dev-dependency); a seam for the parser would remove the last one: decide |
 | `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | done (wave/parity-fixes: owned by `org.key.citations`; the source page's key row is its `org.key.citations.keys` seam, the key pattern its section of Citations & export; tests `citation_keys_are_the_core_citations_plugins_and_work_while_bibtex_is_off`, `citation_key_actions_work_while_bibtex_is_off`) |
@@ -422,11 +425,51 @@ bridge is off.
 | Disable tests: `crates/key-kernel/tests/app_packages.rs` (2: each package refused while off and restored, the other untouched; person-only refused and hidden for API, agent and plugin callers), `plugins/org.key.agent/tests/disable.test.tsx` (4), `plugins/org.key.browser-bridge/tests/disable.test.ts` (3: listener closed and reopened with the same pairings, seams and actions withdrawn, never listens in test runs) | done |
 | Checks: kernel (all suites, incl. app_packages 2), key-plugin-api 45 (schema blessed for `personOnly`), key-agent-core 23+3, key-plugin, key-scheduler; host 256 of 257 (the literature host test fails on `review_db_runs` "Unknown review command" since the review v2 merge, untouched here); key-actions fails only `desktop_catalogue_fixture` on `database.row` (from main, untouched); vitest 1609 of 1611 (`contracts.test.ts` and `plugin-runtime/runtime.test.ts` failed under load and pass alone; `host.test.ts` passes with `key-agent-host` built), extension panel/popup/settings/outbox tests, typecheck, ownership, plugin packages, build. Layer baseline 367 → 362 | done |
 | Pixels (baseline at 382188b3 = base + the review.list mock, `target/bridge-agent-before`; after `target/bridge-agent-after2`): action/shell 56 of 58 identical (`pdf-toolbar` 4 px and `shell-library` 3 px, run-to-run noise), extension panel 244 of 248 identical (the 4 `shell-offline` shots are the intended "Key not connected" copy), agent: the 45 static states identical; the others differ run to run by the same amounts between two captures of the same code (live elapsed times, the running dot's pulse, the setup sheet's fade), so the agent specimen is not deterministic | done |
-| The layer map put the add-on protocol in the shell; the lead made the bridge an app plugin (`plugins.md` §1 updated). The extension stays the shell's | decide (confirm) |
-| `agent.*` and `browserBridge.*` need a `workspaceId` (main actions are workspace-scoped), though threads and pairings are app-wide: callers pass their window's workspace; Settings uses its host workspace | note |
+| The layer map put the add-on protocol in the shell; the lead made the bridge an app plugin (`plugins.md` §1 updated, confirmed). The extension stays the shell's | done |
+| `agent.*` and `browserBridge.*` need a `workspaceId` (main actions are workspace-scoped), though threads and pairings are app-wide: callers pass their window's workspace; Settings uses its host workspace (accepted by the lead) | done |
+| Kernel improvement: app-scoped actions (a manifest fact, e.g. `scope: "app"`) that need no `workspaceId`, so app-wide actions such as `agent.*` and `browserBridge.*` stop naming one; main's `runAction` and `decide_granted` would skip the workspace checks for them | later |
 | The extension cannot tell Key closed from the bridge turned off; its "Key not connected" copy names both | accept |
 | `main-key-tools.test.ts` (was `src/main/agent/key-tools.test.ts`) needs the runtime's pnpm deps; offline pnpm here fails its supply-chain policy check, so it fails in a fresh worktree like `host.test.ts` did (host.test.ts now passes with `key-agent-host` built) | known |
 | `shell-review` and `shell-review-screening` action specimens time out on main since review v2 (the mock had no `review.list`; added, but the review page still does not show "Example database"); skipped with `KEY_ACTION_SPECIMEN_SKIP` in this branch's captures | open (review) |
+
+## Phase 2b plugin packages: org.key.api and org.key.cli (wave/p-apicli)
+
+Done: the local API and MCP server is the package `plugins/org.key.api` and the command line
+`plugins/org.key.cli`, both app plugins with the ids and layer the layer map names. `org.key.api`:
+main's `api/` (HTTP server and listener, REST, MCP tool export, events, pairing, Office scope,
+sessions, the Settings IPC) is `main/`, `shared/api-sessions.ts` is `main/api-sessions.ts` (the
+`org.key.api.sessions` seam; the agent imports its types only), `shared/local-api.ts` is `ui/api.ts`,
+Settings › Local API is `ui/` (`LocalApiSettings.tsx`, `local-api-settings.css`, `index.tsx`), the
+specimen is `specimen/`, the tests are `tests/`. `org.key.cli`: `crates/key-cli` is
+`crates/key-cli` in the package (still its own workspace and a client binary, so `runtime` stays
+declarative and nothing links it into the host), main's `cli/` (install) is `main/`,
+`shared/cli-install.ts` is `ui/api.ts`, Settings › Command Line is `ui/`, specimen and tests moved.
+The kernel's caller identity, grants, hashed tokens and the audit log stay sealed in
+`crates/key-kernel`. Both manifests dropped their `owns.paths`. MCP SDK imports from the package
+resolve through the app (`dedupe` in the main build and vitest, tsconfig `paths`); the two specimen
+configs root in the packages. `docs/api` regenerated (695 actions and tools, no drift); the
+hand-written `docs/api/README.md` and `docs/cli.md` point at the new paths.
+Disable tests: `crates/key-cli/tests/lifecycle.rs` (3: the kernel over the packaged manifests refuses
+`api:`/`cli:` callers and pairing while their plugin is off, the CLI goes off with the API, the app
+keeps working, clients survive; the `key` binary says "Key isn't running" (exit 3) with no listener
+and reports the refusal (exit 5) while the CLI is off), `tests/disable.test.tsx` in each package (3
+each: loaded through the plugin index; the Settings pages leave and return; main's IPC channels and
+the sessions seam go and return), and the moved `tests/lifecycle.test.ts` (listener stops and
+starts with real callers). Entry points against main (558e30d8): the same 2 Settings pages and 9 IPC
+channels, the preload bridges unchanged, 695 actions and MCP tools, CLI help and JSON goldens
+unchanged; this area has no palette rows or menu items. Tests: key-cli 37 unit, 4 golden, 3
+lifecycle; vitest both packages 24 files (109 passed, socket suites on), kernel, actions and agent
+suites; typecheck, ownership, layers (367 → 367: the area had no baseline entries), plugin packages.
+Pixels: zero changed on all 16 `b2-local-api-*` and `b3-cli-settings-*` shots, light and dark, at a
+fixed clock against the base build (the specimen shows wall-clock times, so unfrozen captures an
+hour apart differ only there).
+
+| Item | Status |
+|---|---|
+| Settings › Local API and › Command Line still reach main through the preload's `localApi` and `cliInstall` IPC bridges (`key:local-api-*`, `key:cli-*`), not typed actions: they mint tokens, change the listener and write to the user's PATH, which no API, MCP, CLI or agent caller may do, and main-target package actions are workspace actions every caller sees. Needs a user-only action kind in the kernel before they can become actions | open (lead) |
+| The preload (shell) still names both bridges; they answer nothing while the plugin is off (handlers removed) | open (with the row above) |
+| Tests outside the packages import the API's main modules (`main/kernel/kernel.test.ts`, `bus.test.ts`, `actions.test.ts`, `agent/key-tools.test.ts`) for its test fixture and dispatcher; tests are outside the layer lint | accept |
+| `docs/program/b2-api.md` and older wave notes keep the old paths as history | accept |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
@@ -445,13 +488,13 @@ bridge is off.
 
 ## Known bugs and gaps (not yet assigned)
 
-- Flaky under extreme load (load average 50+ with many agents): `editor-config.test.ts`'s TypeScript folding case sometimes still returns null after a full parse; the other main failures in the post-layout run were 5 s timeouts that pass with more time. Re-check when the machine is idle.
+- ~~Flaky under extreme load: `editor-config.test.ts`'s TypeScript folding case returned null after a full parse.~~ Fixed (66ece2a6): a state's syntax tree is the one its creation parsed in 20 ms (`LanguageState.init`), partial under load; `ensureSyntaxTree` finishes the parse in the shared parse context, but `syntaxTree` and `foldable` read only the next state's tree. The test now reads the next state (the format cases too). The other main failures in the post-layout run were 5 s timeouts that pass with more time.
 
 - Review's Searches tab shows nothing while literature is off; it should say why and offer to turn literature on (fold into the review v2 UI pass). `literature.query.import` keeps its name.
 
 - Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
 
-- Decisions (lead, review): the layer lint ignoring `[dev-dependencies]` is accepted. Add a help contribution point so packages own their help texts (review and feeds help sits in the shell registry for now).
+- Decisions (lead, review): the layer lint ignoring `[dev-dependencies]` is accepted. Add a help contribution point so packages own their help texts: done (c8730a24).
 
 - Decisions (lead, canvas and Inbox): accept the canvas specimen's lazy-load baseline. Plugins need to declare keybindings in their manifest (contract addition), so ⌘⌥C moves to the canvas package. Main's tab restore must go through typed actions; when a plugin is off, its tabs restore as a "turned off" placeholder. Move the stray search-details test out of canvas. The library purges the Inbox itself (a library job), not only feeds. The library seam as key-store methods is fine while key-store is shared. Bug to fix: unfollowing a feed removes items the user saved then dismissed.
 

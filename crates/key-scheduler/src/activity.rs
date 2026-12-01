@@ -64,6 +64,11 @@ pub struct JobRow {
     pub every_secs: u32,
     pub last_run: Option<Ms>,
     pub running: bool,
+    /// When it is due: a period after its last run, or the time it asked for.
+    pub due_at: Ms,
+    /// When the ledger will wake it as things stand; None while it runs, while its plugin is
+    /// paused or while pressure holds jobs back.
+    pub next_run: Option<Ms>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -159,7 +164,18 @@ impl Scheduler {
                     limits: a.limits,
                     default_limits: Limits::default(),
                     sandboxed: a.registration.sandboxed,
-                    jobs: a.jobs.iter().map(|j| JobRow { id: j.job.id.clone(), every_secs: j.job.every_secs, last_run: j.last_run, running: j.running }).collect(),
+                    jobs: a
+                        .jobs
+                        .iter()
+                        .map(|j| JobRow {
+                            id: j.job.id.clone(),
+                            every_secs: j.job.every_secs,
+                            last_run: j.last_run,
+                            running: j.running,
+                            due_at: j.due_at(self.test_cadence),
+                            next_run: if a.user_paused { None } else { j.next_run(&self.signals, self.test_cadence).map(|at| at.max(now)) },
+                        })
+                        .collect(),
                     over_budget: (!over.is_empty()).then(|| over.join("; ")),
                 }
             })

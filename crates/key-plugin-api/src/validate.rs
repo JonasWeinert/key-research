@@ -54,8 +54,41 @@ impl Check<'_> {
             self.fail(path, format!("not a package-relative path: {value}"));
         }
     }
+    /// A shell command a first-party plugin owns (`owns.commands`, exact or `prefix.*`).
+    fn own_command(&self, name: &str) -> bool {
+        self.first_party()
+            && self.m.owns.as_ref().is_some_and(|o| {
+                o.commands.iter().any(|pat| match pat.strip_suffix(".*") {
+                    Some(prefix) => name.starts_with(prefix) && name[prefix.len()..].starts_with('.'),
+                    None => pat == name,
+                })
+            })
+    }
+    /// A key chord: modifiers (`cmd`, `ctrl`, `alt`/`option`, `shift`, `mod`) each once, joined
+    /// with `+`, then one key (a character, a named key such as `enter` or `f5`).
+    fn chord(&mut self, path: String, chord: &str) {
+        const MODIFIERS: &[&str] = &["cmd", "command", "meta", "ctrl", "control", "alt", "option", "shift", "mod", "cmdorctrl"];
+        let parts: Vec<String> = chord.trim().split('+').map(|p| p.trim().to_lowercase()).collect();
+        let (key, mods) = parts.split_last().map(|(k, m)| (k.clone(), m.to_vec())).unwrap_or_default();
+        let mut seen = std::collections::BTreeSet::new();
+        let bad_mod = mods.iter().any(|m| !MODIFIERS.contains(&m.as_str()) || !seen.insert(m.clone()));
+        if key.is_empty() || MODIFIERS.contains(&key.as_str()) || bad_mod {
+            self.fail(path, format!("not a key chord: {chord}"));
+        }
+    }
+    /// One of the plugin's own actions: contributed, or (first party) one it owns in Key's
+    /// catalogue (`owns.actions`, exact or `prefix.*`).
     fn own_action(&self, name: &str) -> bool {
         self.m.contributes.actions.iter().any(|a| a.name == name)
+            || (self.first_party()
+                && self.m.owns.as_ref().is_some_and(|o| {
+                    o.actions.iter().any(|pat| match pat.strip_suffix(".*") {
+                        Some(prefix) => {
+                            name.starts_with(prefix) && name[prefix.len()..].starts_with('.')
+                        }
+                        None => pat == name,
+                    })
+                }))
     }
     /// An action the plugin may run: its own, or one an `actions` grant pattern covers.
     fn callable(&mut self, path: String, name: &str) {
@@ -243,8 +276,15 @@ impl Manifest {
             c.when(format!("contributes.menus[{i}].when"), &item.when);
         }
         for (i, k) in cx.keybindings.iter().enumerate() {
-            c.callable(format!("contributes.keybindings[{i}].action"), &k.action);
+            // A first-party plugin also binds the shell commands it owns (its palette rows).
+            if !c.own_command(&k.action) {
+                c.callable(format!("contributes.keybindings[{i}].action"), &k.action);
+            }
             c.when(format!("contributes.keybindings[{i}].when"), &k.when);
+            c.chord(format!("contributes.keybindings[{i}].mac"), &k.mac);
+            if let Some(other) = &k.other {
+                c.chord(format!("contributes.keybindings[{i}].other"), other);
+            }
         }
         for (i, s) in cx.share_targets.iter().enumerate() {
             c.callable(format!("contributes.shareTargets[{i}].action"), &s.action);
@@ -298,6 +338,28 @@ impl Manifest {
                 c.fail(&path, "an activity item has an icon and an action");
             }
             c.when(format!("{path}.when"), &item.when);
+        }
+        let mut help_ids = BTreeSet::new();
+        for (i, topic) in cx.help.iter().enumerate() {
+            let path = format!("contributes.help[{i}]");
+            if !crate::layout::valid_id(&topic.id) || !help_ids.insert(topic.id.as_str()) {
+                c.fail(&path, "a help topic id is 1 to 32 characters of a-z, 0-9 and -, unique in the plugin");
+            }
+            if topic.title.trim().is_empty() || topic.title.chars().count() > 48 {
+                c.fail(&path, "a help topic's title is 1 to 48 characters");
+            }
+            if topic.summary.trim().is_empty() || topic.summary.chars().count() > 280 {
+                c.fail(&path, "a help topic's summary is 1 to 280 characters");
+            }
+            if topic.explain.is_some() && !c.first_party() {
+                c.fail(&path, "only first-party help topics name an in-app explanation");
+            }
+            for (j, link) in topic.links.iter().enumerate() {
+                let host = link.url.strip_prefix("https://").map(|rest| rest.split(['/', '?', '#']).next().unwrap_or(""));
+                if link.label.trim().is_empty() || link.label.chars().count() > 60 || host.is_none_or(|h| h.is_empty() || h.contains(char::is_whitespace)) {
+                    c.fail(format!("{path}.links[{j}]"), "a help link has a label of 1 to 60 characters and an https address");
+                }
+            }
         }
         for (i, s) in cx.status_items.iter().enumerate() {
             c.when(format!("contributes.statusItems[{i}].when"), &s.when);

@@ -6,8 +6,13 @@ import { editorExtensions, indentationFor, lineSeparatorFor } from "./editor-con
 
 describe("connected file editor", () => {
   it("parses TypeScript and supplies folding, multiple cursors and file indentation", () => {
-    const state = EditorState.create({ doc: 'function run() {\n  return "value";\n}\n', extensions: editorExtensions("script.ts", "", true, false) });
-    expect(ensureSyntaxTree(state, state.doc.length, 30_000)).not.toBeNull();
+    const created = EditorState.create({ doc: 'function run() {\n  return "value";\n}\n', extensions: editorExtensions("script.ts", "", true, false) });
+    // A state's syntax tree is the one its creation parsed in 20 ms (`LanguageState.init`);
+    // under load that is partial. `ensureSyntaxTree` finishes the parse in the shared parse
+    // context, but `syntaxTree` and `foldable` read only the next state's tree: take it.
+    expect(ensureSyntaxTree(created, created.doc.length, 30_000)).not.toBeNull();
+    const state = created.update({}).state;
+    expect(syntaxTree(state).length).toBe(state.doc.length);
     expect(syntaxTree(state).toString()).toContain("FunctionDeclaration");
     expect(foldable(state, 0, state.doc.line(1).to)).not.toBeNull();
     const next = state.update({ selection: EditorSelection.create([EditorSelection.cursor(0), EditorSelection.cursor(17)]) }).state;
@@ -42,7 +47,9 @@ it.each([
   ["feed.xml", '<feed><title>Key</title></feed>'], ["table.csv", 'name,value\n"Quoted, name",42\n'], ["table.tsv", "name\tvalue\nKey\t42\n"],
   ["script", "#!/usr/bin/env python3\nprint(42)\n"], ["script", "#!/bin/bash\nprintf 'hello'\n"], ["app.tsx", "const view = <h1>Title</h1>;"],
 ])("parses %s with an installed grammar or a bounded format tokenizer", (name, text) => {
-  const state = EditorState.create({ doc: text, extensions: editorExtensions(name, text, false, false) });
-  expect(ensureSyntaxTree(state, state.doc.length, 30_000)).not.toBeNull();
+  const created = EditorState.create({ doc: text, extensions: editorExtensions(name, text, false, false) });
+  expect(ensureSyntaxTree(created, created.doc.length, 30_000)).not.toBeNull();
+  // The finished parse is the next state's (see the TypeScript case above).
+  const state = created.update({}).state;
   const tree = syntaxTree(state); expect(tree.length).toBe(state.doc.length); expect(tree.topNode.firstChild, tree.toString()).not.toBeNull();
 });

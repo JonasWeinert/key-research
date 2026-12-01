@@ -506,6 +506,48 @@ pub fn edits(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], h
             let payload = json!({ "formId": form, "fieldId": f.id, "value": cell, "quote": "", "page": null, "sourceId": null, "sourcePos": null, "suggested": false, "edited": true });
             out.push(Event { id: super::bridge::stable_id(&format!("xe-{}-{}-{}", row.id, col.id, h.seq)), review_id: state.info.id.clone(), at: h.at, actor: if actor.is_empty() { SYSTEM.into() } else { actor }, device: "key".into(), kind: "extract.final".into(), version: state.version.clone(), record_id: Some(record.clone()), payload });
         }
+        for f in fields.iter().filter(|f| f.kind == "table") {
+            if let Some(e) = table_edit(state, form, schema, rows, &latest, row, &record, f) {
+                out.push(e);
+            }
+        }
     }
     out
+}
+
+/// A table field's sub-rows edited in the database itself: when the latest change to one of
+/// its sub-rows' typed cells is someone's (not Key's) and the sub-rows no longer read as the
+/// agreed table, the whole table as the sub-rows now hold it is that person's agreed answer
+/// (the newest such change names the person).
+#[allow(clippy::too_many_arguments)]
+fn table_edit(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], latest: &HashMap<(&str, &str), &CellHistoryEntry>, row: &SnapshotRow, record: &str, f: &Field) -> Option<Event> {
+    let cols: Vec<(&Field, &Column)> = f.columns.iter().filter_map(|c| schema.columns.iter().find(|x| x.id == sub_id(&f.id, &c.id)).map(|col| (c, col))).collect();
+    let mut subs: Vec<&SnapshotRow> = rows.iter().filter(|r| r.parent_id.as_deref() == Some(row.id.as_str()) && dbs::text(&r.cells, "table") == f.id).collect();
+    subs.sort_by(|a, b| a.rank.cmp(&b.rank));
+    let newest = subs
+        .iter()
+        .flat_map(|s| cols.iter().filter_map(|(_, col)| latest.get(&(s.id.as_str(), col.id.as_str())).copied()))
+        .max_by_key(|h| (h.at, h.seq))?;
+    let actor = newest.actor.clone().unwrap_or_default();
+    if actor == SYSTEM {
+        return None;
+    }
+    let held: Vec<Json> = subs
+        .iter()
+        .map(|s| Json::Object(cols.iter().filter_map(|(c, col)| s.cells.get(&col.id).filter(|v| !v.is_null()).map(|v| (c.id.clone(), v.clone()))).collect()))
+        .collect();
+    let resolved = super::export::resolved_value(state, record, form, &f.id).map(|(v, _)| v).unwrap_or(Json::Null);
+    let agreed: Vec<Json> = resolved
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Json::as_object)
+        .map(|obj| Json::Object(cols.iter().filter_map(|(c, col)| Some(typed(col, obj.get(&c.id)?)).filter(|v| !v.is_null()).map(|v| (c.id.clone(), v))).collect()))
+        .collect();
+    if held == agreed {
+        return None;
+    }
+    let payload = json!({ "formId": form, "fieldId": f.id, "value": held, "quote": "", "page": null, "sourceId": null, "sourcePos": null, "suggested": false, "edited": true });
+    let id = super::bridge::stable_id(&format!("xe-{}-{}-{}", row.id, f.id, newest.seq));
+    Some(Event { id, review_id: state.info.id.clone(), at: newest.at, actor: if actor.is_empty() { SYSTEM.into() } else { actor }, device: "key".into(), kind: "extract.final".into(), version: state.version.clone(), record_id: Some(record.into()), payload })
 }

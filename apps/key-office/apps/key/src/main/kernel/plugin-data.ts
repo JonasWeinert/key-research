@@ -4,18 +4,32 @@
 //   the kernel enables it. Each runs `plugin.data.declare` as that plugin.
 // - The app-wide ledger in the kernel says when jobs are due (the kernel's own plugin data
 //   upgrade and sweep, and plugins' manifest jobs); this runs each in every running workspace,
-//   as main for the kernel's and as the plugin for a plugin's, then reports it done.
+//   as main for the kernel's and as the plugin for a plugin's, then reports it done. A job's
+//   action may answer `{ nextRunInMs }` to set its own pace (the soonest across workspaces).
+//   Main asks again when the ledger says the next job is due (so jobs that run more often than
+//   once a minute keep their cadence), and at least every minute (signals change).
 import type { HostRequest } from "../rust-bridge";
 import type { ActionCatalogueService } from "../actions";
 import type { Caller } from "../../shared/kernel";
 import type { DueJob, KernelClient, PluginDataDeclaration } from "./client";
 
 const KERNEL = "org.key.kernel";
-/** How often main asks the ledger for due jobs: a minute, or test mode's cadence
- *  (`KEY_SCHEDULER_TEST_CADENCE_MS`, which the kernel takes only in test mode too). */
+/** The longest main waits before asking the ledger for due jobs again: a minute, or test
+ *  mode's cadence (`KEY_SCHEDULER_TEST_CADENCE_MS`, which the kernel takes only in test mode too). */
 export function jobPollMs(env: NodeJS.ProcessEnv = process.env): number {
   const cadence = Number(env.KEY_SCHEDULER_TEST_CADENCE_MS);
   return env.KEY_TEST_MODE === "1" && Number.isFinite(cadence) && cadence > 0 ? Math.max(100, Math.min(cadence, 60_000)) : 60_000;
+}
+
+/** How long to wait before asking again: until the ledger's next job, between a second and `poll`. */
+export function nextPollMs(nextInMs: number | null, poll: number): number {
+  return nextInMs === null ? poll : Math.max(Math.min(1_000, poll), Math.min(nextInMs, poll));
+}
+
+/** A job action's own pace, when its answer names one. */
+function askedPace(result: unknown): number | undefined {
+  const value = (result as { nextRunInMs?: unknown } | null | undefined)?.nextRunInMs;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 export interface PluginDataDeps {
@@ -27,7 +41,10 @@ export interface PluginDataDeps {
 
 export class PluginDataLifecycle {
   private declarations: PluginDataDeclaration[] = [];
-  private timer?: ReturnType<typeof setInterval>;
+  private timer?: ReturnType<typeof setTimeout>;
+  private polling = false;
+  /** How long after the last ask the ledger said the next job is due (null: none can run). */
+  private nextInMs: number | null = null;
   constructor(private readonly deps: PluginDataDeps) {}
 
   /** Reads the enabled plugins' declarations from the kernel again. */
@@ -55,16 +72,27 @@ export class PluginDataLifecycle {
   async runJobs(): Promise<number> {
     const actions = this.deps.actions();
     if (!actions) return 0;
-    const jobs: DueJob[] = await this.deps.kernel().dueJobs().catch(() => []);
+    const { jobs, nextInMs } = await this.deps.kernel().jobsDue().catch(() => ({ jobs: [] as DueJob[], nextInMs: null }));
+    this.nextInMs = nextInMs;
     for (const job of jobs) {
       const caller: Caller = job.plugin === KERNEL ? { kind: "main" } : { kind: "plugin", pluginId: job.plugin };
       let ok = true;
+      let pace: number | undefined;
       for (const workspaceId of this.deps.running()) {
-        await actions.runAs(caller, job.action, { workspaceId }, { background: true, priority: "idle" }).catch(() => { ok = false; });
+        const result = await actions.runAs(caller, job.action, { workspaceId }, { background: true, priority: "idle" }).catch(() => { ok = false; return undefined; });
+        const asked = askedPace(result);
+        if (asked !== undefined) pace = pace === undefined ? asked : Math.min(pace, asked);
       }
-      await this.deps.kernel().jobDone(job.plugin, job.job, ok).catch(() => undefined);
+      await this.deps.kernel().jobDone(job.plugin, job.job, ok, pace).catch(() => undefined);
     }
+    // The jobs that ran are counted from now: ask again shortly to learn their next run.
+    if (jobs.length) this.nextInMs = 0;
     return jobs.length;
+  }
+
+  /** When the poll asks the ledger next, in ms (the last answer, bounded by `jobPollMs`). */
+  nextPoll(): number {
+    return nextPollMs(this.nextInMs, jobPollMs());
   }
 
   /** Declares every enabled plugin's data in every running workspace. */
@@ -78,12 +106,22 @@ export class PluginDataLifecycle {
   start(): void {
     // Hosts that started before the declarations arrived get them now.
     void this.refresh().then(() => this.declareAll(), () => undefined);
-    this.timer ??= setInterval(() => void this.runJobs(), jobPollMs());
+    if (this.polling) return;
+    this.polling = true;
+    this.schedule(jobPollMs());
+  }
+
+  private schedule(wait: number): void {
+    if (!this.polling) return;
+    this.timer = setTimeout(() => {
+      void this.runJobs().catch(() => 0).then(() => this.schedule(this.nextPoll()));
+    }, wait);
     this.timer.unref?.();
   }
 
   stop(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.polling = false;
+    if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
   }
 }

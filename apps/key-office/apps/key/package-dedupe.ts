@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 // Bare imports Vite resolves from this package for every importer (`resolve.dedupe`): one copy of
 // React and the kit, and the dependencies of plugin packages (plugins/<id>, outside this package,
 // docs/architecture/plugin-packages.md §4), which have no node_modules of their own. A package
@@ -8,6 +10,15 @@ export const DEDUPE = [
   "@codemirror/lang-css", "@codemirror/lang-html", "@codemirror/lang-javascript", "@codemirror/lang-json", "@codemirror/lang-markdown",
   "@codemirror/lang-python", "@codemirror/lang-sql", "@codemirror/lang-xml", "@codemirror/lang-yaml", "@codemirror/language",
   "@codemirror/legacy-modes", "@lezer/common", "@lezer/highlight",
-  // org.key.agent's tool tests (an MCP client).
+  // org.key.api's MCP server and org.key.agent's tool tests.
   "@modelcontextprotocol/sdk",
 ];
+
+/** The same packages as aliases, for a build whose root is inside a plugin package (its
+ *  specimen): `dedupe` resolves from the root, which has no node_modules there. */
+const modules = resolve(__dirname, "../../node_modules");
+export const PACKAGE_ALIASES: Record<string, string> = {
+  ...Object.fromEntries(DEDUPE.filter((name) => name !== "@key/design-system" && name !== "pdfjs-dist").map((name) => [name, resolve(modules, name)])),
+  "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
+  "pdfjs-dist": resolve(__dirname, "node_modules/pdfjs-dist"),
+};

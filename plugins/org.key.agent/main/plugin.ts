@@ -5,7 +5,7 @@
 import { app, BrowserWindow, shell } from "electron";
 import { join, resolve } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import type { ApiSessions } from "../../../apps/key-office/apps/key/src/shared/api-sessions";
+import type { ApiSessions } from "../../org.key.api/main/api-sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
 import { AgentService, type AgentCreate } from "./service";

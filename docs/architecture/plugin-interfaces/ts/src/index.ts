@@ -201,6 +201,8 @@ export interface Contributions {
   contextKeys?: ContextKey[];
   browser?: BrowserContributions | null;
   hosts?: HostContribution[];
+  /** Help topics in the Help menu and the command palette. */
+  help?: HelpTopic[];
 }
 
 export interface ActionContribution {
@@ -467,6 +469,28 @@ export interface ActivityItem {
   badge?: string | null;
   order?: number | null;
   when?: When | null;
+}
+
+/** A help topic: listed by title in the Help menu and the palette; its sheet shows the
+ *  summary, links and (first-party) an explanation the plugin's UI contributes. */
+export interface HelpTopic {
+  /** `[a-z0-9-]`, unique in the plugin. */
+  id: string;
+  /** 1 to 48 characters. */
+  title: string;
+  /** One or two sentences, at most 280 characters. */
+  summary: string;
+  /** `https` links, opened in the browser. */
+  links?: HelpLink[];
+  keywords?: string | null;
+  /** First-party: an explanation id the plugin's UI contributes. */
+  explain?: string | null;
+  order?: number | null;
+}
+
+export interface HelpLink {
+  label: string;
+  url: string;
 }
 
 export interface ContextKey {

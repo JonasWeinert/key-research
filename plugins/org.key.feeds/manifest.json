@@ -595,6 +595,24 @@
           "type": "object"
         }
       }
+    ],
+    "help": [
+      {
+        "id": "feeds",
+        "title": "Feeds and alerts",
+        "summary": "Following journals, people, topics, searches and citations: Key checks them while it is open and puts what is new in your Inbox.",
+        "explain": "feeds.what",
+        "keywords": "rss alerts inbox follow",
+        "order": 10
+      },
+      {
+        "id": "alert-kinds",
+        "title": "Kinds of alerts",
+        "summary": "Journal, person and topic alerts, search alerts in OpenAlex or PubMed, and citation alerts for works that cite your sources.",
+        "explain": "feeds.kinds",
+        "keywords": "openalex pubmed citation alert",
+        "order": 20
+      }
     ]
   },
   "scheduling": {

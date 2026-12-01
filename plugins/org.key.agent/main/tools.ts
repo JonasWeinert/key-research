@@ -4,7 +4,7 @@ import type { ActionErrorCode } from "../../../apps/key-office/apps/key/src/shar
 // call re-checked and every mutation approved once by the user.
 //
 // The gate has the same `list`/`run` shape as B2's ExternalActions: org.key.api's session
-// seam (shared/api-sessions.ts) wraps each agent session's caller in a gate, so its MCP
+// seam (org.key.api main/api-sessions.ts) wraps each agent session's caller in a gate, so its MCP
 // server lists and runs only what the gate allows. Selection, revisions and one-shot
 // approvals are decided in key-agent-core (Rust).
 import { randomUUID } from "node:crypto";

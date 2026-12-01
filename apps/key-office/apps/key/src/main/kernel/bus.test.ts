@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ActionCatalogueService, type ActionHosts } from "../actions";
 import { MainPlugins, type MainPlugin } from "../app-plugins";
-import { fixture } from "../api/testing";
+import { fixture } from "../../../../../../../plugins/org.key.api/main/testing";
 import type { BusEvent, HookResult } from "../../shared/kernel";
 import { EventBus } from "./bus";
 import { KernelUnavailableError, kernel, type KernelClient } from "./client";

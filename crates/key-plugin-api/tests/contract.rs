@@ -91,6 +91,49 @@ fn sealed_seams_cannot_be_provided_or_hooked() {
 }
 
 #[test]
+fn help_topics_and_keybindings_are_checked() {
+    let mut value = example("replications");
+    value["contributes"]["help"] = json!([
+        { "id": "replications", "title": "Replication checks", "summary": "How Key checks whether a study was replicated.", "links": [{ "label": "FORRT replications", "url": "https://forrt.org/replication-hub/" }] }
+    ]);
+    assert_eq!(issues(value.clone()), Vec::<String>::new());
+    value["contributes"]["help"] = json!([
+        { "id": "Bad id", "title": "", "summary": "x", "links": [{ "label": "Plain", "url": "http://example.org" }], "explain": "replications.what" },
+        { "id": "dup", "title": "A", "summary": "x" },
+        { "id": "dup", "title": "B", "summary": "x" }
+    ]);
+    let found = issues(value);
+    for expected in ["help topic id", "title is 1 to 48", "https address", "only first-party help topics", "unique in the plugin"] {
+        assert!(found.iter().any(|i| i.contains(expected)), "{expected} in {found:#?}");
+    }
+    let mut value = example("replications");
+    value["contributes"]["keybindings"] = json!([{ "action": "org.example.replications.check", "mac": "cmd+cmd+r", "other": "ctrl+" }]);
+    let found = issues(value);
+    assert_eq!(found.iter().filter(|i| i.contains("not a key chord")).count(), 2, "{found:#?}");
+    // First party: a shell command the plugin owns may be bound (canvas's New canvas).
+    let canvas: Value = serde_json::from_str(include_str!("../../../plugins/org.key.canvas/manifest.json")).unwrap();
+    assert_eq!(canvas["contributes"]["keybindings"][0]["action"], "new-canvas");
+    assert_eq!(issues(canvas.clone()), Vec::<String>::new());
+    let mut other = canvas;
+    other["contributes"]["keybindings"][0]["action"] = json!("new-note");
+    assert!(issues(other).iter().any(|i| i.contains("neither declared nor granted")));
+}
+
+#[test]
+fn jobs_run_actions_the_plugin_contributes_or_first_party_owns() {
+    let mut value = example("replications");
+    value["scheduling"]["jobs"][0]["action"] = json!("library.inbox.purge");
+    assert!(issues(value.clone()).iter().any(|i| i.contains("jobs run the plugin's own actions")));
+    // A first-party plugin owns actions in Key's catalogue: its jobs may run them.
+    let first_party: serde_json::Value = serde_json::from_str(include_str!("../../../plugins/first-party/org.key.library.json")).unwrap();
+    assert_eq!(first_party["scheduling"]["jobs"][0]["action"], "library.inbox.purge");
+    assert_eq!(issues(first_party.clone()), Vec::<String>::new());
+    let mut elsewhere = first_party;
+    elsewhere["scheduling"]["jobs"][0]["action"] = json!("notes.purge");
+    assert!(issues(elsewhere).iter().any(|i| i.contains("jobs run the plugin's own actions")));
+}
+
+#[test]
 fn every_capability_needs_its_permission() {
     let mut value = example("replications");
     value["permissions"].as_array_mut().unwrap().retain(|p| {
