@@ -1526,9 +1526,36 @@ button.kx-review-stat:hover {
 .kx-review-narrow-only {
   display: none;
 }
+.kx-review-stage-views {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  margin-left: var(--kx-space-3);
+}
+.kx-review-stage-views .kx-review-select {
+  max-width: 180px;
+}
+/* The review's full tool panels (classic.tsx) fill the stage. */
+.kx-review-classic {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.kx-review-classic > .kx-rv-body {
+  flex: 1 1 0;
+  min-height: 0;
+}
 
 /* ── Narrow panes (a 33/67 split, a small window) ── */
 @container review (max-width: 900px) {
+  .kx-review-stage-views .kx-review-wide-only {
+    display: none;
+  }
+  .kx-review-stage-views .kx-review-narrow-only {
+    display: inline-block;
+  }
   .kx-review-home {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--kx-space-4);

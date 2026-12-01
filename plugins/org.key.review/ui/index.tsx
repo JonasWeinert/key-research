@@ -11,7 +11,10 @@ import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/c
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import type { ReviewSend, ReviewSource, ReviewV2Seam } from "./api";
 import { reviewV2 } from "./review-v2";
-import { newReview, openReviewFile, registerSendToReview, ReviewLinks, ReviewSheetsHost, ReviewsRow, SendRunToReview } from "./v2/entry";
+import { newReview, openReviewFile, registerSendToReview, ReviewSheetsHost, ReviewsRow, SendRunToReview } from "./v2/entry";
+// A source page's review links: each linked record with its differences to compare, and records
+// that may be the source, to confirm (the engine's ported link actions).
+import { ReviewLinks } from "./review-source-links";
 import type { ContentSpec } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceContent";
 
 const OWNER = "org.key.review";
@@ -22,7 +25,17 @@ const ReviewTab = lazyComponent(() => import("./v2/ReviewTab").then((m) => m.Rev
 
 contributeView<ContentSpec>(OWNER, { id: "review", title: "Review", icon: "checklist", opens: ["review"], ui: { kind: "native", component: "review" } }, ({ invoke, workspaceId, viewId, spec, active }) =>
   spec.entityId && workspaceId ? (
-    <ReviewTab invoke={invoke} workspaceId={workspaceId} reviewId={spec.entityId} viewId={viewId} active={active} reveal={(spec as { recordId?: string }).recordId ? { recordId: (spec as { recordId?: string }).recordId!, stage: (spec as { stage?: string }).stage } : undefined} />
+    <ReviewTab
+      invoke={invoke}
+      workspaceId={workspaceId}
+      reviewId={spec.entityId}
+      viewId={viewId}
+      active={active}
+      reveal={(spec as { recordId?: string }).recordId ? { recordId: (spec as { recordId?: string }).recordId!, stage: (spec as { stage?: string }).stage } : undefined}
+      // `stage` may name a view too ("tiab:reader": the stage's full tool panel).
+      initialStage={(spec as { recordId?: string }).recordId ? undefined : ((spec as { stage?: string }).stage?.split(":")[0] as never)}
+      initialView={(spec as { stage?: string }).stage?.split(":")[1]}
+    />
   ) : null,
 );
 contributeSidebarSection(OWNER, { id: "reviews", title: "Reviews", icon: "checklist", order: 300, when: "workspace.open" }, {

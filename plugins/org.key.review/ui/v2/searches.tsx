@@ -162,7 +162,7 @@ function SearchBuilder({ cx, db, onDone }: { cx: ReviewContext; db: LiteratureSe
   const runnable = !empty && chosen.some((c) => !c.manual && !(c.needsKey && !c.hasKey));
   const label = name.trim() || describeQuery(query).replace(/^Find works about /, "").replace(/\.$/, "").slice(0, 60);
   const started = useRef(false);
-  const save = () => calls.saveSearch(spec.id, { label, query: cleanQuery(query), connectors: chosenIds, overrides });
+  const save = () => calls.saveSearch(spec.id, { name: label, label, query: cleanQuery(query), connectors: chosenIds, overrides }, cx.actor.id);
   const run = useCallback(async () => {
     if (!api || started.current) return;
     started.current = true;

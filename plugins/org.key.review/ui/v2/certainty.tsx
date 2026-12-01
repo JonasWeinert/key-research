@@ -28,7 +28,11 @@ export function CertaintyPanel(cx: ReviewContext) {
   const stored = useLoad(() => calls.gradeList(spec.id).catch((e) => (isPlanned(e) ? [] : Promise.reject(e))), [calls, spec.id]);
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
   useEffect(() => {
-    if (stored.value) setRatings((r) => ({ ...Object.fromEntries(stored.value!.map((x) => [x.analysisId, x.rating])), ...r }));
+    // Ratings saved for an analysis carry its id (`rating.analysisId`); outcome ratings made in
+    // the Outcomes view are listed there.
+    const list = Array.isArray(stored.value) ? stored.value : ((stored.value as { outcomes?: unknown[] } | undefined)?.outcomes ?? []);
+    const saved = (list as { analysisId?: string; rating?: Rating & { analysisId?: string } }[]).map((x) => [x.analysisId ?? x.rating?.analysisId, x.rating] as const).filter((x): x is readonly [string, Rating] => !!x[0] && !!x[1]);
+    if (saved.length) setRatings((r) => ({ ...Object.fromEntries(saved), ...r }));
   }, [stored.value]);
   const [chosen, setChosen] = useState<string | undefined>(spec.analyses[0]?.id);
   const [view, setView] = useState<"rate" | "sof">("rate");
@@ -158,7 +162,7 @@ function RatingForm({ cx, analysis, rating, onChange }: { cx: ReviewContext; ana
         <div className="kx-review-toolbar">
           <span className="kx-review-muted">{saved}</span>
           <span className="kx-review-spacer" />
-          <Btn primary disabled={missing.length > 0} onClick={() => void calls.gradeSave(spec.id, analysis.id, rating).then(() => setSaved("Saved with the review"), (e) => setSaved(errorText(e)))}>
+          <Btn primary disabled={missing.length > 0} onClick={() => void calls.gradeSave(spec.id, analysis.id, rating, cx.actor.id).then(() => setSaved("Saved with the review"), (e) => setSaved(errorText(e)))}>
             Save rating
           </Btn>
         </div>

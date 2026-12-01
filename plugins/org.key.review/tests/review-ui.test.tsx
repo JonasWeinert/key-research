@@ -190,3 +190,35 @@ it("places an output in a DOCX document inside its bookmark, and a refresh paste
   expect(steps).toEqual(["anchor.select bookmark:_KeyReview_prisma", 'input.paste <figure data-key-rev']);
   expect(editor.apply).toHaveBeenCalledTimes(2);
 });
+
+it("sends the full tool panels' calls to the engine's ported actions with v2's parameter names", async () => {
+  const { v2Action, v2Params, reviewAction } = await import("../ui/review-actions");
+  expect(v2Action("library.review.chaseView")).toBe("review.chase.view");
+  expect(v2Action("library.review.get")).toBe("review.summary");
+  expect(v2Action("library.review.decide")).toBe("review.decideMany");
+  expect(v2Action("library.review.aiSuggest")).toBe("review.ai.suggest");
+  expect(v2Params({ reviewId: "r", recordId: "x", recordIds: ["x"], actor: "p1", viewer: "p1", stage: "ta", note: undefined })).toEqual({ reviewId: "r", rowId: "x", rowIds: ["x"], person: "p1", phase: "tiab" });
+  await reviewAction("w1", "library.review.xpilots", { reviewId: spec.id, actor: "p_ana" }).catch(() => undefined);
+  expect(calls.at(-1)).toEqual({ name: "review.xpilots", params: { workspaceId: "w1", reviewId: spec.id, person: "p_ana" } });
+});
+
+it("opens a stage's full tool panel with the review's summary as the person sees it", async () => {
+  overrides.set("review.summary", () => {
+    throw new Error("engine down");
+  });
+  saveActor(spec.id, "p_ben");
+  await act(async () =>
+    root.render(
+      <>
+        <ReviewTab invoke={(async () => null) as never} workspaceId="w1" reviewId={spec.id} viewId="v1" active calls={reviewCalls("w1")} initialStage="tiab" initialView="reader" />
+        <GlobalDrawerHost />
+      </>,
+    ),
+  );
+  await settle();
+  await settle();
+  expect(sent("review.summary")).toEqual([{ workspaceId: "w1", reviewId: spec.id, person: "p_ben" }]);
+  expect(host.textContent).toContain("engine down");
+  await click(button("Queue"));
+  expect(host.querySelector(".kx-review-decide")).not.toBeNull();
+});

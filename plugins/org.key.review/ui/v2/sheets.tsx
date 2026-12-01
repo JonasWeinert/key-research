@@ -15,6 +15,9 @@ import { Banner, Btn, Capsule, LoadError, Segmented, Sheet, useLoad } from "./ki
 import { DECISION_LABEL, errorText, formatDate, formatTime, plural, recordOf, settingsOf, type Criterion, type Decision, type HistoryEntry, type Person, type Phase, type Protocol, type Role } from "./model";
 import { LiteratureOff, importText } from "./searches";
 import { OutputsSheet } from "./outputs";
+import { Classic } from "./classic";
+import { MigrateSheet } from "../review-migrate";
+import { synthesisApi } from "../review-synthesis-api";
 
 export type SheetRequest =
   | { kind: "protocol" }
@@ -26,7 +29,6 @@ export type SheetRequest =
   | { kind: "record"; rowId: string }
   | { kind: "conflicts"; rowId?: string; phase?: Phase }
   | { kind: "note"; rowId: string }
-  | { kind: "checklist" }
   | { kind: "migrate" };
 
 export function ReviewSheets(cx: ReviewContext & { sheet: SheetRequest; close: () => void }) {
@@ -50,10 +52,8 @@ export function ReviewSheets(cx: ReviewContext & { sheet: SheetRequest; close: (
       return <ConflictSheet cx={cx} rowId={sheet.rowId} phase={sheet.phase} onClose={close} />;
     case "note":
       return <NoteSheet cx={cx} rowId={sheet.rowId} onClose={close} />;
-    case "checklist":
-      return <ChecklistSheet cx={cx} onClose={close} />;
     case "migrate":
-      return <MigrateSheet cx={cx} onClose={close} />;
+      return <Classic cx={cx} bare render={(p) => <MigrateSheet api={synthesisApi(cx.invoke, cx.workspaceId, cx.spec.id)} viewer={cx.actor.id} team={p.summary.team} onClose={close} onDone={(text) => (cx.notify(text), cx.reload())} />} />;
   }
 }
 
@@ -293,7 +293,7 @@ function ImportSheet({ cx, tab: initial, onClose }: { cx: ReviewContext; tab?: "
         tab === "run" && runId
           ? await cx.calls.importRun(cx.spec.id, runId, label.trim() || run?.label)
           : tab === "file" && path
-            ? await cx.calls.importFile(cx.spec.id, path, label.trim() || undefined)
+            ? await cx.calls.importFile(cx.spec.id, path, cx.actor.id, label.trim() || undefined)
             : await cx.calls.addFromLibrary(cx.spec.id, [...picked], label.trim() || undefined);
       cx.notify(importText(report));
       cx.reload();
@@ -526,47 +526,3 @@ function NoteSheet({ cx, rowId, onClose }: { cx: ReviewContext; rowId: string; o
   );
 }
 
-function ChecklistSheet({ cx, onClose }: { cx: ReviewContext; onClose: () => void }) {
-  const list = useLoad(() => cx.calls.checklist(cx.spec.id), [cx.calls, cx.spec.id]);
-  const sections = useMemo(() => {
-    const out = new Map<string, NonNullable<typeof list.value>["items"]>();
-    for (const i of list.value?.items ?? []) out.set(i.section, [...(out.get(i.section) ?? []), i]);
-    return [...out];
-  }, [list.value]);
-  return (
-    <Sheet title="PRISMA 2020 checklist" subtitle="Each item’s status from the review itself." onClose={onClose} wide footer={<Btn onClick={onClose}>Done</Btn>}>
-      {list.error ? <LoadError error={list.error} retry={list.reload} /> : null}
-      {sections.map(([section, items]) => (
-        <section key={section}>
-          <SectionHeader title={section} count={items.length} />
-          <List density="compact">
-            {items.map((i) => (
-              <ListRow key={i.id} leading={<span className="kx-review-num kx-review-muted">{i.id}</span>} trailing={<Capsule tone={i.status === "done" ? "green" : i.status === "partial" ? "amber" : "grey"}>{i.status === "done" ? "Reported" : i.status === "partial" ? "Partly" : "To do"}</Capsule>}>
-                <span className="kx-truncate" title={i.label}>
-                  {i.label}
-                </span>
-              </ListRow>
-            ))}
-          </List>
-        </section>
-      ))}
-    </Sheet>
-  );
-}
-
-function MigrateSheet({ cx, onClose }: { cx: ReviewContext; onClose: () => void }) {
-  const [path, setPath] = useState<string>();
-  const preview = useLoad(() => (path ? cx.calls.migratePreview(cx.spec.id, path) : Promise.resolve(undefined)), [cx.calls, cx.spec.id, path]);
-  return (
-    <Sheet title="Import from Covidence or Rayyan" subtitle="A CSV export of an in-progress review: records, decisions and reasons." onClose={onClose} footer={<Btn onClick={onClose}>Close</Btn>}>
-      <div className="kx-review-file-pick">
-        <Btn icon="upload" onClick={() => void shellUi.choosePath({ title: "Covidence or Rayyan export", filters: [{ name: "CSV", extensions: ["csv"] }] } as never).then((p) => p && setPath(String(p)), cx.fail)}>
-          Choose CSV…
-        </Btn>
-        <span className="kx-review-muted kx-truncate">{path ?? "No file chosen"}</span>
-      </div>
-      {preview.error ? <LoadError error={preview.error} /> : preview.value ? <pre className="kx-review-log">{JSON.stringify(preview.value, null, 2)}</pre> : null}
-      <p className="kx-review-hint">Exported on {formatDate(Date.now())} or earlier from Covidence (Export › Screening) or Rayyan (Export › CSV with decisions).</p>
-    </Sheet>
-  );
-}

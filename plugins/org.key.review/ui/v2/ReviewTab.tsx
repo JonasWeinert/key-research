@@ -3,7 +3,7 @@
 // Extraction, Risk of bias, Analysis and Certainty. Sheets (protocol, settings, search import,
 // outputs, a record's history, conflicts) hang from the window. Everything shown comes from the
 // review's typed actions and its databases; every write goes back through them and reloads.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { shellUi } from "../../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { bridge, type Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { downloadText } from "../../../../apps/key-office/apps/key/src/renderer/shell-kit";
@@ -20,6 +20,8 @@ import { RobPanel } from "./rob";
 import { AnalysisPanel } from "./analysis";
 import { CertaintyPanel } from "./certainty";
 import { ReviewSheets, type SheetRequest } from "./sheets";
+import { Classic } from "./classic";
+import { Segmented } from "./kit";
 import "./review-v2.css";
 
 export type StageId = "overview" | "searches" | "records" | "tiab" | "ft" | "extract" | "rob" | "analysis" | "certainty";
@@ -36,6 +38,48 @@ export const STAGES: { id: StageId; label: string; icon: Parameters<typeof Icon>
 ];
 const stageKey = (id: string) => `key.review.stage:${id}`;
 
+// Each stage's views: its v2 panel ("main") and the full tool panels the review kept from v1.
+const ClassicChecklist = lazy(() => import("../review-checklist").then((m) => ({ default: m.ChecklistPage })));
+const ClassicSearchReport = lazy(() => import("../review-search-report").then((m) => ({ default: m.SearchReportPage })));
+const ClassicConduct = lazy(() => import("../review-conduct").then((m) => ({ default: m.ConductPanel })));
+const ClassicSetup = lazy(() => import("../review-setup").then((m) => ({ default: m.Setup })));
+const ClassicSources = lazy(() => import("../review-sources").then((m) => ({ default: m.Sources })));
+const ClassicChasing = lazy(() => import("../review-chasing").then((m) => ({ default: m.CitationSearching })));
+const ClassicScreening = lazy(() => import("../review-screen").then((m) => ({ default: m.Screening })));
+const ClassicExtraction = lazy(() => import("../review-extract").then((m) => ({ default: m.Extraction })));
+const ClassicAnalysis = lazy(() => import("../review-analysis").then((m) => ({ default: m.AnalysisView })));
+const ClassicCertainty = lazy(() => import("../review-grade").then((m) => ({ default: m.Certainty })));
+export const VIEWS: Partial<Record<StageId, { id: string; label: string }[]>> = {
+  overview: [{ id: "main", label: "Summary" }, { id: "checklist", label: "PRISMA checklist" }, { id: "report", label: "Search report" }, { id: "conduct", label: "Conduct" }, { id: "setup", label: "Setup" }],
+  searches: [{ id: "main", label: "Searches" }, { id: "chase", label: "Citation searching" }],
+  records: [{ id: "main", label: "Records" }, { id: "sources", label: "Imports and duplicates" }],
+  tiab: [{ id: "main", label: "Queue" }, { id: "reader", label: "Reader" }],
+  ft: [{ id: "main", label: "Queue" }, { id: "reader", label: "Reader" }],
+  extract: [{ id: "main", label: "Forms" }, { id: "tools", label: "Reader and tools" }],
+  analysis: [{ id: "main", label: "Analysis" }, { id: "synthesis", label: "Synthesis tools" }],
+  certainty: [{ id: "main", label: "Ratings" }, { id: "outcomes", label: "Outcomes" }],
+};
+function classicView(cx: ReviewContext, stage: StageId, view: string): ReactNode {
+  const classicStage = ({ tiab: "ta", ft: "ft", extract: "extract", analysis: "analysis", certainty: "certainty", records: "sources", searches: "sources", overview: "overview", rob: "rob" } as const)[stage];
+  const panel = (render: Parameters<typeof Classic>[0]["render"]) => (
+    <Suspense fallback={<div className="kx-review-classic" aria-busy="true" />}>
+      <Classic cx={cx} render={render} stage={classicStage} />
+    </Suspense>
+  );
+  const onView = (v: string) => cx.setView("overview", v === "checklist" || v === "prisma" ? "checklist" : v === "search" ? "report" : "main");
+  if (stage === "overview" && view === "checklist") return panel((p) => <ClassicChecklist {...p} onView={onView} />);
+  if (stage === "overview" && view === "report") return panel((p) => <ClassicSearchReport {...p} onView={onView} />);
+  if (stage === "overview" && view === "conduct") return panel((p) => <ClassicConduct {...p} />);
+  if (stage === "overview" && view === "setup") return panel((p) => <ClassicSetup {...p} />);
+  if (stage === "searches" && view === "chase") return panel((p) => <ClassicChasing {...p} />);
+  if (stage === "records" && view === "sources") return panel((p) => <ClassicSources {...p} />);
+  if ((stage === "tiab" || stage === "ft") && view === "reader") return panel((p) => <ClassicScreening {...p} stage={stage === "tiab" ? "ta" : "ft"} />);
+  if (stage === "extract" && view === "tools") return panel((p) => <ClassicExtraction {...p} />);
+  if (stage === "analysis" && view === "synthesis") return panel((p) => <ClassicAnalysis {...p} />);
+  if (stage === "certainty" && view === "outcomes") return panel((p) => <ClassicCertainty {...p} />);
+  return null;
+}
+
 /** What every panel gets: the review, who acts, the calls and the window's ways to respond. */
 export interface ReviewContext {
   calls: ReviewCalls;
@@ -49,12 +93,14 @@ export interface ReviewContext {
   active: boolean;
   reload: () => void;
   go: (stage: StageId) => void;
+  /** Shows one of a stage's views (`VIEWS`). */
+  setView: (stage: StageId, view: string) => void;
   open: (sheet: SheetRequest) => void;
   notify: (text: string, undo?: () => void) => void;
   fail: (error: unknown) => void;
 }
 
-export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls: given, reveal, initialSheet, initialStage }: { invoke: Invoke; workspaceId: string; reviewId: string; viewId: string; active: boolean; calls?: ReviewCalls; reveal?: { recordId: string; stage?: string }; initialSheet?: SheetRequest; initialStage?: StageId }) {
+export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls: given, reveal, initialSheet, initialStage, initialView }: { invoke: Invoke; workspaceId: string; reviewId: string; viewId: string; active: boolean; calls?: ReviewCalls; reveal?: { recordId: string; stage?: string }; initialSheet?: SheetRequest; initialStage?: StageId; initialView?: string }) {
   const calls = useMemo(() => given ?? reviewCalls(workspaceId), [given, workspaceId]);
   const review = useLoad(() => Promise.all([calls.get(reviewId), calls.prisma(reviewId).catch(() => undefined)]), [calls, reviewId]);
   const [actorId, setActorId] = useState<string>();
@@ -77,6 +123,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
     },
     [reviewId],
   );
+  const [views, setViews] = useState<Partial<Record<StageId, string>>>(() => (initialView ? { [initialStage ?? "overview"]: initialView } : {}));
   const [spec, prisma] = review.value ?? [];
   // Changes made elsewhere (another window, the agent, a database edit) reload the review.
   const { reload } = review;
@@ -129,6 +176,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
     active,
     reload,
     go,
+    setView: (st, v) => (setViews((x) => ({ ...x, [st]: v })), go(st)),
     open: setSheet,
     notify: (text, undo) => toast(text, undo),
     fail: (e) => toast(errorText(e)),
@@ -155,7 +203,9 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
       }
     : {};
   let body: ReactNode = null;
-  if (stage === "overview") body = <Overview {...cx} />;
+  const view = views[stage] ?? "main";
+  if (view !== "main") body = classicView(cx, stage, view);
+  else if (stage === "overview") body = <Overview {...cx} />;
   else if (stage === "searches") body = <SearchesPanel {...cx} />;
   else if (stage === "records") body = <RecordsPanel {...cx} />;
   else if (stage === "tiab" || stage === "ft") body = <ScreeningPanel key={stage} {...cx} phase={stage} />;
@@ -211,7 +261,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
             { label: "Export audit trail (CSV)", icon: "clock", run: () => void exportFile("audit") },
             { label: "Save protocol as template…", icon: "copy", run: () => void exportFile("template") },
             null,
-            { label: "PRISMA checklist…", icon: "checklist", run: () => setSheet({ kind: "checklist" }) },
+            { label: "PRISMA checklist…", icon: "checklist", run: () => cx.setView("overview", "checklist") },
             { label: "Export PRISMA checklist (Markdown)", icon: "fileMarkdown", run: () => void exportFile("prisma-checklist") },
             { label: "Export methods draft (Markdown)", icon: "doc", run: () => void exportFile("methods-draft") },
             { label: "Export protocol (PRISMA-P)", icon: "fileMarkdown", run: () => void exportFile("protocol") },
@@ -223,12 +273,27 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
             { label: "Export for RevMan (.rm5)…", icon: "download", run: () => void download(() => calls.revman(spec.id), `${slug}.rm5`, "application/xml") },
             { label: "Export replication bundle…", icon: "disk", run: () => void download(() => calls.bundle(spec.id, actor?.id), `${slug}-bundle.json`, "application/json") },
             null,
-            { label: spec.archived ? "Restore review" : "Archive review", icon: "disk", run: () => void calls.archive(spec.id, !spec.archived).then(reload, cx.fail) },
+            { label: spec.archived ? "Restore review" : "Archive review", icon: "disk", run: () => void calls.archive(spec.id, !spec.archived, actor.id).then(reload, cx.fail) },
             { label: "Delete review…", icon: "trash", danger: true, run: () => setSheet({ kind: "delete" }) },
           ]}
         />
       </header>
-      <StageBar stage={stage} go={go} counts={counts} />
+      <StageBar stage={stage} go={go} counts={counts}>
+        {VIEWS[stage] && (
+          <>
+            <span className="kx-review-wide-only">
+              <Segmented label="View" size="small" value={view} options={VIEWS[stage]!} onChange={(v) => setViews((x) => ({ ...x, [stage]: v }))} />
+            </span>
+            <select className="kx-review-select kx-review-narrow-only" aria-label="View" value={view} onChange={(e) => setViews((x) => ({ ...x, [stage]: e.target.value }))}>
+              {VIEWS[stage]!.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </StageBar>
       <main className="kx-review-body" aria-label={STAGES.find((s) => s.id === stage)?.label}>
         {review.error ? <LoadError error={review.error} retry={reload} /> : null}
         {body}
@@ -239,7 +304,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
 }
 
 /** The stages: tabs where the pane is wide, one pop-up button where it is narrow. */
-function StageBar({ stage, go, counts }: { stage: StageId; go: (s: StageId) => void; counts: Partial<Record<StageId, string>> }) {
+function StageBar({ stage, go, counts, children }: { stage: StageId; go: (s: StageId) => void; counts: Partial<Record<StageId, string>>; children?: ReactNode }) {
   const current = STAGES.find((s) => s.id === stage)!;
   return (
     <nav className="kx-review-stages" aria-label="Review stages">
@@ -272,6 +337,8 @@ function StageBar({ stage, go, counts }: { stage: StageId; go: (s: StageId) => v
           <span className="kx-truncate">{current.label}</span>
         </MenuButton>
       </div>
+      <span className="kx-review-spacer" />
+      <span className="kx-review-stage-views">{children}</span>
     </nav>
   );
 }

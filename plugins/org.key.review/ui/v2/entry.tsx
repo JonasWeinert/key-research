@@ -11,7 +11,7 @@ import { registerSelectionAction } from "../../../../apps/key-office/apps/key/sr
 import type { Invoke } from "../../../../apps/key-office/apps/key/src/renderer/library-api";
 import { List, ListRow } from "../../../../apps/key-office/packages/design-system/src";
 import { Btn, Sheet, useLoad } from "./kit";
-import { STAGE_LABEL, actorFor, errorText, plural, reviewCalls, type ReviewSpec, type SourceLink } from "./model";
+import { actorFor, errorText, plural, reviewCalls, type ReviewSpec } from "./model";
 import { importText } from "./searches";
 import "./review-v2.css";
 
@@ -284,22 +284,6 @@ export function SendRunToReview({ workspaceId, runId, keys, label }: { invoke?: 
         </Popover>
       )}
     </>
-  );
-}
-
-/** On a source page: the reviews this source is a record of, each with its stage. */
-export function ReviewLinks({ workspaceId, sourceId }: { invoke?: Invoke; workspaceId: string; sourceId: string }) {
-  const links = useLoad(() => reviewCalls(workspaceId).linksForSource(sourceId).catch(() => [] as SourceLink[]), [workspaceId, sourceId]);
-  if (!links.value?.length) return null;
-  return (
-    <p className="kx-review-links">
-      <Icon name="checklist" size={12} />
-      {links.value.map((l) => (
-        <button key={`${l.reviewId}:${l.rowId}`} type="button" className="kx-review-link" title="Open the review at this record" onClick={() => void openReview(workspaceId, l.reviewId, l.title, { recordId: l.rowId, stage: l.stage === "fulltext" ? "ft" : "tiab" })}>
-          {l.title} · {STAGE_LABEL[l.stage] ?? l.stage}
-        </button>
-      ))}
-    </p>
   );
 }
 
