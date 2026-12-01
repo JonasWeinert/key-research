@@ -6,6 +6,7 @@
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSidebarSection } from "../../../apps/key-office/apps/key/src/renderer/contributions/sidebar";
+import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
@@ -22,6 +23,11 @@ contributeView<ContentSpec>(OWNER, { id: "review", title: "Review", icon: "check
 );
 contributeSidebarSection(OWNER, { id: "reviews", title: "Reviews", icon: "checklist", order: 300, when: "workspace.open" }, {
   render: (cx) => <ReviewsRow invoke={cx.invoke} workspaceId={cx.workspaceId!} currentId={cx.content?.section === "review" ? (cx.content.entityId as string | undefined) : undefined} />,
+});
+// The activity bar's Reviews: the sidebar's list of reviews.
+contributeActivityItem(OWNER, { id: "reviews", title: "Reviews", icon: "checklist", order: 600, when: "workspace.open" }, {
+  current: (cx) => cx.section === "review",
+  run: (cx) => cx.revealSidebar("reviews"),
 });
 contributeHost(OWNER, { id: "review-sheets", slot: "app.start", order: 40 }, { render: ({ invoke }) => <ReviewSheetsHost invoke={invoke} /> });
 contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-new", title: "New systematic review…", icon: "checklist", group: PALETTE_LEAD, order: 60, when: "workspace.open" }, {

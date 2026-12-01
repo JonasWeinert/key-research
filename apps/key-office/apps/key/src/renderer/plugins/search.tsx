@@ -1,4 +1,5 @@
 // org.key.search in the renderer: the search tab and the status bar's background-work item.
+import { contributeActivityItem } from "../contributions/activity";
 import { contributeView } from "../contributions/views";
 import SearchPage from "../SearchPage";
 import { contributeStatusItem } from "../contributions/status";
@@ -10,3 +11,9 @@ contributeView("org.key.search", { id: "search", title: "Search", icon: "search"
 
 // The status bar's background-work item, after the leading items and before the other plugins'.
 contributeStatusItem("org.key.search", { id: "work", order: 50 }, { use: useWorkStatus });
+
+// The activity bar's Search: the workspace search (⌘⇧F).
+contributeActivityItem("org.key.search", { id: "search", title: "Search", icon: "search", order: 200, when: "workspace.open" }, {
+  current: (cx) => cx.section === "search",
+  run: () => window.dispatchEvent(new Event("key:search")),
+});

@@ -8,6 +8,7 @@
 pub mod contribution;
 pub mod data;
 pub mod hook;
+pub mod layout;
 pub mod manifest;
 pub mod permission;
 pub mod scheduler;

@@ -1,6 +1,7 @@
 // org.key.agent in the renderer (docs/architecture/plugins.md §8): its sidebar panel, its
 // window as a view, its palette command and its page in Key Settings. The shell draws each of
 // them through its contribution points; nothing in the shell names the agent.
+import { contributeActivityItem } from "../contributions/activity";
 import { contributeMenu, type PaletteContext } from "../contributions/menus";
 import { contributePanel, type PanelContext } from "../contributions/panels";
 import { contributeView } from "../contributions/views";
@@ -57,4 +58,10 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.to
 contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, () => {
   const api = agentApi();
   return api ? <AgentSettings api={api} /> : null;
+});
+
+// The activity bar's Agent: opens and closes its panel.
+contributeActivityItem(OWNER, { id: "agent", title: "Agent", icon: "sparkle", order: 700, when: "workspace.open" }, {
+  current: (cx) => cx.panelOpen("agent"),
+  run: (cx) => cx.togglePanel("agent"),
 });

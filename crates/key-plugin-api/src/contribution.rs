@@ -44,6 +44,9 @@ pub struct Contributions {
     pub themes: Vec<Theme>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub status_items: Vec<StatusItem>,
+    /// Icons in the activity bar (Settings › Appearance › Layout), each opening a part of Key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub activity_items: Vec<ActivityItem>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context_keys: Vec<ContextKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -402,6 +405,10 @@ pub struct Theme {
     /// A theme without modes has one, `default`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modes: Vec<ThemeMode>,
+    /// Shell layouts the theme offers in Settings › Appearance › Layout beside Key's own
+    /// (`key_plugin_api::layout`). Declared on one entry of the pair, like modes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layouts: Vec<crate::layout::LayoutPreset>,
 }
 
 /// One mode of a theme: token overrides per appearance, applied over the theme's own tokens,
@@ -425,6 +432,10 @@ pub struct ThemeMode {
     pub dark: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "ModeFlags::is_plain")]
     pub flags: ModeFlags,
+    /// A layout the mode suggests (Dense suggests `compact`): the id of one of the theme's own
+    /// layouts or of Key's. It applies while the person's layout is Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
 }
 
 /// Drawn treatments a mode switches on; Key's shell draws each from the tokens.
@@ -517,6 +528,29 @@ pub struct StatusItem {
     pub render: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<When>,
+}
+
+/// One icon in the activity bar: what it opens (an action) and, optionally, a count it shows
+/// (`badge`: a hook re-run when the plugin emits `<id>.changed`). The person can reorder and
+/// hide items; a plugin switched off takes its items with it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActivityItem {
+    /// `[a-z0-9-]`, 1 to 32 characters, unique within the plugin.
+    pub id: String,
+    /// The tooltip and accessible name, 1 to 40 characters.
+    pub title: String,
+    /// A Key icon name.
+    pub icon: String,
+    /// The action a click runs.
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge: Option<String>,
+    /// Its place among the others when the person has not reordered them (lower first).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<When>,
 }

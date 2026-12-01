@@ -6,6 +6,7 @@ exports[`lists Key Settings' pages in groups and finds pages of both windows 1`]
     [
       "general:General",
       "appearance:Appearance",
+      "layout:Layout",
     ],
     [
       "keyboard:Keyboard shortcuts",

@@ -1,0 +1,646 @@
+/* The shell's composition (Settings › Appearance › Layout, shell/*.tsx, theme/layout-store.ts).
+   The window is a row of columns in the order the layout gives (activity bar, sidebar,
+   vertical tabs, main); the main column is the title band of strips over a work row: docks
+   (inspector, edge panels) either side of the content, edge panels optionally across its foot.
+   Root attributes say how to draw: data-kx-tab-style (attached | floating | compact),
+   data-kx-tabs (top | side), data-kx-title-bar, data-kx-content-card (an inset), and
+   data-kx-status-bar="off"; metrics come as --kx-title-bar-h, --kx-content-inset and
+   --kx-content-radius, from the spacing and radius scales only. */
+
+/* ── Frame ───────────────────────────────────────────── */
+.kx-main {
+  min-height: 0;
+}
+.key-group-strips {
+  height: var(--kx-title-bar-h, 40px);
+}
+.kx-work {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.kx-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Sashes run the height of their groups (strips included), not to the window's foot. */
+html body .key-shell .key-group-sash {
+  bottom: auto;
+}
+html[data-kx-status-bar="off"] .kx-status-bar {
+  display: none;
+}
+
+/* The traffic lights: whichever title band starts under them keeps clear of them
+   (--kx-lights-clear, set per column by App.tsx); in full screen there are none. */
+html[data-full-screen] .key-shell {
+  --kx-lights-on: 0;
+}
+.key-shell .kx-tabs .kx-tabs-inset,
+.key-shell[data-sidebar="collapsed"] .kx-tabs[data-first] .kx-tabs-inset {
+  width: max(6px, calc(var(--kx-lights-clear, 0px) * var(--kx-lights-on, 1)));
+}
+.key-shell .kx-sidebar-titlebar {
+  height: var(--kx-title-bar-h, 40px);
+  padding-left: max(8px, calc(var(--kx-lights-clear, 84px) * var(--kx-lights-on, 1)));
+}
+.key-shell .kx-tabs {
+  height: var(--kx-title-bar-h, 40px);
+}
+
+/* ── Sidebar on either side ──────────────────────────── */
+.key-shell .key-sidebar-slot[data-side="left"]:not(.collapsed) {
+  box-shadow: inset -0.5px 0 0 var(--kx-line-strong);
+}
+.key-shell .key-sidebar-slot[data-side="right"]:not(.collapsed) {
+  box-shadow: inset 0.5px 0 0 var(--kx-line-strong);
+}
+.key-shell[data-sidebar] .kx-main {
+  box-shadow: none;
+}
+.key-sidebar-slot[data-side="right"] .key-sidebar.key-ui-root {
+  inset: 0 0 0 auto;
+}
+.key-sidebar-slot[data-side="right"].collapsed .key-sidebar {
+  transform: translateX(16px);
+}
+.key-sidebar-slot[data-side="right"] .kx-sidebar-resizer {
+  left: 0;
+  right: auto;
+}
+/* Beside the content on the right, the toggle leads the title band. */
+.key-sidebar-slot[data-side="right"] .kx-sidebar-titlebar {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  margin: 0 0 0 -2px;
+}
+
+/* ── Docks: inspector and edge panels beside the content, or panels at its foot ─── */
+.kx-dock {
+  flex: none;
+  display: flex;
+  min-height: 0;
+}
+.kx-dock-inspector {
+  flex: none;
+  width: var(--kx-inspector-width, 300px);
+  display: flex;
+}
+.kx-dock .kx-inspector-panel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  z-index: auto;
+}
+.kx-dock[data-side="left"] .kx-inspector-panel {
+  border-left: 0;
+  border-right: 0.5px solid var(--kx-line);
+}
+.kx-edge-panel[data-dock] {
+  position: relative;
+  inset: auto;
+  height: 100%;
+  flex: none;
+  z-index: auto;
+  border-left: 0.5px solid var(--kx-line);
+}
+.kx-edge-panel[data-dock="left"] {
+  border-left: 0;
+  border-right: 0.5px solid var(--kx-line);
+}
+.kx-edge-panel-sash[data-dock="left"] {
+  left: auto;
+  right: -3px;
+}
+.kx-edge-dock[data-dock="bottom"] {
+  position: relative;
+  flex: none;
+  display: flex;
+  min-height: 0;
+  border-top: 0.5px solid var(--kx-line);
+  background: var(--kx-bg);
+}
+.kx-edge-panel[data-dock="bottom"] {
+  flex: 1;
+  min-width: 0;
+  border-left: 0;
+}
+.kx-edge-panel[data-dock="bottom"] + .kx-edge-panel[data-dock="bottom"] {
+  border-left: 0.5px solid var(--kx-line);
+}
+.kx-edge-panel-sash[data-dock="bottom"] {
+  position: absolute;
+  inset: -3px 0 auto 0;
+  width: auto;
+  height: 6px;
+  z-index: 2;
+  cursor: row-resize;
+  touch-action: none;
+}
+.kx-edge-panel-sash[data-dock="bottom"]:hover,
+.kx-edge-panel-sash[data-dock="bottom"]:focus-visible,
+.kx-edge-panel-sash[data-dock="bottom"]:active {
+  outline: none;
+  background: linear-gradient(to bottom, transparent 1.5px, var(--kx-accent) 1.5px, var(--kx-accent) 4.5px, transparent 4.5px);
+}
+
+/* ── The content on a card (an inset, or floating tabs) ─ */
+html:not(.kx-vibrancy)[data-kx-content-card] .kx-main {
+  background: var(--kx-sidebar-solid);
+}
+html[data-kx-content-card] .kx-main {
+  background: var(--kx-sidebar-tint);
+}
+html[data-kx-content-card] :is(.key-group-strips, .key-shell-body, .kx-tabs) {
+  background: transparent;
+}
+html[data-kx-content-card] .kx-tabs {
+  box-shadow: none;
+}
+.kx-group-card {
+  position: absolute;
+  border-radius: var(--kx-content-radius, 0px);
+  background: var(--kx-bg);
+  box-shadow: var(--kx-shadow-card);
+  pointer-events: none;
+}
+html[data-kx-content-card] .key-content-pane {
+  border-radius: var(--kx-content-radius, 0px);
+}
+/* The docks become cards too, with the same room around them. */
+html[data-kx-content-card] .kx-dock {
+  gap: var(--kx-content-inset);
+  padding-bottom: var(--kx-content-inset);
+}
+html[data-kx-content-card] .kx-dock[data-side="left"] {
+  padding-left: var(--kx-content-inset);
+}
+html[data-kx-content-card] .kx-dock[data-side="right"] {
+  padding-right: var(--kx-content-inset);
+}
+html[data-kx-content-card] .kx-dock :is(.kx-inspector-panel, .kx-edge-panel[data-dock]),
+html[data-kx-content-card] .kx-edge-dock[data-dock="bottom"] {
+  border: 0;
+  border-radius: var(--kx-content-radius, 0px);
+  box-shadow: var(--kx-shadow-card);
+  overflow: hidden;
+}
+html[data-kx-content-card] .kx-edge-panel-sash[data-dock="right"] {
+  left: calc(-3px - var(--kx-content-inset) / 2);
+}
+html[data-kx-content-card] .kx-edge-dock[data-dock="bottom"] {
+  margin: 0 var(--kx-content-inset) var(--kx-content-inset);
+  overflow: visible;
+}
+html[data-kx-content-card] .kx-edge-dock[data-dock="bottom"] > .kx-edge-panel {
+  border-radius: var(--kx-content-radius, 0px);
+  overflow: hidden;
+}
+
+/* ── Floating tabs: each tab a pill, the shown one raised to match its card ─── */
+html[data-kx-tab-style="floating"] .kx-tabs-list {
+  gap: 4px;
+}
+html[data-kx-tab-style="floating"] .kx-tab {
+  height: 28px;
+  border-radius: var(--kx-radius-md);
+  padding: 0 4px 0 12px;
+}
+html[data-kx-tab-style="floating"] .kx-tab:hover:not([aria-selected="true"]) {
+  background: var(--kx-fill-2);
+}
+html[data-kx-tab-style="floating"] .kx-tab[aria-selected="true"] {
+  background: var(--kx-bg);
+  box-shadow: var(--kx-shadow-card);
+}
+html[data-kx-tab-style="floating"] .kx-tab[aria-selected="true"]::after {
+  display: none;
+}
+html[data-kx-tab-style="floating"] .kx-tabs:not([data-focused]) .kx-tab[aria-selected="true"] {
+  background: var(--kx-fill-2);
+  box-shadow: none;
+}
+
+/* ── Compact tabs: short and dense ──────────────────────── */
+html[data-kx-tab-style="compact"] .kx-tab {
+  height: 24px;
+  flex-basis: 176px;
+  min-width: 72px;
+  gap: 6px;
+  padding: 0 2px 0 8px;
+  border-radius: var(--kx-radius-xs);
+}
+html[data-kx-tab-style="compact"] .kx-tab-glyph > svg {
+  width: 13px;
+  height: 13px;
+}
+html[data-kx-tab-style="compact"] .kx-tab-close {
+  width: 18px;
+  height: 18px;
+}
+html[data-kx-tab-style="compact"] .kx-tab[aria-selected="true"]::after {
+  left: 8px;
+  right: 8px;
+}
+html[data-kx-tab-style="compact"] :is(.kx-tabs-button, .key-chrome-layout-controls button, .key-sidebar-toggle) {
+  width: 24px;
+  height: 24px;
+}
+html[data-kx-title-bar="compact"] .key-chrome-layout-controls button,
+html[data-kx-title-bar="compact"] .kx-tabs-button {
+  height: 24px;
+}
+
+/* ── A group's header under vertical tabs ───────────────── */
+.kx-group-header-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-small);
+  font-weight: 500;
+}
+.kx-group-header-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-group-header:not([data-focused]) .kx-group-header-title {
+  color: var(--kx-text-2);
+  font-weight: 400;
+}
+.kx-group-header .kx-vtab-glyph {
+  color: var(--kx-text-2);
+}
+.kx-group-header[data-focused] .kx-vtab-glyph {
+  color: var(--kx-accent-text);
+}
+
+/* ── Vertical tabs ───────────────────────────────────── */
+.kx-vtabs {
+  position: relative;
+  flex: none;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--kx-sidebar-tint);
+  color: var(--kx-text);
+  font: var(--kx-font-size-small)/1.3 var(--kx-font);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: width 220ms var(--kx-ease);
+}
+html:not(.kx-vibrancy) .kx-vtabs {
+  background: var(--kx-sidebar-solid);
+}
+/* Its hairline faces the content: after the sidebar on the left, before it on the right. */
+.kx-vtabs {
+  box-shadow: inset -0.5px 0 0 var(--kx-line-strong);
+}
+.kx-main + .kx-vtabs {
+  box-shadow: inset 0.5px 0 0 var(--kx-line-strong);
+}
+.kx-vtabs-band {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--kx-title-bar-h, 40px);
+  padding: 0 8px 0 max(8px, calc(var(--kx-lights-clear, 0px) * var(--kx-lights-on, 1)));
+  -webkit-app-region: drag;
+}
+.kx-vtabs-spacer {
+  flex: 1;
+}
+.kx-vtabs-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-2);
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+.kx-vtabs-button:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-vtabs-band .key-sidebar-toggle {
+  -webkit-app-region: no-drag;
+}
+.kx-vtabs-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 8px 12px;
+  scrollbar-width: thin;
+}
+.kx-vtabs-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: var(--kx-radius-md);
+}
+.kx-vtabs-group[data-drop] {
+  box-shadow: inset 0 0 0 1.5px var(--kx-accent);
+}
+.kx-vtabs-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-caption);
+  font-weight: 600;
+}
+.kx-vtabs-head small {
+  font-size: var(--kx-font-size-caption);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.kx-vtabs-group[data-focused] .kx-vtabs-head {
+  color: var(--kx-text-2);
+}
+.kx-vtabs-rule {
+  display: block;
+  width: 100%;
+  height: 0.5px;
+  background: var(--kx-line-strong);
+}
+.kx-vtabs-pinned {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.kx-vtabs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kx-vtab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  height: var(--kx-sidebar-row-h, 28px);
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  -webkit-app-region: no-drag;
+}
+.kx-vtab:hover {
+  background: var(--kx-fill);
+}
+.kx-vtab[aria-selected="true"] {
+  background: var(--kx-bg);
+  box-shadow: var(--kx-shadow-sm);
+  font-weight: 500;
+}
+.kx-vtabs-group:not([data-focused]) .kx-vtab[aria-selected="true"] {
+  background: var(--kx-fill-2);
+  box-shadow: none;
+  font-weight: 400;
+}
+.key-shell .kx-vtab:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
+}
+.kx-vtab[data-dragging] {
+  opacity: 0.55;
+}
+.kx-vtab-glyph {
+  display: flex;
+  flex: none;
+  color: var(--kx-text-2);
+}
+.kx-vtab-glyph > svg {
+  width: 15px;
+  height: 15px;
+}
+.kx-vtab-glyph > img {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--kx-radius-hair);
+  object-fit: contain;
+}
+.kx-vtabs-group[data-focused] .kx-vtab[aria-selected="true"] .kx-vtab-glyph {
+  color: var(--kx-accent-text);
+}
+.kx-vtab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-vtab-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm);
+  background: transparent;
+  color: var(--kx-text-2);
+  opacity: 0;
+  cursor: default;
+}
+.kx-vtab:hover .kx-vtab-close,
+.kx-vtab[aria-selected="true"] .kx-vtab-close {
+  opacity: 1;
+}
+.kx-vtab-close:hover {
+  background: var(--kx-fill-2);
+  color: var(--kx-text);
+}
+.kx-vtabs-pinned .kx-vtab {
+  justify-content: center;
+  height: 32px;
+  padding: 0;
+  background: var(--kx-fill);
+  border-radius: var(--kx-radius-md);
+}
+.kx-vtabs-pinned .kx-vtab[aria-selected="true"] {
+  background: var(--kx-bg);
+}
+.kx-vtab-new {
+  color: var(--kx-text-2);
+}
+.kx-vtab-new:hover {
+  color: var(--kx-text);
+}
+.kx-vtab-marker {
+  height: 2px;
+  margin: -1px 6px;
+  border-radius: var(--kx-radius-hair);
+  background: var(--kx-accent);
+  pointer-events: none;
+}
+/* Narrow: icons only, each with its title as a tooltip. */
+.kx-vtabs[data-narrow] .kx-vtabs-band {
+  justify-content: center;
+  padding: 0 4px;
+}
+.kx-vtabs[data-narrow] .kx-vtabs-spacer {
+  display: none;
+}
+.kx-vtabs[data-narrow][data-lights] .kx-vtabs-band {
+  flex-direction: column;
+  height: auto;
+  padding-top: var(--kx-title-bar-h, 40px);
+  padding-bottom: 4px;
+}
+.kx-vtabs[data-narrow] .kx-vtabs-scroll {
+  padding: 0 6px 12px;
+  gap: 8px;
+}
+.kx-vtabs[data-narrow] .kx-vtab {
+  justify-content: center;
+  padding: 0;
+}
+.kx-vtabs[data-narrow] .kx-vtabs-pinned {
+  grid-template-columns: 1fr;
+}
+.kx-vtabs[data-narrow] .kx-vtabs-head {
+  padding: 4px 6px;
+}
+
+/* ── Activity bar ─────────────────────────────────────── */
+.kx-activity-bar {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 8px;
+  background: var(--kx-sidebar-tint);
+  box-shadow: inset -0.5px 0 0 var(--kx-line);
+}
+html:not(.kx-vibrancy) .kx-activity-bar {
+  background: var(--kx-sidebar-solid);
+}
+.kx-activity-bar[data-side="right"] {
+  box-shadow: inset 0.5px 0 0 var(--kx-line);
+}
+.kx-activity-band {
+  flex: none;
+  align-self: stretch;
+  height: var(--kx-title-bar-h, 40px);
+  -webkit-app-region: drag;
+}
+.kx-activity-buttons,
+.kx-activity-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.kx-activity-buttons {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding-top: 4px;
+  scrollbar-width: none;
+}
+.kx-activity-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-md);
+  background: transparent;
+  color: var(--kx-text-2);
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition: background-color var(--kx-duration-fast), color var(--kx-duration-fast);
+}
+.kx-activity-button:hover {
+  background: var(--kx-fill);
+  color: var(--kx-text);
+}
+.kx-activity-button[aria-current="page"] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text);
+}
+/* The selected item's mark on the bar's outer edge, as in VS Code. */
+.kx-activity-button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: -6px;
+  width: 3px;
+  border-radius: 0 var(--kx-radius-hair) var(--kx-radius-hair) 0;
+  background: var(--kx-accent);
+}
+.kx-activity-bar[data-side="right"] .kx-activity-button[aria-current="page"]::before {
+  left: auto;
+  right: -6px;
+  border-radius: var(--kx-radius-hair) 0 0 var(--kx-radius-hair);
+}
+.key-shell .kx-activity-button:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: -2px;
+}
+.kx-activity-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--kx-radius-pill);
+  background: var(--kx-accent);
+  color: var(--kx-accent-ink);
+  box-shadow: 0 0 0 2px var(--kx-sidebar-solid);
+  font: 600 var(--kx-font-size-mini)/16px var(--kx-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-vtabs,
+  .kx-activity-button {
+    transition: none;
+  }
+}
+
+/* On cards, the gap between groups is the divider: the sash draws only while used. */
+html[data-kx-content-card] .key-group-sash:not(:hover, :focus-visible) {
+  background: transparent;
+}

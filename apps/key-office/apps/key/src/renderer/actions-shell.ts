@@ -36,6 +36,7 @@ export const shellUi = {
   title: (viewId: string, title: string, icon?: string) => run("ui.pane.setTitle", { viewId, title, ...(icon ? { icon } : {}) }),
   sidebarWidth: (width: number | null) => run("ui.sidebar.setWidth", { width }),
   inspectorWidth: (width: number) => run("ui.inspector.setWidth", { width }),
+  contentFrame: (frame: { x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number; titleBar?: number }) => run("ui.content.setFrame", frame),
   openOverlay: (overlayId: string) => run<"ui.overlay.open", { frames: unknown[] }>("ui.overlay.open", { overlayId }),
   closeOverlay: (overlayId: string) => run("ui.overlay.close", { overlayId }),
   focus: (target: "shell" | "content") => run("ui.window.focus", { target }),

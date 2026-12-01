@@ -11,6 +11,9 @@ import "./tab-strip.css";
 import { FirstUseTip } from "./explain";
 
 export type { DropTarget, TabDrop } from "./tab-drag";
+/** Items dragged in from elsewhere onto a tab list (the strip's, and vertical tabs'): whether a
+ *  drag carries items, the items, and opening one in a tab. */
+export const tabItemDrop = { has: hasItemDrag, read: readItemDrag, open: openItemAt };
 
 export type TabKind =
   | "library"

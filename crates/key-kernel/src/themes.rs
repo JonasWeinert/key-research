@@ -3,6 +3,7 @@
 //! resolved inside the plugin's package. A theme whose files are missing, outside the package
 //! or not fonts is refused with the reason, and Key's own theme stays.
 use crate::Kernel;
+use key_plugin_api::layout::{self as layouts, ActivityChoice, LayoutPatch, LayoutPreset, ShellLayout};
 use key_plugin_api::theme::{self as api, CompiledTheme, compile};
 use key_plugin_api::{Appearance, ModeFlags, ThemeMode};
 use std::collections::BTreeMap;
@@ -37,6 +38,47 @@ pub struct AppearanceChoice {
     pub badges: Option<Badges>,
     #[serde(default)]
     pub density: Density,
+    /// The shell's layout: a preset, the options changed on top of it, the activity bar.
+    #[serde(default, skip_serializing_if = "LayoutChoice::is_default")]
+    pub layout: LayoutChoice,
+}
+
+/// The person's layout. `preset: None` is Automatic: the mode's suggestion, else Classic.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutChoice {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    /// Only the options that differ from the preset's.
+    #[serde(default, skip_serializing_if = "LayoutPatch::is_empty")]
+    pub overrides: LayoutPatch,
+    #[serde(default, skip_serializing_if = "is_plain_activity")]
+    pub activity: ActivityChoice,
+}
+
+fn is_plain_activity(a: &ActivityChoice) -> bool {
+    a.order.is_empty() && a.hidden.is_empty()
+}
+
+impl LayoutChoice {
+    fn is_default(&self) -> bool {
+        *self == LayoutChoice::default()
+    }
+}
+
+/// The layout part of `themes.choose`: a preset (`null`: Automatic), options to change on top
+/// of it, a reset of those options, and the activity bar's order and hidden items.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChooseLayout {
+    #[serde(default, with = "double_option")]
+    pub preset: Option<Option<String>>,
+    #[serde(default)]
+    pub set: Option<LayoutPatch>,
+    #[serde(default)]
+    pub reset: bool,
+    #[serde(default)]
+    pub activity: Option<ActivityChoice>,
 }
 
 /// What `themes.choose` takes; a field left out keeps its value. Choosing another theme
@@ -58,6 +100,22 @@ pub struct Choose {
     pub badges: Option<Option<Badges>>,
     #[serde(default)]
     pub density: Option<Density>,
+    #[serde(default)]
+    pub layout: Option<ChooseLayout>,
+}
+
+/// A layout preset as Settings lists it: Key's own (`plugin: None`) or a theme plugin's.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedLayout {
+    /// Key's: `classic`; a plugin's: `<pluginId>/<id>`.
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<String>,
+    /// The whole layout the preset gives.
+    pub layout: ShellLayout,
 }
 
 mod double_option {
@@ -147,6 +205,82 @@ impl Kernel {
         }
     }
 
+    /// Every layout preset offered: Key's, then those of themes whose plugin is on.
+    pub fn layout_presets(&self) -> Vec<ListedLayout> {
+        let listed = |id: String, plugin: Option<String>, p: &LayoutPreset| ListedLayout { id, name: p.name.clone(), description: p.description.clone(), plugin, layout: p.resolved() };
+        let mut out: Vec<ListedLayout> = layouts::key_presets().iter().map(|p| listed(p.id.clone(), None, p)).collect();
+        for theme in self.compiled_themes() {
+            for p in &theme.layouts {
+                let id = format!("{}/{}", theme.plugin, p.id);
+                if !out.iter().any(|l| l.id == id) {
+                    out.push(listed(id, Some(theme.plugin.clone()), p));
+                }
+            }
+        }
+        out
+    }
+
+    /// The preset the active mode suggests, as a listed id.
+    fn suggested_layout(&self) -> Option<String> {
+        let choice = &self.choices.appearance;
+        let key = || api::pick_mode(&api::key_modes(), choice.mode.as_deref()).layout.clone();
+        let Some(id) = &choice.theme else { return key() };
+        let Some(theme) = self.compiled_themes().into_iter().find(|t| &t.id == id) else { return api::key_modes()[0].layout.clone() };
+        let modes = self.modes_of(&theme);
+        let wanted = api::pick_mode(&modes, choice.mode.as_deref()).layout.clone()?;
+        Some(if theme.layouts.iter().any(|l| l.id == wanted) { format!("{}/{}", theme.plugin, wanted) } else { wanted })
+    }
+
+    /// The layout every window draws: the chosen preset (or the mode's suggestion, or Classic)
+    /// with the person's changed options over it. A preset whose plugin was turned off falls
+    /// back to the suggestion.
+    pub fn layout_active(&self) -> Value {
+        let choice = &self.choices.appearance.layout;
+        let presets = self.layout_presets();
+        let suggested = self.suggested_layout().filter(|id| presets.iter().any(|p| &p.id == id));
+        let chosen = choice.preset.as_ref().filter(|id| presets.iter().any(|p| &p.id == *id));
+        let id = chosen.cloned().or_else(|| suggested.clone()).unwrap_or_else(|| layouts::DEFAULT_PRESET.into());
+        let preset = presets.iter().find(|p| p.id == id).unwrap_or(&presets[0]);
+        let layout = preset.layout.with(&choice.overrides);
+        json!({
+            "preset": preset.id, "name": preset.name, "automatic": chosen.is_none(), "suggested": suggested,
+            "modified": !choice.overrides.is_empty(), "overrides": choice.overrides, "layout": layout, "activity": choice.activity,
+            "problem": choice.preset.as_ref().filter(|_| chosen.is_none()).map(|p| format!("The layout {p} is not available; its plugin is off or removed")),
+        })
+    }
+
+    /// Applies a `themes.choose` layout part to the stored choice, or says why not.
+    fn choose_layout(&self, mut current: LayoutChoice, part: ChooseLayout) -> Result<LayoutChoice, String> {
+        let presets = self.layout_presets();
+        if let Some(Some(id)) = &part.preset {
+            if !presets.iter().any(|p| &p.id == id) {
+                return Err(format!("No layout {id}; Key offers {}", presets.iter().map(|p| p.id.as_str()).collect::<Vec<_>>().join(", ")));
+            }
+        }
+        if let Some(preset) = part.preset {
+            current.preset = preset;
+            current.overrides = LayoutPatch::default();
+        }
+        if part.reset {
+            current.overrides = LayoutPatch::default();
+        }
+        if let Some(set) = part.set {
+            // Kept as the options that differ from the preset, so "modified" means something.
+            let probe = Kernel::layout_base(&presets, &current, self.suggested_layout());
+            let wanted = probe.with(&current.overrides.merged(&set));
+            current.overrides = wanted.diff(&probe);
+        }
+        if let Some(activity) = part.activity {
+            current.activity = activity.checked()?;
+        }
+        Ok(current)
+    }
+
+    fn layout_base(presets: &[ListedLayout], choice: &LayoutChoice, suggested: Option<String>) -> ShellLayout {
+        let find = |id: &str| presets.iter().find(|p| p.id == id).map(|p| p.layout);
+        choice.preset.as_deref().and_then(find).or_else(|| suggested.as_deref().and_then(find)).unwrap_or(ShellLayout::CLASSIC)
+    }
+
     /// `themes.list`: every theme of a plugin that is on with its modes, Key's own modes and
     /// accents, the choice, and themes refused at load.
     pub fn themes_list(&self) -> Value {
@@ -175,6 +309,7 @@ impl Kernel {
             "themes": themes, "active": active["id"], "mode": active["mode"], "accent": active["accent"],
             "badges": choice.badges, "density": choice.density, "refused": refused,
             "key": {"modes": key_modes, "accents": accents},
+            "layouts": self.layout_presets(), "layout": self.layout_active(),
         })
     }
 
@@ -183,6 +318,12 @@ impl Kernel {
     /// fonts no longer resolve, falls back to Key's own and says why; a mode the theme no
     /// longer has falls back to its default mode.
     pub fn themes_active(&self) -> Value {
+        let mut active = self.theme_active();
+        active["layout"] = self.layout_active();
+        active
+    }
+
+    fn theme_active(&self) -> Value {
         let choice = &self.choices.appearance;
         let density = choice.density;
         let colours = |mode: &ThemeMode, appearance: Appearance, extra: &BTreeMap<String, String>| -> BTreeMap<String, String> {
@@ -258,7 +399,14 @@ impl Kernel {
                 return Err(format!("No accent {accent}; Key offers {}", api::KEY_ACCENTS.iter().map(|a| a.id).collect::<Vec<_>>().join(", ")));
             }
         }
+        let layout = match choice.layout {
+            Some(part) => Some(self.choose_layout(self.choices.appearance.layout.clone(), part)?),
+            None => None,
+        };
         let before = self.choices.appearance.clone();
+        if let Some(layout) = layout {
+            self.choices.appearance.layout = layout;
+        }
         if let Some(theme) = choice.theme {
             if theme != self.choices.appearance.theme {
                 self.choices.appearance.mode = None;

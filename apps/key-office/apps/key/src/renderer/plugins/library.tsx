@@ -2,6 +2,7 @@
 // sources, highlights, the Inbox page and its sidebar row, entity pages, and the sidebar's collections and
 // Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
 // shell draws each through its contribution points.
+import { contributeActivityItem } from "../contributions/activity";
 import { useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
@@ -188,3 +189,15 @@ export interface LibraryItems {
   setItemDrag: typeof setItemDrag;
 }
 provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });
+
+// The activity bar's Library and Inbox (Settings › Appearance › Layout).
+contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {
+  current: (cx) => cx.section === "sources",
+  run: (cx) => cx.openContent({ section: "sources", workspaceId: cx.workspaceId }),
+});
+contributeActivityItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 300, when: "workspace.open" }, {
+  current: (cx) => cx.section === "inbox",
+  run: (cx) => cx.openContent({ section: "inbox", workspaceId: cx.workspaceId }),
+  useBadge: (cx) => useInboxCounts(cx.workspaceId)?.unread ?? 0,
+  badgeLabel: (count) => `${count} unread`,
+});

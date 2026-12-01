@@ -8,6 +8,7 @@
     "id": "dense",
     "name": "Dense",
     "description": "Smaller rows, the keycap shell and filled marks, for large libraries.",
+    "layout": "compact",
     "light": {
       "kx-bg-sunken": "#f4f3ec",
       "kx-sidebar-solid": "#e9e7da",

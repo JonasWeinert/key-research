@@ -26,6 +26,7 @@ export interface UiWindowHost {
   setTitle(viewId: string, title: string, icon?: string): void;
   sidebarWidth(width: number | null): void;
   inspectorWidth(width: number): void;
+  contentFrame?(frame: Omit<UiActionParams["ui.content.setFrame"], "windowId">): void;
   overlay(overlayId: string, open: boolean): Promise<{ frames: unknown[] } | void>;
   focusWindow(target: "shell" | "content"): void;
   /** The shell's remaining verbs, each shared with its legacy tab action. */
@@ -178,6 +179,10 @@ export class UiActions {
         window.sidebarWidth((p as UiActionParams["ui.sidebar.setWidth"]).width); return window.snapshot();
       case "ui.inspector.setWidth":
         window.inspectorWidth((p as UiActionParams["ui.inspector.setWidth"]).width); return window.snapshot();
+      case "ui.content.setFrame": {
+        const { windowId: _, ...frame } = p as UiActionParams["ui.content.setFrame"];
+        window.contentFrame?.(frame); return window.snapshot();
+      }
       case "ui.overlay.open":
         return { frames: ((await window.overlay((p as UiActionParams["ui.overlay.open"]).overlayId, true)) ?? { frames: [] }).frames };
       case "ui.overlay.close":

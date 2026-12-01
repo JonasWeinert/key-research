@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import type { IpcMain, WebContents } from "electron";
 import type { KernelClient } from "./kernel/client";
 import type { ActiveTheme, Density, ThemeList, ThemeChoice } from "../shared/themes";
+import { checkLayoutChoice } from "../shared/shell-layout";
 
 export const THEME_CHANNELS = ["key:theme-active", "key:theme-list", "key:theme-choose"] as const;
 export const THEME_FONT_HOST = "theme-fonts";
@@ -121,7 +122,7 @@ const DENSITIES: Density[] = ["compact", "regular", "comfortable"];
 
 /** Checks a renderer's request before it reaches the kernel (which checks it again). */
 export function themeChoice(input: unknown): ThemeChoice {
-  if (!input || typeof input !== "object") throw Error("Choose a theme, a mode, an accent or a density");
+  if (!input || typeof input !== "object") throw Error("Choose a theme, a mode, an accent, a density or a layout");
   const value = input as Record<string, unknown>;
   const out: ThemeChoice = {};
   if ("theme" in value) {
@@ -143,6 +144,7 @@ export function themeChoice(input: unknown): ThemeChoice {
     if (value.badges !== null && value.badges !== "tinted" && value.badges !== "filled") throw Error("Badges are tinted, filled or the mode's own");
     out.badges = value.badges as ThemeChoice["badges"];
   }
+  if ("layout" in value) out.layout = checkLayoutChoice(value.layout);
   return out;
 }
 

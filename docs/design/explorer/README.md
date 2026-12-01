@@ -20,6 +20,12 @@ fonts, and Source Serif 4 loaded from `plugins/first-party/org.key.theme-paper/f
 - **Direction:** the A–F segmented control (the current name sits beside it), or the keys 1–6.
 - **Badges:** the direction's own kind badges, or force tinted or filled ones in any direction.
 - **Appearance:** Light, Dark or Auto (follows the system).
+- **Layout:** the shell layouts Key ships (Settings › Layout): Classic, Activity bar, Vertical
+  tabs, Focus, Compact, and Right-hand (sidebar and activity bar on the right, inspector on the
+  left). The Screens view draws every window in the chosen one: the activity bar, the sidebar on
+  either side or hidden, vertical tabs with a header per group, floating or compact tabs, and the
+  content on a card with an inset and rounding from the spacing and radius scales
+  (`#view=screens&layout=focus`).
 - **Density:** Compact, Regular or Comfortable. This changes heights and gutters only; type sizes
   and the spacing scale stay fixed.
 - **Accent:** each direction's own, or one of seven system-style accents. Accent text is
