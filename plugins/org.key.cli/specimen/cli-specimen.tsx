@@ -21,7 +21,7 @@ const api: CliInstallBridge = {
   install: async (dir) => { state.locations = state.locations.map((l) => l.dir === dir ? { ...l, installed: "key", target: binary } : l); return structuredClone(state); },
   uninstall: async (dir) => { state.locations = state.locations.map((l) => l.dir === dir ? { ...l, installed: "none" } : l); return structuredClone(state); },
 };
-Object.assign(window, { key: { automation: true, cliInstall: api, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
+Object.assign(window, { key: { automation: true, on: () => noop, actionWindowId: () => 1, action: async (name: string) => (name === "ui.overlay.open" ? { frames: [] } : {}) } });
 localStorage.setItem("key.tips", JSON.stringify({ off: true, seen: [] }));
 createRoot(document.getElementById("root")!).render(<main className="key-shell key-ui-root">
   <SettingsFrame label="Key Settings" title={<strong>Key Settings</strong>} scope="Applies to Key on this Mac" groups={[[{ id: "local-api", label: "Local API", icon: "key", keywords: "" }, { id: "command-line", label: "Command Line", icon: "chip", keywords: "" }]]} section="command-line" onSection={noop} elsewhere={{ label: "Workspace Settings", sections: [], open: noop }} onClose={noop}>

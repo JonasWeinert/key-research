@@ -89,6 +89,14 @@ export class ActionCatalogueService {
     const pending = this.desktopCatalogue ??= this.hosts.desktop<ActionCatalogue>("actions_list", {}, workspaceId);
     return pending.catch(error => { if (this.desktopCatalogue === pending) this.desktopCatalogue = undefined; throw error; });
   }
+  /** The desktop catalogue checked and merged once per listing it came from: one action's call
+   *  or description reads it, never mutates it, and no longer clones every spec each time. */
+  private desktopMerged?: { from?: Promise<ActionCatalogue>; merged: ActionCatalogue };
+  private async desktopChecked(workspaceId: string): Promise<ActionCatalogue> {
+    const listed = await this.desktop(workspaceId), from = this.desktopCatalogue;
+    if (!this.desktopMerged || this.desktopMerged.from !== from) this.desktopMerged = { from, merged: mergeCatalogues(listed, []) };
+    return this.desktopMerged.merged;
+  }
   private async office(): Promise<ActionSpec[]> {
     const specs = (await this.hosts.office.list()).map(spec => {
       if (["library.", "ui.", "os.", "workspace.", "office."].some(prefix => spec.name.startsWith(prefix))) throw Error(`Office action uses a reserved namespace: ${spec.name}`);
@@ -126,7 +134,7 @@ export class ActionCatalogueService {
     if (route === "ui") spec = this.hosts.ui?.list().find(spec => spec.name === name);
     else if (this.hosts.main?.handles(name)) spec = (await this.hosts.main.list(workspaceId)).find(spec => spec.name === name);
     else if (route === "office") spec = (await this.office()).find(spec => spec.name === name);
-    else spec = mergeCatalogues(await this.desktop(workspaceId), []).actions.find(spec => spec.name === name);
+    else spec = (await this.desktopChecked(workspaceId)).actions.find(spec => spec.name === name);
     return spec && structuredClone(spec);
   }
   /** Where plugins' hook listeners run. */
@@ -258,7 +266,7 @@ export class ActionCatalogueService {
   }
   private async runDesktop<T>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions, caller?: Caller): Promise<T> {
     const workspaceId = actionWorkspace(name, params.workspaceId);
-    const catalogue = mergeCatalogues(await this.desktop(workspaceId), []);
+    const catalogue = await this.desktopChecked(workspaceId);
     if (!catalogue.actions.some(spec => spec.name === name)) return fail(name, "unknown_action", "No such action");
     // A plugin's own data calls run as that plugin: the kernel's caller, stamped for the host.
     const plugin = caller?.kind === "plugin" ? caller.pluginId : undefined;

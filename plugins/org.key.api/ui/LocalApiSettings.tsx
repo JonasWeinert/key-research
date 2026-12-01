@@ -2,7 +2,8 @@
 // docs/architecture/plugins.md §8) and the sheet-free form that issues a client's token.
 import { useEffect, useState } from "react";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
-import { bridge, type WorkspaceSummary } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import type { WorkspaceSummary } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { localApiActions } from "./actions";
 import { OS_SERVICES, SEALED_OS_SERVICES, type ApiClient, type ApiClientActivity, type LocalApiSettingsBridge, type LocalApiStatus, type OsService } from "./api";
 import type { CallerActivity } from "../../../apps/key-office/apps/key/src/shared/kernel";
 import "./local-api-settings.css";
@@ -79,7 +80,7 @@ function ConnectionState({ activity }: { activity?: ApiClientActivity }) {
   return <span className="kx-local-api-state">Not connected</span>;
 }
 
-export default function LocalApiSettings({ workspaces, api = bridge().localApi }: { workspaces: WorkspaceSummary[]; api?: LocalApiSettingsBridge }) {
+export default function LocalApiSettings({ workspaces, workspaceId, api = localApiActions(workspaceId) }: { workspaces: WorkspaceSummary[]; workspaceId?: string; api?: LocalApiSettingsBridge }) {
   const [status, setStatus] = useState<LocalApiStatus>();
   const [enabled, setEnabled] = useState(false), [port, setPort] = useState("47616");
   const [name, setName] = useState(""), [readOnly, setReadOnly] = useState(true), [preapproved, setPreapproved] = useState(false);

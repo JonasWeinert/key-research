@@ -18,11 +18,14 @@ const plugin: MainPlugin = {
   id: "org.key.cli",
   async activate(context) {
     const installer = new CliInstaller({ binary: bundledBinary(), home: homedir(), shell: process.env.SHELL || "/bin/zsh", shellPath: () => loginShellPath() });
-    const channels = ["key:cli-status", "key:cli-install", "key:cli-uninstall"] as const;
-    context.ipc.handle(channels[0], (event) => { context.requireShell(event.sender.id); return installer.status(); });
-    context.ipc.handle(channels[1], (event, dir: string) => { context.requireShell(event.sender.id); return installer.install(String(dir)); });
-    context.ipc.handle(channels[2], (event, dir: string) => { context.requireShell(event.sender.id); return installer.uninstall(String(dir)); });
-    return { async stop() { channels.forEach((channel) => context.ipc.removeHandler(channel)); } };
+    // Settings › Command Line: the manifest's user-only actions, for the person's windows only
+    // (no API, MCP, CLI, agent or plugin caller may write to the shell's PATH).
+    const stop = context.actions({
+      "cli.install.status": () => installer.status(),
+      "cli.install.add": (p) => installer.install(String(p.dir)),
+      "cli.install.remove": (p) => installer.uninstall(String(p.dir)),
+    });
+    return { async stop() { stop(); } };
   },
 };
 export default plugin;

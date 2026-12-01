@@ -45,7 +45,7 @@ it("takes Settings › Local API and Command Line away while it is off and bring
   expect(pages()).toEqual(["local-api", "command-line"]);
 });
 
-it("stops main's half with the plugin: its Settings channels and its seam go, and come back", async () => {
+it("stops main's half with the plugin: its Settings actions and its seam go, and come back", async () => {
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: api } = await import("../main/plugin");
   const directory = await mkdtemp(join(tmpdir(), "key-api-disable-"));
@@ -58,20 +58,22 @@ it("stops main's half with the plugin: its Settings channels and its seam go, an
     confirm: async () => false, appVersion: "1.0.0", workspaces: async () => [], workspaceFolders: async () => [], workspaceParent: () => "/", ask: async () => undefined,
     ipc, requireShell: () => undefined, openPage: () => { throw Error("No windows in tests"); }, broadcast: async () => undefined, invoke: async () => undefined as never,
   }) as unknown as Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions">;
-  const channels = ["key:local-api-status", "key:local-api-configure", "key:local-api-issue", "key:local-api-revoke", "key:local-api-stop-session", "key:local-api-activity"];
   const plugins = new MainPlugins([api]);
+  const status = () => plugins.runAction("api.status", { workspaceId: "w1" }).then((s) => (s as { listening: boolean }).listening, (e: Error) => e.message);
   try {
     await plugins.activate(context);
-    expect([...handlers.keys()].sort()).toEqual([...channels].sort());
+    // Settings › Local API is the package's person-only actions now, never an IPC channel.
+    expect([...handlers.keys()]).toEqual([]);
+    expect(await status()).toBe(false);
     expect(plugins.service(API_SESSIONS_SEAM)).toBeDefined();
 
     await plugins.stateChanged({ id: API, state: "disabled" });
-    expect([...handlers.keys()]).toEqual([]);
+    expect(await status()).toMatch(/Its plugin is not running/);
     expect(plugins.service(API_SESSIONS_SEAM)).toBeUndefined();
     expect(plugins.running).toBe(false);
 
     await plugins.stateChanged({ id: API, state: "enabled" });
-    expect([...handlers.keys()].sort()).toEqual([...channels].sort());
+    expect(await status()).toBe(false);
     expect(plugins.service(API_SESSIONS_SEAM)).toBeDefined();
   } finally { await plugins.stop(); await rm(directory, { recursive: true, force: true }); }
 });

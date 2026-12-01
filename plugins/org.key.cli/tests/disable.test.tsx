@@ -35,21 +35,23 @@ it("takes Settings › Command Line away while it is off, leaves Local API, and 
   expect(pages()).toEqual(["local-api", "command-line"]);
 });
 
-it("stops main's half with the plugin: its install channels go, and come back", async () => {
+it("stops main's half with the plugin: its install actions go, and come back", async () => {
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: cli } = await import("../main/plugin");
   const handlers = new Map<string, unknown>();
   const ipc = { handle: vi.fn((channel: string, handler: unknown) => handlers.set(channel, handler)), removeHandler: vi.fn((channel: string) => handlers.delete(channel)) };
   const context = () => ({ ipc, requireShell: () => undefined }) as unknown as Omit<MainPluginContext, "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions">;
-  const channels = ["key:cli-install", "key:cli-status", "key:cli-uninstall"];
   const plugins = new MainPlugins([cli]);
+  const status = () => plugins.runAction("cli.install.status", { workspaceId: "w1" }).then((s) => Array.isArray((s as { locations: unknown }).locations), (e: Error) => e.message);
   try {
     await plugins.activate(context);
-    expect([...handlers.keys()].sort()).toEqual(channels);
-    await plugins.stateChanged({ id: CLI, state: "disabled" });
+    // Settings › Command Line is the package's person-only actions now, never an IPC channel.
     expect([...handlers.keys()]).toEqual([]);
+    expect(await status()).toBe(true);
+    await plugins.stateChanged({ id: CLI, state: "disabled" });
+    expect(await status()).toMatch(/Its plugin is not running/);
     expect(plugins.running).toBe(false);
     await plugins.stateChanged({ id: CLI, state: "enabled" });
-    expect([...handlers.keys()].sort()).toEqual(channels);
+    expect(await status()).toBe(true);
   } finally { await plugins.stop(); }
 });

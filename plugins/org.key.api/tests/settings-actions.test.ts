@@ -1,0 +1,105 @@
+// Settings › Local API and › Command Line are person-only package actions (manifest `personOnly`):
+// they run from Key's own windows, and the local API, MCP, the CLI and agents can neither see nor
+// run them (the kernel decides; crates/key-kernel/tests/settings_actions.rs covers every caller).
+// No preload bridge names either plugin any more.
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { ActionCatalogueService, type ActionHosts } from "../../../apps/key-office/apps/key/src/main/actions";
+import { MainPlugins, PACKAGE_MAIN_ACTIONS, PACKAGE_MAIN_SPECS, type MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import type { ActionCatalogue } from "../../../apps/key-office/apps/key/src/shared/actions";
+import { ExternalActions } from "../main/dispatch";
+import { ApiHttpHandler } from "../main/http";
+import { request, MemoryResponse } from "../main/http-testing";
+import { ApiMcp } from "../main/mcp";
+import { sdkHttpClient } from "../main/mcp-testing";
+import { grant } from "../main/testing";
+import { mcpToolName } from "../main/tools";
+
+const SETTINGS = ["api.status", "api.configure", "api.clients.issue", "api.clients.revoke", "api.clients.activity", "api.sessions.stop", "cli.install.status", "cli.install.add", "cli.install.remove"];
+const repo = new URL("../../../", import.meta.url);
+
+/** The packages' main halves as far as these actions go: each answers with its own name. */
+const fake = (id: string, prefix: string): MainPlugin => ({
+  id,
+  async activate(context) {
+    const off = context.actions(Object.fromEntries(SETTINGS.filter((n) => n.startsWith(prefix)).map((name) => [name, async (params: Record<string, unknown>) => ({ ran: name, params })])));
+    return { async stop() { off(); } };
+  },
+});
+
+async function setup() {
+  const plugins = new MainPlugins([fake("org.key.api", "api."), fake("org.key.cli", "cli.")]);
+  await plugins.activate(() => ({}) as never);
+  const desktop: ActionCatalogue = JSON.parse(readFileSync(new URL("crates/key-actions/fixtures/desktop.json", repo), "utf8"));
+  const service = new ActionCatalogueService({
+    desktop: vi.fn(async (command: string) => command === "actions_list" ? desktop : { ok: true, result: { total: 7 } }) as ActionHosts["desktop"],
+    office: { list: async () => [], run: vi.fn() },
+    main: { handles: (name) => plugins.handlesAction(name), list: async () => plugins.actionSpecs(), run: (name, params, options) => plugins.runAction(name, params, options), packageActions: () => PACKAGE_MAIN_ACTIONS },
+  });
+  const token = `key_${"c".repeat(43)}`, client = { id: "client", name: "Everything", createdAt: "", grant: grant({ fileRoots: ["/"] }) };
+  const actions = new ExternalActions({ catalogue: service, credentials: { current: async () => client }, confirm: async () => true });
+  const mcp = new ApiMcp(actions);
+  const handler = new ApiHttpHandler({ credentials: { authenticate: async (value) => value === token ? client : undefined }, actions, mcp: (id, w, req, res) => mcp.handle(id, w, req, res) });
+  const rest = async (method: "GET" | "POST", path: string, body?: unknown) => {
+    const res = new MemoryResponse();
+    await handler.handle(request(body === undefined ? "" : JSON.stringify(body), { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) }, path, method), res.response, 47616);
+    return res;
+  };
+  return { plugins, service, handler, token, rest };
+}
+
+describe("the Settings pages' person-only actions", () => {
+  it("are the packages' manifest actions, person-only and run in main", () => {
+    const specs = PACKAGE_MAIN_SPECS.filter((s) => SETTINGS.includes(s.name));
+    expect(specs.map((s) => s.name).sort()).toEqual([...SETTINGS].sort());
+    for (const id of ["org.key.api", "org.key.cli"]) {
+      const manifest = JSON.parse(readFileSync(new URL(`plugins/${id}/manifest.json`, repo), "utf8"));
+      for (const action of manifest.contributes.actions) expect([action.name, action.personOnly, action.target]).toEqual([action.name, true, "main"]);
+    }
+  });
+
+  it("run from Key's own window", async () => {
+    const { plugins, service } = await setup();
+    try {
+      for (const name of SETTINGS) {
+        const reply = await service.replyAs({ kind: "ui", windowId: 1 }, name, { workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });
+        expect(reply, name).toMatchObject({ ok: true, result: { ran: name } });
+      }
+      // Main's own listing for the person's window shows them.
+      const listed = (await service.listFor({ kind: "ui", windowId: 1 }, "w1")).actions.map((a) => a.name);
+      expect(SETTINGS.every((name) => listed.includes(name))).toBe(true);
+    } finally { await plugins.stop(); }
+  });
+
+  it("are refused over REST and MCP and listed by neither", async () => {
+    const { plugins, handler, token, rest } = await setup();
+    const { client: sdk } = await sdkHttpClient(handler, token);
+    try {
+      const listed = (await rest("GET", "/v1/actions?workspaceId=w1")).body as { actions: { name: string }[] };
+      const names = listed.actions.map((a) => a.name);
+      expect(names).toContain("library.summary.get");
+      expect(names.filter((n) => SETTINGS.includes(n))).toEqual([]);
+      const tools = (await sdk.listTools()).tools.map((t) => t.name);
+      expect(tools).toContain(mcpToolName("library.summary.get"));
+      expect(tools.filter((t) => SETTINGS.map(mcpToolName).includes(t))).toEqual([]);
+      for (const name of SETTINGS) {
+        const res = await rest("POST", `/v1/actions/${name}?workspaceId=w1`, { workspaceId: "w1" });
+        expect([res.statusCode, (res.body as { error: { code: string } }).error.code], name).toEqual([403, "scope_denied"]);
+        const tool = await sdk.callTool({ name: mcpToolName(name), arguments: {} });
+        expect(tool.isError, name).toBe(true);
+        expect((tool.structuredContent as { error: { code: string } }).error.code, name).toBe("scope_denied");
+      }
+    } finally { await sdk.close(); await plugins.stop(); }
+  });
+
+  it("stay out of the published catalogue and MCP tools (docs/api)", () => {
+    const catalogue = JSON.parse(readFileSync(new URL("docs/api/catalogue.json", repo), "utf8")) as ActionCatalogue;
+    const tools = JSON.parse(readFileSync(new URL("docs/api/mcp-tools.json", repo), "utf8")) as { tools: { name: string }[] };
+    expect(catalogue.actions.filter((a) => SETTINGS.includes(a.name))).toEqual([]);
+    expect(tools.tools.filter((t) => SETTINGS.map(mcpToolName).includes(t.name))).toEqual([]);
+    // No person-only action of any package is published.
+    const personOnly = PACKAGE_MAIN_SPECS.filter((s) => (s as { personOnly?: boolean }).personOnly).map((s) => s.name);
+    expect(personOnly.length).toBeGreaterThan(SETTINGS.length);
+    expect(catalogue.actions.filter((a) => personOnly.includes(a.name))).toEqual([]);
+  });
+});
