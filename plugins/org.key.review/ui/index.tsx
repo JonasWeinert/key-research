@@ -9,7 +9,8 @@ import { contributeSidebarSection } from "../../../apps/key-office/apps/key/src/
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
 import { contributeHost } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
-import type { ReviewSend, ReviewSource, ReviewV2Seam } from "./api";
+import type { ReviewSend, ReviewSource, ReviewV2Seam, ReviewViewer } from "./api";
+import { viewerFor } from "./v2/viewer-seam";
 import { reviewV2 } from "./review-v2";
 import { newReview, openReviewFile, registerSendToReview, ReviewSheetsHost, ReviewsRow, SendRunToReview } from "./v2/entry";
 // A source page's review links: each linked record with its differences to compare, and records
@@ -52,3 +53,4 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "review-open", 
 });
 provideSeam<ReviewSource>(OWNER, "org.key.review.source", { ReviewLinks });
 provideSeam<ReviewSend>(OWNER, "org.key.review.send", { SendRunToReview });
+provideSeam<ReviewViewer>(OWNER, "org.key.review.viewer", { viewerFor: (workspaceId, databaseId) => viewerFor(workspaceId, databaseId) });

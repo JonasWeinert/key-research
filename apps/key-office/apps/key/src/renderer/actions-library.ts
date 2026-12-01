@@ -82,7 +82,7 @@ export interface LibraryActionContract {
   "database.window": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number; group?: string | null }, DB["DatabaseWindow"]];
   "database.rowIds": [DatabaseId & { view: DB["DatabaseViewSpec"]; offset: number; limit: number }, { revision: number; ids: string[] }];
   "database.rowPosition": [DatabaseId & { rowId: string; view: DB["DatabaseViewSpec"] }, number | null];
-  "database.row": [DatabaseId & { rowId: string }, DB["DatabasePageRow"] | null];
+  "database.row": [DatabaseId & { rowId: string; viewer?: string }, DB["DatabasePageRow"] | null];
   "database.cellRefs": [DatabaseId & { rowId: string; columnId: string; offset: number; limit: number }, { refs: DB["DatabaseRef"][]; resolvedRefs: DB["ResolvedDatabaseRef"][]; total: number }];
   "database.resolve": [{ refs: DB["DatabaseRef"][] }, DB["ResolvedDatabaseRef"][]];
   "database.suggestions": [DatabaseId & { search: string }, { titleColumn: string; window: DB["DatabaseWindow"] }];

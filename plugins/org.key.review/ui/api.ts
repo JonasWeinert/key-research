@@ -15,6 +15,13 @@ export interface ReviewSend {
   SendRunToReview: ComponentType<{ invoke: Invoke; workspaceId: string; runId: string; keys?: string[]; label: string }>;
 }
 
+/** `org.key.review.viewer`: who the window acts as in the review a database belongs to, so a
+ *  database page opened on one of a review's databases reads its blind person cells as that
+ *  reviewer sees them (undefined: not a review's database). */
+export interface ReviewViewer {
+  viewerFor(workspaceId: string, databaseId: string): Promise<string | undefined>;
+}
+
 /** Review v2's typed calls (org.key.review.v2): other plugins reach the review through this seam. */
 export type { ReviewV2 } from "./review-v2";
 export type ReviewV2Seam = { client(workspaceId: string): import("./review-v2").ReviewV2 };
