@@ -18,5 +18,7 @@
   "canvas-off": { "selector": "[data-plugin-off]", "text": "Turn on Canvas" },
   "media-off": { "selector": "[data-plugin-off]", "text": "Open with Media" },
   "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
-  "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] }
+  "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
+  "metadata-update": { "selector": "aside[role=dialog]", "text": "Journal of Sleep and Learning", "steps": [{ "settle": 300 }] },
+  "source-retracted": { "selector": ".kx-retracted", "text": "Retraction notice" }
 }

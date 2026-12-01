@@ -18,7 +18,8 @@ import { setShellContext } from "./item-actions";
 import { sourceRef } from "./note-sources";
 import type { AppSettings as SettingsValue } from "./library-api";
 import cases from "./action-specimen-cases.json";
-import { createActionSpecimenHost, specimenInfo, specimenNote, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
+import { createActionSpecimenHost, specimenInfo, specimenNote, specimenRetractedId, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
+import MetadataUpdateSheet from "./MetadataUpdateSheet";
 
 export type ActionSpecimenHost = ReturnType<typeof createActionSpecimenHost>;
 type Props = { host: ActionSpecimenHost };
@@ -99,6 +100,14 @@ function WorkspaceSettingsZotero({ host, initial = "zotero" }: Props & { initial
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
 }
+/** "Update metadata…" for two sources: newer details per field, one edited by hand, a published version. */
+function MetadataUpdate({ host }: Props) {
+  return <><MetadataUpdateSheet invoke={host.invoke} workspaceId={specimenWorkspace} ids={specimenSources.slice(0, 2).map(source => source.id)} onClose={noop} onDone={noop} /><GlobalDrawerHost /></>;
+}
+/** A retracted source's page: the notice at the top, with its link and Dismiss. */
+function SourceRetracted({ host }: Props) {
+  return <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenRetractedId} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>;
+}
 function AppMenu({ host }: Props) {
   return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -127,6 +136,8 @@ export const actionSpecimenBuilders = {
   "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
+  "metadata-update": MetadataUpdate,
+  "source-retracted": SourceRetracted,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

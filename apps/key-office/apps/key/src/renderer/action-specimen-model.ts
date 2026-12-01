@@ -12,6 +12,19 @@ export const specimenSources: Source[] = [
   { id: "specimen-methods", kind: "reference", itemType: "book", title: "Methods for everyday research", creators: [{ family: "Okafor", given: "Sam" }], year: 2023, publisher: "Example Press", tags: ["methods"], properties: {}, collections: [], starred: false, indexStatus: "metadata", indexedChunks: 0, indexTotal: 0, noteCount: 0, annotationCount: 0, addedAt: specimenTime - 172800000, updatedAt: specimenTime, enrichStatus: "done" },
   { id: "specimen-open", kind: "web", itemType: "webpage", title: "An introduction to open science", creators: [{ literal: "Open Research Group" }], year: 2025, url: "https://example.test/open-science", tags: ["methods"], properties: {}, collections: ["reading"], starred: false, indexStatus: "ready", indexedChunks: 8, indexTotal: 8, noteCount: 0, annotationCount: 0, addedAt: specimenTime - 259200000, updatedAt: specimenTime, enrichStatus: "done" },
 ];
+/** A retracted article, read only by its own page (the library list keeps its three sources). */
+export const specimenRetractedId = "specimen-retracted";
+const specimenRetracted: Source = { ...specimenSources[0], id: specimenRetractedId, title: "Overnight recall after a single nap", doi: "10.5555/specimen-retracted", tags: [], collections: [], starred: false, noteCount: 0, annotationCount: 0, retracted: 1, retractionKind: "retraction", retractionNotice: "10.5555/specimen-retraction-notice", retractionDate: "2026-09-14" };
+/** What "Update metadata…" finds for the first two sources. */
+const specimenProposals = [
+  { id: "specimen-memory", title: "Memory, sleep and learning", via: "openalex", published: null, changes: [
+    { field: "containerTitle", label: "Journal", old: "Journal of Learning", new: "Journal of Sleep and Learning", edited: false, selected: true },
+    { field: "pages", label: "Pages", old: "41–58", new: "41–59", edited: true, selected: false },
+  ] },
+  { id: "specimen-methods", title: "Methods for everyday research", via: "crossref", changes: [
+    { field: "year", label: "Year", old: 2023, new: 2024, edited: false, selected: true },
+  ], published: { doi: "10.5555/specimen-methods-2", venue: "Research Methods Review", year: 2024, sourceId: null } },
+];
 export const specimenNote: Note = {
   id: "specimen-note", sourceId: specimenSources[0].id, title: "Reading notes", createdAt: specimenTime, updatedAt: specimenTime,
   body: '# Reading notes\n\nSleep and memory are closely related. **Compare the methods** before drawing a conclusion.\n\n## Questions\n\n- How was recall measured?\n- Was the follow-up long enough?\n\n```callout tone="tip"\nCheck the sample and the comparison group.\n```\n\n```quote source="specimen-memory" page="0"\nSleep supports the consolidation of newly learned material.\n```\n\nSee [the source](key://source/specimen-memory).',
@@ -60,7 +73,8 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
     let result: unknown;
     switch (command) {
       case "store_sources": result = { items: sources, total: sources.length, nextOffset: null, counts }; break;
-      case "store_source": case "store_refresh": result = sources.find(source => source.id === args?.id) ?? null; break;
+      case "store_source": case "store_refresh": result = args?.id === specimenRetractedId ? specimenRetracted : sources.find(source => source.id === args?.id) ?? null; break;
+      case "store_refresh_metadata": result = specimenProposals; break;
       case "store_collections": result = [{ id: "reading", name: "Reading", parentId: null, position: 0, sourceCount: 2 }]; break;
       case "store_facets": result = { tags: [{ value: "memory", count: 1 }, { value: "methods", count: 2 }], itemTypes: [{ value: "article", count: 1 }], kinds: [], years: [] }; break;
       case "store_status": result = { model: { state: "ready", received: 0, total: 0 }, busy: false, vectors: 8, counts }; break;
@@ -125,7 +139,7 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "library.collection.setMembership": "store_membership", "note.get": "store_note", "note.list": "store_notes",
         "note.save": "store_note_save", "annotation.highlight.list": "library_annotations", "library.person.get": "store_person", "library.venue.get": "store_venue", "library.topic.get": "store_topic", "library.tag.get": "store_tag", "note.metadata": "store_note_meta", "note.delete": "store_note_delete",
         "workspace.uiState.get": "store_ui_get", "workspace.uiState.set": "store_ui_set", "history.undo": "store_undo", "history.redo": "store_redo",
-        "library.duplicate.summary": "store_duplicates_summary", "metadata.retraction.list": "store_retractions", "library.version.list": "store_versions",
+        "library.duplicate.summary": "store_duplicates_summary", "metadata.retraction.list": "store_retractions", "metadata.preview": "store_refresh_metadata", "library.version.list": "store_versions",
         "library.reading.get": "store_reading", "library.relation.list": "store_related",
         // Item 13: files, media, import and citations.
         "library.source.conflicts": "source_conflicts", "library.cite.citedIn": "store_cited_in",
