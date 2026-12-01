@@ -42,7 +42,8 @@
     const target = saved.target;
     if (!target.isConnected || sink(doc) !== target) throw Error('Google Docs replaced its input while choosing the citation. Choose again.');
     let payload;
-    if (args.mode === 'bibliography' || args.settings?.docsMode === 'bibliography') payload = K.docsBibliographyPayload(args, target.ownerDocument);
+    if (args.mode === 'block') payload = K.adapterInternals.payload(args, true, target.ownerDocument);
+    else if (args.mode === 'bibliography' || args.settings?.docsMode === 'bibliography') payload = K.docsBibliographyPayload(args, target.ownerDocument);
     else {
       if (typeof args.citation?.text !== 'string' || !args.citation.text.trim()) throw Error('Key returned an empty citation');
       const link = target.ownerDocument.createElement('a'); link.href = K.citationHref(args.citation); link.textContent = args.citation.text;

@@ -24,13 +24,17 @@
  *       Google Docs 'replace': through the Docs API when an OAuth client ID is set in options;
  *       otherwise guided: the first call answers `needsSelection` and arms Replace for two
  *       minutes; the next call (or one with `selected: true`) pastes over the user's selection.
+ *   block        ({ block: { html?, text?, latex?, image?, marker, link } })   → { notice, verified? }
+ *       A review output (`review.output.insert`'s payload): Overleaf and code editors take its LaTeX
+ *       (whose `% key-review:<id>` line lets "refresh from review" find it), Google Docs and rich
+ *       editors paste its HTML (whose `key://review/…` link marks it).
  *
  * Google Docs pastes are confirmed afterwards through the export; the worker is told with
  * `{ action: 'documentEvent', keyDocumentEvent: 'confirmed' | 'unconfirmed', op }`.
  */
 (function (root) {
   const K = root.KeyBrowser ??= {};
-  const OPS = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography'];
+  const OPS = ['capture', 'insert', 'scan', 'reveal', 'refresh', 'bibliography', 'block'];
   K.createDocumentApi = function (host) {
     const docs = () => K.docsDocument(host.location().href);
     const overleaf = () => !!K.overleafProject(host.location().href);
@@ -117,7 +121,13 @@
       if (mode === 'replace') return { ok: false, error: 'This editor cannot replace a reference list in place. Delete the old list, then insert again.' };
       return host.insert({ mode: 'bibliography', bibliography: list });
     }
-    const ops = { capture, insert, scan, reveal, refresh, bibliography };
+    async function block(args) {
+      const b = args.block;
+      if (!b || typeof b !== 'object' || (typeof b.html !== 'string' && typeof b.text !== 'string' && typeof b.latex !== 'string')) throw Error('Key returned no review output to insert');
+      const result = await host.insert({ mode: 'block', block: b });
+      return { notice: 'Inserted from the review at the cursor.', ...result };
+    }
+    const ops = { capture, insert, scan, reveal, refresh, bibliography, block };
     return {
       ...ops,
       async handle(op, args) {
