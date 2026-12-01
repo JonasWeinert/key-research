@@ -69,7 +69,7 @@ it("routes real media commands by focus and suppresses remapped local defaults",
 });
 
 it("covers file editor, folder terminal and run intents with guarded portable bindings", async () => {
-  const { fileCommands } = await import("../files/commands"), { registerSurfaceCommands, activeSurface } = await import("./surface-commands");
+  const { fileCommands } = await import("../../../../../../../plugins/org.key.files/ui/commands"), { registerSurfaceCommands, activeSurface } = await import("./surface-commands");
   const registry = new CommandRegistry(), root = document.createElement("section"), input = document.createElement("textarea"); root.append(input); document.body.append(root);
   const run = vi.fn(), terminal = vi.fn();
   const specs = fileCommands({ find: vi.fn(), wrap: vi.fn(), reload: vi.fn(), openDefault: vi.fn(), reveal: vi.fn(), terminal, run });

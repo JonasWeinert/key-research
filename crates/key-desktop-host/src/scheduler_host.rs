@@ -405,6 +405,9 @@ mod tests {
         for command in ["store_media_get", "store_media_save", "store_media_transcript_attach", "store_media_import_file"] {
             assert_eq!(plugin_for_command(command), Some("org.key.media"), "{command}");
         }
+        for command in ["store_notes", "store_note", "store_note_save", "store_note_meta", "store_note_delete"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.notes"), "{command}");
+        }
         // A note's pasted image is the notes' own, not Media's.
         assert_eq!(plugin_for_command("store_note_image_save"), Some("org.key.notes"));
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));

@@ -136,7 +136,8 @@ export async function addFilesToWorkspace(deps: WorkspaceDropDeps, request: AddF
   result.unsupported = request.paths.filter((p) => !isDocumentPath(p));
   if (!documents.length) return result;
 
-  const folders = await invoke<Folder[]>("store_linked_folders", {}, workspaceId);
+  // The linked folders are org.key.files' (none while it is off); the Documents folder is the library's.
+  const folders = await invoke<Folder[]>("store_linked_folders", {}, workspaceId).catch(() => [] as Folder[]);
   const target = request.folderId ? folders.find((f) => f.id === request.folderId) : await invoke<Folder>("store_documents_folder", {}, workspaceId);
   if (!target) throw Error("That folder is no longer linked to the workspace");
   const dir = safeDir(request.dir);
@@ -179,7 +180,7 @@ export async function addFilesToWorkspace(deps: WorkspaceDropDeps, request: AddF
   // Listed (and queued for indexing) now rather than when the folder's watcher reports it.
   if (copied.length) {
     const root = await real(target.path);
-    await invoke("store_linked_sync", { id: target.id, paths: copied.map((p) => relative(root, p).split(sep).join("/")) }, workspaceId).catch(() => undefined);
+    await invoke("store_document_listed", { folderId: target.id, paths: copied.map((p) => relative(root, p).split(sep).join("/")) }, workspaceId).catch(() => undefined);
   }
   for (const added of result.added) added.fileId = await fileId(added.path);
   return result;

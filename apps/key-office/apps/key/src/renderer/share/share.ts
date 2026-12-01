@@ -7,6 +7,8 @@ import { shellUi } from "../actions-shell";
 import type { ItemLink } from "../item-link";
 import { bridge, type Invoke } from "../library-api";
 import { libraryAction } from "../actions-library";
+import { seam } from "../contributions/seams";
+import type { FilesItems } from "../../../../../../../plugins/org.key.files/ui/api";
 import type { ShareKind, ShareTarget } from "./registry";
 
 export interface ShareRequest {
@@ -127,7 +129,9 @@ export async function resolveTarget(target: ShareTarget, invoke?: Invoke): Promi
       return { ...target, path: source?.filePath ?? undefined, url: source?.url ?? undefined };
     }
     if (first.kind === "file") {
-      const file = await libraryAction("library.file.get", { workspaceId, id: first.id }).catch(() => null);
+      // A linked file (org.key.files, through its seam), or a filed document while it is off.
+      const files = seam<FilesItems>("org.key.files.items");
+      const file = await (files ? files.file(workspaceId, first.id) : libraryAction("library.document.get", { workspaceId, id: first.id })).catch(() => null);
       return { ...target, path: file?.absPath ?? target.path };
     }
   }

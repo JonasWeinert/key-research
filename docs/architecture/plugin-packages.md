@@ -36,7 +36,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
-| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access and org.key.reading; feeds, review and the others still sit in the host's tables |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -341,7 +341,7 @@ Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust ro
 everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
 main half that re-sends `db_options` on enable. It reaches the library through the host's
 `library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
-`org.key.files.sourceMove` and `org.key.review.send`; review reaches it through
+`org.key.library.sourceMove` and `org.key.review.send`; review reaches it through
 `org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
 React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
 `@key/design-system`); vitest
@@ -554,8 +554,12 @@ links its `[[` mentions and citations make, through the host's `library.indexer`
 (`indexNote`, new). The `notes` table stays key-store's (search, links, smart queries, databases
 and the link picker read it), like canvases. UI: the note editor (`ui/note-editor/`), the note tab
 (`NotePage`), its library panel (`NoteLibrary`), the palette's New note and its ⌘⌥N (manifest
-`contributes.keybindings`), the activity bar's Notes, a Help topic (`ui/help.ts`) and the editor's
-idle preload; their tests (`tests/`).
+`contributes.keybindings`), a Help topic (`ui/help.ts`) and the editor's idle preload; their tests
+(`tests/`). Its five commands' classes are in the manifest (`scheduling.commands`, all interactive
+as before); the host's tables no longer name them. The activity bar's Notes is the library's
+`pages` item: drawn as Notes while notes is on (an item's `look`, `contributions/activity.tsx`)
+and as Pages, the sidebar's canvases and pages, while it is off; the person's order and hiding of
+the old `org.key.notes/notes` carry over (`RENAMED_ACTIVITY`).
 
 Like media (§20), notes is a core package and so has a switch in Settings › Plugins.
 
@@ -623,7 +627,7 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   `org.key.library.annotations` (a highlight's text and uses), `org.key.citations.copy`
   (references and quotes to the clipboard, a cited work's card), `org.key.notes.editing`
   (`openNoteAt`), `org.key.search.text` (lit-up words, a reader's analysis) and
-  `org.key.files.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
+  `org.key.library.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
   where each part draws or does nothing while its provider is off. The reader specimen loads the
   shell's plugin index for them.
 - **Turned off.** Its actions are refused (`plugin_disabled`), main's handlers go; the search page
@@ -656,7 +660,7 @@ assistant (`AiSetup`, a contributed page after Services & API keys) and its help
   costs, a drafted formula, tag merges) for databases' formula builder and fill's sheet and
   cells, types in `ui/api.ts`.
 - **Not AI's: the on-device models.** They serve search and PDF analysis, not AI providers, so they
-  are the kernel's model store (§24) and keep running, with their settings, card and sidebar line,
+  are the kernel's model store (§25) and keep running, with their settings, card and sidebar line,
   while this plugin is off.
 - **Turned off.** Its actions are refused and main's handlers and `org.key.ai.completion` go;
   Settings › AI assistant leaves; a formula has no "Describe it in words"; fill's sheet says AI
@@ -665,7 +669,59 @@ assistant (`AiSetup`, a contributed page after Services & API keys) and its help
   all of it returns. Tests: `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs`
   (2).
 
-## 24. The on-device model store (a kernel service)
+## 24. org.key.files (core)
+
+Moved: the host's `file_*` commands (text and table reads, the revision-fenced save, run plans and
+runs, environments, the terminals) and the linked folders' `store_linked_*` commands into
+`crates/key-linked-files` (`register!`, same names), whose instance holds the workspace's PTYs and
+run environments (they were the host `Library`'s); its 23 `library.folder.*`, `library.file.*` and
+`library.terminal.*` actions (now the manifest's; schemas unchanged, removed from key-actions and
+its fixture; `library.file.write`, `.text.save` and `library.folder.unlink` destructive); the file
+and terminal tabs, the text and code editor (CodeMirror, `editor-config`), the terminal (xterm),
+runs, Open in, the sidebar's linked folders, a linked file's page and `linked-files` (`ui/`); the
+watcher (`main/watcher.ts`, started and stopped by `main/plugin.ts`); the files specimen
+(`specimen/`, built by `apps/key/files-specimen.vite.config.ts`) and `specimen/shell.ts` for the
+`shell-files` shell specimen; their tests. `key-files` stays the kernel's (file storage,
+confinement and the PTY itself), as the layer map has it; it gained `Terminals::close_all`.
+
+The data is the library's shared rows in key-store (`linked.rs`): search, links, backlinks,
+duplicates and documents read them, so they stay there and the plugin answers the commands over
+them. Documents are the library's and keep working while Files is off: `store_document_*`, the
+Documents folder, a new `store_document_get` (`library.document.get`: a filed document by its
+linked file's id, for the sidebar's filed documents and `[[` links to them) and
+`store_document_listed` (main's workspace drop lists a copied document without the plugin). The
+plugin reaches the indexer through `library.indexer` (`wake`, and a new `prioritize`) and a linked
+PDF's source through `library.files` (`importFile`). Its commands schedule themselves
+(`scheduling.commands`); `priority.rs` no longer names them. Main's half follows the folders a
+command changed through a new `MainPluginContext.onCommand` (the actions' completion hook and the
+Documents folder call `MainPlugins.commandCompleted`) and watches `shownWorkspaces()` (new).
+
+What the old manifest owned but is the library's moved there (`org.key.library`, lead to confirm):
+file names and the readable mirror (Settings › Files, "Rename file…"), the Markdown export and its
+status item, the window's file drop, the tracked-file sheet, `actions-files.ts`, `source-move` and
+`source-move-look`, and their actions (`library.fileNames.*`, `.fileMirror.*`, `.entries.*`,
+`.import.*`). The source move's seam is `org.key.library.sourceMove` now (literature and web use
+it), so turning Files off never stops adding works. The layer baseline carries those files'
+existing imports under the library's name.
+
+Seams. The package provides `org.key.files.items` (`ui/api.ts`: `LinkedFolders`, `folders`, `file`,
+`describe`, `open`), drawn by the library's Workspace section, item links and previews (shell
+`item-actions`), the share sheet and Settings › Files. It uses `org.key.notes.editing` (the
+formatted Markdown view, a linked PDF opened as a source), a new `org.key.office.documents`
+(`isDocumentFile`, `isPresentationFile`, `openDocumentFile`) and `org.key.library.items` and a new
+`org.key.library.files` (Finder drags and drops on a folder's rows), all in `ui/others.ts`.
+
+Turned off: its actions and commands are refused and its instance ends every terminal; main's
+watcher stops; the seam, the views and the sidebar's linked folders and "Link a folder…" leave; an
+open file or terminal tab draws "Files and terminal is turned off" with **Turn on Files and
+terminal** (a saved file tab is kept: `library.file.get` in `SAVED_TAB_READS`); file items are not
+found, but a filed document still shows and opens in its editor through `library.document.get`.
+Folder records stay dormant. On again, the watcher syncs each shown workspace's folders in full and
+watches them, and all of it returns. Tests: `crates/key-linked-files/tests/lifecycle.rs` (2),
+`tests/actions.rs` (3), `tests/host.rs` (2), `tests/disable.test.tsx` (5), `tests/watcher.test.ts`
+(3) and the moved renderer tests.
+
+## 25. The on-device model store (a kernel service)
 
 The models search and PDF analysis run on this Mac (the search, reader search and PDF layout
 models) are kept by a kernel service, as safe HTTP is: `crates/key-models`, owned by

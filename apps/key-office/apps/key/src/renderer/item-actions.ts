@@ -15,7 +15,7 @@ import { noteSources } from "./note-sources";
 import { seam } from "./contributions/seams";
 import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
-import { describeLinkedFile, openLinkedFile } from "./linked-files";
+import type { FilesItems } from "../../../../../../plugins/org.key.files/ui/api";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import { couldNot } from "../shared/plain-error";
 
@@ -87,6 +87,25 @@ if (typeof window !== "undefined") {
   for (const event of ["key:note-saved", "key:notes-changed", "key:canvases-changed"]) window.addEventListener(event, forgetItems);
 }
 
+/** Files in linked folders are org.key.files' (`org.key.files.items`). While it is off, a
+ *  document among them (a `[[` link to a Word file in the Documents folder) still opens and is
+ *  described, through the library's `library.document.get`; other files are not found. */
+const filesItems = () => seam<FilesItems>("org.key.files.items");
+async function describeFile(workspaceId: string, item: ItemLink): Promise<ItemInfo | undefined> {
+  const files = filesItems();
+  if (files) return files.describe(workspaceId, item);
+  const file = await libraryAction("library.document.get", { workspaceId, id: item.id }).catch(() => null);
+  if (!file || !isDocumentFile(file.name)) return undefined;
+  return { item, title: file.name, kindLabel: "Document", icon: "doc", file: { path: file.absPath, kind: "document", folder: "", missing: file.missing }, exists: !file.missing };
+}
+async function openFile(invoke: Invoke, workspaceId: string, id: string, title: string | undefined, where: Record<string, unknown>, place: { anchor?: string; text?: string }) {
+  const files = filesItems();
+  if (files) return files.open(invoke, workspaceId, id, title, where, place);
+  const file = await libraryAction("library.document.get", { workspaceId, id }).catch(() => null);
+  if (file && !file.missing && isDocumentFile(file.name)) return openDocumentFile(file.absPath, workspaceId, place);
+  toast("Files in linked folders open while Files and terminal is on in Settings › Plugins.");
+}
+
 export function describeItem(invoke: Invoke, workspaceId: string, item: ItemLink): Promise<ItemInfo> {
   const key = `${workspaceId}|${itemHref(item)}`;
   const hit = cache.get(key);
@@ -117,7 +136,7 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
       return { item, title: record.title || "Untitled", kindLabel: record.kind === "database" ? "Database" : "Page", icon: record.kind === "database" ? "database" : "doc", body: record.body, exists: true };
     }
     case "file":
-      return (await describeLinkedFile(workspaceId, item)) ?? missing("File");
+      return (await describeFile(workspaceId, item)) ?? missing("File");
     case "person": {
       const page = await libraryAction("library.person.get", { workspaceId, id: item.id });
       if (!page) return missing("Person");
@@ -242,7 +261,7 @@ export function openItemAt(item: ItemLink, placement: Placement = "tab", title?:
       return action("open-content", { section: "record", workspaceId, record: { id: item.id }, ...(item.anchor?.startsWith("row:") ? { reveal: item.anchor } : {}) });
     case "file":
       // A document at a heading (a link to a section) or at a search hit's passage.
-      return void openLinkedFile(invoke, workspaceId, item.id, title, where, { anchor: item.anchor, text: (item as { passageText?: string }).passageText });
+      return void openFile(invoke, workspaceId, item.id, title, where, { anchor: item.anchor, text: (item as { passageText?: string }).passageText });
     case "person":
     case "venue":
     case "topic":

@@ -3,6 +3,7 @@
 // Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
 // shell draws each through its contribution points.
 import { contributeActivityItem } from "../contributions/activity";
+import { isPluginEnabled } from "../contributions/lifecycle";
 import { useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
@@ -21,7 +22,15 @@ import CollectionTree from "../CollectionTree";
 import { WorkspaceSidebar } from "../WorkspaceSection";
 import { ROW_PX } from "../sidebar-budget";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../contributions/menus";
-import { contributeHost } from "../contributions/hosts";
+import { contributeHost, contributeWindowDrop } from "../contributions/hosts";
+import { contributeStatusItem } from "../contributions/status";
+import { openWorkspaceSettings } from "../settings-catalog";
+import { MarkdownExportHost, useMarkdownExportStatus } from "../markdown-export";
+import TrackedFileSheetHost from "../TrackedFileSheet";
+import { FileRenameHost } from "../file-names";
+import { dragDocumentKind, dragHasFiles, dropFiles, onDragEnded, windowDropKind } from "../workspace-files";
+import { addWorkToLibrary, moveSource, type SourceMover } from "../source-move";
+import { webLookEntry } from "../source-move-look";
 import { AddFromSourceHost } from "../add-from-source";
 import { OFFER_TAG_CLEANUP, offerTagCleanup, openTagManager, TagManagerHost } from "../tag-manager-open";
 import type { Invoke } from "../library-api";
@@ -217,9 +226,48 @@ contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", 
   current: (cx) => cx.section === "sources",
   run: (cx) => cx.openContent({ section: "sources", workspaceId: cx.workspaceId }),
 });
+// Pages: the sidebar's Workspace list (notes, canvases, pages), the library's so canvases and
+// pages keep their shortcut while notes is off; shown as Notes, as it always was, while it is on.
+// It was org.key.notes's `notes` item: the person's order and hidden choice follow it
+// (RENAMED_ACTIVITY, contributions/activity.tsx).
+contributeActivityItem(OWNER, { id: "pages", title: "Pages", icon: "doc", order: 500, when: "workspace.open" }, {
+  current: (cx) => cx.section === "note" || cx.section === "canvas",
+  run: (cx) => cx.revealSidebar("workspace"),
+  look: () => (isPluginEnabled("org.key.notes") ? { title: "Notes", icon: "note" } : undefined),
+});
 contributeActivityItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 300, when: "workspace.open" }, {
   current: (cx) => cx.section === "inbox",
   run: (cx) => cx.openContent({ section: "inbox", workspaceId: cx.workspaceId }),
   useBadge: (cx) => useInboxCounts(cx.workspaceId)?.unread ?? 0,
   badgeLabel: (count) => `${count} unread`,
 });
+
+// The library's files (org.key.files' until linked folders and terminals became that package):
+// the Markdown export's status item and sheet, a tracked file dropped, renaming files, what a
+// drop on the window does, and the source move for works found elsewhere.
+contributeStatusItem(OWNER, { id: "md-export", order: 200 }, {
+  use: ({ invoke, workspaceId }) => {
+    const item = useMarkdownExportStatus(invoke, workspaceId);
+    return item && { item, onClick: () => openWorkspaceSettings("markdown", workspaceId) };
+  },
+});
+contributeHost(OWNER, { id: "tracked-file", slot: "app.start", order: 10 }, { render: () => <TrackedFileSheetHost /> });
+contributeHost(OWNER, { id: "md-export", slot: "app.end", order: 20 }, { render: ({ invoke, workspaceId }) => <MarkdownExportHost invoke={invoke} workspaceId={workspaceId} /> });
+contributeHost(OWNER, { id: "file-rename", slot: "app.end", order: 30 }, { render: ({ invoke, workspaceId }) => <FileRenameHost invoke={invoke} workspaceId={workspaceId} /> });
+// Files and links dropped where nothing else takes them (workspace-files.ts).
+contributeWindowDrop(OWNER, { id: "files", order: 100 }, {
+  kind: windowDropKind,
+  drop: ({ invoke, workspaceId }, data, { alwaysAsk }) => void dropFiles(invoke, workspaceId, data, {}, { alwaysAsk }),
+});
+// The source move, for other plugins (a database search's records).
+provideSeam<SourceMover>(OWNER, "org.key.library.sourceMove", { moveSource, addWorkToLibrary, webLookEntry });
+
+/** `org.key.library.files`: documents and files dragged in from Finder, dropped where they are
+ *  filed (a linked folder's row, org.key.files), and the end of such a drag. */
+export interface LibraryFiles {
+  dropFiles: typeof dropFiles;
+  dragDocumentKind: typeof dragDocumentKind;
+  dragHasFiles: typeof dragHasFiles;
+  onDragEnded: typeof onDragEnded;
+}
+provideSeam<LibraryFiles>(OWNER, "org.key.library.files", { dropFiles, dragDocumentKind, dragHasFiles, onDragEnded });

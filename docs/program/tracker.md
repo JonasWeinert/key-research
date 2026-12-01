@@ -601,7 +601,7 @@ client, service), Key Settings › AI assistant and its help texts are the core 
 itself (main no longer does) and borrows from main only `org.key.shell.ai`: its settings file where
 it always was (`<userData>/ai-settings.json`) and the sealed secret store limited to `ai:` names.
 Other areas draw AI through `org.key.ai.assist` (formula drafting, fill's status and costs). The
-on-device models are the kernel's model store (§24; wave/on-device-models), not this package's.
+on-device models are the kernel's model store (§25; wave/on-device-models), not this package's.
 
 | Item | Status |
 |---|---|
@@ -681,11 +681,45 @@ editor, note page, source page with its notes, the whole-window shells) against 
 |---|---|
 | Still beside the shell, owned by notes: `note-sources.ts` (what an editor reads; it reaches search, citations, media, office and web), `note-citations.tsx` (the Citations pane, on office's citation UI), `note-reveal.ts` (the web reader opens notes at a passage with it) and `heading-anchors.ts`. Moving each needs those areas' seams first; their baseline entries are unchanged | later |
 | Ownership moved without moving files: `office-kit/src/citations/model.ts` and `surface.ts` (the citation link model every writing surface shares) and `quote-clipboard.ts` (the readers write it, notes read it) are the shell's; `main/note-media.ts` (`key-media://`) is main's. Lead to confirm | decide |
-| Core plugins that are packages have a switch (main's rule since media, §20). Notes turned off hides the activity bar's Notes too, which also reveals the sidebar's canvases and pages; the sidebar itself stays. Lead: keep it notes' or give it to the library | decide |
+| The activity bar's Notes is the library's `pages` item (lead's decision): Notes while notes is on, Pages (the sidebar's canvases and pages) while it is off; activity items may change their look (`look`), and the person's order and hiding of `org.key.notes/notes` follow it (`RENAMED_ACTIVITY`). Tests: `activity-behaviour.test.tsx` +1, notes' `disable.test.tsx` | done |
 | The sidebar's Workspace list kept rewriting folder lists from what it shows, so moving anything while notes (or canvas) was off dropped their folder places; `keepDormant` keeps them now | done |
-| `priority.rs`, `scheduler_host.rs`, `events.rs` and the kernel's `facts.rs` still name `store_note*`; not moved to `scheduling.commands` | later |
+| `store_notes`, `store_note`, `store_note_save`, `store_note_meta` and `store_note_delete` are scheduled by the notes manifest (`scheduling.commands`, interactive, not slow, no source changes, as in the table before); `priority.rs` no longer names them. Tests: key-scheduler `reads_the_host_commands_packages_schedule`, host `priority` and `scheduler_host` tests. Left: `store_note_image_save` (a note's pasted image, answered by the host) keeps its row and the `store_note` ledger family; `events.rs`' read-only list and the kernel's `facts.rs` (which writes fire `note-changed` and `links-changed`) are event facts, not scheduling | done |
 | Main's temporary-PDF carry-over and quick capture call `store_note_save` directly (main's own host calls); with notes off the carry-over skips notes (they stay in the scratch workspace) and quick capture keeps the text and says Notes is off | accept |
 | A note's page with databases switched off draws again (its property definitions come from that seam's hook); with the library off it shows no properties | note |
+
+## Phase 2b: org.key.files (core)
+
+Done: Files and terminal is the core package `plugins/org.key.files`
+(docs/architecture/plugin-packages.md §24). Rust: `crates/key-linked-files` answers the eleven
+`file_*` and twelve `store_linked_*` commands (from the host's `file_commands.rs`, `file_run.rs`,
+`file_terminal.rs` and `linked_folders.rs`, same names) as 23 typed actions (the manifest's,
+removed from key-actions and its fixture) and holds the PTYs and run environments; documents'
+commands stay the library's in the host, plus `store_document_get` / `library.document.get` and
+`store_document_listed` (new). UI, main watcher, specimen and tests moved; seams
+`org.key.files.items` (provided), `org.key.office.documents` and `org.key.library.files` (new,
+provided by their areas). Off: actions and commands refused, terminals ended, watcher stopped,
+linked folders, "Link a folder…", file items and the seam gone, open file and terminal tabs drawn
+turned off, filed documents still open; on again, folders resynced and watched.
+
+Tests: `key-linked-files` 3 action, 2 lifecycle; host `tests/host.rs` 2 (moved) and the host's
+files, folders, documents and priority tests (28 passed); key-actions all green with the fixture
+regenerated; vitest: the package's 15 files (`disable.test.tsx` 5, `watcher.test.ts` 3,
+`linked-folders.test.tsx` 2 and `open-in.test.tsx` moved out of shell tests) and the touched shell,
+notes, web, literature and api tests. Pixels: new shell specimen `shell-files` (a linked folder open
+in the sidebar, its text file in a tab) committed first (eef91e79) and captured as the baseline
+with `shell-home`, `shell-library` and the files specimen (32 PNGs, light and dark); after the move
+and the main merges, 0 changed pixels. Settings › Plugins now shows Files and terminal's switch (on
+purpose; not captured). Layer baseline: 341 → 323 before the main merge (39 files entries gone),
+and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.files).
+
+| Item | Status |
+|---|---|
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | lead to confirm |
+| `key-files` stays kernel (layer map: file storage and handles) though run and terminal code is only files'; moving `run.rs`, `environments.rs` and `terminal.rs` into the package would leave the kernel crate as storage only | lead to decide |
+| `scheduler_host.rs` still books `file_` and `store_linked_` to org.key.files (and `store_file_` to it, though file names are the library's now) | later |
+| The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
+| Pre-existing: on a narrow file page the "Terminal" button is clipped under "Open in…" (shell-files baseline shows it); left as it was for the zero-pixel move | UX follow-up |
+| Linked folders have no Help topic (other packages added one) | later |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
