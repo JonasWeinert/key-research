@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Turning org.key.notes off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
 // renderer: every notes surface goes at once (the note tab, the palette's New note and its ⌘⌥N,
-// the activity bar's Notes and the `org.key.notes.editing` seam, so Home and entity pages offer no
+// the `org.key.notes.editing` seam, so the activity bar's Notes reads Pages, Home and entity pages offer no
 // New note, Send to offers no note, previews show a note's text and links to notes read as
 // turned off, review v2's Insert sheet has no Note target), what is left keeps working (Markdown
 // files and database rows stay editable as Markdown, unchanged), and turning it on brings all of
@@ -44,11 +44,12 @@ const owned = (point: { all(): readonly { owner: string; data: object }[] }) => 
 const surfaces = () => ({
   views: owned(views),
   palette: menus.all().some((c) => c.owner === NOTES && c.data.action === "new-note"),
-  activity: owned(activityItems),
+  // The activity bar's Notes is the library's Pages: it stays, shown as Pages while notes is off.
+  activity: activityItems.all().find((c) => c.owner === "org.key.library" && c.data.id === "pages")?.native.look?.()?.title ?? "Pages",
   editing: !!seam<NotesEditing>("org.key.notes.editing"),
 });
-const ON = { views: 1, palette: true, activity: 1, editing: true };
-const OFF = { views: 0, palette: false, activity: 0, editing: false };
+const ON = { views: 1, palette: true, activity: "Notes", editing: true };
+const OFF = { views: 0, palette: false, activity: "Pages", editing: false };
 
 it("loads from the package through the shell's plugin index, with its key in its manifest", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");

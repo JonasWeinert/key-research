@@ -3,6 +3,7 @@
 // Workspace list, the Add-from-source and tag manager sheets and the palette's library rows. The
 // shell draws each through its contribution points.
 import { contributeActivityItem } from "../contributions/activity";
+import { isPluginEnabled } from "../contributions/lifecycle";
 import { useEffect, type ReactNode } from "react";
 import { lazyComponent } from "../lazy";
 import { shellUi } from "../actions-shell";
@@ -202,6 +203,15 @@ provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties });
 contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {
   current: (cx) => cx.section === "sources",
   run: (cx) => cx.openContent({ section: "sources", workspaceId: cx.workspaceId }),
+});
+// Pages: the sidebar's Workspace list (notes, canvases, pages), the library's so canvases and
+// pages keep their shortcut while notes is off; shown as Notes, as it always was, while it is on.
+// It was org.key.notes's `notes` item: the person's order and hidden choice follow it
+// (RENAMED_ACTIVITY, contributions/activity.tsx).
+contributeActivityItem(OWNER, { id: "pages", title: "Pages", icon: "doc", order: 500, when: "workspace.open" }, {
+  current: (cx) => cx.section === "note" || cx.section === "canvas",
+  run: (cx) => cx.revealSidebar("workspace"),
+  look: () => (isPluginEnabled("org.key.notes") ? { title: "Notes", icon: "note" } : undefined),
 });
 contributeActivityItem(OWNER, { id: "inbox", title: "Inbox", icon: "inbox", order: 300, when: "workspace.open" }, {
   current: (cx) => cx.section === "inbox",

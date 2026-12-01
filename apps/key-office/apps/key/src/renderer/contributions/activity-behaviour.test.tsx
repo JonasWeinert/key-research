@@ -33,7 +33,7 @@ const ids = () => arrangeActivity(activityItems.all()).map((a) => a.id);
 it("offers Library, Search, Inbox, Databases, Notes, Reviews, Agent and Settings", () => {
   expect(ids()).toEqual([
     "org.key.library/library", "org.key.search/search", "org.key.library/inbox", "org.key.databases/databases",
-    "org.key.notes/notes", "org.key.review/reviews", "org.key.agent/agent", "org.key.shell/settings",
+    "org.key.library/pages", "org.key.review/reviews", "org.key.agent/agent", "org.key.shell/settings",
   ]);
 });
 
@@ -78,6 +78,31 @@ it("draws the bar, runs items, moves them by keyboard, and drops a switched-off 
   await kernelPlugins.setEnabled({ pluginId: "org.key.review", enabled: true });
   await act(async () => draw());
   expect(labels()).toContain("Reviews");
+  act(() => root.unmount());
+  delete (window as unknown as { key?: unknown }).key;
+});
+
+it("keeps the library's Pages, shown as Notes while notes is on, with its old place and hiding", async () => {
+  (window as unknown as { key: unknown }).key = { action: async () => undefined };
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const context = cx({ section: "note" });
+  const draw = () => root.render(<ActivityBar cx={context} choice={{}} side="left" onOrder={() => {}} />);
+  const pages = () => host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.library/pages"]');
+  await act(async () => draw());
+  expect(pages()?.title).toBe("Notes");
+  expect(pages()?.getAttribute("aria-current")).toBe("page");
+  // Notes off: the shortcut to the sidebar's canvases and pages stays, as Pages.
+  await act(async () => void (await kernelPlugins.setEnabled({ pluginId: "org.key.notes", enabled: false })));
+  expect(pages()?.title).toBe("Pages");
+  await act(async () => pages()!.click());
+  expect(context.revealSidebar).toHaveBeenCalledWith("workspace");
+  await act(async () => void (await kernelPlugins.setEnabled({ pluginId: "org.key.notes", enabled: true })));
+  expect(pages()?.title).toBe("Notes");
+  // A choice made when it was notes' item still applies to it.
+  const arranged = arrangeActivity(activityItems.all(), { order: ["org.key.notes/notes"], hidden: ["org.key.notes/notes"] });
+  expect(arranged[0]).toMatchObject({ id: "org.key.library/pages", hidden: true });
   act(() => root.unmount());
   delete (window as unknown as { key?: unknown }).key;
 });

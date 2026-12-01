@@ -341,6 +341,30 @@
       }
     ]
   },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "store_notes",
+        "class": "interactive"
+      },
+      {
+        "command": "store_note",
+        "class": "interactive"
+      },
+      {
+        "command": "store_note_save",
+        "class": "interactive"
+      },
+      {
+        "command": "store_note_meta",
+        "class": "interactive"
+      },
+      {
+        "command": "store_note_delete",
+        "class": "interactive"
+      }
+    ]
+  },
   "owns": {
     "actions": [
       "note.*"
