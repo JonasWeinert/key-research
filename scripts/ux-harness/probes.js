@@ -133,7 +133,7 @@
     for (const el of all) {
       const s = getComputedStyle(el);
       if ((s.overflowX === "auto" || s.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 2) {
-        const tableish = el.matches("table, [role=grid], [role=table], .kx-db-scroll, .kx-table, .kx-table-scroll, .pdfjs-scroll, .cm-scroller, .xterm-viewport, .kx-canvas, [class*=timeline], [class*=board], [class*=calendar]") || el.querySelector(":scope > table, :scope > [role=grid]");
+        const tableish = el.matches("table, [role=grid], [role=table], .kx-db-scroll, .kx-list[data-layout=table], .key-user-database > .kx-list, .kx-table, .kx-table-scroll, .pdfjs-scroll, .cm-scroller, .xterm-viewport, .kx-canvas, [class*=timeline], [class*=board], [class*=calendar]") || el.querySelector(":scope > table, :scope > [role=grid]");
         out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish });
       }
       // Content running out of a visible-overflow box into a neighbour, or a clipped box with no
@@ -165,7 +165,9 @@
           if (o !== "visible") { clippedBy = n; break; }
         }
         const cr = clippedBy?.getBoundingClientRect();
-        if (!cr || r.right > cr.right + 2) out.outside.push({ ...describe(el), by: Math.round(r.right - rootRect.right) });
+        // Clipped by a box that itself ends inside the pane (a row's text, a table that scrolls
+        // sideways): not visible past the pane, so not a finding.
+        if (!cr || cr.right > rootRect.right + 2) out.outside.push({ ...describe(el), by: Math.round(r.right - rootRect.right) });
       }
     }
 
