@@ -22,8 +22,31 @@ pub struct ReviewSpec {
     pub searches: Vec<Search>,
     pub analyses: Vec<AnalysisSpec>,
     pub outputs: Vec<OutputRecord>,
+    /// Review-level state beyond the databases: protocol versions, pilots, assignments, saved
+    /// search strategies, duplicate pairs to check (port/bridge.rs reads and writes it).
+    pub extra: Extra,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Extra {
+    pub archived: bool,
+    pub created_by: String,
+    pub updated_at: i64,
+    /// Protocol versions: `{id, number, at, actor, note, protocol}` (the classic protocol).
+    pub versions: Vec<Json>,
+    /// Likely duplicate pairs to check: `{a, b, score, reason}`.
+    pub pairs: Vec<Json>,
+    /// Screening pilots and assignments (`Pilot`, `Assignment`).
+    pub pilots: Vec<Json>,
+    pub assignments: Vec<Json>,
+    /// Saved database search strategies: `{id, name, query, connectors, runs: […]}`.
+    pub strategies: Vec<Json>,
+    /// Saved analysis specifications of the classic analysis panel.
+    pub analyses: Vec<Json>,
+    /// Old exclusion reason ids and the criteria they became.
+    pub aliases: BTreeMap<String, String>,
+}
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ReviewDatabases {
@@ -40,6 +63,11 @@ pub struct Person {
     pub name: String,
     /// `lead`, `reviewer` or `arbiter`.
     pub role: String,
+    /// The finer roles: `owner`, `reviewer`, `tiebreaker` (a person may hold several).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub initials: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -56,11 +84,16 @@ pub struct Protocol {
     pub blind: bool,
     /// Review type: `systematic`, `scoping`, `rapid`, `umbrella`.
     pub kind: String,
+    /// Everything else the protocol says: the question's framework and parts, criteria with
+    /// their stages and metadata rules, screening rules per stage, keywords, labels and their
+    /// keys, shortcuts, the protocol plan, notes (port/bridge.rs maps it to the full protocol).
+    #[serde(flatten)]
+    pub more: serde_json::Map<String, Json>,
 }
 
 impl Default for Protocol {
     fn default() -> Self {
-        Protocol { question: String::new(), pico: BTreeMap::new(), eligibility: Vec::new(), registration: String::new(), reviewers_per_record: 2, blind: true, kind: "systematic".into() }
+        Protocol { question: String::new(), pico: BTreeMap::new(), eligibility: Vec::new(), registration: String::new(), reviewers_per_record: 2, blind: true, kind: "systematic".into(), more: Default::default() }
     }
 }
 
@@ -89,6 +122,12 @@ pub struct Search {
     pub found: usize,
     /// Rows it added (others were duplicates of rows already there).
     pub added: usize,
+    /// Removed with its records (they stay in the database, out of every count).
+    pub removed: bool,
+    /// What the import recorded beyond this: PRISMA group, file name, strategy, per-database
+    /// counts and kinds, the date searched, duplicates the run removed, a note.
+    #[serde(flatten)]
+    pub more: serde_json::Map<String, Json>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -118,13 +157,16 @@ fn plugin() -> PluginId {
 
 /// The manifest's `data` section, declared on first use in a workspace.
 pub fn declaration() -> Declaration {
-    serde_json::from_value(json!({ "version": 1, "collections": [{ "name": COLLECTION, "scope": "plugin", "schema": { "type": "object" } }] }))
+    serde_json::from_value(json!({ "version": 1, "collections": [{ "name": COLLECTION, "scope": "plugin", "schema": { "type": "object" } }, { "name": "journal", "scope": "plugin", "schema": { "type": "object" } }] }))
         .expect("the review's data declaration")
 }
 
 pub struct Specs<'a>(pub &'a Store);
 
 impl Specs<'_> {
+    pub fn ensure_declared(&self) -> Result<(), String> {
+        self.ensure()
+    }
     fn ensure(&self) -> Result<(), String> {
         let current = self.0.plugin_data_declaration(&plugin())?;
         if current.as_ref().is_none_or(|(state, d)| state != "active" || *d != declaration()) {

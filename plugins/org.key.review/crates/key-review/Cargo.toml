@@ -15,6 +15,11 @@ key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The ported engine (src/port): its queries over the projected records, text rules, and zip
+# exports (RevMan files, replication bundles).
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+regex = "1"
+zip = { version = "8.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Analysis projects: script hashes.
 sha2 = "0.10"
 # PNG figures rendered from the SVG ones.
@@ -22,5 +27,8 @@ resvg = { version = "0.45", default-features = false, features = ["text", "syste
 
 [dev-dependencies]
 tempfile = "3"
+# Tests read records files with the real parsers; at run time the host's `bibtex.records`
+# seam reads them (src/port/import.rs).
+key-biblio = { path = "../../../../crates/key-biblio" }
 # The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
 key-kernel = { path = "../../../../crates/key-kernel" }

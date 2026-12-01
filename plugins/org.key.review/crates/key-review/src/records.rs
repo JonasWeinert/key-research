@@ -3,7 +3,7 @@
 //! arbiter, and bound to a library source once included (docs/program/review-v2.md §1.2).
 use crate::dbs::{self, Databases, column, options, set};
 use crate::spec::{ReviewSpec, Search};
-use key_store::databases::{Column, DatabaseOp, Schema, SnapshotRow, person_cell_state, set_person_entry, PersonCellState};
+use key_store::databases::{DatabaseOp, Schema, SnapshotRow, person_cell_state, set_person_entry, PersonCellState};
 use key_store::duplicates::{MatchKind, Work, WorkIndex};
 use key_store::{Creator, ItemRef, SourceInput};
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,17 @@ fn person_config(spec: &ReviewSpec, choices: Json) -> Json {
     json!({ "options": choices, "blind": spec.protocol.blind, "required": spec.protocol.reviewers_per_record.max(1), "revealTo": spec.arbiters(), "audit": true })
 }
 
+/// Per-reviewer screening detail: `{reasons, other, note, evidence, version, auto}`.
+fn note_config(spec: &ReviewSpec) -> Json {
+    json!({ "blind": spec.protocol.blind, "required": 1, "revealTo": spec.arbiters(), "audit": true })
+}
+
+/// The protocol's labels as options.
+pub fn labels(spec: &ReviewSpec) -> Json {
+    let labels: Vec<String> = spec.protocol.more.get("labelOptions").or_else(|| spec.protocol.more.get("labels")).and_then(|l| serde_json::from_value(l.clone()).ok()).unwrap_or_default();
+    Json::Array(labels.iter().map(|l| json!({ "id": l, "label": l })).collect())
+}
+
 /// The records database's columns and views for a review.
 pub fn schema(spec: &ReviewSpec) -> Schema {
     let found = options(&spec.searches.iter().map(|s| (s.id.as_str(), s.label.as_str())).collect::<Vec<_>>());
@@ -100,37 +111,80 @@ pub fn schema(spec: &ReviewSpec) -> Schema {
         column("reason", "Exclusion reason", "select", json!({ "options": reasons(spec), "audit": true })),
         column("fulltext", "Retrieval", "select", json!({ "options": options(RETRIEVAL) })),
         column("duplicateOf", "Duplicate of", "text", json!({})),
+        // More of the record's description (records files and exports carry them).
+        column("volume", "Volume", "text", json!({})),
+        column("issue", "Issue", "text", json!({})),
+        column("pages", "Pages", "text", json!({})),
+        column("url", "URL", "url", json!({})),
+        column("itemType", "Type", "text", json!({})),
+        column("language", "Language", "text", json!({})),
+        column("extra", "More details", "text", json!({ "json": true })),
+        // Screening beyond the decision: each reviewer's reasons, note and evidence; the
+        // arbiter's resolution; labels, notes, flags to screen again, removal, provenance.
+        column("tiabNote", "Title/abstract notes", "personCell", note_config(spec)),
+        column("ftNote", "Full-text notes", "personCell", note_config(spec)),
+        column("tiabResolved", "Title/abstract resolution", "text", json!({ "json": true, "audit": true })),
+        column("ftResolved", "Full-text resolution", "text", json!({ "json": true, "audit": true })),
+        column("reasons", "Exclusion reasons", "multiSelect", json!({ "options": reasons(spec), "audit": true })),
+        column("labels", "Labels", "multiSelect", json!({ "options": labels(spec) })),
+        column("notes", "Notes", "text", json!({ "json": true, "audit": true })),
+        column("flags", "Screen again", "text", json!({ "json": true })),
+        column("removed", "Removed", "text", json!({ "audit": true })),
+        column("studyOf", "Report of", "text", json!({})),
+        column("origin", "Origin", "text", json!({ "json": true })),
+        column("dup", "Duplicate check", "text", json!({ "json": true })),
+        column("filled", "Filled from", "text", json!({ "json": true })),
+        column("fulltextFile", "Full-text file", "text", json!({ "json": true })),
+        column("fulltextStatus", "Full-text status", "text", json!({ "audit": true })),
+        column("fulltextReason", "Not retrieved because", "text", json!({})),
+        column("ai", "AI suggestions", "text", json!({ "json": true })),
     ];
     let shown = |ids: &[&str]| Json::Array(ids.iter().map(|id| json!({ "id": id, "width": if *id == "title" { 320 } else { 140 }, "hidden": false, "pinned": *id == "title" })).collect());
     let views = vec![
         json!({ "id": "screening", "name": "Screening", "layout": "board", "group": "stage", "sorts": [],
-                "filter": { "kind": "Condition", "column": "stage", "op": "isNot", "value": "duplicate" },
+                "filter": { "kind": "condition", "column": "stage", "op": "isNot", "value": "duplicate" },
                 "columns": shown(&["title", "authors", "year", "venue", "tiab", "ft"]) }),
         json!({ "id": "conflicts", "name": "Conflicts", "layout": "table", "group": null, "sorts": [],
-                "filter": { "kind": "Any", "filters": [
-                    { "kind": "Condition", "column": "tiab", "op": "conflict", "value": null },
-                    { "kind": "Condition", "column": "ft", "op": "conflict", "value": null } ] },
+                "filter": { "kind": "any", "filters": [
+                    { "kind": "condition", "column": "tiab", "op": "conflict", "value": null },
+                    { "kind": "condition", "column": "ft", "op": "conflict", "value": null } ] },
                 "columns": shown(&["title", "stage", "tiab", "ft", "ftReason"]) }),
         json!({ "id": "overview", "name": "Overview", "layout": "table", "group": null, "sorts": [], "filter": null,
                 "columns": shown(&["title", "authors", "year", "venue", "doi", "found", "stage", "tiabFinal", "ftFinal", "reason", "fulltext"]) }),
         json!({ "id": "included", "name": "Included", "layout": "table", "group": null, "sorts": [],
-                "filter": { "kind": "Condition", "column": "stage", "op": "is", "value": "included" },
+                "filter": { "kind": "condition", "column": "stage", "op": "is", "value": "included" },
                 "columns": shown(&["title", "authors", "year", "venue", "doi", "fulltext"]) }),
     ];
     Schema { columns, title_column: "title".into(), done_column: None, views }
 }
 
-/// Columns whose config follows the spec (team, reasons, searches): rewritten when it changes.
+/// Columns whose config follows the spec (team, reasons, searches, labels).
+const FOLLOWS_SPEC: &[&str] = &["found", "tiab", "ft", "ftReason", "reason", "reasons", "labels", "tiabNote", "ftNote"];
+
+/// Columns whose config follows the spec (team, reasons, searches): rewritten when it changes;
+/// columns the database lacks are added and the review's views' filters brought up to date.
 pub fn sync_schema(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<(), String> {
     let wanted = schema(spec);
     let current = dbs.schema(&spec.databases.records)?;
-    let ops: Vec<DatabaseOp> = wanted
-        .columns
-        .into_iter()
-        .filter(|w| matches!(w.id.as_str(), "found" | "tiab" | "ft" | "ftReason" | "reason"))
-        .filter(|w| current.columns.iter().any(|c| c.id == w.id && c.config != w.config))
-        .map(|column: Column| DatabaseOp::UpdateColumn { column })
-        .collect();
+    let mut ops: Vec<DatabaseOp> = Vec::new();
+    for w in wanted.columns {
+        match current.columns.iter().find(|c| c.id == w.id) {
+            // Columns added since the database was made.
+            None => ops.push(DatabaseOp::AddColumn { column: w, index: None }),
+            Some(c) if c.config != w.config && FOLLOWS_SPEC.contains(&w.id.as_str()) => ops.push(DatabaseOp::UpdateColumn { column: w }),
+            Some(_) => {}
+        }
+    }
+    // The review's own views, as they now read (the user's own views stay).
+    for view in wanted.views {
+        if let Some(have) = current.views.iter().find(|v| v["id"] == view["id"]) {
+            if have["filter"] != view["filter"] {
+                let mut next = have.clone();
+                next["filter"] = view["filter"].clone();
+                ops.push(DatabaseOp::UpdateView { view: next });
+            }
+        }
+    }
     if !ops.is_empty() {
         dbs.apply(&spec.databases.records, &ops, None)?;
     }

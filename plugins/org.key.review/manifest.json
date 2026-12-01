@@ -1445,6 +1445,5584 @@
           "type": "object"
         },
         "result": {}
+      },
+      {
+        "name": "review.summaries",
+        "title": "List reviews with counts",
+        "description": "List the workspace's reviews with their record and screening counts.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.import",
+        "title": "Open a review file",
+        "description": "Create a review from an exported review file's text (or a path to it).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "path": {
+              "type": "string",
+              "description": "A file to read instead of text"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.lookup",
+        "title": "Look a record up",
+        "description": "Look a DOI or PubMed id up for a review record's details; null when nothing is found.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "doi": {
+              "type": "string"
+            },
+            "pmid": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.forSource",
+        "title": "Review records of a source",
+        "description": "List the review records linked to an explicit library source.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.suggestionsForSource",
+        "title": "Review records that may be a source",
+        "description": "List review records that may be an explicit library source, to confirm or reject.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "sourceId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.summary",
+        "title": "Read a review's summary",
+        "description": "Read a review's summary (counts, stages, team, protocol, imports) as a person sees it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.stamp",
+        "title": "Read a review's stamp",
+        "description": "Read how many events a review has and its latest, to tell whether it changed elsewhere.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.archive",
+        "title": "Archive a review",
+        "description": "Archive or restore a review.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "archived",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.impact",
+        "title": "Protocol change impact",
+        "description": "Report what saving a protocol would change: a new version and how many decisions it affects.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "protocol": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "protocol"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.save",
+        "title": "Save the protocol",
+        "description": "Save the full protocol, as a new version when screening has begun, optionally flagging decisions to screen again.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "note": {
+              "type": "string"
+            },
+            "protocol": {},
+            "rescreen": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "protocol",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.template",
+        "title": "Read a protocol template",
+        "description": "Parse a protocol template's text.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "text"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.forms.templates",
+        "title": "Extraction form templates",
+        "description": "List the extraction form templates.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.criteria",
+        "title": "Suggest criteria",
+        "description": "Suggest criteria for a question, one per element of its framework.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "question": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "question"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.previewFile",
+        "title": "Preview a records file",
+        "description": "Read a records file's format, count and first records without importing it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "fileName": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "path": {
+              "type": "string",
+              "description": "A file to read instead of text"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.importFile",
+        "title": "Import a records file",
+        "description": "Import a records file's records (RIS, BibTeX, EndNote, PubMed, MODS, CSV, CSL-JSON) as a search.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batch": {},
+            "fileName": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "path": {
+              "type": "string",
+              "description": "A file to read instead of text"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.importLibrary",
+        "title": "Import library sources",
+        "description": "Import library sources, by ids or a library query, as a search.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batch": {},
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "query": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.importInbox",
+        "title": "Import Inbox items",
+        "description": "Import Inbox items as a search.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batch": {},
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.runs",
+        "title": "Database search runs",
+        "description": "List recent database search runs to import from.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.importRun",
+        "title": "Import a database run",
+        "description": "Import a database search run's works (all, or the given work keys; only new ones for an update search).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batch": {},
+            "keys": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "onlyNew": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "runId": {
+              "type": "string"
+            },
+            "searchId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "runId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.save",
+        "title": "Save a search strategy",
+        "description": "Record a database search strategy with the review.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "search": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "search",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.remove",
+        "title": "Remove a search's records",
+        "description": "Remove an imported search's records from every count (they stay, marked removed).",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batchId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "batchId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.origin",
+        "title": "Set a search's origin",
+        "description": "Set where a search's records came from (PRISMA group and name).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "batchId": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "batchId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.origin",
+        "title": "Set records' origin",
+        "description": "Set where records came from; an empty group clears it.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "group": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.duplicates.pairs",
+        "title": "Duplicate pairs",
+        "description": "List pairs of records that may be duplicates, a page at a time.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.duplicates.resolve",
+        "title": "Resolve a duplicate pair",
+        "description": "Mark a pair as duplicates (keeping one), distinct, or restore it.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "b": {
+              "type": "string"
+            },
+            "choice": {
+              "type": "string"
+            },
+            "keep": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "a",
+            "b",
+            "choice",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.duplicates",
+        "title": "Duplicates",
+        "description": "Read the groups of duplicates and how many pairs remain to check.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.list",
+        "title": "List records",
+        "description": "List records matching a query as a person sees them (blind entries hidden).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "query": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.queue",
+        "title": "Screening queue",
+        "description": "List the record ids a person has to screen at a phase.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "filter": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "phase"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.record",
+        "title": "Read a record",
+        "description": "Read one record at a phase as a person sees it (other reviewers' blind entries hidden).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "phase"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.remove",
+        "title": "Remove records",
+        "description": "Remove records from the review with a reason, or restore them.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "removed": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.edit",
+        "title": "Edit a record",
+        "description": "Edit a record's metadata fields.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "fields": {},
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "fields",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.studyLink",
+        "title": "Link reports of a study",
+        "description": "Mark a record as a report of another record's study, or unlink it with null.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyOf": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.fillMissing",
+        "title": "Fill missing details",
+        "description": "Fill records' missing details from their duplicates and the library.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.enrich",
+        "title": "Enrich a record",
+        "description": "Fill a record's fields from a lookup, optionally replacing what it has.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "fields": {},
+            "from": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "replace": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "fields",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.decideMany",
+        "title": "Screen records",
+        "description": "Record a screening decision on records at a phase, with reasons, a note and evidence.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "evidence": {
+              "items": {},
+              "type": "array"
+            },
+            "note": {
+              "type": "string"
+            },
+            "other": {
+              "type": "string"
+            },
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "value": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "phase",
+            "value",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.undo",
+        "title": "Undo my last decision",
+        "description": "Undo the person's latest decision or link change in the review.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.retract",
+        "title": "Take a decision back",
+        "description": "Retract one decision of a record by its event id.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "eventId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "eventId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.resolveWith",
+        "title": "Resolve with reasons",
+        "description": "Resolve reviewers' conflicting decisions on a record at a phase, with reasons and a note.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "note": {
+              "type": "string"
+            },
+            "other": {
+              "type": "string"
+            },
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "value": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "phase",
+            "value",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.reopen",
+        "title": "Reopen a record",
+        "description": "Reopen a record's resolved decision at a phase.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "phase",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.note",
+        "title": "Note on a record",
+        "description": "Add a note to a record, or replace one by its id.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "noteId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "text",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.labels",
+        "title": "Label records",
+        "description": "Add and remove labels on records.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "add": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "remove": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.records.flagsClear",
+        "title": "Clear flags",
+        "description": "Clear records' flags to screen again at a phase.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "phase",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.pilot.create",
+        "title": "Draw a screening pilot",
+        "description": "Draw a screening pilot of a size for reviewers at a phase.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "reviewers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "size": {
+              "type": "number"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "phase",
+            "size",
+            "reviewers",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.pilot.set",
+        "title": "Open or close a pilot",
+        "description": "Open or close a screening pilot.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "open": {
+              "type": "boolean"
+            },
+            "pilotId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "pilotId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.assign",
+        "title": "Assign screening",
+        "description": "Assign a phase's records to everyone or split them by share, with a double-screened percentage.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "double": {
+              "type": "number"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "reviewers": {
+              "items": {},
+              "type": "array"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "phase",
+            "mode",
+            "reviewers",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.agreement",
+        "title": "Reviewer agreement",
+        "description": "Read reviewers' agreement (kappa) at a phase, optionally within a pilot.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "pilotId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "phase"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.audit",
+        "title": "Decision history",
+        "description": "Read the review's decision history, a page at a time, newest first.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.set",
+        "title": "Set full-text status",
+        "description": "Set a record's full-text status or reason, or link a library source as its full text.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.list",
+        "title": "Full texts",
+        "description": "List records' full texts with what is still needed.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.match",
+        "title": "Match dropped files",
+        "description": "Propose which records dropped files are the full texts of.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "items": {},
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "files"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.csv",
+        "title": "Read a full-text CSV",
+        "description": "Read a CSV that names records' full-text files.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "items": {},
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "text",
+            "files"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.attach",
+        "title": "Attach a full text",
+        "description": "Attach a file as a record's full text (sharing it with a linked source).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "name": {
+              "type": "string"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "ownedTemp": {
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.detach",
+        "title": "Detach a full text",
+        "description": "Detach a record's full text.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.info",
+        "title": "Full-text file",
+        "description": "Read where a record's full text is, its type and whether it exists.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.toLibrary",
+        "title": "Full text to library",
+        "description": "Add a record's full text to the library as a source linked to it.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.check",
+        "title": "Check a found PDF",
+        "description": "Check whether a found PDF is the record's work, another record's or unknown.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "file": {},
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.reconcile",
+        "title": "Reconcile a full text",
+        "description": "Settle a full text that differs between a record and its linked source by the chosen side.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "choice": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "choice",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.link",
+        "title": "Link to the library",
+        "description": "Link records to library sources, adding them where needed.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rowIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowIds",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.refresh",
+        "title": "Refresh links",
+        "description": "Link records to the library sources that are the same work and report conflicts.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.changes",
+        "title": "Link changes",
+        "description": "Read which linked records' sources changed since a stamp.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "since": {
+              "type": "number"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.diff",
+        "title": "Compare with the source",
+        "description": "Compare a record's details with its linked source's; null when it is not linked.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.pending",
+        "title": "Pending link differences",
+        "description": "Count each linked record's differences from its source.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.take",
+        "title": "Take fields",
+        "description": "Take chosen fields from a record or its linked source into the other.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "fields": {
+              "items": {},
+              "type": "array"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "fields",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.suggestions",
+        "title": "Link suggestions",
+        "description": "List records likely in the library already, to confirm.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.confirm",
+        "title": "Confirm a link",
+        "description": "Confirm that a record is a library source.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "sourceId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.reject",
+        "title": "Reject a link",
+        "description": "Reject a suggestion that a record is a library source.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "sourceId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.unlink",
+        "title": "Unlink",
+        "description": "Unlink a record from its library source.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "origin": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.links.undo",
+        "title": "Undo a link change",
+        "description": "Undo (or redo) the latest link change.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "redo": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.highlights",
+        "title": "Highlights",
+        "description": "Read the highlights on a record's full text.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.highlights.apply",
+        "title": "Save highlights",
+        "description": "Save and delete highlights on a record's full text.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "deleted": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "upserts": {
+              "items": {},
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "upserts",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.highlights.carry",
+        "title": "Carry highlights",
+        "description": "Copy a record's highlights to its linked source, or take them back.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "carry": {
+              "type": "boolean"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "carry",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.studies",
+        "title": "Included studies",
+        "description": "List the included studies as a person sees them.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.record",
+        "title": "A study's extraction",
+        "description": "Read a record's forms and answers as a person sees them.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.answer",
+        "title": "Answer a form field",
+        "description": "Record an answer to a form field, with its quote, page and place in the full text.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "fieldId": {
+              "type": "string"
+            },
+            "final": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "formId": {
+              "type": "string"
+            },
+            "page": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourcePos": {},
+            "suggested": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "value": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "formId",
+            "fieldId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.complete",
+        "title": "Complete a form",
+        "description": "Mark a record's form complete.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "formId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "formId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.preview",
+        "title": "Preview a form",
+        "description": "Read which of a form's fields show for answers.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "answers": {},
+            "form": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "form",
+            "answers"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.targets",
+        "title": "Fields a passage can fill",
+        "description": "Suggest the form fields a selected passage can fill.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "focus": {},
+            "forms": {
+              "items": {},
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "values": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "text"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.extraction.parse",
+        "title": "Read a passage's numbers",
+        "description": "Read the numbers, estimates and intervals in a selected passage.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "text"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.xpilot.create",
+        "title": "Draw an extraction pilot",
+        "description": "Draw an extraction pilot of a size for extractors and forms.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "extractors": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "formIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "size": {
+              "type": "number"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "size",
+            "extractors",
+            "formIds",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.xpilot.close",
+        "title": "Close an extraction pilot",
+        "description": "Close an extraction pilot, as piloted or not.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "pilotId": {
+              "type": "string"
+            },
+            "piloted": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "pilotId",
+            "piloted",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.xpilots",
+        "title": "Extraction pilots",
+        "description": "List extraction pilots and their agreement.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.contacts",
+        "title": "Author contacts",
+        "description": "List contacts with study authors, for one record or all.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rowId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.contacts.save",
+        "title": "Save a contact",
+        "description": "Save a contact with a study's authors.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "contact": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "contact",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.outcomes",
+        "title": "Outcomes",
+        "description": "List extracted outcomes with their timepoints and study counts.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.analyse",
+        "title": "Pool an outcome",
+        "description": "Pool an outcome's studies with the requested options.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "request": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "request"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.analyses.save",
+        "title": "Save an analysis",
+        "description": "Save an analysis specification of the outcome analysis panel with the review.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "analysis": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "analysis",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.moderators",
+        "title": "Moderators",
+        "description": "List the study characteristics usable as moderators.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.synthesis",
+        "title": "Advanced synthesis",
+        "description": "Run an advanced synthesis (meta-regression, sensitivity, publication bias, dependence) on a request.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "request": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "request"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.convert",
+        "title": "Convert statistics",
+        "description": "Convert reported statistics into an effect size.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "request": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "request"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.conversions",
+        "title": "Effect-size conversions",
+        "description": "List the effect-size conversions and their inputs.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.exportR",
+        "title": "Export an R script",
+        "description": "Export an outcome analysis as an R project.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "spec": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "spec"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.revman",
+        "title": "Export for RevMan",
+        "description": "Export the review for RevMan, with its problems.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.studies.export",
+        "title": "Export studies",
+        "description": "Export included, excluded or all studies as RIS, BibTeX or CSV.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "which": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "format",
+            "which"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.bundle",
+        "title": "Replication bundle",
+        "description": "Export the review with its plots and current analysis, optionally anonymised.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "anonymise": {
+              "type": "boolean"
+            },
+            "current": {},
+            "plots": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.migrate.preview",
+        "title": "Preview a migration",
+        "description": "Read another tool's export (Covidence, Rayyan) before migrating it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "path": {
+              "type": "string",
+              "description": "A file to read instead of text"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.migrate",
+        "title": "Migrate from another tool",
+        "description": "Migrate records and decisions from another tool's export with a field mapping.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "mapping": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "path": {
+              "type": "string",
+              "description": "A file to read instead of text"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "mapping",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.export",
+        "title": "Export a review file",
+        "description": "Export a review file of a kind (review, screening, audit, template, extraction, dictionary, outcomes, PRISMA …) as a person sees it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.toolSave",
+        "title": "Save a risk-of-bias tool",
+        "description": "Save a custom risk-of-bias tool (a package the user owns).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "tool": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "tool",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.toolDelete",
+        "title": "Delete a risk-of-bias tool",
+        "description": "Delete a custom risk-of-bias tool.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "toolId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "toolId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.study",
+        "title": "A study's risk-of-bias plan",
+        "description": "Set a study's risk-of-bias tool and results to assess.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "plan": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId",
+            "plan",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.evidence",
+        "title": "Risk-of-bias quote",
+        "description": "Save or remove a quote supporting a domain's judgement.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "evidence": {},
+            "removed": {
+              "type": "boolean"
+            },
+            "result": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.complete",
+        "title": "Complete an assessment",
+        "description": "Mark a study's assessment complete or not.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "complete": {
+              "type": "boolean"
+            },
+            "result": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId",
+            "complete",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.migrate",
+        "title": "Migrate assessments",
+        "description": "Move earlier risk-of-bias assessments to the current model (there are none: answers nothing to migrate).",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.analyse",
+        "title": "Pool by risk of bias",
+        "description": "Pool an outcome by risk of bias (subgroups or restriction).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string"
+            },
+            "options": {},
+            "outcome": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "subgroups": {
+              "type": "boolean"
+            },
+            "timepoint": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "outcome",
+            "subgroups",
+            "mode"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.list",
+        "title": "GRADE ratings",
+        "description": "List outcomes with their GRADE certainty ratings.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.get",
+        "title": "An outcome's GRADE rating",
+        "description": "Read one outcome's GRADE rating and its evidence.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "key"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.save",
+        "title": "Save a GRADE rating",
+        "description": "Save an outcome's GRADE rating.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "rating": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rating",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.delete",
+        "title": "Delete a GRADE rating",
+        "description": "Delete an outcome's GRADE rating.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "key": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "key",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.order",
+        "title": "Order outcomes",
+        "description": "Set the order of outcomes in the summary of findings.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "order": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "order",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.sof",
+        "title": "Summary of findings",
+        "description": "Read the summary-of-findings table.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.chase.view",
+        "title": "Citation searching",
+        "description": "Read citation-chasing rounds and seeds.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.chase.start",
+        "title": "Chase citations",
+        "description": "Start chasing citations from seed records, backward, forward or both.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "direction": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "seedIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "seedIds",
+            "direction"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.chase.status",
+        "title": "Chasing progress",
+        "description": "Read a citation-chasing job's progress.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "jobId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "jobId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.chase.cancel",
+        "title": "Cancel chasing",
+        "description": "Cancel a citation-chasing job.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "jobId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "jobId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.chase.import",
+        "title": "Import chased works",
+        "description": "Import a finished chasing job's works as records of a citation-searching round.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "jobId": {
+              "type": "string"
+            },
+            "orderByLinks": {
+              "type": "boolean"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "jobId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.ai.use",
+        "title": "AI use",
+        "description": "Read the log of AI suggestions and audits.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.ai.auditDraw",
+        "title": "Draw an AI audit",
+        "description": "Draw a sample of AI-assisted decisions to check by hand.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "minimum": {
+              "type": "number"
+            },
+            "percent": {
+              "type": "number"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ],
+              "description": "tiab: title and abstract; ft: full text"
+            },
+            "task": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "task",
+            "phase",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.ai.auditClose",
+        "title": "Close an AI audit",
+        "description": "Close an AI audit.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "auditId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "auditId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.conduct",
+        "title": "Conduct checks",
+        "description": "Read the review's conduct checks.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.conduct.dismiss",
+        "title": "Dismiss a check",
+        "description": "Dismiss (or restore) a conduct check with a reason.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "check": {
+              "type": "string"
+            },
+            "dismissed": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "check",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.conduct.retractions",
+        "title": "Check retractions",
+        "description": "Check records' DOIs for retractions and flag them.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.checklist",
+        "title": "Reporting checklists",
+        "description": "Read the reporting checklists (PRISMA 2020, abstracts, scoping, living) and their notes.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.checklist.note",
+        "title": "Checklist note",
+        "description": "Write where a checklist item is reported.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "item": {
+              "type": "string"
+            },
+            "list": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "list",
+            "item",
+            "location",
+            "text",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.doc",
+        "title": "Protocol document",
+        "description": "Read the protocol as a document.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.register",
+        "title": "Register the protocol",
+        "description": "Record the protocol's registration.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "registration": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "registration",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.protocol.unregister",
+        "title": "Unregister the protocol",
+        "description": "Remove the protocol's registration.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.report",
+        "title": "Search report",
+        "description": "Read the PRISMA-S search report: sources, peer review and prior work.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.source",
+        "title": "Search source details",
+        "description": "Save a search source's details.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "detail": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "detail",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.peerReview",
+        "title": "Search peer review",
+        "description": "Save or delete a search peer-review entry; answers its id.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "entry": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "entry",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.search.prior",
+        "title": "Prior work",
+        "description": "Save or delete a prior-work entry; answers its id.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "entry": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "entry",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.report.export",
+        "title": "Export a report",
+        "description": "Export a reporting document of a kind.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.reader.follow",
+        "title": "Readers follow shared files",
+        "description": "Which of the given full-text files a linked record and source no longer share, and the file each now reads (open readers follow it).",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "hashes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Content hashes of the files open readers show"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "hashes"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.overview",
+        "title": "Risk-of-bias overview (assessors)",
+        "description": "Read every study's risk-of-bias assessments of the assessor model (several assessors, blinding) as a person sees them.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.assessment",
+        "title": "A study's assessment (assessors)",
+        "description": "Read a study result's risk-of-bias assessment of the assessor model as a person sees it.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "result": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.classicAnswer",
+        "title": "Answer as an assessor",
+        "description": "Answer a domain's signalling question (or the domain) for a study result as one of several assessors.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "question": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "result": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "support": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId",
+            "domain",
+            "value",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.final",
+        "title": "Consensus judgement",
+        "description": "Set a domain's consensus judgement between assessors, with a note.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "domain": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            },
+            "result": {
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "studyId": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "studyId",
+            "domain",
+            "value",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.classicSetup",
+        "title": "Assessors and blinding",
+        "description": "Set the assessor model's tool, assessors and blinding.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "person": {
+              "type": "string",
+              "description": "The team member acting or viewing"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "setup": {},
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.classicTools",
+        "title": "Tools of the assessor model",
+        "description": "List the assessor model's tools: the shipped ones, the review's own and a blank one.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.rob.plots",
+        "title": "Assessor-model plots",
+        "description": "Read the traffic-light and summary plots of the assessor model for a tool and result.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "options": {},
+            "result": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "toolId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "toolId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.grade.preview",
+        "title": "Preview a GRADE rating",
+        "description": "Read the certainty a GRADE rating of an extracted outcome would give.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "rating": {},
+            "reviewId": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rating"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.ai.suggest",
+        "title": "Suggest a screening decision",
+        "description": "Ask the AI service for a record's screening decision at a stage, with a score and rationale, and log the call in the review's AI use. The review is named by its explicit reviewId.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "phase": {
+              "enum": [
+                "tiab",
+                "ft"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "phase"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "review.ai.extract",
+        "title": "Suggest a form's answers",
+        "description": "Ask the AI service to answer a record's extraction form from its full text, saving the answers as suggestions and logging the call. The review is named by its explicit reviewId.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "formId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId",
+            "formId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "review.fulltext.bytes",
+        "title": "Read a full text",
+        "description": "Read a record's full-text file (the review's own, else its library source's) as bytes. The review is named by its explicit reviewId.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.duplicates.unfold",
+        "title": "Unfold a duplicate",
+        "description": "Unfold a record folded into another as its duplicate: the two are marked distinct and it is screened on its own.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "rowId": {
+              "type": "string"
+            },
+            "person": {
+              "type": "string",
+              "description": "Who unfolds it (the lead when absent)"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "rowId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.find",
+        "title": "Find full texts",
+        "description": "Look for the full texts of records that need one (all, or the rows given), through Key's PDF finder, attaching each PDF found; answers a job to follow.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "type": "string"
+            },
+            "rowIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "person": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "reviewId",
+            "person"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.findStatus",
+        "title": "Full-text finding progress",
+        "description": "Read a full-text finding job's progress: done, total, found, and the pages to open by hand.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "jobId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "jobId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.fulltext.findCancel",
+        "title": "Stop finding full texts",
+        "description": "Stop a full-text finding job after the record in hand.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "jobId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "jobId"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.outbox.put",
+        "title": "Send an output to the browser",
+        "description": "Put a review output (its block: HTML, text, LaTeX or TikZ, SVG or PNG image, marker, link) in the browser bridge's outbox; the paired extension takes it, inserts it into the open document and acknowledges it.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "block": {
+              "type": "object",
+              "description": "The output's payload: {html?, text?, latex?, image?: {svg?, pngBase64?, alt?}, marker, link}"
+            },
+            "target": {
+              "type": "object",
+              "description": "Hints: {editor: overleaf | googleDocs | generic, url?}"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "block"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "review.outbox.status",
+        "title": "Output delivery",
+        "description": "Read whether the browser took an output from the outbox: pending, inserted, failed or expired, with what the extension said.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {}
       }
     ]
   },
@@ -1466,6 +7044,13 @@
     "collections": [
       {
         "name": "reviews",
+        "scope": "plugin",
+        "schema": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "journal",
         "scope": "plugin",
         "schema": {
           "type": "object"

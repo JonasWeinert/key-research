@@ -20,28 +20,40 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 pub struct Review {
-    dbs: Box<dyn Databases>,
+    dbs: Arc<dyn Databases>,
     runs: Option<Service>,
     workspace: PathBuf,
     jobs: Jobs,
+    /// The ported features (src/port): their state is projected from these databases.
+    /// Leaked once per host: citation-chasing jobs outlive a command.
+    classic: &'static crate::port::Reviews,
+    library: crate::port::host::Library,
 }
 
 impl Review {
     pub fn start(host: &Host) -> Result<Arc<dyn Instance>, String> {
-        let dbs: Box<dyn Databases> = match host.service("library.databases") {
-            Some(seam) => Box::new(SeamDatabases { store: host.store.clone(), seam }),
-            None => Box::new(StoreDatabases(host.store.clone())),
+        let dbs: Arc<dyn Databases> = match host.service("library.databases") {
+            Some(seam) => Arc::new(SeamDatabases { store: host.store.clone(), seam }),
+            None => Arc::new(StoreDatabases(host.store.clone())),
         };
         // The store lives in the workspace's `.key` folder once it is set up; analysis
         // projects belong in the workspace itself, where the user sees them.
         let root = host.store.root();
         let workspace = if root.file_name().is_some_and(|n| n == ".key") { root.parent().unwrap_or(root) } else { root }.to_path_buf();
-        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())) }))
+        let classic: &'static crate::port::Reviews = Box::leak(Box::new(crate::port::Reviews::over(dbs.clone())?));
+        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())), classic, library: crate::port::host::Library::new(host) }))
     }
 
     /// For tests and tools: a review engine straight over a store, with its own workspace folder.
     pub fn over(store: key_store::Store, workspace: PathBuf) -> Self {
-        Review { dbs: Box::new(StoreDatabases(store)), runs: None, workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())) }
+        let dbs: Arc<dyn Databases> = Arc::new(StoreDatabases(store.clone()));
+        let classic: &'static crate::port::Reviews = Box::leak(Box::new(crate::port::Reviews::over(dbs.clone()).expect("the review engine's state")));
+        Review { dbs, runs: None, workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())), classic, library: crate::port::host::Library::none(store) }
+    }
+
+    /// The ported features' store (tests).
+    pub fn classic(&self) -> &'static crate::port::Reviews {
+        self.classic
     }
 
     fn specs(&self) -> Specs<'_> {
@@ -243,7 +255,7 @@ impl Review {
                 let mut spec = ReviewSpec { id: format!("rv_{}", key_store::new_id()), title: arg(a, "title")?, created_at: now(), ..Default::default() };
                 spec.team = arg::<Option<Vec<Person>>>(a, "team")?.unwrap_or_default();
                 if spec.team.is_empty() {
-                    spec.team.push(Person { id: "p1".into(), name: arg::<Option<String>>(a, "ownerName")?.unwrap_or_else(|| "Lead".into()), role: "lead".into() });
+                    spec.team.push(Person { id: "p1".into(), name: arg::<Option<String>>(a, "ownerName")?.unwrap_or_else(|| "Lead".into()), role: "lead".into(), ..Default::default() });
                 }
                 if let Some(protocol) = arg::<Option<Protocol>>(a, "protocol")? {
                     spec.protocol = protocol;
@@ -270,7 +282,25 @@ impl Review {
                 records::sync_schema(dbs, &spec)?;
                 json!(spec)
             }
-            "review_delete" => json!({ "deleted": self.specs().delete(&arg::<String>(a, "reviewId")?)? }),
+            "review_delete" => {
+                let id: String = arg(a, "reviewId")?;
+                crate::port::journal::delete(dbs.store(), &id)?;
+                json!({ "deleted": self.specs().delete(&id)? })
+            }
+            // Review v1's assessments had no v2 data to move (there were no v1 reviews): kept as
+            // an action so callers still get an answer.
+            // A record folded into another as its duplicate, unfolded: the two are marked
+            // distinct and the record is screened again on its own.
+            "review_duplicates_unfold" => {
+                let id: String = arg(a, "reviewId")?;
+                let row: String = arg(a, "rowId")?;
+                let spec = self.spec(a)?;
+                let person = arg::<Option<String>>(a, "person")?.or_else(|| spec.arbiters().into_iter().next()).ok_or("Name who unfolds it")?;
+                let of = self.classic.read(&id, |s, _| Ok(s.record(&row).and_then(|r| r.dup_of.clone())))?.ok_or("This record is not folded into another")?;
+                self.classic.resolve_pair(&id, &row, &of, "distinct", None, &person)?;
+                json!({ "rowId": row, "unfolded": of })
+            }
+            "review_rob_migrate" => json!({ "migrated": 0, "message": "Nothing to migrate: every risk-of-bias assessment is already in the review's risk-of-bias databases." }),
             "review_search_import" => {
                 let id: String = arg(a, "reviewId")?;
                 let run_id: String = arg(a, "runId")?;
@@ -501,7 +531,20 @@ impl Review {
                 json!({ "document": document, "refreshed": refreshed })
             }
             "review_output_snippet" => json!(self.snippet(&self.spec(a)?, &arg::<String>(a, "section")?)?),
-            other => return Err(format!("Unknown review command {other}")),
+            other => match crate::port::actions::classic_command(other) {
+                Some(v1) => {
+                    let mut args = crate::port::actions::classic_args(a);
+                    if matches!(v1.as_str(), "review_import_file" | "review_preview_file" | "review_migrate_preview" | "review_migrate" | "review_import_review") {
+                        crate::port::actions::read_path(&mut args)?;
+                    }
+                    let root = self.dbs.store().root().to_path_buf();
+                    match crate::port::host::commands::dispatch(&root, self.classic, &self.library, &v1, &args) {
+                        Some(result) => result?,
+                        None => return Err(format!("Unknown review command {other}")),
+                    }
+                }
+                None => return Err(format!("Unknown review command {other}")),
+            },
         })
     }
 }
@@ -512,12 +555,19 @@ fn now() -> i64 {
 
 impl Instance for Review {
     fn dispatch(&self, command: &str, args: &Json) -> Option<Result<Json, String>> {
+        // The library's ⌘Z / ⇧⌘Z (the host's `library_journal_step` hook): a link change the
+        // step carries is undone or redone on the review's side too.
+        if command == "library_journal_step" {
+            let root = self.dbs.store().root().to_path_buf();
+            return Some(crate::port::host::commands::library_undo(&root, self.classic, &self.library, args.get("undo").and_then(Json::as_bool).unwrap_or(true)));
+        }
         command.starts_with("review_").then(|| self.run(command, args))
     }
     fn busy(&self) -> bool {
-        self.jobs.busy()
+        self.jobs.busy() || crate::port::host::std_b::chasing()
     }
     fn stop(&self) {
         self.jobs.cancel_all();
+        crate::port::host::std_b::cancel_all();
     }
 }
