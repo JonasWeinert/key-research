@@ -399,7 +399,7 @@
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 640px) {
+@container (max-width: 640px) {
   .kx-reading-article {
     padding: 64px 24px 96px;
   }

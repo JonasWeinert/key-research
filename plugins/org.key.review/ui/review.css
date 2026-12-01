@@ -1988,7 +1988,7 @@ kbd,
     width: 90px;
   }
 }
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .kx-rv-viewer > span {
     display: none;
   }

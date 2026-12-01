@@ -525,7 +525,7 @@
   color: var(--kx-text-2);
   line-height: 0;
 }
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .kx-gr {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 150px minmax(0, 1fr);
