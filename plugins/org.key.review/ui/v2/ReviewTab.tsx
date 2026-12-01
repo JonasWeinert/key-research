@@ -48,6 +48,7 @@ const ClassicChasing = lazy(() => import("../review-chasing").then((m) => ({ def
 const ClassicScreening = lazy(() => import("../review-screen").then((m) => ({ default: m.Screening })));
 const ClassicExtraction = lazy(() => import("../review-extract").then((m) => ({ default: m.Extraction })));
 const ClassicAnalysis = lazy(() => import("../review-analysis").then((m) => ({ default: m.AnalysisView })));
+const ClassicRob = lazy(() => import("../review-rob").then((m) => ({ default: m.RiskOfBias })));
 const ClassicCertainty = lazy(() => import("../review-grade").then((m) => ({ default: m.Certainty })));
 export const VIEWS: Partial<Record<StageId, { id: string; label: string }[]>> = {
   overview: [{ id: "main", label: "Summary" }, { id: "checklist", label: "PRISMA checklist" }, { id: "report", label: "Search report" }, { id: "conduct", label: "Conduct" }, { id: "setup", label: "Setup" }],
@@ -56,6 +57,7 @@ export const VIEWS: Partial<Record<StageId, { id: string; label: string }[]>> = 
   tiab: [{ id: "main", label: "Queue" }, { id: "reader", label: "Reader" }],
   ft: [{ id: "main", label: "Queue" }, { id: "reader", label: "Reader" }],
   extract: [{ id: "main", label: "Forms" }, { id: "tools", label: "Reader and tools" }],
+  rob: [{ id: "main", label: "Assess" }, { id: "assessors", label: "Assessors and tools" }],
   analysis: [{ id: "main", label: "Analysis" }, { id: "synthesis", label: "Synthesis tools" }],
   certainty: [{ id: "main", label: "Ratings" }, { id: "outcomes", label: "Outcomes" }],
 };
@@ -76,6 +78,7 @@ function classicView(cx: ReviewContext, stage: StageId, view: string): ReactNode
   if ((stage === "tiab" || stage === "ft") && view === "reader") return panel((p) => <ClassicScreening {...p} stage={stage === "tiab" ? "ta" : "ft"} />);
   if (stage === "extract" && view === "tools") return panel((p) => <ClassicExtraction {...p} />);
   if (stage === "analysis" && view === "synthesis") return panel((p) => <ClassicAnalysis {...p} />);
+  if (stage === "rob" && view === "assessors") return panel((p) => <ClassicRob {...p} />);
   if (stage === "certainty" && view === "outcomes") return panel((p) => <ClassicCertainty {...p} />);
   return null;
 }
