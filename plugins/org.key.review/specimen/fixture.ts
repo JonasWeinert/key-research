@@ -3,10 +3,10 @@
 // the typed actions the review tab calls. The figures are the engine's own (key-review
 // `tests::specimens`, copied into ./figures by the capture script); the RoB 2 tool is the shipped
 // package with its official wording.
-import rob2 from "../../crates/key-review/rob-tools/rob2.json";
-import rob2Wording from "../../crates/key-review/rob-tools/wording/rob2.json";
-import { ActionRunError } from "../../../../apps/key-office/apps/key/src/shared/actions";
-import type { Assessment, HistoryEntry, Prisma, ReviewSpec, Row, RobTool } from "../v2/model";
+import rob2 from "../crates/key-review/rob-tools/rob2.json";
+import rob2Wording from "../crates/key-review/rob-tools/wording/rob2.json";
+import { ActionRunError } from "../../../apps/key-office/apps/key/src/shared/actions";
+import type { Assessment, HistoryEntry, Prisma, ReviewSpec, Row, RobTool } from "../ui/v2/model";
 
 const figures = import.meta.glob("./figures/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const figure = (name: string) => figures[`./figures/${name}.svg`] ?? `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200"></svg>`;

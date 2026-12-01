@@ -1,4 +1,4 @@
-// Headless captures of the review's panels (plugins/org.key.review/ui/specimen): every stage and
+// Headless captures of the review's panels (plugins/org.key.review/specimen): every stage and
 // sheet and the entry points, in light and dark, in the Default and Dense modes, at 1440 and in
 // the narrow side of a 33/67 split (396px of a 1440 window with a 240px sidebar). Asserts that no
 // page scrolls sideways and that no text spills out of its box. Dense applies the Dense mode's
@@ -16,7 +16,7 @@ const flag = (name) => argv.includes(name);
 const option = (name, fallback) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : fallback; };
 const app = path.join(__dirname, "../apps/key");
 const repo = path.join(__dirname, "../../..");
-const specimen = path.join(repo, "plugins/org.key.review/ui/specimen");
+const specimen = path.join(repo, "plugins/org.key.review/specimen");
 const dist = option("--dist", path.join(app, "out/review-specimen"));
 const out = option("--out", path.join(require("node:os").tmpdir(), "key-review-shots"));
 const only = option("--only", "")?.split(",").filter(Boolean);

@@ -2,22 +2,24 @@
 // capture script (scripts/review-specimen.cjs). Query: ?stage=<StageId>&sheet=<kind>&theme=dark
 // &width=<px>&actor=<personId>&entry=sidebar|send|new|links.
 import { createRoot } from "react-dom/client";
-import { ReviewTab, type StageId } from "../v2/ReviewTab";
-import { ReviewSheetsHost, ReviewsRow, ReviewLinks, newReview, sendToReview, SendRunToReview } from "../v2/entry";
-import { saveActor, reviewCalls } from "../v2/model";
-import type { SheetRequest } from "../v2/sheets";
-import { GlobalDrawerHost } from "../../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
-import { createDatabaseSpecimen } from "../../../../apps/key-office/apps/key/src/renderer/database-specimen-model";
-import { databaseActionRunner } from "../../../../apps/key-office/apps/key/src/renderer/database-specimen-actions";
+import { ReviewTab, type StageId } from "../ui/v2/ReviewTab";
+import { ReviewSheetsHost, ReviewsRow, ReviewLinks, newReview, sendToReview, SendRunToReview } from "../ui/v2/entry";
+import { saveActor, reviewCalls } from "../ui/v2/model";
+import type { SheetRequest } from "../ui/v2/sheets";
+import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { createDatabaseSpecimen } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-model";
+import { databaseActionRunner } from "../../../apps/key-office/apps/key/src/renderer/database-specimen-actions";
 import { reviewActions, spec } from "./fixture";
-import "../../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
-import "../../../../apps/key-office/packages/design-system/src/styles.css";
-import "../../../../apps/key-office/apps/key/src/renderer/design-shell.css";
-import "../../../../apps/key-office/apps/key/src/renderer/native.css";
-import "../../../../apps/key-office/apps/key/src/renderer/chrome.css";
-import "../../../../apps/key-office/apps/key/src/renderer/shell.css";
-import "../../../../apps/key-office/apps/key/src/renderer/mac-shell.css";
-import "../../../../apps/key-office/apps/key/src/renderer/menu.css";
+import UserDatabasePage from "../../../apps/key-office/apps/key/src/renderer/UserDatabasePage";
+import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import "../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
+import "../../../apps/key-office/packages/design-system/src/styles.css";
+import "../../../apps/key-office/apps/key/src/renderer/design-shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/native.css";
+import "../../../apps/key-office/apps/key/src/renderer/chrome.css";
+import "../../../apps/key-office/apps/key/src/renderer/shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/mac-shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/menu.css";
 
 const q = new URLSearchParams(location.search);
 const invoke = createDatabaseSpecimen(false, false);
@@ -25,6 +27,8 @@ const databases = databaseActionRunner(invoke, [], async () => ({}) as never);
 const actions = reviewActions((name, p) => databases(name, p));
 const shell = async (name: string, params: Record<string, unknown>) => (name === "ui.overlay.open" ? { frames: [] } : name.startsWith("ui.") || name.startsWith("os.") ? null : actions(name, params));
 (window as unknown as { key: unknown }).key = { on: () => () => {}, tabAction: async () => null, nativeEditHistory: () => {}, actionWindowId: () => 1, action: shell };
+// The databases plugin lends its page to the review (seam org.key.databases.page).
+provideSeam("org.key.databases", "org.key.databases.page", { UserDatabasePage });
 document.documentElement.dataset.theme = q.get("theme") === "dark" ? "dark" : "light";
 if (q.get("mode") === "dense") document.documentElement.dataset.kxMode = "dense";
 saveActor(spec.id, q.get("actor") ?? "p_ana");

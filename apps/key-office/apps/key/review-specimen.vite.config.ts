@@ -2,9 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 
-// Development-only review specimen (plugins/org.key.review/ui/specimen): the review tab over a
+// Development-only review specimen (plugins/org.key.review/specimen): the review tab over a
 // fixture, for scripts/review-specimen.cjs. It does not launch Electron or contact the host.
-const specimen = resolve(__dirname, "../../../../plugins/org.key.review/ui/specimen");
+const specimen = resolve(__dirname, "../../../../plugins/org.key.review/specimen");
 export default defineConfig({
   root: specimen,
   base: "./",
