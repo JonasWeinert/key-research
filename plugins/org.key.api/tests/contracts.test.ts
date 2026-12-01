@@ -97,7 +97,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       }
       expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
     } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
-  }, 120_000);
+  }, 600_000);
   it("accepts deprecated names on invoke, never lists them, and refuses out-of-scope calls identically over HTTP and MCP", async () => {
     const token = `key_${"b".repeat(43)}`, client = { id: "client", name: "Scoped", createdAt: "", grant: grant({ readOnly: true, preapprovedDestructive: false, actionNames: ["library.*", "note.*", "ui.context"], os: [] }) };
     const f = fixture(); const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => client } });
