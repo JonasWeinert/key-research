@@ -2,7 +2,8 @@ import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 export default defineConfig({
-  main: { build: { externalizeDeps: false } },
+  // Plugin packages' main/ (plugins/<id>) sit outside this package: their bare imports resolve here.
+  main: { build: { externalizeDeps: false }, resolve: { dedupe: ["@modelcontextprotocol/sdk"] } },
   preload: {
     build: {
       externalizeDeps: false,

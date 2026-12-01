@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { RustHost, type HostRequest } from "../rust-bridge";
-import type { ApiClient, ApiGrant } from "../../shared/local-api";
+import type { ApiClient, ApiGrant } from "../../../../../../../plugins/org.key.api/ui/api";
 import {
   KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
   type OsMail, type OsPrepared, type PluginGrant, type PluginInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
@@ -197,8 +197,16 @@ export class KernelClient {
   /** The enabled plugins' data declarations (manifest `data`), for each workspace (K2). */
   async dataDeclarations(): Promise<PluginDataDeclaration[]> { return (await this.invoke<{ declarations: PluginDataDeclaration[] }>("plugins.data")).declarations; }
   /** Jobs the app-wide ledger says are due now; report each with `jobDone`. */
-  async dueJobs(): Promise<DueJob[]> { return (await this.invoke<{ jobs: DueJob[] }>("scheduler.jobs.due")).jobs; }
-  jobDone(plugin: string, job: string, ok: boolean): Promise<void> { return this.invoke("scheduler.jobs.done", { plugin, job, ok }); }
+  async dueJobs(): Promise<DueJob[]> { return (await this.jobsDue()).jobs; }
+  /** Due jobs, and how long until the ledger would wake the next one (null: none can run now). */
+  async jobsDue(): Promise<{ jobs: DueJob[]; nextInMs: number | null }> {
+    const r = await this.invoke<{ jobs: DueJob[]; nextInMs?: number | null }>("scheduler.jobs.due");
+    return { jobs: r.jobs, nextInMs: typeof r.nextInMs === "number" ? r.nextInMs : null };
+  }
+  /** A job ran; `nextInMs` is its own pace (run next this many ms from now) when it asked for one. */
+  jobDone(plugin: string, job: string, ok: boolean, nextInMs?: number): Promise<void> {
+    return this.invoke("scheduler.jobs.done", nextInMs === undefined ? { plugin, job, ok } : { plugin, job, ok, nextInMs });
+  }
   async enable(id: string): Promise<string[]> { return (await this.invoke<{ enabled: string[] }>("plugins.enable", { id })).enabled; }
   async disable(id: string): Promise<string[]> { return (await this.invoke<{ disabled: string[] }>("plugins.disable", { id })).disabled; }
   activate(id: string): Promise<void> { return this.invoke("plugins.activate", { id }); }

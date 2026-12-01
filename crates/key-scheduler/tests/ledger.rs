@@ -338,6 +338,55 @@ fn test_cadence_runs_jobs_soon_and_without_the_grace() {
 }
 
 #[test]
+fn sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next() {
+    let mut s = ledger(4, 1, &[]);
+    let mut bib = plugin("bibtex", 10);
+    bib.request.jobs = vec![ScheduledJob { id: "sync".into(), action: "library.bibFile.sync".into(), every_secs: 15, class: Class::Background, when: None }];
+    s.register(bib, 0);
+    let mut feeds = plugin("feeds", 10);
+    feeds.request.jobs = vec![job(3_600)];
+    s.register(feeds, 0);
+    // A busy user: a 15 s job waits its period and a grace of one period, not a minute.
+    assert_eq!(key_scheduler::lifecycle::job_grace(15, true), 15_000);
+    assert_eq!(key_scheduler::lifecycle::job_grace(15, false), 60_000);
+    assert_eq!(key_scheduler::lifecycle::job_grace(3_600, true), 30 * MIN, "longer jobs keep their grace");
+    assert_eq!(s.next_job_at(0), Some(30_000), "the soonest wake: the 15 s job after its grace");
+    assert!(s.tick(29_999).jobs.is_empty());
+    assert_eq!(s.tick(30_000).jobs.iter().map(|w| w.plugin.as_str()).collect::<Vec<_>>(), ["bibtex"]);
+    let row = |s: &Scheduler, now: u64, plugin: &str| s.activity(now).rows.into_iter().find(|r| r.plugin == plugin).unwrap().jobs.remove(0);
+    let running = row(&s, 30_000, "bibtex");
+    assert!(running.running && running.next_run.is_none(), "no next run while it runs");
+    s.job_done("bibtex", "sync", true, 31_000).unwrap();
+    let done = row(&s, 31_000, "bibtex");
+    assert_eq!((done.last_run, done.due_at, done.next_run), (Some(31_000), 46_000, Some(61_000)));
+    // While the user is away it runs as soon as it is due.
+    s.set_signals(idle_on_power());
+    assert_eq!(row(&s, 31_000, "bibtex").next_run, Some(46_000));
+    assert_eq!(s.next_job_at(31_000), Some(46_000));
+    assert_eq!(s.tick(46_000).jobs.len(), 1);
+    // A job's own pace: it asks to run again in 3 s (sooner than its period), then in an hour.
+    s.job_done_next("bibtex", "sync", true, Some(3_000), 47_000).unwrap();
+    assert_eq!(row(&s, 47_000, "bibtex").due_at, 50_000);
+    assert!(s.tick(49_999).jobs.iter().all(|w| w.plugin != "bibtex"));
+    assert_eq!(s.tick(50_000).jobs.iter().filter(|w| w.plugin == "bibtex").count(), 1);
+    s.job_done_next("bibtex", "sync", true, Some(60 * MIN), 51_000).unwrap();
+    assert_eq!(row(&s, 51_000, "bibtex").due_at, 51_000 + 60 * MIN);
+    assert!(s.tick(51_000 + 30_000).jobs.iter().all(|w| w.plugin != "bibtex"), "later than its period when it asks");
+    // Without a pace of its own it goes back to its period; asks are kept between a second and a week.
+    s.job_done_next("bibtex", "sync", true, Some(0), 100_000).unwrap();
+    assert_eq!(row(&s, 100_000, "bibtex").due_at, 101_000);
+    s.job_done("bibtex", "sync", true, 200_000).unwrap();
+    assert_eq!(row(&s, 200_000, "bibtex").due_at, 215_000);
+    // Paused: no next run, and it does not count for the next wake.
+    s.pause("bibtex").unwrap();
+    assert!(row(&s, 200_000, "bibtex").next_run.is_none());
+    assert_eq!(s.next_job_at(200_000), row(&s, 200_000, "feeds").next_run);
+    // Under critical pressure nothing is due.
+    s.set_signals(Signals { thermal: Thermal::Critical, ..idle_on_power() });
+    assert_eq!(s.next_job_at(200_000), None);
+}
+
+#[test]
 fn budgets_are_booked_per_plugin_over_the_minute_and_hour() {
     let mut s = ledger(4, 1, &[("a", 10), ("b", 10)]);
     s.record_call("a", Trigger::Action("a.x".into()), Usage { cpu_ms: 30, wall_ms: 40, net_bytes: 1_000, tokens: 500 }, true, 0).unwrap();

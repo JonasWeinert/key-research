@@ -37,6 +37,7 @@
       "electron": ["../../node_modules/electron/electron.d.ts"],
       "vitest": ["../../node_modules/vitest/dist/index.d.ts"],
       "@tanstack/react-virtual": ["../../node_modules/@tanstack/react-virtual"],
+      "@modelcontextprotocol/sdk/*": ["../../node_modules/@modelcontextprotocol/sdk/dist/esm/*"],
       "@key/design-system/*": ["../../packages/design-system/src/*"]
     }
   },

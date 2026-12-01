@@ -1,0 +1,26 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.cli",
+  "name": "Command Line",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The key command-line tool over the local API (a client:<id> caller with grants), and Settings › Command Line, which installs it.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "declarative"
+  },
+  "dependencies": {
+    "org.key.api": "^0.1"
+  },
+  "owns": {
+    "actions": [],
+    "crates": [
+      "key-cli"
+    ]
+  }
+}

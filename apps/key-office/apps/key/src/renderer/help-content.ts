@@ -9,7 +9,6 @@
 //   tip      a first-use coach mark, shown once                 <FirstUseTip help="…" />
 //   term     a glossary entry (Settings › General › Glossary)
 
-import { REVIEW_HELP } from "./help-review";
 
 export interface HelpLink {
   label: string;
@@ -214,15 +213,6 @@ export const HELP = {
   ),
   "source.no-pdf.page": hint("Key kept a copy of the publisher’s page from Find PDF. Save it as the full text, or look for the PDF again."),
 
-  // ── Settings: Database connectors ───────────────────────────────────────────────────
-  "settings.services.connectors": explain(
-    "Database connectors",
-    [
-      "A connector tells Key how to search one database, such as PubMed or EconStor. Key ships with a set of them and can download newer versions when a database changes how it answers.",
-      "Updates are not signed yet. Key still checks every downloaded file against the update’s list and never installs an older update, but it cannot prove who published it. Signing comes later; nothing changes for you then.",
-    ],
-    { privacy: "Checking for updates downloads a small list from Key’s update address. Your searches are not sent." },
-  ),
   // ── Settings: Services & API keys ───────────────────────────────────────────────────
   "settings.services.intro": hint("Optional keys that give Key a higher allowance at some scholarly services. Key works without them."),
   "settings.services.api-key": explain(
@@ -476,85 +466,7 @@ export const HELP = {
   ),
   "formula.text": hint("Type { for fields and properties, or a few letters for functions. Errors point to the exact spot."),
 
-  // ── Fill recipes ─────────────────────────────────────────────────────────────────────
-  "fill.intro": hint("Fill a property on many sources at once, from an AI model or a rule. You review every value before it is saved."),
-  "fill.what": explain(
-    "What to fill",
-    [
-      "Pick a starter recipe, such as a one-sentence summary or the study design, or describe your own in a sentence. The answer goes into a property: an existing one, or a new one Key creates for the recipe.",
-      "Rules fill without AI: a formula, or a pattern that finds text such as “n = 120” in the abstract.",
-    ],
-  ),
-  "fill.source": explain(
-    "Where the answer comes from",
-    [
-      "Choose what the model reads for each source: its metadata, the abstract, the beginning of the PDF’s text, named sections such as Methods (found when the PDF was indexed), your notes or your highlights.",
-      "Less text is faster and cheaper; sections are the best way to point the model at the right part of a paper.",
-    ],
-    { privacy: "Only the parts you tick are sent, to the provider in Key Settings › AI assistant. With a local model nothing leaves this Mac." },
-  ),
-  "fill.shape": explain(
-    "The shape of the answer",
-    ["The answer is checked before it becomes a proposal: a number must be a number, a choice must be one of your options, a date a real date. Answers that do not fit are listed as failed instead of guessed."],
-  ),
-  "fill.test": explain(
-    "Test before running",
-    ["The test runs the recipe on three sources and shows each answer next to the passages it came from. Adjust the instruction until the answers are right, then run it on the selection, a collection or the whole library."],
-  ),
-  "fill.review": explain(
-    "Reviewing proposals",
-    [
-      "Nothing is saved until you accept it. Accept all, or go through the list: accept, edit or reject each value. Quotes marked as found appear in the source; the others could not be checked.",
-      "Values you typed yourself are never proposed over. Accepted values form one change you can undo, and Undo run takes back everything a run saved.",
-    ],
-  ),
-  "fill.auto": explain(
-    "Keep filled automatically",
-    ["With this on, the recipe also runs on sources you add from now on, and saves answers straight into empty cells. They are marked as filled by the recipe and can be undone like any run."],
-  ),
-  "fill.recipes": explain(
-    "Saved recipes",
-    ["A recipe remembers what to fill, from where and how. Copy it as text to share it or to use it in another workspace, and paste one to import it."],
-  ),
-  "fill.onchange": explain(
-    "When a source changes",
-    [
-      "Key remembers what each answer was worked out from: the recipe, the model and the exact text it read. When that text changes (you edit the abstract, the PDF is read again, a note is added) or you change the recipe, the answer may no longer fit.",
-      "Choose to do nothing, to mark such answers as out of date with a small clock so you can fill them again when you like, or to fill them again automatically in the background, within a daily limit. Changes the recipe does not read mark nothing, and values you edited yourself are never replaced.",
-    ],
-    { privacy: "Filling again sends the same parts of the source as the first fill, to the same provider." },
-  ),
-  "fill.cell": explain(
-    "Your value and the AI answer",
-    [
-      "When you change a value the AI filled in, Key keeps both: your value is what the library shows, exports and cites; the AI's answer stays beside it with the passages it came from, so you can compare them later.",
-      "Use AI answer again puts the AI's answer back (undoable). Keep mine leaves your value and clears the out-of-date mark. Earlier answers show what the recipe said before it was filled again.",
-    ],
-  ),
-  "fill.cost": explain(
-    "Tokens and cost",
-    ["Models count text in tokens, roughly four characters each. The estimate adds up the text a run would send and the answers it expects, priced at the provider’s list price. Local models cost nothing."],
-  ),
-
   // ── Settings: Zotero ─────────────────────────────────────────────────────────────────
-  "settings.zotero.intro": hint("Bring your Zotero library into Key once, or keep following it. Key changes nothing in Zotero unless you turn on sending changes back."),
-  "zotero.import-vs-sync": explain(
-    "Import or keep in sync?",
-    [
-      "Import copies what is in Zotero today into Key, once. Afterwards the two are separate: what you change in Zotero does not reach Key until you import again.",
-      "Keep in sync follows Zotero from then on: items you add, edit, move or delete in Zotero follow into Key while both apps are open. It needs a small plugin, Key Sync, that Key installs into Zotero for you.",
-      "Either way, Key only reads from Zotero unless you turn on Send changes back to Zotero. Where both apps changed the same item, Key keeps its own version and lists the conflict.",
-    ],
-  ),
-  "zotero.write-back": explain(
-    "Sending changes back to Zotero",
-    [
-      "With this on, the sync works both ways for items that came from Zotero: when you edit a field, the authors, the tags or the collections of such an item in Key, the Key Sync plugin writes the change into your Zotero library.",
-      "What to send is your choice. Only what I edit by hand sends the fields and authors you typed yourself, with tags and collections. Everything that changes in Key also sends what Key updates on its own, such as a DOI or abstract it looked up.",
-      "Only edits made after you turn it on are sent. What you changed in Key before stays as it is on both sides.",
-      "Where both apps changed the same value, nothing is overwritten: each keeps its own and the item is listed under the sync’s conflicts. A value Zotero has no field for on that kind of item stays in Key only. Notes, files, annotations, new items and deletions are not sent to Zotero.",
-    ],
-  ),
   "model.sources": explain(
     "Where models come from",
     [
@@ -571,31 +483,6 @@ export const HELP = {
       "Restore brings a file back with the next export, with your notes from Key in it.",
     ],
   ),
-  "zotero.this-workspace": explain(
-    "A Zotero workspace or this one?",
-    [
-      "A workspace named Zotero keeps what comes from Zotero apart from your other work. That is how Key did it at first, and it stays like that if you set it up so.",
-      "You can also bring Zotero’s items into this workspace, beside what is already here, and keep it in sync. Sources Key already has are matched, not added twice.",
-      "Each workspace keeps its own Zotero set-up: what it covers, when it last synced and its conflicts.",
-    ],
-  ),
-  "zotero.plugin": explain(
-    "The Key Sync plugin",
-    [
-      "Key Sync is a small add-on for Zotero 7. It tells Key when something changes in your Zotero library, so Key can follow along without reading Zotero’s database directly.",
-      "It only reads. You can remove it any time in Zotero under Tools, Plugins.",
-    ],
-    { privacy: "It talks only to Key on this Mac, never to the internet." },
-  ),
-  "zotero.bring": explain(
-    "What to bring along",
-    [
-      "PDFs and other files are linked where Zotero keeps them, so no space is used twice. Notes become Markdown notes. PDF annotations become a note of quotes for each PDF.",
-      "Zotero collections are recreated as Key collections. Library proxies copies your EZproxy or OpenAthens set-up for Key’s browser.",
-    ],
-  ),
-  "zotero.scope": hint("Everything, chosen collections or chosen papers. You can change this later."),
-
   // ── Settings: Citations, citation keys, export ──────────────────────────────────────
   "settings.citations.style": explain(
     "What is a citation style?",
@@ -638,44 +525,7 @@ export const HELP = {
   ),
 
   // ── Settings: Feeds & alerts, Inbox ─────────────────────────────────────────────────
-  "feeds.what": explain(
-    "What are feeds and alerts?",
-    [
-      "A feed (also called RSS) is a list a website publishes of its newest articles, for example a journal’s latest issue or an arXiv category. Key checks the feeds you follow and puts new items in your Inbox.",
-      "Alerts work the same way for things Key can watch for you: new works by an author, in a journal or a topic, new results for a web search, and new works that cite a source.",
-      "Key checks only while it is open, on the schedule you set for each, and never adds anything to your library until you say so.",
-    ],
-    { privacy: "Key asks each website or OpenAlex for its newest items. Nothing about your library is sent." },
-  ),
-  "feeds.kinds": explain(
-    "Kinds of alerts",
-    [
-      "Journals, people and topics: new works, found in OpenAlex, a free catalogue of scholarly works. Search alerts: new results for words, in OpenAlex or PubMed. Citation alerts: new works that cite your sources.",
-      "Feeds and listings: a journal’s own table of contents, an arXiv listing or a blog, read from the site itself.",
-      "Search for any of them above, or press Follow on a person’s, journal’s or topic’s page.",
-    ],
-  ),
-  "feeds.interval": hint("How often Key checks, while it is open. Once a day suits most journals."),
-  "feeds.intro": hint("New articles from journals, people, topics and searches you follow arrive in your Inbox."),
-  "feeds.follow-search": hint("Type a journal’s name, a person, a topic or any words. You can also paste a journal’s or blog’s web address."),
-  "feeds.from-library": explain("Suggestions from your library", ["These are the journals, people and topics your library has the most sources from. Choose one to see what following it would bring."]),
-  "feeds.journal-feed": hint("This journal publishes its own table of contents. It often lists new articles a few days before OpenAlex does."),
-  "feeds.preview-empty": hint("Nothing new in the last year. Following it still works: new items will arrive when there are some."),
-  "feeds.auto-collection": hint("New items also go into this collection on their own, as well as the Inbox. Off unless you choose one."),
-  "feeds.citing": hint("New works that cite sources in a collection, or anywhere in your library."),
-  "feeds.arxiv": hint("arXiv shares new preprints in each subject every weekday."),
-  "feeds.opml": hint("Bring over the journals and blogs you follow in Feedly, NetNewsWire or another reader."),
-  "feeds.when": hint("Key checks only while it is open, not while the Mac is offline or saving power. Nothing goes into your library unless you add it."),
-  "feeds.problem.limited": hint("The site asked Key to slow down. Key waits and tries again on its own; nothing to do."),
-  "feeds.problem.unreachable": hint("Key could not reach the site. Check that you are online; Key tries again later on its own."),
-  "feeds.problem.gone": hint("The site no longer offers this feed. Remove it, and search for the journal by name to follow it again."),
-  "feeds.problem.blocked": hint("The site refused Key. Some publishers block feed readers; follow the journal by name instead."),
-  "feeds.problem.not-a-feed": hint("This address shows a web page, not a feed. Search for the journal by name, or paste its feed’s address."),
-  "feeds.problem.nothing-to-follow": hint("There is nothing to look for yet, for example no sources with an OpenAlex record. Key tries again later."),
-  "feeds.problem.other": hint("The last check failed. Try again; if it keeps failing, remove it and follow it again."),
   "inbox.saved-by-you": hint("Works you saved from a search, a reference list or a page wait here until you add them to the library or dismiss them."),
-  "feeds.opml-what": explain("OPML files", ["OPML is the file feed readers such as Feedly, NetNewsWire or Inoreader use to move a list of feeds. Export one from your old reader and import it here, or export Key’s list to use elsewhere."]),
-  "feeds.keeping": hint("Old Inbox items are cleared after this long. Items you saved or added to the library always stay."),
   "inbox.triage": explain(
     "Going through the Inbox",
     [
@@ -692,9 +542,6 @@ export const HELP = {
   "empty.inbox-caught-up": empty("All caught up", "You have gone through every new item.", "New items appear here when your feeds and alerts bring them."),
   "empty.inbox-saved": empty("Nothing saved", "Works you save from searches and reference lists, and items you keep, collect here.", "Press s on an item, or Add to Inbox on a search result or reference."),
   "empty.inbox-none": empty("No items yet", "Items your feeds and alerts bring in collect here.", "Press Check now, or wait for the next check while Key is open."),
-  "empty.feeds": empty("Not following anything", "Journals, people, topics and searches you follow are listed here.", "Search above for a journal, a person or a topic to follow."),
-  "empty.follow-results": empty("Nothing found", "No journal, person or topic matches these words.", "Try fewer words, or follow them as a search alert below."),
-
   // ── Import, export, duplicates, metadata ────────────────────────────────────────────
   "import.formats": explain(
     "Import formats",
@@ -809,74 +656,6 @@ export const HELP = {
     { privacy: "Downloading is a plain file download. Nothing about you or your library is sent, and the models never send anything." },
   ),
 
-  // ── Database search ─────────────────────────────────────────────────────────────────
-  "dbsearch.intro": hint("Search PubMed, Scopus, OpenAlex and other databases at once, with one query built from blocks."),
-  "dbsearch.concepts": explain(
-    "Building a search",
-    [
-      "Split your question into its main ideas, such as who (teenagers), what (mindfulness) and the outcome (anxiety). Each idea is a card: list every word authors use for it. A work needs one of them (OR), and must match every card (AND).",
-      "The word between two items is a button: click it to choose AND (both), OR (either) or NOT (leave out). Groups can sit inside groups, like brackets: (health OR doctor) AND ((AI OR machine learning) NOT regression).",
-      "The count on a card is what it finds alone. The narrowest card limits the search most: add synonyms there.",
-    ],
-    { example: "(teenager* OR adolescen*) AND (mindfulness OR meditation) NOT protocol", steps: ["Type a word and press Return or a comma", "Click AND / OR / NOT to change it", "⌘-click items, then Group, to bracket them", "Drag terms and groups between groups", "Text shows the same search as a line you can type"] },
-  ),
-  "dbsearch.term": explain(
-    "Phrase, endings and fields",
-    [
-      "Phrase finds the words together and in order (“social capital”); All words finds them anywhere in the field.",
-      "Any ending, written child*, also finds child, children and childhood. This is called truncation. Use it on the word stem, not on very short words.",
-      "Search in decides where the words must appear. Title and abstract is the usual choice. Subject headings are labels indexers give each article, such as MeSH in PubMed: they find works whatever words the authors used.",
-      "Near finds a phrase's words a few words apart (“school … attendance”), where the database supports it.",
-    ],
-  ),
-  "dbsearch.exclude": explain("Leaving works out", ["Works that match any term here are removed from every database's results, for example protocols or animal studies.", "Use it sparingly: a word in an abstract can remove a relevant study."]),
-  "dbsearch.translation": explain(
-    "How each database runs the query",
-    [
-      "Each database has its own way of writing a search. Key writes your blocks in each one's syntax, shown here so you can check it, copy it into a protocol, or edit it by hand (marked Customised).",
-      "Counts differ between databases because each covers different journals, and some search abstracts or subject headings that others lack. A warning says when a database cannot do something you asked, and what Key does instead.",
-      "Counts are estimates asked a moment after you stop typing.",
-    ],
-  ),
-  "dbsearch.databases": explain(
-    "Choosing databases",
-    [
-      "A systematic search uses several databases, because none covers everything: PubMed for medicine, Scopus or Web of Science across fields, working-paper series for economics.",
-      "Scopus and Web of Science need an API key from your institution, added in Key Settings › Services & API keys. Manual databases have no API: Key writes the query and opens their search page for you.",
-      "Save a set you use often, and make it this library's default.",
-    ],
-  ),
-  "dbsearch.progress": explain("While a search runs", ["Key asks each database in turn, a page at a time. Some limit how often they may be asked, so Key pauses between requests: this is normal and keeps your access working.", "Works found by more than one database are merged, so you screen each work once. Stop keeps what has arrived; Resume carries on."]),
-  "dbsearch.provenance": explain("Where it was found", ["Each database that returned this work, with its id there, its position in that database's results and when it was fetched. This is the record a systematic review keeps."]),
-  "dbsearch.report": explain(
-    "The search report",
-    [
-      "A systematic review reports every database searched, the date, the exact query and how many records each gave. The PRISMA flow diagram starts from these numbers, and duplicates removed is its next box.",
-      "Export it as Markdown for your methods section, CSV for a spreadsheet of the works, or JSON for the full log.",
-    ],
-  ),
-  "dbsearch.saved": explain("Saved searches", ["A saved search keeps the query and databases. Run it again later to see what is new since the last run, for example before you submit a review."]),
-  "dbsearch.sample": hint("Showing sample data: this build's library has no database search engine yet. Counts and works are made up."),
-  "dbsearch.syntax": explain(
-    "Writing a search as text",
-    [
-      "AND needs both words, OR either, NOT leaves out what follows. Brackets group: (health OR doctor) AND (AI OR ML). Without brackets AND goes first, so add them when you mix the two.",
-      "Quotes keep words together: \"machine learning\". A star finds every ending: nurs* finds nurse, nurses, nursing. Words written side by side must all appear.",
-      "Say where to look with a tag before a word or bracket: title:, abstract:, tiab: (title or abstract), keywords:, mesh: (subject headings), author:, journal:, year:2015-2024, type:review, lang:en.",
-    ],
-    { example: "tiab:(\"vaccine hesitancy\" OR vaccin*) AND (nurse* OR doctor*) NOT title:protocol" },
-  ),
-  "dbsearch.strategy": explain(
-    "The search strategy",
-    [
-      "Reviews report the exact search run in each database, with the date and how many records it gave. This is that record, ready for a methods section or a PRISMA appendix.",
-      "Some databases cannot run every search: no OR, no brackets, one word at a time. Key then sends several simpler queries, combines what they return and keeps only the works that match the whole search. The strategy lists those queries in order and says how the result was put together.",
-      "Approximate means Key could not check a part, for example words in abstracts a database does not return. The JSON file can be imported to run the same search again.",
-    ],
-  ),
-  "empty.dbsearch-saved": empty("No saved searches", "Saved searches keep a query and its databases, to run again later.", "Build a query and choose Save search."),
-  "empty.dbsearch-results": empty("No search run yet", "Results of a database search show here, without duplicates.", "Build a query, choose databases and press Search."),
-
   // ── First-use tips ──────────────────────────────────────────────────────────────────
   "tip.citation-hover": tip("Look up a citation", "In the PDF, point at a citation like [12] or (Smith, 2020) to see the work it names, and add it to your library."),
   "tip.note-cite": tip("Cite in notes", "Type @ in a note and start typing a title or author to cite a source from your library."),
@@ -954,22 +733,47 @@ export const HELP = {
     ],
   ),
   "empty.notes-list": empty("No notes yet", "Notes, canvases and pages you write in this workspace are listed here, in folders you arrange.", "Create one with New note, or link a folder of Markdown files with +."),
-  // ── Systematic reviews (help-review.ts) ───────────────────────────────────────
-  ...REVIEW_HELP,
 } satisfies Record<string, HelpEntry>;
 
-export type HelpId = keyof typeof HELP;
-type IdOf<K extends HelpEntry["kind"]> = { [Id in HelpId]: (typeof HELP)[Id] extends { kind: K } ? Id : never }[HelpId];
+/** The entries plugin packages contribute (their ui/help.ts, `contributeHelp`): each package
+ *  merges its entries' types into this interface, so ids it names are checked like the shell's. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface ContributedHelp {}
+type AllHelp = typeof HELP & ContributedHelp;
+
+export type HelpId = keyof AllHelp;
+type IdOf<K extends HelpEntry["kind"]> = { [Id in HelpId]: AllHelp[Id] extends { kind: K } ? Id : never }[HelpId];
 export type HintId = IdOf<"hint">;
 export type ExplainId = IdOf<"explain">;
 export type EmptyId = IdOf<"empty">;
 export type TipId = IdOf<"tip">;
 export type TermId = IdOf<"term">;
 
+// Packages' entries, by the plugin that contributed them (the help point, plugins.md §4.3: a
+// package owns its explanations; the shell draws them).
+const contributed = new Map<string, { owner: string; entry: HelpEntry }>();
+/** A package adds its explanations (once, when its ui/ loads). An id the shell or another
+ *  package already has is refused, so wording stays in one place. */
+export function contributeHelp(owner: string, entries: Readonly<Record<string, HelpEntry>>): () => void {
+  for (const id of Object.keys(entries)) {
+    const had = Object.hasOwn(HELP, id) ? "org.key.shell" : contributed.get(id)?.owner;
+    if (had && had !== owner) throw Error(`Help entry ${id} is ${had}'s`);
+  }
+  for (const [id, entry] of Object.entries(entries)) contributed.set(id, { owner, entry });
+  return () => { for (const id of Object.keys(entries)) if (contributed.get(id)?.owner === owner) contributed.delete(id); };
+}
+/** Every entry, the shell's and the packages' (the glossary lists their terms too). */
+export const allHelp = (): [string, HelpEntry][] => [...Object.entries(HELP), ...[...contributed].map(([id, c]) => [id, c.entry] as [string, HelpEntry])];
+/** Who owns an entry (`org.key.shell` for the shell's own), or undefined when none has it. */
+export const helpOwner = (id: string) => (Object.hasOwn(HELP, id) ? "org.key.shell" : contributed.get(id)?.owner);
+/** The entry for an id, or undefined when its package has not loaded. */
+export const helpEntry = (id: string): HelpEntry | undefined => (Object.hasOwn(HELP, id) ? (HELP as Record<string, HelpEntry>)[id] : contributed.get(id)?.entry);
 /** The entry for an id, typed by its kind. */
-export const help = <Id extends HelpId>(id: Id) => HELP[id] as (typeof HELP)[Id];
+export const help = <Id extends HelpId>(id: Id) => helpEntry(id) as AllHelp[Id];
 /** A hint's sentence, for places that take a string (a row's detail, a title). */
-export const hintText = (id: HintId) => (HELP[id] as HintEntry).text;
+export const hintText = (id: HintId) => (helpEntry(id) as HintEntry | undefined)?.text ?? "";
+/** The entry builders, for packages writing their own entries. */
+export const helpEntries = { hint, explain, empty, tip, term };
 
 /** Length budgets, so explanations stay explanations (help-content.test.ts). */
 export const BUDGET = { hint: 140, title: 48, sentence: 420, explain: 900, steps: 5, step: 130, empty: 140, tip: 150, term: 160 };

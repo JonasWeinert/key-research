@@ -5,7 +5,7 @@ The default port is 47616; the API is off on first launch. This server binds onl
 `127.0.0.1`, independently of the browser-extension bridge on port 47615.
 
 Add a client in that same section (**Add Client…**). The local API is the app plugin
-`org.key.api` (`plugins/first-party/org.key.api.json`); each client is a caller
+`org.key.api` (`plugins/org.key.api/manifest.json`, a plugin package); each client is a caller
 `client:<id>` with grants from the plugin permission model
 (`docs/architecture/plugins.md` §2.7 and §8):
 
@@ -174,7 +174,7 @@ The inspected new dependency licences and exact versions are in
 ## Agent sessions
 
 Key's own agent threads (`org.key.agent`) do not use these tokens. `org.key.api` provides the
-`org.key.api.sessions` seam (`apps/key-office/apps/key/src/shared/api-sessions.ts`): each running
+`org.key.api.sessions` seam (`plugins/org.key.api/main/api-sessions.ts`): each running
 thread gets an in-memory caller whose grant covers its one workspace and, as its only file
 grant, the thread's working folder (Office and `os.file.*` actions inside it; refused elsewhere).
 Destructive calls ask on the thread's approval card; dialogs and drag-out ask in Key. Its MCP
@@ -203,13 +203,13 @@ files on regeneration. Runtime discovery always uses the live exports.
 Focused tests, from `apps/key-office/apps/key`:
 
 ```sh
-../../node_modules/.bin/vitest run src/main/api src/renderer/LocalApiSettings.test.tsx
+../../node_modules/.bin/vitest run ../../../../plugins/org.key.api/tests
 ```
 
 Real loopback sockets are opt-in, so sandboxes that cannot bind ports skip them:
 
 ```sh
-KEY_API_SOCKET_TESTS=1 ../../node_modules/.bin/vitest run src/main/api/server.socket.test.ts
+KEY_API_SOCKET_TESTS=1 ../../node_modules/.bin/vitest run ../../../../plugins/org.key.api/tests/server.socket.test.ts
 ```
 
 They run one composed runtime on `127.0.0.1` (`KEY_API_TEST_PORT`, default 47626): REST

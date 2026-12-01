@@ -269,9 +269,15 @@ impl Kernel {
             .collect()
     }
 
-    /// A due job ran (main reports it): the ledger waits a full period for the next run.
-    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool) -> Result<(), String> {
-        self.scheduler.job_done(plugin, job, ok, now_ms()).map_err(|e| e.to_string())
+    /// A due job ran (main reports it): the ledger waits a full period for the next run, or
+    /// `next_in` ms when the job asked for a pace of its own.
+    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, next_in: Option<u64>) -> Result<(), String> {
+        self.scheduler.job_done_next(plugin, job, ok, next_in, now_ms()).map_err(|e| e.to_string())
+    }
+
+    /// When main should next ask for due jobs (ms on the kernel's clock), if any job can run.
+    pub fn next_job_at(&self) -> Option<u64> {
+        self.scheduler.next_job_at(now_ms())
     }
 
     fn wanted(&self, id: &str) -> bool {
@@ -765,6 +771,16 @@ impl Kernel {
             self.workspace_grants.set(plugin_id, if all { None } else { Some(ws) }, true);
             self.audit.append("grant", &call.caller.to_string(), plugin_id, Some(ws), if all { "allWorkspaces" } else { "workspace" }, None);
             grant.workspace_ids = self.workspace_grants.workspace_ids(plugin_id);
+        }
+        // A plugin always runs its own actions, writes included: those its manifest declares and,
+        // first party, those it owns in Key's catalogue (its scheduled jobs run as it).
+        if let Caller::Plugin { plugin_id } = &call.caller
+            && owner == Some(plugin_id.as_str())
+        {
+            grant.read_only = false;
+            if let Some(names) = grant.action_names.as_mut() {
+                names.push(action.to_string());
+            }
         }
         policy::decide_granted(call, &grant, action, params, facts, route)
     }

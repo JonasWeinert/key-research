@@ -21,6 +21,9 @@ export interface RegistryOptions {
   prelude?: () => HostRequest[]
   /** An event a workspace's host sent unasked. */
   onHostEvent?: (workspaceId: string, name: string, result: unknown) => void
+  /** A workspace's host stopped (closed, retired while idle, or exited): what it held on the
+   *  scheduler's ledger goes back (main/scheduler-bridge.ts). */
+  onHostClosed?: (workspaceId: string) => void
 }
 type SearchPage = {
   hits: Record<string, unknown>[]
@@ -154,8 +157,7 @@ export class Registry {
         this.entries.splice(index, 0, removed)
         throw error
       }
-      this.hosts.get(id)?.close()
-      this.hosts.delete(id)
+      this.retire(id)
       this.lastUsed.delete(id)
     }
     const result = this.mutations.then(action, action)
@@ -169,8 +171,7 @@ export class Registry {
       const target = resolve(root)
       if (!move) await access(join(target, '.key')).catch(() => { throw Error('This folder is not a Key workspace') })
       if (this.entries.some((w) => w !== workspace && w.root === target)) throw Error('Another workspace already uses this folder')
-      this.hosts.get(id)?.close()
-      this.hosts.delete(id)
+      this.retire(id)
       if (move) await move(workspace.root, target)
       const canonical = await realpath(target)
       const probe = new RustHost({ executable: this.options.hostExecutable, libraryRoot: join(canonical, '.key'), pdfiumPath: this.options.pdfiumPath })
@@ -224,6 +225,7 @@ export class Registry {
         pdfiumPath: this.options.pdfiumPath,
         // Kept as the workspace's host: its events (sources changed) must reach the views.
         onEvent: (name, result) => void (hostId && this.options.onHostEvent?.(hostId, name, result)),
+        onExit: () => void (hostId && this.options.onHostClosed?.(hostId)),
       })
       try {
         const info = await host.invoke<WorkspaceInfo>('workspace_initialize', {
@@ -274,6 +276,7 @@ export class Registry {
       env,
       // The host keeps running as this workspace's: its events count too.
       onEvent: (name, result) => void (hostId && this.options.onHostEvent?.(hostId, name, result)),
+      onExit: () => void (hostId && this.options.onHostClosed?.(hostId)),
     })
     try {
       const info = await host.invoke<WorkspaceInfo>('workspace_initialize', { name, workspaceRoot: canonical })
@@ -324,6 +327,8 @@ export class Registry {
         env: (workspace as HiddenWorkspace).env,
         prelude: this.options.prelude,
         onEvent: (name, result) => this.options.onHostEvent?.(workspace.id, name, result),
+        // A host that exits on its own is started again on the next call; its slots go now.
+        onExit: () => this.options.onHostClosed?.(workspace.id),
       })
       this.hosts.set(workspace.id, host)
     }
@@ -578,8 +583,7 @@ export class Registry {
         try {
           const safe = await host.invoke<boolean>('host_can_suspend', {}, { timeoutMs: 5000 })
           if (safe && !this.closed && this.lastUsed.get(id) === used && host.isIdle()) {
-            host.close()
-            this.hosts.delete(id)
+            this.retire(id)
             this.lastUsed.delete(id)
           }
         } catch {
@@ -593,7 +597,14 @@ export class Registry {
   close(): void {
     clearInterval(this.idleTimer)
     this.closed = true
-    for (const host of this.hosts.values()) host.close()
-    this.hosts.clear()
+    for (const id of [...this.hosts.keys()]) this.retire(id)
+  }
+  /** Stops a workspace's host and says so. */
+  private retire(id: string): void {
+    const host = this.hosts.get(id)
+    if (!host) return
+    host.close()
+    this.hosts.delete(id)
+    this.options.onHostClosed?.(id)
   }
 }

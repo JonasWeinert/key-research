@@ -3,7 +3,7 @@
 `key` searches, adds, cites and opens your library from Terminal, and runs any action in Key.
 It talks to the running app over the local API ([docs/api/README.md](api/README.md)) as a
 client with its own token and grants, like any other API client. It is the app plugin
-`org.key.cli` (`plugins/first-party/org.key.cli.json`); its code is `crates/key-cli` (Rust, a
+`org.key.cli` (`plugins/org.key.cli/manifest.json`, a plugin package); its code is `plugins/org.key.cli/crates/key-cli` (Rust, a
 single binary with no Node dependency).
 
 ## Install
@@ -12,8 +12,8 @@ single binary with no Node dependency).
   binary (`Key.app/Contents/Resources/bin/key`) into `~/.local/bin` (no password) or
   `/usr/local/bin` (all users; when Key can't write there, Settings shows the `sudo ln -sf …`
   command to run). If the folder isn't on your shell's PATH, Settings shows the line to add.
-- **For development:** `cargo install --path crates/key-cli`, or
-  `cargo build --manifest-path crates/key-cli/Cargo.toml` and use `target/debug/key`.
+- **For development:** `cargo install --path plugins/org.key.cli/crates/key-cli`, or
+  `cargo build --manifest-path plugins/org.key.cli/crates/key-cli/Cargo.toml` and use `target/debug/key`.
 - Packaging: `npm run build:backend:release` builds it with the other Rust binaries into
   `apps/key/src-tauri/target/release/key`; electron-builder copies it to `Resources/bin/key`.
 
@@ -185,7 +185,7 @@ that launcher still works for Node setups.
 
 ## JSON shapes
 
-Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
+Every shape is golden-tested (`plugins/org.key.cli/crates/key-cli/tests/golden/json-*.json`).
 
 | Command | Shape |
 |---|---|
@@ -226,10 +226,10 @@ Every shape is golden-tested (`crates/key-cli/tests/golden/json-*.json`).
 ## Tests
 
 ```sh
-CARGO_TARGET_DIR=target cargo test --manifest-path crates/key-cli/Cargo.toml   # unit + golden
-UPDATE_GOLDEN=1 cargo test --manifest-path crates/key-cli/Cargo.toml --test golden
+CARGO_TARGET_DIR=target cargo test --manifest-path plugins/org.key.cli/crates/key-cli/Cargo.toml   # unit + golden
+UPDATE_GOLDEN=1 cargo test --manifest-path plugins/org.key.cli/crates/key-cli/Cargo.toml --test golden
 # End to end against a real loopback API (from apps/key-office/apps/key; builds nothing):
 KEY_API_SOCKET_TESTS=1 KEY_CLI_BIN=$PWD/../../../../target/debug/key \
-  ../../node_modules/.bin/vitest run src/main/cli/cli.socket.test.ts
+  ../../node_modules/.bin/vitest run ../../../../plugins/org.key.cli/tests/cli.socket.test.ts
 # KEY_CLI_SHOW=1 also prints what each command looks like on a terminal.
 ```

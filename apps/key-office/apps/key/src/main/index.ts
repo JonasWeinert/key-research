@@ -1,6 +1,6 @@
 import { fileRequest } from "./file-transport";
 import { FileOpenIn } from "./file-open-in";
-import { menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
+import { helpMenu, menuCommands, projectCommandMenus, type MenuCommand } from "./command-menu";
 import { recordDrag, recordShare, testMode, testWindowOptions } from "./test-mode";
 import { routeDatabaseHistory } from "./database-edit-menu";
 import { startupMark } from "./startup-marks";
@@ -3838,6 +3838,7 @@ function baseMenu() {
         ],
       },
       launcher ? launcher.windowMenu() : { role: "windowMenu" },
+      ...helpMenu<MenuItemConstructorOptions>(rendererCommands.get(focusedShell()?.window.webContents.id) ?? []),
     ], rendererCommands.get(focusedShell()?.window.webContents.id) ?? [], appSettings?.get().keyboard?.keymap ?? {}, process.platform === "darwin" ? "mac" : process.platform === "win32" ? "windows" : "linux", id => emitTo(focusedShell(), "command", id))),
   );
 }
@@ -4001,6 +4002,8 @@ else
           if (schedulerBridge?.hostEvent(workspaceId, name, result)) return;
           void bus.host(workspaceId, name, result);
         },
+        // What a stopped host held on the ledger goes back to it.
+        onHostClosed: (workspaceId) => schedulerBridge?.hostClosed(workspaceId),
       });
       // The DOCX editor's engine, started with the first document (main/office-host.ts).
       officeHost = new OfficeHost(process.env.KEY_OFFICE_HOST_EXECUTABLE, documentSaved, {

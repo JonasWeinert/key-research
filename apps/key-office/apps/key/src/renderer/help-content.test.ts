@@ -3,7 +3,16 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUDGET, HELP, type HelpEntry } from "./help-content";
+import { BUDGET, HELP as SHELL_HELP, allHelp, helpOwner, type HelpEntry } from "./help-content";
+// The packages' own entries (their ui/help.ts, contributed when they load).
+import "../../../../../../plugins/org.key.feeds/ui/help";
+import "../../../../../../plugins/org.key.fill/ui/help";
+import "../../../../../../plugins/org.key.literature/ui/help";
+import "../../../../../../plugins/org.key.zotero/ui/help";
+import "../../../../../../plugins/org.key.review/ui/help-review";
+
+/** Every entry: the shell's and the packages'. */
+const HELP = Object.fromEntries(allHelp()) as Record<string, HelpEntry>;
 
 const root = __dirname;
 const files = (dir: string): string[] =>
@@ -56,6 +65,14 @@ function referenced() {
 
 describe("help content", () => {
   const refs = referenced();
+
+  it("keeps a package's explanations in its package, and the shell's in the shell", () => {
+    expect([helpOwner("review.what"), helpOwner("feeds.what"), helpOwner("dbsearch.concepts"), helpOwner("fill.what"), helpOwner("zotero.plugin")]).toEqual(["org.key.review", "org.key.feeds", "org.key.literature", "org.key.fill", "org.key.zotero"]);
+    expect(helpOwner("empty.inbox")).toBe("org.key.shell");
+    // Only what the shell itself names stays in its registry: no package's ids.
+    const sources = Object.keys(SHELL_HELP).filter((id) => /^(review|feeds|dbsearch|fill|zotero)\./.test(id));
+    expect(sources).toEqual([]);
+  });
 
   it("finds the help the code names", () => {
     expect(refs.length).toBeGreaterThan(60);

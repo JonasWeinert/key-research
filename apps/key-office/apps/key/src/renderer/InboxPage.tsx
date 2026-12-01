@@ -586,7 +586,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
       )}
       {(view === "saved" || filter.savedByYou) && !empty && <Hint help="inbox.saved-by-you" />}
       {nothingAtAll && (
-        <EmptyState className="kx-inbox-empty-state" help="empty.inbox" icon="inbox" action={feeds ? { label: "Follow something…", icon: "plus", onClick: () => setManaging(true) } : undefined} learnMore="feeds.what" />
+        <EmptyState className="kx-inbox-empty-state" help="empty.inbox" icon="inbox" action={feeds ? { label: "Follow something…", icon: "plus", onClick: () => setManaging(true) } : undefined} learnMore={feeds ? "feeds.what" : undefined} />
       )}
       {!nothingAtAll && empty && (
         <EmptyState className="kx-inbox-empty-state" help={view === "unread" && !filter.savedByYou ? "empty.inbox-caught-up" : view === "saved" || filter.savedByYou ? "empty.inbox-saved" : "empty.inbox-none"} icon={view === "saved" || filter.savedByYou ? "bookmark" : "check"} />

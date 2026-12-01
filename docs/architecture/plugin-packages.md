@@ -35,7 +35,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
-| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
+| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Sub-minute cadences are kept (main asks the ledger again when the next job is due). A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week); the activity monitor shows each job's cadence, last run and next run |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -358,7 +358,23 @@ on first use; a library event it must follow while off is recorded by a trigger 
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
 AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
 
-## 15. org.key.access
+## 15. org.key.api and org.key.cli
+
+Moved: main's local API (the listener, REST, the MCP tool export, events, pairing, sessions and the
+Settings IPC) into `plugins/org.key.api/main`, Settings › Local API into its `ui/`, and the
+`org.key.api.sessions` seam's types into `main/api-sessions.ts`; the `key` binary
+(`crates/key-cli`), the install helper and Settings › Command Line into `plugins/org.key.cli`.
+Neither has a host crate: the API runs in main and the CLI is a client of it, so both keep
+`runtime: declarative` and `npm run plugins:packages` links nothing. Caller identity, grants,
+hashed tokens and the audit log stay the kernel's (K9, sealed); the packages own only the surfaces.
+Turned off, the API's listener closes (`key` says Key isn't running), its callers and the CLI's
+are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
+the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
+the app's `dedupe` (main build and vitest) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
+Stayed: the Settings pages' preload bridges (`localApi`, `cliInstall`), since token, listener and
+PATH changes must stay the person's own (see the tracker).
+
+## 16. org.key.access
 
 Moved: the host's `web_access_*` commands, now answered by `crates/key-access` (`register!`) as
 the typed actions `access.institution.list`, `access.route.list` and `access.platform.list`;

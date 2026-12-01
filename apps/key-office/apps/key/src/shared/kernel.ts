@@ -1,6 +1,6 @@
 /** The kernel authority's types (crates/key-kernel, docs/architecture/kernel-api.md). Main
  *  stamps every call with a Caller; the kernel decides; main executes what it approves. */
-import type { ApiGrant } from "./local-api";
+import type { ApiGrant } from "../../../../../../plugins/org.key.api/ui/api";
 
 export type Caller =
   | { kind: "ui"; windowId: number }

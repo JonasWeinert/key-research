@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { ActionCatalogue, ActionReply, ActionSpec } from "../../shared/actions";
-import { ApiSessionHost } from "../api/sessions";
+import { ApiSessionHost } from "../../../../../../../plugins/org.key.api/main/sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, type AgentProviderId, type AgentRuntimeEvent } from "./runtime";
 import { AgentService, type AgentServiceEvent } from "./service";

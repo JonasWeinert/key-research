@@ -1611,6 +1611,24 @@
           "type": "null"
         }
       }
+    ],
+    "help": [
+      {
+        "id": "property-fill",
+        "title": "AI property fill",
+        "summary": "Filling a property of many sources with a model: pick or write a recipe, test it, then review the answers before they are kept.",
+        "explain": "fill.what",
+        "keywords": "ai recipe properties model",
+        "order": 10
+      },
+      {
+        "id": "tokens",
+        "title": "Tokens and cost",
+        "summary": "How Key estimates what a fill run sends to a model, and what it costs at the provider’s list price.",
+        "explain": "fill.cost",
+        "keywords": "price estimate model",
+        "order": 20
+      }
     ]
   }
 }
