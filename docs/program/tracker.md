@@ -602,10 +602,10 @@ vs `target/media-after2`. Layer baseline 348 → 341 (the seven media entries).
 
 | Item | Status |
 |---|---|
-| Core plugins switchable: the renderer allowed only app plugins; core packages now have a switch (the kernel already allowed it). Lead: confirm this rule for the other core moves (notes) | decide |
-| "Add web or media…" adds web pages too, but is Media's: while Media is off the library has no add-by-address button (drop or paste an address still adds it). Lead: keep, or move the button to the library and keep only video specifics in Media | decide |
-| The extension's transcript capture is refused while Media is off; the bridge reports the error as before (no off-specific copy in the extension) | accept |
-| `priority.rs` and `scheduler_host.rs` still name `store_media_*` (`store_media_save` is also the notes' image save, so it keeps one class); not moved to `scheduling.commands` | later |
+| Core plugins switchable: a core plugin has a switch once it is a package (the kernel already allowed it). Lead confirmed the rule for the other core moves | decided |
+| Adding by address is the library's (`renderer/AddAddress.tsx`, lead's decision): "Add web page…" while Media is off, "Add web or media…" with Media's wording through `org.key.media.sources` (`address`) when on; test `add-address.test.tsx` (on and off) | done |
+| The extension explains a transcript refused because Media is off: the bridge answers `code: "media_off"` (`BridgeRefusal`), the panel shows "Media is turned off in Key", a hint and Retry; tests `sources.test.ts` (+1), `capture-lines.test.mjs` (+1 case); panel specimen `save-transcript-media-off` | done |
+| Media's eight commands schedule themselves (`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them. A note's pasted image is the notes' own `store_note_image_save` (library's store, interactive, booked to org.key.notes), working while Media is off (host test) | done |
 | `key-media://` (main's protocol serving a source's file to the reader) stays main's window glue | accept |
 | Fixed on the way: the media specimen's build failed on main (no `@key-reader` alias); `specimen-surfaces.test.mjs` expected 18 main surfaces and 126 baselines though main has 34 (counted from the case files now) | done |
 | `plugins/org.key.agent/tests/main-host.test.ts` fails without the agent host binary built in this worktree (environment, not this move) | note |
