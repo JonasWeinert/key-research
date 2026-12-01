@@ -2547,6 +2547,7 @@ dependencies = [
  "key-pdfium",
  "key-plugin",
  "key-processing",
+ "key-reading",
  "key-reference",
  "key-review",
  "key-safe-http",
@@ -2728,6 +2729,17 @@ dependencies = [
  "key-library",
  "sysinfo",
  "tempfile",
+]
+
+[[package]]
+name = "key-reading"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "rusqlite",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

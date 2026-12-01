@@ -29,6 +29,11 @@ impl Store {
     }
 }
 
+/// The source `id` stands for on this connection: itself, or the one it was merged into.
+pub fn resolve_source(db: &Connection, id: &str) -> Result<String> {
+    crate::journal::resolve_source(db, id)
+}
+
 /// A database error as the store reports it.
 pub fn error<E: std::fmt::Display>(error: E) -> String {
     crate::e(error)
