@@ -286,6 +286,10 @@
   top: calc(var(--kx-tip-arrow, 20px) - 5px);
   left: -4px;
 }
+.kx-tip[data-side="left"]::before {
+  top: calc(var(--kx-tip-arrow, 20px) - 5px);
+  right: -4px;
+}
 .kx-tip-done {
   flex: none;
   align-self: flex-end;
