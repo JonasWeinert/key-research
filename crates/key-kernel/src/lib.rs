@@ -772,6 +772,16 @@ impl Kernel {
             self.audit.append("grant", &call.caller.to_string(), plugin_id, Some(ws), if all { "allWorkspaces" } else { "workspace" }, None);
             grant.workspace_ids = self.workspace_grants.workspace_ids(plugin_id);
         }
+        // A plugin always runs its own actions, writes included: those its manifest declares and,
+        // first party, those it owns in Key's catalogue (its scheduled jobs run as it).
+        if let Caller::Plugin { plugin_id } = &call.caller
+            && owner == Some(plugin_id.as_str())
+        {
+            grant.read_only = false;
+            if let Some(names) = grant.action_names.as_mut() {
+                names.push(action.to_string());
+            }
+        }
         policy::decide_granted(call, &grant, action, params, facts, route)
     }
 

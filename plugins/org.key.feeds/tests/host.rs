@@ -292,6 +292,9 @@ mod tests {
         assert_eq!(inbox("feeds_set", json!({ "ids": [id], "read": false })), 1, "the old name still answers");
         assert_eq!(inbox("inbox_counts", json!({ "since": 0 }))["unread"], 1);
         assert_eq!(inbox("inbox_mark_read", json!({})), 1);
+        // The library's own purge (its daily job) runs with feeds off; nothing is old yet.
+        assert_eq!(inbox("inbox_purge", json!({})), 0);
+        assert_eq!(inbox("inbox_items", json!({}))["total"], 1);
         let added = inbox("inbox_add", json!({ "ids": [id] }));
         assert_eq!(added["added"].as_array().map(Vec::len), Some(1));
         assert!(inbox("inbox_items", json!({}))["items"][0]["inLibrary"].is_string(), "in the library now");

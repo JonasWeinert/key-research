@@ -450,6 +450,26 @@ fn plugin_data_runs_as_its_plugin_and_crossing_plugins_needs_the_permission() {
     assert_eq!(code(&k.decide(plugin("org.example.reader", "plugin.data.field.get", field)).verdict), "plugin_disabled");
 }
 
+/// The library purges the Inbox itself, daily, on the ledger (not only feeds' poll), and the
+/// library may run its purge action as its job's caller.
+#[test]
+fn the_library_purges_its_inbox_as_a_daily_job() {
+    let mut k = kernel(vec![]);
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let library = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.library").expect("the library's ledger account");
+    let job = library["jobs"].as_array().unwrap().iter().find(|j| j["id"] == "inboxPurge").expect("its purge job");
+    assert_eq!(job["everySecs"], 86_400);
+    assert_eq!(k.register.owner("library.inbox.purge"), Some("org.key.library"));
+    let mut c = call(Caller::Plugin { plugin_id: "org.key.library".into() }, "library.inbox.purge", json!({"workspaceId": "w1"}));
+    c.workspace_id = Some("w1".into());
+    let verdict = k.decide(c).verdict;
+    assert_eq!(code(&verdict), "allow", "{verdict:?}");
+    // Writes of its own are its own: another plugin's purge stays refused.
+    let mut c = call(Caller::Plugin { plugin_id: "org.key.notes".into() }, "library.inbox.purge", json!({"workspaceId": "w1"}));
+    c.workspace_id = Some("w1".into());
+    assert_eq!(code(&k.decide(c).verdict), "scope_denied");
+}
+
 #[test]
 fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     let mut k = kernel(vec![reader()]);
