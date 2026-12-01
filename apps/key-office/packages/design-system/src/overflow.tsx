@@ -232,7 +232,11 @@ function useFit(row: RefObject<HTMLElement | null>, fit: () => void) {
     if (busy.current || !row.current) return;
     const budget = runs.current;
     if (!budget.frame) budget.frame = requestAnimationFrame(() => (runs.current = { count: 0, frame: 0 }));
-    if (++budget.count > 6) return;
+    if (++budget.count > 6) {
+      // Over budget: settle on the next frame rather than leave a half-fitted row.
+      if (budget.count === 7) requestAnimationFrame(() => requestAnimationFrame(() => run()));
+      return;
+    }
     busy.current = true;
     try {
       latest.current();

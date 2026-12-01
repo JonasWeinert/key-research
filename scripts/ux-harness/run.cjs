@@ -123,6 +123,8 @@ async function overlayTriggers(page, root) {
     for (const el of els) {
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight) continue;
+      // A control parked out of sight (an overflow menu's item) is reached through its menu.
+      if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
       const label = el.getAttribute("aria-label") || el.getAttribute("title") || (el.innerText || "").trim().slice(0, 40) || el.tagName;
       if (deny.test(label)) continue;
       const key = `${label}@${Math.round(r.x)},${Math.round(r.y)}`;
