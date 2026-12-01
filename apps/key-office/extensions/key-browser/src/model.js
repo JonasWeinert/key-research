@@ -87,6 +87,6 @@
     sheet.replaceSync(css || ""); sheet.__css = css;
     if (!doc.adoptedStyleSheets.includes(sheet)) doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
   };
-  K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key is not running";
+  K.connectionLabel = state => !state.paired ? "Not paired" : state.connected ? "Connected to Key" : "Key not connected";
   if (typeof module !== "undefined") module.exports = K;
 })(globalThis);
