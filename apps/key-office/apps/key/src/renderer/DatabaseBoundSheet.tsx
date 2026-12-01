@@ -6,7 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "./item-actions";
 import { libraryAction } from "./actions-library";
+import { Button } from "@key/design-system";
 import { GlobalDrawer } from "./GlobalDrawer";
+import { SheetFooter, SheetHeader } from "./sheet";
 import { Icon } from "./icons";
 import { DatabaseRelationEditor } from "./DatabaseRelationEditor";
 import { databaseCommands, type DatabaseAddChoice, type DatabaseAddChoices, type DatabaseFilterToken, type DatabaseRef } from "./database-client";
@@ -39,11 +41,12 @@ export function DatabaseBoundSheet({ invoke, workspaceId, databaseId, onSave, on
     onClose();
     if (subjects.length) void onSave(subjects).catch(() => toast("Could not add these items. Try again."));
   };
+  const commit = useRef<(() => void) | null>(null);
   return <GlobalDrawer presentation="sheet" label="Add from library" onClose={onClose}>
-    <div className="key-db-add-sheet">
-      {!one ? <>
-        <header><h2>Add from library</h2><p>Choose items to add as rows. Pick one to add everything like it.</p></header>
-        <DatabaseRelationEditor column={{ id: "subject", name: "library", type: "relation", config: { kinds: PICKABLE } }} value={[]} invoke={invoke} workspaceId={workspaceId} allowAnchors={false} commitOnTab={false} commitLabel="Add"
+    {!one ? <div className="key-property-editor key-db-add-sheet">
+      <SheetHeader title="Add from library" subtitle="Choose items to add as rows. Pick one to add everything like it." onClose={onClose} />
+      <div className="key-property-body">
+        <DatabaseRelationEditor column={{ id: "subject", name: "library", type: "relation", config: { kinds: PICKABLE } }} value={[]} invoke={invoke} workspaceId={workspaceId} allowAnchors={false} commitOnTab={false} footer={false} commitRef={commit}
           onMove={() => {}} onCancel={onClose} onSave={subjects => {
             if (databaseId && subjects.length === 1 && ADDABLE.includes(subjects[0].kind)) {
               void databaseCommands(workspaceId).resolve([subjects[0]]).then(([end]) => setOne({ ref: subjects[0], title: end?.title || "this item" })).catch(() => setOne({ ref: subjects[0], title: "this item" }));
@@ -51,15 +54,19 @@ export function DatabaseBoundSheet({ invoke, workspaceId, databaseId, onSave, on
             }
             addAsTheyAre(subjects);
           }} />
-      </> : <AddChoices invoke={invoke} workspaceId={workspaceId} databaseId={databaseId!} item={one.ref} title={one.title} onBack={() => setOne(undefined)}
-        onOnly={() => addAsTheyAre([one.ref])} onAdded={added => { onClose(); onAdded?.(added); }} />}
-    </div>
+      </div>
+      <SheetFooter leading={<span className="key-link-picker-hints" aria-hidden><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>↩</kbd> Add or remove</span><span><kbd>⌘</kbd><kbd>↩</kbd> Add</span></span>}>
+        <Button type="button" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="primary" onClick={() => commit.current?.()}>Add</Button>
+      </SheetFooter>
+    </div> : <AddChoices invoke={invoke} workspaceId={workspaceId} databaseId={databaseId!} item={one.ref} title={one.title} onBack={() => setOne(undefined)} onClose={onClose}
+      onOnly={() => addAsTheyAre([one.ref])} onAdded={added => { onClose(); onAdded?.(added); }} />}
   </GlobalDrawer>;
 }
 
-function AddChoices({ invoke, workspaceId, databaseId, item, title, onBack, onOnly, onAdded }: {
+function AddChoices({ invoke, workspaceId, databaseId, item, title, onBack, onClose, onOnly, onAdded }: {
   invoke: Invoke; workspaceId: string; databaseId: string; item: DatabaseRef; title: string;
-  onBack: () => void; onOnly: () => void; onAdded: (added: number) => void;
+  onBack: () => void; onClose: () => void; onOnly: () => void; onAdded: (added: number) => void;
 }) {
   const commands = useMemo(() => databaseCommands(workspaceId), [workspaceId]);
   const [choices, setChoices] = useState<DatabaseAddChoices>();
@@ -116,11 +123,11 @@ function AddChoices({ invoke, workspaceId, databaseId, item, title, onBack, onOn
       {extra}
     </label>
   );
-  return <form className="key-db-add-choices" data-refine={sources || undefined} onSubmit={event => { event.preventDefault(); void add(); }} onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void add(); } }}>
-    <header>
+  return <form className="key-property-editor key-db-add-sheet key-db-add-choices" data-refine={sources || undefined} onSubmit={event => { event.preventDefault(); void add(); }} onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void add(); } }}>
+    <SheetHeader title={<>Add “{title}”</>} subtitle={`It is one of ${choices ? `${choices.all.count.toLocaleString()} ${kindLabel}` : `your ${kindLabel}`} in this workspace.`} onClose={onClose}>
       <button type="button" className="key-db-add-back" aria-label="Back to search" onClick={onBack}><Icon name="chevronLeft" size={14} /></button>
-      <div><h2>Add “{title}”</h2><p>It is one of {choices ? `${choices.all.count.toLocaleString()} ${kindLabel}` : `your ${kindLabel}`} in this workspace.</p></div>
-    </header>
+    </SheetHeader>
+    <div className="key-property-body">
     {failed && <p className="key-db-add-note">The other ways to add are not available right now.</p>}
     <fieldset disabled={busy}>
       <legend>What to add</legend>
@@ -138,12 +145,13 @@ function AddChoices({ invoke, workspaceId, databaseId, item, title, onBack, onOn
       <input type="checkbox" checked={keep && picked !== "only"} disabled={picked === "only" || busy} onChange={event => setKeep(event.target.checked)} />
       <span><strong>Keep adding new {kindLabel} that match</strong><br />Listed in the database’s auto-add rules, where you can remove it.</span>
     </label>
-    <footer>
-      <button type="button" onClick={onBack} disabled={busy}>Back</button>
-      <button type="submit" className="key-db-add-primary" disabled={busy || (picked === "custom" && !custom.length)}>
+    </div>
+    <SheetFooter>
+      <Button type="button" onClick={onBack} disabled={busy}>Back</Button>
+      <Button type="submit" variant="primary" disabled={busy || (picked === "custom" && !custom.length)}>
         {busy ? "Adding…" : count === undefined ? "Add" : `Add ${count.toLocaleString()} ${count === 1 ? "row" : "rows"}`}
-      </button>
-    </footer>
+      </Button>
+    </SheetFooter>
   </form>;
 }
 
@@ -154,8 +162,9 @@ export function DatabaseAutoAddSheet({ workspaceId, databaseId, onClose }: { wor
   const load = () => commands.autoAddRules(databaseId).then(setRules).catch(() => toast("Could not read the auto-add rules. Try again."));
   useEffect(() => { void load(); }, [databaseId]);
   return <GlobalDrawer presentation="sheet" label="Auto-add rules" onClose={onClose}>
-    <div className="key-db-add-sheet key-db-rules">
-      <header><h2>Auto-add rules</h2><p>New library items that match a rule are added to this database once.</p></header>
+    <div className="key-property-editor key-db-add-sheet key-db-rules">
+      <SheetHeader title="Auto-add rules" subtitle="New library items that match a rule are added to this database once." onClose={onClose} />
+      <div className="key-property-body">
       {rules && !rules.length && <p className="key-db-add-note">No rules yet. When you add an item from the library, choose “Keep adding new items that match”.</p>}
       {!!rules?.length && <ul aria-label="Rules">
         {rules.map(rule => <li key={rule.id}>
@@ -165,7 +174,8 @@ export function DatabaseAutoAddSheet({ workspaceId, databaseId, onClose }: { wor
           <button type="button" aria-label={`Remove ${rule.label}`} onClick={() => void commands.removeAutoAdd(databaseId, rule.id).then(load).catch(() => toast("Could not remove the rule. Try again."))}>Remove</button>
         </li>)}
       </ul>}
-      <footer><button type="button" className="key-db-add-primary" onClick={onClose}>Done</button></footer>
+      </div>
+      <SheetFooter><Button type="button" variant="primary" onClick={onClose}>Done</Button></SheetFooter>
     </div>
   </GlobalDrawer>;
 }
