@@ -732,7 +732,7 @@
 .key-ui-root .key-db-date-editor .kui-input { min-height: var(--kx-control-h); }
 .key-db-board-column header { min-height: calc(var(--kx-row-h-table) + 6px); }
 .key-ui-root .key-db-board-add.kui-button[data-size] { height: var(--kx-control-h-lg); }
-.key-ui-root .key-db-calendar-card.kui-button[data-size] { height: calc(var(--kx-control-h-sm) - 1px); }
+.key-ui-root .key-db-calendar-card.kui-button[data-size] { height: calc(var(--kx-control-h-sm) - 1px); padding-block: 0; line-height: calc(var(--kx-control-h-sm) - 1px); }
 .key-db-timeline-title-head,
 .key-db-timeline-ticks,
 .key-db-timeline-ticks span { height: calc(var(--kx-row-h-table-head) + 2px); }
