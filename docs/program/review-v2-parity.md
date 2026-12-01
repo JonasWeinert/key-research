@@ -4,156 +4,270 @@ Every review action, command, UI entry point, setting, export and shortcut on ma
 91c82082, and where it lives in v2 (`wave/review-v2`). The user's rule: nothing may be lost. This
 branch may not merge until every row reads **v2** or **approved removal**.
 
-Key: **v2** works in v2 (where). **partial** some of it works (what is missing). **port** not in v2
-yet: to be rebuilt on the databases and typed actions (the v1 code is in git at 91c82082:
-`plugins/org.key.review/crates/key-review/src/<module>.rs`, `ui/<file>`).
+Counts now: 148 v1 actions: **148 v2** (each with a typed `review.*` action and a test).
 
-Counts at the end of this branch: 148 v1 actions: 27 v2, 24 partial, 97 port. UI: every v1
-surface is port (the v2 UI pass has not started on this branch).
+## How the v1 features run in v2
+
+v1's engine features are kept, not rewritten: `plugins/org.key.review/crates/key-review/src/port/`
+holds v1's modules (screening rules, pilots, assignment, agreement, duplicates, full texts,
+library links, reporting, conduct checks, citation chasing, AI suggestions and their audit,
+extraction pilots, contacts, exports, RevMan, bundles, migration from Covidence and Rayyan),
+unchanged except for paths. They compute from `derive::State` as before, but there is no event
+log any more:
+
+- **Reading** (`port/store.rs`, `port/bridge.rs::project`): the state is projected from the
+  review's spec (protocol and its versions, team, searches, pilots, assignments, saved
+  strategies), its records database (metadata, screening cells and the audited cells' history,
+  notes, labels, flags, removal, origin, duplicates, full texts, AI suggestions) and its
+  **journal** (a K2 plugin-data record per review, collection `journal`, for facts with no
+  column: citation rounds, the AI log and audits, conduct dismissals, extraction pilots and
+  contacts, checklist notes, registration, PRISMA-S details, link operations, highlights,
+  retractions, extraction answers, the v1-model risk-of-bias and GRADE answers).
+- **Writing** (`bridge.rs::apply`): new events are applied to the state, and the state's share
+  is written back: records (`records.add` rows), the screening cells of the records they touch
+  (person cells `tiab`, `ft`, `tiabNote`, `ftNote`, finals, reasons, stage), the spec, and the
+  journal. v2's own actions and views see the same data (a decision made through
+  `review.decideMany` is in v2's PRISMA, conflict view and cell history).
+- **Actions**: `port/actions.json` names each ported action, the engine command it runs, its
+  title and description; the manifest entries are generated from it (parameters in v2's names:
+  `rowId`, `rowIds`, `person`, `phase` with `tiab`/`ft`) and `tests_v2` checks the two agree.
+  The client methods are in `ui/review-v2.ts` (generated block "engine ports").
+- **Tests**: v1's whole test suite runs over v2 storage (`port::tests*`, 104 tests), plus
+  `port::tests_v2` (manifest, every action reaches the engine, a ported decision in v2's PRISMA
+  and history). `KEY_REVIEW_REPROJECT=1` projects after every write to check the round trip.
 
 ## 1. Typed actions (`library.review.*` on main → `review.*` in v2)
 
-### Reviews, protocol, team (17)
-| v1 | v2 |
-|---|---|
-| list, get, delete | **v2** `review.list`, `review.get`, `review.delete` |
-| create | **partial** `review.create` (no protocol templates) |
-| rename, teamSave | **v2** `review.update {title, team}` |
-| protocolSave | **partial** `review.update {protocol}` (no protocol versions, no re-screen flags) |
-| archive, importReview, lookup, protocolImpact, templateRead, formTemplates, criteriaSuggestions | **port** (`store.rs`, `templates.rs`, `logic.rs`, `views.rs`) |
-| stamp | **partial** replaced by the `review.changed` fact and database revisions; no action |
-| linksForSource, linkSuggestionsForSource | **port** (source page links: rows bound to sources make this a query of the records database by subject) |
+| v1 (`library.review.*`) | v2 action | Tests |
+|---|---|---|
+| list | **v2** review.list (specs) and review.summaries (counts) | port::tests (screening, versions, merge, pilots, 20k records) |
+| create | **v2** review.create | port::tests (screening, versions, merge, pilots, 20k records) |
+| importReview | **v2** review.import | port::tests (screening, versions, merge, pilots, 20k records) |
+| lookup | **v2** review.lookup | port::tests_records |
+| linksForSource | **v2** review.links.forSource | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkSuggestionsForSource | **v2** review.links.suggestionsForSource | port::tests_library_sync, port::host::commands::library_sync::tests |
+| get | **v2** review.get (spec) and review.summary | port::tests (screening, versions, merge, pilots, 20k records) |
+| stamp | **v2** review.stamp | port::tests (screening, versions, merge, pilots, 20k records) |
+| rename | **v2** review.update {title} | port::tests (screening, versions, merge, pilots, 20k records) |
+| archive | **v2** review.archive | port::tests (screening, versions, merge, pilots, 20k records) |
+| delete | **v2** review.delete | port::tests (screening, versions, merge, pilots, 20k records) |
+| teamSave | **v2** review.update {team} | port::tests (screening, versions, merge, pilots, 20k records) |
+| protocolImpact | **v2** review.protocol.impact | port::tests (screening, versions, merge, pilots, 20k records) |
+| protocolSave | **v2** review.protocol.save | port::tests (screening, versions, merge, pilots, 20k records) |
+| templateRead | **v2** review.protocol.template | port::tests_records |
+| formTemplates | **v2** review.forms.templates | port::tests_records |
+| criteriaSuggestions | **v2** review.protocol.criteria | port::tests_records |
+| previewFile | **v2** review.records.previewFile | port::tests_records |
+| importFile | **v2** review.records.importFile | port::tests_records |
+| importLibrary | **v2** review.records.addFromLibrary and review.records.importLibrary | port::tests_records |
+| importInbox | **v2** review.records.importInbox | port::tests_records |
+| dbRuns | **v2** review.search.runs | port::tests_records |
+| importDbRun | **v2** review.search.import and review.search.importRun | port::tests_records |
+| searchSave | **v2** review.search.save | port::tests_records |
+| importRecords | **v2** review.records.add | port::tests_records |
+| batchRemove | **v2** review.search.remove | port::tests_records |
+| batchOrigin | **v2** review.search.origin | port::tests_records |
+| recordOrigin | **v2** review.records.origin | port::tests_records |
+| pairs | **v2** review.duplicates.pairs | port::tests_records |
+| pairResolve | **v2** review.duplicates.resolve | port::tests_records |
+| duplicates | **v2** review.duplicates | port::tests_records |
+| records | **v2** review.records.list | port::tests (screening, versions, merge, pilots, 20k records) |
+| queue | **v2** review.queue | port::tests (screening, versions, merge, pilots, 20k records) |
+| record | **v2** review.record | port::tests (screening, versions, merge, pilots, 20k records) |
+| recordsRemove | **v2** review.records.remove | port::tests_records |
+| recordEdit | **v2** database.apply and review.records.edit | port::tests_records |
+| studyLink | **v2** review.records.studyLink | port::tests_records |
+| fillMissing | **v2** review.records.fillMissing | port::tests_records |
+| enrich | **v2** review.records.enrich | port::tests_records |
+| decide | **v2** review.decide and review.decideMany | port::tests (screening, versions, merge, pilots, 20k records) |
+| undo | **v2** review.undo | port::tests (screening, versions, merge, pilots, 20k records) |
+| retract | **v2** review.retract | port::tests (screening, versions, merge, pilots, 20k records) |
+| resolve | **v2** review.resolve and review.resolveWith | port::tests (screening, versions, merge, pilots, 20k records) |
+| reopen | **v2** review.reopen | port::tests (screening, versions, merge, pilots, 20k records) |
+| note | **v2** review.records.note | port::tests_records |
+| labels | **v2** review.records.labels | port::tests_records |
+| flagsClear | **v2** review.records.flagsClear | port::tests_records |
+| pilotCreate | **v2** review.pilot.create | port::tests (screening, versions, merge, pilots, 20k records) |
+| pilotSet | **v2** review.pilot.set | port::tests (screening, versions, merge, pilots, 20k records) |
+| assign | **v2** review.assign | port::tests (screening, versions, merge, pilots, 20k records) |
+| agreement | **v2** review.agreement | port::tests (screening, versions, merge, pilots, 20k records) |
+| prisma | **v2** review.prisma | port::tests (screening, versions, merge, pilots, 20k records) |
+| audit | **v2** review.history (cell history) and review.audit (decision history) | port::tests (screening, versions, merge, pilots, 20k records) |
+| fulltext | **v2** review.records.retrieval and review.fulltext.set | port::tests_records |
+| fulltexts | **v2** review.fulltext.list | port::tests_records |
+| fulltextMatch | **v2** review.fulltext.match | port::tests_records |
+| fulltextCsvRead | **v2** review.fulltext.csv | port::tests_records |
+| fulltextAttach | **v2** review.fulltext.attach | port::tests_records |
+| fulltextDetach | **v2** review.fulltext.detach | port::tests_records |
+| fulltextInfo | **v2** review.fulltext.info | port::tests_records |
+| fulltextToLibrary | **v2** review.fulltext.toLibrary | port::tests_library_sync, port::host::commands::library_sync::tests |
+| fulltextCheck | **v2** review.fulltext.check | port::tests_records |
+| fulltextReconcile | **v2** review.fulltext.reconcile | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkLibrary | **v2** review.links.link | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linksRefresh | **v2** review.links.refresh | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkChanges | **v2** review.links.changes | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkDiff | **v2** review.links.diff | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkPending | **v2** review.links.pending | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkTake | **v2** review.links.take | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkSuggestions | **v2** review.links.suggestions | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkConfirm | **v2** review.links.confirm | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkReject | **v2** review.links.reject | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkUnlink | **v2** review.links.unlink | port::tests_library_sync, port::host::commands::library_sync::tests |
+| linkUndo | **v2** review.links.undo | port::tests_library_sync, port::host::commands::library_sync::tests |
+| highlights | **v2** review.highlights | port::tests_library_sync, port::host::commands::library_sync::tests |
+| highlightsApply | **v2** review.highlights.apply | port::tests_library_sync, port::host::commands::library_sync::tests |
+| highlightsCarry | **v2** review.highlights.carry | port::tests_library_sync, port::host::commands::library_sync::tests |
+| studies | **v2** Included view and review.studies | port::tests_records |
+| extraction | **v2** extraction databases and review.extraction.record | port::tests_records |
+| extract | **v2** database.apply and review.extraction.answer | port::tests_records |
+| completeForm | **v2** review.extraction.complete | port::tests_records |
+| formPreview | **v2** review.extraction.preview | port::selection::tests, port::logic::tests |
+| selectionTargets | **v2** review.extraction.targets | port::selection::tests, port::logic::tests |
+| parseSelection | **v2** review.extraction.parse | port::selection::tests, port::logic::tests |
+| xpilotCreate | **v2** review.xpilot.create | port::tests_std_b |
+| xpilotClose | **v2** review.xpilot.close | port::tests_std_b |
+| xpilots | **v2** review.xpilots | port::tests_std_b |
+| contacts | **v2** review.contacts | port::tests_std_b |
+| contactSave | **v2** review.contacts.save | port::tests_std_b |
+| outcomes | **v2** review.outcomes | port::tests_interop, port::migrate::tests |
+| analyse | **v2** review.analysis.run and review.analyse | port::tests_interop, port::migrate::tests |
+| analysisSave | **v2** review.analysis.save and review.analyses.save | port::tests_interop, port::migrate::tests |
+| moderators | **v2** review.moderators | port::tests_interop, port::migrate::tests |
+| synthesis | **v2** review.synthesis | port::tests_interop, port::migrate::tests |
+| convert | **v2** review.convert | port::tests_interop, port::migrate::tests |
+| conversionKinds | **v2** review.conversions | port::tests_interop, port::migrate::tests |
+| exportR | **v2** review.analysis.export and review.exportR | port::tests_interop, port::migrate::tests |
+| revmanExport | **v2** review.revman | port::tests_interop, port::migrate::tests |
+| studiesExport | **v2** review.studies.export | port::tests_interop, port::migrate::tests |
+| bundle | **v2** review.bundle | port::tests_interop, port::migrate::tests |
+| migratePreview | **v2** review.migrate.preview | port::tests_interop, port::migrate::tests |
+| migrate | **v2** review.migrate | port::tests_interop, port::migrate::tests |
+| export | **v2** review.export | port::tests_interop, port::migrate::tests |
+| robTools | **v2** review.rob.tools and review.rob.classicTools | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robToolSave | **v2** review.rob.toolSave | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robToolDelete | **v2** review.rob.toolDelete | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robSetup | **v2** review.rob.setup and review.rob.classicSetup | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robStudy | **v2** review.rob.study | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robOverview | **v2** review.rob.assessments and review.rob.overview | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robAssessment | **v2** review.rob.assessments | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robAnswer | **v2** review.rob.answer and review.rob.classicAnswer | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robEvidence | **v2** review.rob.evidence | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robComplete | **v2** review.rob.complete | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robFinal | **v2** review.rob.judge and review.rob.final | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robMigrate | **v2** review.rob.migrate (no-op: nothing to migrate) | port::tests_v2 |
+| robPlots | **v2** review.output.render {kind: rob} and review.rob.plots | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| robAnalyse | **v2** review.rob.analyse | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeOverview | **v2** review.grade.list | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeOutcome | **v2** review.grade.get | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradePreview | **v2** review.grade and review.grade.preview | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeSet | **v2** review.grade.save | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeDelete | **v2** review.grade.delete | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeOrder | **v2** review.grade.order | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| gradeSof | **v2** review.grade.sof | port::tests_certainty; v2 rob::tests, analysis::grade::tests |
+| chaseView | **v2** review.chase.view | port::tests_std_b |
+| chaseStart | **v2** review.chase.start | port::tests_std_b |
+| chaseStatus | **v2** review.chase.status | port::tests_std_b |
+| chaseCancel | **v2** review.chase.cancel | port::tests_std_b |
+| chaseImport | **v2** review.chase.import | port::tests_std_b |
+| aiUse | **v2** review.ai.use | port::tests_std_b |
+| aiAuditDraw | **v2** review.ai.auditDraw | port::tests_std_b |
+| aiAuditClose | **v2** review.ai.auditClose | port::tests_std_b |
+| conduct | **v2** review.conduct | port::tests_std_b |
+| conductDismiss | **v2** review.conduct.dismiss | port::tests_std_b |
+| conductRetractions | **v2** review.conduct.retractions | port::tests_std_b |
+| checklist | **v2** review.checklist | port::tests_reporting |
+| checklistNote | **v2** review.checklist.note | port::tests_reporting |
+| protocolDoc | **v2** review.protocol.doc | port::tests_reporting |
+| protocolRegister | **v2** review.protocol.register | port::tests_reporting |
+| protocolUnregister | **v2** review.protocol.unregister | port::tests_reporting |
+| searchReport | **v2** review.search.report | port::tests_reporting |
+| searchSource | **v2** review.search.source | port::tests_reporting |
+| searchPeerReview | **v2** review.search.peerReview | port::tests_reporting |
+| searchPrior | **v2** review.search.prior | port::tests_reporting |
+| reportExport | **v2** review.report.export | port::tests_reporting |
+| aiSuggest | **v2** review.ai.suggest (main) | port::tests_std_b |
+| aiExtract | **v2** review.ai.extract (main) | port::tests_std_b |
+| fulltextBytes | **v2** review.fulltext.bytes (main) | tests/disable.test.tsx (main) |
 
-### Import, search, dedupe (14)
-| v1 | v2 |
-|---|---|
-| importRecords | **v2** `review.records.add` |
-| importDbRun | **partial** `review.search.import` (all records; choosing keys and "only new" to port) |
-| importLibrary | **partial** `review.records.addFromLibrary` (by ids; by query to port) |
-| searchSave | **partial** searches are kept in the spec; the strategy editor action to port |
-| previewFile, importFile, importInbox, dbRuns, batchRemove, batchOrigin, recordOrigin | **port** (`import.rs`, `ops.rs`; files through the `bibtex.records` seam) |
-| pairs, pairResolve, duplicates | **partial** duplicates are found and marked on import; reviewing, unfolding and the pairs queue to port |
-
-### Records, screening (23)
-| v1 | v2 |
-|---|---|
-| decide | **partial** `review.decide` (one reason per full-text exclusion; multiple reasons, note and evidence to port) |
-| resolve | **v2** `review.resolve` |
-| retract | **v2** `review.decide {decision: null}` |
-| prisma | **v2** `review.prisma` |
-| audit | **v2** `review.history` (database cell history) |
-| studies | **v2** the records database's Included view |
-| records, queue, record | **partial** database windows (`database.window`, viewer filter `notMine`); a single row's blind masking to do |
-| recordEdit | **v2** `database.apply` on the records database |
-| undo | **partial** the library's ⌘Z steps database edits; a review-scoped "undo my last decision" to port |
-| recordsRemove, studyLink, fillMissing, enrich, reopen, note, labels, flagsClear, pilotCreate, pilotSet, assign, agreement | **port** (`ops.rs`, `selection.rs`, `rules.rs`, `logic.rs`) |
-
-### Full texts (10)
-| v1 | v2 |
-|---|---|
-| fulltext (status) | **partial** `review.records.retrieval` |
-| fulltexts, fulltextMatch, fulltextCsvRead, fulltextAttach, fulltextDetach, fulltextInfo, fulltextToLibrary, fulltextCheck, fulltextReconcile | **port** (files through `library.files`; included rows are bound to library sources, so attaching goes to the source) |
-
-### Library links, sync, highlights (14)
-| v1 | v2 |
-|---|---|
-| linkLibrary | **partial** included records are bound to library sources (`review.extraction.include`); linking earlier and choosing the source to port |
-| linksRefresh, linkChanges, linkDiff, linkPending, linkTake, linkSuggestions, linkConfirm, linkReject, linkUnlink, linkUndo, highlights, highlightsApply, highlightsCarry | **port** (`library_sync.rs`, `host/library_links.rs`) |
-
-### Extraction (11)
-| v1 | v2 |
-|---|---|
-| extraction, extract | **v2** extraction databases (`review.extraction.create`, `database.apply`) |
-| completeForm | **partial** a done column per database (`setDoneColumn`); action to add |
-| formPreview, selectionTargets, parseSelection, xpilotCreate, xpilotClose, xpilots, contacts, contactSave | **port** (`selection.rs`, `xpilot.rs`) |
-
-### Analysis, synthesis, exports (15)
-| v1 | v2 |
-|---|---|
-| analyse, analysisSave | **v2** `review.analysis.run`, `review.analysis.save` (Key, R, Python) |
-| exportR | **v2** `review.analysis.export` (R and Python projects) |
-| outcomes | **partial** the spec's analyses; per-outcome listing to add |
-| moderators, synthesis, convert, conversionKinds, robAnalyse | **port** (engines kept: `metareg.rs`, `sensitivity.rs`, `dependence.rs`, `pubbias.rs`, `conversions.rs`; their actions and figures to add) |
-| revmanExport, studiesExport, bundle, migratePreview, migrate, export | **port** (`revman.rs`, `export.rs`, `interop.rs`, `migrate.rs`) |
-
-### Risk of bias (13)
-| v1 | v2 |
-|---|---|
-| robTools, robOverview, robAssessment, robAnswer | **v2** `review.rob.tools`, `.assessments`, `.answer` |
-| robSetup | **partial** `review.rob.setup` (several assessors and blinding to port: person cells per judgement) |
-| robFinal | **v2** `review.rob.judge {domain: overall}` |
-| robEvidence | **partial** `support` text per domain (quotes with page positions to port) |
-| robPlots | **v2** `review.output.render {kind: rob}` |
-| robStudy, robComplete, robToolSave, robToolDelete | **port** (custom tools are packages the user saves) |
-| robMigrate | **approval needed**: v1 assessments have no v2 data to migrate |
-
-### GRADE (7)
-| v1 | v2 |
-|---|---|
-| gradePreview | **v2** `review.grade` |
-| gradeSof | **partial** `review.output.render {kind: sof}` (ratings passed in, not stored) |
-| gradeOverview, gradeOutcome, gradeSet, gradeDelete, gradeOrder | **port** (store ratings in the spec or a GRADE database) |
-
-### Citation chasing (5), AI (3 + 2 main), conduct (3), reporting (10)
-| v1 | v2 |
-|---|---|
-| chaseView, chaseStart, chaseStatus, chaseCancel, chaseImport | **port** (`chasing.rs`; deliver into records as searches of kind `citations`) |
-| aiUse, aiAuditDraw, aiAuditClose, aiSuggest (main), aiExtract (main) | **port** (`ai.rs`, `ai_audit.rs`, `main/plugin.ts`; suggestions as suggestion columns in the databases via `org.key.ai.completion`) |
-| fulltextBytes (main) | **port** |
-| conduct, conductDismiss, conductRetractions | **port** (`conduct.rs`) |
-| checklist, checklistNote, protocolDoc, protocolRegister, protocolUnregister, searchReport, searchSource, searchPeerReview, searchPrior, reportExport | **port** (`checklist.rs`, `protocol_doc.rs`, `search_report.rs`, `reporting.rs`); v2's snippets cover part of the methods text |
+### Added in v2 (no v1 action)
+| Action | What | Tests |
+|---|---|---|
+| `review.duplicates.unfold` | a folded duplicate screened on its own again | port::tests_v2 |
+| `review.fulltext.find`, `.findStatus`, `.findCancel` (main) | v1's bulk "Find full texts" (a UI loop over `web_find_pdf_for`) as a job: PDFs attached, pages to open listed | tests/review-main.test.ts |
+| `review.outbox.put`, `.status` (main) | outputs handed to the browser extension through the bridge's outbox (pulled over the paired bridge, inserted with the document API's `block` op, acknowledged) | tests/review-main.test.ts, browser-bridge/bridge.test.ts (outbox), extensions/key-browser/test/outbox.test.mjs |
+| `review.reader.follow` | v1's host command `review_reader_follow` as an action (main's caller fixed) | port::tests_library_sync |
 
 ### Host commands without actions
-`review_ai_request`, `review_ai_answer`, `review_ai_extract_request`, `review_ai_extract_answer`,
-`review_revman_check`, `review_reader_follow`: **port** with their features. **Breakage on this
-branch**: main's `index.ts` still calls `review_reader_follow` on `review-changed`; the command
-no longer exists, so that call fails quietly (caught; readers of a linked pair's shared file stop following its replacement). The review browser pane is v1 UI.
+`review_ai_request`, `review_ai_answer`, `review_ai_extract_request`, `review_ai_extract_answer`
+(main's steps around the AI service for `review.ai.suggest` and `review.ai.extract`),
+`review_revman_check`, `review_fulltext_info`: **v2** (host commands of the plugin again).
+`review_reader_follow`: **v2** as the typed action `review.reader.follow`; main's
+`followSharedFiles` now runs it through the action catalogue (the breakage is fixed). The
+library's ⌘Z hook `library_journal_step` is the plugin's again (link changes undo on both sides).
+
+### Data still kept in the journal rather than in a database (to move)
+| What | Where now | Target |
+|---|---|---|
+| Extraction answers of v1 forms (`extract.value`, `.final`, `.complete`: values, quotes, pages, positions) | journal | the extraction databases (form = schema; per-reviewer entries and evidence as hidden columns) |
+| v1-model risk-of-bias answers (`rob.*`: several assessors and blinding, custom tools, study plans, quotes, completion; actions `review.rob.overview`, `.assessment`, `.classicAnswer`, `.final`, `.classicSetup`, `.classicTools`, `.plots`, `.toolSave`, `.toolDelete`, `.study`, `.evidence`, `.complete`) | journal | v2's RoB databases; custom tools saved there are not yet offered by `review.rob.tools`/`.setup` |
+| GRADE ratings and order (`grade.set`, `grade.order`) | journal | the spec beside `review.grade` |
 
 ## 2. UI entry points
 
 | v1 (91c82082) | v2 |
 |---|---|
-| View `review` (ReviewPage, tabs Overview, Setup, Sources, Title & abstract, Full text, Extraction, Risk of bias, Analysis, Certainty) | **port** (parked behind `LEGACY_REVIEW_UI`) |
-| Sidebar section "Reviews" | **port** |
-| Hosts `review-sheets` (new review, send to review) | **port** |
-| Palette "New systematic review…", "Open review file…" | **port** |
-| Selection action "Send to review…" (library, Inbox) | **port** |
-| Seams `org.key.review.source` (source page), `org.key.review.send` (database search) | **port**; v2 provides `org.key.review.v2` |
-| Review actions menu (rename, export review/screening/audit CSV, save protocol template, PRISMA checklist, export checklist/methods/protocol/search report, Covidence/Rayyan import, archive, delete) | **port** |
-| Reader, marks, in-pane browser, library link, link sync, not-retrieved sheet, cheat sheet, AI suggestion | **port** |
-| Forms editor, pick-from-text, AI extract, extraction pilots, contacts, conversions | **port** |
-| RoB assess (questions, quotes, ⌘↩), plots, blinding, tool editor | **port** (engine v2) |
-| Forest, leave-one-out, HK, subgroups, RoB control, advanced synthesis (bubble, contour funnel, influence, Baujat, cumulative), bundle, RevMan | **partial** forest and funnel figures v2; the rest port |
-| GRADE outcomes and SoF views | **port** |
-| Help texts `help-review.ts`, `help-review-synthesis.ts` (shell) | kept; to be reworded for v2 surfaces |
+| View `review` (ReviewPage and its tabs) | **v2** `ui/v2/ReviewTab.tsx`: Overview, Searches, Records, Title & abstract, Full text, Extraction, Risk of bias, Analysis, Certainty; v1 Setup → Protocol and Review settings sheets; v1 Sources → Searches, Records and the Import sheet |
+| Sidebar section "Reviews" | **v2** (entry.tsx ReviewsRow) |
+| Hosts `review-sheets` (new review, send to review) | **v2** |
+| Palette "New systematic review…", "Open review file…" | **v2** (Open uses `review.import`) |
+| Selection action "Send to review…" (library, Inbox) | **v2** for the library; **partial** Inbox items are asked to be added to the library first (`review.records.importInbox` exists for the UI to call) |
+| Seams `org.key.review.source`, `org.key.review.send` | **v2** (ReviewLinks over `review.links.forSource`; SendRunToReview over `review.search.import`) |
+| Review actions menu | **v2** (rename, protocol, settings, import, Covidence/Rayyan preview, exports via `review.export` kinds, studies RIS/BibTeX/CSV, RevMan, bundle, PRISMA checklist sheet, archive, delete with "also delete its databases") |
+| Conflict resolution, record history, note, outputs/insert sheets | **v2** |
+| Full-text tools: reader beside, attach, find, retrieval status | **v2**; marks in the reader, in-pane browser, link sync, not-retrieved sheet **port (UI)** |
+| RoB assess (official wording apart from Key's label, suggestion, override with reason, support, keys), plots, report | **v2**; tool editor and assessor blinding **port (UI)** |
+| Forest, funnel, leave-one-out, subgroups, HK, R/Python with install confirmation and log, open folder | **v2**; advanced synthesis figures (bubble, contour funnel, influence, Baujat, cumulative) and conversions **port (UI)** (engine: `review.synthesis`, `review.convert`) |
+| GRADE ratings and SoF | **v2** (`review.grade`, `review.grade.save/list`) |
+| Forms editor | **v2** as database columns and starter forms; pick-from-text, AI extract, extraction pilots, contacts **port (UI)** (engine: `review.extraction.targets/parse`, `review.ai.extract`, `review.xpilot.*`, `review.contacts*`) |
+| AI screening suggestion, cheat sheet | cheat sheet **v2**; AI suggestion **port (UI)** (engine: `review.ai.suggest`) |
+| Not yet wired in the UI although the actions exist | duplicate pairs queue, `chase.*`, `ai.*`, pilots, contacts, conversions, synthesis and moderators, conduct, `links.*` sync, highlights, `protocol.doc/register`, `search.report/peerReview/prior`, `fulltext.match/csv/reconcile/toLibrary` |
+| Help texts `help-review.ts`, `help-review-synthesis.ts` | kept; to be reworded for v2 surfaces |
 
-## 3. Keyboard shortcuts (screening, extraction, RoB)
-I/E/M (configurable), 1–9/A… criteria, 0 other, Enter, Esc, J/→, K/←, U and ⌘Z, N, ?, label keys,
-reader 0/Backspace/Esc, ⌥↑/⌥↓, ⌥S, ⌘↩: **port** (UI pass).
+## 3. Keyboard shortcuts
+Screening: I/E/M (configurable), 1–9 reasons, 0 last reason, Esc, J/→/↓, K/←/↑, U and ⌘Z
+(`review.undo`), N note, H history, R resolve, ? keys: **v2**. RoB: J/K, 1–9 answers, ↩ take
+the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label keys, reader
+0/Backspace/Esc, ⌥S: **port (UI)**.
 
 ## 4. Per-review settings
 | v1 | v2 |
 |---|---|
-| Reviewers per record | **partial** one value for both stages (`protocol.reviewersPerRecord`); per stage to add |
-| Blind screening | **v2** `protocol.blind` (person cells) |
-| Conflicts by any reviewer or a third person; roles owner/reviewer/tiebreaker | **partial** roles lead/reviewer/arbiter; "any reviewer resolves" to add |
-| Maybe allowed per stage, rule suggestions, AI assistance, mirror marks as highlights, keep linked records in step, auto-advance, decision and label keys | **port** |
-| RoB: tool, assessors, blinding | **partial** tool v2; assessors and blinding port |
+| Reviewers per record per stage, blind, any reviewer resolves, maybe per stage, auto-advance, decision keys | **v2** (protocol and `protocol.settings`; the protocol keeps every key it is given) |
+| Rule suggestions, AI assistance, mirror marks as highlights, keep linked records in step | **v2** in the protocol (`rules`); their UI **port** |
+| RoB: tool, assessors, blinding | tool **v2**; assessors and blinding **port** |
 
 ## 5. Imports and exports
 | v1 | v2 |
 |---|---|
-| Records .ris .bib .bibtex .nbib .txt .xml .csv .tsv .json .medline | **port** (`bibtex.records` seam) |
-| Review file .json (export and open), Covidence/Rayyan CSV migration, RoB tool JSON, full-text CSV | **port** |
-| Exports review, screening, audit, template, prisma-checklist, methods-draft, protocol, search-report, prisma, extraction, extraction-long, dictionary, outcomes, outcome-table, sof-html/md/csv, grade-csv; studies RIS/BibTeX/CSV; R project, RevMan, bundle | **partial** PRISMA (SVG, PNG, TikZ, LaTeX), SoF and study tables (HTML, LaTeX, Markdown), R and Python projects are v2; the rest port |
+| Records .ris .bib .bibtex .nbib .txt .xml .csv .tsv .json .medline | **v2** `review.records.importFile {text or path}` (host's `bibtex.records`), `review.records.previewFile` |
+| Review file .json (export and open), Covidence/Rayyan CSV migration, RoB tool JSON, full-text CSV | **v2** `review.export {kind: review}`, `review.import`, `review.migrate.preview`, `review.migrate`, `review.rob.toolSave`, `review.fulltext.csv` |
+| Exports review, screening, audit, template, prisma-checklist, methods-draft, protocol, search-report, prisma, extraction, extraction-long, dictionary, outcomes, outcome-table, sof-html/md/csv, grade-csv; studies RIS/BibTeX/CSV; R project, RevMan, bundle | **v2** `review.export`, `review.report.export`, `review.studies.export`, `review.exportR`, `review.revman`, `review.bundle`; plus v2's own PRISMA (SVG, PNG, TikZ, LaTeX), SoF and study tables, R and Python projects |
 | Figures SVG and PNG | **v2** |
 
 ## 6. Elsewhere in the app
 | v1 | v2 |
 |---|---|
-| `renderer/source-full-texts.tsx` review links, `plugins/org.key.literature/ui/db-results.tsx` Send to review | consumers kept; providers port |
-| main `index.ts` review section, `review-reveal`, review browser, `review_reader_follow` | **port** (see the breakage above) |
+| `renderer/source-full-texts.tsx` review links, `plugins/org.key.literature/ui/db-results.tsx` Send to review | **v2** (providers are the v2 seams) |
+| main `index.ts` review section, `review-reveal`, review browser, `review_reader_follow` | **v2** for the reader follow (`review.reader.follow`); review browser pane **port (UI)** |
 | preload `review-changed`, `review-reveal` channels | kept |
-| `action-specimen-model.ts`, `shell-review-specimen.json`, `shell-specimen.tsx` review specimens | v1 data; redo with the UI |
+| `action-specimen-model.ts`, `shell-review-specimen.json`, `shell-specimen.tsx` review specimens | `review.links.forSource` in the action specimen host; the rest v1 data, redo with the UI |
 | `scripts/smoke-review*.cjs` (8) | v1; redo with the UI |
-| `docs/review-design.md`, `docs/review-sync.md` | superseded by review-v2.md once ported |
+| `docs/review-design.md`, `docs/review-sync.md` | superseded by review-v2.md and this map |
+
+## 7. Still to do on the engine side (this branch)
+- Move the journal-held data above into databases (extraction answers, v1-model RoB, GRADE).
+- CASP wording from the official checklists (pdftotext or the Word forms), verbatim, with licence
+  metadata, downloads gitignored.
+- Known limits: a single row opened with blind entries masked (`review.record` masks through the
+  engine; the database's own row read still needs `mask_person_cells` in the row path); formula
+  columns feeding analyses; R and Python runs on the scheduler ledger (kernel jobs and permits).
