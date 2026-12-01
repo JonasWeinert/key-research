@@ -4,7 +4,7 @@
 import { app, BrowserWindow, shell, type IpcMainInvokeEvent } from "electron";
 import { join, resolve } from "node:path";
 import type { MainPlugin, MainPluginContext } from "../app-plugins";
-import type { ApiSessions } from "../../shared/api-sessions";
+import type { ApiSessions } from "../../../../../../../plugins/org.key.api/main/api-sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
 import { AgentService, type AgentCreate } from "./service";

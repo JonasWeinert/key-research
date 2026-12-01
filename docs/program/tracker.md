@@ -400,6 +400,45 @@ input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
 | A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
 | Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
 
+## Phase 2b plugin packages: org.key.api and org.key.cli (wave/p-apicli)
+
+Done: the local API and MCP server is the package `plugins/org.key.api` and the command line
+`plugins/org.key.cli`, both app plugins with the ids and layer the layer map names. `org.key.api`:
+main's `api/` (HTTP server and listener, REST, MCP tool export, events, pairing, Office scope,
+sessions, the Settings IPC) is `main/`, `shared/api-sessions.ts` is `main/api-sessions.ts` (the
+`org.key.api.sessions` seam; the agent imports its types only), `shared/local-api.ts` is `ui/api.ts`,
+Settings › Local API is `ui/` (`LocalApiSettings.tsx`, `local-api-settings.css`, `index.tsx`), the
+specimen is `specimen/`, the tests are `tests/`. `org.key.cli`: `crates/key-cli` is
+`crates/key-cli` in the package (still its own workspace and a client binary, so `runtime` stays
+declarative and nothing links it into the host), main's `cli/` (install) is `main/`,
+`shared/cli-install.ts` is `ui/api.ts`, Settings › Command Line is `ui/`, specimen and tests moved.
+The kernel's caller identity, grants, hashed tokens and the audit log stay sealed in
+`crates/key-kernel`. Both manifests dropped their `owns.paths`. MCP SDK imports from the package
+resolve through the app (`dedupe` in the main build and vitest, tsconfig `paths`); the two specimen
+configs root in the packages. `docs/api` regenerated (695 actions and tools, no drift); the
+hand-written `docs/api/README.md` and `docs/cli.md` point at the new paths.
+Disable tests: `crates/key-cli/tests/lifecycle.rs` (3: the kernel over the packaged manifests refuses
+`api:`/`cli:` callers and pairing while their plugin is off, the CLI goes off with the API, the app
+keeps working, clients survive; the `key` binary says "Key isn't running" (exit 3) with no listener
+and reports the refusal (exit 5) while the CLI is off), `tests/disable.test.tsx` in each package (3
+each: loaded through the plugin index; the Settings pages leave and return; main's IPC channels and
+the sessions seam go and return), and the moved `tests/lifecycle.test.ts` (listener stops and
+starts with real callers). Entry points against main (558e30d8): the same 2 Settings pages and 9 IPC
+channels, the preload bridges unchanged, 695 actions and MCP tools, CLI help and JSON goldens
+unchanged; this area has no palette rows or menu items. Tests: key-cli 37 unit, 4 golden, 3
+lifecycle; vitest both packages 24 files (109 passed, socket suites on), kernel, actions and agent
+suites; typecheck, ownership, layers (367 → 367: the area had no baseline entries), plugin packages.
+Pixels: zero changed on all 16 `b2-local-api-*` and `b3-cli-settings-*` shots, light and dark, at a
+fixed clock against the base build (the specimen shows wall-clock times, so unfrozen captures an
+hour apart differ only there).
+
+| Item | Status |
+|---|---|
+| Settings › Local API and › Command Line still reach main through the preload's `localApi` and `cliInstall` IPC bridges (`key:local-api-*`, `key:cli-*`), not typed actions: they mint tokens, change the listener and write to the user's PATH, which no API, MCP, CLI or agent caller may do, and main-target package actions are workspace actions every caller sees. Needs a user-only action kind in the kernel before they can become actions | open (lead) |
+| The preload (shell) still names both bridges; they answer nothing while the plugin is off (handlers removed) | open (with the row above) |
+| Tests outside the packages import the API's main modules (`main/kernel/kernel.test.ts`, `bus.test.ts`, `actions.test.ts`, `agent/key-tools.test.ts`) for its test fixture and dispatcher; tests are outside the layer lint | accept |
+| `docs/program/b2-api.md` and older wave notes keep the old paths as history | accept |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

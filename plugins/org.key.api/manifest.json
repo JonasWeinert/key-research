@@ -1,0 +1,37 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.api",
+  "name": "Local API",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The local HTTP API and MCP server over the action register, with per-client tokens and grants.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "declarative"
+  },
+  "provides": [
+    {
+      "seam": "org.key.api.sessions",
+      "version": "1.0.0"
+    }
+  ],
+  "permissions": [
+    {
+      "permission": {
+        "kind": "provide",
+        "seams": [
+          "org.key.api.sessions"
+        ]
+      },
+      "reason": "Other app plugins open short-lived API callers for processes they run, such as agent sessions."
+    }
+  ],
+  "owns": {
+    "actions": []
+  }
+}
