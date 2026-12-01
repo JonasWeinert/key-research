@@ -15,5 +15,8 @@
   "workspace-settings-zotero": { "selector": ".kx-settings", "text": "Keep", "steps": [{ "settle": 300 }] },
   "canvas-off": { "selector": "[data-plugin-off]", "text": "Turn on Canvas" },
   "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
-  "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] }
+  "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
+  "settings-ai": { "selector": ".kx-settings", "text": "Claude Haiku", "steps": [{ "settle": 300 }] },
+  "settings-web": { "selector": ".kx-settings", "text": "Semantic Scholar", "steps": [{ "settle": 300 }] },
+  "settings-search": { "selector": ".kx-settings", "text": "Search model", "steps": [{ "settle": 300 }] }
 }

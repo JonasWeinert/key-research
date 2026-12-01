@@ -66,6 +66,18 @@ function SettingsPlugin({ host }: Props) {
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
 }
+/** Key Settings › AI assistant with Anthropic chosen and a key set (org.key.ai's gate). */
+function SettingsAi({ host }: Props) {
+  return <AppSettings host={host} initial="ai" />;
+}
+/** Key Settings › Web & browser: the catalogues, the web engines and the browser (org.key.web's gate). */
+function SettingsWeb({ host }: Props) {
+  return <AppSettings host={host} initial="web" />;
+}
+/** Key Settings › Search & indexing: the on-device models (org.key.ai's) and PDF analysis. */
+function SettingsSearch({ host }: Props) {
+  return <AppSettings host={host} initial="search" />;
+}
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
 }
@@ -109,6 +121,9 @@ export const actionSpecimenBuilders = {
   "canvas-off": CanvasOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
+  "settings-ai": SettingsAi,
+  "settings-web": SettingsWeb,
+  "settings-search": SettingsSearch,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

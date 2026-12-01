@@ -11,6 +11,17 @@
     "selector": "[data-content-view=\"v1\"]",
     "text": "Click the sidebar to filter"
   },
+  "shell-search-web": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Click the sidebar to filter",
+    "steps": [
+      { "click": "Web", "within": "[data-content-view=\"v1\"]" },
+      { "type": ["[data-content-view=\"v1\"] .kx-search-input", "sleep memory"] },
+      { "waitText": "Sleep and memory consolidation: a review" },
+      { "key": "Escape" },
+      { "settle": 600 }
+    ]
+  },
   "shell-library-hover": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Memory, sleep and learning",
