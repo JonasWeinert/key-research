@@ -4,8 +4,8 @@
 // (`org.key.shell.ai`), and the renderer sees only whether one is set and its last four characters.
 // Other plugins ask the provider through `org.key.ai.completion`, which leaves with the plugin, so
 // fill's and review's AI steps say why they cannot run while it is off. The on-device models
-// (search, PDF layout) are downloaded and kept by the workspace host (key-models); their actions
-// run its `store_model*` commands. Started and stopped by the kernel with the plugin.
+// (search, PDF layout) are not this plugin's: they are the kernel's model store (key-models,
+// `models.*`). Started and stopped by the kernel with the plugin.
 import type { MainActionHandler, MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { AI_COMPLETION_SEAM, AiService, type AiCompletionSeam, type SecretStore } from "./service";
 
@@ -35,13 +35,6 @@ export const AI_COMMANDS: Record<string, string> = {
   "ai.describeFormula": "ai_describe_formula",
   "ai.suggestTagMerges": "agent_tag_suggestions",
 };
-/** The on-device models' actions and the workspace host's commands (any host answers for the Mac). */
-export const MODEL_COMMANDS: Record<string, string> = {
-  "ai.localModels.list": "store_models",
-  "ai.localModels.download": "store_model_download",
-  "ai.localModels.remove": "store_model_remove",
-  "ai.localModels.import": "store_model_import",
-};
 
 const strip = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined && value !== null));
 
@@ -61,8 +54,6 @@ const plugin: MainPlugin = {
     const handlers: Record<string, MainActionHandler> = {};
     for (const [action, command] of Object.entries(AI_COMMANDS))
       handlers[action] = async ({ workspaceId, ...args }) => ai.handle(command, strip(args), String(workspaceId));
-    for (const [action, command] of Object.entries(MODEL_COMMANDS))
-      handlers[action] = async ({ workspaceId, ...args }) => context.invoke(String(workspaceId), command, args);
     const offActions = context.actions(handlers);
     const offSeam = context.provide(AI_COMPLETION_SEAM, {
       ask: (request, signal) => ai.ask(request, signal),

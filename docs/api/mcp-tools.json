@@ -969,503 +969,6 @@
       }
     },
     {
-      "name": "note_list",
-      "title": "List notes",
-      "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "properties": {
-                "body": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "integer"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "sourceId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "title": {
-                  "type": "string"
-                },
-                "updatedAt": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "sourceId",
-                "title",
-                "body",
-                "createdAt",
-                "updatedAt"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "note_get",
-      "title": "Get note",
-      "description": "Read an existing note by id; null when absent.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "body": {
-                "type": "string"
-              },
-              "createdAt": {
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "sourceId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "sourceId",
-              "title",
-              "body",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "note_save",
-      "title": "Save note",
-      "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "body"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "body": {
-                "type": "string"
-              },
-              "createdAt": {
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "sourceId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "sourceId",
-              "title",
-              "body",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "note_metadata",
-      "title": "Update note metadata",
-      "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "patch": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "patch"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "body": {
-                "type": "string"
-              },
-              "createdAt": {
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "sourceId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "updatedAt": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "sourceId",
-              "title",
-              "body",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "note_delete",
-      "title": "Delete note",
-      "description": "Delete a note through the existing undoable library operation.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "null"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true
-      }
-    },
-    {
       "name": "library_source_list",
       "title": "List sources",
       "description": "Read one workspace's paged sources using the existing filters, ordered sorts and grouping.",
@@ -5097,6 +4600,363 @@
             "required": [
               "affected",
               "entry"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "models_list",
+      "title": "List on-device models",
+      "description": "Read Key's on-device models (the search, reader search and PDF layout models): each one's state, download progress, source, licence and disk use, and where they are kept.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "autoDownload": {
+                "type": "boolean"
+              },
+              "diskBytes": {
+                "type": "number"
+              },
+              "models": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownSourcesOnly": {
+                "type": "boolean"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "root",
+              "models"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "models_download",
+      "title": "Download an on-device model",
+      "description": "Download an on-device model by id from Key's repository (or its original publisher, unless own sources only), checked against its published checksum. Answers its state; progress follows in models.list.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "models_remove",
+      "title": "Remove an on-device model",
+      "description": "Delete an on-device model's files from this Mac; it is downloaded again when next needed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "autoDownload": {
+                "type": "boolean"
+              },
+              "diskBytes": {
+                "type": "number"
+              },
+              "models": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownSourcesOnly": {
+                "type": "boolean"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "root",
+              "models"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "models_import",
+      "title": "Add an on-device model from a file",
+      "description": "Add a model file or folder downloaded by hand (path), kept only when it matches a model's published checksums. Answers the models added.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "added": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "models": {
+                "properties": {
+                  "autoDownload": {
+                    "type": "boolean"
+                  },
+                  "diskBytes": {
+                    "type": "number"
+                  },
+                  "models": {
+                    "items": {
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "ownSourcesOnly": {
+                    "type": "boolean"
+                  },
+                  "root": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "root",
+                  "models"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "added",
+              "models"
             ],
             "type": "object"
           },
@@ -16712,687 +16572,6 @@
         "type": "object",
         "properties": {
           "result": {},
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_get",
-      "title": "Read a media source",
-      "description": "Read an explicit image or video source with its media state (size, captions, playback) and annotations.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_save",
-      "title": "Save a media source's state",
-      "description": "Replace an explicit media source's state (its size, captions and playback).",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "media": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "media"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "saved": {
-                "const": true
-              }
-            },
-            "required": [
-              "saved"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_annotations",
-      "title": "Change media annotations",
-      "description": "Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "deleted": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "id": {
-            "type": "string"
-          },
-          "upserts": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "upserts",
-          "deleted"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "saved": {
-                "const": true
-              }
-            },
-            "required": [
-              "saved"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_parseCaptions",
-      "title": "Read captions",
-      "description": "Read caption text as cues: WebVTT, SRT, YouTube timed text (json3, srv3, the older XML), TED transcript data or transcript segments, in format or as its first characters say. Nothing is stored.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "enum": [
-              "webvtt",
-              "srt",
-              "youtube-json3",
-              "youtube-srv3",
-              "youtube-xml",
-              "ted",
-              "segments",
-              null
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_attachTranscript",
-      "title": "Save a video's transcript",
-      "description": "Take caption text read from an explicit video source's page (in format) as its transcript, replacing the one it had, with the track's language, its label, whether the platform generated it, the provider, the page and how it was reached (a caption track or the page's transcript). Answers how many lines were kept.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "autoGenerated": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "format": {
-            "enum": [
-              "webvtt",
-              "srt",
-              "youtube-json3",
-              "youtube-srv3",
-              "youtube-xml",
-              "ted",
-              "segments"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "language": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider": {
-            "enum": [
-              "youtube",
-              "vimeo",
-              "ted",
-              "html5"
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "via": {
-            "enum": [
-              "track",
-              "panel",
-              null
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "text",
-          "format",
-          "provider"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "cues": {
-                "type": "integer"
-              },
-              "transcript": {
-                "type": "object"
-              }
-            },
-            "required": [
-              "cues"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_parseAnchor",
-      "title": "Read a media anchor",
-      "description": "Read a link fragment (#t=… or #xywh=…) as a time or region anchor.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "fragment": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "fragment"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_link",
-      "title": "Link to a media anchor",
-      "description": "The key:// link to an explicit anchor (a time or region) of an explicit media source.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "anchor": {
-            "type": "object"
-          },
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "anchor"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "string"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "library_media_importFile",
-      "title": "Add a media file",
-      "description": "Add an explicit local image or video file as a source, with an optional title, into an optional collection.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
           "error": {
             "type": "object",
             "properties": {
@@ -33392,6 +32571,1184 @@
       "annotations": {
         "readOnlyHint": true,
         "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_get",
+      "title": "Read a media source",
+      "description": "Read an explicit image or video source with its media state (size, captions, playback) and annotations.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_save",
+      "title": "Save a media source's state",
+      "description": "Replace an explicit media source's state (its size, captions and playback).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "media": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "media"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "saved": {
+                "const": true
+              }
+            },
+            "required": [
+              "saved"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_annotations",
+      "title": "Change media annotations",
+      "description": "Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "upserts": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "upserts",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "saved": {
+                "const": true
+              }
+            },
+            "required": [
+              "saved"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_parseCaptions",
+      "title": "Read captions",
+      "description": "Read caption text as cues: WebVTT, SRT, YouTube timed text (json3, srv3, the older XML), TED transcript data or transcript segments, in format or as its first characters say. Nothing is stored.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "webvtt",
+              "srt",
+              "youtube-json3",
+              "youtube-srv3",
+              "youtube-xml",
+              "ted",
+              "segments",
+              null
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_attachTranscript",
+      "title": "Save a video's transcript",
+      "description": "Take caption text read from an explicit video source's page (in format) as its transcript, replacing the one it had, with the track's language, its label, whether the platform generated it, the provider, the page and how it was reached (a caption track or the page's transcript). Answers how many lines were kept.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "autoGenerated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "webvtt",
+              "srt",
+              "youtube-json3",
+              "youtube-srv3",
+              "youtube-xml",
+              "ted",
+              "segments"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "youtube",
+              "vimeo",
+              "ted",
+              "html5"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "enum": [
+              "track",
+              "panel",
+              null
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "format",
+          "provider"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "cues": {
+                "type": "integer"
+              },
+              "transcript": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "cues"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_parseAnchor",
+      "title": "Read a media anchor",
+      "description": "Read a link fragment (#t=… or #xywh=…) as a time or region anchor.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fragment": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fragment"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_link",
+      "title": "Link to a media anchor",
+      "description": "The key:// link to an explicit anchor (a time or region) of an explicit media source.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "anchor"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "library_media_importFile",
+      "title": "Add a media file",
+      "description": "Add an explicit local image or video file as a source, with an optional title, into an optional collection.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "note_list",
+      "title": "List notes",
+      "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "sourceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "sourceId",
+                "title",
+                "body",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "note_get",
+      "title": "Get note",
+      "description": "Read an existing note by id; null when absent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "sourceId",
+              "title",
+              "body",
+              "createdAt",
+              "updatedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "note_save",
+      "title": "Save note",
+      "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "sourceId",
+              "title",
+              "body",
+              "createdAt",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "note_metadata",
+      "title": "Update note metadata",
+      "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "patch": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "patch"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "sourceId",
+              "title",
+              "body",
+              "createdAt",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "note_delete",
+      "title": "Delete note",
+      "description": "Delete a note through the existing undoable library operation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
       }
     },
     {

@@ -107,6 +107,7 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::hygiene::definitions());
     definitions.extend(crate::tags::definitions());
     definitions.extend(crate::reading::definitions());
+    definitions.extend(crate::models::definitions());
     definitions.extend(crate::properties::definitions());
     definitions.extend(crate::formulas::definitions());
     definitions.extend(crate::lookups::definitions());

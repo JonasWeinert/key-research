@@ -1,9 +1,5 @@
 // What org.key.ai offers other plugins' UI (import with `import type`; reach it through the
 // seams, which are absent while AI providers are turned off).
-import type { ReactNode } from "react";
-import type { ModelsListing } from "./models-ui";
-
-export type { ModelInfo, ModelsListing } from "./models-ui";
 
 /** Whether a provider is ready, and why not. */
 export interface AiStatus {
@@ -26,22 +22,6 @@ export interface AiAssist {
   suggestTagMerges(workspaceId: string, tags: string[], instruction?: string): Promise<{ groups: { from: string[]; to: string; reason: string }[]; provider?: string; model?: string }>;
 }
 export const AI_ASSIST_SEAM = "org.key.ai.assist";
-
-/** `org.key.ai.models`: the on-device models' group in Settings › Search & indexing and the
- *  download card on Home and in the library. */
-export interface AiModels {
-  LocalModels(props: {
-    workspaceId?: string;
-    statusModels?: ModelsListing;
-    autoDownload: boolean;
-    onAutoDownload: (value: boolean) => void;
-    ownSourcesOnly?: boolean;
-    onOwnSourcesOnly?: (value: boolean) => void;
-    accelerator?: string;
-  }): ReactNode;
-  ModelDownloadCard(props: { invoke: <T>(command: string, args?: Record<string, unknown>, workspaceId?: string) => Promise<T>; workspaceId?: string; active?: boolean; compact?: boolean }): ReactNode;
-}
-export const AI_MODELS_SEAM = "org.key.ai.models";
 
 /** What a caller says when it needs AI while the plugin is off. */
 export const AI_OFF = "AI providers is turned off in Key Settings › Plugins.";

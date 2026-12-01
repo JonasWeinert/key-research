@@ -10,7 +10,7 @@ import { Icon, type IconName } from "./icons";
 import { bridge, type AppInfo, type AppSettings, type Invoke, type Theme, type WorkspaceSummary } from "./library-api";
 import "./entity.css";
 import "./settings.css";
-import type { AiModels, ModelsListing } from "../../../../../../plugins/org.key.ai/ui/api";
+import { LocalModels, type ModelsListing } from "./models-ui";
 import { useLibraryStatus } from "./index-activity";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
@@ -505,23 +505,19 @@ function SearchSettings({
   onSettings: (patch: Partial<AppSettings>) => void;
 }) {
   const status = useLibraryStatus(invoke, workspaceId);
-  // The on-device models are org.key.ai's: its group, while it is on.
-  const ai = useSeam<AiModels>("org.key.ai.models");
   const statusModels = (status as { models?: ModelsListing } | undefined)?.models;
   const accelerator = (status?.model as { accelerator?: string } | undefined)?.accelerator;
   return (
     <>
-      {ai && (
-        <ai.LocalModels
-          workspaceId={workspaceId}
-          statusModels={statusModels}
-          autoDownload={settings.modelsAutoDownload !== false}
-          onAutoDownload={(value) => onSettings({ modelsAutoDownload: value })}
-          ownSourcesOnly={settings.modelsOwnSourcesOnly === true}
-          onOwnSourcesOnly={(value) => onSettings({ modelsOwnSourcesOnly: value })}
-          accelerator={accelerator}
-        />
-      )}
+      <LocalModels
+        workspaceId={workspaceId}
+        statusModels={statusModels}
+        autoDownload={settings.modelsAutoDownload !== false}
+        onAutoDownload={(value) => onSettings({ modelsAutoDownload: value })}
+        ownSourcesOnly={settings.modelsOwnSourcesOnly === true}
+        onOwnSourcesOnly={(value) => onSettings({ modelsOwnSourcesOnly: value })}
+        accelerator={accelerator}
+      />
       <Group title="PDF analysis">
         <Row label="Use the layout model" help="settings.search.layout" detail="Better reading order, tables and columns; about a second per page, on this Mac.">
           <input

@@ -1,12 +1,18 @@
 // On-device models (search, PDF layout): not shipped in the app, downloaded from Hugging Face
-// when first needed and kept once per machine (the host's key-models). Settings shows each
+// when first needed and kept once per machine (the kernel's model store, key-models). Settings shows each
 // with its source, licence and state; the status bar shows a download in progress.
 import { useCallback, useEffect, useState } from "react";
-import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { Icon } from "./icons";
 import "./models.css";
-import { aiAction } from "./actions";
-import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
-import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { bridge } from "./library-api";
+import { Group, Row } from "./Settings";
+import { shellUi } from "./actions-shell";
+
+/** The kernel's model store actions (key-actions `models.*`), in a workspace's host: any host
+ *  answers for the whole Mac. */
+function modelsAction<T = unknown>(name: "models.list" | "models.download" | "models.remove" | "models.import", workspaceId: string | undefined, params: Record<string, unknown> = {}): Promise<T> {
+  return bridge().action(name, { workspaceId: workspaceId ?? "", ...params });
+}
 
 export interface ModelInfo {
   id: string;
@@ -123,7 +129,7 @@ export function ModelsGroup({
     act("import", async () => {
       const path = await shellUi.choosePath({ mode: "open", title: "Add model from file", filterName: "Models", extensions: ["onnx", "gguf", "json"], allowFolders: true });
       if (!path) return;
-      const result = await aiAction<{ added: string[] }>("ai.localModels.import", workspaceId, { path });
+      const result = await modelsAction<{ added: string[] }>("models.import", workspaceId, { path });
       const names = result.added.map((id) => listing?.models.find((m) => m.id === id)?.name ?? id);
       setMessage(`Added ${names.join(" and ")}.`);
     });
@@ -170,8 +176,8 @@ export function ModelsGroup({
               <ModelState
                 model={model}
                 busy={busy === model.id}
-                onDownload={() => act(model.id, () => aiAction("ai.localModels.download", workspaceId, { id: model.id }))}
-                onRemove={() => act(model.id, () => aiAction("ai.localModels.remove", workspaceId, { id: model.id }))}
+                onDownload={() => act(model.id, () => modelsAction("models.download", workspaceId, { id: model.id }))}
+                onRemove={() => act(model.id, () => modelsAction("models.remove", workspaceId, { id: model.id }))}
               />
             </div>
           </div>
@@ -197,12 +203,12 @@ export function ModelsGroup({
   );
 }
 
-/** Settings › Search & indexing's models group (drawn there through `org.key.ai.models`): fresh on
- *  open and after each action; the library status the page polls keeps progress moving. */
+/** Settings › Search & indexing's models group: fresh on open and after each action; the library
+ *  status the page polls keeps progress moving. */
 export function LocalModels({ workspaceId, statusModels, ...rest }: Omit<Parameters<typeof ModelsGroup>[0], "listing" | "onChanged"> & { statusModels?: ModelsListing }) {
   const [fetched, setFetched] = useState<ModelsListing>();
   const refresh = useCallback(() => {
-    void aiAction<ModelsListing>("ai.localModels.list", workspaceId).then(setFetched).catch(() => {});
+    void modelsAction<ModelsListing>("models.list", workspaceId).then(setFetched).catch(() => {});
   }, [workspaceId]);
   useEffect(refresh, [refresh]);
   useEffect(() => {

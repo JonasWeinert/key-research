@@ -13,7 +13,7 @@ import { GROUPS, type SearchGroup } from "./unified-search";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityBanner, ProgressRing, isActive, jobProgress, referencesProgress, useLibraryStatus } from "./index-activity";
 import { useStatusItems } from "./status-bar";
-import type { AiModels } from "../../../../../../plugins/org.key.ai/ui/api";
+import { ModelDownloadCard } from "./model-progress";
 import { Icon } from "./icons";
 import { SourceIcon } from "./source-icon";
 import {
@@ -159,8 +159,6 @@ export default function ReferenceLibrary({
   const [dropping, setDropping] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
   const { definitions, reload: reloadDefinitions } = usePropertyDefinitions(invoke, workspaceId);
-  // The on-device search model's download, from org.key.ai while it is on.
-  const aiModels = useSeam<AiModels>("org.key.ai.models");
   const [sheet, setSheet] = useState<PropertySheetState>();
   const [agent, setAgent] = useState<{ targets: Source[]; name?: string }>();
   // "Fill with AI…" for the selection panel and context menu (selection-actions.ts).
@@ -933,7 +931,7 @@ export default function ReferenceLibrary({
             )
           )}
         </div>
-        {aiModels && <aiModels.ModelDownloadCard invoke={invoke} workspaceId={workspaceId} active={active} compact />}
+        <ModelDownloadCard invoke={invoke} workspaceId={workspaceId} active={active} compact />
         <ActivityBanner status={status} minimum={12} onPause={pauseIndexing} />
         {error && (
           <div className="kx-banner kx-banner-error" role="alert">

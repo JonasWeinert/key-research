@@ -401,6 +401,24 @@ export const HELP = {
     },
   ),
 
+  // ── On-device models ─────────────────────────────────────────────────────────────────
+  "model.download": explain(
+    "Model download",
+    [
+      "Some features use small AI models that run on this Mac: one to search by meaning (so “sleep and memory” also finds “consolidation during rest”) (about 310 MB), one to understand PDF layouts (about 66 MB) and one for search inside the reader (about 24 MB). Each is downloaded once, the first time it is needed, from Hugging Face, a public site that hosts models, and checked before use.",
+      "After that they work without the internet. Remove deletes them; Key downloads them again when needed. On a Mac without internet, add a model from a file.",
+    ],
+    { privacy: "Downloading is a plain file download. Nothing about you or your library is sent, and the models never send anything." },
+  ),
+  "model.sources": explain(
+    "Where models come from",
+    [
+      "Key keeps a copy of every model in its own repositories on Hugging Face, pinned to one version, and checks each file against its published checksum.",
+      "If Key’s copy cannot be reached, Key can fetch the same file from the publisher of the original model instead. It must match the same checksum, so it is the same file.",
+      "Turn this on to use Key’s repositories only, for example where your institution allows only known sources. Each model shows where it came from.",
+    ],
+  ),
+
   // ── Formulas ─────────────────────────────────────────────────────────────────────────
   "formula.builder": explain(
     "Formula properties",

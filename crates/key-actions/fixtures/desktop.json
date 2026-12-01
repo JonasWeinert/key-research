@@ -3176,6 +3176,237 @@
       "target": "desktop"
     },
     {
+      "name": "models.list",
+      "title": "List on-device models",
+      "description": "Read Key's on-device models (the search, reader search and PDF layout models): each one's state, download progress, source, licence and disk use, and where they are kept.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "models.download",
+      "title": "Download an on-device model",
+      "description": "Download an on-device model by id from Key's repository (or its original publisher, unless own sources only), checked against its published checksum. Answers its state; progress follows in models.list.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "models.remove",
+      "title": "Remove an on-device model",
+      "description": "Delete an on-device model's files from this Mac; it is downloaded again when next needed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
+      "name": "models.import",
+      "title": "Add an on-device model from a file",
+      "description": "Add a model file or folder downloaded by hand (path), kept only when it matches a model's published checksums. Answers the models added.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "models": {
+            "properties": {
+              "autoDownload": {
+                "type": "boolean"
+              },
+              "diskBytes": {
+                "type": "number"
+              },
+              "models": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownSourcesOnly": {
+                "type": "boolean"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "root",
+              "models"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "models"
+        ],
+        "type": "object"
+      },
+      "contexts": [
+        "workspace"
+      ],
+      "target": "desktop"
+    },
+    {
       "name": "library.property.list",
       "title": "List workspace properties",
       "description": "Read shared property definitions, including their existing configuration and inferred formula types.",

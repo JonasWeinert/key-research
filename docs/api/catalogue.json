@@ -595,346 +595,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "note.list",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "items": {
-          "properties": {
-            "body": {
-              "type": "string"
-            },
-            "createdAt": {
-              "type": "integer"
-            },
-            "id": {
-              "type": "string"
-            },
-            "sourceId": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "title": {
-              "type": "string"
-            },
-            "updatedAt": {
-              "type": "integer"
-            }
-          },
-          "required": [
-            "id",
-            "sourceId",
-            "title",
-            "body",
-            "createdAt",
-            "updatedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "List notes"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an existing note by id; null when absent.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "note.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "sourceId",
-          "title",
-          "body",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": [
-          "object",
-          "null"
-        ]
-      },
-      "target": "desktop",
-      "title": "Get note"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "note.save",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "body"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "sourceId",
-          "title",
-          "body",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Save note"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "note.metadata",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "patch": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "patch"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "integer"
-          },
-          "id": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "sourceId",
-          "title",
-          "body",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Update note metadata"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Delete a note through the existing undoable library operation.",
-      "destructive": true,
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "note.delete",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "null"
-      },
-      "target": "desktop",
-      "title": "Delete note"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Read one workspace's paged sources using the existing filters, ordered sorts and grouping.",
       "kinds": [
         "library"
@@ -3514,6 +3174,237 @@
       },
       "target": "desktop",
       "title": "Link related sources"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read Key's on-device models (the search, reader search and PDF layout models): each one's state, download progress, source, licence and disk use, and where they are kept.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "models.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "List on-device models"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Download an on-device model by id from Key's repository (or its original publisher, unless own sources only), checked against its published checksum. Answers its state; progress follows in models.list.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.download",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Download an on-device model"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Delete an on-device model's files from this Mac; it is downloaded again when next needed.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.remove",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "autoDownload": {
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownSourcesOnly": {
+            "type": "boolean"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Remove an on-device model"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add a model file or folder downloaded by hand (path), kept only when it matches a model's published checksums. Answers the models added.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "models.import",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "models": {
+            "properties": {
+              "autoDownload": {
+                "type": "boolean"
+              },
+              "diskBytes": {
+                "type": "number"
+              },
+              "models": {
+                "items": {
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownSourcesOnly": {
+                "type": "boolean"
+              },
+              "root": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "root",
+              "models"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "added",
+          "models"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Add an on-device model from a file"
     },
     {
       "contexts": [
@@ -10866,431 +10757,6 @@
       "result": {},
       "target": "desktop",
       "title": "Restore removed exports"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read an explicit image or video source with its media state (size, captions, playback) and annotations.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.media.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read a media source"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Replace an explicit media source's state (its size, captions and playback).",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.media.save",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "media": {
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "media"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "saved": {
-            "const": true
-          }
-        },
-        "required": [
-          "saved"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Save a media source's state"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.media.annotations",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "deleted": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "id": {
-            "type": "string"
-          },
-          "upserts": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "upserts",
-          "deleted"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "saved": {
-            "const": true
-          }
-        },
-        "required": [
-          "saved"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Change media annotations"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read caption text as cues: WebVTT, SRT, YouTube timed text (json3, srv3, the older XML), TED transcript data or transcript segments, in format or as its first characters say. Nothing is stored.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.media.parseCaptions",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "format": {
-            "enum": [
-              "webvtt",
-              "srt",
-              "youtube-json3",
-              "youtube-srv3",
-              "youtube-xml",
-              "ted",
-              "segments",
-              null
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "text"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "array"
-      },
-      "target": "desktop",
-      "title": "Read captions"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Take caption text read from an explicit video source's page (in format) as its transcript, replacing the one it had, with the track's language, its label, whether the platform generated it, the provider, the page and how it was reached (a caption track or the page's transcript). Answers how many lines were kept.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.media.attachTranscript",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "autoGenerated": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "format": {
-            "enum": [
-              "webvtt",
-              "srt",
-              "youtube-json3",
-              "youtube-srv3",
-              "youtube-xml",
-              "ted",
-              "segments"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "language": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider": {
-            "enum": [
-              "youtube",
-              "vimeo",
-              "ted",
-              "html5"
-            ]
-          },
-          "text": {
-            "type": "string"
-          },
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "via": {
-            "enum": [
-              "track",
-              "panel",
-              null
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "text",
-          "format",
-          "provider"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "cues": {
-            "type": "integer"
-          },
-          "transcript": {
-            "type": "object"
-          }
-        },
-        "required": [
-          "cues"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Save a video's transcript"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Read a link fragment (#t=… or #xywh=…) as a time or region anchor.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.media.parseAnchor",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "fragment": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "fragment"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read a media anchor"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "The key:// link to an explicit anchor (a time or region) of an explicit media source.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.media.link",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "anchor": {
-            "type": "object"
-          },
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id",
-          "anchor"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "string"
-      },
-      "target": "desktop",
-      "title": "Link to a media anchor"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Add an explicit local image or video file as a source, with an optional title, into an optional collection.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.media.importFile",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "path"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Add a media file"
     },
     {
       "contexts": [
@@ -21765,6 +21231,783 @@
       },
       "target": "desktop",
       "title": "Check search recall"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an explicit image or video source with its media state (size, captions, playback) and annotations.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.media.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read a media source"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Replace an explicit media source's state (its size, captions and playback).",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.media.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "media": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "media"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "saved": {
+            "const": true
+          }
+        },
+        "required": [
+          "saved"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save a media source's state"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add or change (upserts) and remove (deleted ids) annotations of an explicit media source: time spans of a video or regions of an image.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.media.annotations",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "upserts": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "upserts",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "saved": {
+            "const": true
+          }
+        },
+        "required": [
+          "saved"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Change media annotations"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read caption text as cues: WebVTT, SRT, YouTube timed text (json3, srv3, the older XML), TED transcript data or transcript segments, in format or as its first characters say. Nothing is stored.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.media.parseCaptions",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "webvtt",
+              "srt",
+              "youtube-json3",
+              "youtube-srv3",
+              "youtube-xml",
+              "ted",
+              "segments",
+              null
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "text"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "Read captions"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Take caption text read from an explicit video source's page (in format) as its transcript, replacing the one it had, with the track's language, its label, whether the platform generated it, the provider, the page and how it was reached (a caption track or the page's transcript). Answers how many lines were kept.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.media.attachTranscript",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "autoGenerated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "webvtt",
+              "srt",
+              "youtube-json3",
+              "youtube-srv3",
+              "youtube-xml",
+              "ted",
+              "segments"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "youtube",
+              "vimeo",
+              "ted",
+              "html5"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "enum": [
+              "track",
+              "panel",
+              null
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "text",
+          "format",
+          "provider"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "cues": {
+            "type": "integer"
+          },
+          "transcript": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "cues"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save a video's transcript"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read a link fragment (#t=… or #xywh=…) as a time or region anchor.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.media.parseAnchor",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "fragment": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "fragment"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read a media anchor"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "The key:// link to an explicit anchor (a time or region) of an explicit media source.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.media.link",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "anchor"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "string"
+      },
+      "target": "desktop",
+      "title": "Link to a media anchor"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Add an explicit local image or video file as a source, with an optional title, into an optional collection.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.media.importFile",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "path"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Add a media file"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "note.list",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "items": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "sourceId",
+            "title",
+            "body",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "target": "desktop",
+      "title": "List notes"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read an existing note by id; null when absent.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "note.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sourceId",
+          "title",
+          "body",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "target": "desktop",
+      "title": "Get note"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "note.save",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "body"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sourceId",
+          "title",
+          "body",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Save note"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "note.metadata",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "patch": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "patch"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "sourceId",
+          "title",
+          "body",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Update note metadata"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Delete a note through the existing undoable library operation.",
+      "destructive": true,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "note.delete",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "type": "null"
+      },
+      "target": "desktop",
+      "title": "Delete note"
     },
     {
       "contexts": [

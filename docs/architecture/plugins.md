@@ -76,6 +76,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Host supervision | `main/rust-bridge.ts`, `main/workspaces.ts`, `office-host.ts` | kernel (TS context) | plugin manager |
 | Events | `main/actions-events.ts`, `key-desktop-host/src/events.rs` | kernel | event bus |
 | Safe HTTP | `key-safe-http` | kernel | `net` (permissioned fetch) |
+| On-device model store (lead, phase 2b) | `key-models`, the host's `models_commands.rs`, `models-ui.tsx`, `model-progress.tsx` | kernel | `models` service (`models.*`; downloads scheduled on the ledger) |
 | Window, tabs, panes, groups | `App.tsx`, `tab-strip.tsx`, `main/actions-shell*.ts`, `tab-switcher.ts` | shell | — |
 | Commands, palette, keybindings, Vim core | `renderer/commands/`, `Palette.tsx`, `renderer/vim/` | shell | — |
 | Menus (native and context) | `main/command-menu.ts`, `item-ui.tsx`, `database-edit-menu.ts` | shell | — |
@@ -94,7 +95,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
 | Files and terminal UI | `renderer/files/`, `LinkedFolders.tsx`, `LinkedFileView.tsx` | core | `org.key.files` |
-| AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
+| AI providers † | `plugins/org.key.ai` (package: `main/`, `ui/`; the on-device models are the kernel's model store) | core | `org.key.ai` |
 | Web reader and web search † | `plugins/org.key.web` (package: `ui/`, `main/`; the web search engine stays in the host) | core | `org.key.web` |
 | Library (lists, inbox, tags, collections, duplicates, entities, relation map) | `ReferenceLibrary.tsx`, `LibraryTable.tsx`, `InboxPage.tsx`, `Tag*.tsx`, `DuplicatesView.tsx`, `EntityPage.tsx`, `RelationMap.tsx`, `WorkspaceContent.tsx` | app | `org.key.library` |
 | Reading list | `plugins/org.key.reading` (package: `crates/key-reading`, `main/`, `ui/`); its shared rows in `key-store/src/reading.rs` | app | `org.key.reading` (provides `org.key.reading.status`, `.events`, `.list`) |
