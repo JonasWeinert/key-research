@@ -51,6 +51,11 @@ function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
 }
 /** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
+/** A note tab while org.key.notes is turned off: the turned-off tab, offering to turn it on. */
+function NotePageOff({ host }: Props) {
+  turnOff("org.key.notes");
+  return <NotePageView host={host} />;
+}
 function NotePageView({ host }: Props) { return <ContributedView section="note" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-note-view", spec: { noteId: specimenNote.id }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general", extra }: Props & { initial?: SettingsSection; extra?: Partial<SettingsValue> }) {
@@ -126,6 +131,7 @@ export const actionSpecimenBuilders = {
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
   "note-page": NotePageView,
+  "note-off": NotePageOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

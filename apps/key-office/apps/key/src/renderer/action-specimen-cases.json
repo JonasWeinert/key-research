@@ -18,5 +18,6 @@
   "canvas-off": { "selector": "[data-plugin-off]", "text": "Turn on Canvas" },
   "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
   "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
-  "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] }
+  "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] },
+  "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" }
 }
