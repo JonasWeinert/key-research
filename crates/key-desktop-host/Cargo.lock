@@ -2441,7 +2441,9 @@ name = "key-access"
 version = "0.1.0"
 dependencies = [
  "key-plugin",
+ "serde",
  "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -2790,8 +2792,6 @@ dependencies = [
 name = "key-scholar-access"
 version = "0.1.0"
 dependencies = [
- "serde",
- "serde_json",
  "url",
 ]
 

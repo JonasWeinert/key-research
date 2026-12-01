@@ -69,15 +69,16 @@ fn the_kernel_routes_access_actions_and_refuses_them_while_it_is_off() {
     }
 }
 
-/// A stand-in for the host's `metadata.scholarAccess` that records what it was asked.
+/// A stand-in for the host's `metadata.scholarAccess` that records what it was asked: doi.org
+/// knows no DOI, SeamlessAccess knows one institution, and no page gives its PDF's address.
 fn scholar(asked: Arc<Mutex<Vec<(String, Value)>>>) -> Service {
     Arc::new(move |method: &str, args: &Value| {
         asked.lock().unwrap().push((method.to_string(), args.clone()));
-        match method {
-            "routes" => Ok(json!({"target": args["url"], "routes": [{"kind": "direct", "url": args["url"], "label": "The page as it is"}], "pace": {"min": 2, "max": 3}})),
-            "institutions" => Ok(json!({"institutions": [{"entityId": "https://idp.example/", "name": "Example University"}]})),
-            "platforms" => Ok(json!({"platforms": [{"id": "elsevier", "name": "Elsevier"}], "pace": {}})),
-            other => Err(ServiceError::from(format!("no {other}"))),
+        match (method, args["service"].as_str()) {
+            ("send", Some("doiHandle")) => Ok(json!({"status": 404, "body": ""})),
+            ("send", Some("seamlessAccess")) => Ok(json!({"status": 200, "body": json!([{"entityID": "https://idp.example/", "type": "idp", "auth": "saml", "title": "Example University"}]).to_string()})),
+            ("directPdf", _) => Ok(Value::Null),
+            (other, _) => Err(ServiceError::from(format!("no {other}"))),
         }
     })
 }
@@ -89,26 +90,33 @@ fn the_host_runs_access_through_its_seam_stops_it_and_restores_it() {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let plugins = Plugins::new(vec![key_access::plugin()], Host::new(store).provide("metadata.scholarAccess", scholar(asked.clone())));
 
+    // The routing is the plugin's; the network is the host's seam (doi.org is asked for the DOI).
     let routes = plugins.prepare("access.route.list", json!({"workspaceId": "w1", "url": "https://doi.org/10.1/x", "institution": {"entityId": "https://idp.example/", "name": "Example"}})).unwrap().unwrap();
     assert_eq!(routes.command, "web_access_routes");
     let answer = plugins.dispatch(routes.command, &routes.args).unwrap().unwrap();
     assert_eq!(answer["routes"][0]["kind"], "direct");
-    assert_eq!(asked.lock().unwrap()[0].1["institution"]["name"], "Example", "the institution reaches the seam");
+    assert_eq!(answer["pace"], json!({"min": 2.0, "max": 3.0}));
+    let first = asked.lock().unwrap()[0].clone();
+    assert_eq!((first.0.as_str(), first.1["service"].as_str(), first.1["path"].as_str()), ("send", Some("doiHandle"), Some("10.1/x")), "the DOI's first hop is asked through the seam");
     let found = plugins.dispatch("web_access_institutions", &json!({"query": "exam"})).unwrap().unwrap();
     assert_eq!(found["institutions"][0]["name"], "Example University");
-    assert_eq!(asked.lock().unwrap()[1].1, json!({"query": "exam", "locale": "en"}));
+    assert_eq!(asked.lock().unwrap()[1].1["query"], json!([["q", "exam"]]));
     assert!(plugins.dispatch("web_access_routes", &json!({})).unwrap().is_err(), "an address is required");
     assert!(plugins.prepare("access.route.list", json!({"workspaceId": "w1"})).unwrap().is_err(), "checked against the manifest");
+    // The publishers Key knows are the plugin's own: nothing is asked.
+    let before = asked.lock().unwrap().len();
+    assert_eq!(plugins.dispatch("web_access_platforms", &json!({})).unwrap().unwrap()["pace"]["publishers"]["elsevier"], json!([5.0, 7.0]));
+    assert_eq!(asked.lock().unwrap().len(), before);
 
     plugins.set_disabled(&["org.key.access".into()]);
     for command in ["web_access_institutions", "web_access_routes", "web_access_platforms"] {
-        assert_eq!(plugins.dispatch(command, &json!({"url": "https://a.example/"})), Some(Err("Institutional access is turned off in Settings › Plugins".into())), "{command}");
+        assert_eq!(plugins.dispatch(command, &json!({"url": "https://a.example/", "query": "exam"})), Some(Err("Institutional access is turned off in Settings › Plugins".into())), "{command}");
     }
     assert!(plugins.prepare("access.platform.list", json!({"workspaceId": "w1"})).unwrap().is_err());
     assert!(plugins.dispatch("web_find_pdf", &json!({})).is_none(), "Find PDF is not the plugin's");
     let before = asked.lock().unwrap().len();
 
     plugins.set_disabled(&[]);
-    assert_eq!(plugins.dispatch("web_access_platforms", &json!({})).unwrap().unwrap()["platforms"][0]["id"], "elsevier");
+    assert_eq!(plugins.dispatch("web_access_institutions", &json!({"query": "exam"})).unwrap().unwrap()["institutions"][0]["entityId"], "https://idp.example/");
     assert_eq!(asked.lock().unwrap().len(), before + 1, "nothing reached the seam while off");
 }

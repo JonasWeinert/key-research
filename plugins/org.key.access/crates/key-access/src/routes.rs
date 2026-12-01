@@ -25,7 +25,7 @@ pub fn routes(transport: &dyn Transport, target_url: &str, institution: Option<&
     };
     let target = target.as_str();
     let platform = platform_for(target);
-    let mut out = Routes { target: target.into(), platform: platform.map(PlatformRef::from), pdf: crate::pdf::direct_pdf(target), ..Default::default() };
+    let mut out = Routes { target: target.into(), platform: platform.map(PlatformRef::from), pdf: transport.direct_pdf(target), ..Default::default() };
 
     if let Some(saved) = saved_proxy {
         match auth::configured_route(target, saved) {

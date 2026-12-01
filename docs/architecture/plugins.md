@@ -91,7 +91,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Databases, properties, formulas | `key-store/src/databases`, `Database*.tsx`, `formula*`, `Property*.tsx` | core | `org.key.databases` |
 | Notes | `renderer/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx` | core | `org.key.notes` |
 | Search and indexing | `key-index`, `key-semantic-search`, `key-embed`, `key-processing`, `SearchPage.tsx`, `unified-search.ts` | core | `org.key.search` |
-| Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access`, `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
+| Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
 | Files and terminal UI | `renderer/files/`, `LinkedFolders.tsx`, `LinkedFileView.tsx` | core | `org.key.files` |
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
@@ -108,7 +108,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | EndNote sync, .bib sync † | `key-endnote`, `main/endnote-sync.ts`, `main/bib-sync.ts` | app | `org.key.endnote`, `org.key.bibtex` |
 | AI property fill † | `fill*.rs`, `FillSheet.tsx`, `main/actions-fill*` | app | `org.key.fill` |
 | Literature database search † | `key-connectors`, `DatabaseSearchPage.tsx`, `db-*.tsx` | app | `org.key.literature` |
-| Institutional access † | `plugins/org.key.access` (package: `crates/key-access`, `main/`, `ui/`) | app | `org.key.access` (provides `org.key.access.route`; asks `metadata.scholarAccess`) |
+| Institutional access † | `plugins/org.key.access` (package: `crates/key-access` with the routing, institution search, publishers' sign-in addresses and pace and their data; `main/`, `ui/`) | app | `org.key.access` (provides `org.key.access.route`; asks `metadata.scholarAccess` for its three requests and `direct_pdf`, and `org.key.browser-bridge.connection`) |
 | GPUI reader experiment | `experiments/gpui-pdf-reader`, `key-*-gpui`, `key-extension-*` | outside the app | prior art, see [§3.2](#32-wasm-components) |
 
 ---

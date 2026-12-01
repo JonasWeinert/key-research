@@ -425,9 +425,17 @@ PDF-download check and the development reload (`main/`), and their tests. The ex
 ## 18. org.key.access
 
 Moved: the host's `web_access_*` commands, now answered by `crates/key-access` (`register!`) as
-the typed actions `access.institution.list`, `access.route.list` and `access.platform.list`;
-what Key knows of publishers and institutions (`key-scholar-access`, the metadata area's, with web
-search's bounded client and cache) stays in the host behind the seam `metadata.scholarAccess`.
+the typed actions `access.institution.list`, `access.route.list` and `access.platform.list`,
+with the routing itself (from `key-scholar-access`: library proxies, publishers' institutional
+sign-in addresses, institution search, a DOI's first hop, the pause per publisher, their data and
+tests). The crate reaches the network only through the host's seam `metadata.scholarAccess`:
+`send` (one of its three services, SeamlessAccess, the UK federation's generator and doi.org,
+through web search's bounded client and memory cache, each redirectable to a local mock by
+`KEY_WEB_SEAMLESSACCESS_URL`, `KEY_WEB_WUGEN_URL`, `KEY_WEB_DOI_URL`) and `directPdf` (an
+article's PDF address, `direct_pdf`, which stays the metadata area's `key-scholar-access` because
+Find PDF's open-access chain uses it too). The routing tests moved with the code
+(`crates/key-access/tests/routing.rs`); the host's access tests run the plugin over the real seam
+(`tests/host.rs`).
 Main's half (`main/plugin.ts`) holds the route through the person's browser (`access-route.ts`,
 with its per-publisher pause `access-pace.ts`) and four `"target": "main"` actions (status, ask
 publishers again, list and import library proxies) that replace the `key:access` IPC. The person's

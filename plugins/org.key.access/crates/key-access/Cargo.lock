@@ -653,8 +653,10 @@ dependencies = [
  "key-kernel",
  "key-plugin",
  "key-store",
+ "serde",
  "serde_json",
  "tempfile",
+ "url",
 ]
 
 [[package]]

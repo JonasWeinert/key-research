@@ -1,4 +1,4 @@
-//! Address checks and building.
+//! Address checks.
 use url::Url;
 
 /// An http(s) address with a host and no credentials.
@@ -8,13 +8,4 @@ pub fn safe_url(value: &str) -> Option<Url> {
         return None;
     }
     Some(u)
-}
-
-/// `base` with the pairs appended to its query, each percent-encoded.
-pub fn query_url(base: &str, params: &[(&str, &str)]) -> String {
-    let mut u = Url::parse(base).expect("valid internal endpoint");
-    for (k, v) in params {
-        u.query_pairs_mut().append_pair(k, v);
-    }
-    u.to_string()
 }

@@ -1,4 +1,4 @@
-use key_scholar_access::{
+use key_access::{
     AccessOverride, Endpoint, Institution, PaceOverrides, Request, Response, RouteKind, auth, doi, institution, pace, platform_for, platforms, routes, search_institutions, sign_in_endpoints,
     sign_in_hosts,
     urls::{query_url, safe_url},
@@ -41,14 +41,14 @@ impl Mock {
     }
 }
 
-impl key_scholar_access::Transport for Mock {
+impl key_access::Transport for Mock {
     fn send(&self, request: &Request) -> Result<Response, String> {
         self.asked.borrow_mut().push(request.clone());
         Ok(Response { status: self.status, body: self.body.clone().into_bytes() })
     }
 }
 
-fn kinds(r: &key_scholar_access::Routes) -> Vec<RouteKind> {
+fn kinds(r: &key_access::Routes) -> Vec<RouteKind> {
     r.routes.iter().map(|r| r.kind).collect()
 }
 

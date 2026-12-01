@@ -3,9 +3,7 @@ name = "key-scholar-access"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Institutional access routing for scholarly articles: library proxies, publisher sign-in addresses and institution search"
+description = "The address of a scholarly article's PDF built from its page's address (Find PDF and institutional access)"
 
 [dependencies]
-serde.workspace = true
-serde_json.workspace = true
 url.workspace = true

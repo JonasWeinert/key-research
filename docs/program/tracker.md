@@ -500,7 +500,7 @@ Workspace Settings › Zotero) against the baseline at 06d2f357. Layer baseline 
 
 | Item | Status |
 |---|---|
-| `key-scholar-access` stays the metadata area's (the layer map; Find PDF's `direct_pdf` uses it too); the package's crate is the command surface over the `metadata.scholarAccess` seam. Lead: move the routing half (`routes`, institutions, pace) into `key-access` and keep only `direct_pdf` in metadata? | decide |
+| The routing half of `key-scholar-access` (routes, institution search, publishers' platforms, sign-in hosts and endpoints, pace, a DOI's first hop, `data/`, the routing tests) moved into `crates/key-access` (lead's decision); `key-scholar-access` keeps `direct_pdf` and `safe_url` for Find PDF. `metadata.scholarAccess` now lends only `send` (the three services through web search's bounded client, memory cache and `KEY_WEB_*` mocks) and `directPdf`; the host's eight access tests run the plugin over that seam (`tests/host.rs`, +1 seam test) | done |
 | `source-full-texts.tsx` was listed as access's but is the library's (a source's PDFs and saved pages, the kept publisher's page): now owned by `org.key.library` | done |
 | `shared/access.ts` (the `access` app setting and its sanitizer) is now the settings storage's (`org.key.kernel`), as app-settings validates every setting; it holds no secret | done |
 | `key:proxies` IPC stays (the in-app browser's proxies; smokes use it); Settings › Library access uses `access.proxy.list`/`import` | open |
