@@ -7,8 +7,9 @@ import { timelineBar, timelineDateOps, timelineTickLabel, timelineTicks, timelin
 import { Icon } from "./icons";
 import type { Invoke } from "./library-api";
 import { subscribeDatabaseRefresh } from "./database-events";
+import { useTokenPx } from "./theme/token-px";
 
-const DAY = 86_400_000, DAYS = 366, PAGE = 200, ROW = 40;
+const DAY = 86_400_000, DAYS = 366, PAGE = 200;
 const dateString = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
 const localToday = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; };
 const widths: Record<TimelineZoom, number> = { day: 36, week: 16, month: 6, quarter: 3 };
@@ -19,6 +20,8 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
   on: (event: string, callback: (value: unknown) => void) => () => void; onZoom: (zoom: TimelineZoom) => void; onConfigure: () => void; onCreateDate: () => void; onCollapse: (row: DatabaseWindowRow) => void; onOpen: (row: DatabaseWindowRow) => void; onError: () => void;
 }) {
   const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
+  // Rows and the axis head follow the mode's table metrics (40 and 32 px by default; Dense is tighter).
+  const ROW = useTokenPx("--kx-row-h-table", 34) + 6, HEAD = useTokenPx("--kx-row-h-table-head", 30) + 2;
   const [axisStart, setAxisStart] = useState(() => dayNumber(localToday())! - Math.floor(DAYS / 2));
   const [viewport, setViewport] = useState({ left: Math.floor(DAYS / 2) * widths[zoom], width: 800 });
   const [result, setResult] = useState<{ rows: DatabaseWindowRow[]; total: number; refs: import("./database-client").ResolvedDatabaseRef[] }>({ rows: [], total: 0, refs: [] });
@@ -79,10 +82,10 @@ export function DatabaseTimeline({ client, invoke, workspaceId, spec, startColum
         return <span key={column.id} className={option ? "key-db-option-pill" : "key-db-timeline-property"} data-color={option?.color}>{displayCell(column, row, result.refs)}</span>;
       })}</Button></div>)}</div>
       <div className="key-db-timeline-scroll" ref={scroll} onScroll={event => setViewport({ left: event.currentTarget.scrollLeft, width: event.currentTarget.clientWidth || 800 })} onPointerUp={finish} onPointerCancel={() => { gesture.current = null; }}>
-        <div className="key-db-timeline-axis" style={{ width: DAYS * width, height: 32 + result.rows.length * ROW }}>
+        <div className="key-db-timeline-axis" style={{ width: DAYS * width, height: HEAD + result.rows.length * ROW }}>
           <div className="key-db-timeline-ticks">{timelineTicks(axisRange, zoom).map((tick, index, ticks) => <span key={tick.start} style={{ left: tick.offset * width, width: tick.length * width }}>{timelineTickLabel(tick.start, ticks[index - 1]?.start)}</span>)}</div>
           {dayNumber(localToday())! >= axisStart && dayNumber(localToday())! < axisStart + DAYS && <div className="key-db-timeline-today" aria-label="Today" style={{ left: (dayNumber(localToday())! - axisStart) * width }} />}
-          {result.rows.map((row, index) => { const bar = timelineBar(row.cells[startColumn], endColumn ? row.cells[endColumn] : undefined, axisRange); const text = displayCell(title, row, result.refs) || "Untitled"; const barWidth = bar ? Math.max(bar.length * width, 24) : 0; const outside = barWidth < text.length * 7 + 20; return bar && <div className={`key-db-timeline-bar${outside ? " has-outside-title" : ""}`} key={row.id} style={{ left: bar.offset * width, width: barWidth, top: 32 + index * ROW + 6 }} onPointerDown={event => begin(event, row, "move")}>
+          {result.rows.map((row, index) => { const bar = timelineBar(row.cells[startColumn], endColumn ? row.cells[endColumn] : undefined, axisRange); const text = displayCell(title, row, result.refs) || "Untitled"; const barWidth = bar ? Math.max(bar.length * width, 24) : 0; const outside = barWidth < text.length * 7 + 20; return bar && <div className={`key-db-timeline-bar${outside ? " has-outside-title" : ""}`} key={row.id} style={{ left: bar.offset * width, width: barWidth, top: HEAD + index * ROW + 6 }} onPointerDown={event => begin(event, row, "move")}>
             {!bar.clippedStart && <Button type="button" aria-label={`Resize start of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "start")} />}
             <span className="key-db-timeline-bar-label">{text}</span>
             {!bar.clippedEnd && <Button type="button" aria-label={`Resize end of ${displayCell(title, row, result.refs)}`} onPointerDown={event => begin(event, row, "end")} />}

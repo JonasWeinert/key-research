@@ -43,6 +43,7 @@ import type { Invoke } from "./library-api";
 import type { RecordItem } from "./WorkspaceContent";
 import { useDatabaseTable } from "./useDatabaseTable";
 import "./user-database.css";
+import { useTokenPx } from "./theme/token-px";
 
 /** A new column's width by what it holds (a view's saved widths win). */
 function defaultColumnWidth(type: string, title: boolean) {
@@ -64,6 +65,8 @@ export default function UserDatabasePage(
   },
 ) {
   const [position, setPosition] = useState<CellPosition>({ row: 0, column: 0 });
+  // List rows are table rows of the mode (--kx-row-h-table).
+  const tableRow = useTokenPx("--kx-row-h-table", 34);
   const reportError = (message = "Could not update the database. Try again.") => toast(message);
   const {
     client,
@@ -1052,7 +1055,7 @@ export default function UserDatabasePage(
             }}
             onRanges={(ranges) => client?.setViewportRanges(spec, ranges, focused ? "foreground" : "visible")}
             managedListRows
-            listRowHeight={34}
+            listRowHeight={tableRow}
             renderListRow={(row) => <>
               {visibleColumns.map((id, index) => {
                 const column = columns.find(item => item.id === id);

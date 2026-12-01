@@ -363,7 +363,7 @@ chips. Content rows are never rounded.
 Theme plugins may declare modes; Key's own theme has two (`key-modes.json`), picked in
 Settings › Appearance under the theme tiles, with density applied on top:
 - **Default** (direction F): everything above.
-- **Dense** (direction E): 22px controls, 22px rows, 40px library rows, 36px headers, 12px
+- **Dense** (direction E): 22px controls, 22px rows, 24px table rows and heads, 40px library rows, 36px headers, 12px
   body, 18px/700 view titles, 12px list gutter, 5px control radius; the keycap shell (sidebar
   #e9e7da / #212019, sunken #f4f3ec), ink titles, 11%/19% hairlines; filled 20×24 kind badges,
   solid status capsules, filled source-list selection and 600 row titles.

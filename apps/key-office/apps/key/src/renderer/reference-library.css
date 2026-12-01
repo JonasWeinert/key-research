@@ -1409,7 +1409,7 @@
 }
 .kx-cell-property {
   height: 100%;
-  line-height: 36px;
+  line-height: var(--kx-row-h-table);
 }
 .kx-cell-property.computed {
   font-style: italic;

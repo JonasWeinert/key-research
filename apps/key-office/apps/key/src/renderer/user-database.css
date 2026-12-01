@@ -707,3 +707,34 @@
 .key-user-database .key-db-gallery-title { font: 600 var(--kx-font-size-body)/20px var(--kx-font); }
 .key-user-database .kx-db-card { padding: 0; border-radius: var(--kx-radius-md); box-shadow: var(--kx-shadow-sm); border-color: transparent; }
 .key-user-database .kx-db-card:hover { box-shadow: var(--kx-shadow-card); }
+
+/* ── The mode's metrics: heights follow the row and control tokens, so Dense is dense here too ── */
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size],
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size],
+.key-ui-root .key-db-add-menu.kui-button[data-size] { height: var(--kx-control-h); min-height: var(--kx-control-h); line-height: var(--kx-control-h); }
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size] { width: var(--kx-control-h); }
+.key-ui-root .key-db-toolbar-search .kui-input { min-height: calc(var(--kx-control-h) - 2px); }
+.key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size],
+.key-ui-root .key-db-filter-chip > .kui-button[data-size] { height: var(--kx-row-h-compact); min-height: var(--kx-row-h-compact); }
+.key-ui-root .key-db-new-row.kui-button[data-size],
+.key-db-new-row-input { min-height: var(--kx-row-h-table); }
+.key-ui-root .key-db-new-row-input .kui-input { min-height: calc(var(--kx-row-h-table) - 4px); }
+.key-db-option-pill { font: min(12px, var(--kx-font-size-body))/min(20px, calc(var(--kx-row-h-table) - 6px)) var(--kx-font); }
+.kx-table-row .key-link-chip { height: min(22px, calc(var(--kx-row-h-table) - 4px)); line-height: min(22px, calc(var(--kx-row-h-table) - 4px)); }
+.key-db-row-properties > div,
+.key-db-row-properties .key-db-cell-button,
+.key-db-row-properties .key-db-checkbox-cell { min-height: calc(var(--kx-row-h-table) + 2px); }
+.key-db-row-properties .key-db-cell-button,
+.key-db-row-properties .key-db-checkbox-cell { height: calc(var(--kx-row-h-table) + 2px); line-height: calc(var(--kx-row-h-table) + 2px); }
+.key-ui-root .key-db-select-editor .kui-button[data-size],
+.key-ui-root .key-db-select-editor .kui-input,
+.key-ui-root .key-db-date-editor .kui-input { min-height: var(--kx-control-h); }
+.key-db-board-column header { min-height: calc(var(--kx-row-h-table) + 6px); }
+.key-ui-root .key-db-board-add.kui-button[data-size] { height: var(--kx-control-h-lg); }
+.key-ui-root .key-db-calendar-card.kui-button[data-size] { height: calc(var(--kx-control-h-sm) - 1px); }
+.key-db-timeline-title-head,
+.key-db-timeline-ticks,
+.key-db-timeline-ticks span { height: calc(var(--kx-row-h-table-head) + 2px); }
+.key-db-timeline-title-head,
+.key-db-timeline-ticks span { padding-block: 0; line-height: calc(var(--kx-row-h-table-head) + 2px); }
+.key-db-timeline-bar { height: calc(var(--kx-row-h-table) - 6px); }

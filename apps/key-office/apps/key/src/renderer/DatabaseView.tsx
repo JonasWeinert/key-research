@@ -425,7 +425,7 @@ interface Props<T> {
 }
 
 type Slot = { header: string; row: number } | { header?: undefined; row: number };
-const GROUP_HEAD = 34;
+// Table rows and group heads follow the mode's table row (--kx-row-h-table); these are fallbacks.
 
 const TABLE_ROW = 34;
 const CARD_MIN = 158;
@@ -505,11 +505,13 @@ function DatabaseViewInner<T>(
   // List rows default to the library row height of the theme's mode (--kx-row-h-library).
   const libraryRow = useTokenPx("--kx-row-h-library", 56);
   const listRowHeight = listRowHeightProp ?? libraryRow;
-  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? TABLE_ROW : listRowHeight;
+  const tableRow = useTokenPx("--kx-row-h-table", TABLE_ROW);
+  const groupHead = tableRow;
+  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? tableRow : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? GROUP_HEAD : size),
+    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? groupHead : size),
     overscan: layout === "grid" ? 3 : 12,
     paddingStart: layout === "grid" ? 14 : 0,
     scrollMargin: 0,
@@ -517,7 +519,7 @@ function DatabaseViewInner<T>(
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, perRow, size, slots, range?.groups, range?.collapsedGroups]);
+  }, [layout, perRow, size, groupHead, slots, range?.groups, range?.collapsedGroups]);
   const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? groupedLayout.slotFor(index) : Math.floor(index / perRow));
   useImperativeHandle(
     ref,
@@ -652,7 +654,7 @@ function DatabaseViewInner<T>(
               }
               if (rangeGroups.length) {
                 const entry = groupedLayout.slotAt(item.index);
-                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
+                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: groupHead, width: table ? tableWidth : undefined }}>
                   {range?.onToggleGroup ? <Button type="button" className="kx-db-group-toggle" aria-expanded={!range.collapsedGroups?.has(rangeGroupKey(entry.group.value))} onClick={() => range.onToggleGroup?.(entry.group)}>
                     <Icon name={range.collapsedGroups?.has(rangeGroupKey(entry.group.value)) ? "chevronRight" : "chevronDown"} size={14} />
                     {range.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
@@ -666,7 +668,7 @@ function DatabaseViewInner<T>(
               if (!row) return null;
               if (slot?.header !== undefined)
                 return (
-                  <div key={`group:${slot.header}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
+                  <div key={`group:${slot.header}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: groupHead, width: table ? tableWidth : undefined }}>
                     {renderGroup ? renderGroup(slot.header, row) : slot.header}
                   </div>
                 );

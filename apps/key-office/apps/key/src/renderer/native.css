@@ -153,6 +153,8 @@
   --kx-row-h-double: 44px;
   --kx-header-h: 44px;
   --kx-row-h-library: 56px;
+  --kx-row-h-table: 34px;
+  --kx-row-h-table-head: 30px;
   --kx-sidebar-row-h: 28px;
   --kx-gutter-list: 20px;
   --kx-toolbar-gap: 8px;
@@ -309,6 +311,8 @@
   --kx-row-h-double: 44px;
   --kx-header-h: 44px;
   --kx-row-h-library: 56px;
+  --kx-row-h-table: 34px;
+  --kx-row-h-table-head: 30px;
   --kx-sidebar-row-h: 28px;
   --kx-gutter-list: 20px;
   --kx-toolbar-gap: 8px;
@@ -466,6 +470,8 @@
     --kx-row-h-double: 44px;
     --kx-header-h: 44px;
     --kx-row-h-library: 56px;
+    --kx-row-h-table: 34px;
+    --kx-row-h-table-head: 30px;
     --kx-sidebar-row-h: 28px;
     --kx-gutter-list: 20px;
     --kx-toolbar-gap: 8px;
@@ -571,6 +577,7 @@
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), var(--kx-shadow-sm);
 }
 :is(.key-shell, .key-global-drawer) .kui-button[data-variant="primary"] {
+  color: var(--kx-accent-ink);
   box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
 }
 :is(.key-shell, .key-global-drawer) .kui-button:active:not(:disabled) {
