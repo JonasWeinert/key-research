@@ -15,7 +15,7 @@ const OWNER = "org.key.files";
 const TerminalPane = lazyComponent(() => import("./TerminalPane").then((m) => m.default));
 const LinkedFileView = lazyComponent(() => import("./LinkedFileView").then((m) => m.default));
 
-contributeView<ContentSpec>(OWNER, { id: "terminal", title: "Terminal", icon: "terminal", opens: [], ui: { kind: "native", component: "terminal" } }, ({ workspaceId, spec }) =>
+contributeView<ContentSpec>(OWNER, { id: "terminal", title: "Terminal", icon: "display", opens: [], ui: { kind: "native", component: "terminal" } }, ({ workspaceId, spec }) =>
   spec.folderId && <TerminalPane workspaceId={workspaceId} folderId={spec.folderId} dir={spec.dir} />,
 );
 contributeView<ContentSpec>(OWNER, { id: "file", title: "File", icon: "doc", opens: ["file"], ui: { kind: "native", component: "file" } }, ({ invoke, workspaceId, spec }) =>

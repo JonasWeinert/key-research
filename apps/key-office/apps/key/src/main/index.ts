@@ -3386,7 +3386,6 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
     // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
     // it as "turned off" with a way to turn the plugin on, and its content returns with it.
     if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
-    if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =
       section === "source"
