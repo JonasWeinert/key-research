@@ -10,7 +10,7 @@ import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/re
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { endToast, stayingToast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { FIND_PDF_BANNER_HEIGHT, WEB_BAR_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
-import type { WebBarState } from "../../../apps/key-office/apps/key/src/renderer/BrowserBar";
+import type { WebBarState } from "../../org.key.web/ui/BrowserBar";
 import { SignInCard } from "./SignInCard";
 import { InstitutionalAccess } from "./InstitutionalAccess";
 import { accessAction } from "./actions";

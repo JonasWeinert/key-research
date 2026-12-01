@@ -9,10 +9,7 @@ import { SiteIcon } from "../source-icon";
 import { Highlight } from "../search-highlight";
 import { FoundHit, type ItemGroup } from "../search-results";
 import type { Command } from "../Palette";
-import type { WebHit, WebSearchState } from "../web-search";
-import type { WebAdd } from "../WebAddButton";
-import { WebAddButton } from "../WebAddButton";
-import { shortAuthors, snippetOf } from "../../shared/web-search";
+import type { WebAdd, WebHit, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import type { CitedWork } from "../cite-finder/library";
 import { locatorText } from "../cite-finder/query";
 import type { Locator } from "./use-cite";
@@ -102,6 +99,8 @@ export interface RowContext {
   query: string;
   web: WebSearchState;
   adder: WebAdd;
+  /** org.key.web's parts for web rows (there are none while it is off). */
+  webUi?: WebSearchSeam;
   /** Cite mode: the works' descriptions, how often each is cited, what is in the citation. */
   works?: Record<string, CitedWork>;
   counts?: Map<string, number>;
@@ -252,7 +251,9 @@ export function RowView({ row, index, selected, ctx, on }: { row: Row; index: nu
 
 function WebRow({ row, index, selected, ctx, on, common, pick }: { row: Extract<Row, { type: "web" }>; index: number; selected: boolean; ctx: RowContext; on: RowHandlers; common: Record<string, unknown>; pick(e: MouseEvent): void }) {
   const { hit } = row;
-  const { web } = ctx;
+  const { web, webUi } = ctx;
+  if (!webUi) return null;
+  const { WebAddButton, snippetOf, shortAuthors } = webUi;
   const sourceId = web.inLibrary[hit.key];
   const possible = !sourceId && !!web.possible[hit.key];
   const link = webLink(hit);

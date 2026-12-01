@@ -88,6 +88,23 @@ function SettingsPlugin({ host }: Props) {
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
 }
+/** Key Settings › AI assistant with Anthropic chosen and a key set (org.key.ai's gate). */
+function SettingsAi({ host }: Props) {
+  return <AppSettings host={host} initial="ai" />;
+}
+/** Key Settings › Web & browser: the catalogues, the web engines and the browser (org.key.web's gate). */
+function SettingsWeb({ host }: Props) {
+  return <AppSettings host={host} initial="web" />;
+}
+/** Key Settings › Search & indexing: the on-device models (org.key.ai's) and PDF analysis. */
+function SettingsSearch({ host }: Props) {
+  return <AppSettings host={host} initial="search" />;
+}
+/** The same page with AI providers turned off: no models group; PDF analysis and indexing stay. */
+function SettingsSearchAiOff({ host }: Props) {
+  turnOff("org.key.ai");
+  return <AppSettings host={host} initial="search" />;
+}
 /** Settings › Library access: an institution chosen, one browser connected, a proxy from Zotero. */
 function SettingsAccess({ host }: Props) {
   return <AppSettings host={host} initial="access" extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
@@ -143,6 +160,10 @@ export const actionSpecimenBuilders = {
   "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
+  "settings-ai": SettingsAi,
+  "settings-web": SettingsWeb,
+  "settings-search": SettingsSearch,
+  "settings-search-ai-off": SettingsSearchAiOff,
   "note-page": NotePageView,
   "note-off": NotePageOff,
   "markdown-notes-off": MarkdownNotesOff,

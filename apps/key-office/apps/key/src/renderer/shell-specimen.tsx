@@ -28,6 +28,8 @@ export const shellSpecimens = {
   "shell-home": shell("home"),
   "shell-library": shell("sources"),
   "shell-search": shell("search"),
+  // The Web pill on with a query: the catalogues' merged results (org.key.web's gate).
+  "shell-search-web": shell("search"),
   // States and widths the audit could not see (ui-audit item 11); the runner hovers, clicks or
   // opens what each case's steps say.
   "shell-library-hover": shell("sources"),

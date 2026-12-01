@@ -24,6 +24,8 @@ export interface NotesEditing {
   /** The window's editable notes (most recently focused first), to insert into at their cursor. */
   editorTargets: () => EditorTarget[];
   onEditorTargets: (listener: () => void) => () => void;
+  /** Opens a note at a passage (where a highlight is used). */
+  openNoteAt: (workspaceId: string, noteId: string, text: string | undefined, title?: string) => unknown;
   /** The shell's item links and plain text, kept here for consumers written against them. */
   itemHref: (item: ItemLink) => string;
   markdownToPlainText: (markdown: string) => string;

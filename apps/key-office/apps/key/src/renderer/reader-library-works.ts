@@ -5,7 +5,7 @@
 // Add does, with the DOI's OpenAlex record when there is one, into the source's collections.
 // "Add to Inbox" keeps a cited work for later (`inbox_save`), saying which source it was in.
 import { LibraryWorks, type CitedWork, type LibraryMatch } from "@key-reader/pdfjs/library-works";
-import type { WebResult } from "../shared/web-search";
+import type { WebResult } from "../../../../../../plugins/org.key.web/ui/web-hits";
 import type { AddWork } from "./add-from-source";
 import { libraryAction } from "./actions-library";
 

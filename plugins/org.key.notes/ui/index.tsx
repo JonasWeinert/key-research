@@ -14,6 +14,7 @@ import NoteEditor, { itemHref, loadNoteEditor, markdownToPlainText, preloadNoteE
 import type { NotesEditing } from "./api";
 import { noteSources } from "../../../apps/key-office/apps/key/src/renderer/note-sources";
 import { editorTargets, onEditorTargets } from "./note-editor/targets";
+import { openNoteAt } from "../../../apps/key-office/apps/key/src/renderer/note-reveal";
 
 // The note editor is large: it loads with the first note.
 const NotePage = lazyComponent(() => import("./NotePage").then((m) => m.default));
@@ -36,7 +37,7 @@ contributeMenu<PaletteContext>("org.key.notes", { menu: "palette", action: "new-
 // other plugins' views (a source's notes, a database row's body, a Markdown file, previews and
 // embeds, a canvas's note cards, review v2's Insert sheet), through a seam rather than an import.
 export type { NotesEditing };
-provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, loadNoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets });
+provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, loadNoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets, openNoteAt });
 
 // The note editor is out of the startup bundle; fetch it once the shell has settled so the first
 // note or source page shows its editor at once, without shifting the page (not in the quick
