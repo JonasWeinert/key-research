@@ -91,7 +91,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Databases, properties, formulas | `key-store/src/databases`, `Database*.tsx`, `formula*`, `Property*.tsx` | core | `org.key.databases` |
 | Notes | `plugins/org.key.notes` (package: `crates/key-notes`, `ui/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx`; `note-sources.ts`, `note-citations.tsx`, `note-reveal.ts` and `heading-anchors.ts` still beside the shell) | core | `org.key.notes` |
 | Search and indexing | `key-index`, `key-semantic-search`, `key-embed`, `key-processing`, `SearchPage.tsx`, `unified-search.ts` | core | `org.key.search` |
-| Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
+| Metadata | `plugins/org.key.metadata` (package: `crates/key-metadata` with the OpenAlex worker, Crossref, Update metadata, retraction notices, site icons and an article's PDF address, `direct_pdf`: Find PDF's and access's; `ui/`, `main/`); the rows it fills stay key-store's (`{identify,openalex,refresh,retractions,icons}.rs`) | core | `org.key.metadata` (provides `org.key.metadata.lookups`; asks `web.openalex`, `library.events`, `library.files`, `library.indexer`, `scheduler.jobs`) |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
 | Files and terminal UI | `plugins/org.key.files` (package: `crates/key-linked-files`, `main/`, `ui/`); its shared rows in `key-store/src/linked.rs` | core | `org.key.files` (provides `org.key.files.items`) |
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
