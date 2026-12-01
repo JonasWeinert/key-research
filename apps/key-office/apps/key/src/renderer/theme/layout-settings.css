@@ -137,8 +137,8 @@
   display: flex;
 }
 .kx-layout-mini[data-card] .kx-layout-mini-work {
-  gap: 3px;
-  padding: 0 3px 3px;
+  gap: 4px;
+  padding: 0 4px 4px;
 }
 .kx-layout-mini-center {
   flex: 1;
@@ -148,7 +148,7 @@
   gap: 0;
 }
 .kx-layout-mini[data-card] .kx-layout-mini-center {
-  gap: 3px;
+  gap: 4px;
 }
 .kx-layout-mini-content {
   flex: 1;

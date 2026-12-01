@@ -59,7 +59,7 @@ it("draws the bar, runs items, moves them by keyboard, and drops a switched-off 
   const inbox = host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.library/inbox"]')!;
   expect(inbox.querySelector(".kx-activity-badge")?.textContent).toBe("3");
   expect(inbox.getAttribute("aria-label")).toBe("Inbox, 3 unread");
-  const labels = () => [...host.querySelectorAll<HTMLButtonElement>(".kx-activity-item")].map((b) => b.title);
+  const labels = () => [...host.querySelectorAll<HTMLButtonElement>(".kx-activity-button")].map((b) => b.title);
   expect(labels()).toEqual(["Library", "Search", "Inbox", "Notes", "Reviews", "Agent", "Settings"]);
   // The open view is marked, and is where the bar's tab stop is.
   const library = host.querySelector<HTMLButtonElement>('[data-activity-id="org.key.library/library"]')!;

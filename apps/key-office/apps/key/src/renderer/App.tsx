@@ -724,6 +724,9 @@ export default function App() {
       lead={L.sidebar !== "right" && collapsed ? sidebarToggle : undefined}
       underLights={leftOf("tabs") < TRAFFIC_LIGHTS_END}
       side={L.sidebar === "right" ? "right" : "left"}
+      locateDrop={locateDrop}
+      onContentDrag={contentDragging}
+      lone={totalTabs < 2 && (tabs.windowCount ?? 1) < 2}
       style={{ width: sideTabsWidth, ...lightsClear("tabs") } as React.CSSProperties}
     />
   );
@@ -919,6 +922,7 @@ export default function App() {
                 lead={lead}
                 trailing={trailing}
                 onFocus={() => layoutTask(() => shellLayout.focusGroup(group.id))}
+                onMenu={(x, y) => void groupApi(tabs.actionWindowId, group.id).showMenu(x, y)}
                 style={stripStyle}
               />
             );

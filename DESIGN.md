@@ -276,6 +276,27 @@ keep their real values in both themes; only chrome follows the tokens.
   toolbar and the first list column share one leading edge.
 - Shell: translucent sidebar (180–360px, default 240px), tab strip, content pane, optional
   inspector (280–420px), status bar. Windows from 900px to 2560px.
+- Shell composition is a layout, not a fixed arrangement (Settings › Layout,
+  `shared/shell-layout.ts`, `shell/layout.css`). Columns left to right in DOM order, so focus
+  follows what is drawn: activity bar (48px, icons 36px, a 3px accent mark on its outer edge for
+  the open part, Settings at its foot), sidebar (left, right or hidden), vertical tabs (220px,
+  or 52px narrow: a group header per editor group, pinned tabs as an icon grid, the shown tab a
+  raised `--kx-bg` plate with Shadow Small), then the main column: the title band (40px, 32px
+  compact; traffic lights centred in it, and whichever band starts under them keeps clear) over
+  the content, with the inspector and edge panels docked either side (inspector outermost) or
+  panels across the foot.
+- Tabs come attached (Key's strip, accent-soft plate and 2px underline), floating (8px-radius
+  pills on the window chrome; the shown tab is a `--kx-bg` pill with the Card shadow, matching
+  the card below it) or compact (24px, 4px radius). Under vertical tabs each group keeps a
+  header with its tab's title, Share and Split.
+- The content on a card: an inset of `--kx-space-1/2/3` and rounding of `--kx-radius-sm/md/lg`
+  only. The chrome around cards is the sidebar's material, each card `--kx-bg` with the Card
+  shadow, docks become cards too, and the sash between groups is the gap itself (drawn on hover
+  only). Floating tabs always sit on a card (at least the small inset and medium rounding).
+  Native views take the same rectangle and corners (`ui.content.setFrame`).
+- Presets: Classic, Activity bar, Vertical tabs (medium inset, medium rounding), Focus (no
+  sidebar, floating tabs, large inset and rounding) and Compact (compact tabs and title bar).
+  The Dense mode suggests Compact.
 - Responsive behaviour is meant to come from container queries on `.key-content-pane`
   (< 560px single column; 560–1000px wrap view options; 1000–1440px design width; > 1440px
   reading measures of 720px forms and 760px text).

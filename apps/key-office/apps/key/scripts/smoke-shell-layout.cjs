@@ -100,8 +100,49 @@ const CASES = [
       const drawn = seen.columns.map((c) => c.name);
       const firstVisits = order.filter((c, i) => order.indexOf(c) === i);
       assert.deepEqual(firstVisits, drawn.filter((c) => firstVisits.includes(c)), `${label}: Tab follows the drawn order (${order.join(" → ")})`);
+      // The inspector opens on its side of the content and closes again; the status bar follows
+      // the layout; the sidebar's toggle is always reachable.
+      const toggleInspector = () => ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("toggle-inspector"));
+      await toggleInspector();
+      await wait(500);
+      const extra = await shell.evaluate(() => {
+        const insp = document.querySelector(".kx-inspector-panel")?.getBoundingClientRect();
+        const area = document.querySelector(".key-content-panes").getBoundingClientRect();
+        const bar = document.querySelector(".kx-status-bar");
+        const toggle = [...document.querySelectorAll('[data-command-id="sidebar"]')].some((b) => b.getBoundingClientRect().width > 0 && !b.closest("[inert]"));
+        return { insp: insp && { left: insp.left, right: insp.right, width: insp.width }, area: { left: area.left, right: area.right }, status: !!bar && getComputedStyle(bar).display !== "none", toggle };
+      });
+      await toggleInspector();
+      await wait(300);
+      assert.ok(extra.insp && extra.insp.width > 200, `${label}: the inspector opens`);
+      const inspectorSide = active.layout.layout.inspector;
+      assert.ok(inspectorSide === "left" ? extra.insp.right <= extra.area.left + 1 : extra.insp.left >= extra.area.right - 1, `${label}: the inspector sits on the ${inspectorSide}`);
+      assert.equal(extra.status, active.layout.layout.statusBar, `${label}: the status bar follows the layout`);
+      assert.ok(extra.toggle, `${label}: the sidebar toggle is reachable`);
       console.log(`ok ${label}: ${drawn.join(" | ")}; tab ${firstVisits.join(" → ")}`);
     }
+    // Vertical tabs keep the strip's drags: a row dropped on the content's right edge opens a group there.
+    await shell.evaluate((c) => window.key.theme.choose(c), { layout: { preset: "vertical-tabs" } });
+    await wait(900);
+    // A second tab in the first group, so dragging one out leaves it standing.
+    const first = (await ctx.tabs()).groups[0];
+    await ctx.action("ui.tab.open", { windowId: ctx.windowId, workspaceId: ctx.ws.id, target: { section: "inbox" }, groupId: first.id });
+    await wait(600);
+    const before = (await ctx.tabs()).groups.length;
+    const row = shell.locator(".kx-vtabs-group").first().locator(".kx-vtab[data-tab-id]:not([data-pinned])").first();
+    const dragged = await row.getAttribute("data-tab-id");
+    const from = await row.boundingBox();
+    const area = await shell.locator(".key-content-panes").boundingBox();
+    await shell.mouse.move(from.x + 20, from.y + from.height / 2);
+    await shell.mouse.down();
+    for (let i = 1; i <= 12; i++) await shell.mouse.move(from.x + 20 + ((area.x + area.width - 30 - from.x - 20) * i) / 12, area.y + area.height / 2);
+    await wait(200);
+    await shell.mouse.up();
+    await wait(800);
+    const after = await ctx.tabs();
+    assert.equal(after.groups.length, before + 1, "vertical tabs: dropping a tab on the content's edge opens a new group");
+    assert.deepEqual(after.groups.at(-1).tabIds, [dragged], "vertical tabs: the dragged tab is the new group's");
+    console.log("ok vertical tabs: drag to the content splits");
     assert.deepEqual(errors, []);
     console.log("shell layout smoke passed");
   } catch (e) {

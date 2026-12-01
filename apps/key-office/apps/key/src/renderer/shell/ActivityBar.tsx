@@ -20,7 +20,7 @@ function Item({ entry, cx, focusable, onKey, label }: { entry: ActivityEntry; cx
   return (
     <button
       type="button"
-      className="kx-activity-item"
+      className="kx-activity-button"
       data-activity-id={`${entry.owner}/${entry.data.id}`}
       aria-label={name}
       aria-current={current ? "page" : undefined}
@@ -70,7 +70,7 @@ export function ActivityBar({ cx, choice, side, onOrder }: { cx: ActivityContext
   return (
     <div className="kx-activity-bar key-ui-root" data-side={side} role="toolbar" aria-orientation="vertical" aria-label="Activity bar" ref={bar} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFocusId(undefined)}>
       <div className="kx-activity-band" aria-hidden />
-      <div className="kx-activity-items">{render(shown.filter((a) => a.entry.owner !== FOOT_OWNER))}</div>
+      <div className="kx-activity-buttons">{render(shown.filter((a) => a.entry.owner !== FOOT_OWNER))}</div>
       <div className="kx-activity-foot">{render(shown.filter((a) => a.entry.owner === FOOT_OWNER))}</div>
     </div>
   );

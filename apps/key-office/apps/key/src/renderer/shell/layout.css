@@ -558,21 +558,21 @@ html:not(.kx-vibrancy) .kx-activity-bar {
   height: var(--kx-title-bar-h, 40px);
   -webkit-app-region: drag;
 }
-.kx-activity-items,
+.kx-activity-buttons,
 .kx-activity-foot {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
 }
-.kx-activity-items {
+.kx-activity-buttons {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
   padding-top: 4px;
   scrollbar-width: none;
 }
-.kx-activity-item {
+.kx-activity-button {
   position: relative;
   display: grid;
   place-items: center;
@@ -588,16 +588,16 @@ html:not(.kx-vibrancy) .kx-activity-bar {
   -webkit-app-region: no-drag;
   transition: background-color var(--kx-duration-fast), color var(--kx-duration-fast);
 }
-.kx-activity-item:hover {
+.kx-activity-button:hover {
   background: var(--kx-fill);
   color: var(--kx-text);
 }
-.kx-activity-item[aria-current="page"] {
+.kx-activity-button[aria-current="page"] {
   background: var(--kx-accent-soft);
   color: var(--kx-accent-text);
 }
 /* The selected item's mark on the bar's outer edge, as in VS Code. */
-.kx-activity-item[aria-current="page"]::before {
+.kx-activity-button[aria-current="page"]::before {
   content: "";
   position: absolute;
   top: 9px;
@@ -607,12 +607,12 @@ html:not(.kx-vibrancy) .kx-activity-bar {
   border-radius: 0 var(--kx-radius-hair) var(--kx-radius-hair) 0;
   background: var(--kx-accent);
 }
-.kx-activity-bar[data-side="right"] .kx-activity-item[aria-current="page"]::before {
+.kx-activity-bar[data-side="right"] .kx-activity-button[aria-current="page"]::before {
   left: auto;
   right: -6px;
   border-radius: var(--kx-radius-hair) 0 0 var(--kx-radius-hair);
 }
-.key-shell .kx-activity-item:focus-visible {
+.key-shell .kx-activity-button:focus-visible {
   outline: 2px solid var(--kx-accent);
   outline-offset: -2px;
 }
@@ -635,7 +635,7 @@ html:not(.kx-vibrancy) .kx-activity-bar {
 
 @media (prefers-reduced-motion: reduce) {
   .kx-vtabs,
-  .kx-activity-item {
+  .kx-activity-button {
     transition: none;
   }
 }
