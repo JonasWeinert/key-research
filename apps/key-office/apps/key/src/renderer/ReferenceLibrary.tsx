@@ -1,7 +1,6 @@
 import { shellUi } from "./actions-shell";
 import { libraryAction, patchSource } from "./actions-library";
-import { openMediaSource } from "./media-open";
-import { MediaImport } from "./MediaImport";
+import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
 import { useNavigation } from "./commands/useNavigation";
 import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
@@ -64,7 +63,7 @@ import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets
 import { AddSheet } from "./AddSheet";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
-import { Passthrough, useSeam } from "./contributions/seams";
+import { Passthrough, seam, useSeam } from "./contributions/seams";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { registerSelectionAction } from "./selection-actions";
 import { clickSelection, moveSelection, type ListSelection } from "./list-selection";
@@ -116,6 +115,8 @@ export default function ReferenceLibrary({
   onOpenHit: (hit: OpenHit) => void;
   onOpenNote: (note: { id: string; title: string }) => void;
 }) {
+  // "Add web or media…" and media search hits are Media's (org.key.media.sources); none while it is off.
+  const media = useSeam<MediaSources>("org.key.media.sources");
   const initial = currentSelection(workspaceId);
   const [collectionId, setCollectionId] = useState<string | undefined>(initial?.collectionId);
   const [scope, setScope] = useState(initial?.scope ?? "all");
@@ -711,7 +712,8 @@ export default function ReferenceLibrary({
         if (current) void latest.current.runSearch(current.query, current.limit + 120);
       },
       onOpenPassage: (hit, passage) => {
-        if(hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void openMediaSource(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
+        const media=seam<MediaSources>("org.key.media.sources");
+        if(media&&hit.source&&(hit.source.kind==="image"||hit.source.kind==="video")) {void media.open(workspaceId,hit.sourceId,passage.anchor||(passage.startSeconds!=null?`t=${passage.startSeconds}`:undefined),hit.title).catch(e=>setError(String(e)));return;}
 
         const current = latest.current.search;
         if (!current) return;
@@ -823,9 +825,9 @@ export default function ReferenceLibrary({
               }}
             />
             </OverflowItem>
-            <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
-            <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
-            </OverflowItem>
+            {media && <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
+            <media.Import workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            </OverflowItem>}
             <OverflowItem id="add" priority={0} collapse="icon" label="Add">
             <AddMenu
               onAdd={() => setAdding("")}

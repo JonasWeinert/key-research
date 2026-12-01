@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fitScale, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
+import { fitScale, imagePoint, initialImageView, regionBetween, zoomImage } from "../ui/media-image";
 it("maps viewport points through fit, pan, zoom and all rotations", () => {
     expect(fitScale(800, 400, 400, 400, 0)).toBe(.5);
     expect(fitScale(800, 400, 400, 400, 90)).toBe(.5);

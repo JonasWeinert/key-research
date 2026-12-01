@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { MediaVideoViewer } from "./MediaVideoViewer";
+import { MediaVideoViewer } from "../ui/MediaVideoViewer";
 it("changes playback speed, seeks with the keyboard and annotates current time", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const annotate = vi.fn(), el = document.createElement("div"), root = createRoot(el);

@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { MediaImageViewer } from "./MediaImageViewer";
+import { MediaImageViewer } from "../ui/MediaImageViewer";
 it("zooms, rotates and fits with a stable canvas", async () => {
     vi.stubGlobal("ResizeObserver", class {
         observe() { }

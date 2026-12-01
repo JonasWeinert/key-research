@@ -14,6 +14,7 @@ key-endnote = { path = "../../plugins/org.key.endnote/crates/key-endnote" }
 key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }
 key-connectors = { path = "../../plugins/org.key.literature/crates/key-connectors" }
+key-media = { path = "../../plugins/org.key.media/crates/key-media" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }
 # END plugin packages

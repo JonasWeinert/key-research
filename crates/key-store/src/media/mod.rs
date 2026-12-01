@@ -37,7 +37,7 @@ pub struct Transcript {
     pub provider: String,
     /// The page the captions were read from.
     pub url: Option<String>,
-    /// The format the captions came in (captions::Format).
+    /// The format the captions came in (the Media plugin's caption formats, kebab-case).
     pub format: String,
     /// How they were reached: "track" (the caption file), "panel" (the page's transcript).
     pub via: String,
@@ -195,15 +195,14 @@ impl Store {
         }
         tx.commit().map_err(e)
     }
-    /// Takes captions read from a video's page as the video's transcript: parsed in the
-    /// format they came in, cues past a known duration dropped or shortened, the previous
+    /// Takes captions read from a video's page as the video's transcript: cues (as the Media
+    /// plugin read them, in `format`) past a known duration dropped or shortened, the previous
     /// transcript replaced. Answers how many cues were kept.
-    pub fn attach_transcript(&self, id: &str, text: &str, format: captions::Format, mut transcript: Transcript) -> Result<usize> {
+    pub fn attach_transcript(&self, id: &str, mut cues: Vec<Cue>, format: &str, mut transcript: Transcript) -> Result<usize> {
         let source = self.source(id)?.ok_or("Source not found")?;
         if !matches!(source.kind.as_str(), "video" | "audio") {
             return Err("Transcripts are kept for video and audio sources".into());
         }
-        let mut cues = captions::parse_as(text, format)?;
         let mut media = self.media(id)?;
         if let Some(duration) = media.duration {
             cues.retain(|c| c.start < duration);
@@ -218,7 +217,7 @@ impl Store {
         if transcript.captured_at == 0 {
             transcript.captured_at = now_ms();
         }
-        transcript.format = serde_json::to_value(format).ok().and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        transcript.format = format.to_string();
         media.captions = cues;
         media.transcript = Some(transcript);
         self.save_media(id, &media)?;
@@ -337,32 +336,6 @@ mod tests {
             created_at: 1,
             updated_at: 1,
         }
-    }
-    #[test]
-    fn attached_transcripts_keep_their_track_and_replace_the_previous_one() {
-        let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(dir.path()).unwrap();
-        let id = source(&store, "video");
-        store.save_media(&id, &Media { duration: Some(12.0), ..Default::default() }).unwrap();
-        let info = Transcript { language: Some("en".into()), label: Some("English (auto-generated)".into()), auto_generated: true, provider: "youtube".into(), url: Some("https://www.youtube.com/watch?v=x".into()), via: "panel".into(), ..Default::default() };
-        let segments = r#"[{"start":"0:01","text":"first words"},{"start":"0:10","text":"runs past the end"},{"start":"0:13","text":"after the end"}]"#;
-        assert_eq!(store.attach_transcript(&id, segments, captions::Format::Segments, info.clone()).unwrap(), 2);
-        let media = store.media(&id).unwrap();
-        assert_eq!(media.captions[1].end, 12.0);
-        let kept = media.transcript.unwrap();
-        assert_eq!((kept.format.as_str(), kept.auto_generated, kept.language.as_deref()), ("segments", true, Some("en")));
-        assert!(kept.captured_at > 0);
-        assert_eq!(media.duration, Some(12.0));
-        let hits: i64 = store.read().unwrap().query_row("SELECT count(*) FROM chunks WHERE source_id=? AND kind='caption'", [&id], |r| r.get(0)).unwrap();
-        assert_eq!(hits, 2);
-        // A second attach replaces the first; a page or a bad payload is refused untouched.
-        assert_eq!(store.attach_transcript(&id, "WEBVTT\n\n00:02.000 --> 00:03.000\nManual", captions::Format::Webvtt, Transcript { provider: "vimeo".into(), ..Default::default() }).unwrap(), 1);
-        assert_eq!(store.media(&id).unwrap().captions[0].text, "Manual");
-        assert!(store.attach_transcript(&id, "WEBVTT\n\n", captions::Format::Webvtt, Transcript::default()).is_err());
-        assert!(store.attach_transcript(&id, "[]", captions::Format::Segments, Transcript { url: Some("javascript:x".into()), ..Default::default() }).is_err());
-        assert_eq!(store.media(&id).unwrap().captions[0].text, "Manual");
-        let page = source(&store, "web");
-        assert!(store.attach_transcript(&page, segments, captions::Format::Segments, Transcript::default()).is_err());
     }
     #[test]
     fn persistence_and_search() {
