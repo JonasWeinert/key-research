@@ -1,6 +1,9 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 import { DEDUPE } from "./package-dedupe";
+import { writePackageFilesIndex } from "./package-files-plugin";
+// Settings › Plugins counts each package's source files from this index (package-files-plugin.ts).
+writePackageFilesIndex();
 export default defineConfig({
   // As in the renderer build: the reader's shared UI (ui/dismiss …) with one React.
   resolve: {

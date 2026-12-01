@@ -5,10 +5,10 @@
 //   - crates/key-desktop-host/Cargo.toml, the block between `# BEGIN plugin packages` and
 //     `# END plugin packages`: one path dependency per crate;
 //   - crates/key-desktop-host/src/plugins.rs: `first_party()`, the list the host starts its
-//     packages from, and each package's host tests (plugins/<id>/tests/host.rs);
-//   - apps/key-office/apps/key/src/renderer/contributions/package-files.json: each package's
-//     source files (its folder, without build output), which Settings › Plugins shows as the
-//     files the plugin owns, as it shows `owns.paths` for areas not moved yet.
+//     packages from, and each package's host tests (plugins/<id>/tests/host.rs).
+// It also answers each package's source files (`packageFiles`), which the renderer's builds, dev
+// server and test runs write as an index nobody commits (apps/key/package-files-plugin.ts), so
+// Settings › Plugins shows them as it shows `owns.paths` for the areas not moved yet.
 // The kernel reads the manifests themselves; the renderer and main find a package's ui/ and
 // main/ modules by the bundler's glob. Nothing else names a package.
 //
@@ -22,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 const repo = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..');
 const cargoFile = resolve(repo, 'crates/key-desktop-host/Cargo.toml');
 const listFile = resolve(repo, 'crates/key-desktop-host/src/plugins.rs');
-const filesFile = resolve(repo, 'apps/key-office/apps/key/src/renderer/contributions/package-files.json');
 /** Folders inside a package that hold build output or dependencies, not its sources. */
 const NOT_SOURCES = new Set(['target', 'node_modules', 'dist', 'out']);
 
@@ -82,14 +81,13 @@ export function packageFiles(root = repo) {
 }
 export const packageFilesJson = (root = repo) => JSON.stringify(packageFiles(root), null, 2) + '\n';
 
-/** What is out of date: [] when the generated files match the manifests and the packages. */
+/** What is out of date: [] when both files match the manifests. */
 export function stale(root = repo) {
   const list = packages(root);
   const cargo = readFileSync(cargoFile, 'utf8');
   const out = [];
   if (!cargo.includes(cargoBlock(list))) out.push('crates/key-desktop-host/Cargo.toml (plugin packages block)');
   if (!existsSync(listFile) || readFileSync(listFile, 'utf8') !== registrationList(list)) out.push('crates/key-desktop-host/src/plugins.rs');
-  if (!existsSync(filesFile) || readFileSync(filesFile, 'utf8') !== packageFilesJson(root)) out.push('apps/key-office/apps/key/src/renderer/contributions/package-files.json');
   return out;
 }
 
@@ -102,7 +100,6 @@ function write() {
   else cargo = cargo.replace(/\[dependencies\]\n/, `[dependencies]\n${block}\n`);
   writeFileSync(cargoFile, cargo);
   writeFileSync(listFile, registrationList(list));
-  writeFileSync(filesFile, packageFilesJson());
   console.log(`plugin packages: ${list.length} (${list.filter((p) => p.crate).map((p) => p.crate).join(', ') || 'no crates'})`);
 }
 
