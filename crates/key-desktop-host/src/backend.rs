@@ -8,11 +8,14 @@ mod media_fetch;
 #[path = "site_icons.rs"]
 mod site_icons;
 #[path = "media_commands.rs"]
-mod media_commands;
+pub(crate) mod media_commands;
 #[path = "browser_preview.rs"]
 mod browser_preview;
 #[path = "library_store.rs"]
 mod library_store;
+/// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
+#[cfg(test)]
+pub(crate) use library_store::read_captions;
 #[path = "file_run.rs"]
 mod file_run;
 #[path = "file_terminal.rs"]
@@ -3211,6 +3214,7 @@ impl Host {
             .provide("scheduler.usage", seams::usage());
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
         let _ = runs_from.set(Arc::downgrade(&plugins));
+        let _ = library.packages.set(Arc::downgrade(&plugins));
         let host = Self {
             root,
             library,

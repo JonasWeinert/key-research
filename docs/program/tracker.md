@@ -571,6 +571,45 @@ differs by 6 px of max delta 2 in the search field's shortcut badge (antialiasin
 | Merged main's browser bridge package: the extension's "Reading list" choice reaches `org.key.reading.list` from the bridge's `main/plugin.ts` by name (type-only import). Help topic `reading-list` (`ui/help.ts`, `reading.what`; the `reading.status` hint moved from the shell's registry). No reading action is person-only (all are library work any caller may do) | done |
 | Fixed on the way: Find PDF's browser line asked the removed preload `access` (the access move missed it): it reads `access.status.get` now; the literature package's host test called `review_db_runs`, which review v2 renamed `review_search_runs` | done |
 
+## Phase 2b: org.key.media (the first core package)
+
+Done: Media is the package `plugins/org.key.media` (layer core). Rust: `crates/key-media` answers
+the eight `store_media_*` commands (from the host's `media_commands.rs`, same names, through
+`register!`) as the eight `library.media.*` actions (now the manifest's, schemas unchanged,
+removed from key-actions and its fixture) and reads caption formats (`captions.rs`, moved from
+key-store). The shared data stays in key-store behind its media seam: media state in source
+properties, the `annotations` table, caption and annotation search chunks, anchors and `Cue`;
+`Store::attach_transcript` takes cues the plugin parsed. Address imports, web clips and a note's
+pasted image stay the library's, web's and notes'; a video's page captions are read through the
+plugin (`Library::read_captions`) and skipped while it is off. `library.import`'s `imported` takes
+an optional `id` to look it up first (additive). UI: the reader, viewer and player (with their
+surface keys), transcript, annotations, captions import and "Add web or media…" moved to `ui/`;
+the seam `org.key.media.sources` (`Reader`, `Import`, `open`, `focus`) is drawn by the source
+page, the library toolbar, search hits, item links and note links. Off: actions and commands
+refused, the seam gone, media sources open as plain sources with "Media is turned off" and
+**Open with Media**, no "Add web or media…", the extension's transcript capture refused, data
+dormant (still searchable). Settings › Plugins gives a core plugin a switch once it is a package
+(`isSwitchable`); the others stay always on, and its copy says so. Tests: `key-media` 10 unit
+(captions), 3 action, 2 lifecycle (kernel refuses all eight while off and allows the library's
+address import; host stops, refuses, keeps the source, transcript and search hits, restores);
+host `tests/host.rs` 4 (moved typed-action tests, captions through the plugin on and off);
+`tests/disable.test.tsx` 4 and the moved renderer tests (7 files). Pixels: baseline at 6558ad07
+(media and action specimens, 68 PNGs) vs after: every media surface identical except 10 px of a
+video frame that differs between two captures of the same code; `settings-plugins` changes on
+purpose (Media's switch, copy) and by main's merged segmented control; `pdf-toolbar` 4–6 px of
+raster noise (differs between two after captures); new specimen `media-off`. `target/media-base`
+vs `target/media-after2`. Layer baseline 348 → 341 (the seven media entries).
+
+| Item | Status |
+|---|---|
+| Core plugins switchable: the renderer allowed only app plugins; core packages now have a switch (the kernel already allowed it). Lead: confirm this rule for the other core moves (notes) | decide |
+| "Add web or media…" adds web pages too, but is Media's: while Media is off the library has no add-by-address button (drop or paste an address still adds it). Lead: keep, or move the button to the library and keep only video specifics in Media | decide |
+| The extension's transcript capture is refused while Media is off; the bridge reports the error as before (no off-specific copy in the extension) | accept |
+| `priority.rs` and `scheduler_host.rs` still name `store_media_*` (`store_media_save` is also the notes' image save, so it keeps one class); not moved to `scheduling.commands` | later |
+| `key-media://` (main's protocol serving a source's file to the reader) stays main's window glue | accept |
+| Fixed on the way: the media specimen's build failed on main (no `@key-reader` alias); `specimen-surfaces.test.mjs` expected 18 main surfaces and 126 baselines though main has 34 (counted from the case files now) | done |
+| `plugins/org.key.agent/tests/main-host.test.ts` fails without the agent host binary built in this worktree (environment, not this move) | note |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

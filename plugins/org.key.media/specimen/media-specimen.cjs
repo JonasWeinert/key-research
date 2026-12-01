@@ -1,6 +1,6 @@
-// From apps/key-office: node apps/key/src/renderer/media-specimen.cjs
+// From apps/key-office: node ../../plugins/org.key.media/specimen/media-specimen.cjs
 // Static files are served through Playwright interception; no listening socket.
-const { launchBrowser, serveStatic, shot } = require('../../../../scripts/specimen-harness.cjs');
+const { launchBrowser, serveStatic, shot } = require('../../../apps/key-office/scripts/specimen-harness.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

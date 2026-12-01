@@ -5,7 +5,8 @@ import { libraryAction, patchSource } from "./actions-library";
 // followed by the PDF's highlights (each quotable into the note) and any further notes.
 // Opened beside the PDF reader for sources that have one, and as the library's details
 // panel (`variant="side"`), so a source looks the same wherever it is shown.
-import { MediaSourceReader } from "./MediaSourceReader";
+import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
+import { kernelPlugins } from "./contributions/lifecycle";
 import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -88,7 +89,35 @@ export interface DockedPanel {
 /** A file Key keeps in the workspace under its content hash. */
 const MANAGED_FILE = /\/\.key\/files\/[0-9a-f]{64}\./;
 
+/** In place of an image's or video's reader while Media is off: the source stays, as a plain
+ *  source; "Open with Media" turns Media on and the reader comes back with its annotations. */
+export function MediaOff({ kind }: { kind: string }) {
+  const [error, setError] = useState("");
+  const turnOn = () => {
+    setError("");
+    kernelPlugins.setEnabled({ pluginId: "org.key.media", enabled: true }).catch((e: unknown) => setError(String(e instanceof Error ? e.message : e)));
+  };
+  return (
+    <div className="kx-empty-state kx-plugin-off" data-plugin-off="org.key.media" role="status">
+      <span className="kx-empty-state-icon" aria-hidden="true">
+        <Icon name={kind === "video" ? "video" : "image"} size={22} />
+      </span>
+      <h2>Media is turned off</h2>
+      <p>This {kind === "video" ? "video" : "image"} stays in your library with its annotations and transcript.</p>
+      <div className="kx-empty-state-actions">
+        <button type="button" className="kx-button-primary" onClick={turnOn}>
+          Open with Media
+        </button>
+      </div>
+      {error && <p className="kx-inline-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side, docked }: { invoke: Invoke; workspaceId: string; sourceId: string; viewId?: string; side?: SourceSide; docked?: DockedPanel }) {
+  // An image's or video's reader is Media's (org.key.media.sources); while it is off the page
+  // shows the source plainly with "Open with Media".
+  const media = useSeam<MediaSources>("org.key.media.sources");
   const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
   const [source, setSource] = useState<Source>();
   const [notes, setNotes] = useState<Note[]>([]);
@@ -866,7 +895,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
       }
       title={<AutoText className="kx-inspector-title kx-source-page-title kx-note-title" label="Title" value={source.title || ""} placeholder="Untitled" onCommit={(title) => void save({ title })} />}
     >
-        {(source.kind === "image" || source.kind === "video") && <MediaSourceReader workspaceId={workspaceId} sourceId={source.id} />}
+        {(source.kind === "image" || source.kind === "video") && (media ? <media.Reader workspaceId={workspaceId} sourceId={source.id} /> : <MediaOff kind={source.kind} />)}
         {error && <p className="kx-inline-error">{error}</p>}
         {(!source.filePath || (isSavedPage && !hasPdf)) && canFindPdf && (
           <div className="kx-find-pdf" role="group" aria-label="PDF" data-busy={finding === "busy" || inRun || undefined}>

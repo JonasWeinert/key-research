@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { openMediaSource, takeMediaFocus } from "./media-open";
-import { itemFromHref } from "./item-link";
-import { typedHost, MEDIA_ROUTES } from "./test-action-host";
+import { openMediaSource, takeMediaFocus } from "../ui/media-open";
+import { itemFromHref } from "../../../apps/key-office/apps/key/src/renderer/item-link";
+import { typedHost, MEDIA_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 it("parses note media links in Rust and reveals them in an ordinary source tab", async () => {
     const tabAction = vi.fn(async () => { });
     (window as any).key = { tabAction };

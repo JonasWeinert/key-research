@@ -29,10 +29,12 @@ export interface SetEnabledResult {
 }
 
 const STORAGE = "key.plugins.disabled";
-/** App plugins have switches; a core plugin has one once it is a package (plugins/<id>/, phase
- *  2b), whose UI, actions and seams leave with it. Core areas not moved yet stay always on. */
+/** App plugins have switches. A core plugin has one once it is a package (plugins/<id>/), whose
+ *  move made its views, actions and seams hide while it is off (org.key.media first); the core
+ *  areas not moved yet stay on. */
 export const SWITCHABLE_LAYERS: readonly string[] = ["app"];
-export const canSwitch = (m: Pick<PluginManifest, "id" | "layer"> | undefined) => !!m && (SWITCHABLE_LAYERS.includes(m.layer) || (m.layer === "core" && packagedPlugins.has(m.id)));
+export const isSwitchable = (m: Pick<PluginManifest, "id" | "layer"> | undefined) =>
+  !!m && (SWITCHABLE_LAYERS.includes(m.layer) || (m.layer === "core" && packagedPlugins.has(m.id)));
 
 function readDisabled(): Set<string> {
   try {
@@ -77,7 +79,7 @@ async function syncFromKernel(bridge: KernelBridge) {
 }
 
 const manifest = (id: string) => pluginManifests.find((m) => m.id === id);
-const canDisable = canSwitch;
+const canDisable = (m: PluginManifest | undefined) => isSwitchable(m);
 /** The plugins that declare a dependency on `id`. */
 export const dependentsOf = (id: string) => pluginManifests.filter((m) => Object.hasOwn(m.dependencies ?? {}, id)).map((m) => m.id);
 /** The plugins `id` declares it needs. */

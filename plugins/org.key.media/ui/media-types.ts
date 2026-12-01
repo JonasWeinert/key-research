@@ -1,4 +1,4 @@
-import type { Source } from "./library-api";
+import type { Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 export type TimeAnchor = {
     kind: "time";
     start: number;

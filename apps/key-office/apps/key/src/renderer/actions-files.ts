@@ -74,14 +74,7 @@ declare module "./actions-library" {
     "library.export.markdown.render": [{ ids?: string[] | null; collectionId?: string | null; path?: string | null }, unknown];
     "library.export.markdown.status": [Record<string, never>, unknown];
     "library.export.markdown.restore": [{ ids?: string[] | null }, unknown];
-    // 13d: media sources and web/media imports.
-    "library.media.get": [{ id: string }, import("./media-types").MediaState];
-    "library.media.save": [{ id: string; media: object }, { saved: true }];
-    "library.media.annotations": [{ id: string; upserts: object[]; deleted: string[] }, { saved: true }];
-    "library.media.parseCaptions": [{ text: string }, import("./media-types").Cue[]];
-    "library.media.parseAnchor": [{ fragment: string }, import("./media-types").MediaAnchor];
-    "library.media.link": [{ id: string; anchor: object }, string];
-    "library.media.importFile": [{ path: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
+    // 13d: web and media address imports (a media source's own actions are org.key.media's).
     "library.source.importUrl": [{ url: string; title?: string | null; collectionId?: string | null }, import("./library-api").Source];
     "library.web.clipImport": [{ url: string; html?: string | null; htmlPath?: string | null }, import("./library-api").Source];
     "library.web.metadata": [{ url: string; html?: string | null; htmlPath?: string | null }, Record<string, unknown>];

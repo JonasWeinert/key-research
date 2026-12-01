@@ -46,7 +46,7 @@ it("offers native-reader proxies only for their owning active view", async () =>
 
 it("routes real media commands by focus and suppresses remapped local defaults", async () => {
   const { createElement, act } = await import("react"), { createRoot } = await import("react-dom/client");
-  const { MediaImageViewer } = await import("../MediaImageViewer"), { MediaVideoViewer } = await import("../MediaVideoViewer");
+  const { MediaImageViewer } = await import("../../../../../../../plugins/org.key.media/ui/MediaImageViewer"), { MediaVideoViewer } = await import("../../../../../../../plugins/org.key.media/ui/MediaVideoViewer");
   const { commandRegistry } = await import("./registry"), { activeSurface } = await import("./surface-commands"), { installShortcuts } = await import("./dispatcher");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);

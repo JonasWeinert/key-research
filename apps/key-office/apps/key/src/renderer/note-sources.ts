@@ -1,5 +1,7 @@
 import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
+import type { MediaAnchor, MediaSources } from "../../../../../../plugins/org.key.media/ui/api";
+import { seam } from "./contributions/seams";
 // How notes reach the library: find sources for @-links and embeds, describe them for
 // cards and quotes, and open them (at a page when a quote has one).
 import { noteCitationFinder } from "./cite-finder/lazy";
@@ -145,9 +147,12 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
         const source = await load(id);
         if (!source) return;
         if(source.kind==="image"||source.kind==="video") {
-          const {openMediaSource,focusMediaSource}=await import("./media-open");
-          if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:import("./media-types").MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))focusMediaSource(workspaceId,source.id,annotation.anchor);}
-          await openMediaSource(workspaceId,source.id,undefined,source.title);
+          // Media opens it (at the annotation's time or region); while Media is off, the
+          // source opens as a plain source ("Open with Media").
+          const media=seam<MediaSources>("org.key.media.sources");
+          if(!media){await shellUi.openContent({section:"source",workspaceId,sourceId:source.id,title:source.title||"Media"});return;}
+          if(annotationId){const annotations=await libraryAction("annotation.highlight.list",{workspaceId,hash:source.id}) as unknown as {id:string;anchor:MediaAnchor}[];const annotation=annotations.find(a=>a.id===annotationId);if(annotation?.anchor&&(annotation.anchor.kind==="time"||annotation.anchor.kind==="region"))media.focus(workspaceId,source.id,annotation.anchor);}
+          await media.open(workspaceId,source.id,undefined,source.title);
         } else if (source.filePath && source.kind === "pdf") {
           const documentHash = source.fileHash ?? source.id;
           const key = (window as unknown as { key: { openSource: OpenSource; tabAction(action: string, payload?: unknown): Promise<unknown> } }).key;

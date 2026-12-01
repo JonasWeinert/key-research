@@ -2,8 +2,8 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { activeCue, cueRange } from "./media-transcript";
-import { MediaTranscript } from "./MediaTranscript";
+import { activeCue, cueRange } from "../ui/media-transcript";
+import { MediaTranscript } from "../ui/MediaTranscript";
 it("resolves overlapping cue ranges and follows playback in bounded pages", async () => {
     const cues = Array.from({ length: 250 }, (_, i) => ({ start: i * 2, end: i * 2 + 3, text: `Caption ${i}` }));
     expect(activeCue(cues, 2.5)).toBe(1);
@@ -20,7 +20,7 @@ it("resolves overlapping cue ranges and follows playback in bounded pages", asyn
     await act(async () => root.unmount());
     el.remove();
 });
-import { MediaAnnotations } from "./MediaAnnotations";
+import { MediaAnnotations } from "../ui/MediaAnnotations";
 it("saves transcript comments and edits and deletes existing time annotations", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const el = document.createElement("div"), root = createRoot(el), save = vi.fn(async (_a: unknown) => { }), remove = vi.fn(async () => { });

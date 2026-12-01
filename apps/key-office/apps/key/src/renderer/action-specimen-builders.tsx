@@ -1,11 +1,10 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
 import { useState, type ComponentType } from "react";
 import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage from "./SourcePage";
+import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
-import { useNotesEditing } from "./note-editing";
-import MarkdownFileEditor from "./files/MarkdownFileEditor";
+import { PlainMarkdown, useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
 import { WebChrome } from "./contributions/hosts";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
@@ -47,16 +46,22 @@ function CanvasOff({ host }: Props) {
   turnOff("org.key.canvas");
   return <Canvas host={host} />;
 }
+/** A video's source page while org.key.media is off: the source stays, offering Open with Media. */
+function MediaOff() {
+  turnOff("org.key.media");
+  return <div className="b1-specimen-source"><MediaOffNotice kind="video" /></div>;
+}
 /** Plugins this specimen draws turned off (each image has its own window and storage). */
 function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
 }
 /** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
-/** A Markdown file while org.key.notes is turned off: its Markdown, editable and unchanged. */
-function MarkdownNotesOff({ host }: Props) {
+/** Markdown shown as a note (a Markdown file, a database row's body) while org.key.notes is
+ *  turned off: its Markdown, editable and unchanged (note-editing.tsx). */
+function MarkdownNotesOff() {
   turnOff("org.key.notes");
   const [text, setText] = useState(specimenNote.body);
-  return <div className="b1-specimen-note"><MarkdownFileEditor invoke={host.invoke} workspaceId={specimenWorkspace} text={text} readOnly={false} onChange={setText} /></div>;
+  return <div className="b1-specimen-note"><PlainMarkdown value={text} onChange={setText} className="kx-note-page-editor" /></div>;
 }
 /** A note tab while org.key.notes is turned off: the turned-off tab, offering to turn it on. */
 function NotePageOff({ host }: Props) {
@@ -135,6 +140,7 @@ export const actionSpecimenBuilders = {
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,
   "canvas-off": CanvasOff,
+  "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
   "note-page": NotePageView,

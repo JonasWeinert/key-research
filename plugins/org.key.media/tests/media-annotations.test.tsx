@@ -2,10 +2,10 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
-import { MediaSourceReader } from "./MediaSourceReader";
-import { MediaImport } from "./MediaImport";
-import { typedHost, MEDIA_ROUTES } from "./test-action-host";
+vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
+import { MediaSourceReader } from "../ui/MediaSourceReader";
+import { MediaImport } from "../ui/MediaImport";
+import { typedHost, MEDIA_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 it("loads ordinary image annotations, saves a region comment, deletes and copies an anchor link", async () => {
     vi.stubGlobal("ResizeObserver", class {
         observe() { }
