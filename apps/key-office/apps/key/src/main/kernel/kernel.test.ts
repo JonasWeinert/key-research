@@ -87,10 +87,10 @@ describe("the kernel decides for every caller path", () => {
       // Disabling a plugin refuses its actions on every path, the person's window included.
       await kernel().disable("org.key.review");
       try {
-        for (const [path, run] of Object.entries({ ...all, ui })) expect(await run("library.review.list", { workspaceId: "w1" }), path).toEqual({ ok: false, code: "plugin_disabled" });
-        expect((f.desktop.mock.calls as unknown as [string, { action?: string }][]).some(([command, args]) => command === "actions_run" && args?.action === "library.review.list")).toBe(false);
+        for (const [path, run] of Object.entries({ ...all, ui })) expect(await run("review.list", { workspaceId: "w1" }), path).toEqual({ ok: false, code: "plugin_disabled" });
+        expect((f.desktop.mock.calls as unknown as [string, { action?: string }][]).some(([command, args]) => command === "actions_run" && args?.action === "review.list")).toBe(false);
       } finally { await kernel().enable("org.key.review"); }
-      expect(await ui("library.review.list", { workspaceId: "w1" })).toEqual({ ok: true });
+      expect(await ui("review.list", { workspaceId: "w1" })).toEqual({ ok: true });
     } finally { await close(); }
   }, 120_000);
 

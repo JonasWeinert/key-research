@@ -139,7 +139,9 @@
       // Content running out of a visible-overflow box into a neighbour, or a clipped box with no
       // ellipsis: text cut mid-glyph.
       const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 1);
-      if (hasText && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+      // SVG text has no CSS box: its scrollWidth/clientWidth say nothing about clipping (a figure's
+      // rotated or plain labels read as "spilling" while they sit inside their boxes).
+      if (hasText && !(el instanceof SVGElement) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
         const clips = s.overflowX !== "visible";
         const ellipsis = s.textOverflow === "ellipsis";
         if (clips && !ellipsis) out.clipped.push({ ...describe(el), kind: "clipped-no-ellipsis", over: el.scrollWidth - el.clientWidth });

@@ -134,7 +134,7 @@ input!(Delete, delete, "store_database_delete", { database_id: String, });
 input!(Window, window, "store_database_window", { database_id: String, view: ViewSpec, offset: usize, limit: usize, group: Option<String>, });
 input!(RowIds, row_ids, "store_database_row_ids", { database_id: String, view: ViewSpec, offset: usize, limit: usize, });
 input!(RowPosition, row_position, "store_database_row_position", { database_id: String, row_id: String, view: ViewSpec, });
-input!(Row, row, "store_database_row", { database_id: String, row_id: String, });
+input!(Row, row, "store_database_row", { database_id: String, row_id: String, viewer: Option<String>, });
 input!(CellRefs, cell_refs, "store_database_cell_refs", { database_id: String, row_id: String, column_id: String, offset: usize, limit: usize, });
 input!(Resolve, resolve, "store_database_resolve", { refs: Vec<Ref>, });
 input!(Suggestions, suggestions, "store_database_suggestions", { database_id: String, search: String, });
@@ -361,8 +361,8 @@ pub(crate) fn definitions() -> Vec<Definition> {
             "database.row",
             "Read a row",
             false,
-            "Read an explicit row with its cells, body and parent, or null when there is none.",
-            json!({"databaseId":string(),"rowId":string()}),
+            "Read an explicit row with its cells, body and parent, or null when there is none. Blind person cells show only the viewer's own entry (others counted) unless the column reveals them to the viewer.",
+            json!({"databaseId":string(),"rowId":string(),"viewer":string()}),
             &["databaseId", "rowId"],
             json!({"type":["object","null"]}),
             "store_database_row",

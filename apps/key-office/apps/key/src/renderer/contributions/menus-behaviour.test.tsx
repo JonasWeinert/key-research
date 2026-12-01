@@ -19,7 +19,7 @@ const before = !!process.env.B1_BEFORE;
 Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
 const rows = (entries: (MenuEntry | "-")[]) => entries.map((e) => (e === "-" ? "-" : [e.label, e.icon ?? "", e.shortcut ?? "", e.disabled ? "disabled" : ""].join(" | ").replace(/( \| )+$/, "")));
 const item = (kind: ItemLink["kind"], id: string, title: string, anchor?: string) => ({ item: { kind, id, ...(anchor ? { anchor } : {}) } as ItemLink, title });
-// Registered the way ReferenceLibrary and review-entry do, before (one argument) and after (owner first).
+// Registered the way ReferenceLibrary and the review entry do, before (one argument) and after (owner first).
 const register = (owner: string, action: Record<string, unknown>) => {
   const fn = selection.registerSelectionAction as unknown as (...args: unknown[]) => () => void;
   return before ? fn(action) : fn(owner, action);

@@ -48,8 +48,8 @@ it("preserves undo review/file/metadata/property/link effects and tag definition
 it("retains legacy review/file notifications and leaves reads silent", async () => {
   const fixture = notifications();
   for (const command of ["store_source", "workspace_attributes", "store_formula_analyze", "store_refresh", "review_get"]) await fixture.notify(command, {}, {}, "one");
-  expect(fixture.events).toEqual([]); await fixture.notify("review_links_refresh", {}, { linked: 0, repointed: 0 }, "one");
-  expect(fixture.events).toEqual([["review-changed", { workspaceId: "one", reviewId: undefined }]]); expect(fixture.followed).toEqual(["one"]);
+  expect(fixture.events).toEqual([]); await fixture.notify("review_extraction_include", { reviewId: "rv" }, { added: 2 }, "one");
+  expect(fixture.events).toEqual([["review-changed", { workspaceId: "one", reviewId: "rv" }], ["library-changed", undefined]]); expect(fixture.followed).toEqual([]);
   fixture.events.length = 0; await fixture.notify("store_merge_sources", {}, {}, "two");
   expect(fixture.events.map(e => e[0])).toEqual(["library-changed", "library-changed", "links-changed"]);
 });

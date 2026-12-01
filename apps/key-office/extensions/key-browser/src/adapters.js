@@ -78,6 +78,16 @@
 
   // What to insert: plain citation text for code editors, a linked citation for rich ones.
   function payload(args, rich, doc = root.document) {
+    // A review output (Key's `review.output.insert` payload): HTML for rich editors, its LaTeX
+    // (with the `% key-review:` marker line) or text for code editors.
+    if (args.mode === "block") {
+      const b = args.block ?? {};
+      const str = v => (typeof v === "string" ? v : "");
+      const text = rich ? str(b.text) : str(b.latex) || str(b.text);
+      const html = str(b.html).trim() ? b.html : str(b.text) ? `<p>${escapeHtml(b.text)}</p>` : "";
+      if (!text.trim() && !html.trim()) throw Error("Key returned an empty block");
+      return { text: text || str(b.text), html, probe: (str(b.text) || text).slice(0, 60) };
+    }
     if (args.mode === "bibliography") {
       const b = args.bibliography ?? args.citation?.bibliography;
       const entries = (Array.isArray(b?.entries) ? b.entries : []).map(e => typeof e === "string" ? { text: e } : e).filter(e => typeof e?.text === "string" && e.text.trim());
@@ -192,7 +202,7 @@
           const start = state.start.slice(); start[start.length - 1] -= args.removePrefix ?? 0;
           if (start[start.length - 1] < 0) throw Error("Invalid citation trigger");
           writer.setSelection(writer.createRange(writer.createPositionFromPath(rootEl, start), writer.createPositionFromPath(rootEl, state.end)));
-          if (args.mode === "bibliography") view.model.insertContent(view.data.toModel(view.data.processor.toView(p.html)));
+          if (args.mode === "bibliography" || args.mode === "block") view.model.insertContent(view.data.toModel(view.data.processor.toView(p.html)));
           else view.model.insertContent(writer.createText(p.text, linkable && p.href ? { linkHref: p.href } : {}));
         });
         view.editing.view.focus();
@@ -207,7 +217,7 @@
         const p = payload(args, true), from = state.from - (args.removePrefix ?? 0);
         if (from < 0) throw Error("Invalid citation trigger");
         const mark = view.state.schema.marks.link;
-        if (args.mode === "bibliography" || !mark) {
+        if (args.mode === "bibliography" || args.mode === "block" || !mark) {
           // Let the editor's own clipboard parser build its nodes (lists, headings, links).
           view.dispatch(view.state.tr.setSelection(view.state.selection.constructor.create(view.state.doc, from, state.to)));
           view.focus();
@@ -274,7 +284,7 @@
     if (!record) throw Error("Choose the citation again; the editor selection expired");
     if (action === "cancel") { saved.delete(args.handle); return true; }
     if (record.docs && action === "insert") { saved.delete(args.handle); return K.docsPaste(record.docs, args, doc); }
-    if (record.overleaf && action === "insert") {
+    if (record.overleaf && action === "insert" && args.mode !== "block") {
       return K.overleafPrepare(record, args, doc).then(result => { if (!result.pendingBibliography) saved.delete(args.handle); return result; }, error => { saved.delete(args.handle); throw error; });
     }
     if (record.overleaf && action === "bibliography") { saved.delete(args.handle); return K.overleafFinish(record, args, doc); }

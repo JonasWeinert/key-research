@@ -1,0 +1,241 @@
+{
+  "id": "casp-systematic-reviews",
+  "name": "CASP: systematic reviews",
+  "title": "CASP Checklist: For systematic reviews",
+  "version": "2024",
+  "design": "systematic reviews",
+  "level": "study",
+  "url": "https://casp-uk.net/casp-tools-checklists/systematic-review-checklist/",
+  "citation": {
+    "token": "[@casp-systematic-reviews-2024]",
+    "reference": "Critical Appraisal Skills Programme (2024). CASP Checklist: For systematic reviews. [online] Available at: https://casp-uk.net/casp-tools-checklists/systematic-review-checklist/.",
+    "csl": {
+      "type": "webpage",
+      "title": "CASP Checklist: For systematic reviews",
+      "author": [
+        {
+          "family": "Critical Appraisal Skills Programme"
+        }
+      ],
+      "publisher": "CASP UK",
+      "issued": {
+        "date-parts": [
+          [
+            2024
+          ]
+        ]
+      },
+      "URL": "https://casp-uk.net/casp-tools-checklists/systematic-review-checklist/"
+    }
+  },
+  "licence": {
+    "name": "CC BY-NC-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "source": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-checklist-2024.docx",
+    "checked": "2026-12-01",
+    "wording": "verbatim",
+    "attribution": "©CASP this work is licensed under the Creative Commons Attribution – Non-Commercial- Share A like. To view a copy of this licence, visit https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "answers": {
+    "YNCT": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "CT",
+        "label": "Can’t Tell"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "a",
+      "short": "A",
+      "label": "Section A: Are the results of the review valid?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Did the review address a clearly focused question?",
+          "wording": "Did the review address a clearly focused question?",
+          "answers": "YNCT",
+          "number": "1.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "Did the researchers state a research question?",
+            "For a systematic review, a research question can be ‘formulated’ in terms of the PECO framework:",
+            "Population",
+            "Exposure/Risk factor",
+            "Comparator/Controls",
+            "Outcome/s or Event/s"
+          ]
+        },
+        {
+          "id": "2",
+          "label": "Did the authors look for the right type of papers?",
+          "wording": "Did the authors look for the right type of papers?",
+          "answers": "YNCT",
+          "number": "2.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "The best sort of studies’ would",
+            "Address the review’s question",
+            "Have an appropriate study design (usually RCTs for papers evaluating interventions)"
+          ]
+        },
+        {
+          "id": "3",
+          "label": "Do you think all the important, relevant studies were included?",
+          "wording": "Do you think all the important, relevant studies were included?",
+          "answers": "YNCT",
+          "number": "3.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "• Which bibliographic databases were used",
+            "• Follow up from reference lists",
+            "• Personal contact with experts",
+            "• Unpublished as well as published studies",
+            "• Non-English language studies"
+          ]
+        },
+        {
+          "id": "4",
+          "label": "Did the review’s authors do enough to assess quality of the included studies?",
+          "wording": "Did the review’s authors do enough to assess quality of the included studies?",
+          "answers": "YNCT",
+          "number": "4.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "The authors need to consider the rigour of the studies they have identified. Lack of rigour may affect the studies’ results (“All that glisters is not gold” Merchant of Venice – Act II Scene 7)"
+          ]
+        },
+        {
+          "id": "5",
+          "label": "If the results of the review have been combined, was it reasonable to do so?",
+          "wording": "If the results of the review have been combined, was it reasonable to do so?",
+          "answers": "YNCT",
+          "number": "5.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "Results were similar from study to study",
+            "Results of all the included studies are clearly displayed",
+            "Results of different studies are similar",
+            "Reasons for any variations in results are discussed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "short": "B",
+      "label": "Section B: What are the results?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "6",
+          "label": "What are the overall results of the review?",
+          "wording": "What are the overall results of the review?",
+          "answers": "YNCT",
+          "number": "6.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "If you are clear about the review’s ‘bottom line’ results",
+            "What these are (numerically if appropriate)",
+            "How were the results expressed (NNT, odds ratio etc.)"
+          ]
+        },
+        {
+          "id": "7",
+          "label": "How precise are the results?",
+          "wording": "How precise are the results?",
+          "answers": "YNCT",
+          "number": "7.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "Look at the confidence intervals, if given"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "short": "C",
+      "label": "Section C: Will the results help locally?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "8",
+          "label": "Can the results be applied to the local population?",
+          "wording": "Can the results be applied to the local population?",
+          "answers": "YNCT",
+          "number": "8.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "The patients covered by the review could be sufficiently different to your population to cause concern",
+            "Your local setting is likely to differ much from that of the review"
+          ]
+        },
+        {
+          "id": "9",
+          "label": "Were all important outcomes considered?",
+          "wording": "Were all important outcomes considered?",
+          "answers": "YNCT",
+          "number": "9.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "There is other information you would like to have seen"
+          ]
+        },
+        {
+          "id": "10",
+          "label": "Are the benefits worth the harms and costs?",
+          "wording": "Are the benefits worth the harms and costs?",
+          "answers": "YNCT",
+          "number": "10.",
+          "hints": [
+            "CONSIDER WHETHER:",
+            "Even if this is not addressed by the review, what do you think?",
+            "CASP General SR Checklist: Collation of critical appraisal responses",
+            "Yes",
+            "Checklist question",
+            "Can’t tell",
+            "No",
+            "Are the results of the review valid?",
+            "Did the review address a clearly focused question?",
+            "Did the authors look for the right type of papers?",
+            "Do you think all the important, relevant studies were included?",
+            "Did the review’s authors do enough to assess quality of the included studies?",
+            "If the results of the review have been combined, was it reasonable to do so?",
+            "What are the results?",
+            "What are the overall results of the review?",
+            "How precise are the results?",
+            "C. Will the results help locally?",
+            "Can the results be applied to the local population?",
+            "Were all important outcomes considered?",
+            "Are the benefits worth the harms and costs?"
+          ]
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false,
+  "instructions": [
+    "During critical appraisal, never make assumptions about what the researchers have done. If it is not possible to tell, use the “Can’t tell” response box. If you can’t tell, at best it means the researchers have not been explicit or transparent, but at worst it could mean the researchers have not undertaken a particular task or process. Once you’ve finished the critical appraisal, if there are a large number of “Can’t tell” responses, consider whether the findings of the study are trustworthy and interpret the results with caution."
+  ],
+  "summary": [
+    "APPRAISAL SUMMARY: List key points from your critical appraisal that need to be considered when assessing the validity of the results and their usefulness in decision-making.",
+    "Positive/Methodologically sound",
+    "Negative/Relatively poor methodology",
+    "Unknowns"
+  ]
+}

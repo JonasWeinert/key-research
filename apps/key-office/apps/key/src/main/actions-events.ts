@@ -6,7 +6,7 @@ import type { EventBus } from "./kernel/bus";
 export function commandNotifications(deps: { bus: Pick<EventBus, "command">; followSharedFiles(workspaceId: string): unknown }) {
   return async (command: string, args: Record<string, any>, result: any, targetWorkspace: string): Promise<void> => {
     const { followSharedFiles } = await deps.bus.command(command, args, result, targetWorkspace);
-    // A linked pair's shared file replaced: open readers of it follow (host: review_reader_follow).
+    // A linked pair's shared file replaced: open readers of it follow (the action review.reader.follow).
     if (followSharedFiles) void deps.followSharedFiles(targetWorkspace);
   };
 }

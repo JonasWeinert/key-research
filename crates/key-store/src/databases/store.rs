@@ -96,6 +96,13 @@ pub enum DatabaseOp {
         column_id: String,
         value: Json,
     },
+    /// One person's entry in a `personCell` column; the others' entries stay.
+    SetPersonCell {
+        row_id: String,
+        column_id: String,
+        person: String,
+        value: Json,
+    },
     AddRow {
         #[serde(default)]
         row_id: Option<String>,
@@ -111,6 +118,12 @@ pub enum DatabaseOp {
     },
     DeleteRow {
         row_id: String,
+    },
+    /// Binds a row to an item (or unbinds it): a candidate record becomes its library source.
+    SetSubject {
+        row_id: String,
+        #[serde(default)]
+        subject: Option<ItemRef>,
     },
     MoveRow {
         row_id: String,
@@ -175,6 +188,46 @@ pub struct DatabaseApplyResult {
     #[serde(skip)]
     pub also_changed: Vec<(String, i64)>,
 }
+fn audited(column: &Column) -> bool {
+    column.config.get("audit").and_then(Json::as_bool) == Some(true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_history(db: &rusqlite::Connection, database_id: &str, row_id: &str, column_id: &str, person: Option<&str>, actor: Option<&str>, before: Option<&Json>, after: Option<&Json>, at: i64) -> Result<()> {
+    if before == after { return Ok(()); }
+    let text = |v: Option<&Json>| v.filter(|v| !v.is_null()).map(Json::to_string);
+    db.execute("INSERT INTO db_cell_history(database_id,row_id,column_id,person,actor,before,after,at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+        params![database_id, row_id, column_id, person, actor, text(before), text(after), at]).map_err(e)?;
+    Ok(())
+}
+
+/// One audited cell change (`db_cell_history`).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CellHistoryEntry {
+    pub seq: i64,
+    pub row_id: String,
+    pub column_id: String,
+    pub person: Option<String>,
+    pub actor: Option<String>,
+    pub before: Json,
+    pub after: Json,
+    pub at: i64,
+}
+
+impl Store {
+    /// The audit trail of a database's audited columns, oldest first, optionally for one row
+    /// and one column.
+    pub fn database_cell_history(&self, database_id: &str, row_id: Option<&str>, column_id: Option<&str>) -> Result<Vec<CellHistoryEntry>> {
+        let db = self.read()?;
+        let mut statement = db.prepare("SELECT seq,row_id,column_id,person,actor,before,after,at FROM db_cell_history WHERE database_id=?1 AND (?2 IS NULL OR row_id=?2) AND (?3 IS NULL OR column_id=?3) ORDER BY seq").map_err(e)?;
+        let parse = |text: Option<String>| text.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Json::Null);
+        let rows = statement.query_map(params![database_id, row_id, column_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get::<_, Option<String>>(5)?, r.get::<_, Option<String>>(6)?, r.get(7)?))).map_err(e)?
+            .collect::<std::result::Result<Vec<_>, _>>().map_err(e)?;
+        Ok(rows.into_iter().map(|(seq, row_id, column_id, person, actor, before, after, at)| CellHistoryEntry { seq, row_id, column_id, person, actor, before: parse(before), after: parse(after), at }).collect())
+    }
+}
+
 fn read_row_in(db: &rusqlite::Connection, database_id: &str, id: &str) -> Result<DatabaseRow> {
     db.query_row(
         &format!("SELECT {ROW} FROM db_rows WHERE database_id=?1 AND id=?2"),
@@ -635,6 +688,17 @@ impl Store {
         base_revision: i64,
         ops: &[DatabaseOp],
     ) -> Result<DatabaseApplyResult> {
+        self.apply_database_ops_by(database_id, base_revision, ops, None)
+    }
+
+    /// `apply_database_ops`, naming who made the change for audited columns' history.
+    pub fn apply_database_ops_by(
+        &self,
+        database_id: &str,
+        base_revision: i64,
+        ops: &[DatabaseOp],
+        actor: Option<&str>,
+    ) -> Result<DatabaseApplyResult> {
         let ((revision, rows, deleted_row_ids, needs_link_repair, also_changed), entry) = self.journaled("database-row", "Edit database", &[], |db, recorder| {
             let (schema_json, revision): (String, i64) = db.query_row("SELECT schema,revision FROM db_databases WHERE id=?", [database_id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(e)?;
             if base_revision < 1 || base_revision > revision { return Err("Invalid database base revision".into()); }
@@ -676,11 +740,31 @@ impl Store {
                         retain_cells(&mut current.cells, &schema);
                         let before = current.cells.get(column_id).cloned();
                         current.cells.insert(column_id.clone(), kind.normalize(value));
+                        if audited(col) {
+                            record_history(db, database_id, row_id, column_id, None, actor, before.as_ref(), current.cells.get(column_id), now)?;
+                        }
                         if let Some(partner) = two_way_partner(col) {
                             let after = current.cells.get(column_id).cloned();
                             pending_two_way.push((row_id.clone(), partner, refs_of(before.as_ref()), refs_of(after.as_ref())));
                         }
                         super::relations::sync_row(db, database_id, row_id, &schema, current.subject.as_ref(), &current.cells)?;
+                        db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
+                        changed.insert(row_id.clone());
+                    }
+                    DatabaseOp::SetPersonCell { row_id, column_id, person, value } => {
+                        let col = schema.columns.iter().find(|col| col.id == *column_id).ok_or_else(|| format!("Unknown column: {column_id}"))?;
+                        if col.kind != "personCell" || person.is_empty() || person.starts_with('$') { return Err(format!("{} does not take entries per person", col.name)); }
+                        let mut current = read_row_in(db, database_id, row_id)?;
+                        retain_cells(&mut current.cells, &schema);
+                        let before = current.cells.get(column_id).cloned();
+                        let after = super::person_cells::set_person_entry(before.as_ref(), person, value);
+                        let kind = column_type(&col.kind).ok_or("Unknown column type")?;
+                        if !kind.valid(&after, &col.config) { return Err(format!("Invalid value for {}", col.name)); }
+                        if after.is_null() { current.cells.remove(column_id); } else { current.cells.insert(column_id.clone(), after); }
+                        if audited(col) {
+                            let entry = |v: Option<&Json>| v.and_then(|v| v.get(person.as_str())).cloned();
+                            record_history(db, database_id, row_id, column_id, Some(person), actor.or(Some(person)), entry(before.as_ref()).as_ref(), entry(current.cells.get(column_id)).as_ref(), now)?;
+                        }
                         db.execute("UPDATE db_rows SET cells=?3,revision=revision+1,updated_at=?4 WHERE database_id=?1 AND id=?2", params![database_id,row_id,Json::Object(current.cells).to_string(),now]).map_err(e)?;
                         changed.insert(row_id.clone());
                     }
@@ -705,6 +789,18 @@ impl Store {
                         db.execute("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2", params![database_id,format!("row:{id}")]).map_err(e)?;
                         removed.remove(&id);
                         changed.insert(id);
+                    }
+                    DatabaseOp::SetSubject { row_id, subject } => {
+                        if subject.as_ref().is_some_and(|s| s.kind.is_empty() || s.id.is_empty() || s.anchor.is_some()) { return Err("Invalid subject".into()); }
+                        let current = read_row_in(db, database_id, row_id)?;
+                        let taken: Option<String> = match subject {
+                            Some(s) => db.query_row("SELECT id FROM db_rows WHERE database_id=?1 AND subject_kind=?2 AND subject_id=?3 AND id<>?4", params![database_id, s.kind, s.id, row_id], |r| r.get(0)).optional().map_err(e)?,
+                            None => None,
+                        };
+                        if taken.is_some() { return Err("Another row is already bound to that item".into()); }
+                        db.execute("UPDATE db_rows SET subject_kind=?3,subject_id=?4,revision=revision+1,updated_at=?5 WHERE database_id=?1 AND id=?2", params![database_id,row_id,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),now]).map_err(e)?;
+                        super::relations::sync_row(db, database_id, row_id, &schema, subject.as_ref(), &current.cells)?;
+                        changed.insert(row_id.clone());
                     }
                     DatabaseOp::DeleteRow { row_id } => {
                         if removed.contains(row_id) { continue; }

@@ -205,6 +205,57 @@ fn remote_background<T>(plugin: &str, f: impl FnOnce() -> T) -> T {
     result
 }
 
+/// A plugin's long job (an analysis run in R or Python) holding a background slot from start
+/// to finish, booked to the plugin: under Key the kernel grants it (`scheduler.permit.request`
+/// and `.finish`, the ledger's jobs and permits), on its own the local ledger does.
+enum Slot {
+    Remote { ticket: u64, meter: key_scheduler::live::Meter },
+    Local(Option<key_scheduler::live::Permit>),
+}
+fn slots() -> &'static std::sync::Mutex<std::collections::HashMap<u64, Slot>> {
+    static SLOTS: OnceLock<std::sync::Mutex<std::collections::HashMap<u64, Slot>>> = OnceLock::new();
+    SLOTS.get_or_init(Default::default)
+}
+
+/// Waits for a background slot for one of a plugin's jobs; answers the job's ticket.
+pub fn begin_job(plugin: &str) -> u64 {
+    let ticket = {
+        let mut state = remote_state();
+        state.next_ticket += 1;
+        state.next_ticket
+    };
+    let slot = if attached() {
+        if emit("scheduler.permit.request", serde_json::json!({"ticket": ticket, "plugin": plugin, "class": "background", "kind": "work"})) {
+            let deadline = std::time::Instant::now() + PERMIT_PATIENCE;
+            let mut state = remote_state();
+            while state.attached && !state.granted.contains(&ticket) && std::time::Instant::now() < deadline {
+                state = remote().changed.wait_timeout(state, std::time::Duration::from_millis(500)).unwrap_or_else(|e| e.into_inner()).0;
+            }
+            state.granted.remove(&ticket);
+        }
+        Slot::Remote { ticket, meter: key_scheduler::live::Meter::start() }
+    } else {
+        Slot::Local(live().permit(plugin, Class::Background, Kind::Work))
+    };
+    slots().lock().unwrap_or_else(|e| e.into_inner()).insert(ticket, slot);
+    ticket
+}
+
+/// Gives a job's slot back, with whether it succeeded.
+pub fn finish_job(ticket: u64, ok: bool) -> bool {
+    match slots().lock().unwrap_or_else(|e| e.into_inner()).remove(&ticket) {
+        Some(Slot::Remote { ticket, meter }) => {
+            emit("scheduler.permit.finish", serde_json::json!({"ticket": ticket, "usage": meter.usage(), "ok": ok}));
+            true
+        }
+        Some(Slot::Local(permit)) => {
+            drop(permit);
+            true
+        }
+        None => false,
+    }
+}
+
 /// The plugin a request is booked to: its catalogue action's owner, else its command family.
 pub fn plugin_for(command: &str, action: Option<&str>) -> Option<String> {
     if let Some(owner) = action.and_then(|a| live().with(|s, _| s.owner_of(a).map(String::from))) {
@@ -316,6 +367,13 @@ pub fn dispatch(command: &str, args: &Json) -> Option<Result<Output, String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_job_holds_a_slot_until_it_finishes() {
+        let ticket = begin_job("org.key.review");
+        assert!(finish_job(ticket, true));
+        assert!(!finish_job(ticket, true), "given back once");
+    }
 
     fn call(command: &str, args: Json) -> Json {
         match dispatch(command, &args).unwrap() {

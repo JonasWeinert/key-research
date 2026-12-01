@@ -1,25 +1,60 @@
 {
   "id": "rob2",
-  "name": "Randomised trials (RoB 2 structure)",
-  "short": "RoB 2",
-  "version": "2",
+  "name": "RoB 2",
+  "title": "Revised Cochrane risk-of-bias tool for randomized trials (individually randomized, parallel-group trials; effect of assignment to intervention)",
+  "version": "2019-08-22",
   "design": "Randomised trials",
   "level": "result",
-  "url": "https://www.riskofbias.info/welcome/rob-2-0-tool",
-  "about": "Key provides the assessment structure: five domains, the judgement scale and a worst-domain overall default. The questions and the decision algorithm are in the official tool: open it beside Key, answer there, and record each domain's judgement and its basis here.",
-  "licence": "RoB 2 © the authors, licensed CC BY-NC-ND 4.0 (stated at https://www.riskofbias.info/welcome/rob-2-0-tool, checked 2026-11-27). Key ships none of its text: only neutral domain labels of its own and a link.",
-  "optionSets": {},
+  "url": "https://www.riskofbias.info/welcome/rob-2-0-tool/current-version-of-rob-2",
+  "citation": {
+    "token": "[@sterne2019rob2]",
+    "reference": "Sterne JAC, Savović J, Page MJ, Elbers RG, Blencowe NS, Boutron I, et al. RoB 2: a revised tool for assessing risk of bias in randomised trials. BMJ. 2019;366:l4898. doi:10.1136/bmj.l4898",
+    "csl": { "id": "sterne2019rob2", "type": "article-journal", "title": "RoB 2: a revised tool for assessing risk of bias in randomised trials", "author": [{ "family": "Sterne", "given": "Jonathan A. C." }, { "family": "Savović", "given": "Jelena" }, { "family": "Page", "given": "Matthew J." }, { "family": "Elbers", "given": "Roy G." }, { "family": "Blencowe", "given": "Natalie S." }, { "family": "Boutron", "given": "Isabelle" }], "container-title": "BMJ", "volume": "366", "page": "l4898", "issued": { "date-parts": [[2019]] }, "DOI": "10.1136/bmj.l4898" }
+  },
+  "licence": {
+    "name": "CC BY-NC-ND 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://www.riskofbias.info/welcome/rob-2-0-tool/current-version-of-rob-2",
+    "checked": "2026-11-30",
+    "wording": "verbatim",
+    "attribution": "RoB 2 © Sterne JAC, Higgins JPT and the RoB 2 development group, riskofbias.info, licensed CC BY-NC-ND 4.0. Official wording is reproduced unmodified; Key's labels and help are its own."
+  },
+  "answers": {
+    "yn5": [{ "id": "Y", "label": "Yes" }, { "id": "PY", "label": "Probably yes" }, { "id": "PN", "label": "Probably no" }, { "id": "N", "label": "No" }, { "id": "NI", "label": "No information" }]
+  },
   "levels": [
-    { "id": "low", "label": "Low risk", "tone": "green", "symbol": "plus", "common": "low" },
-    { "id": "some", "label": "Some concerns", "tone": "amber", "symbol": "minus", "common": "some" },
-    { "id": "high", "label": "High risk", "tone": "red", "symbol": "cross", "common": "high" }
+    { "id": "low", "label": "Low risk", "tone": "green", "symbol": "+" },
+    { "id": "some", "label": "Some concerns", "tone": "amber", "symbol": "−" },
+    { "id": "high", "label": "High risk", "tone": "red", "symbol": "×" }
   ],
   "domains": [
-    { "id": "d1", "short": "D1", "name": "Randomisation", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "d2", "short": "D2", "name": "Deviations from the planned intervention", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "d3", "short": "D3", "name": "Missing outcome data", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "d4", "short": "D4", "name": "Outcome measurement", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "d5", "short": "D5", "name": "Choice of the reported result", "prompt": "", "questions": [], "rule": { "kind": "manual" } }
+    { "id": "d1", "short": "D1", "label": "Randomization process", "algorithm": "rob2.d1", "items": [
+      { "id": "1.1", "label": "Random allocation sequence", "answers": "yn5" },
+      { "id": "1.2", "label": "Allocation concealed until assignment", "answers": "yn5" },
+      { "id": "1.3", "label": "Baseline differences suggest a problem with randomization", "answers": "yn5" } ] },
+    { "id": "d2", "short": "D2", "label": "Deviations from intended interventions", "algorithm": "rob2.d2", "items": [
+      { "id": "2.1", "label": "Participants aware of their assigned intervention", "answers": "yn5" },
+      { "id": "2.2", "label": "Carers and trial personnel aware of assignment", "answers": "yn5" },
+      { "id": "2.3", "label": "Deviations that arose because of the trial context", "answers": "yn5", "ask": { "any": [{ "item": "2.1", "in": ["Y", "PY", "NI"] }, { "item": "2.2", "in": ["Y", "PY", "NI"] }] } },
+      { "id": "2.4", "label": "Those deviations likely to have affected the outcome", "answers": "yn5", "ask": { "item": "2.3", "in": ["Y", "PY"] } },
+      { "id": "2.5", "label": "Those deviations balanced between groups", "answers": "yn5", "ask": { "item": "2.4", "in": ["Y", "PY", "NI"] } },
+      { "id": "2.6", "label": "Appropriate analysis of the effect of assignment", "answers": "yn5" },
+      { "id": "2.7", "label": "Potential for substantial impact of an inappropriate analysis", "answers": "yn5", "ask": { "item": "2.6", "in": ["N", "PN", "NI"] } } ] },
+    { "id": "d3", "short": "D3", "label": "Missing outcome data", "algorithm": "rob2.d3", "items": [
+      { "id": "3.1", "label": "Outcome data available for (nearly) all participants", "answers": "yn5" },
+      { "id": "3.2", "label": "Evidence that the result is not biased by missing data", "answers": "yn5", "ask": { "item": "3.1", "in": ["N", "PN", "NI"] } },
+      { "id": "3.3", "label": "Missingness could depend on the true value", "answers": "yn5", "ask": { "item": "3.2", "in": ["N", "PN"] } },
+      { "id": "3.4", "label": "Missingness likely depends on the true value", "answers": "yn5", "ask": { "item": "3.3", "in": ["Y", "PY", "NI"] } } ] },
+    { "id": "d4", "short": "D4", "label": "Measurement of the outcome", "algorithm": "rob2.d4", "items": [
+      { "id": "4.1", "label": "Method of measuring the outcome inappropriate", "answers": "yn5" },
+      { "id": "4.2", "label": "Measurement could have differed between groups", "answers": "yn5" },
+      { "id": "4.3", "label": "Outcome assessors aware of the intervention received", "answers": "yn5", "ask": { "all": [{ "item": "4.1", "in": ["N", "PN", "NI"] }, { "item": "4.2", "in": ["N", "PN", "NI"] }] } },
+      { "id": "4.4", "label": "Assessment could have been influenced by that knowledge", "answers": "yn5", "ask": { "item": "4.3", "in": ["Y", "PY", "NI"] } },
+      { "id": "4.5", "label": "Assessment likely influenced by that knowledge", "answers": "yn5", "ask": { "item": "4.4", "in": ["Y", "PY", "NI"] } } ] },
+    { "id": "d5", "short": "D5", "label": "Selection of the reported result", "algorithm": "rob2.d5", "items": [
+      { "id": "5.1", "label": "Analysed according to a pre-specified plan finalized before unblinded data", "answers": "yn5" },
+      { "id": "5.2", "label": "Result selected from multiple outcome measurements", "answers": "yn5" },
+      { "id": "5.3", "label": "Result selected from multiple analyses", "answers": "yn5" } ] }
   ],
-  "overall": { "kind": "worst", "note": "Key's default suggestion is the least favourable domain; the official guidance decides the overall judgement." }
+  "overall": "rob2.overall"
 }

@@ -2,7 +2,7 @@
 //! and hooks (waterfall and serial order, before-only sandboxed listeners, first-party
 //! wrapping, sealed seams, audit), over Key's real first-party manifests.
 use key_kernel::bus::{Bus, Draft, Filter, check_live};
-use key_kernel::facts::{command_notices, host_notices};
+use key_kernel::facts::{command_notices, fact_of_channel, host_notices};
 use key_kernel::host::{Host, read_frame, write_frame};
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, Effect, HookResult, Kernel, LocalListener, Outcome, PluginState, Registry};
@@ -378,9 +378,14 @@ fn commands_make_the_same_notifications_as_before() {
     for read in ["store_source", "workspace_attributes", "store_formula_analyze", "store_refresh", "review_get"] {
         assert!(channels(read, json!({}), json!({}), "one").0.is_empty(), "{read} is silent");
     }
-    let (e, follow) = channels("review_links_refresh", json!({}), json!({"linked": 0, "repointed": 0}), "one");
-    assert_eq!(e, [("review-changed".to_string(), json!({"workspaceId": "one"}))]);
-    assert!(follow);
+    let (e, follow) = channels("review_extraction_include", json!({"reviewId": "rv"}), json!({"added": 2}), "one");
+    assert_eq!(e, [("review-changed".to_string(), json!({"workspaceId": "one", "reviewId": "rv"})), ("library-changed".into(), Value::Null)]);
+    assert!(!follow);
+    // Screening decisions are org.key.review's own facts; a disagreement is a conflict too.
+    let (e, _) = channels("review_decide", json!({"reviewId": "rv", "rowId": "r1", "person": "ann", "phase": "tiab", "decision": "out"}), json!({"state": "conflict", "stage": "screening"}), "one");
+    assert_eq!(e.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["review-changed", "review-decided", "review-conflict"]);
+    assert_eq!(e[1].1, json!({"workspaceId": "one", "reviewId": "rv", "rowId": "r1", "person": "ann", "phase": "tiab", "decision": "out", "state": "conflict", "stage": "screening"}));
+    assert_eq!(fact_of_channel("review-decided"), Some("org.key.review.decided"));
     let (e, _) = channels("store_merge_sources", json!({}), json!({}), "two");
     assert_eq!(e.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["library-changed", "library-changed", "links-changed"]);
     // Scoped payloads reach app plugins (B2's stream); bare ones only the windows.

@@ -8,6 +8,7 @@ import { createTableDatabase } from "../database-record-model";
 import { shellUi } from "../actions-shell";
 import type { ContentSpec } from "../WorkspaceContent";
 import { provideSeam } from "../contributions/seams";
+import { lazyComponent } from "../lazy";
 import { FormulaValue, type DatabasesFormula } from "../formula-display";
 
 const OWNER = "org.key.databases";
@@ -28,6 +29,14 @@ contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette",
   },
 });
 
+// What databases lend other plugins' UI (contributions/seams.ts): a database's page, to embed
+// (a systematic review shows its extraction forms with it).
+const UserDatabasePage = lazyComponent(() => import("../UserDatabasePage").then((m) => m.default));
+/** `org.key.databases.page`: a database's own page, embedded in another plugin's view. */
+export interface DatabasePages {
+  UserDatabasePage: typeof UserDatabasePage;
+}
+provideSeam<DatabasePages>(OWNER, "org.key.databases.page", { UserDatabasePage });
 // How a formula's value shows, for other plugins' UI (fill's review and cells).
 provideSeam<DatabasesFormula>(OWNER, "org.key.databases.formula", { FormulaValue });
 

@@ -1,0 +1,53 @@
+{
+  "id": "amstar2",
+  "name": "AMSTAR 2",
+  "title": "A MeaSurement Tool to Assess systematic Reviews, version 2",
+  "version": "2017",
+  "design": "Systematic reviews",
+  "level": "study",
+  "url": "https://amstar.ca/Amstar-2.php",
+  "citation": {
+    "token": "[@shea2017amstar2]",
+    "reference": "Shea BJ, Reeves BC, Wells G, Thuku M, Hamel C, Moran J, et al. AMSTAR 2: a critical appraisal tool for systematic reviews that include randomised or non-randomised studies of healthcare interventions, or both. BMJ. 2017;358:j4008. doi:10.1136/bmj.j4008",
+    "csl": { "id": "shea2017amstar2", "type": "article-journal", "title": "AMSTAR 2: a critical appraisal tool for systematic reviews that include randomised or non-randomised studies of healthcare interventions, or both", "author": [{ "family": "Shea", "given": "Beverley J." }, { "family": "Reeves", "given": "Barnaby C." }, { "family": "Wells", "given": "George" }, { "family": "Thuku", "given": "Micere" }, { "family": "Hamel", "given": "Candyce" }, { "family": "Moran", "given": "Julian" }], "container-title": "BMJ", "volume": "358", "page": "j4008", "issued": { "date-parts": [[2017]] }, "DOI": "10.1136/bmj.j4008" }
+  },
+  "licence": {
+    "name": "CC BY 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5833365/",
+    "checked": "2026-11-30",
+    "wording": "verbatim",
+    "attribution": "AMSTAR 2 items from Shea et al., BMJ 2017;358:j4008, licensed CC BY 4.0 (the wording comes from the paper, not amstar.ca)."
+  },
+  "answers": {
+    "ypyn": [{ "id": "Y", "label": "Yes" }, { "id": "PY", "label": "Partial yes" }, { "id": "N", "label": "No" }],
+    "yn": [{ "id": "Y", "label": "Yes" }, { "id": "N", "label": "No" }],
+    "ynma": [{ "id": "Y", "label": "Yes" }, { "id": "N", "label": "No" }, { "id": "NMA", "label": "No meta-analysis conducted" }]
+  },
+  "levels": [
+    { "id": "high", "label": "High", "tone": "green", "symbol": "+" },
+    { "id": "moderate", "label": "Moderate", "tone": "amber", "symbol": "−" },
+    { "id": "low", "label": "Low", "tone": "red", "symbol": "×" },
+    { "id": "criticallyLow", "label": "Critically low", "tone": "darkred", "symbol": "××" }
+  ],
+  "domains": [
+    { "id": "items", "short": "Items", "label": "Items", "algorithm": "none", "items": [
+      { "id": "1", "label": "Research question and inclusion criteria include PICO components", "answers": "yn" },
+      { "id": "2", "label": "Methods established before the review (protocol), deviations justified", "answers": "ypyn", "critical": true },
+      { "id": "3", "label": "Selection of study designs explained", "answers": "yn" },
+      { "id": "4", "label": "Comprehensive literature search", "answers": "ypyn", "critical": true },
+      { "id": "5", "label": "Study selection in duplicate", "answers": "yn" },
+      { "id": "6", "label": "Data extraction in duplicate", "answers": "yn" },
+      { "id": "7", "label": "List of excluded studies with reasons", "answers": "ypyn", "critical": true },
+      { "id": "8", "label": "Included studies described in adequate detail", "answers": "ypyn" },
+      { "id": "9", "label": "Satisfactory technique for assessing risk of bias", "answers": "ypyn", "critical": true },
+      { "id": "10", "label": "Sources of funding of included studies reported", "answers": "yn" },
+      { "id": "11", "label": "Appropriate methods for statistical combination", "answers": "ynma", "critical": true },
+      { "id": "12", "label": "Impact of risk of bias on meta-analysis results assessed", "answers": "ynma" },
+      { "id": "13", "label": "Risk of bias accounted for when interpreting results", "answers": "yn", "critical": true },
+      { "id": "14", "label": "Heterogeneity explained and discussed", "answers": "yn" },
+      { "id": "15", "label": "Publication bias investigated and discussed", "answers": "ynma", "critical": true },
+      { "id": "16", "label": "Conflicts of interest reported, including funding of the review", "answers": "yn" } ] }
+  ],
+  "overall": "amstar2.overall"
+}

@@ -2,6 +2,8 @@
 import { libraryAction } from "./actions-library";
 import { RowProjection, rebaseIntent, rebaseToken, type RowIntent, type RowToken } from "./database-row-projection";
 import type { RangeGroup } from "./database-range-model";
+import { seam } from "./contributions/seams";
+import type { ReviewViewer } from "../../../../../../plugins/org.key.review/ui/api";
 
 export interface DatabaseRef { kind: string; id: string; anchor?: string | null }
 export interface ResolvedDatabaseRef extends DatabaseRef { title: string; exists: boolean; detail?: string | null; anchorLabel?: string | null }
@@ -69,7 +71,12 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     rowIds: (databaseId: string, view: DatabaseViewSpec, offset: number, limit: number) => databaseAction("database.rowIds", { workspaceId, databaseId, view, offset, limit }),
     rowPosition: (databaseId: string, rowId: string, view: DatabaseViewSpec) => databaseAction("database.rowPosition", { workspaceId, databaseId, rowId, view }),
     cellRefs: (databaseId: string, rowId: string, columnId: string, offset: number, limit: number) => databaseAction("database.cellRefs", { workspaceId, databaseId, rowId, columnId, offset, limit }),
-    row: (databaseId: string, rowId: string) => databaseAction("database.row", { workspaceId, databaseId, rowId }),
+    /** One row, as the person the window acts as sees it when the database is a review's
+     *  (`org.key.review.viewer`): blind person cells show them their own entries. */
+    row: async (databaseId: string, rowId: string) => {
+      const viewer = await rowViewer(workspaceId, databaseId);
+      return databaseAction("database.row", { workspaceId, databaseId, rowId, ...(viewer ? { viewer } : {}) });
+    },
     resolve: (refs: DatabaseRef[]) => databaseAction("database.resolve", { workspaceId, refs }),
     rankBetween: (left: string | null, right: string | null) => databaseAction("database.rankBetween", { workspaceId, left, right }),
     operators: (types: string[]) => databaseAction("database.operators", { workspaceId, types }),
@@ -82,6 +89,13 @@ export function databaseCommands(workspaceId: string, databaseAction: DatabaseAc
     removeAutoAdd: (databaseId: string, ruleId: string) => databaseAction("database.removeAutoAdd", { workspaceId, databaseId, ruleId }),
     itemView: (item: DatabaseRef) => databaseAction("library.item.view", { workspaceId, item: plainRef(item) }),
   };
+}
+async function rowViewer(workspaceId: string, databaseId: string): Promise<string | undefined> {
+  try {
+    return await seam<ReviewViewer>("org.key.review.viewer")?.viewerFor(workspaceId, databaseId);
+  } catch {
+    return undefined;
+  }
 }
 /** Only kind, id and anchor: the catalogue refuses resolved fields. */
 export function plainRef(ref: DatabaseRef): DatabaseRef {

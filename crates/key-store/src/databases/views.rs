@@ -341,6 +341,36 @@ pub struct ViewSpec {
     pub collapsed_rows: Vec<String>,
     #[serde(default)]
     pub utc_offset_minutes: Option<i32>,
+    /// Who is looking: blind person columns show this person only their own entries, and
+    /// filters on them may ask only about the viewer and how far the cell has got.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewer: Option<String>,
+}
+
+/// Refuses a viewer's filter that would reveal other people's entries in a blind column
+/// (`is`, `contains`, `conflict`, `agree`: they tell what others answered).
+pub(super) fn check_blind_filter(schema: &Schema, spec: &ViewSpec) -> Result<()> {
+    fn walk(schema: &Schema, filter: &ViewFilter, viewer: &str) -> Result<()> {
+        match filter {
+            ViewFilter::All { filters } | ViewFilter::Any { filters } => filters.iter().try_for_each(|f| walk(schema, f, viewer)),
+            ViewFilter::Not { filter } => walk(schema, filter, viewer),
+            ViewFilter::Condition { column, op, value } => {
+                let blind = schema.columns.iter().find(|c| c.id == *column).is_some_and(|c| {
+                    c.kind == "personCell" && c.config.get("blind").and_then(Json::as_bool) == Some(true)
+                        && !c.config.get("revealTo").and_then(Json::as_array).is_some_and(|p| p.iter().any(|p| p.as_str() == Some(viewer)))
+                });
+                let own = matches!(op.as_str(), "mine" | "notMine") && value.as_str() == Some(viewer);
+                if blind && !own && !matches!(op.as_str(), "empty" | "notEmpty" | "pending") {
+                    return Err("This column is blind: filter it by your own entries".into());
+                }
+                Ok(())
+            }
+        }
+    }
+    match (&spec.viewer, &spec.filter) {
+        (Some(viewer), Some(filter)) => walk(schema, filter, viewer),
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn view_cache_key_at(spec: &ViewSpec, seconds: i64) -> Result<String> {
@@ -1595,6 +1625,7 @@ impl TableSnapshot {
         self.window_raw(spec, offset, limit)
     }
     fn window_raw(&mut self, spec: &ViewSpec, offset: usize, limit: usize) -> Result<ViewWindow> {
+        check_blind_filter(&self.database.schema, spec)?;
         let key = view_cache_key(spec)?;
         if let Some(pos) = self.cache.iter().position(|(k, _)| k == &key) {
             let entry = self.cache.remove(pos).unwrap();
@@ -1621,6 +1652,9 @@ impl TableSnapshot {
                     public.depth = depth;
                     public.child_count = child_count;
                     public.context = context;
+                }
+                if let Some(viewer) = &spec.viewer {
+                    super::mask_person_cells(&self.database.schema, &mut public.cells, viewer);
                 }
                 if let Some(formulas) = &self.formulas {
                     for (index, column) in self

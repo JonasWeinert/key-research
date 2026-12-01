@@ -42,7 +42,7 @@ export function MigrateHost({ invoke, workspaceId, reviewId, viewer, team, onDon
   return open ? <MigrateSheet api={api} viewer={viewer} team={team} onClose={() => setOpen(false)} onDone={onDone} /> : null;
 }
 
-function MigrateSheet({ api, viewer, team, onClose, onDone }: { api: ReturnType<typeof synthesisApi>; viewer: string; team: Member[]; onClose: () => void; onDone: (text: string) => void }) {
+export function MigrateSheet({ api, viewer, team, onClose, onDone }: { api: ReturnType<typeof synthesisApi>; viewer: string; team: Member[]; onClose: () => void; onDone: (text: string) => void }) {
   const [text, setText] = useState<string>();
   const [name, setName] = useState("");
   const [preview, setPreview] = useState<MigratePreview>();

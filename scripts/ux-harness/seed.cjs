@@ -169,16 +169,43 @@ async function seed(ctx, { sources = 320 } = {}) {
 
   // A systematic review with records.
   try {
-    const review = await call("review_create", { name: "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis", ownerName: "Ana Example" });
-    ids.review = review.reviewId ?? review.id;
-    const s0 = await call("review_get", { reviewId: ids.review, viewer: "" });
-    const actor = s0.team?.[0]?.id ?? "";
-    await call("review_import_records", {
+    // Review v2 (docs/program/review-v2.md): a spec over a records database.
+    const review = await call("review_create", { title: "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis", ownerName: "Ana Example" });
+    ids.review = review.id;
+    await call("review_records_add", {
       reviewId: ids.review,
-      records: Array.from({ length: 40 }, (_, i) => ({ title: `${title(r, i + 3)} (${i})`, authors: [`${FAMILY[i % FAMILY.length]}, ${GIVEN[i % GIVEN.length]}`], year: 2000 + (i % 25), abstractText: `Adults with chronic pain were randomised to ${TOPICS[i % TOPICS.length]} or usual care. Invented for a UX harness.` })),
-      batch: { group: "databases", name: "Example database" },
-      actor,
+      records: Array.from({ length: 40 }, (_, i) => ({ title: `${title(r, i + 3)} (${i})`, authors: [`${FAMILY[i % FAMILY.length]}, ${GIVEN[i % GIVEN.length]}`], year: 2000 + (i % 25), abstract: `Adults with chronic pain were randomised to ${TOPICS[i % TOPICS.length]} or usual care. Invented for a UX harness.` })),
+      label: "Example database",
+      kind: "database",
     });
+    // Decisions so the review's panels have something to show: both reviewers screen, some agree.
+    const person = review.team?.[0]?.id;
+    if (person) {
+      const two = { id: "p_ux2", name: "Ben Example", role: "reviewer" };
+      await call("review_update", { reviewId: ids.review, team: [...review.team, two] }).catch(() => {});
+      const queued = await call("review_queue", { reviewId: ids.review, phase: "tiab", person }).catch(() => []);
+      const rows = Array.isArray(queued) ? queued : (queued?.records ?? []);
+      for (const [i, row] of rows.slice(0, 12).entries()) {
+        const rowId = typeof row === "string" ? row : (row.id ?? row.recordId);
+        await call("review_decide", { reviewId: ids.review, rowId, person, phase: "tiab", decision: i % 3 === 0 ? "out" : "in" }).catch(() => {});
+        await call("review_decide", { reviewId: ids.review, rowId, person: two.id, phase: "tiab", decision: i % 4 === 0 ? "out" : "in" }).catch(() => {});
+      }
+    }
+    // The engine's answers for the review specimen's fixture (plugins/org.key.review/specimen).
+    if (process.env.UX_REVIEW_DUMP && person) {
+      const dump = {};
+      const ask = async (command, args) => { try { dump[command] = await call(command, { reviewId: ids.review, ...args }); } catch (e) { dump[command] = { error: String(e?.message ?? e) }; } };
+      for (const [command, args] of [
+        ["review_summary", { person }], ["review_queue", { phase: "tiab", person }], ["review_conduct", {}], ["review_ai_use", {}], ["review_checklist", {}],
+        ["review_search_report", {}], ["review_chase_view", {}], ["review_duplicates", {}], ["review_duplicates_pairs", {}], ["review_xpilots", {}], ["review_contacts", {}],
+        ["review_outcomes", {}], ["review_grade_list", {}], ["review_protocol_doc", {}], ["review_fulltext_list", {}], ["review_conversions", {}], ["review_records_list", { person, query: {} }],
+        ["review_studies", {}], ["review_rob_overview", { person }], ["review_rob_classic_tools", {}], ["review_audit", {}], ["review_links_pending", {}], ["review_links_suggestions", {}], ["review_extraction_record", {}],
+      ]) await ask(command, args);
+      const queue = Array.isArray(dump.review_queue) ? dump.review_queue : (dump.review_queue?.records ?? []);
+      const first = queue[0];
+      if (first) await ask("review_record", { rowId: typeof first === "string" ? first : (first.id ?? first.recordId), phase: "tiab", person });
+      require("node:fs").writeFileSync(process.env.UX_REVIEW_DUMP, JSON.stringify(dump, null, 1));
+    }
   } catch (e) {
     console.warn("[seed] review:", e.message);
   }

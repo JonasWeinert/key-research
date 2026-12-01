@@ -6,6 +6,8 @@ export interface EditorTarget {
   root: HTMLElement;
   /** Inserts links at the cursor (or where it last was). Answers an undo, or null if nothing was inserted. */
   insertLinks: (links: { text: string; href: string }[]) => (() => void) | null;
+  /** Inserts a block of HTML at the cursor (a review's table, figure or text). Answers an undo, or null. */
+  insertHtml?: (html: string) => (() => void) | null;
 }
 
 const targets = new Map<EditorTarget, number>();
@@ -32,6 +34,10 @@ export function editorTargetIn(container: Element | null | undefined): EditorTar
   for (const [target, at] of targets)
     if (target.root.isConnected && container.contains(target.root) && (!best || at > targets.get(best)!)) best = target;
   return best;
+}
+/** Every editable note in this window, the one that last had the cursor first. */
+export function editorTargets(): EditorTarget[] {
+  return [...targets].filter(([t]) => t.root.isConnected).sort((a, b) => b[1] - a[1]).map(([t]) => t);
 }
 export function onEditorTargets(listener: () => void) {
   listeners.add(listener);

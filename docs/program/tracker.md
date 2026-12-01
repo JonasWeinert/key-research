@@ -244,6 +244,43 @@ the 32 review entries removed, none added.
 | The host's `priority.rs` and the kernel's `facts.rs` still name `review_*` commands; packages should declare their commands' class and change facts in the manifest | open (as feeds) |
 | `src/main/agent/host.test.ts` needs the agent binary built; it fails in a fresh worktree target | known |
 
+## Review v2: reviews on Key's databases (wave/review-v2)
+
+Design: `docs/program/review-v2.md`. Engine done (phase 2, no new UI): the v1 storage
+(`reviews.sqlite3` event log, its 145 `library.review.*` actions, 30 modules) is gone; a review is
+a records database, extraction databases and a risk-of-bias database per tool plus a spec in K2
+plugin data; 37 `review.*` actions. Databases gained person cells (blind per-viewer entries,
+conflict/agree/pending/mine filters), an audit trail (`db_cell_history`, migration 023),
+`setSubject`, and a 12k-row paging test. RoB 2, ROBINS-I, ROBINS-E, QUADAS-2, Newcastle–Ottawa
+(cohort, case-control) and AMSTAR 2 ship as packages with citation token, CSL, licence and
+algorithms. Analyses: Key's engine, the user's R (renv, metafor) and Python (uv, statsmodels)
+behind one result shape, all matching metafor on dat.bcg to 1e-4. Outputs: PRISMA (SVG, PNG,
+TikZ, LaTeX figure), study tables (HTML, LaTeX, Markdown), RoB traffic-light and summary, forest,
+funnel, coverage, SoF, methods/results snippets, insertion payloads with link-back markers and
+refresh. Tests: key-review 49 unit and integration + 2 lifecycle, key-store person/audit/paging
+7, host `reviews_are_built_on_the_hosts_databases`, key-kernel facts, vitest `review-v2.test.ts`,
+`disable.test.tsx`, `review-session.test.ts`. Full check: key-store, key-review, key-kernel, key-actions,
+the host (254; `apply_merges_stale_edits…` timed out under load and passes alone), vitest 1521
+(only `agent/host.test.ts`, known), typecheck, ownership, layers (394 = baseline), build.
+
+| Item | Status |
+|---|---|
+| **Blocks merge (user's rule: nothing may be lost).** Parity map: `docs/program/review-v2-parity.md` (148 v1 actions: 27 v2, 24 partial, 97 to port; every v1 UI surface to rebuild). User's 2026-12-01 decisions: port every v1 feature onto v2 (AI suggestions and extraction via `org.key.ai.completion` as database suggestions, citation chasing forward and backward into records, RevMan export, PRISMA checklist, protocol and search-report generators, and every other row of the map); build the review UI on this branch now with the current shared components; DOCX bookmark wrapper and add-on block insert; blind masking on single-row reads; formula columns feeding analyses; R/Python runs on the scheduler ledger; remove `LEGACY_REVIEW_UI` | open (this branch) |
+| Done for the 2026-12-01 decisions: official wording loaded for RoB 2, ROBINS-I (2016, default), ROBINS-E, ROBINS-I V2 (separate tool, labelled draft) and AMSTAR 2 from the publishers' documents (gitignored `rob-tools/downloads/`, versions and hashes in `rob-tools/wording/VERSIONS.md`; ROBINS items, variants and "If … to …" conditions extracted by `scripts/rob-structure.mjs`); QUADAS-3 labels and citation; Python on PyMARE (REML, DL, FE match Key and metafor on dat.bcg to 1e-4) | done |
+| CASP wording: its checklists are PDFs and the extractor reads DOCX and HTML; add a PDF reader or use CASP's Word forms | open |
+| **UI pass** (after F tokens and UX batch B, from kit components): review home, protocol sheet, search import sheet, screening decision bar on the board card and row page (I/E/M, reason, keys), arbiter's conflict sheet, RoB assessment panel (official wording kept apart from Key's help), analysis panel (runner switch, environment status and install confirmation, log stream, results, open folder), GRADE/SoF panel, outputs sheet (format, target, insert, refresh), per-record history. Uses `org.key.review.v2` (`ui/review-v2.ts`) and the database views | open (UI pass) |
+| v1 surfaces parked behind `LEGACY_REVIEW_UI` in `ui/index.tsx` (compiled, unregistered): the review tab, the sidebar's Reviews row, new-review and send-to-review sheets, palette rows "New systematic review…" and "Open review file…", "Send to review…" in the selection menus, the source page's review links (`org.key.review.source`) and database search's "Send to review…" (`org.key.review.send`). Rebuild each on v2 or delete; then delete the v1 UI files (`ui/review-*.tsx`, `review-api.ts`, …) and the v1 specimen data in `renderer/action-specimen-model.ts` | open (UI pass) |
+| v1 features not rebuilt: AI screening suggestions and AI extraction (return as fill columns over `org.key.fill`), full-text attach/reader pane and the review browser in main, citation chasing, RevMan and replication-bundle exports, PRISMA 2020 checklist, protocol document and PRISMA-S search report generators, library link sync, extraction pilots, contacts, conduct checks | open (decide which return) |
+| v1 tests removed with the v1 actions: `review-actions.test.ts` (+ its call snapshot) and `review-actions-views.test.tsx`; the shell's `shell-review` / `shell-review-screening` specimens show v1 surfaces that no longer register | done here; specimens to redo in the UI pass |
+| ROBINS-I, ROBINS-E and ROBINS-I V2 domain algorithms (suggested judgements) are not implemented: domains are judged directly | open |
+| JBI and CASP checklists: not shipped as packages yet (JBI: labels only, research use; CASP: verbatim allowed, CC BY-NC-SA) | open |
+| R/Python runs use the crate's `LocalProcess` (sandbox-exec, project-local caches, network only for confirmed installs); no K1 process service, runs not on the scheduler ledger, no `analysisFinished` fact | open (K1/K3) |
+| Formula and rollup columns cannot feed an analysis yet: `extraction::export` reads stored cells (the formula engine needs the host's subject resolver) | open |
+| Single-row database reads (`store_database_row`, row pages) do not take a viewer: blind person cells show every entry there. Windows are masked (`ViewSpec.viewer`) | open (UI pass with the row page) |
+| PRISMA "other methods" (citation searching, websites) are counted into the main flow with their own identification box, not the template's separate column | open |
+| DOCX bookmark wrapping and the add-on's `block` insert op (HTML/LaTeX/image) are the UI pass's: the engine gives payloads, markers and `review.output.refresh` for text documents | open (UI pass, office, add-on) |
+| Kernel `facts.rs` lists review commands by name (reads, library writes, decision facts); packages should declare these in the manifest | open (as feeds) |
+
 ## Phase 2b: reference managers (wave/p-refsync)
 
 Done: Zotero, EndNote and .bib sync are three app packages. `org.key.zotero` holds `crates/key-zotero` (its instance holds the run lock and progress the host's library held), the Key Sync timer and the plugin installer (`main/`), the Zotero sheet, its status item, its section of Workspace Settings › Zotero, the Add sheet's Zotero tile, and Zotero's marks, which the library draws through the `org.key.zotero.marks` seam (`renderer/zotero-marks.tsx`). `org.key.endnote` holds `crates/key-endnote`, its 30 s sync timer, the EndNote tile and panel (a dropped .enl opens it) and its settings section. `org.key.bibtex` holds the new `crates/key-bibsync`: `bibsync.rs` and `autoexport.rs`, moved out of `key-biblio`. It also holds the 15 s .bib timer, the auto-export watcher (now in its host instance, started by a host prelude), the .bib tile and panel, and its settings section. The 27 `library.zotero.*`, `library.endnote.*`, `library.bibFile.*` and `library.autoExport.*` actions moved from key-actions into the manifests with the same schemas. The host reaches the library through the new `library.import` seam (`attachFile`, `imported`). The Add sheet's tiles are a shell contribution point (`contributions/add-managers.tsx`); Mendeley and the other file-only managers are the library's. Workspace Settings › Zotero is now the library's page, drawn from sections the three plugins add (`contributeSettingsSection`); it hides only when all three are off.

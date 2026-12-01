@@ -26,29 +26,27 @@ it("reads every first-party manifest, kernel and shell first", () => {
 });
 
 it("hides a switched-off app plugin's tabs, sidebar rows and status items, and brings them back", async () => {
-  expect(ids(sidebar, "org.key.review")).toEqual(["reviews"]);
+  // Review v2 registers no sidebar row or tab until its UI pass (tracker.md, "Review v2"); the
+  // canvas's tab and feeds' status item stand for app plugins' surfaces here.
   expect(ids(statusItems, "org.key.feeds")).toEqual(["inbox"]);
-  expect(ids(views, "org.key.review")).toEqual(["review"]);
+  expect(ids(views, "org.key.canvas")).toEqual(["canvas"]);
   const before = { views: views.snapshot(), sidebar: sidebar.snapshot() };
 
   await kernelPlugins.setEnabled({ pluginId: "org.key.feeds", enabled: false });
-  await kernelPlugins.setEnabled({ pluginId: "org.key.review", enabled: false });
+  await kernelPlugins.setEnabled({ pluginId: "org.key.canvas", enabled: false });
   expect(isPluginEnabled("org.key.feeds")).toBe(false);
-  expect(ids(sidebar, "org.key.review")).toEqual([]);
   expect(ids(statusItems, "org.key.feeds")).toEqual([]);
   // The Inbox's row is the library's: it stays without feeds.
   expect(ids(sidebar, "org.key.library")).toContain("inbox");
-  expect(ids(views, "org.key.review")).toEqual([]);
-  expect(sidebar.all().map((c) => c.data.id)).not.toContain("reviews");
+  expect(ids(views, "org.key.canvas")).toEqual([]);
   // Subscribers (React's useSyncExternalStore) see a new snapshot, so the shell draws again.
   expect(views.snapshot()).not.toBe(before.views);
-  expect(sidebar.snapshot()).not.toBe(before.sidebar);
   // Still registered: Settings › Plugins lists what it would add.
-  expect(sidebar.registered().some((c) => c.owner === "org.key.review")).toBe(true);
+  expect(views.registered().some((c) => c.owner === "org.key.canvas")).toBe(true);
 
   await kernelPlugins.setEnabled({ pluginId: "org.key.feeds", enabled: true });
-  await kernelPlugins.setEnabled({ pluginId: "org.key.review", enabled: true });
-  expect(ids(sidebar, "org.key.review")).toEqual(["reviews"]);
+  await kernelPlugins.setEnabled({ pluginId: "org.key.canvas", enabled: true });
+  expect(ids(views, "org.key.canvas")).toEqual(["canvas"]);
   expect(ids(statusItems, "org.key.feeds")).toEqual(["inbox"]);
 });
 

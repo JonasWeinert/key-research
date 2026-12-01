@@ -131,7 +131,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         // Item 15: canvases and source details.
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
-        "library.review.linksForSource": "review_links_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
+        "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "review.links.suggestionsForSource": "review_link_suggestions_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
         // Settings › Services: database search's connectors (org.key.literature).
         "literature.connector.status": "db_connectors_status",
       };

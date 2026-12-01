@@ -1,0 +1,60 @@
+{
+  "retrieved": "2026-12-01",
+  "checklists": {
+    "casp-case-control-study-october-2026": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-case-control-study-October%202026.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-case-control-study-October%202026.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/case-control-study-checklist/"
+    },
+    "casp-clinical-prediction-rule-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-clinical-prediction-rule-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-clinical-prediction-rule-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/clinical-prediction-rule-checklist/"
+    },
+    "casp-cohort-study-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-cohort-study-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-cohort-study-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/cohort-study-checklist/"
+    },
+    "casp-cross-sectional-study-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-cross-sectional-study-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-cross-sectional-study-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/cross-sectional-studies-checklist/"
+    },
+    "casp-diagnostic-test-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-diagnostic-test-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-diagnostic-test-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/diagnostic-study-checklist/"
+    },
+    "casp-economic-evaluation-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-economic-evaluation-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-economic-evaluation-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/economic-evaluation-checklist/"
+    },
+    "casp-qualitative-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-qualitative-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-qualitative-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/qualitative-studies-checklist/"
+    },
+    "casp-randomised-controlled-trials-rct-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-randomised-controlled-trials-RCT-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-randomised-controlled-trials-RCT-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/randomised-controlled-trial-rct-checklist/"
+    },
+    "casp-systematic-reviews-checklist-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-checklist-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-checklist-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/systematic-review-checklist/"
+    },
+    "casp-systematic-reviews-meta-analysis-rct-checklist-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-meta-analysis-rct-checklist-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-meta-analysis-rct-checklist-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/systematic-reviews-meta-analysis-rcts/"
+    },
+    "casp-systematic-reviews-observational-studies-checklist-2024": {
+      "document": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-observational-studies-checklist-2024.docx",
+      "pdf": "https://casp-uk.net/casp-checklists/CASP-checklist-systematic-reviews-observational-studies-checklist-2024.pdf",
+      "page": "https://casp-uk.net/casp-tools-checklists/systematic-reviews-meta-analysis-observational-studies/"
+    }
+  }
+}

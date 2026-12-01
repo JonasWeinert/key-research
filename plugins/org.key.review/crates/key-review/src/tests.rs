@@ -1,470 +1,339 @@
-// A review from import to meta-analysis, with invented records.
-use crate::derive::{Share, State};
-use crate::model::*;
-use crate::views::ListQuery;
-use crate::{NoLibrary, Reviews};
+//! A review end to end over a real store, through the host commands the typed actions run:
+//! records from two searches with duplicates, blind screening by two reviewers, a conflict
+//! resolved by the lead, PRISMA counts, extraction, Key's analysis, RoB 2, outputs for
+//! documents and their refresh. R and Python run when this Mac has them (else skipped, said so).
+use crate::Review;
+use crate::analysis::key::tests::BCG;
 use serde_json::{Value as Json, json};
-use std::time::Instant;
 
-const RIS: &str = "TY  - JOUR\nTI  - Walking groups and blood pressure in older adults\nAU  - Rivera, Ana\nPY  - 2016\nDO  - 10.9999/walk.1\nAB  - A randomised trial of walking groups.\nER  - \n\
-TY  - JOUR\nTI  - Walking groups and blood pressure in older adults\nAU  - Rivera, Ana\nPY  - 2016\nDO  - 10.9999/walk.1\nAB  - Same record from a second database.\nER  - \n\
-TY  - JOUR\nTI  - Stretching at work: a cluster trial\nAU  - Okafor, Ben\nPY  - 2019\nDO  - 10.9999/stretch.2\nAB  - Office workers stretched.\nER  - \n\
-TY  - JOUR\nTI  - An old survey of exercise habits\nAU  - Lind, Cara\nPY  - 1987\nAB  - A survey.\nER  - \n\
-TY  - JOUR\nTI  - Cycling to school and fitness\nAU  - Haas, Dev\nPY  - 2021\nDO  - 10.9999/cycle.4\nAB  - Children cycled.\nER  - \n\
-TY  - JOUR\nTI  - Yoga for back pain: a randomised trial\nAU  - Moreau, Eli\nPY  - 2018\nDO  - 10.9999/yoga.5\nAB  - Adults did yoga.\nER  - \n";
-
-fn setup() -> (Reviews, String, String, String, String) {
-    let reviews = Reviews::in_memory().unwrap();
-    let (id, owner) = reviews.create("Movement and health", "Ana", None).unwrap();
-    let team = vec![
-        Member { id: owner.clone(), name: "Ana".into(), roles: vec!["owner".into(), "reviewer".into()], initials: "A".into() },
-        Member { id: "b".into(), name: "Ben".into(), roles: vec!["reviewer".into()], initials: "B".into() },
-        Member { id: "c".into(), name: "Cara".into(), roles: vec!["tiebreaker".into()], initials: "C".into() },
-    ];
-    reviews.save_team(&id, team, &owner).unwrap();
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.rules.ta.reviewers = 2;
-    p.rules.ft.reviewers = 1;
-    p.rules.conflicts = "third".into();
-    p.criteria = crate::templates::suggested_criteria(&p.question);
-    reviews.save_protocol(&id, p, "", &owner, false, &NoLibrary).unwrap();
-    (reviews, id, owner, "b".into(), "c".into())
+struct Fixture {
+    _dir: tempfile::TempDir,
+    review: Review,
+    id: String,
 }
 
-fn ids(reviews: &Reviews, id: &str) -> Vec<String> {
-    reviews.read(id, |s, _| Ok(s.records.iter().filter(|r| s.active(r)).map(|r| r.id.clone()).collect())).unwrap()
+impl Fixture {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let store = key_store::Store::open(dir.path()).unwrap();
+        let review = Review::over(store, dir.path().to_path_buf());
+        let created = review.run("review_create", &json!({ "title": "BCG vaccine and tuberculosis", "team": [
+            { "id": "ann", "name": "Ann", "role": "reviewer" }, { "id": "bob", "name": "Bob", "role": "reviewer" }, { "id": "lead", "name": "Lea", "role": "lead" }
+        ], "protocol": { "question": "Does BCG prevent tuberculosis?", "pico": { "population": "people at risk of tuberculosis" },
+            "eligibility": [{ "id": "design", "label": "Not a controlled trial", "kind": "exclude" }, { "id": "outcome", "label": "No tuberculosis outcome", "kind": "exclude" }],
+            "reviewersPerRecord": 2, "blind": true, "kind": "systematic" } })).unwrap();
+        let id = created["id"].as_str().unwrap().to_string();
+        Fixture { _dir: dir, review, id }
+    }
+    fn run(&self, command: &str, mut args: Json) -> Json {
+        args["reviewId"] = json!(self.id);
+        self.review.run(command, &args).unwrap_or_else(|e| panic!("{command}: {e}"))
+    }
+    fn fails(&self, command: &str, mut args: Json) -> String {
+        args["reviewId"] = json!(self.id);
+        self.review.run(command, &args).unwrap_err()
+    }
+    fn records(&self) -> Vec<Json> {
+        let spec = self.run("review_get", json!({}));
+        let db = spec["databases"]["records"].as_str().unwrap();
+        let rows = crate::dbs::Databases::rows(&crate::dbs::StoreDatabases(self.store()), db).unwrap();
+        rows.into_iter().map(|r| json!({ "id": r.id, "cells": r.cells, "subject": r.subject })).collect()
+    }
+    fn store(&self) -> key_store::Store {
+        key_store::Store::open(self._dir.path()).unwrap()
+    }
+    fn row(&self, title: &str) -> String {
+        self.records().into_iter().find(|r| r["cells"]["title"] == title && r["cells"]["stage"] != "duplicate").unwrap()["id"].as_str().unwrap().to_string()
+    }
 }
 
-fn import_ris(reviews: &Reviews, id: &str, owner: &str) -> crate::ops::ImportReport {
-    let parsed = crate::import::parse_test(RIS, Some("search.ris")).unwrap();
-    let batch = Batch { kind: "file".into(), group: "databases".into(), name: "Example database".into(), file_name: "search.ris".into(), strategy: "walking OR cycling".into(), ..Default::default() };
-    reviews.import(id, batch, parsed.records, owner, &NoLibrary).unwrap()
+fn trial_title(i: usize) -> String {
+    format!("BCG trial {i} ({})", BCG[i - 1].0.split(' ').next().unwrap())
 }
 
-#[test]
-fn screening_workflow_with_blind_conflicts_and_resolution() {
-    let (reviews, id, a, b, c) = setup();
-    let report = import_ris(&reviews, &id, &a);
-    assert_eq!(report.added, 6);
-    assert_eq!(report.duplicates, 1);
-    let records = ids(&reviews, &id);
-    assert_eq!(records.len(), 5);
-    let first = &records[0];
-
-    // Ana includes, Ben has not decided: blind, so Ben sees nothing of Ana's.
-    reviews.decide(&id, &[first.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-    let seen = reviews.record_view(&id, first, &b, Stage::Ta, &NoLibrary).unwrap();
-    assert_eq!(seen["others"], json!([]));
-    assert_eq!(seen["status"]["name"], "partial");
-    // Ben excludes: a conflict, now visible to both.
-    reviews.decide(&id, &[first.clone()], Stage::Ta, Choice::Exclude, vec![], "", "", vec![], &b).unwrap();
-    let seen = reviews.record_view(&id, first, &b, Stage::Ta, &NoLibrary).unwrap();
-    assert_eq!(seen["status"]["name"], "conflict");
-    assert_eq!(seen["others"].as_array().unwrap().len(), 1);
-    // Only the tie-breaker (or owner) resolves under "third".
-    assert!(reviews.resolve(&id, first, Stage::Ta, Choice::Include, vec![], "", "", &b).is_err());
-    reviews.resolve(&id, first, Stage::Ta, Choice::Include, vec![], "", "Agreed in meeting", &c).unwrap();
-    let s = reviews.summary(&id, &a).unwrap();
-    assert_eq!(s["stages"]["ta"]["included"], 1);
-    assert_eq!(s["stages"]["ft"]["eligible"], 1);
-
-    // The queue for Ben skips what he decided; undo brings his last decision back.
-    let queue = reviews.queue(&id, &b, Stage::Ta, "").unwrap();
-    assert_eq!(queue.len(), 4);
-    reviews.decide(&id, &[records[1].clone()], Stage::Ta, Choice::Maybe, vec![], "", "", vec![], &b).unwrap();
-    assert_eq!(reviews.queue(&id, &b, Stage::Ta, "").unwrap().len(), 3);
-    let undone = reviews.undo(&id, &b).unwrap().unwrap();
-    assert_eq!(&undone.0, &records[1]);
-    assert_eq!(reviews.queue(&id, &b, Stage::Ta, "").unwrap().len(), 4);
-
-    // Rules: Maybe off at full text; excluding names the one criterion it fails.
-    let ft = reviews.decide(&id, &[first.clone()], Stage::Ft, Choice::Exclude, vec![], "", "", vec![], &a);
-    assert!(ft.unwrap_err().contains("criterion it does not meet"));
-    assert!(reviews.decide(&id, &[first.clone()], Stage::Ft, Choice::Exclude, vec!["no-such".into()], "", "", vec![], &a).is_err());
-    assert!(reviews.decide(&id, &[first.clone()], Stage::Ft, Choice::Maybe, vec![], "", "", vec![], &a).is_err());
-    reviews.decide(&id, &[first.clone()], Stage::Ft, Choice::Exclude, vec!["c-population".into()], "", "", vec![], &a).unwrap();
-    let view = reviews.record_view(&id, first, &a, Stage::Ft, &NoLibrary).unwrap();
-    assert_eq!(view["mine"]["reasons"], json!(["c-population"]));
-
-    let list = reviews.list(&id, &a, &ListQuery { stage: Some(Stage::Ta), filter: "conflicts".into(), ..Default::default() }, &NoLibrary).unwrap();
-    assert_eq!(list["total"], 0);
-    let list = reviews.list(&id, &a, &ListQuery { stage: Some(Stage::Ta), text: "yoga".into(), ..Default::default() }, &NoLibrary).unwrap();
-    assert_eq!(list["total"], 1);
+fn bcg_records() -> Vec<Json> {
+    BCG.iter().enumerate().map(|(i, (label, ..))| {
+        let (author, year) = label.rsplit_once(' ').unwrap();
+        json!({ "title": trial_title(i + 1), "authors": [author.split(' ').next().unwrap()], "year": year.parse::<i64>().unwrap(), "doi": format!("10.1000/bcg.{}", i + 1) })
+    }).collect()
 }
 
 #[test]
-fn versions_linked_rules_and_prisma() {
-    let (reviews, id, a, b, _) = setup();
-    import_ris(&reviews, &id, &a);
-    let records = ids(&reviews, &id);
-    for r in &records {
-        for who in [&a, &b] {
-            reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], who).unwrap();
+fn a_review_runs_from_search_to_documents() {
+    let f = Fixture::new();
+    // Two searches: MEDLINE finds all 13 trials and 2 off-topic records; Embase re-finds 5 of the trials.
+    let mut medline = bcg_records();
+    medline.push(json!({ "title": "Tuberculosis incidence in prisons", "authors": ["Novak"], "year": 2001 }));
+    medline.push(json!({ "title": "Vaccine hesitancy survey", "authors": ["Ito"], "year": 2015 }));
+    let report = f.run("review_records_add", json!({ "label": "MEDLINE", "kind": "database", "records": medline }));
+    assert_eq!((report["found"].as_u64(), report["added"].as_u64(), report["duplicates"].as_u64()), (Some(15), Some(15), Some(0)));
+    let embase: Vec<Json> = bcg_records().into_iter().take(5).collect();
+    let report = f.run("review_records_add", json!({ "label": "Embase", "kind": "database", "records": embase }));
+    assert_eq!((report["added"].as_u64(), report["duplicates"].as_u64()), (Some(0), Some(5)), "{report}");
+    let first = f.records().into_iter().find(|r| r["cells"]["title"] == "BCG trial 1 (Aronson)" && r["cells"]["stage"] == "screening").unwrap();
+    assert_eq!(first["cells"]["found"], json!(["s1", "s2"]), "the survivor is found by both searches");
+
+    // Blind screening: two reviewers; the third reviewer is not on the team.
+    let trials: Vec<String> = (1..=13).map(|i| f.row(&trial_title(i))).collect();
+    let prison = f.row("Tuberculosis incidence in prisons");
+    let survey = f.row("Vaccine hesitancy survey");
+    for row in &trials {
+        for p in ["ann", "bob"] {
+            f.run("review_decide", json!({ "rowId": row, "person": p, "phase": "tiab", "decision": "in" }));
         }
     }
-    // A change after decisions needs a note and makes version 3 (1 created, 2 our rules).
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.criteria.push(Criterion {
-        id: "c-year".into(),
-        label: "Published 2000 or later".into(),
-        reason: "Published before 2000".into(),
-        stages: vec![Stage::Ta],
-        link: Some(MetadataLink { conditions: vec![Condition { field: "year".into(), op: "ge".into(), value: json!(2000) }], all: true, effect: "suggest".into(), fails_when: false }),
-        ..Default::default()
-    });
-    assert!(reviews.save_protocol(&id, p.clone(), "", &a, true, &NoLibrary).is_err());
-    let impact = reviews.protocol_impact(&id, &p, &NoLibrary).unwrap();
-    assert!(impact.new_version);
-    let saved = reviews.save_protocol(&id, p, "Added a year limit", &a, true, &NoLibrary).unwrap();
-    assert!(saved.new_version);
-    assert_eq!(saved.number, 2);
-    // Every decided record is flagged (a criterion was added), at title/abstract.
-    assert_eq!(saved.flagged, 5);
-    let view = reviews.record_view(&id, &records[2], &a, Stage::Ta, &NoLibrary).unwrap();
-    assert_eq!(view["suggestions"][0]["rule"], "Not met: Year is 2000 or later");
-    assert_eq!(view["flagged"], true);
-    // Deciding again clears the flag; the decision records version 2.
-    reviews.decide(&id, &[records[2].clone()], Stage::Ta, Choice::Exclude, vec![], "", "", vec![], &a).unwrap();
-    let view = reviews.record_view(&id, &records[2], &a, Stage::Ta, &NoLibrary).unwrap();
-    assert_eq!(view["flagged"], false);
-    assert_eq!(view["mine"]["versionNumber"], 2);
-    reviews.decide(&id, &[records[2].clone()], Stage::Ta, Choice::Exclude, vec![], "", "", vec![], &b).unwrap();
-
-    // Records identified by other methods, one duplicate of the first database.
-    let other = crate::import::parse_test("TY  - JOUR\nTI  - Yoga for back pain: a randomised trial\nAU  - Moreau, Eli\nPY  - 2018\nDO  - 10.9999/yoga.5\nER  - \nTY  - JOUR\nTI  - Dancing and balance\nAU  - Ito, Fay\nPY  - 2020\nER  - \n", None).unwrap();
-    reviews.import(&id, Batch { kind: "other".into(), group: "other".into(), name: "Citation searching".into(), ..Default::default() }, other.records, &a, &NoLibrary).unwrap();
-
-    // An automatic rule: records before 1990 are excluded by "rules", counted as automation.
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.criteria.push(Criterion {
-        id: "c-old".into(),
-        label: "Published 1990 or later".into(),
-        stages: vec![Stage::Ta],
-        link: Some(MetadataLink { conditions: vec![Condition { field: "year".into(), op: "ge".into(), value: json!(1990) }], all: true, effect: "auto".into(), fails_when: false }),
-        ..Default::default()
-    });
-    // The 1987 survey is decided already, so the rule does not touch it; a new old record gets it.
-    reviews.save_protocol(&id, p, "Automatic exclusion before 1990", &a, false, &NoLibrary).unwrap();
-    let old = crate::import::parse_test("TY  - JOUR\nTI  - Exercise in 1970s factories\nAU  - Berg, Gus\nPY  - 1975\nER  - \n", None).unwrap();
-    let report = reviews.import(&id, Batch { kind: "file".into(), group: "databases".into(), name: "Second database".into(), ..Default::default() }, old.records, &a, &NoLibrary).unwrap();
-    assert_eq!(report.auto_excluded, 1);
-
-    // Full text for the included ones: one not retrieved, one excluded with a reason, the rest included.
-    let ft: Vec<String> = reviews.read(&id, |s, _| Ok(s.records.iter().filter(|r| s.eligible(r, Stage::Ft)).map(|r| r.id.clone()).collect())).unwrap();
-    assert_eq!(ft.len(), 4);
-    assert!(reviews.fulltext(&id, &ft[0], Some("notRetrieved"), None, None, &a).is_err());
-    reviews.fulltext(&id, &ft[0], Some("notRetrieved"), Some("Not available from the library"), None, &a).unwrap();
-    reviews.decide(&id, &[ft[1].clone()], Stage::Ft, Choice::Exclude, vec!["c-design".into()], "", "", vec![], &a).unwrap();
-    for r in &ft[2..] {
-        reviews.decide(&id, &[r.clone()], Stage::Ft, Choice::Include, vec![], "", "", vec![], &a).unwrap();
+    let first = f.run("review_decide", json!({ "rowId": survey, "person": "ann", "phase": "tiab", "decision": "out" }));
+    assert_eq!(first["state"], "pending");
+    let both = f.run("review_decide", json!({ "rowId": survey, "person": "bob", "phase": "tiab", "decision": "out" }));
+    assert_eq!((both["state"].as_str(), both["stage"].as_str()), (Some("agree"), Some("excluded")));
+    f.run("review_decide", json!({ "rowId": prison, "person": "ann", "phase": "tiab", "decision": "in" }));
+    let conflict = f.run("review_decide", json!({ "rowId": prison, "person": "bob", "phase": "tiab", "decision": "out" }));
+    assert_eq!(conflict["state"], "conflict");
+    assert!(f.fails("review_decide", json!({ "rowId": prison, "person": "eve", "phase": "tiab", "decision": "in" })).contains("not on this review's team"));
+    assert!(f.fails("review_conflicts", json!({ "person": "ann" })).contains("lead or an arbiter"));
+    let conflicts = f.run("review_conflicts", json!({ "person": "lead" }));
+    assert_eq!(conflicts.as_array().unwrap().len(), 1);
+    assert!(f.fails("review_resolve", json!({ "rowId": prison, "person": "ann", "phase": "tiab", "decision": "in" })).contains("Only the lead"));
+    f.run("review_resolve", json!({ "rowId": prison, "person": "lead", "phase": "tiab", "decision": "in" }));
+    // Full text: one not retrieved, the prison study excluded with a reason, the trials included.
+    f.run("review_records_retrieval", json!({ "rowId": trials[12], "status": "notRetrieved" }));
+    assert!(f.fails("review_resolve", json!({ "rowId": prison, "person": "lead", "phase": "ft", "decision": "out" })).contains("needs a reason"));
+    for p in ["ann", "bob"] {
+        f.run("review_decide", json!({ "rowId": prison, "person": p, "phase": "ft", "decision": "out", "reason": "design" }));
     }
-    let p = reviews.prisma(&id).unwrap();
-    assert_eq!(p.identified, 7, "{p:?}");
-    assert_eq!(p.databases.len(), 2);
-    // The citation-searching duplicate is removed too, but PRISMA counts duplicates in the databases column only.
-    assert_eq!(p.duplicates, 1);
-    assert_eq!(p.automation, 1);
-    assert_eq!(p.screened, 5);
-    assert_eq!(p.screening_excluded, 1);
-    assert_eq!(p.main.sought, 4);
-    assert_eq!(p.main.not_retrieved, 1);
-    assert_eq!(p.main.assessed, 3);
-    assert_eq!(p.main.excluded_reasons[0].name, "Wrong study design");
-    assert_eq!(p.main.included, 2);
-    assert_eq!(p.other.identified, 2);
-    assert_eq!(p.studies_included, 2);
-    assert!(crate::prisma::csv(&p).contains("Records screened,5"));
-
-    // The log replays to the same state: export, import into another store.
-    let file = reviews.export(&id, "review", &a).unwrap();
-    let other = Reviews::in_memory().unwrap();
-    let out = other.import_review_file(file["content"].as_str().unwrap()).unwrap();
-    assert_eq!(out["reviewId"], json!(id));
-    assert_eq!(other.prisma(&id).unwrap(), p);
-    // Importing again adds nothing.
-    assert_eq!(other.import_review_file(file["content"].as_str().unwrap()).unwrap()["added"], 0);
-    for kind in ["screening", "audit", "prisma", "template", "extraction", "extraction-long", "outcomes", "outcome-table", "revman"] {
-        assert!(!reviews.export(&id, kind, &a).unwrap()["content"].as_str().unwrap().is_empty(), "{kind}");
+    for row in &trials[..12] {
+        for p in ["ann", "bob"] {
+            f.run("review_decide", json!({ "rowId": row, "person": p, "phase": "ft", "decision": "in" }));
+        }
     }
-    let template = reviews.export(&id, "template", &a).unwrap();
-    let t = crate::export::read_template(template["content"].as_str().unwrap()).unwrap();
-    assert_eq!(t.criteria.len(), 12, "ten suggested and two added");
-}
+    // The audit trail names each reviewer.
+    let history = f.run("review_history", json!({ "rowId": prison }));
+    let who: Vec<(String, String)> = history.as_array().unwrap().iter().map(|h| (h["columnId"].as_str().unwrap().to_string(), h["actor"].as_str().unwrap_or("").to_string())).collect();
+    assert!(who.contains(&("tiab".into(), "ann".into())) && who.contains(&("tiab".into(), "bob".into())) && who.contains(&("tiabFinal".into(), "lead".into())), "{who:?}");
 
-#[test]
-fn concurrent_devices_merge_without_conflict() {
-    let (reviews, id, a, b, _) = setup();
-    import_ris(&reviews, &id, &a);
-    let file = reviews.export(&id, "review", &a).unwrap();
-    // A second device starts from the same log, then both screen independently.
-    let laptop = Reviews::in_memory().unwrap();
-    laptop.import_review_file(file["content"].as_str().unwrap()).unwrap();
-    let records = ids(&reviews, &id);
-    reviews.decide(&id, &[records[0].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-    laptop.decide(&id, &[records[0].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &b).unwrap();
-    laptop.note(&id, &records[1], "Check the population", None, &b).unwrap();
-    let from_laptop = laptop.events(&id).unwrap();
-    let from_desk = reviews.events(&id).unwrap();
-    reviews.merge(from_laptop).unwrap();
-    laptop.merge(from_desk).unwrap();
-    let a_state = State::replay(&id, reviews.events(&id).unwrap().iter());
-    let b_state = State::replay(&id, laptop.events(&id).unwrap().iter());
-    assert_eq!(a_state.events, b_state.events);
-    for (x, y) in a_state.records.iter().zip(&b_state.records) {
-        assert_eq!(a_state.status(x, Stage::Ta), b_state.status(y, Stage::Ta));
+    // PRISMA from the records database.
+    let p = f.run("review_prisma", json!({}));
+    assert_eq!(p["identified"], 20);
+    assert_eq!(p["duplicates"], 5);
+    assert_eq!(p["screened"], 15);
+    assert_eq!(p["excludedScreening"], 1);
+    assert_eq!(p["sought"], 14);
+    assert_eq!(p["notRetrieved"], 1);
+    assert_eq!(p["assessed"], 13);
+    assert_eq!(p["excludedFulltext"], 1);
+    assert_eq!(p["excludedReasons"], json!([["Not a controlled trial", 1]]));
+    assert_eq!(p["included"], 12);
+    assert_eq!(p["pending"], 0);
+    assert_eq!(p["databases"][0]["count"], 15);
+    assert_eq!(p["databases"][1]["count"], 5);
+
+    // Extraction: included records become library sources with an extraction row each.
+    let db = f.run("review_extraction_create", json!({}))["databaseId"].as_str().unwrap().to_string();
+    assert_eq!(f.run("review_extraction_include", json!({}))["added"], 12);
+    assert_eq!(f.run("review_extraction_include", json!({}))["added"], 0, "including again adds nothing");
+    let store = f.store();
+    let mut snapshot = store.database_snapshot_unresolved(&db).unwrap();
+    let rows = snapshot.window(&Default::default(), 0, 100).unwrap().rows;
+    let mut ops = Vec::new();
+    for row in &rows {
+        let source = store.source(&row.subject.as_ref().unwrap().id).unwrap().unwrap();
+        let i = (1..=13).find(|i| source.title() == trial_title(*i)).unwrap();
+        let (_, tpos, tneg, cpos, cneg, alloc) = BCG[i - 1];
+        for (col, v) in [("e1", json!(tpos)), ("n1", json!(tpos + tneg)), ("e2", json!(cpos)), ("n2", json!(cpos + cneg)), ("design", json!(if alloc == "random" { "RCT" } else { "Other" }))] {
+            ops.push(json!({ "type": "setCell", "rowId": row.id, "columnId": col, "value": v }));
+        }
     }
-    assert_eq!(reviews.summary(&id, &a).unwrap()["stages"]["ta"]["included"], 1);
+    let rev = store.database(&db).unwrap().unwrap().revision;
+    store.apply_database_ops(&db, rev, &serde_json::from_value::<Vec<key_store::databases::DatabaseOp>>(Json::Array(ops)).unwrap()).unwrap();
+    let analyses = f.run("review_analysis_save", json!({ "analysis": { "label": "Tuberculosis", "database": db,
+        "mapping": { "columns": { "e1": "e1", "n1": "n1", "e2": "e2", "n2": "n2" }, "subgroup": "design" }, "options": { "measure": "RR", "method": "reml" } } }));
+    let analysis = analyses[0]["id"].as_str().unwrap().to_string();
+    let result = f.run("review_analysis_run", json!({ "analysisId": analysis, "runner": "key" }))["result"].clone();
+    assert_eq!(result["studies"].as_array().unwrap().len(), 12);
+    assert_eq!(result["runner"], "key");
+    assert_eq!(result["subgroups"].as_array().unwrap().len(), 2);
+
+    // RoB 2: answers drive suggestions; an override needs a reason; the report cites the tool.
+    let setup = f.run("review_rob_setup", json!({ "toolId": "rob2" }));
+    assert_eq!(setup["added"], 12);
+    let tool_ref = store.find_duplicates_for(&[key_store::duplicates::Work { doi: Some("10.1136/bmj.l4898".into()), title: Some("RoB 2: a revised tool for assessing risk of bias in randomised trials".into()), year: Some(2019), ..Default::default() }]).unwrap();
+    assert!(!tool_ref[0].is_empty(), "the tool's paper is in the library for its citation token");
+    let assessments = f.run("review_rob_assessments", json!({ "toolId": "rob2" }));
+    let row = assessments[0]["rowId"].as_str().unwrap().to_string();
+    let answer = |item: &str, value: &str| f.run("review_rob_answer", json!({ "toolId": "rob2", "rowId": row, "person": "ann", "item": item, "value": value }));
+    answer("1.1", "Y");
+    answer("1.2", "Y");
+    let a = answer("1.3", "N");
+    assert_eq!(a["domains"][0]["suggested"], "low");
+    assert!(f.fails("review_rob_answer", json!({ "toolId": "rob2", "rowId": row, "person": "ann", "item": "2.3", "value": "Y" })).contains("not asked"));
+    answer("2.1", "Y");
+    let a = answer("2.2", "N");
+    assert_eq!(a["domains"][1]["open"], json!(["2.3", "2.6"]), "2.3 is asked once 2.1 says yes");
+    assert!(f.fails("review_rob_judge", json!({ "toolId": "rob2", "rowId": row, "person": "ann", "domain": "d1", "level": "high" })).contains("say why"));
+    f.run("review_rob_judge", json!({ "toolId": "rob2", "rowId": row, "person": "ann", "domain": "d1", "level": "some", "reason": "Sequence generation unclear in the trial report", "support": "p. 3: \"allocated by lot\"" }));
+    let a = f.run("review_rob_judge", json!({ "toolId": "rob2", "rowId": row, "person": "ann", "domain": "d1", "level": "low" }));
+    assert_eq!(a["domains"][0]["judgement"], "low");
+    // Answering 2.1 "N" makes 2.3 not asked: its answer (if any) clears.
+    let report = f.run("review_rob_report", json!({ "toolId": "rob2" }));
+    assert!(report["markdown"].as_str().unwrap().contains("[@sterne2019rob2]"));
+    let history = f.run("review_history", json!({ "toolId": "rob2", "rowId": row }));
+    assert!(history.as_array().unwrap().iter().any(|h| h["columnId"] == "d1.reason" && h["actor"] == "ann"));
+
+    // Outputs for documents.
+    let svg = f.run("review_output_render", json!({ "output": { "kind": "prisma" }, "target": "docx" }));
+    assert!(svg["html"].as_str().unwrap().contains("data:image/svg+xml;base64,"));
+    assert!(svg["figure"]["svg"].as_str().unwrap().contains("Studies included in review (n = 12)"));
+    assert_eq!(svg["bookmark"], "_KeyReview_prisma");
+    let docs = f.run("review_output_render", json!({ "output": { "kind": "prisma" }, "target": "googleDocs" }));
+    assert_eq!(docs["figure"]["format"], "png", "Google Docs gets PNG");
+    let tikz = f.run("review_output_insert", json!({ "output": { "id": "prisma", "kind": "prisma", "latex": "tikz" }, "target": "latex" }));
+    let latex = tikz["latex"].as_str().unwrap().to_string();
+    assert!(latex.contains("\\begin{tikzpicture}") && latex.contains("Studies included in review (n = 12)"));
+    assert_eq!(tikz["preamble"][1], "\\usetikzlibrary{positioning,arrows.meta,calc}");
+    let table = f.run("review_output_insert", json!({ "output": { "id": "studies", "kind": "studyTable", "columns": [
+        { "source": "records", "column": "year" }, { "source": format!("extraction:{db}"), "column": "design" }, { "source": "rob:rob2", "column": "d1.judgement", "label": "Randomization" }] }, "target": "latex" }));
+    let table_latex = table["latex"].as_str().unwrap().to_string();
+    assert!(table_latex.contains("\\textbf{Randomization}") && table_latex.contains("Aronson 1948 & 1948 & RCT & Low risk"), "{table_latex}");
+    let forest = f.run("review_output_render", json!({ "output": { "kind": "forest", "analysisId": analysis, "format": "png" }, "target": "note" }));
+    assert!(forest["figure"]["pngBase64"].as_str().unwrap().starts_with("iVBOR"));
+    let snippet = f.run("review_output_snippet", json!({ "section": "results.selection" }));
+    assert!(snippet["text"].as_str().unwrap().contains("Twelve") || snippet["text"].as_str().unwrap().contains("12 studies were included"));
+    // Refresh: a LaTeX document with both outputs; another trial gets included; refresh replaces them.
+    let document = format!("\\section{{Results}}\n{latex}\nText.\n{table_latex}");
+    f.run("review_decide", json!({ "rowId": trials[12], "person": "ann", "phase": "ft", "decision": "in" }));
+    f.run("review_decide", json!({ "rowId": trials[12], "person": "bob", "phase": "ft", "decision": "in" }));
+    let refreshed = f.run("review_output_refresh", json!({ "document": document, "target": "latex" }));
+    let after = refreshed["document"].as_str().unwrap();
+    assert_eq!(refreshed["refreshed"], json!(["prisma", "studies"]));
+    assert!(after.contains("Studies included in review (n = 13)") && after.starts_with("\\section{Results}\n") && after.contains("\nText.\n"));
+    assert_eq!(after.matches("\\begin{tikzpicture}").count(), 1);
 }
 
+/// The generated R script against the user's R (metafor), in a renv project prepared offline
+/// from the user's library, under the sandbox. Skipped (and said) when R or its packages are missing.
 #[test]
-fn pilots_assignment_and_agreement() {
-    let (reviews, id, a, b, _) = setup();
-    import_ris(&reviews, &id, &a);
-    let pilot = reviews.pilot_create(&id, Stage::Ta, 4, vec![a.clone(), b.clone()], "", Some(7), &a).unwrap();
-    assert_eq!(pilot.records.len(), 4);
-    for (i, r) in pilot.records.iter().enumerate() {
-        reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-        let v = if i == 0 { Choice::Exclude } else { Choice::Include };
-        reviews.decide(&id, &[r.clone()], Stage::Ta, v, vec![], "", "", vec![], &b).unwrap();
+fn r_runner_matches_key_on_dat_bcg() {
+    use crate::analysis::process::LocalProcess;
+    use crate::analysis::runtime::{self, Jobs};
+    use crate::analysis::{Runner, RunnerKind, key::KeyRunner, key::tests::bcg_input, project::Project};
+    let rt = runtime::detect(RunnerKind::R);
+    if !rt.found || !["metafor", "jsonlite", "renv"].iter().all(|p| rt.has(p)) {
+        eprintln!("SKIPPED r_runner_matches_key_on_dat_bcg: R with metafor, jsonlite and renv is not installed ({rt:?})");
+        return;
     }
-    let ag = reviews.agreement(&id, Stage::Ta, Some(&pilot.id)).unwrap();
-    assert_eq!(ag["overall"]["n"], 4);
-    assert!((ag["overall"]["percent"].as_f64().unwrap() - 75.0).abs() < 1e-9);
-    assert_eq!(ag["disagreements"].as_array().unwrap().len(), 1);
-    reviews.pilot_set_open(&id, &pilot.id, false, &a).unwrap();
-    // Split the rest: everything left goes to exactly one reviewer, with all double-screened.
-    let split = reviews.assign(&id, Stage::Ta, "split", vec![Share { id: a.clone(), share: 1.0 }, Share { id: b.clone(), share: 1.0 }], 1.0, Some(3), &a).unwrap();
-    assert_eq!(split.snapshot.len(), 1);
-    assert!(split.snapshot.values().all(|v| v.len() == 2));
-    let half = reviews.assign(&id, Stage::Ta, "split", vec![Share { id: a.clone(), share: 3.0 }, Share { id: b.clone(), share: 1.0 }], 0.0, Some(3), &a).unwrap();
-    assert!(half.snapshot.values().all(|v| v.len() == 1));
-}
-
-#[test]
-fn extraction_and_meta_analysis_from_extracted_outcomes() {
-    let (reviews, id, a, _, _) = setup();
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.rules.ta.reviewers = 1;
-    p.forms.push(crate::templates::outcomes_form());
-    reviews.save_protocol(&id, p, "", &a, false, &NoLibrary).unwrap();
-    import_ris(&reviews, &id, &a);
-    let records = ids(&reviews, &id);
-    // Three BCG trials (metafor's dat.bcg rows 1–3) as extracted outcome data.
-    let data = [(4., 123., 11., 139.), (6., 306., 29., 303.), (3., 231., 11., 220.)];
-    for (r, (e1, n1, e2, n2)) in records.iter().zip(data) {
-        reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-        reviews.decide(&id, &[r.clone()], Stage::Ft, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-        let row = json!([{ "outcome": "Tuberculosis", "type": "Dichotomous", "e1": e1, "n1": n1, "e2": e2, "n2": n2 }]);
-        // The outcomes table asks for a quote: the form cannot be completed without one.
-        reviews.extract(&id, r, "f-outcomes", "outcomes", row.clone(), "", None, None, None, false, false, &a).unwrap();
-        assert!(reviews.complete_form(&id, r, "f-outcomes", &a).unwrap_err().contains("quote"));
-        reviews.extract(&id, r, "f-outcomes", "outcomes", row, "Table 2", Some(4), None, None, false, false, &a).unwrap();
-        reviews.complete_form(&id, r, "f-outcomes", &a).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::new(dir.path(), "BCG");
+    let input = bcg_input("RR", "reml");
+    let jobs = Jobs::new(std::sync::Arc::new(LocalProcess::new()));
+    let plan = runtime::plan(&rt);
+    assert!(!plan.network, "everything is in the user's library: no download");
+    let prepared = jobs.wait(&runtime::start_prepare(&jobs, &project, &input, &rt, &plan).unwrap()).unwrap();
+    assert!(prepared.ok, "{prepared:?}");
+    assert!(project.root.join("r/renv.lock").is_file() && std::fs::read_to_string(project.root.join("r/renv.lock")).unwrap().contains("\"metafor\""));
+    let run = jobs.wait(&runtime::start_run(&jobs, &project, &input, &rt).unwrap()).unwrap();
+    assert!(run.ok, "{run:?}");
+    let r = run.result.unwrap();
+    let k = KeyRunner.run(&input).unwrap();
+    assert_eq!(r.runner, RunnerKind::R);
+    assert!(r.engine.starts_with("metafor"));
+    for (a, b, what) in [(r.pooled.estimate, k.pooled.estimate, "estimate"), (r.pooled.se, k.pooled.se, "se"), (r.heterogeneity.tau2, k.heterogeneity.tau2, "tau2"), (r.heterogeneity.i2, k.heterogeneity.i2, "I2"), (r.egger.as_ref().unwrap().p, k.egger.as_ref().unwrap().p, "Egger p"), (r.subgroup_test.as_ref().unwrap().statistic, k.subgroup_test.as_ref().unwrap().statistic, "subgroup Q")] {
+        assert!((a - b).abs() < 1e-4, "{what}: R {a} vs Key {b}");
     }
-    let choices = reviews.outcome_choices(&id).unwrap();
-    assert_eq!(choices.len(), 1);
-    assert_eq!(choices[0].studies, 3);
-    let request = crate::export::AnalysisRequest { outcome: "Tuberculosis".into(), timepoint: None, options: crate::meta::Options { measure: crate::meta::Measure::RR, method: crate::meta::Method::Dl, hartung_knapp: false, level: 0.95 }, subgroups: false };
-    let out = reviews.analyse(&id, &request).unwrap();
-    // rma(ai=tpos, bi=tneg, ci=cpos, di=cneg, data=dat.bcg[1:3,], measure="RR", method="DL")
-    let est = out["analysis"]["main"]["estimate"].as_f64().unwrap();
-    assert!((est - -1.33023414924).abs() < 1e-9, "{est}");
-    let csv = reviews.export(&id, "outcomes", &a).unwrap();
-    assert!(csv["content"].as_str().unwrap().contains("Tuberculosis"));
-    let view = reviews.extraction_view(&id, &records[0], &a).unwrap();
-    assert_eq!(view["values"]["f-outcomes/outcomes"]["mine"]["quote"], "Table 2");
+    assert_eq!(r.leave_one_out.len(), 13);
+    assert!(r.log.as_deref().is_some_and(|l| l.starts_with("logs/r-")));
+    assert!(r.script_hash.is_some());
 }
 
-/// A varied invented title (real titles share few words; identical templates would make every
-/// record a near-duplicate of every other).
-fn invented_title(i: usize) -> String {
-    const SYLLABLES: [&str; 16] = ["ka", "lo", "mi", "ne", "ru", "sa", "ti", "vo", "ber", "dan", "fel", "gor", "hul", "jin", "mar", "pex"];
-    let mut rng = crate::events::Rng::new(i as u64 + 1);
-    let words: Vec<String> = (0..8).map(|_| (0..3).map(|_| SYLLABLES[rng.below(16)]).collect::<String>()).collect();
-    format!("{} topic {}", words.join(" "), i % 97)
-}
-
-/// Screening stays instant at 20,000 records: replaying the log, the summary, a list page, the
-/// queue and one record. Times are printed; limits leave room for a debug build.
+/// The generated Python script (PyMARE) in a uv environment the runner prepares, pinned in
+/// requirements.lock, against Key on dat.bcg (which matches metafor). Installing PyMARE needs
+/// PyPI once; `KEY_REVIEW_UV_CACHE` points uv at a shared cache so later runs reuse it. Skipped
+/// (and said) when uv or Python is missing.
 #[test]
-fn perf_twenty_thousand_records() {
-    let reviews = Reviews::in_memory().unwrap();
-    let (id, a) = reviews.create("Large review", "Ana", None).unwrap();
-    let n = 20_000;
-    let records: Vec<RecordMeta> = (0..n)
-        .map(|i| RecordMeta {
-            id: crate::events::uuid7(),
-            title: invented_title(i),
-            abstract_text: "An invented abstract about movement, health and many other words that make it long enough to be realistic. ".repeat(4),
-            authors: vec![format!("Author{i}, A."), "Second, B.".into()],
-            year: Some(1980 + (i % 45) as i64),
-            doi: format!("10.9999/inv.{i}"),
-            ..Default::default()
-        })
-        .collect();
-    let t = Instant::now();
-    reviews.import(&id, Batch { kind: "file".into(), group: "databases".into(), name: "Big database".into(), ..Default::default() }, records, &a, &NoLibrary).unwrap();
-    let import_ms = t.elapsed().as_millis();
-    let all = ids(&reviews, &id);
-    let t = Instant::now();
-    for r in all.iter().take(5000) {
-        reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Exclude, vec![], "", "", vec![], &a).unwrap();
+fn python_runner_matches_key_on_dat_bcg() {
+    use crate::analysis::process::LocalProcess;
+    use crate::analysis::runtime::{self, Jobs};
+    use crate::analysis::{Runner, RunnerKind, key::KeyRunner, key::tests::bcg_input, project::Project};
+    let rt = runtime::detect(RunnerKind::Python);
+    if !rt.found || rt.manager.is_none() {
+        eprintln!("SKIPPED python_runner_matches_key_on_dat_bcg: uv and Python are not installed ({rt:?})");
+        return;
     }
-    let decide_ms = t.elapsed().as_millis();
-    let events = reviews.events(&id).unwrap();
-    let t = Instant::now();
-    let state = State::replay(&id, events.iter());
-    let replay_ms = t.elapsed().as_millis();
-    assert_eq!(state.records.len(), n);
-    let t = Instant::now();
-    let summary = reviews.summary(&id, &a).unwrap();
-    let summary_ms = t.elapsed().as_millis();
-    assert_eq!(summary["stages"]["ta"]["excluded"], 5000);
-    let t = Instant::now();
-    let page = reviews.list(&id, &a, &ListQuery { stage: Some(Stage::Ta), filter: "mine".into(), limit: 100, ..Default::default() }, &NoLibrary).unwrap();
-    let list_ms = t.elapsed().as_millis();
-    assert_eq!(page["total"], 15000);
-    let t = Instant::now();
-    let found = reviews.list(&id, &a, &ListQuery { stage: Some(Stage::Ta), text: "topic 42".into(), limit: 100, ..Default::default() }, &NoLibrary).unwrap();
-    let search_ms = t.elapsed().as_millis();
-    assert!(found["total"].as_u64().unwrap() > 100);
-    let t = Instant::now();
-    let queue = reviews.queue(&id, &a, Stage::Ta, "").unwrap();
-    let queue_ms = t.elapsed().as_millis();
-    assert_eq!(queue.len(), 15000);
-    let t = Instant::now();
-    let view: Json = reviews.record_view(&id, &queue[0], &a, Stage::Ta, &NoLibrary).unwrap();
-    reviews.decide(&id, &[queue[0].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-    let record_ms = t.elapsed().as_millis();
-    assert!(view["meta"]["title"].as_str().is_some());
-    eprintln!("20k records: import {import_ms} ms, 5000 decisions {decide_ms} ms, replay {replay_ms} ms, summary {summary_ms} ms, list {list_ms} ms, search {search_ms} ms, queue {queue_ms} ms, record+decide {record_ms} ms");
-    assert!(record_ms < 250, "one record and a decision took {record_ms} ms");
-    assert!(list_ms < 1000 && queue_ms < 1000 && summary_ms < 1500 && replay_ms < 5000);
-    // std-A: the reporting views read the whole review too.
-    let t = Instant::now();
-    let checklist = reviews.checklist(&id, &Default::default()).unwrap();
-    let doc = reviews.protocol_doc(&id).unwrap();
-    let report = reviews.search_report(&id, &Default::default()).unwrap();
-    let reporting_ms = t.elapsed().as_millis();
-    assert_eq!(checklist["lists"][0]["items"].as_array().unwrap().len(), 42);
-    assert!(doc["fields"].is_array() && report["sources"].is_array());
-    eprintln!("20k records: checklist + protocol + search report {reporting_ms} ms");
-    assert!(reporting_ms < 1500, "reporting took {reporting_ms} ms");
+    if std::env::var_os("KEY_REVIEW_UV_CACHE").is_none() {
+        if let Some(home) = std::env::var_os("HOME") {
+            // SAFETY: set before any thread of this test reads the environment.
+            unsafe { std::env::set_var("KEY_REVIEW_UV_CACHE", std::path::PathBuf::from(home).join(".cache/uv")) };
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::new(dir.path(), "BCG");
+    let jobs = Jobs::new(std::sync::Arc::new(LocalProcess::new()));
+    for method in ["reml", "dl", "fe"] {
+        let input = bcg_input("RR", method);
+        let plan = runtime::plan(&rt);
+        if !runtime::prepared(&project, RunnerKind::Python) {
+            let prepared = jobs.wait(&runtime::start_prepare(&jobs, &project, &input, &rt, &plan).unwrap()).unwrap();
+            assert!(prepared.ok, "{prepared:?}");
+            assert!(std::fs::read_to_string(project.root.join("python/requirements.lock")).unwrap().contains("pymare=="));
+        }
+        let run = jobs.wait(&runtime::start_run(&jobs, &project, &input, &rt).unwrap()).unwrap();
+        assert!(run.ok, "{method}: {run:?}");
+        let p = run.result.unwrap();
+        let k = KeyRunner.run(&input).unwrap();
+        assert!(p.engine.starts_with("PyMARE"));
+        for (a, b, what) in [(p.pooled.estimate, k.pooled.estimate, "estimate"), (p.pooled.se, k.pooled.se, "se"), (p.heterogeneity.tau2, k.heterogeneity.tau2, "tau2"), (p.heterogeneity.i2, k.heterogeneity.i2, "I2"), (p.heterogeneity.q, k.heterogeneity.q, "Q")] {
+            assert!((a - b).abs() < 1e-4, "{method} {what}: Python {a} vs Key {b}");
+        }
+    }
 }
 
+/// The TikZ PRISMA compiles with pdflatex (skipped when TeX is not installed).
 #[test]
-fn a_stricter_rule_applies_from_then_on() {
-    let reviews = Reviews::in_memory().unwrap();
-    let (id, a) = reviews.create("Solo then dual", "Ana", None).unwrap();
-    let parsed = crate::import::parse_test(RIS, None).unwrap();
-    reviews.import(&id, Batch { kind: "file".into(), group: "databases".into(), name: "Db".into(), ..Default::default() }, parsed.records, &a, &NoLibrary).unwrap();
-    let records = ids(&reviews, &id);
-    reviews.decide(&id, &[records[0].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.rules.ta.reviewers = 2;
-    reviews.save_protocol(&id, p, "Two reviewers from now on", &a, false, &NoLibrary).unwrap();
-    reviews.decide(&id, &[records[1].clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
-    let s = reviews.summary(&id, &a).unwrap();
-    // The record decided under version 1 stays included; the one decided under version 2 waits.
-    assert_eq!(s["stages"]["ta"]["included"], 1);
-    assert_eq!(s["stages"]["ta"]["partial"], 1);
-}
-
-
-/// A review written before criteria and reasons were one list: its reasons become criteria (the
-/// one a criterion named collapses into it), old decisions resolve to the criteria, PRISMA counts
-/// the same reasons, and the migration is recorded once as an event, not by rewriting history.
-#[test]
-fn old_reviews_merge_reasons_into_criteria() {
-    let review = "0190a000-0000-7000-8000-000000000001";
-    let ev = |n: u64, kind: &str, actor: &str, record: Option<&str>, payload: Json| -> Json {
-        json!({ "id": format!("0190a000-0000-7000-8000-{n:012}"), "reviewId": review, "at": 1_700_000_000_000u64 + n, "actor": actor, "device": "old", "kind": kind, "version": "0190a000-0000-7000-8000-000000000003", "recordId": record, "payload": payload })
+fn prisma_tikz_compiles() {
+    let Some(pdflatex) = crate::analysis::process::which("pdflatex").or_else(|| Some(std::path::PathBuf::from("/Library/TeX/texbin/pdflatex")).filter(|p| p.is_file())) else {
+        eprintln!("SKIPPED prisma_tikz_compiles: pdflatex is not installed");
+        return;
     };
-    let old_protocol = json!({
-        "rules": { "ta": { "reviewers": 1, "reasons": "none", "maybe": true }, "ft": { "reviewers": 1, "reasons": "one", "maybe": false }, "blind": true, "conflicts": "consensus", "extractors": 1, "suggestions": true },
-        "criteria": [
-            { "id": "c-animal", "kind": "exclude", "label": "Animal studies", "stages": ["ta", "ft"], "reasonId": "r-population" },
-            { "id": "c-rct", "kind": "include", "label": "Randomised controlled trial", "stages": ["ta", "ft"] }
-        ],
-        "reasons": [
-            { "id": "r-design", "label": "Wrong study design" },
-            { "id": "r-population", "label": "Wrong population" },
-            { "id": "r-custom", "label": "Not in English" }
-        ]
-    });
-    let records = json!([{ "id": "rec-1", "title": "Mice on wheels" }, { "id": "rec-2", "title": "A cohort of walkers" }, { "id": "rec-3", "title": "Un essai" }]);
-    let mut events = vec![
-        ev(1, "review.create", "m1", None, json!({ "name": "Old review" })),
-        ev(2, "team.set", "m1", None, json!({ "members": [{ "id": "m1", "name": "Ana", "roles": ["owner", "reviewer"] }] })),
-        ev(3, "protocol.set", "m1", None, json!({ "protocol": old_protocol, "note": "Created" })),
-        ev(4, "batch.add", "m1", None, json!({ "batch": { "id": "b1", "kind": "file", "group": "databases", "name": "Db", "count": 3 } })),
-        ev(5, "records.add", "system", None, json!({ "batchId": "b1", "records": records })),
-    ];
-    for (n, rec) in ["rec-1", "rec-2", "rec-3"].iter().enumerate() {
-        events.push(ev(10 + n as u64, "decision", "m1", Some(rec), json!({ "stage": "ta", "value": "include", "reasons": [] })));
-    }
-    events.push(ev(20, "decision", "m1", Some("rec-1"), json!({ "stage": "ft", "value": "exclude", "reasons": ["r-population"] })));
-    events.push(ev(21, "decision", "m1", Some("rec-2"), json!({ "stage": "ft", "value": "exclude", "reasons": ["r-design"] })));
-    events.push(ev(22, "decision", "m1", Some("rec-3"), json!({ "stage": "ft", "value": "exclude", "reasons": ["r-custom"] })));
-    let file = json!({ "format": "key-review", "version": 1, "events": events }).to_string();
-    let reviews = Reviews::in_memory().unwrap();
-    reviews.import_review_file(&file).unwrap();
-    let protocol = reviews.read(review, |s, _| Ok(s.protocol.clone())).unwrap();
-    assert!(protocol.reasons.is_empty());
-    let order: Vec<&str> = protocol.criteria.iter().map(|c| c.id.as_str()).collect();
-    // The old reasons' order is the hierarchy: design, then the animal criterion (it gave
-    // "Wrong population"), then the custom reason; the RCT criterion gave no reason and comes last.
-    assert_eq!(order, ["c-design", "c-animal", "c-custom", "c-rct"]);
-    let animal = protocol.criterion("c-animal").unwrap();
-    assert_eq!(animal.label, "Not animal studies");
-    assert_eq!(animal.reason_text(), "Wrong population");
-    assert_eq!(animal.element, "population");
-    assert_eq!(protocol.criterion("c-custom").unwrap().reason_text(), "Not in English");
-    assert_eq!(protocol.criterion("c-rct").unwrap().reason_text(), "Not met: randomised controlled trial");
-    // PRISMA counts by the same wording as before.
-    let p = reviews.prisma(review).unwrap();
-    let names: Vec<(String, usize)> = p.main.excluded_reasons.iter().map(|n| (n.name.clone(), n.count)).collect();
-    assert_eq!(names, [("Wrong study design".to_string(), 1), ("Wrong population".to_string(), 1), ("Not in English".to_string(), 1)]);
-    // Old decisions name the criteria now.
-    let view = reviews.record_view(review, "rec-1", "m1", Stage::Ft, &NoLibrary).unwrap();
-    assert_eq!(view["mine"]["reasons"], json!(["c-animal"]));
-    // The migration is two events (an alias map and an amended protocol), written once.
-    let logged = reviews.events(review).unwrap();
-    assert_eq!(logged.iter().filter(|e| e.kind == "criteria.alias").count(), 1);
-    assert_eq!(logged.len(), events.len() + 2);
-    assert_eq!(reviews.summary(review, "m1").unwrap()["versionNumber"], 1);
-    let again = Reviews::in_memory().unwrap();
-    again.import_review_file(&reviews.export(review, "review", "m1").unwrap()["content"].as_str().unwrap().to_string()).unwrap();
-    assert_eq!(again.events(review).unwrap().len(), logged.len());
-    assert_eq!(again.prisma(review).unwrap(), p);
-    // Picking a criterion as the reason works on the migrated review.
-    reviews.decide(review, &["rec-3".into()], Stage::Ft, Choice::Exclude, vec!["c-design".into()], "", "", vec![], "m1").unwrap();
-    assert_eq!(reviews.prisma(review).unwrap().main.excluded_reasons[0].count, 2);
-    // An old template reads the same way, and a new one round-trips.
-    let old_template = json!({ "format": "key-review-template", "version": 1, "protocol": old_protocol }).to_string();
-    let t = crate::export::read_template(&old_template).unwrap();
-    assert_eq!(t.criteria.len(), 4);
-    let text = crate::export::template_json(&t).unwrap();
-    assert!(!text.contains("\"reasons\": ["), "no separate reasons list is written");
-    assert_eq!(crate::export::read_template(&text).unwrap().criteria, t.criteria);
+    let t = crate::outputs::prisma::tikz(&crate::outputs::prisma::tests::sample(), "key-review:t/prisma");
+    let dir = tempfile::tempdir().unwrap();
+    let doc = format!("\\documentclass{{article}}\n{}\n\\begin{{document}}\n{}\\end{{document}}\n", t.preamble.join("\n"), t.body.replace("[@page2021prisma]", "(Page et al. 2021)"));
+    std::fs::write(dir.path().join("p.tex"), doc).unwrap();
+    let out = std::process::Command::new(pdflatex).args(["-interaction=nonstopmode", "-halt-on-error", "p.tex"]).current_dir(dir.path()).output().unwrap();
+    assert!(out.status.success() && dir.path().join("p.pdf").is_file(), "{}", String::from_utf8_lossy(&out.stdout));
 }
 
+/// Writes every figure as SVG and PNG to `$KEY_REVIEW_SPECIMENS` for a visual check
+/// (`cargo test --lib specimens -- --ignored`).
 #[test]
-fn different_criteria_are_not_a_conflict() {
-    let (reviews, id, a, b, _) = setup();
-    import_ris(&reviews, &id, &a);
-    let r = ids(&reviews, &id)[0].clone();
-    for who in [&a, &b] {
-        reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], who).unwrap();
+#[ignore]
+fn specimens() {
+    use crate::analysis::{Runner, key::{KeyRunner, tests::bcg_input}};
+    use crate::outputs::{figures, png, prisma};
+    let Ok(dir) = std::env::var("KEY_REVIEW_SPECIMENS") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let r = KeyRunner.run(&bcg_input("RR", "reml")).unwrap();
+    let tool = crate::rob::tool("rob2").unwrap();
+    let levels = ["low", "some", "high"];
+    let assessments: Vec<_> = (0..8).map(|i| {
+        let mut cells = serde_json::Map::new();
+        cells.insert("study".into(), json!(format!("{} {}", ["Aronson", "Ferguson", "Rosenthal", "Hart", "Frimodt-Moller", "Stein", "Vandiviere", "TPT Madras"][i], 1948 + i * 3)));
+        for d in 0..5 {
+            cells.insert(format!("d{}.judgement", d + 1), json!(levels[(i * 7 + d * 3) % 5 % 3]));
+        }
+        cells.insert("overall.judgement".into(), json!(levels[i % 3]));
+        crate::rob::db::assessment(&tool, &format!("r{i}"), &cells, None)
+    }).collect();
+    let p = prisma::tests::sample();
+    for (name, svg) in [
+        ("forest", figures::forest(&r, "BCG vaccine and tuberculosis")),
+        ("funnel", figures::funnel(&r, "BCG vaccine and tuberculosis")),
+        ("prisma", prisma::svg(&p)),
+        ("rob-traffic", figures::rob_traffic(&tool, &assessments)),
+        ("rob-summary", figures::rob_summary(&tool, &assessments)),
+        ("coverage", figures::coverage(&p)),
+    ] {
+        let text = svg.finish();
+        std::fs::write(dir.join(format!("{name}.svg")), &text).unwrap();
+        std::fs::write(dir.join(format!("{name}.png")), png::render(&text, 2.0).unwrap()).unwrap();
     }
-    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
-    p.rules.ft.reviewers = 2;
-    reviews.save_protocol(&id, p, "Two reviewers at full text", &a, false, &NoLibrary).unwrap();
-    reviews.decide(&id, &[r.clone()], Stage::Ft, Choice::Exclude, vec!["c-population".into()], "", "", vec![], &a).unwrap();
-    reviews.decide(&id, &[r.clone()], Stage::Ft, Choice::Exclude, vec!["c-design".into()], "", "", vec![], &b).unwrap();
-    let view = reviews.record_view(&id, &r, &a, Stage::Ft, &NoLibrary).unwrap();
-    assert_eq!(view["status"]["name"], "excluded");
-    assert_eq!(view["reasonsDiffer"], true);
-    // PRISMA reports the criterion highest in the list.
-    assert_eq!(reviews.prisma(&id).unwrap().main.excluded_reasons[0].name, "Wrong population");
 }

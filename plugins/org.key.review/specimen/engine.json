@@ -1,0 +1,4146 @@
+{
+ "review_summary": {
+  "review": {
+   "id": "rv_fe88cfa6df7aa22a04f61a69",
+   "name": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis",
+   "createdAt": 1796132601120,
+   "createdBy": "p1",
+   "archived": false,
+   "updatedAt": 1796132601268
+  },
+  "protocol": {
+   "question": {
+    "framework": "pico",
+    "parts": {},
+    "text": ""
+   },
+   "registration": "",
+   "notes": "",
+   "rules": {
+    "ta": {
+     "reviewers": 2,
+     "reasons": "none",
+     "maybeReasons": "none",
+     "maybe": true
+    },
+    "ft": {
+     "reviewers": 2,
+     "reasons": "first",
+     "maybeReasons": "none",
+     "maybe": false
+    },
+    "blind": true,
+    "conflicts": "consensus",
+    "quoteRequired": false,
+    "extractors": 1,
+    "aiAssist": false,
+    "suggestions": true,
+    "autoAdvance": true,
+    "sourceDefault": "none",
+    "mirrorMarks": false,
+    "linkedSync": "ask"
+   },
+   "criteria": [],
+   "keywords": {
+    "include": [],
+    "exclude": []
+   },
+   "labels": [
+    "Background",
+    "Check later"
+   ],
+   "labelKeys": {
+    "Background": "b",
+    "Check later": "l"
+   },
+   "forms": [
+    {
+     "id": "f-characteristics",
+     "name": "Study characteristics",
+     "kind": "characteristics",
+     "sections": [
+      {
+       "id": "s-identification",
+       "title": "Identification",
+       "guidance": "",
+       "fields": [
+        {
+         "id": "study_id",
+         "label": "Study ID",
+         "kind": "text",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "country",
+         "label": "Country or countries",
+         "kind": "text",
+         "guidance": "Where participants were recruited.",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "funding",
+         "label": "Funding source",
+         "kind": "longtext",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        }
+       ],
+       "showWhen": null
+      },
+      {
+       "id": "s-methods",
+       "title": "Methods",
+       "guidance": "",
+       "fields": [
+        {
+         "id": "design",
+         "label": "Study design",
+         "kind": "choice",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [
+          "Randomised controlled trial",
+          "Cluster randomised trial",
+          "Non-randomised trial",
+          "Cohort",
+          "Case-control",
+          "Cross-sectional",
+          "Other"
+         ],
+         "unit": "",
+         "columns": [],
+         "role": "subgroup",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "setting",
+         "label": "Setting",
+         "kind": "text",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "start",
+         "label": "Start of recruitment",
+         "kind": "date",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "followup",
+         "label": "Length of follow-up",
+         "kind": "number",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "months",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        }
+       ],
+       "showWhen": null
+      },
+      {
+       "id": "s-participants",
+       "title": "Participants",
+       "guidance": "",
+       "fields": [
+        {
+         "id": "n_total",
+         "label": "Participants randomised or enrolled",
+         "kind": "number",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "age",
+         "label": "Mean or median age",
+         "kind": "number",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "years",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        },
+        {
+         "id": "inclusion",
+         "label": "Inclusion criteria as reported",
+         "kind": "longtext",
+         "guidance": "",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        }
+       ],
+       "showWhen": null
+      },
+      {
+       "id": "s-interventions",
+       "title": "Interventions",
+       "guidance": "",
+       "fields": [
+        {
+         "id": "arms",
+         "label": "Arms",
+         "kind": "table",
+         "guidance": "One row per arm or group.",
+         "required": false,
+         "quote": false,
+         "options": [],
+         "unit": "",
+         "columns": [
+          {
+           "id": "arm",
+           "label": "Arm",
+           "kind": "text",
+           "guidance": "",
+           "required": false,
+           "quote": false,
+           "options": [],
+           "unit": "",
+           "columns": [],
+           "role": "",
+           "source": "",
+           "showWhen": null,
+           "checks": []
+          },
+          {
+           "id": "description",
+           "label": "Description",
+           "kind": "longtext",
+           "guidance": "",
+           "required": false,
+           "quote": false,
+           "options": [],
+           "unit": "",
+           "columns": [],
+           "role": "",
+           "source": "",
+           "showWhen": null,
+           "checks": []
+          },
+          {
+           "id": "n",
+           "label": "Participants",
+           "kind": "number",
+           "guidance": "",
+           "required": false,
+           "quote": false,
+           "options": [],
+           "unit": "",
+           "columns": [],
+           "role": "",
+           "source": "",
+           "showWhen": null,
+           "checks": []
+          }
+         ],
+         "role": "",
+         "source": "",
+         "showWhen": null,
+         "checks": []
+        }
+       ],
+       "showWhen": null
+      }
+     ]
+    }
+   ],
+   "shortcuts": {}
+  },
+  "version": "665e72e9-5d42-724d-8803-0edff5506fb4",
+  "versionNumber": 1,
+  "versionHasDecisions": true,
+  "versions": [
+   {
+    "id": "665e72e9-5d42-724d-8803-0edff5506fb4",
+    "number": 1,
+    "at": 1796132601120,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "note": "Created",
+    "decisions": 24
+   }
+  ],
+  "team": [
+   {
+    "id": "p1",
+    "name": "Ana Example",
+    "roles": [
+     "owner",
+     "reviewer"
+    ],
+    "initials": "AE"
+   },
+   {
+    "id": "p_ux2",
+    "name": "Ben Example",
+    "roles": [
+     "reviewer"
+    ],
+    "initials": "BE"
+   }
+  ],
+  "viewer": {
+   "id": "p1",
+   "name": "Ana Example",
+   "roles": [
+    "owner",
+    "reviewer"
+   ],
+   "initials": "AE"
+  },
+  "canResolve": true,
+  "batches": [
+   {
+    "batch": {
+     "id": "s1",
+     "kind": "database",
+     "group": "databases",
+     "name": "Example database",
+     "fileName": "",
+     "strategy": "",
+     "searchedAt": "",
+     "count": 40,
+     "perSource": {},
+     "dbRunId": "",
+     "duplicatesRemoved": 0,
+     "note": "",
+     "at": 1796132601128,
+     "actor": "system"
+    },
+    "records": 40,
+    "duplicates": 0,
+    "removed": false,
+    "actorName": "Key"
+   }
+  ],
+  "records": 40,
+  "active": 40,
+  "duplicates": 0,
+  "openPairs": 0,
+  "stages": {
+   "ta": {
+    "eligible": 40,
+    "done": 7,
+    "mine": 28,
+    "flagged": 0,
+    "awaiting": 0,
+    "undecided": 28,
+    "partial": 0,
+    "conflicts": 5,
+    "included": 6,
+    "excluded": 1,
+    "maybe": 0,
+    "notRetrieved": 0
+   },
+   "ft": {
+    "eligible": 6,
+    "done": 0,
+    "mine": 6,
+    "flagged": 0,
+    "awaiting": 6,
+    "undecided": 6,
+    "partial": 0,
+    "conflicts": 0,
+    "included": 0,
+    "excluded": 0,
+    "maybe": 0,
+    "notRetrieved": 0
+   }
+  },
+  "included": 0,
+  "extraction": {
+   "studies": 0,
+   "started": 0,
+   "mine": 0
+  },
+  "pilots": [],
+  "assignments": [
+   {
+    "stage": "ta",
+    "assignment": null,
+    "counts": {}
+   },
+   {
+    "stage": "ft",
+    "assignment": null,
+    "counts": {}
+   }
+  ],
+  "analyses": [],
+  "events": 29,
+  "labelsInUse": [],
+  "labelCounts": {},
+  "originsToCheck": [],
+  "searches": [],
+  "labelKeys": {
+   "Background": "b",
+   "Check later": "l"
+  },
+  "removedByHand": 0,
+  "missingAbstracts": 0,
+  "filledAbstracts": 0,
+  "otherReasons": [],
+  "fulltexts": {
+   "need": 6,
+   "have": 0
+  },
+  "reporting": {
+   "locked": false,
+   "registration": null,
+   "reviewType": "systematic",
+   "deviations": 0
+  }
+ },
+ "review_queue": [
+  "553bc3bd913b3d405ae3b985",
+  "2826768780ecf7109ab2d27d",
+  "d09bc1c5003cbe59d841648e",
+  "6cfa5f39ee26d795342046f0",
+  "94f40c8526036183e4972d2b",
+  "e0601c36642323de113eab37",
+  "4ab19aafe5c8afdc02cdeff4",
+  "b6351f7447fa6117828f8622",
+  "29d695160e4713b550f40c80",
+  "758168ab7784c7d95f00e256",
+  "f5c957c30aa8572750611c75",
+  "a4410d0516acafa07f84f63d",
+  "0d5ee932792ec993cab47954",
+  "c201ee4277801480167165cd",
+  "20604c5c0fbe850dd8d50545",
+  "6548f5173a17be89e5c38928",
+  "2e9b5753435cfb4e6c209a1d",
+  "b05aaa3e513cee8d83cf694e",
+  "57fa6e237193d2f233343ba6",
+  "16894b93b0fbf1088c5f1cb4",
+  "142bb84b619148a809e969d9",
+  "84f0329e856a74b8456e000d",
+  "a2c073fd47fa0b0e8acdc35d",
+  "0d5cd814b66d3c42d53aaa17",
+  "eb1879049b8cd422e8cd639a",
+  "736151b47988d9607454b62b",
+  "05a4fec5df431853f3b0a37b",
+  "07dea42a0a33bcd5891b8dab"
+ ],
+ "review_conduct": {
+  "reviewType": "systematic",
+  "warnings": [
+   {
+    "id": "screening-pilot",
+    "standard": "Campbell 4 · MECIR C39",
+    "title": "No calibration round",
+    "message": "Reviewers usually screen a small shared sample first and compare decisions, so everyone reads the criteria the same way before the main round.",
+    "fix": "Start a pilot round (Setup › Team and rules)",
+    "action": "setup",
+    "link": "https://www.campbellcollaboration.org/methods/standards/",
+    "severity": "info"
+   },
+   {
+    "id": "two-databases",
+    "standard": "MECIR C24–C25 · Campbell 3",
+    "title": "Fewer than two databases",
+    "message": "The records come from 1 named database. Searching at least two bibliographic databases (and the specialist ones for the topic) is the minimum both Cochrane and Campbell expect.",
+    "fix": "Search another database (Sources › Database searches)",
+    "action": "sources",
+    "link": "https://www.cochrane.org/authors/handbooks-and-manuals/mecir-manual",
+    "severity": "warn"
+   },
+   {
+    "id": "registers",
+    "standard": "MECIR C27",
+    "title": "No trial register searched",
+    "message": "Cochrane expects trial registers such as ClinicalTrials.gov and the WHO ICTRP to be searched as well as databases, to find unpublished and ongoing studies.",
+    "fix": "Search a register, or dismiss if registers do not apply",
+    "action": "sources",
+    "link": "https://www.cochrane.org/authors/handbooks-and-manuals/mecir-manual",
+    "severity": "info"
+   },
+   {
+    "id": "grey-literature",
+    "standard": "MECIR C28 · Campbell 3",
+    "title": "No grey literature",
+    "message": "No records come from websites, organisations, theses or other grey literature. Both standards ask reviews to look beyond journals, where publication bias is smaller.",
+    "fix": "Import from a website or organisation as another method",
+    "action": "sources",
+    "link": "https://www.campbellcollaboration.org/methods/standards/",
+    "severity": "info"
+   }
+  ],
+  "open": 4,
+  "retractionChecks": []
+ },
+ "review_ai_use": {
+  "on": false,
+  "suggestions": 0,
+  "outcomes": {},
+  "log": [],
+  "screening": [
+   {
+    "stage": "ta",
+    "agreement": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "n": 0,
+     "percent": null,
+     "sensitivity": null,
+     "specificity": null,
+     "falseNegativeRate": null,
+     "kappa": null,
+     "band": ""
+    },
+    "population": 0
+   },
+   {
+    "stage": "ft",
+    "agreement": {
+     "tp": 0,
+     "fp": 0,
+     "fn": 0,
+     "tn": 0,
+     "n": 0,
+     "percent": null,
+     "sensitivity": null,
+     "specificity": null,
+     "falseNegativeRate": null,
+     "kappa": null,
+     "band": ""
+    },
+    "population": 0
+   }
+  ],
+  "extraction": [],
+  "audits": [],
+  "defaults": {
+   "screening": [
+    10,
+    100
+   ],
+   "extraction": [
+    10,
+    20
+   ]
+  },
+  "statement": null,
+  "results": null,
+  "prompts": [],
+  "models": []
+ },
+ "review_checklist": {
+  "kind": "systematic",
+  "lists": [
+   {
+    "id": "prisma2020",
+    "name": "PRISMA 2020",
+    "items": [
+     {
+      "list": "prisma2020",
+      "id": "1",
+      "section": "Title",
+      "topic": "Title",
+      "text": "Identify the report as a systematic review.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "draft": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis: a systematic review and meta-analysis",
+      "manuscript": true
+     },
+     {
+      "list": "prisma2020",
+      "id": "2",
+      "section": "Abstract",
+      "topic": "Abstract",
+      "text": "Give a structured abstract (see the abstracts checklist).",
+      "status": "partly",
+      "rule": "Key fills most abstract items from the review; the abstract itself is written in the manuscript.",
+      "evidence": [],
+      "gap": {
+       "text": "Key fills most abstract items from the review; the abstract itself is written in the manuscript.",
+       "action": "Open the abstracts checklist",
+       "link": {
+        "label": "Abstracts checklist",
+        "stage": "overview",
+        "view": "checklist:abstract"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "3",
+      "section": "Introduction",
+      "topic": "Rationale",
+      "text": "Describe the rationale for the review in the context of what is already known.",
+      "status": "missing",
+      "rule": "No rationale is written yet.",
+      "evidence": [],
+      "gap": {
+       "text": "No rationale is written yet.",
+       "action": "Write the rationale in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Rationale",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "4",
+      "section": "Introduction",
+      "topic": "Objectives",
+      "text": "State the objective(s) or question(s) the review addresses.",
+      "status": "missing",
+      "rule": "The review question is empty.",
+      "evidence": [],
+      "gap": {
+       "text": "The review question is empty.",
+       "action": "Write the question",
+       "link": {
+        "label": "Setup › Question",
+        "stage": "setup",
+        "view": "question"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "5",
+      "section": "Methods",
+      "topic": "Eligibility criteria",
+      "text": "Specify the inclusion and exclusion criteria and how studies were grouped for the syntheses.",
+      "status": "missing",
+      "rule": "No criteria yet.",
+      "evidence": [
+       {
+        "label": "Setup › Criteria",
+        "stage": "setup",
+        "view": "criteria"
+       }
+      ],
+      "gap": {
+       "text": "No criteria yet.",
+       "action": "Set the criteria",
+       "link": {
+        "label": "Setup › Criteria",
+        "stage": "setup",
+        "view": "criteria"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "6",
+      "section": "Methods",
+      "topic": "Information sources",
+      "text": "Name all sources searched or consulted and the date each was last searched.",
+      "status": "partly",
+      "rule": "No date searched for Example database.",
+      "evidence": [
+       {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      ],
+      "gap": {
+       "text": "No date searched for Example database.",
+       "action": "Add the dates in the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "draft": "We searched Example database.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "7",
+      "section": "Methods",
+      "topic": "Search strategy",
+      "text": "Present the full search strategies for all databases, registers and websites, with any filters and limits.",
+      "status": "partly",
+      "rule": "No strategy for Example database.",
+      "evidence": [
+       {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      ],
+      "gap": {
+       "text": "No strategy for Example database.",
+       "action": "Complete the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "8",
+      "section": "Methods",
+      "topic": "Selection process",
+      "text": "Say how eligibility was decided: how many reviewers screened each record, whether independently, and any automation tools.",
+      "status": "evidenced",
+      "rule": "Read from the screening rules, decisions and agreement.",
+      "evidence": [
+       {
+        "label": "Setup › Team & rules",
+        "stage": "setup",
+        "view": "team"
+       }
+      ],
+      "draft": "Titles and abstracts were screened by two reviewers independently and full texts by two reviewers independently, blind to each other's decisions, using Key v0.2.0. Agreement at title and abstract was Cohen's κ = 0.00, 58% agreement over 12 records. Disagreements were resolved by discussion. No AI was used: AI assistance is off by default in Key and was not turned on.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "9",
+      "section": "Methods",
+      "topic": "Data collection process",
+      "text": "Say how data were collected: how many reviewers, independently or not, any contact with investigators and automation tools.",
+      "status": "partly",
+      "rule": "Read from the extraction rules and forms. Contact with study authors is not recorded yet.",
+      "evidence": [
+       {
+        "label": "Setup › Extraction forms",
+        "stage": "setup",
+        "view": "forms"
+       }
+      ],
+      "gap": {
+       "text": "Contact with study investigators is not recorded yet.",
+       "action": "Say in the manuscript whether authors were contacted"
+      },
+      "draft": "One reviewer extracted data using Study characteristics in Key v0.2.0.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "10a",
+      "section": "Methods",
+      "topic": "Data items: outcomes",
+      "text": "List the outcomes sought and how results were chosen when a study reported several.",
+      "status": "missing",
+      "rule": "No outcomes are named.",
+      "evidence": [],
+      "gap": {
+       "text": "No outcomes are named.",
+       "action": "Name the outcomes in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Outcomes",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "10b",
+      "section": "Methods",
+      "topic": "Data items: other variables",
+      "text": "List the other variables collected and any assumptions about missing or unclear information.",
+      "status": "evidenced",
+      "rule": "The extraction forms list the variables.",
+      "evidence": [],
+      "draft": "Study characteristics: Study ID; Country or countries; Funding source; Study design; Setting; Start of recruitment; Length of follow-up; Participants randomised or enrolled; Mean or median age; Inclusion criteria as reported; Arms (Arm, Description, Participants).",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "11",
+      "section": "Methods",
+      "topic": "Study risk of bias assessment",
+      "text": "Name the risk-of-bias tool(s), how many reviewers assessed each study, whether independently, and any automation.",
+      "status": "missing",
+      "rule": "No risk-of-bias tool is chosen.",
+      "evidence": [],
+      "gap": {
+       "text": "No risk-of-bias tool is chosen.",
+       "action": "Add a risk-of-bias form (RoB 2, ROBINS-I or Newcastle–Ottawa style)",
+       "link": {
+        "label": "Setup › Extraction forms",
+        "stage": "setup",
+        "view": "forms"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "12",
+      "section": "Methods",
+      "topic": "Effect measures",
+      "text": "Name the effect measure(s) used for each outcome.",
+      "status": "missing",
+      "rule": "No effect measure is chosen.",
+      "evidence": [],
+      "gap": {
+       "text": "No effect measure is chosen.",
+       "action": "Choose it in Analysis or plan it in the protocol",
+       "link": {
+        "label": "Analysis",
+        "stage": "analysis"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13a",
+      "section": "Methods",
+      "topic": "Synthesis methods: eligibility",
+      "text": "Describe how studies were chosen for each synthesis.",
+      "status": "evidenced",
+      "rule": "Each saved analysis names its outcome and time point; studies with data for it are pooled.",
+      "evidence": [],
+      "draft": "Studies were eligible for a synthesis when they reported the outcome and time point of that synthesis with the data the effect measure needs.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13b",
+      "section": "Methods",
+      "topic": "Synthesis methods: data preparation",
+      "text": "Describe any preparation of data (missing statistics, conversions).",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Data conversions (Analysis) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Data conversions (Analysis) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Analysis",
+        "stage": "analysis"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13c",
+      "section": "Methods",
+      "topic": "Synthesis methods: tabulation and display",
+      "text": "Describe how results were tabulated or shown.",
+      "status": "evidenced",
+      "rule": "Forest and funnel plots and outcome tables come from the analysis.",
+      "evidence": [],
+      "draft": "Results of individual studies and syntheses were tabulated and shown in forest plots.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13d",
+      "section": "Methods",
+      "topic": "Synthesis methods: methods and software",
+      "text": "Describe the synthesis methods, the model, heterogeneity and the software.",
+      "status": "missing",
+      "rule": "No synthesis method yet.",
+      "evidence": [],
+      "gap": {
+       "text": "No synthesis method yet.",
+       "action": "Plan the synthesis in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Data synthesis",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13e",
+      "section": "Methods",
+      "topic": "Synthesis methods: heterogeneity",
+      "text": "Describe how causes of heterogeneity were explored (subgroups, meta-regression).",
+      "status": "missing",
+      "rule": "No subgroup analysis or meta-regression is planned.",
+      "evidence": [],
+      "gap": {
+       "text": "No subgroup analysis or meta-regression is planned.",
+       "action": "Name planned subgroup analyses (or none) in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Planned subgroup and sensitivity analyses",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "13f",
+      "section": "Methods",
+      "topic": "Synthesis methods: sensitivity",
+      "text": "Describe sensitivity analyses.",
+      "status": "missing",
+      "rule": "No sensitivity analysis is planned.",
+      "evidence": [],
+      "gap": {
+       "text": "No sensitivity analysis is planned.",
+       "action": "Name planned sensitivity analyses in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Planned subgroup and sensitivity analyses",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "14",
+      "section": "Methods",
+      "topic": "Reporting bias assessment",
+      "text": "Describe how the risk of bias from missing results (publication bias) was assessed.",
+      "status": "missing",
+      "rule": "No plan for assessing reporting bias.",
+      "evidence": [],
+      "gap": {
+       "text": "No plan for assessing reporting bias.",
+       "action": "State it in the protocol (Meta-bias)",
+       "link": {
+        "label": "Setup › Protocol › Meta-bias(es)",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "15",
+      "section": "Methods",
+      "topic": "Certainty assessment",
+      "text": "Describe how certainty in the body of evidence was assessed (for example GRADE).",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Certainty of evidence (GRADE, the Certainty view) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Certainty of evidence (GRADE, the Certainty view) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Certainty",
+        "stage": "certainty"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "16a",
+      "section": "Results",
+      "topic": "Study selection",
+      "text": "Describe the search and selection results, ideally with a flow diagram.",
+      "status": "partly",
+      "rule": "Screening is still under way; the numbers will change.",
+      "evidence": [
+       {
+        "label": "PRISMA flow diagram",
+        "stage": "overview",
+        "view": "flow"
+       }
+      ],
+      "gap": {
+       "text": "Screening is still under way; the numbers will change.",
+       "action": "Finish screening",
+       "link": {
+        "label": "Title & abstract",
+        "stage": "ta"
+       }
+      },
+      "draft": "The searches identified 40 records. After removing 0 duplicates, 7 records were screened on title and abstract and 1 excluded. We sought 6 reports for retrieval. Of 0 reports assessed for eligibility, 0 excluded. In total, 0 studies (0 reports) were included in the review. [Screening is still under way: 33 still to screen and 6 still to assess; these numbers will change.]",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "16b",
+      "section": "Results",
+      "topic": "Excluded studies",
+      "text": "Cite studies that seemed to meet the criteria but were excluded, and say why.",
+      "status": "missing",
+      "rule": "No full texts assessed yet.",
+      "evidence": [
+       {
+        "label": "Export screening decisions (CSV)",
+        "stage": "export",
+        "view": "screening"
+       }
+      ],
+      "gap": {
+       "text": "No full texts assessed yet.",
+       "action": "Assess the full texts",
+       "link": {
+        "label": "Full text",
+        "stage": "ft"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "17",
+      "section": "Results",
+      "topic": "Study characteristics",
+      "text": "Cite each included study and give its characteristics.",
+      "status": "missing",
+      "rule": "No study is included yet.",
+      "evidence": [],
+      "gap": {
+       "text": "No study is included yet.",
+       "action": "Finish full-text screening",
+       "link": {
+        "label": "Full text",
+        "stage": "ft"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "18",
+      "section": "Results",
+      "topic": "Risk of bias in studies",
+      "text": "Present the risk-of-bias assessment of each included study.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Risk of bias per result (the Risk of bias view) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Risk of bias per result (the Risk of bias view) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Risk of bias",
+        "stage": "rob"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "19",
+      "section": "Results",
+      "topic": "Results of individual studies",
+      "text": "For each study and outcome, give summary statistics per group and the effect estimate with its precision.",
+      "status": "evidenced",
+      "rule": "Each saved analysis lists every study's data and estimate (forest plot).",
+      "evidence": [],
+      "draft": "For every outcome, the data of each study and its effect estimate with 95% confidence interval are shown in the forest plots (Figures X–Y).",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "20a",
+      "section": "Results",
+      "topic": "Results of syntheses: contributing studies",
+      "text": "Summarise the characteristics and risk of bias of the studies in each synthesis.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Risk of bias per synthesis will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Risk of bias per synthesis is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Risk of bias",
+        "stage": "rob"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "20b",
+      "section": "Results",
+      "topic": "Results of syntheses: estimates",
+      "text": "Give each synthesis's estimate, precision and heterogeneity.",
+      "status": "evidenced",
+      "rule": "The saved analyses give each pooled estimate with its interval and heterogeneity.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "20c",
+      "section": "Results",
+      "topic": "Results of syntheses: heterogeneity",
+      "text": "Present the results of the investigations of heterogeneity.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: These analyses' results (Analysis) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "These analyses' results (Analysis) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Analysis",
+        "stage": "analysis"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "20d",
+      "section": "Results",
+      "topic": "Results of syntheses: sensitivity",
+      "text": "Present the results of the sensitivity analyses.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: These analyses' results (Analysis) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "These analyses' results (Analysis) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Analysis",
+        "stage": "analysis"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "21",
+      "section": "Results",
+      "topic": "Reporting biases",
+      "text": "Present the assessments of risk of bias from missing results.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Small-study and publication-bias results (Analysis) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Small-study and publication-bias results (Analysis) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Analysis",
+        "stage": "analysis"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "22",
+      "section": "Results",
+      "topic": "Certainty of evidence",
+      "text": "Present the certainty of the evidence for each outcome.",
+      "status": "notRecorded",
+      "rule": "Not recorded yet: Certainty of evidence (GRADE) will supply this once it is in use.",
+      "evidence": [],
+      "gap": {
+       "text": "Certainty of evidence (GRADE) is not recorded yet.",
+       "action": "Record it there, or report it in the manuscript",
+       "link": {
+        "label": "Certainty",
+        "stage": "certainty"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "23a",
+      "section": "Discussion",
+      "topic": "Interpretation",
+      "text": "Interpret the results in the context of other evidence.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "manuscript": true
+     },
+     {
+      "list": "prisma2020",
+      "id": "23b",
+      "section": "Discussion",
+      "topic": "Limitations of the evidence",
+      "text": "Discuss the limitations of the evidence included.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "manuscript": true
+     },
+     {
+      "list": "prisma2020",
+      "id": "23c",
+      "section": "Discussion",
+      "topic": "Limitations of the review processes",
+      "text": "Discuss the limitations of the review processes used.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "draft": "Limitations of the review process: data were extracted by one reviewer; no study registers were searched.",
+      "manuscript": true
+     },
+     {
+      "list": "prisma2020",
+      "id": "23d",
+      "section": "Discussion",
+      "topic": "Implications",
+      "text": "Discuss implications for practice, policy and future research.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "manuscript": true
+     },
+     {
+      "list": "prisma2020",
+      "id": "24a",
+      "section": "Other information",
+      "topic": "Registration",
+      "text": "Give the registry and registration number, or say the review was not registered.",
+      "status": "missing",
+      "rule": "Not registered.",
+      "evidence": [
+       {
+        "label": "Setup › Protocol › Registration",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      ],
+      "gap": {
+       "text": "Not registered.",
+       "action": "Register the protocol, or say in the manuscript that it was not registered",
+       "link": {
+        "label": "Setup › Protocol › Registration",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "draft": "The review was not registered.",
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "24b",
+      "section": "Other information",
+      "topic": "Protocol",
+      "text": "Say where the protocol can be accessed, or that none was prepared.",
+      "status": "partly",
+      "rule": "Key holds the protocol; where it can be read is not stated.",
+      "evidence": [],
+      "gap": {
+       "text": "Key holds the protocol; where it can be read is not stated.",
+       "action": "Export the protocol and add its address",
+       "link": {
+        "label": "Setup › Protocol › Where the protocol can be read",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "24c",
+      "section": "Other information",
+      "topic": "Amendments",
+      "text": "Describe and explain any changes from the registration or protocol.",
+      "status": "partly",
+      "rule": "The protocol is not registered, so there is nothing to compare against; Key keeps every version with its note.",
+      "evidence": [],
+      "gap": {
+       "text": "The protocol is not registered, so there is nothing to compare against; Key keeps every version with its note.",
+       "action": "Register the protocol to track deviations",
+       "link": {
+        "label": "Setup › Protocol › Registration",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "25",
+      "section": "Other information",
+      "topic": "Support",
+      "text": "Describe sources of support and the role of funders.",
+      "status": "missing",
+      "rule": "No funding statement.",
+      "evidence": [],
+      "gap": {
+       "text": "No funding statement.",
+       "action": "State funding (or none) in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Funding and other support",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "26",
+      "section": "Other information",
+      "topic": "Competing interests",
+      "text": "Declare any competing interests of the review authors.",
+      "status": "missing",
+      "rule": "No competing-interests statement.",
+      "evidence": [],
+      "gap": {
+       "text": "No competing-interests statement.",
+       "action": "State competing interests (or none) in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Competing interests",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prisma2020",
+      "id": "27",
+      "section": "Other information",
+      "topic": "Availability of data, code and other materials",
+      "text": "Say which materials are public and where: forms, extracted data, analysis data, code.",
+      "status": "partly",
+      "rule": "Key exports the forms, extracted data and review file; analysis code is not recorded yet.",
+      "evidence": [],
+      "gap": {
+       "text": "Key exports the forms, extracted data and review file; analysis code is not recorded yet.",
+       "action": "Export the data and say where it is shared",
+       "link": {
+        "label": "Extraction › Export",
+        "stage": "extract"
+       }
+      },
+      "draft": "The data collection forms, the extracted data and the complete review log (as a Key v0.2.0 review file) are available at [repository].",
+      "manuscript": false
+     }
+    ],
+    "counts": {
+     "evidenced": 6,
+     "partly": 8,
+     "missing": 20,
+     "na": 0,
+     "notRecorded": 8
+    }
+   },
+   {
+    "id": "abstract",
+    "name": "PRISMA 2020 for Abstracts",
+    "items": [
+     {
+      "list": "abstract",
+      "id": "1",
+      "section": "Title",
+      "topic": "Title",
+      "text": "Identify the report as a systematic review.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "draft": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis: a systematic review and meta-analysis",
+      "manuscript": true
+     },
+     {
+      "list": "abstract",
+      "id": "2",
+      "section": "Background",
+      "topic": "Objectives",
+      "text": "State the main objective(s) or question(s).",
+      "status": "missing",
+      "rule": "The review question is empty.",
+      "evidence": [],
+      "gap": {
+       "text": "The review question is empty.",
+       "action": "Write the question",
+       "link": {
+        "label": "Setup › Question",
+        "stage": "setup",
+        "view": "question"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "3",
+      "section": "Methods",
+      "topic": "Eligibility criteria",
+      "text": "Give the inclusion and exclusion criteria.",
+      "status": "missing",
+      "rule": "No criteria yet.",
+      "evidence": [
+       {
+        "label": "Setup › Criteria",
+        "stage": "setup",
+        "view": "criteria"
+       }
+      ],
+      "gap": {
+       "text": "No criteria yet.",
+       "action": "Set the criteria",
+       "link": {
+        "label": "Setup › Criteria",
+        "stage": "setup",
+        "view": "criteria"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "4",
+      "section": "Methods",
+      "topic": "Information sources",
+      "text": "Name the key sources and the date each was last searched.",
+      "status": "partly",
+      "rule": "No date searched for Example database.",
+      "evidence": [
+       {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      ],
+      "gap": {
+       "text": "No date searched for Example database.",
+       "action": "Add the dates in the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "draft": "We searched Example database.",
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "5",
+      "section": "Methods",
+      "topic": "Risk of bias",
+      "text": "Name the methods used to assess risk of bias.",
+      "status": "missing",
+      "rule": "No risk-of-bias tool is chosen.",
+      "evidence": [],
+      "gap": {
+       "text": "No risk-of-bias tool is chosen.",
+       "action": "Add a risk-of-bias form (RoB 2, ROBINS-I or Newcastle–Ottawa style)",
+       "link": {
+        "label": "Setup › Extraction forms",
+        "stage": "setup",
+        "view": "forms"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "6",
+      "section": "Methods",
+      "topic": "Synthesis of results",
+      "text": "Name the methods used to present and synthesise results.",
+      "status": "missing",
+      "rule": "No synthesis method yet.",
+      "evidence": [],
+      "gap": {
+       "text": "No synthesis method yet.",
+       "action": "Plan the synthesis in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Data synthesis",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "7",
+      "section": "Results",
+      "topic": "Included studies",
+      "text": "Give the number of included studies and participants and their characteristics.",
+      "status": "missing",
+      "rule": "No study is included yet.",
+      "evidence": [],
+      "gap": {
+       "text": "No study is included yet.",
+       "action": "Finish full-text screening",
+       "link": {
+        "label": "Full text",
+        "stage": "ft"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "8",
+      "section": "Results",
+      "topic": "Synthesis of results",
+      "text": "Give the main results, with the number of studies and participants and the estimate with its precision.",
+      "status": "evidenced",
+      "rule": "The saved analyses give each pooled estimate with its interval and heterogeneity.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "9",
+      "section": "Discussion",
+      "topic": "Limitations of evidence",
+      "text": "Summarise the main limitations of the evidence.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "manuscript": true
+     },
+     {
+      "list": "abstract",
+      "id": "10",
+      "section": "Discussion",
+      "topic": "Interpretation",
+      "text": "Give a general interpretation and the main implications.",
+      "status": "missing",
+      "rule": "Written in the manuscript; Key cannot see it. Note where it is reported.",
+      "evidence": [],
+      "gap": {
+       "text": "Report it in the manuscript.",
+       "action": "Note where the manuscript reports it"
+      },
+      "manuscript": true
+     },
+     {
+      "list": "abstract",
+      "id": "11",
+      "section": "Other",
+      "topic": "Funding",
+      "text": "Name the main source of funding.",
+      "status": "missing",
+      "rule": "No funding statement.",
+      "evidence": [],
+      "gap": {
+       "text": "No funding statement.",
+       "action": "State funding (or none) in the protocol",
+       "link": {
+        "label": "Setup › Protocol › Funding and other support",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "abstract",
+      "id": "12",
+      "section": "Other",
+      "topic": "Registration",
+      "text": "Give the register name and registration number.",
+      "status": "missing",
+      "rule": "Not registered.",
+      "evidence": [
+       {
+        "label": "Setup › Protocol › Registration",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      ],
+      "gap": {
+       "text": "Not registered.",
+       "action": "Register the protocol, or say in the manuscript that it was not registered",
+       "link": {
+        "label": "Setup › Protocol › Registration",
+        "stage": "setup",
+        "view": "protocol"
+       }
+      },
+      "draft": "The review was not registered.",
+      "manuscript": false
+     }
+    ],
+    "counts": {
+     "evidenced": 1,
+     "partly": 1,
+     "missing": 10,
+     "na": 0,
+     "notRecorded": 0
+    }
+   },
+   {
+    "id": "prismas",
+    "name": "PRISMA-S",
+    "items": [
+     {
+      "list": "prismas",
+      "id": "1",
+      "section": "Information sources and methods",
+      "topic": "Database name",
+      "text": "Name each database searched and the platform used for it.",
+      "status": "partly",
+      "rule": "No platform for Example database.",
+      "evidence": [
+       {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      ],
+      "gap": {
+       "text": "No platform for Example database.",
+       "action": "Add the platform in the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "2",
+      "section": "Information sources and methods",
+      "topic": "Multi-database searching",
+      "text": "If several databases were searched together on one platform, name the platform and every database.",
+      "status": "na",
+      "rule": "No databases were searched together on one platform.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "3",
+      "section": "Information sources and methods",
+      "topic": "Study registries",
+      "text": "Name each study or trial register searched.",
+      "status": "missing",
+      "rule": "No study register was searched. Cochrane requires trial registers (ClinicalTrials.gov, WHO ICTRP) for intervention reviews (MECIR C27).",
+      "evidence": [],
+      "gap": {
+       "text": "No study register was searched. Cochrane requires trial registers (ClinicalTrials.gov, WHO ICTRP) for intervention reviews (MECIR C27).",
+       "action": "Search a register, or say why not in the manuscript",
+       "link": {
+        "label": "Sources › Database searches",
+        "stage": "sources",
+        "view": "searches"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "4",
+      "section": "Information sources and methods",
+      "topic": "Online resources and browsing",
+      "text": "Describe websites, search engines or other online resources browsed, and how.",
+      "status": "na",
+      "rule": "No website searching recorded.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "5",
+      "section": "Information sources and methods",
+      "topic": "Citation searching",
+      "text": "Describe reference-list checking and citing-work searches, with tools and direction.",
+      "status": "na",
+      "rule": "No citation searching recorded. Cochrane requires checking reference lists of included studies (MECIR C30).",
+      "evidence": [],
+      "gap": {
+       "text": "No citation searching recorded. Cochrane requires checking reference lists of included studies (MECIR C30).",
+       "action": "Import reference-list or citing-work results as “Citation searching”",
+       "link": {
+        "label": "Sources › Imports",
+        "stage": "sources",
+        "view": "imports"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "6",
+      "section": "Information sources and methods",
+      "topic": "Contacts",
+      "text": "Describe contact with authors, experts, manufacturers or organisations to find studies.",
+      "status": "na",
+      "rule": "No contacts recorded.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "7",
+      "section": "Information sources and methods",
+      "topic": "Other methods",
+      "text": "Describe any other way of finding studies (for example hand searching).",
+      "status": "na",
+      "rule": "No other methods recorded.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "8",
+      "section": "Information sources and methods",
+      "topic": "Full search strategies",
+      "text": "Give every strategy exactly as run, for every source, copied and pasted.",
+      "status": "partly",
+      "rule": "No strategy for Example database.",
+      "evidence": [],
+      "gap": {
+       "text": "No strategy for Example database.",
+       "action": "Paste the strategy as run into the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "9",
+      "section": "Information sources and methods",
+      "topic": "Limits and restrictions",
+      "text": "State any limits (dates, language, publication type) and why they were used.",
+      "status": "partly",
+      "rule": "Limits not stated for Example database.",
+      "evidence": [],
+      "gap": {
+       "text": "Limits not stated for Example database.",
+       "action": "State the limits, or that none were used",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "10",
+      "section": "Information sources and methods",
+      "topic": "Search filters",
+      "text": "Cite any published search filter used, and say if it was changed.",
+      "status": "na",
+      "rule": "No published search filters recorded.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "11",
+      "section": "Information sources and methods",
+      "topic": "Prior work",
+      "text": "Say whether strategies from earlier work were reused or adapted, and cite it.",
+      "status": "na",
+      "rule": "No reused strategies recorded.",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "12",
+      "section": "Information sources and methods",
+      "topic": "Updates",
+      "text": "Describe how searches were updated (dates, methods, records added).",
+      "status": "na",
+      "rule": "No update searches. Cochrane asks for searches rerun within 12 months of publication (MECIR C37).",
+      "evidence": [],
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "13",
+      "section": "Information sources and methods",
+      "topic": "Dates of searches",
+      "text": "Give the date each source was last searched.",
+      "status": "partly",
+      "rule": "No date for Example database.",
+      "evidence": [],
+      "gap": {
+       "text": "No date for Example database.",
+       "action": "Add the date searched in the search report",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "14",
+      "section": "Information sources and methods",
+      "topic": "Peer review",
+      "text": "Describe any peer review of the search strategies.",
+      "status": "missing",
+      "rule": "No peer review of the strategies recorded. A second searcher's check (for example with PRESS 2015) is recommended.",
+      "evidence": [],
+      "gap": {
+       "text": "No peer review of the strategies recorded. A second searcher's check (for example with PRESS 2015) is recommended.",
+       "action": "Record a peer review",
+       "link": {
+        "label": "Search report",
+        "stage": "overview",
+        "view": "search"
+       }
+      },
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "15",
+      "section": "Information sources and methods",
+      "topic": "Total records",
+      "text": "Give the number of records found in each source.",
+      "status": "evidenced",
+      "rule": "Counted per source from each import.",
+      "evidence": [
+       {
+        "label": "PRISMA flow",
+        "stage": "overview"
+       }
+      ],
+      "draft": "The searches found 40 records (Example database 40).",
+      "manuscript": false
+     },
+     {
+      "list": "prismas",
+      "id": "16",
+      "section": "Information sources and methods",
+      "topic": "Deduplication",
+      "text": "Describe how duplicates were removed, with the software used.",
+      "status": "evidenced",
+      "rule": "Key's matcher is the method; the counts come from the review.",
+      "evidence": [
+       {
+        "label": "Sources › Duplicates",
+        "stage": "sources",
+        "view": "duplicates"
+       }
+      ],
+      "draft": "Duplicates were identified in Key v0.2.0: records with the same DOI or PubMed ID, or the same normalised title, publication year and first author, were removed automatically as certain duplicates; records that were similar but not identical (for example a slightly different title) were listed in pairs and a reviewer decided whether each pair was the same report. Records found by more than one query of the same database search were counted once. In total 0 duplicates were removed, leaving 40 records.",
+      "manuscript": false
+     }
+    ],
+    "counts": {
+     "evidenced": 2,
+     "partly": 4,
+     "missing": 2,
+     "na": 8,
+     "notRecorded": 0
+    }
+   }
+  ],
+  "methods": "### Protocol and registration\n\nThe review was not registered. We report the review following PRISMA 2020.\n\n### Information sources\n\nWe searched Example database.\n\n### Search strategy\n\nThe full strategies for every source, exactly as run, with limits, filters and the number of records each query returned, are given in Supplementary file X.\n\n### Selection process\n\nTitles and abstracts were screened by two reviewers independently and full texts by two reviewers independently, blind to each other's decisions, using Key v0.2.0. Agreement at title and abstract was Cohen's κ = 0.00, 58% agreement over 12 records. Disagreements were resolved by discussion. No AI was used: AI assistance is off by default in Key and was not turned on.\n\n### Data collection process\n\nOne reviewer extracted data using Study characteristics in Key v0.2.0.\n\n### Data items\n\nWe collected the following. Study characteristics: Study ID; Country or countries; Funding source; Study design; Setting; Start of recruitment; Length of follow-up; Participants randomised or enrolled; Mean or median age; Inclusion criteria as reported; Arms (Arm, Description, Participants).\n\n### Use of artificial intelligence\n\nNo AI was used: AI assistance is off by default in Key and was not turned on.\n\n",
+  "results": "The searches identified 40 records. After removing 0 duplicates, 7 records were screened on title and abstract and 1 excluded. We sought 6 reports for retrieval. Of 0 reports assessed for eligibility, 0 excluded. In total, 0 studies (0 reports) were included in the review. [Screening is still under way: 33 still to screen and 6 still to assess; these numbers will change.]",
+  "software": "Key v0.2.0",
+  "attribution": "Checklist structure (item numbers, topics and order) from PRISMA 2020: Page MJ, McKenzie JE, Bossuyt PM, et al. The PRISMA 2020 statement: an updated guideline for reporting systematic reviews. BMJ 2021;372:n71, distributed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); see https://www.prisma-statement.org. Item descriptions are Key's paraphrases, not the official wording."
+ },
+ "review_search_report": {
+  "sources": [
+   {
+    "batchId": "s1",
+    "source": "",
+    "name": "Example database",
+    "group": "databases",
+    "kind": "Database search run",
+    "platform": "",
+    "coverage": "",
+    "searched": "",
+    "strategy": "",
+    "queries": [],
+    "decomposition": [],
+    "approximate": [],
+    "postFilter": false,
+    "limits": [],
+    "noLimits": false,
+    "filters": [],
+    "notes": "",
+    "searcher": "",
+    "records": 40,
+    "update": false,
+    "keyRun": false,
+    "connectorVersion": "",
+    "missing": [
+     "the platform or interface (for example Ovid, EBSCOhost, Web of Science)",
+     "the date searched",
+     "the search strategy exactly as run",
+     "its limits (or that none were used)"
+    ]
+   }
+  ],
+  "otherMethods": [],
+  "updates": [],
+  "peerReviews": [],
+  "prior": [],
+  "totals": {
+   "identified": 40,
+   "duplicates": 0,
+   "afterDedup": 40,
+   "otherMethods": 0
+  },
+  "dedupMethod": "Duplicates were identified in Key v0.2.0: records with the same DOI or PubMed ID, or the same normalised title, publication year and first author, were removed automatically as certain duplicates; records that were similar but not identical (for example a slightly different title) were listed in pairs and a reviewer decided whether each pair was the same report. Records found by more than one query of the same database search were counted once.",
+  "items": [
+   {
+    "list": "prismas",
+    "id": "1",
+    "section": "Information sources and methods",
+    "topic": "Database name",
+    "text": "Name each database searched and the platform used for it.",
+    "status": "partly",
+    "rule": "No platform for Example database.",
+    "evidence": [
+     {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    ],
+    "gap": {
+     "text": "No platform for Example database.",
+     "action": "Add the platform in the search report",
+     "link": {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "2",
+    "section": "Information sources and methods",
+    "topic": "Multi-database searching",
+    "text": "If several databases were searched together on one platform, name the platform and every database.",
+    "status": "na",
+    "rule": "No databases were searched together on one platform.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "3",
+    "section": "Information sources and methods",
+    "topic": "Study registries",
+    "text": "Name each study or trial register searched.",
+    "status": "missing",
+    "rule": "No study register was searched. Cochrane requires trial registers (ClinicalTrials.gov, WHO ICTRP) for intervention reviews (MECIR C27).",
+    "evidence": [],
+    "gap": {
+     "text": "No study register was searched. Cochrane requires trial registers (ClinicalTrials.gov, WHO ICTRP) for intervention reviews (MECIR C27).",
+     "action": "Search a register, or say why not in the manuscript",
+     "link": {
+      "label": "Sources › Database searches",
+      "stage": "sources",
+      "view": "searches"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "4",
+    "section": "Information sources and methods",
+    "topic": "Online resources and browsing",
+    "text": "Describe websites, search engines or other online resources browsed, and how.",
+    "status": "na",
+    "rule": "No website searching recorded.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "5",
+    "section": "Information sources and methods",
+    "topic": "Citation searching",
+    "text": "Describe reference-list checking and citing-work searches, with tools and direction.",
+    "status": "na",
+    "rule": "No citation searching recorded. Cochrane requires checking reference lists of included studies (MECIR C30).",
+    "evidence": [],
+    "gap": {
+     "text": "No citation searching recorded. Cochrane requires checking reference lists of included studies (MECIR C30).",
+     "action": "Import reference-list or citing-work results as “Citation searching”",
+     "link": {
+      "label": "Sources › Imports",
+      "stage": "sources",
+      "view": "imports"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "6",
+    "section": "Information sources and methods",
+    "topic": "Contacts",
+    "text": "Describe contact with authors, experts, manufacturers or organisations to find studies.",
+    "status": "na",
+    "rule": "No contacts recorded.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "7",
+    "section": "Information sources and methods",
+    "topic": "Other methods",
+    "text": "Describe any other way of finding studies (for example hand searching).",
+    "status": "na",
+    "rule": "No other methods recorded.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "8",
+    "section": "Information sources and methods",
+    "topic": "Full search strategies",
+    "text": "Give every strategy exactly as run, for every source, copied and pasted.",
+    "status": "partly",
+    "rule": "No strategy for Example database.",
+    "evidence": [],
+    "gap": {
+     "text": "No strategy for Example database.",
+     "action": "Paste the strategy as run into the search report",
+     "link": {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "9",
+    "section": "Information sources and methods",
+    "topic": "Limits and restrictions",
+    "text": "State any limits (dates, language, publication type) and why they were used.",
+    "status": "partly",
+    "rule": "Limits not stated for Example database.",
+    "evidence": [],
+    "gap": {
+     "text": "Limits not stated for Example database.",
+     "action": "State the limits, or that none were used",
+     "link": {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "10",
+    "section": "Information sources and methods",
+    "topic": "Search filters",
+    "text": "Cite any published search filter used, and say if it was changed.",
+    "status": "na",
+    "rule": "No published search filters recorded.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "11",
+    "section": "Information sources and methods",
+    "topic": "Prior work",
+    "text": "Say whether strategies from earlier work were reused or adapted, and cite it.",
+    "status": "na",
+    "rule": "No reused strategies recorded.",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "12",
+    "section": "Information sources and methods",
+    "topic": "Updates",
+    "text": "Describe how searches were updated (dates, methods, records added).",
+    "status": "na",
+    "rule": "No update searches. Cochrane asks for searches rerun within 12 months of publication (MECIR C37).",
+    "evidence": [],
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "13",
+    "section": "Information sources and methods",
+    "topic": "Dates of searches",
+    "text": "Give the date each source was last searched.",
+    "status": "partly",
+    "rule": "No date for Example database.",
+    "evidence": [],
+    "gap": {
+     "text": "No date for Example database.",
+     "action": "Add the date searched in the search report",
+     "link": {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "14",
+    "section": "Information sources and methods",
+    "topic": "Peer review",
+    "text": "Describe any peer review of the search strategies.",
+    "status": "missing",
+    "rule": "No peer review of the strategies recorded. A second searcher's check (for example with PRESS 2015) is recommended.",
+    "evidence": [],
+    "gap": {
+     "text": "No peer review of the strategies recorded. A second searcher's check (for example with PRESS 2015) is recommended.",
+     "action": "Record a peer review",
+     "link": {
+      "label": "Search report",
+      "stage": "overview",
+      "view": "search"
+     }
+    },
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "15",
+    "section": "Information sources and methods",
+    "topic": "Total records",
+    "text": "Give the number of records found in each source.",
+    "status": "evidenced",
+    "rule": "Counted per source from each import.",
+    "evidence": [
+     {
+      "label": "PRISMA flow",
+      "stage": "overview"
+     }
+    ],
+    "draft": "The searches found 40 records (Example database 40).",
+    "manuscript": false
+   },
+   {
+    "list": "prismas",
+    "id": "16",
+    "section": "Information sources and methods",
+    "topic": "Deduplication",
+    "text": "Describe how duplicates were removed, with the software used.",
+    "status": "evidenced",
+    "rule": "Key's matcher is the method; the counts come from the review.",
+    "evidence": [
+     {
+      "label": "Sources › Duplicates",
+      "stage": "sources",
+      "view": "duplicates"
+     }
+    ],
+    "draft": "Duplicates were identified in Key v0.2.0: records with the same DOI or PubMed ID, or the same normalised title, publication year and first author, were removed automatically as certain duplicates; records that were similar but not identical (for example a slightly different title) were listed in pairs and a reviewer decided whether each pair was the same report. Records found by more than one query of the same database search were counted once. In total 0 duplicates were removed, leaving 40 records.",
+    "manuscript": false
+   }
+  ]
+ },
+ "review_chase_view": {
+  "included": [],
+  "defaultSeeds": [],
+  "rounds": [],
+  "hint": null
+ },
+ "review_duplicates": {
+  "groups": [],
+  "pairsToCheck": 0
+ },
+ "review_duplicates_pairs": {
+  "pairs": [],
+  "total": 0
+ },
+ "review_xpilots": {
+  "pilots": [],
+  "piloted": [],
+  "facts": null,
+  "included": 0
+ },
+ "review_contacts": {
+  "contacts": [],
+  "facts": null
+ },
+ "review_outcomes": [],
+ "review_grade_list": {
+  "outcomes": []
+ },
+ "review_protocol_doc": {
+  "reviewType": "systematic",
+  "reviewTypes": [
+   {
+    "id": "systematic",
+    "label": "Systematic review"
+   },
+   {
+    "id": "scoping",
+    "label": "Scoping review"
+   },
+   {
+    "id": "rapid",
+    "label": "Rapid review"
+   },
+   {
+    "id": "living",
+    "label": "Living systematic review"
+   }
+  ],
+  "fields": [
+   {
+    "id": "title",
+    "item": "1a",
+    "section": "Administrative information",
+    "label": "Title",
+    "guidance": "Say that this is the protocol of a systematic (or scoping, rapid, living) review.",
+    "kind": "text",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis: protocol",
+    "effective": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis: protocol",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "update",
+    "item": "1b",
+    "section": "Administrative information",
+    "label": "Update of an earlier review",
+    "guidance": "If this updates a review, name and cite it. Leave empty if it does not.",
+    "kind": "text",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "registration",
+    "item": "2",
+    "section": "Administrative information",
+    "label": "Registration",
+    "guidance": "The registry and number once registered (PROSPERO, OSF, INPLASY). Recorded with Register below.",
+    "kind": "registration",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": false,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "authors",
+    "item": "3a–3b",
+    "section": "Administrative information",
+    "label": "Authors and contributions",
+    "guidance": "Everyone on the protocol with affiliation and e-mail, what each contributes, the guarantor (who takes responsibility for the review) and the contact.",
+    "kind": "authors",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": false,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "amendments",
+    "item": "4",
+    "section": "Administrative information",
+    "label": "Amendments",
+    "guidance": "Key lists every change made after registration, with its date and reason.",
+    "kind": "amendments",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": false,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "funding",
+    "item": "5a",
+    "section": "Administrative information",
+    "label": "Funding and other support",
+    "guidance": "Grants, institutions, in-kind support. Write “None” when there is none.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "sponsor",
+    "item": "5b",
+    "section": "Administrative information",
+    "label": "Sponsor",
+    "guidance": "The funder's or sponsor's name, if there is one.",
+    "kind": "text",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "funderRole",
+    "item": "5c",
+    "section": "Administrative information",
+    "label": "Role of funders",
+    "guidance": "Whether funders or sponsor have a say in the protocol, the analysis or the report.",
+    "kind": "long",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "conflicts",
+    "item": "",
+    "section": "Administrative information",
+    "label": "Competing interests",
+    "guidance": "Any financial or personal interest of an author in the topic. Write “None declared” when there are none.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "startDate",
+    "item": "",
+    "section": "Administrative information",
+    "label": "Start date",
+    "guidance": "When work on the review began.",
+    "kind": "date",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "2026-12-01",
+    "effective": "2026-12-01",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "endDate",
+    "item": "",
+    "section": "Administrative information",
+    "label": "Expected completion",
+    "guidance": "When you expect to finish.",
+    "kind": "date",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "rationale",
+    "item": "6",
+    "section": "Introduction",
+    "label": "Rationale",
+    "guidance": "What is known, what is not, and why this review is needed now. Mention existing reviews on the question.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "objectives",
+    "item": "7",
+    "section": "Introduction",
+    "label": "Objectives",
+    "guidance": "The question(s) the review answers, by its parts (population, intervention or exposure, comparator, outcomes).",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "condition",
+    "item": "",
+    "section": "Introduction",
+    "label": "Condition or domain",
+    "guidance": "The health condition or topic area (registries index reviews by it).",
+    "kind": "text",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "keywords",
+    "item": "",
+    "section": "Introduction",
+    "label": "Keywords",
+    "guidance": "A few words people would search the registry with, separated by commas.",
+    "kind": "text",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "country",
+    "item": "",
+    "section": "Introduction",
+    "label": "Country",
+    "guidance": "Where the review team is based.",
+    "kind": "text",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "eligibility",
+    "item": "8",
+    "section": "Methods",
+    "label": "Eligibility criteria",
+    "guidance": "Key writes this from Setup › Criteria. Add study and report characteristics the criteria do not say (years, languages, settings).",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "sources",
+    "item": "9",
+    "section": "Methods",
+    "label": "Information sources",
+    "guidance": "The databases, registers and other sources you will search (with platform and dates of coverage), and other methods: reference lists, citation searching, contacting authors.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "Databases and registers: Example database.",
+    "effective": "Databases and registers: Example database.",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "searchStrategy",
+    "item": "10",
+    "section": "Methods",
+    "label": "Search strategy",
+    "guidance": "A draft strategy for at least one database, with its limits, so it can be repeated.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "limits",
+    "item": "",
+    "section": "Methods",
+    "label": "Language and date restrictions",
+    "guidance": "Any limit on language, publication date or type, with the reason. Write “None” when there are none.",
+    "kind": "text",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "unpublished",
+    "item": "",
+    "section": "Methods",
+    "label": "Unpublished studies",
+    "guidance": "Whether and how you look for unpublished work: trial registers, theses, conference abstracts, contacting authors.",
+    "kind": "long",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "dataManagement",
+    "item": "11a",
+    "section": "Methods",
+    "label": "Data management",
+    "guidance": "How records and data are kept through the review. Key describes its own part.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "Records are de-duplicated, screened and extracted in Key v0.2.0, which keeps every import, decision and extracted value as a dated, attributed entry in an append-only log; the log, the protocol versions and the extracted data can be exported.",
+    "effective": "Records are de-duplicated, screened and extracted in Key v0.2.0, which keeps every import, decision and extracted value as a dated, attributed entry in an append-only log; the log, the protocol versions and the extracted data can be exported.",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "selection",
+    "item": "11b",
+    "section": "Methods",
+    "label": "Selection process",
+    "guidance": "Who screens, how many per record, independently or not, at which stages, and how disagreements are settled. Key writes this from Setup › Team & rules.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "Titles and abstracts are screened by two reviewers independently, and full texts by two reviewers independently, each blind to the others' decisions until all have decided. Disagreements are resolved by discussion until consensus. Each report excluded at full text is given the eligibility criterion it does not meet. Screening is done in Key v0.2.0.",
+    "effective": "Titles and abstracts are screened by two reviewers independently, and full texts by two reviewers independently, each blind to the others' decisions until all have decided. Disagreements are resolved by discussion until consensus. Each report excluded at full text is given the eligibility criterion it does not meet. Screening is done in Key v0.2.0.",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "dataCollection",
+    "item": "11c",
+    "section": "Methods",
+    "label": "Data collection process",
+    "guidance": "How data are taken from reports (piloted forms, one or two people, how disagreements are settled, contacting authors for missing data).",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "One reviewer extracts data from each included study using a piloted form.",
+    "effective": "One reviewer extracts data from each included study using a piloted form.",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "dataItems",
+    "item": "12",
+    "section": "Methods",
+    "label": "Data items",
+    "guidance": "What you collect from each study. Key lists the extraction forms' questions.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "Study characteristics: Study ID; Country or countries; Funding source; Study design; Setting; Start of recruitment; Length of follow-up; Participants randomised or enrolled; Mean or median age; Inclusion criteria as reported; Arms (Arm, Description, Participants).",
+    "effective": "Study characteristics: Study ID; Country or countries; Funding source; Study design; Setting; Start of recruitment; Length of follow-up; Participants randomised or enrolled; Mean or median age; Inclusion criteria as reported; Arms (Arm, Description, Participants).",
+    "fromKey": true,
+    "required": true,
+    "done": true
+   },
+   {
+    "id": "outcomes",
+    "item": "13",
+    "section": "Methods",
+    "label": "Outcomes and prioritisation",
+    "guidance": "Each outcome with its time point and measure, primary or secondary, and how one result is chosen when a study reports several.",
+    "kind": "outcomes",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "rob",
+    "item": "14",
+    "section": "Methods",
+    "label": "Risk of bias in individual studies",
+    "guidance": "The tool(s), at study or outcome level, by how many people, and how it will be used in the synthesis.",
+    "kind": "long",
+    "optionalFor": [
+     "scoping"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "synthesis",
+    "item": "15a–15b",
+    "section": "Methods",
+    "label": "Data synthesis",
+    "guidance": "When studies will be combined, the effect measures, the model and how heterogeneity is assessed.",
+    "kind": "long",
+    "optionalFor": [],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "analyses",
+    "item": "15c",
+    "section": "Methods",
+    "label": "Planned subgroup and sensitivity analyses",
+    "guidance": "Name them now: analyses chosen after seeing the data are reported as such.",
+    "kind": "analyses",
+    "optionalFor": [
+     "scoping"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": false,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "synthesisAlternative",
+    "item": "15d",
+    "section": "Methods",
+    "label": "If pooling is not appropriate",
+    "guidance": "How results are summarised without a meta-analysis (for example SWiM: grouping, a standard metric, effect direction).",
+    "kind": "long",
+    "optionalFor": [
+     "scoping"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "metaBias",
+    "item": "16",
+    "section": "Methods",
+    "label": "Meta-bias(es)",
+    "guidance": "How publication bias and selective reporting will be assessed (funnel plots, small-study tests, comparing with registrations).",
+    "kind": "long",
+    "optionalFor": [
+     "scoping"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "certainty",
+    "item": "17",
+    "section": "Methods",
+    "label": "Confidence in cumulative evidence",
+    "guidance": "How the certainty of the body of evidence will be judged (for example GRADE).",
+    "kind": "long",
+    "optionalFor": [
+     "scoping"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": true,
+    "done": false
+   },
+   {
+    "id": "dissemination",
+    "item": "",
+    "section": "Methods",
+    "label": "Dissemination plans",
+    "guidance": "Where the results will be published and shared.",
+    "kind": "long",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   },
+   {
+    "id": "protocolUrl",
+    "item": "",
+    "section": "Methods",
+    "label": "Where the protocol can be read",
+    "guidance": "A link to the full protocol (registry record, OSF, a journal).",
+    "kind": "text",
+    "optionalFor": [
+     "systematic",
+     "scoping",
+     "rapid",
+     "living"
+    ],
+    "onlyFor": [],
+    "value": "",
+    "suggestion": "",
+    "effective": "",
+    "fromKey": true,
+    "required": false,
+    "done": false
+   }
+  ],
+  "completeness": {
+   "done": 7,
+   "required": 25,
+   "missing": [
+    "Registration",
+    "Authors and contributions",
+    "Funding and other support",
+    "Competing interests",
+    "Expected completion",
+    "Rationale",
+    "Objectives",
+    "Condition or domain",
+    "Eligibility criteria",
+    "Search strategy",
+    "Language and date restrictions",
+    "Outcomes and prioritisation",
+    "Risk of bias in individual studies",
+    "Data synthesis",
+    "Planned subgroup and sensitivity analyses",
+    "If pooling is not appropriate",
+    "Meta-bias(es)",
+    "Confidence in cumulative evidence"
+   ]
+  },
+  "registration": null,
+  "locked": false,
+  "deviations": [],
+  "stage": [
+   {
+    "task": "Preliminary searches",
+    "started": true,
+    "completed": true
+   },
+   {
+    "task": "Piloting of the study selection process",
+    "started": false,
+    "completed": false
+   },
+   {
+    "task": "Formal screening of search results against eligibility criteria",
+    "started": true,
+    "completed": false
+   },
+   {
+    "task": "Data extraction",
+    "started": false,
+    "completed": false
+   },
+   {
+    "task": "Risk of bias (quality) assessment",
+    "started": false,
+    "completed": false
+   },
+   {
+    "task": "Data analysis",
+    "started": false,
+    "completed": false
+   }
+  ],
+  "registeredBeforeConduct": null,
+  "team": [
+   {
+    "name": "Ana Example",
+    "roles": [
+     "owner",
+     "reviewer"
+    ]
+   },
+   {
+    "name": "Ben Example",
+    "roles": [
+     "reviewer"
+    ]
+   }
+  ],
+  "prospero": [
+   {
+    "section": "Title and basic details",
+    "label": "Review title",
+    "value": "Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis: protocol",
+    "from": "Protocol › Title"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Type of review",
+    "value": "Systematic review",
+    "from": "Protocol › Review type"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Condition or domain",
+    "value": "",
+    "from": "Protocol › Condition or domain"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Rationale",
+    "value": "",
+    "from": "Protocol › Rationale"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Review objectives",
+    "value": "",
+    "from": "Setup › Question"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Keywords",
+    "value": "",
+    "from": "Protocol › Keywords"
+   },
+   {
+    "section": "Title and basic details",
+    "label": "Country",
+    "value": "",
+    "from": "Protocol › Country"
+   },
+   {
+    "section": "Eligibility criteria",
+    "label": "Population",
+    "value": "",
+    "from": "Setup › Criteria"
+   },
+   {
+    "section": "Eligibility criteria",
+    "label": "Intervention(s) or exposure(s)",
+    "value": "",
+    "from": "Setup › Criteria"
+   },
+   {
+    "section": "Eligibility criteria",
+    "label": "Comparator(s) or control(s)",
+    "value": "",
+    "from": "Setup › Criteria"
+   },
+   {
+    "section": "Eligibility criteria",
+    "label": "Study design",
+    "value": "",
+    "from": "Setup › Criteria"
+   },
+   {
+    "section": "Eligibility criteria",
+    "label": "Context and other criteria",
+    "value": "",
+    "from": "Setup › Criteria"
+   },
+   {
+    "section": "Timeline",
+    "label": "Review start date",
+    "value": "2026-12-01",
+    "from": "Protocol › Start date"
+   },
+   {
+    "section": "Timeline",
+    "label": "Review expected end date",
+    "value": "",
+    "from": "Protocol › Expected completion"
+   },
+   {
+    "section": "Availability of full protocol",
+    "label": "Where the full protocol is available",
+    "value": "",
+    "from": "Protocol › Where the protocol can be read"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Searching for unpublished studies",
+    "value": "",
+    "from": "Protocol › Unpublished studies"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Main bibliographic databases",
+    "value": "Databases and registers: Example database.",
+    "from": "Sources and Protocol › Information sources"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Other sources and methods",
+    "value": "",
+    "from": "Sources › Imports (other methods)"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Language and date restrictions",
+    "value": "",
+    "from": "Protocol › Language and date restrictions"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Search strategy",
+    "value": "",
+    "from": "Sources › Database searches"
+   },
+   {
+    "section": "Searching and screening",
+    "label": "Study selection process",
+    "value": "Titles and abstracts are screened by two reviewers independently, and full texts by two reviewers independently, each blind to the others' decisions until all have decided. Disagreements are resolved by discussion until consensus. Each report excluded at full text is given the eligibility criterion it does not meet. Screening is done in Key v0.2.0.",
+    "from": "Setup › Team & rules"
+   },
+   {
+    "section": "Data collection",
+    "label": "Data extraction",
+    "value": "One reviewer extracts data from each included study using a piloted form.\nStudy characteristics: Study ID; Country or countries; Funding source; Study design; Setting; Start of recruitment; Length of follow-up; Participants randomised or enrolled; Mean or median age; Inclusion criteria as reported; Arms (Arm, Description, Participants).",
+    "from": "Setup › Extraction forms"
+   },
+   {
+    "section": "Data collection",
+    "label": "Risk of bias (quality) assessment",
+    "value": "",
+    "from": "Setup › Extraction forms (risk of bias)"
+   },
+   {
+    "section": "Data collection",
+    "label": "Reporting bias assessment",
+    "value": "",
+    "from": "Protocol › Meta-bias(es)"
+   },
+   {
+    "section": "Data collection",
+    "label": "Certainty of evidence assessment",
+    "value": "",
+    "from": "Protocol › Confidence in cumulative evidence"
+   },
+   {
+    "section": "Outcomes",
+    "label": "Main outcome(s)",
+    "value": "",
+    "from": "Protocol › Outcomes"
+   },
+   {
+    "section": "Outcomes",
+    "label": "Additional outcome(s)",
+    "value": "",
+    "from": "Protocol › Outcomes"
+   },
+   {
+    "section": "Planned synthesis",
+    "label": "Strategy for data synthesis",
+    "value": "",
+    "from": "Protocol › Data synthesis"
+   },
+   {
+    "section": "Current review stage",
+    "label": "Stage of the review at this submission",
+    "value": "Preliminary searches: completed\nPiloting of the study selection process: not started\nFormal screening of search results against eligibility criteria: started\nData extraction: not started\nRisk of bias (quality) assessment: not started\nData analysis: not started",
+    "from": "Key's log"
+   },
+   {
+    "section": "Review team and funding",
+    "label": "Review team members",
+    "value": "",
+    "from": "Protocol › Authors"
+   },
+   {
+    "section": "Review team and funding",
+    "label": "Named contact",
+    "value": "",
+    "from": "Protocol › Authors"
+   },
+   {
+    "section": "Review team and funding",
+    "label": "Funding",
+    "value": "",
+    "from": "Protocol › Funding"
+   },
+   {
+    "section": "Additional information",
+    "label": "Conflicts of interest",
+    "value": "",
+    "from": "Protocol › Competing interests"
+   },
+   {
+    "section": "Additional information",
+    "label": "Dissemination plans",
+    "value": "",
+    "from": "Protocol › Dissemination plans"
+   }
+  ]
+ },
+ "review_fulltext_list": {
+  "rows": [
+   {
+    "id": "15940840e41af568eba218e6",
+    "title": "Preregistration (1)",
+    "byline": "Brenner (2001)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   },
+   {
+    "id": "d77bc611ef005459b5b65574",
+    "title": "Rethinking measurement invariance after a decade of causal inference (2)",
+    "byline": "Tanaka (2002)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   },
+   {
+    "id": "d5b593e3092268f17dc3e1bb",
+    "title": "P-hacking in practice: a survey of authors, reviewers and editors (5)",
+    "byline": "Raman (2005)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   },
+   {
+    "id": "a85c822630162f34ca2a3767",
+    "title": "Open data (7)",
+    "byline": "Varga (2007)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   },
+   {
+    "id": "fd65b77241837255c681f971",
+    "title": "What systematic review changes about open access (10)",
+    "byline": "Petersen (2010)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   },
+   {
+    "id": "48cf83148c6ce5fc82ddfe71",
+    "title": "Multilevel models in practice: a survey of authors, reviewers and editors (11)",
+    "byline": "Haddad (2011)",
+    "doi": "",
+    "state": "need",
+    "reason": "",
+    "file": null,
+    "sourceId": null,
+    "status": "undecided"
+   }
+  ],
+  "have": 0,
+  "need": 6,
+  "notRetrievable": 0
+ },
+ "review_conversions": [
+  {
+   "kind": "mean-sd-from-median-iqr",
+   "title": "Median and IQR → mean and SD",
+   "inputs": [
+    "median",
+    "q1",
+    "q3",
+    "n"
+   ]
+  },
+  {
+   "kind": "mean-sd-from-median-range",
+   "title": "Median and range → mean and SD",
+   "inputs": [
+    "median",
+    "min",
+    "max",
+    "n"
+   ]
+  },
+  {
+   "kind": "mean-sd-from-five",
+   "title": "Median, IQR and range → mean and SD",
+   "inputs": [
+    "median",
+    "q1",
+    "q3",
+    "min",
+    "max",
+    "n"
+   ]
+  },
+  {
+   "kind": "sd-from-se",
+   "title": "SE of a mean → SD",
+   "inputs": [
+    "se",
+    "n"
+   ]
+  },
+  {
+   "kind": "sd-from-ci",
+   "title": "95% CI of a mean → SD",
+   "inputs": [
+    "lower",
+    "upper",
+    "n"
+   ]
+  },
+  {
+   "kind": "se-from-ci",
+   "title": "Estimate's CI → SE",
+   "inputs": [
+    "estimate",
+    "lower",
+    "upper"
+   ]
+  },
+  {
+   "kind": "se-from-p",
+   "title": "Estimate and p-value → SE",
+   "inputs": [
+    "estimate",
+    "p"
+   ]
+  },
+  {
+   "kind": "se-from-t",
+   "title": "Estimate and t statistic → SE",
+   "inputs": [
+    "estimate",
+    "t"
+   ]
+  },
+  {
+   "kind": "ci-from-se",
+   "title": "Estimate and SE → CI and p",
+   "inputs": [
+    "estimate",
+    "se"
+   ]
+  },
+  {
+   "kind": "sd-change",
+   "title": "Change-from-baseline SD (assumed correlation)",
+   "inputs": [
+    "sdBaseline",
+    "sdFinal",
+    "r"
+   ]
+  },
+  {
+   "kind": "correlation-from-change",
+   "title": "Correlation implied by baseline, final and change SDs",
+   "inputs": [
+    "sdBaseline",
+    "sdFinal",
+    "sdChange"
+   ]
+  },
+  {
+   "kind": "combine-groups",
+   "title": "Combine two groups (means and SDs, or events)",
+   "inputs": [
+    "n1",
+    "m1",
+    "sd1",
+    "n2",
+    "m2",
+    "sd2"
+   ]
+  },
+  {
+   "kind": "events-from-percent",
+   "title": "Percentage → number of events",
+   "inputs": [
+    "percent",
+    "n"
+   ]
+  },
+  {
+   "kind": "split-shared-group",
+   "title": "Multi-arm trial: split a shared comparison group",
+   "inputs": [
+    "n",
+    "comparisons"
+   ]
+  },
+  {
+   "kind": "cluster-adjust",
+   "title": "Cluster trial: effective sample size",
+   "inputs": [
+    "n",
+    "clusterSize",
+    "icc"
+   ]
+  }
+ ],
+ "review_studies": {
+  "studies": []
+ },
+ "review_audit": {
+  "events": [
+   {
+    "id": "69615dcd-1df4-7f82-8108-36cda66830a7",
+    "at": 1796132601268,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "48cf83148c6ce5fc82ddfe71",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "27d876b5-0b9f-79ec-8bd7-d2de7a5dfd35",
+    "at": 1796132601264,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "48cf83148c6ce5fc82ddfe71",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "c31f3f4f-f2c0-77f2-8cf6-77b3b05721c2",
+    "at": 1796132601260,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "fd65b77241837255c681f971",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "0455de43-101b-755e-8ec0-ebd580243602",
+    "at": 1796132601255,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "fd65b77241837255c681f971",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "50bab0ed-0f8c-70c5-82be-8abac9f1c6ce",
+    "at": 1796132601251,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "650c6b3d546135250224bf2c",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "c947de2a-a343-7bba-8f83-2fa0ef5c3dfa",
+    "at": 1796132601247,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "650c6b3d546135250224bf2c",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "96a65882-60bd-7563-8780-87e0f3d4ed34",
+    "at": 1796132601243,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "f7e089c3c2b87f80b7cc1392",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "44ecb037-db5a-7813-8976-beedff166d56",
+    "at": 1796132601240,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "f7e089c3c2b87f80b7cc1392",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "9cf8b588-d4ab-719f-8cc3-c12a55f73a3b",
+    "at": 1796132601234,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "a85c822630162f34ca2a3767",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "74212e3a-88bd-7407-84ab-48e30d911492",
+    "at": 1796132601226,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "a85c822630162f34ca2a3767",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "58cbd8d7-9b8d-7ed5-8c10-3420dbccaea6",
+    "at": 1796132601223,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "147f7676edcfb0522b587b7f",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "46603f37-fa55-76f2-84b8-deea160a7a10",
+    "at": 1796132601218,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "147f7676edcfb0522b587b7f",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "5c37c393-1d60-7440-89b0-0e6cc8ceeab1",
+    "at": 1796132601211,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "d5b593e3092268f17dc3e1bb",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "45966853-7ea4-73cf-84e3-dac8b3dbcc10",
+    "at": 1796132601205,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "d5b593e3092268f17dc3e1bb",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "c3c641dd-d055-7692-8fb7-7dbb7e0f832c",
+    "at": 1796132601201,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "295b9174fa8096faf37ae5e3",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "aee9a292-6b62-7ce9-85b0-54d7646279db",
+    "at": 1796132601196,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "295b9174fa8096faf37ae5e3",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "946e5af2-468a-7020-8085-56c9f4accbcd",
+    "at": 1796132601192,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "80814eab953c1964f45dce2d",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "aa42b59f-181d-7b35-8ffd-91668dddbbb5",
+    "at": 1796132601189,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "80814eab953c1964f45dce2d",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "7c63d76f-fba4-78e8-807e-65fd2594ffa4",
+    "at": 1796132601181,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "d77bc611ef005459b5b65574",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "34deaf6a-7a72-7965-8d59-4836c599d29e",
+    "at": 1796132601178,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "d77bc611ef005459b5b65574",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "12c15525-2c19-75a8-85eb-8edeb8bf4008",
+    "at": 1796132601174,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "15940840e41af568eba218e6",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "be9484e6-da89-7d4c-843f-b7aae8de118f",
+    "at": 1796132601170,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "15940840e41af568eba218e6",
+    "version": 1,
+    "what": "Included at title and abstract"
+   },
+   {
+    "id": "37e67caa-e4f7-7f13-88c8-6e1a0ba6875d",
+    "at": 1796132601166,
+    "actor": "p_ux2",
+    "actorName": "Ben Example",
+    "kind": "decision",
+    "recordId": "d38b2e302336e267b3bf4156",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "764847b9-f9f7-77be-87d9-79a462a68fb8",
+    "at": 1796132601163,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "decision",
+    "recordId": "d38b2e302336e267b3bf4156",
+    "version": 1,
+    "what": "Excluded at title and abstract"
+   },
+   {
+    "id": "ffffffff-0001-7001-8000-c923e417e115",
+    "at": 1796132601128,
+    "actor": "system",
+    "actorName": "Key",
+    "kind": "records.add",
+    "recordId": null,
+    "version": 1,
+    "what": "Added 40 records"
+   },
+   {
+    "id": "ffffffff-0001-7000-8000-ec3640d5acd5",
+    "at": 1796132601128,
+    "actor": "system",
+    "actorName": "Key",
+    "kind": "batch.add",
+    "recordId": null,
+    "version": 1,
+    "what": "Imported 40 records from Example database"
+   },
+   {
+    "id": "ffffffff-0000-7000-8000-db5cda685b4b",
+    "at": 1796132601120,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "team.set",
+    "recordId": null,
+    "version": null,
+    "what": "Changed the team"
+   },
+   {
+    "id": "ffffffff-0000-7000-8000-9edfa20c50a5",
+    "at": 1796132601120,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "review.create",
+    "recordId": null,
+    "version": null,
+    "what": "Created the review \"Exercise interventions for chronic pain in adults over 65: a systematic review and meta-analysis\""
+   },
+   {
+    "id": "665e72e9-5d42-724d-8803-0edff5506fb4",
+    "at": 1796132601120,
+    "actor": "p1",
+    "actorName": "Ana Example",
+    "kind": "protocol.set",
+    "recordId": null,
+    "version": null,
+    "what": "Saved protocol version: Created"
+   }
+  ],
+  "total": 29
+ },
+ "review_links_pending": {},
+ "review_links_suggestions": {
+  "count": 0,
+  "suggestions": []
+ },
+ "review_extraction_record": {
+  "forms": [
+   {
+    "id": "f-characteristics",
+    "name": "Study characteristics",
+    "kind": "characteristics",
+    "sections": [
+     {
+      "id": "s-identification",
+      "title": "Identification",
+      "guidance": "",
+      "fields": [
+       {
+        "id": "study_id",
+        "label": "Study ID",
+        "kind": "text",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "country",
+        "label": "Country or countries",
+        "kind": "text",
+        "guidance": "Where participants were recruited.",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "funding",
+        "label": "Funding source",
+        "kind": "longtext",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       }
+      ],
+      "showWhen": null
+     },
+     {
+      "id": "s-methods",
+      "title": "Methods",
+      "guidance": "",
+      "fields": [
+       {
+        "id": "design",
+        "label": "Study design",
+        "kind": "choice",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [
+         "Randomised controlled trial",
+         "Cluster randomised trial",
+         "Non-randomised trial",
+         "Cohort",
+         "Case-control",
+         "Cross-sectional",
+         "Other"
+        ],
+        "unit": "",
+        "columns": [],
+        "role": "subgroup",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "setting",
+        "label": "Setting",
+        "kind": "text",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "start",
+        "label": "Start of recruitment",
+        "kind": "date",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "followup",
+        "label": "Length of follow-up",
+        "kind": "number",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "months",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       }
+      ],
+      "showWhen": null
+     },
+     {
+      "id": "s-participants",
+      "title": "Participants",
+      "guidance": "",
+      "fields": [
+       {
+        "id": "n_total",
+        "label": "Participants randomised or enrolled",
+        "kind": "number",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "age",
+        "label": "Mean or median age",
+        "kind": "number",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "years",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       },
+       {
+        "id": "inclusion",
+        "label": "Inclusion criteria as reported",
+        "kind": "longtext",
+        "guidance": "",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       }
+      ],
+      "showWhen": null
+     },
+     {
+      "id": "s-interventions",
+      "title": "Interventions",
+      "guidance": "",
+      "fields": [
+       {
+        "id": "arms",
+        "label": "Arms",
+        "kind": "table",
+        "guidance": "One row per arm or group.",
+        "required": false,
+        "quote": false,
+        "options": [],
+        "unit": "",
+        "columns": [
+         {
+          "id": "arm",
+          "label": "Arm",
+          "kind": "text",
+          "guidance": "",
+          "required": false,
+          "quote": false,
+          "options": [],
+          "unit": "",
+          "columns": [],
+          "role": "",
+          "source": "",
+          "showWhen": null,
+          "checks": []
+         },
+         {
+          "id": "description",
+          "label": "Description",
+          "kind": "longtext",
+          "guidance": "",
+          "required": false,
+          "quote": false,
+          "options": [],
+          "unit": "",
+          "columns": [],
+          "role": "",
+          "source": "",
+          "showWhen": null,
+          "checks": []
+         },
+         {
+          "id": "n",
+          "label": "Participants",
+          "kind": "number",
+          "guidance": "",
+          "required": false,
+          "quote": false,
+          "options": [],
+          "unit": "",
+          "columns": [],
+          "role": "",
+          "source": "",
+          "showWhen": null,
+          "checks": []
+         }
+        ],
+        "role": "",
+        "source": "",
+        "showWhen": null,
+        "checks": []
+       }
+      ],
+      "showWhen": null
+     }
+    ]
+   }
+  ],
+  "values": {
+   "f-characteristics/study_id": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/country": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/funding": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/design": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/setting": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/start": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/followup": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/n_total": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/age": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/inclusion": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   },
+   "f-characteristics/arms": {
+    "mine": null,
+    "others": [],
+    "othersCount": 0,
+    "final": null,
+    "suggestion": null,
+    "differs": false,
+    "inactive": false,
+    "source": "none"
+   }
+  },
+  "extractors": 1,
+  "formState": {
+   "f-characteristics": {
+    "visible": [
+     "start",
+     "study_id",
+     "n_total",
+     "arms",
+     "design",
+     "age",
+     "followup",
+     "funding",
+     "setting",
+     "inclusion",
+     "country"
+    ],
+    "issues": [],
+    "completed": false,
+    "shownWhen": {}
+   }
+  }
+ },
+ "review_record": {
+  "meta": {
+   "id": "553bc3bd913b3d405ae3b985",
+   "title": "Does p-hacking improve data sharing? A randomised comparison (12)",
+   "abstractText": "Adults with chronic pain were randomised to sample size or usual care. Invented for a UX harness.",
+   "authors": [
+    "Nakamura-Ellison, Jun"
+   ],
+   "year": 2012
+  },
+  "batch": {
+   "id": "s1",
+   "name": "Example database",
+   "kind": "database",
+   "group": "databases"
+  },
+  "status": {
+   "state": "undecided",
+   "name": "undecided"
+  },
+  "statuses": {
+   "ta": {
+    "state": "undecided",
+    "name": "undecided"
+   },
+   "ft": {
+    "state": "notEligible",
+    "name": "notEligible"
+   }
+  },
+  "mine": null,
+  "others": [],
+  "unblinded": false,
+  "reasonsDiffer": false,
+  "needed": 2,
+  "resolution": null,
+  "earlier": null,
+  "notes": [],
+  "labels": [],
+  "fulltext": {
+   "status": "",
+   "reason": "",
+   "sourceId": null,
+   "file": null,
+   "at": 0
+  },
+  "sourceId": null,
+  "flagged": false,
+  "suggestions": [],
+  "checks": [],
+  "ai": null,
+  "aiBlind": false,
+  "pilot": null,
+  "assigned": [],
+  "duplicateOf": null,
+  "removed": null,
+  "studyOf": null,
+  "origin": null,
+  "reports": [],
+  "filled": {},
+  "hasFullText": false
+ }
+}

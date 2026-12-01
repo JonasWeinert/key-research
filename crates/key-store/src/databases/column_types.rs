@@ -631,6 +631,7 @@ pub fn column_type(kind: &str) -> Option<&'static dyn ColumnType> {
         "lookup" => Some(&Lookup),
         "formula" => Some(&Formula),
         "rollup" => Some(&Rollup),
+        "personCell" => Some(&super::person_cells::PersonCell),
         _ => None,
     }
 }

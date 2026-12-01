@@ -3204,6 +3204,8 @@ impl Host {
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records())
+            .provide("scheduler.jobs", seams::scheduler_jobs())
+            .provide("library.databases", seams::library_databases(user_databases.clone(), library.store.clone(), search.library().clone()))
             .provide("library.import", seams::library_import(library.store.clone(), root.clone(), library.indexer.clone(), library.openalex.clone()))
             .provide("scheduler.usage", seams::usage());
         let plugins = Arc::new(key_plugin::Plugins::new(plugins::first_party(), packages));
@@ -3340,7 +3342,7 @@ impl Host {
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
                     "store_database_row" => {
                         let id: String = arg(args, "databaseId")?;
-                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?)?)
+                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?, arg::<Option<String>>(args, "viewer")?.as_deref())?)
                     }
                     _ => unreachable!(),
                 }

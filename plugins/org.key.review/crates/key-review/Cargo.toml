@@ -1,9 +1,9 @@
 [package]
 name = "key-review"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
-description = "org.key.review: systematic reviews for Key: an append-only event log, screening rules, PRISMA counts, extraction and meta-analysis"
+description = "org.key.review: systematic reviews on Key's databases: screening, risk-of-bias tool packages, meta-analysis in Key, R or Python, and outputs for documents"
 publish = false
 
 # A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
@@ -13,19 +13,22 @@ publish = false
 [dependencies]
 key-plugin = { path = "../../../../crates/key-plugin" }
 key-store = { path = "../../../../crates/key-store" }
-rusqlite = { version = "0.40.2", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The ported engine (src/port): its queries over the projected records, text rules, and zip
+# exports (RevMan files, replication bundles).
+rusqlite = { version = "0.40.2", features = ["bundled"] }
 regex = "1"
-# std-B: prompt template and request hashes (AI audit); full-text file hashes
-sha2 = "0.10"
-# std-D: zip exports (RevMan files, R scripts, replication bundle)
 zip = { version = "8.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Analysis projects: script hashes.
+sha2 = "0.10"
+# PNG figures rendered from the SVG ones.
+resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 
 [dev-dependencies]
 tempfile = "3"
 # Tests read records files with the real parsers; at run time the host's `bibtex.records`
-# seam reads them (src/import.rs).
+# seam reads them (src/port/import.rs).
 key-biblio = { path = "../../../../crates/key-biblio" }
 # The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
 key-kernel = { path = "../../../../crates/key-kernel" }

@@ -1,607 +1,557 @@
-// Managing a review's records: remove and restore by hand, edit metadata, group reports of one
-// study, every duplicate decision with its reason, filling missing abstracts (and DOI, PMID,
-// year, journal) from the record's duplicates, then the library, then open lookups — each with
-// where it came from — and full texts kept with the review: matching dropped PDFs to records,
-// and a CSV of records still needing one, filled in with file names.
-use crate::derive::{FileRef, RecState, State, Status};
-use crate::events::Event;
-use crate::import::work;
-use crate::model::*;
-use crate::ops::Library;
-use crate::store::{Result, Reviews, metas};
-use key_store::duplicates::compare;
+//! The records database: candidate records from searches, deduplicated with the library's
+//! detector, screened by each reviewer in blind person cells, resolved on agreement or by an
+//! arbiter, and bound to a library source once included (docs/program/review-v2.md §1.2).
+use crate::dbs::{self, Databases, column, options, set};
+use crate::spec::{ReviewSpec, Search};
+use key_store::databases::{DatabaseOp, Schema, SnapshotRow, person_cell_state, set_person_entry, PersonCellState};
+use key_store::duplicates::{MatchKind, Work, WorkIndex};
+use key_store::{Creator, ItemRef, SourceInput};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
-use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// The fields missing values are filled for, in the order they are looked at.
-pub const FILLABLE: &[&str] = &["abstractText", "doi", "pmid", "year", "journal", "volume", "issue", "pages", "language"];
+pub const STAGES: &[(&str, &str)] = &[
+    ("identified", "Identified"),
+    ("duplicate", "Duplicate"),
+    ("screening", "Title and abstract"),
+    ("fulltext", "Full text"),
+    ("included", "Included"),
+    ("excluded", "Excluded"),
+];
+pub const DECISIONS: &[(&str, &str)] = &[("in", "Include"), ("out", "Exclude"), ("maybe", "Maybe")];
+pub const RETRIEVAL: &[(&str, &str)] = &[("found", "Found"), ("requested", "Requested"), ("notRetrieved", "Not retrieved")];
+/// Exclusion reasons when the protocol names none (PRISMA's usual ones).
+pub const DEFAULT_REASONS: &[(&str, &str)] = &[
+    ("population", "Wrong population"),
+    ("intervention", "Wrong intervention or exposure"),
+    ("comparator", "Wrong comparator"),
+    ("outcome", "Wrong outcome"),
+    ("design", "Wrong study design"),
+    ("publication", "Wrong publication type"),
+    ("language", "Language"),
+];
 
-pub fn field_value(meta: &RecordMeta, field: &str) -> Option<Json> {
-    let text = |s: &str| (!s.trim().is_empty()).then(|| json!(s.trim()));
-    match field {
-        "abstractText" => text(&meta.abstract_text),
-        "doi" => text(&meta.doi),
-        "pmid" => text(&meta.pmid),
-        "year" => meta.year.map(Json::from),
-        "journal" => text(&meta.journal),
-        "volume" => text(&meta.volume),
-        "issue" => text(&meta.issue),
-        "pages" => text(&meta.pages),
-        "language" => text(&meta.language),
-        "title" => text(&meta.title),
-        _ => None,
-    }
+/// Screening phases: title/abstract and full text, each a person cell and a final.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Phase {
+    Tiab,
+    Ft,
 }
 
-/// Applies edited fields to a record's metadata (the store does this to its row).
-pub fn apply_fields(meta: &mut RecordMeta, fields: &Map<String, Json>) {
-    for (k, v) in fields {
-        let s = || v.as_str().unwrap_or("").to_string();
-        match k.as_str() {
-            "title" => meta.title = s(),
-            "abstractText" => meta.abstract_text = s(),
-            "authors" => meta.authors = v.as_array().map(|a| a.iter().filter_map(Json::as_str).map(str::to_string).collect()).unwrap_or_default(),
-            "year" => meta.year = v.as_i64().or_else(|| v.as_str().and_then(|t| t.trim().parse().ok())),
-            "journal" => meta.journal = s(),
-            "volume" => meta.volume = s(),
-            "issue" => meta.issue = s(),
-            "pages" => meta.pages = s(),
-            "doi" => meta.doi = s(),
-            "pmid" => meta.pmid = s(),
-            "url" => meta.url = s(),
-            "itemType" => meta.item_type = s(),
-            "language" => meta.language = s(),
-            "keywords" => meta.keywords = v.as_array().map(|a| a.iter().filter_map(Json::as_str).map(str::to_string).collect()).unwrap_or_default(),
-            _ => {
-                meta.extra.insert(k.clone(), v.clone());
-            }
+impl Phase {
+    pub fn column(self) -> &'static str {
+        match self {
+            Phase::Tiab => "tiab",
+            Phase::Ft => "ft",
+        }
+    }
+    pub fn final_column(self) -> &'static str {
+        match self {
+            Phase::Tiab => "tiabFinal",
+            Phase::Ft => "ftFinal",
+        }
+    }
+    /// The stage a record must be in to be screened in this phase.
+    fn stage(self) -> &'static str {
+        match self {
+            Phase::Tiab => "screening",
+            Phase::Ft => "fulltext",
+        }
+    }
+    /// Where an agreed decision moves the record.
+    fn next(self, decision: &str) -> &'static str {
+        match (self, decision) {
+            (_, "out") => "excluded",
+            (Phase::Tiab, _) => "fulltext",
+            (Phase::Ft, "in") => "included",
+            (Phase::Ft, _) => "fulltext",
         }
     }
 }
 
-#[derive(Serialize, Debug, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct FillReport {
-    /// Missing values filled, by field.
-    pub filled: BTreeMap<String, usize>,
-    /// Records still without an abstract.
-    pub still_missing: usize,
-    /// Records the open lookups may still help (have a DOI or PMID).
-    pub lookup_candidates: Vec<String>,
+pub fn reasons(spec: &ReviewSpec) -> Json {
+    let named: Vec<(&str, &str)> = spec.exclusion_reasons().iter().map(|c| (c.id.as_str(), c.label.as_str())).collect();
+    options(if named.is_empty() { DEFAULT_REASONS } else { &named })
 }
 
-/// One file the reviewer dropped, as the reader saw it (its name, PDF metadata title, the DOI
-/// and the opening text of its first pages).
-#[derive(Deserialize, Serialize, Debug, Default, Clone)]
+fn person_config(spec: &ReviewSpec, choices: Json) -> Json {
+    json!({ "options": choices, "blind": spec.protocol.blind, "required": spec.protocol.reviewers_per_record.max(1), "revealTo": spec.arbiters(), "audit": true })
+}
+
+/// Per-reviewer screening detail: `{reasons, other, note, evidence, version, auto}`.
+fn note_config(spec: &ReviewSpec) -> Json {
+    json!({ "blind": spec.protocol.blind, "required": 1, "revealTo": spec.arbiters(), "audit": true })
+}
+
+/// The protocol's labels as options.
+pub fn labels(spec: &ReviewSpec) -> Json {
+    let labels: Vec<String> = spec.protocol.more.get("labelOptions").or_else(|| spec.protocol.more.get("labels")).and_then(|l| serde_json::from_value(l.clone()).ok()).unwrap_or_default();
+    Json::Array(labels.iter().map(|l| json!({ "id": l, "label": l })).collect())
+}
+
+/// The records database's columns and views for a review.
+pub fn schema(spec: &ReviewSpec) -> Schema {
+    let found = options(&spec.searches.iter().map(|s| (s.id.as_str(), s.label.as_str())).collect::<Vec<_>>());
+    let columns = vec![
+        column("title", "Title", "title", json!({})),
+        column("authors", "Authors", "text", json!({})),
+        column("year", "Year", "number", json!({})),
+        column("venue", "Venue", "text", json!({})),
+        column("doi", "DOI", "url", json!({})),
+        column("abstract", "Abstract", "text", json!({})),
+        column("keywords", "Keywords", "text", json!({})),
+        column("ids", "Identifiers", "text", json!({})),
+        column("found", "Found by", "multiSelect", json!({ "options": found })),
+        column("stage", "Stage", "select", json!({ "options": options(STAGES) })),
+        column("tiab", "Title/abstract decisions", "personCell", person_config(spec, options(DECISIONS))),
+        column("tiabFinal", "Title/abstract", "select", json!({ "options": options(DECISIONS), "audit": true })),
+        column("ft", "Full-text decisions", "personCell", person_config(spec, options(DECISIONS))),
+        column("ftReason", "Reasons given", "personCell", person_config(spec, reasons(spec))),
+        column("ftFinal", "Full text", "select", json!({ "options": options(DECISIONS), "audit": true })),
+        column("reason", "Exclusion reason", "select", json!({ "options": reasons(spec), "audit": true })),
+        column("fulltext", "Retrieval", "select", json!({ "options": options(RETRIEVAL) })),
+        column("duplicateOf", "Duplicate of", "text", json!({})),
+        // More of the record's description (records files and exports carry them).
+        column("volume", "Volume", "text", json!({})),
+        column("issue", "Issue", "text", json!({})),
+        column("pages", "Pages", "text", json!({})),
+        column("url", "URL", "url", json!({})),
+        column("itemType", "Type", "text", json!({})),
+        column("language", "Language", "text", json!({})),
+        column("extra", "More details", "text", json!({ "json": true })),
+        // Screening beyond the decision: each reviewer's reasons, note and evidence; the
+        // arbiter's resolution; labels, notes, flags to screen again, removal, provenance.
+        column("tiabNote", "Title/abstract notes", "personCell", note_config(spec)),
+        column("ftNote", "Full-text notes", "personCell", note_config(spec)),
+        column("tiabResolved", "Title/abstract resolution", "text", json!({ "json": true, "audit": true })),
+        column("ftResolved", "Full-text resolution", "text", json!({ "json": true, "audit": true })),
+        column("reasons", "Exclusion reasons", "multiSelect", json!({ "options": reasons(spec), "audit": true })),
+        column("labels", "Labels", "multiSelect", json!({ "options": labels(spec) })),
+        column("notes", "Notes", "text", json!({ "json": true, "audit": true })),
+        column("flags", "Screen again", "text", json!({ "json": true })),
+        column("removed", "Removed", "text", json!({ "audit": true })),
+        column("studyOf", "Report of", "text", json!({})),
+        column("origin", "Origin", "text", json!({ "json": true })),
+        column("dup", "Duplicate check", "text", json!({ "json": true })),
+        column("filled", "Filled from", "text", json!({ "json": true })),
+        column("fulltextFile", "Full-text file", "text", json!({ "json": true })),
+        column("fulltextStatus", "Full-text status", "text", json!({ "audit": true })),
+        column("fulltextReason", "Not retrieved because", "text", json!({})),
+        column("ai", "AI suggestions", "text", json!({ "json": true })),
+        // The study's risk-of-bias plan (tool, results), each change as made (port/rob_db.rs).
+        column("robPlan", "Risk-of-bias plan", "text", json!({ "json": true, "audit": true })),
+        // Facts about the record kept as logs (port/bridge.rs RECORD_LOGS): taken-back
+        // decisions, contacts with its authors, its library link's choices and operations, the
+        // highlights on its review-only full text. Each change is in the column's history.
+        column("retractions", "Decisions taken back", "text", json!({ "json": true, "audit": true })),
+        column("contacts", "Author contacts", "text", json!({ "json": true, "audit": true })),
+        column("libraryLink", "Library link", "text", json!({ "json": true, "audit": true })),
+        column("highlights", "Highlights", "text", json!({ "json": true, "audit": true })),
+        column("aiLog", "AI suggestions as made", "text", json!({ "json": true, "audit": true })),
+    ];
+    let shown = |ids: &[&str]| Json::Array(ids.iter().map(|id| json!({ "id": id, "width": if *id == "title" { 320 } else { 140 }, "hidden": false, "pinned": *id == "title" })).collect());
+    let views = vec![
+        json!({ "id": "screening", "name": "Screening", "layout": "board", "group": "stage", "sorts": [],
+                "filter": { "kind": "condition", "column": "stage", "op": "isNot", "value": "duplicate" },
+                "columns": shown(&["title", "authors", "year", "venue", "tiab", "ft"]) }),
+        json!({ "id": "conflicts", "name": "Conflicts", "layout": "table", "group": null, "sorts": [],
+                "filter": { "kind": "any", "filters": [
+                    { "kind": "condition", "column": "tiab", "op": "conflict", "value": null },
+                    { "kind": "condition", "column": "ft", "op": "conflict", "value": null } ] },
+                "columns": shown(&["title", "stage", "tiab", "ft", "ftReason"]) }),
+        json!({ "id": "overview", "name": "Overview", "layout": "table", "group": null, "sorts": [], "filter": null,
+                "columns": shown(&["title", "authors", "year", "venue", "doi", "found", "stage", "tiabFinal", "ftFinal", "reason", "fulltext"]) }),
+        json!({ "id": "included", "name": "Included", "layout": "table", "group": null, "sorts": [],
+                "filter": { "kind": "condition", "column": "stage", "op": "is", "value": "included" },
+                "columns": shown(&["title", "authors", "year", "venue", "doi", "fulltext"]) }),
+    ];
+    Schema { columns, title_column: "title".into(), done_column: None, views }
+}
+
+/// Columns whose config follows the spec (team, reasons, searches, labels).
+const FOLLOWS_SPEC: &[&str] = &["found", "tiab", "ft", "ftReason", "reason", "reasons", "labels", "tiabNote", "ftNote"];
+
+/// Columns whose config follows the spec (team, reasons, searches): rewritten when it changes;
+/// columns the database lacks are added and the review's views' filters brought up to date.
+pub fn sync_schema(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<(), String> {
+    let wanted = schema(spec);
+    let current = dbs.schema(&spec.databases.records)?;
+    let mut ops: Vec<DatabaseOp> = Vec::new();
+    for w in wanted.columns {
+        match current.columns.iter().find(|c| c.id == w.id) {
+            // Columns added since the database was made.
+            None => ops.push(DatabaseOp::AddColumn { column: w, index: None }),
+            Some(c) if c.config != w.config && FOLLOWS_SPEC.contains(&w.id.as_str()) => ops.push(DatabaseOp::UpdateColumn { column: w }),
+            Some(_) => {}
+        }
+    }
+    // The review's own views, as they now read (the user's own views stay).
+    for view in wanted.views {
+        if let Some(have) = current.views.iter().find(|v| v["id"] == view["id"]) {
+            if have["filter"] != view["filter"] {
+                let mut next = have.clone();
+                next["filter"] = view["filter"].clone();
+                ops.push(DatabaseOp::UpdateView { view: next });
+            }
+        }
+    }
+    if !ops.is_empty() {
+        dbs.apply(&spec.databases.records, &ops, None)?;
+    }
+    Ok(())
+}
+
+/// A record to add: from a literature run's results, a records file or the library.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
-pub struct DroppedFile {
-    pub name: String,
-    pub path: String,
+pub struct Candidate {
     pub title: String,
+    pub authors: Vec<String>,
+    pub year: Option<i64>,
+    pub venue: String,
     pub doi: String,
-    pub text: String,
+    #[serde(rename = "abstract")]
+    pub abstract_text: String,
+    pub keywords: Vec<String>,
+    /// Identifiers by kind (pmid, pmcid, arxiv, openalex …).
+    pub ids: Map<String, Json>,
+    pub item_type: String,
+    /// The library source it is or matches.
+    pub library_id: Option<String>,
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct Proposal {
-    pub file: String,
-    pub path: String,
-    pub record: Option<String>,
-    pub score: f64,
-    /// confident | uncertain | unmatched
-    pub level: String,
-    pub why: String,
+impl Candidate {
+    /// A literature run's result record (web search's result shape).
+    pub fn from_run(record: &Json) -> Candidate {
+        let s = |k: &str| record.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+        let mut ids = record.get("ids").and_then(Json::as_object).cloned().unwrap_or_default();
+        if let (Some(provider), Some(id)) = (record.get("provider").and_then(Json::as_str), record.get("providerId").and_then(Json::as_str)) {
+            ids.entry(provider.to_string()).or_insert_with(|| json!(id));
+        }
+        Candidate {
+            title: s("title"),
+            authors: record.get("authors").and_then(Json::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string).or_else(|| v.get("name").and_then(Json::as_str).map(str::to_string))).collect()).unwrap_or_default(),
+            year: record.get("year").and_then(Json::as_i64),
+            venue: s("venue"),
+            doi: s("doi"),
+            abstract_text: s("abstract"),
+            keywords: record.get("keywords").and_then(Json::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+            ids,
+            item_type: record.get("recordType").or_else(|| record.get("kind")).and_then(Json::as_str).unwrap_or("").to_string(),
+            library_id: record.get("inLibrary").and_then(Json::as_str).map(str::to_string),
+        }
+    }
+
+    fn doi_bare(&self) -> Option<String> {
+        let d = self.doi.trim().trim_start_matches("https://doi.org/").trim_start_matches("http://dx.doi.org/").trim_start_matches("doi:").to_lowercase();
+        (!d.is_empty()).then_some(d)
+    }
+
+    pub fn work(&self) -> Work {
+        let id = |k: &str| self.ids.get(k).and_then(Json::as_str).map(str::to_string);
+        let creators: Vec<Creator> = self.authors.iter().map(|a| author(a)).collect();
+        Work {
+            title: Some(self.title.clone()).filter(|t| !t.is_empty()),
+            year: self.year,
+            doi: self.doi_bare(),
+            pmid: id("pmid"),
+            pmcid: id("pmcid"),
+            arxiv_id: id("arxiv"),
+            container_title: Some(self.venue.clone()).filter(|v| !v.is_empty()),
+            first_author: creators.first().and_then(|c| c.family.clone()),
+            creators,
+            ..Default::default()
+        }
+    }
+
+    fn cells(&self, search: &str) -> Map<String, Json> {
+        let mut cells = Map::new();
+        cells.insert("title".into(), json!(if self.title.is_empty() { "Untitled record" } else { &self.title }));
+        let mut put = |k: &str, v: &str| {
+            if !v.is_empty() {
+                cells.insert(k.into(), json!(v));
+            }
+        };
+        put("authors", &self.authors.join("; "));
+        put("venue", &self.venue);
+        put("abstract", &self.abstract_text);
+        put("keywords", &self.keywords.join("; "));
+        if let Some(doi) = self.doi_bare() {
+            cells.insert("doi".into(), json!(format!("https://doi.org/{doi}")));
+        }
+        if !self.ids.is_empty() {
+            cells.insert("ids".into(), json!(Json::Object(self.ids.clone()).to_string()));
+        }
+        if let Some(year) = self.year {
+            cells.insert("year".into(), json!(year));
+        }
+        cells.insert("found".into(), json!([search]));
+        cells
+    }
+
+    /// Reads a row back (to match duplicates and to make a library source).
+    pub fn from_row(cells: &Map<String, Json>) -> Candidate {
+        let t = |k: &str| dbs::text(cells, k);
+        Candidate {
+            title: t("title"),
+            authors: t("authors").split("; ").filter(|a| !a.is_empty()).map(str::to_string).collect(),
+            year: cells.get("year").and_then(Json::as_f64).map(|y| y as i64),
+            venue: t("venue"),
+            doi: t("doi"),
+            abstract_text: t("abstract"),
+            keywords: t("keywords").split("; ").filter(|a| !a.is_empty()).map(str::to_string).collect(),
+            ids: serde_json::from_str(&t("ids")).unwrap_or_default(),
+            ..Default::default()
+        }
+    }
 }
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+/// "Family, Given" or "Given Family" as a creator.
+fn author(name: &str) -> Creator {
+    let name = name.trim();
+    let (family, given) = match name.split_once(',') {
+        Some((f, g)) => (f.trim().to_string(), Some(g.trim().to_string()).filter(|g| !g.is_empty())),
+        None => match name.rsplit_once(' ') {
+            Some((g, f)) => (f.to_string(), Some(g.to_string())),
+            None => (name.to_string(), None),
+        },
+    };
+    Creator { family: Some(family), given, literal: None, role: "author".into(), person_id: None }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct CsvRow {
-    pub line: usize,
-    pub record: String,
-    pub file: String,
-    pub path: Option<String>,
-    /// ok | error | skipped
+pub struct ImportReport {
+    pub search: String,
+    pub found: usize,
+    pub added: usize,
+    /// Folded into a record the review already had (or one earlier in this batch).
+    pub duplicates: usize,
+    /// Matched to a library source (the row is bound to it).
+    pub in_library: usize,
+}
+
+/// Creates the review's records database.
+pub fn create(dbs: &dyn Databases, spec: &mut ReviewSpec) -> Result<(), String> {
+    spec.databases.records = dbs.create(&format!("{} · Records", spec.title), &schema(spec))?;
+    Ok(())
+}
+
+/// Adds a search's records: every record is a row (PRISMA counts identification per search);
+/// duplicates of earlier rows are marked so and point at the row they duplicate, which gains
+/// this search in its "found by"; matches in the library bind the row to the source.
+pub fn add(dbs: &dyn Databases, spec: &mut ReviewSpec, mut search: Search, candidates: &[Candidate]) -> Result<ImportReport, String> {
+    if search.id.is_empty() {
+        search.id = format!("s{}", spec.searches.len() + 1);
+    }
+    if search.label.is_empty() {
+        search.label = format!("Search {}", spec.searches.len() + 1);
+    }
+    search.found = candidates.len();
+    spec.searches.push(search.clone());
+    sync_schema(dbs, spec)?;
+    let records = spec.databases.records.clone();
+    let rows = dbs.rows(&records)?;
+    let mut index = WorkIndex::default();
+    let mut found_by: std::collections::HashMap<String, Vec<Json>> = std::collections::HashMap::new();
+    for row in rows.iter().filter(|r| dbs::text(&r.cells, "stage") != "duplicate") {
+        index.add(&row.id, &Candidate::from_row(&row.cells).work());
+        found_by.insert(row.id.clone(), row.cells.get("found").and_then(Json::as_array).cloned().unwrap_or_default());
+    }
+    let mut bound: std::collections::HashSet<String> = rows.iter().filter_map(|r| r.subject.as_ref().map(|s| s.id.clone())).collect();
+    let works: Vec<Work> = candidates.iter().map(Candidate::work).collect();
+    let in_library = dbs.store().find_duplicates_for(&works)?;
+    let mut last = dbs::last_rank(&rows);
+    let mut ops = Vec::new();
+    let mut report = ImportReport { search: search.id.clone(), found: candidates.len(), ..Default::default() };
+    for (i, candidate) in candidates.iter().enumerate() {
+        let work = &works[i];
+        let id = key_store::new_id();
+        let mut cells = candidate.cells(&search.id);
+        let duplicate = index.find(work).into_iter().find(|m| matches!(m.kind, MatchKind::Exact | MatchKind::Likely));
+        let mut subject = None;
+        if let Some(of) = duplicate {
+            cells.insert("stage".into(), json!("duplicate"));
+            cells.insert("duplicateOf".into(), json!(of.source_id));
+            let seen = found_by.entry(of.source_id.clone()).or_default();
+            if !seen.contains(&json!(search.id)) {
+                seen.push(json!(search.id));
+                ops.push(set(&of.source_id, "found", Json::Array(seen.clone())));
+            }
+            report.duplicates += 1;
+        } else {
+            cells.insert("stage".into(), json!("screening"));
+            let library = candidate.library_id.clone().or_else(|| in_library[i].iter().find(|m| m.kind == MatchKind::Exact).map(|m| m.source_id.clone()));
+            if let Some(source) = library.filter(|s| bound.insert(s.clone())) {
+                subject = Some(ItemRef::new("source", &source, None));
+                report.in_library += 1;
+            }
+            index.add(&id, work);
+            found_by.insert(id.clone(), vec![json!(search.id)]);
+            report.added += 1;
+        }
+        ops.push(DatabaseOp::AddRow { row_id: Some(id), rank: dbs::next_rank(&mut last)?, subject, cells, body: String::new(), parent_id: None });
+    }
+    // Survivors' "found by" edits must follow the rows they name when both are in this batch.
+    ops.sort_by_key(|op| matches!(op, DatabaseOp::SetCell { .. }));
+    dbs.apply(&records, &ops, None)?;
+    if let Some(s) = spec.searches.last_mut() {
+        s.added = report.added;
+    }
+    Ok(report)
+}
+
+/// The outcome of one decision.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Decided {
+    pub row_id: String,
+    pub phase: Phase,
+    /// `empty`, `pending`, `agree` or `conflict`.
     pub state: String,
-    pub message: String,
+    pub final_decision: Option<String>,
+    pub stage: String,
 }
 
-fn normalize(text: &str) -> String {
-    text.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { ' ' }).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+fn stage_of(row: &key_store::databases::DatabaseRow) -> String {
+    dbs::text(&row.cells, "stage")
 }
 
-fn bare_doi(text: &str) -> String {
-    key_store::normalize::doi(text).unwrap_or_default().to_lowercase()
-}
-
-/// How well a dropped file is this record, and why.
-pub fn file_score(meta: &RecordMeta, file: &DroppedFile) -> (f64, String) {
-    let doi = bare_doi(&meta.doi);
-    let text = normalize(&format!("{} {} {}", file.title, file.text, file.name));
-    if !doi.is_empty() && (bare_doi(&file.doi) == doi || file.text.to_lowercase().contains(&doi) || file.name.to_lowercase().replace(['_', ' '], "/").contains(&doi.replace('_', "/"))) {
-        return (1.0, format!("DOI {doi}"));
-    }
-    let title = normalize(&meta.title);
-    if title.len() < 12 {
-        return (0.0, String::new());
-    }
-    let mut score;
-    let mut why;
-    if text.contains(&title) {
-        score = 0.9;
-        why = "the title".to_string();
-    } else {
-        let words: Vec<&str> = title.split(' ').filter(|w| w.len() > 3).collect();
-        let found = words.iter().filter(|w| text.split(' ').any(|t| t == **w)).count();
-        score = if words.is_empty() { 0.0 } else { 0.75 * found as f64 / words.len() as f64 };
-        why = format!("{found} of {} title words", words.len());
-    }
-    if let Some(first) = meta.authors.first() {
-        let family = normalize(first.split(',').next().unwrap_or(first));
-        if family.len() > 2 && text.split(' ').any(|t| t == family) {
-            score += 0.07;
-            why.push_str(", the first author");
+/// One reviewer's decision (null withdraws it). On agreement of the required number of
+/// reviewers the final decision is written and the record moves on; a disagreement is a
+/// conflict for an arbiter. The reviewer's write is audited under their name.
+pub fn decide(dbs: &dyn Databases, spec: &ReviewSpec, row_id: &str, person: &str, phase: Phase, decision: Option<&str>, reason: Option<&str>) -> Result<Decided, String> {
+    spec.person(person)?;
+    if let Some(d) = decision {
+        if !DECISIONS.iter().any(|(id, _)| *id == d) {
+            return Err(format!("Unknown decision {d}"));
         }
     }
-    if let Some(y) = meta.year {
-        if text.contains(&y.to_string()) {
-            score += 0.03;
-            why.push_str(", the year");
-        }
+    let records = &spec.databases.records;
+    let row = dbs.row(records, row_id)?;
+    let stage = stage_of(&row);
+    // Decisions are open while the record is in the phase; once settled, an arbiter changes it.
+    if stage != phase.stage() {
+        return Err(format!("This record is at {stage}, not {}", phase.stage()));
     }
-    (score.min(0.99), why)
-}
-
-/// Each dropped file's best record among `records` (those still needing a full text): confident
-/// at 0.85 or more and clearly ahead of the next, uncertain from 0.5, else unmatched. A record
-/// goes to one file at most (the best).
-pub fn match_files(records: &[RecordMeta], files: &[DroppedFile]) -> Vec<Proposal> {
-    let mut proposals: Vec<Proposal> = Vec::new();
-    let mut taken: HashMap<String, (usize, f64)> = HashMap::new();
-    for file in files {
-        let mut scored: Vec<(f64, &RecordMeta, String)> = records.iter().map(|m| {
-            let (s, why) = file_score(m, file);
-            (s, m, why)
-        }).filter(|x| x.0 > 0.0).collect();
-        scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let best = scored.first();
-        let second = scored.get(1).map(|x| x.0).unwrap_or(0.0);
-        let p = match best {
-            Some((s, m, why)) if *s >= 0.5 => Proposal {
-                file: file.name.clone(),
-                path: file.path.clone(),
-                record: Some(m.id.clone()),
-                score: *s,
-                level: if *s >= 0.85 && s - second > 0.1 { "confident".into() } else { "uncertain".into() },
-                why: format!("Matched on {why}"),
-            },
-            _ => Proposal { file: file.name.clone(), path: file.path.clone(), record: None, score: 0.0, level: "unmatched".into(), why: "No record matches its DOI, title or authors".into() },
+    let value = decision.map(Json::from).unwrap_or(Json::Null);
+    let mut ops = vec![DatabaseOp::SetPersonCell { row_id: row_id.into(), column_id: phase.column().into(), person: person.into(), value: value.clone() }];
+    let after = set_person_entry(row.cells.get(phase.column()), person, &value);
+    let mut reasons_after = row.cells.get("ftReason").cloned().unwrap_or(Json::Null);
+    if phase == Phase::Ft {
+        let reason_value = match (decision, reason) {
+            (Some("out"), Some(r)) => json!(r),
+            _ => Json::Null,
         };
-        if let Some(r) = &p.record {
-            if let Some((other, other_score)) = taken.get(r).copied() {
-                if other_score >= p.score {
-                    proposals.push(Proposal { level: "uncertain".into(), why: format!("{} (another file matches the same record better)", p.why), ..p });
-                    continue;
-                }
-                proposals[other].level = "uncertain".into();
-                proposals[other].why.push_str(" (another file matches the same record better)");
-            }
-            taken.insert(r.clone(), (proposals.len(), p.score));
+        reasons_after = set_person_entry(row.cells.get("ftReason"), person, &reason_value);
+        ops.push(DatabaseOp::SetPersonCell { row_id: row_id.into(), column_id: "ftReason".into(), person: person.into(), value: reason_value });
+    }
+    let required = spec.protocol.reviewers_per_record.max(1);
+    let state = person_cell_state(&after, required);
+    let mut final_decision = None;
+    let mut next_stage = phase.stage().to_string();
+    if state == PersonCellState::Agree {
+        let agreed = key_store::databases::person_entries(&after)[0].1.as_str().unwrap_or("").to_string();
+        next_stage = phase.next(&agreed).into();
+        ops.push(set(row_id, phase.final_column(), json!(agreed)));
+        if phase == Phase::Ft && agreed == "out" {
+            let given: Vec<&Json> = key_store::databases::person_entries(&reasons_after).into_iter().map(|(_, v)| v).collect();
+            let agreed_reason = given.first().filter(|first| given.iter().all(|g| g == *first)).map(|v| (*v).clone());
+            ops.push(set(row_id, "reason", agreed_reason.unwrap_or(Json::Null)));
         }
-        proposals.push(p);
+        final_decision = Some(agreed);
     }
-    proposals
+    if next_stage != stage {
+        ops.push(set(row_id, "stage", json!(next_stage)));
+    }
+    dbs.apply(records, &ops, Some(person))?;
+    Ok(Decided { row_id: row_id.into(), phase, state: state.as_str().into(), final_decision, stage: next_stage })
 }
 
-/// Whether a PDF caught for one record (in the review's browser) is that record's work: "match"
-/// (its DOI, or its title and authors, say so), "other" (its DOI is another, or it is clearly
-/// another record of the review), or "unknown" (it says too little to tell), with what it says.
-pub fn check_file(own: &RecordMeta, others: &[RecordMeta], file: &DroppedFile) -> serde_json::Value {
-    let (score, why) = file_score(own, file);
-    let found_doi = bare_doi(&file.doi);
-    let own_doi = bare_doi(&own.doi);
-    let other = others.iter().filter(|o| o.id != own.id).map(|o| (file_score(o, file).0, o)).filter(|(s, _)| *s >= 0.85).max_by(|a, b| a.0.total_cmp(&b.0));
-    let verdict = if score >= 0.5 {
-        "match"
-    } else if (!found_doi.is_empty() && !own_doi.is_empty() && found_doi != own_doi) || other.is_some() {
-        "other"
-    } else if !file.title.trim().is_empty() && normalize(&own.title).len() >= 12 && score < 0.2 && file.text.split_whitespace().count() > 200 {
-        // A full text whose title and opening share almost nothing with the record's title.
-        "other"
-    } else {
-        "unknown"
-    };
-    serde_json::json!({
-        "verdict": verdict,
-        "score": score,
-        "why": if score > 0.0 { format!("Matched on {why}") } else { String::new() },
-        "foundTitle": file.title.trim(),
-        "foundDoi": found_doi,
-        "otherRecord": other.map(|(_, o)| serde_json::json!({ "id": o.id, "title": o.title })),
-    })
+/// An arbiter's (or the lead's) final decision on a record, with the reason for an exclusion.
+pub fn resolve(dbs: &dyn Databases, spec: &ReviewSpec, row_id: &str, person: &str, phase: Phase, decision: &str, reason: Option<&str>) -> Result<Decided, String> {
+    if !spec.arbiters().iter().any(|p| p == person) {
+        return Err("Only the lead or an arbiter resolves decisions".into());
+    }
+    if !DECISIONS.iter().any(|(id, _)| *id == decision) {
+        return Err(format!("Unknown decision {decision}"));
+    }
+    if phase == Phase::Ft && decision == "out" && reason.is_none_or(str::is_empty) {
+        return Err("A full-text exclusion needs a reason".into());
+    }
+    let records = &spec.databases.records;
+    let row = dbs.row(records, row_id)?;
+    let next = phase.next(decision);
+    let mut ops = vec![set(row_id, phase.final_column(), json!(decision)), set(row_id, "stage", json!(next))];
+    if phase == Phase::Ft {
+        ops.push(set(row_id, "reason", reason.filter(|_| decision == "out").map(Json::from).unwrap_or(Json::Null)));
+    }
+    dbs.apply(records, &ops, Some(person))?;
+    let state = person_cell_state(row.cells.get(phase.column()).unwrap_or(&Json::Null), spec.protocol.reviewers_per_record);
+    Ok(Decided { row_id: row_id.into(), phase, state: state.as_str().into(), final_decision: Some(decision.into()), stage: next.into() })
 }
 
-impl Reviews {
-    pub fn check_dropped(&self, review: &str, record: &str, file: &DroppedFile) -> Result<serde_json::Value> {
-        self.read(review, |state, conn| {
-            let ids: Vec<String> = state.records.iter().map(|r| r.id.clone()).collect();
-            let m = metas(conn, review, &ids)?;
-            let own = m.get(record).cloned().ok_or("This record no longer exists")?;
-            let others: Vec<RecordMeta> = m.into_values().filter(|o| o.id != record).collect();
-            Ok(check_file(&own, &others, file))
+/// Records whose reviewers disagree and have no final yet, for an arbiter.
+pub fn conflicts(dbs: &dyn Databases, spec: &ReviewSpec, person: &str) -> Result<Vec<SnapshotRow>, String> {
+    if !spec.arbiters().iter().any(|p| p == person) {
+        return Err("Only the lead or an arbiter sees conflicts".into());
+    }
+    let required = spec.protocol.reviewers_per_record;
+    Ok(dbs.rows(&spec.databases.records)?
+        .into_iter()
+        .filter(|r| {
+            [Phase::Tiab, Phase::Ft].iter().any(|p| {
+                r.cells.get(p.final_column()).is_none_or(Json::is_null) && person_cell_state(r.cells.get(p.column()).unwrap_or(&Json::Null), required) == PersonCellState::Conflict
+            })
         })
+        .collect())
+}
+
+/// Marks a record's full text as found, requested or not retrievable.
+pub fn retrieval(dbs: &dyn Databases, spec: &ReviewSpec, row_id: &str, status: &str) -> Result<(), String> {
+    if !RETRIEVAL.iter().any(|(id, _)| *id == status) {
+        return Err(format!("Unknown retrieval status {status}"));
     }
+    dbs.apply(&spec.databases.records, &[set(row_id, "fulltext", json!(status))], None)?;
+    Ok(())
 }
 
-fn csv_cell(s: &str) -> String {
-    crate::export::csv_cell(s)
-}
-
-/// Splits one CSV line (quotes and doubled quotes).
-pub fn csv_fields(line: &str) -> Vec<String> {
+/// Included records not yet bound to a library source become sources (kind `reference`),
+/// and their rows are bound to them. Answers row id → source id for every included record.
+pub fn bind_included(dbs: &dyn Databases, spec: &ReviewSpec) -> Result<Vec<(String, String)>, String> {
+    let records = &spec.databases.records;
     let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut quoted = false;
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' if quoted && chars.peek() == Some(&'"') => {
-                cur.push('"');
-                chars.next();
-            }
-            '"' => quoted = !quoted,
-            ',' | ';' if !quoted => out.push(std::mem::take(&mut cur)),
-            _ => cur.push(c),
-        }
-    }
-    out.push(cur);
-    out.into_iter().map(|s| s.trim().to_string()).collect()
-}
-
-/// The CSV a reviewer fills in: the records still needing a full text, with an empty filename
-/// column.
-pub fn fulltext_csv(state: &State, all: &HashMap<String, RecordMeta>) -> String {
-    let mut out = String::from("record_id,title,first_author,year,doi,filename\n");
-    for r in needing_full_text(state) {
-        let Some(m) = all.get(&r.id) else { continue };
-        let first = m.authors.first().cloned().unwrap_or_default();
-        out.push_str(&[csv_cell(&m.id), csv_cell(&m.title), csv_cell(&first), m.year.map(|y| y.to_string()).unwrap_or_default(), csv_cell(&m.doi), String::new()].join(","));
-        out.push('\n');
-    }
-    out
-}
-
-/// The filled-in CSV read against the uploaded files: one result per row, with a plain error
-/// when something does not fit.
-pub fn read_fulltext_csv(state: &State, text: &str, files: &[DroppedFile]) -> Vec<CsvRow> {
-    let mut lines = text.trim_start_matches('\u{feff}').lines();
-    let head = csv_fields(lines.next().unwrap_or(""));
-    let col = |name: &str| head.iter().position(|h| h.eq_ignore_ascii_case(name));
-    let (Some(id_col), Some(file_col)) = (col("record_id"), col("filename")) else {
-        return vec![CsvRow { line: 1, record: String::new(), file: String::new(), path: None, state: "error".into(), message: "The first row needs the columns record_id and filename (download the CSV from Key and fill in its filename column)".into() }];
-    };
-    let by_name: HashMap<String, &DroppedFile> = files.iter().map(|f| (f.name.to_lowercase(), f)).collect();
-    let mut used: HashSet<String> = HashSet::new();
-    let mut out = Vec::new();
-    for (i, line) in lines.enumerate() {
-        if line.trim().is_empty() {
+    let mut ops = Vec::new();
+    for row in dbs.rows(records)?.into_iter().filter(|r| dbs::text(&r.cells, "stage") == "included") {
+        if let Some(subject) = &row.subject {
+            out.push((row.id.clone(), subject.id.clone()));
             continue;
         }
-        let cells = csv_fields(line);
-        let record = cells.get(id_col).cloned().unwrap_or_default();
-        let file = cells.get(file_col).cloned().unwrap_or_default();
-        let row = |state: &str, message: String, path: Option<String>| CsvRow { line: i + 2, record: record.clone(), file: file.clone(), path, state: state.into(), message };
-        if file.is_empty() {
-            out.push(row("skipped", "No file name: left for later".into(), None));
-            continue;
+        let c = Candidate::from_row(&row.cells);
+        let mut fields = Map::new();
+        fields.insert("itemType".into(), json!("article"));
+        fields.insert("title".into(), json!(c.title));
+        if let Some(y) = c.year {
+            fields.insert("year".into(), json!(y));
         }
-        let Some(r) = state.record(&record) else {
-            out.push(row("error", format!("No record with the id “{record}” in this review"), None));
-            continue;
-        };
-        if !state.eligible(r, Stage::Ft) {
-            out.push(row("error", "This record is not at full-text screening".into(), None));
-            continue;
+        if let Some(doi) = c.doi_bare() {
+            fields.insert("doi".into(), json!(doi));
         }
-        let name = std::path::Path::new(&file).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-        match by_name.get(&name) {
-            None => out.push(row("error", format!("“{file}” was not among the files uploaded"), None)),
-            Some(_) if !used.insert(name.clone()) => out.push(row("error", format!("“{file}” is named for another record too"), None)),
-            Some(f) => out.push(row("ok", "Ready to attach".into(), Some(f.path.clone()))),
-        }
-    }
-    out
-}
-
-/// Records at full text with no full text yet (and not marked not retrieved).
-pub fn needing_full_text(state: &State) -> Vec<&RecState> {
-    state
-        .records
-        .iter()
-        .filter(|r| state.eligible(r, Stage::Ft) && !r.has_full_text() && r.fulltext.status != "notRetrieved" && !matches!(state.status(r, Stage::Ft), Status::Final { .. }))
-        .collect()
-}
-
-impl Reviews {
-    pub fn remove_records(&self, review: &str, ids: &[String], removed: bool, reason: &str, actor: &str) -> Result<()> {
-        self.write(review, |state, _, b| {
-            for id in ids {
-                state.record(id).ok_or("This record no longer exists")?;
-            }
-            let reason = if reason.trim().is_empty() { "Removed by hand" } else { reason.trim() };
-            Ok((vec![b.event("record.remove", actor, None, json!({ "recordIds": ids, "removed": removed, "reason": reason }))], ()))
-        })
-    }
-
-    /// Corrects a record's metadata (the import's values stay in the log).
-    pub fn edit_record(&self, review: &str, record: &str, fields: Map<String, Json>, actor: &str) -> Result<()> {
-        if fields.is_empty() {
-            return Ok(());
-        }
-        self.write(review, |state, _, b| {
-            state.record(record).ok_or("This record no longer exists")?;
-            if fields.get("title").is_some_and(|t| t.as_str().is_none_or(|s| s.trim().is_empty())) {
-                return Err("A record needs a title".into());
-            }
-            Ok((vec![b.event("record.edit", actor, Some(record), json!({ "fields": fields }))], ()))
-        })
-    }
-
-    /// Marks `record` as another report of the study `study_of` is (None: its own study again).
-    pub fn link_study(&self, review: &str, record: &str, study_of: Option<&str>, actor: &str) -> Result<()> {
-        self.write(review, |state, _, b| {
-            state.record(record).ok_or("This record no longer exists")?;
-            if let Some(of) = study_of {
-                let root = state.record(of).ok_or("That record no longer exists")?;
-                let root_id = root.study_of.clone().unwrap_or_else(|| of.to_string());
-                if root_id == record {
-                    return Err("A record cannot be a report of itself".into());
-                }
-                return Ok((vec![b.event("study.link", actor, Some(record), json!({ "studyOf": root_id }))], ()));
-            }
-            Ok((vec![b.event("study.link", actor, Some(record), json!({ "studyOf": null }))], ()))
-        })
-    }
-
-    /// Every duplicate decision: automatic and by hand, the record kept, why they matched.
-    pub fn duplicates(&self, review: &str) -> Result<Json> {
-        self.read(review, |state, conn| {
-            let dups: Vec<&RecState> = state.records.iter().filter(|r| r.dup_of.is_some() && !state.removed_batches.contains(&r.batch)).collect();
-            let mut ids: Vec<String> = dups.iter().map(|r| r.id.clone()).collect();
-            ids.extend(dups.iter().filter_map(|r| r.dup_of.clone()));
-            let m = metas(conn, review, &ids)?;
-            // Grouped by the record kept.
-            let mut groups: BTreeMap<String, Vec<Json>> = BTreeMap::new();
-            for r in &dups {
-                let kept = r.dup_of.clone().unwrap();
-                let why = if !r.dup_reason.is_empty() {
-                    r.dup_reason.clone()
-                } else if let (Some(a), Some(b)) = (m.get(&r.id), m.get(&kept)) {
-                    compare(&work(a), &work(b)).map(|v| v.reason).unwrap_or_else(|| "Marked by hand".into())
-                } else {
-                    String::new()
-                };
-                groups.entry(kept).or_default().push(json!({
-                    "record": m.get(&r.id), "batch": state.batch(&r.batch).map(|b| b.name.clone()), "auto": r.dup_auto, "why": why,
-                    "by": state.member_name(&r.dup_by), "at": r.dup_at,
-                }));
-            }
-            let rows: Vec<Json> = groups
-                .into_iter()
-                .map(|(kept, merged)| {
-                    let k = state.record(&kept);
-                    json!({ "kept": m.get(&kept), "keptBatch": k.and_then(|r| state.batch(&r.batch)).map(|b| b.name.clone()), "keptActive": k.is_some_and(|r| state.active(r)), "merged": merged })
-                })
-                .collect();
-            Ok(json!({ "groups": rows, "pairsToCheck": state.open_pairs().len() }))
-        })
-    }
-
-    /// Fills missing values from the record's duplicates (every record in its duplicate group,
-    /// any import), then from the library when it holds the same work. Each value notes where it
-    /// came from. Answers what was filled and which records the open lookups may still help.
-    pub fn fill_missing(&self, review: &str, library: &dyn Library, actor: &str) -> Result<FillReport> {
-        self.write(review, |state, conn, b| {
-            let all: Vec<String> = state.records.iter().map(|r| r.id.clone()).collect();
-            let m = metas(conn, review, &all)?;
-            // Duplicate groups: each record with the one it was merged into, both ways.
-            let mut group: HashMap<String, Vec<String>> = HashMap::new();
-            for r in &state.records {
-                if let Some(of) = &r.dup_of {
-                    group.entry(of.clone()).or_default().push(r.id.clone());
-                    group.entry(r.id.clone()).or_default().push(of.clone());
-                }
-            }
-            let mut report = FillReport::default();
-            let mut events = Vec::new();
-            for r in state.records.iter().filter(|r| state.active(r)) {
-                let Some(meta) = m.get(&r.id) else { continue };
-                let missing: Vec<&str> = FILLABLE.iter().copied().filter(|f| field_value(meta, f).is_none()).collect();
-                if missing.is_empty() {
-                    continue;
-                }
-                let mut fields = Map::new();
-                let mut from = Map::new();
-                // The linked library source first: it is the same work.
-                if let Some(source) = r.source_id.as_deref() {
-                    if let Some(lib) = library.source_meta(source) {
-                        for f in &missing {
-                            if let Some(v) = field_value(&lib, f) {
-                                fields.insert(f.to_string(), v);
-                                from.insert(f.to_string(), json!(format!("library:{source}")));
-                            }
-                        }
-                    }
-                }
-                // Then duplicates: the longest abstract, the first value of anything else.
-                for other in group.get(&r.id).into_iter().flatten() {
-                    let Some(om) = m.get(other) else { continue };
-                    let batch = state.record(other).and_then(|o| state.batch(&o.batch)).map(|b| b.name.clone()).unwrap_or_default();
-                    for f in &missing {
-                        if from.get(*f).and_then(Json::as_str).is_some_and(|w| w.starts_with("library:")) {
-                            continue;
-                        }
-                        if let Some(v) = field_value(om, f) {
-                            let better = match fields.get(*f) {
-                                None => true,
-                                Some(Json::String(old)) if *f == "abstractText" => v.as_str().is_some_and(|n| n.len() > old.len()),
-                                _ => false,
-                            };
-                            if better {
-                                fields.insert(f.to_string(), v);
-                                from.insert(f.to_string(), json!(format!("duplicate in {batch}")));
-                            }
-                        }
-                    }
-                }
-                // Then the library.
-                if missing.iter().any(|f| !fields.contains_key(*f)) {
-                    if let Some((source, lib)) = library.same_work(meta) {
-                        for f in &missing {
-                            if fields.contains_key(*f) {
-                                continue;
-                            }
-                            if let Some(v) = lib.get(*f).filter(|v| !crate::logic::is_empty(Some(v))) {
-                                fields.insert(f.to_string(), v.clone());
-                                from.insert(f.to_string(), json!(format!("library:{source}")));
-                            }
-                        }
-                    }
-                }
-                for k in fields.keys() {
-                    *report.filled.entry(k.clone()).or_default() += 1;
-                }
-                let has_abstract = fields.contains_key("abstractText") || !missing.contains(&"abstractText");
-                if !has_abstract {
-                    report.still_missing += 1;
-                    if !meta.doi.is_empty() || !meta.pmid.is_empty() || fields.contains_key("doi") || fields.contains_key("pmid") {
-                        report.lookup_candidates.push(r.id.clone());
-                    }
-                }
-                if !fields.is_empty() {
-                    events.push(b.event("record.enrich", actor, Some(&r.id), json!({ "fields": fields, "from": from })));
-                }
-            }
-            Ok((events, report))
-        })
-    }
-
-    /// Values found by a lookup (OpenAlex, Crossref, PubMed) for one record, each marked with
-    /// where it came from: only fields it lacks, or (`replace`, values the reviewer accepted from a
-    /// side-by-side comparison) those too.
-    pub fn enrich_from(&self, review: &str, record: &str, found: Map<String, Json>, from: &str, replace: bool, actor: &str) -> Result<usize> {
-        self.write(review, |state, conn, b| {
-            state.record(record).ok_or("This record no longer exists")?;
-            let meta = metas(conn, review, &[record.to_string()])?.remove(record).ok_or("This record has no metadata")?;
-            let mut fields = Map::new();
-            let mut whence = Map::new();
-            for (k, v) in found {
-                let allowed = FILLABLE.contains(&k.as_str()) || (replace && ["title", "authors", "url", "keywords"].contains(&k.as_str()));
-                let open = replace || field_value(&meta, &k).is_none();
-                if allowed && open && !crate::logic::is_empty(Some(&v)) {
-                    whence.insert(k.clone(), json!(from));
-                    fields.insert(k, v);
-                }
-            }
-            let n = fields.len();
-            let events = if n > 0 { vec![b.event("record.enrich", actor, Some(record), json!({ "fields": fields, "from": whence }))] } else { Vec::new() };
-            Ok((events, n))
-        })
-    }
-
-    /// A full text kept with the review for a record (the host has copied the file).
-    pub fn attach_file(&self, review: &str, record: &str, file: FileRef, actor: &str) -> Result<()> {
-        self.write(review, |state, _, b| {
-            // Any record may get its file, whatever its stage (it is there when it reaches full text).
-            state.record(record).ok_or("This record no longer exists")?;
-            Ok((vec![b.event("fulltext.set", actor, Some(record), json!({ "status": "retrieved", "file": file }))], ()))
-        })
-    }
-
-    /// Takes the kept file off a record (undo of an attach).
-    pub fn detach_file(&self, review: &str, record: &str, actor: &str) -> Result<()> {
-        self.write(review, |state, _, b| {
-            state.record(record).ok_or("This record no longer exists")?;
-            Ok((vec![b.event("fulltext.set", actor, Some(record), json!({ "status": "sought", "file": null }))], ()))
-        })
-    }
-
-    pub fn match_dropped(&self, review: &str, files: &[DroppedFile]) -> Result<Vec<Proposal>> {
-        self.read(review, |state, conn| {
-            let ids: Vec<String> = needing_full_text(state).iter().map(|r| r.id.clone()).collect();
-            let m = metas(conn, review, &ids)?;
-            let records: Vec<RecordMeta> = ids.iter().filter_map(|id| m.get(id).cloned()).collect();
-            Ok(match_files(&records, files))
-        })
-    }
-
-    pub fn fulltext_status(&self, review: &str) -> Result<Json> {
-        self.read(review, |state, conn| {
-            let at_ft: Vec<&RecState> = state.records.iter().filter(|r| state.eligible(r, Stage::Ft)).collect();
-            let ids: Vec<String> = at_ft.iter().map(|r| r.id.clone()).collect();
-            let m = metas(conn, review, &ids)?;
-            let rows: Vec<Json> = at_ft
-                .iter()
-                .map(|r| {
-                    let meta = m.get(&r.id);
-                    let state_name = if r.fulltext.status == "notRetrieved" { "notRetrievable" } else if r.has_full_text() { "have" } else { "need" };
-                    json!({ "id": r.id, "title": meta.map(|x| x.title.clone()), "byline": meta.map(|x| x.byline()), "doi": meta.map(|x| x.doi.clone()), "state": state_name, "reason": r.fulltext.reason, "file": r.fulltext.file, "sourceId": r.source_id, "status": state.status(r, Stage::Ft).name() })
-                })
-                .collect();
-            let count = |s: &str| rows.iter().filter(|r| r["state"] == s).count();
-            Ok(json!({ "rows": rows, "have": count("have"), "need": count("need"), "notRetrievable": count("notRetrievable") }))
-        })
-    }
-
-    pub fn fulltext_csv(&self, review: &str) -> Result<String> {
-        self.read(review, |state, conn| {
-            let ids: Vec<String> = needing_full_text(state).iter().map(|r| r.id.clone()).collect();
-            Ok(fulltext_csv(state, &metas(conn, review, &ids)?))
-        })
-    }
-
-    pub fn read_csv(&self, review: &str, text: &str, files: &[DroppedFile]) -> Result<Vec<CsvRow>> {
-        self.read(review, |state, _| Ok(read_fulltext_csv(state, text, files)))
-    }
-}
-
-/// The "Other" reasons reviewers wrote, with how often: recurring ones are offered as criteria.
-pub fn other_reasons(state: &State) -> Vec<(String, usize)> {
-    let mut counts: BTreeMap<String, (String, usize)> = BTreeMap::new();
-    for r in &state.records {
-        for d in r.decisions.iter().chain(r.resolutions.iter()).flatten() {
-            if !d.other.is_empty() {
-                let e = counts.entry(d.other.to_lowercase()).or_insert((d.other.clone(), 0));
-                e.1 += 1;
+        for (k, v) in [("containerTitle", &c.venue), ("abstract", &c.abstract_text)] {
+            if !v.is_empty() {
+                fields.insert(k.into(), json!(v));
             }
         }
+        if let Some(pmid) = c.ids.get("pmid").and_then(Json::as_str) {
+            fields.insert("pmid".into(), json!(pmid));
+        }
+        let input = SourceInput { kind: "reference".into(), creators: c.authors.iter().map(|a| author(a)).collect(), origin: Some("org.key.review".into()), fields, ..Default::default() };
+        let source = dbs.store().insert_source(input)?;
+        ops.push(DatabaseOp::SetSubject { row_id: row.id.clone(), subject: Some(ItemRef::new("source", &source.id, None)) });
+        out.push((row.id.clone(), source.id));
     }
-    let mut out: Vec<(String, usize)> = counts.into_values().collect();
-    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    out
-}
-
-#[allow(dead_code)]
-fn _event_type_check(_: &Event) {}
-
-#[cfg(test)]
-mod check_tests {
-    use super::*;
-
-    fn meta(id: &str, title: &str, doi: &str) -> RecordMeta {
-        RecordMeta { id: id.into(), title: title.into(), doi: doi.into(), authors: vec!["Example, Ada".into()], ..Default::default() }
+    if !ops.is_empty() {
+        dbs.apply(records, &ops, None)?;
     }
-
-    #[test]
-    fn tells_the_records_pdf_from_another_works() {
-        let own = meta("r1", "Rivers and the growth of market towns", "10.5555/rivers");
-        let others = [meta("r2", "Glaciers and alpine farming in the north", "10.5555/glaciers")];
-        let file = |title: &str, doi: &str, text: &str| DroppedFile { name: "x.pdf".into(), title: title.into(), doi: doi.into(), text: text.into(), ..Default::default() };
-        assert_eq!(check_file(&own, &others, &file("", "", "Rivers and the growth of market towns. Ada Example"))["verdict"], "match");
-        assert_eq!(check_file(&own, &others, &file("", "10.5555/other", "Something"))["verdict"], "other");
-        let glaciers = check_file(&own, &others, &file("Glaciers and alpine farming in the north", "", "Glaciers and alpine farming in the north"));
-        assert_eq!((glaciers["verdict"].as_str(), glaciers["otherRecord"]["id"].as_str()), (Some("other"), Some("r2")));
-        assert_eq!(check_file(&own, &others, &file("", "", "scan"))["verdict"], "unknown");
-    }
+    Ok(out)
 }

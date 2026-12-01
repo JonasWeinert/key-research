@@ -1,29 +1,487 @@
 {
   "id": "robins-i",
-  "name": "Non-randomised studies of interventions (ROBINS-I structure)",
-  "short": "ROBINS-I",
-  "version": "2",
+  "name": "ROBINS-I",
+  "title": "Risk Of Bias In Non-randomised Studies – of Interventions",
+  "version": "2016",
   "design": "Non-randomised studies of interventions",
   "level": "result",
-  "url": "https://www.riskofbias.info/welcome/robins-i-v2",
-  "about": "Key provides the assessment structure: seven domains, the judgement scale and a worst-domain overall default. The questions and the decision algorithms are in the official tool (ROBINS-I version 2): open it beside Key, answer there, and record each domain's judgement and its basis here.",
-  "licence": "ROBINS-I © the authors, licensed CC BY-NC-ND 4.0 (stated at https://www.riskofbias.info/welcome/rob-2-0-tool for RoB 2, ROBINS-I, ROBINS-E and ROB-ME, checked 2026-11-27). Key ships none of its text: only neutral domain labels of its own and a link.",
-  "optionSets": {},
+  "url": "https://www.riskofbias.info/",
+  "citation": {
+    "token": "[@sterne2016robinsi]",
+    "reference": "Sterne JAC, Hernán MA, Reeves BC, Savović J, Berkman ND, Viswanathan M, et al. ROBINS-I: a tool for assessing risk of bias in non-randomised studies of interventions. BMJ. 2016;355:i4919. doi:10.1136/bmj.i4919",
+    "csl": {
+      "id": "sterne2016robinsi",
+      "type": "article-journal",
+      "title": "ROBINS-I: a tool for assessing risk of bias in non-randomised studies of interventions",
+      "author": [
+        {
+          "family": "Sterne",
+          "given": "Jonathan A. C."
+        },
+        {
+          "family": "Hernán",
+          "given": "Miguel A."
+        },
+        {
+          "family": "Reeves",
+          "given": "Barnaby C."
+        },
+        {
+          "family": "Savović",
+          "given": "Jelena"
+        }
+      ],
+      "container-title": "BMJ",
+      "volume": "355",
+      "page": "i4919",
+      "issued": {
+        "date-parts": [
+          [
+            2016
+          ]
+        ]
+      },
+      "DOI": "10.1136/bmj.i4919"
+    }
+  },
+  "licence": {
+    "name": "CC BY-NC-ND 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://www.riskofbias.info/",
+    "checked": "2026-11-30",
+    "wording": "verbatim",
+    "attribution": "ROBINS-I © the ROBINS-I development group, riskofbias.info, licensed CC BY-NC-ND 4.0 (paper CC BY-NC 3.0, the tool not to be modified for use). Official wording is reproduced unmodified once vendored; Key's labels and help are its own."
+  },
+  "answers": {
+    "yn5": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "PY",
+        "label": "Probably yes"
+      },
+      {
+        "id": "PN",
+        "label": "Probably no"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "NI",
+        "label": "No information"
+      }
+    ]
+  },
   "levels": [
-    { "id": "low", "label": "Low", "tone": "green", "symbol": "plus", "common": "low" },
-    { "id": "moderate", "label": "Moderate", "tone": "amber", "symbol": "minus", "common": "some" },
-    { "id": "serious", "label": "Serious", "tone": "red", "symbol": "cross", "common": "high" },
-    { "id": "critical", "label": "Critical", "tone": "darkred", "symbol": "excl", "common": "critical" },
-    { "id": "noinfo", "label": "No information", "tone": "muted", "symbol": "query", "common": "unclear" }
+    {
+      "id": "low",
+      "label": "Low",
+      "tone": "green",
+      "symbol": "+"
+    },
+    {
+      "id": "moderate",
+      "label": "Moderate",
+      "tone": "amber",
+      "symbol": "−"
+    },
+    {
+      "id": "serious",
+      "label": "Serious",
+      "tone": "red",
+      "symbol": "×"
+    },
+    {
+      "id": "critical",
+      "label": "Critical",
+      "tone": "darkred",
+      "symbol": "!"
+    },
+    {
+      "id": "ni",
+      "label": "No information",
+      "tone": "grey",
+      "symbol": "?"
+    }
   ],
   "domains": [
-    { "id": "c1", "short": "D1", "name": "Confounding", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c2", "short": "D2", "name": "Classifying the interventions", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c3", "short": "D3", "name": "Selecting participants", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c4", "short": "D4", "name": "Deviations from the planned intervention", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c5", "short": "D5", "name": "Missing data", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c6", "short": "D6", "name": "Outcome measurement", "prompt": "", "questions": [], "rule": { "kind": "manual" } },
-    { "id": "c7", "short": "D7", "name": "Choice of the reported result", "prompt": "", "questions": [], "rule": { "kind": "manual" } }
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Bias due to confounding",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "1.1",
+          "label": "Signalling question 1.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.2",
+          "label": "Signalling question 1.2",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.3",
+          "label": "Signalling question 1.3",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.4",
+          "label": "Signalling question 1.4",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.5",
+          "label": "Signalling question 1.5",
+          "answers": "yn5",
+          "ask": {
+            "item": "1.4",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "1.6",
+          "label": "Signalling question 1.6",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.7",
+          "label": "Signalling question 1.7",
+          "answers": "yn5"
+        },
+        {
+          "id": "1.8",
+          "label": "Signalling question 1.8",
+          "answers": "yn5",
+          "ask": {
+            "item": "1.7",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Bias in selection of participants into the study",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "2.1",
+          "label": "Signalling question 2.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "2.2",
+          "label": "Signalling question 2.2",
+          "answers": "yn5",
+          "ask": {
+            "item": "2.1",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "2.3",
+          "label": "Signalling question 2.3",
+          "answers": "yn5",
+          "ask": {
+            "item": "2.2",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "2.4",
+          "label": "Signalling question 2.4",
+          "answers": "yn5"
+        },
+        {
+          "id": "2.5",
+          "label": "Signalling question 2.5",
+          "answers": "yn5",
+          "ask": {
+            "any": [
+              {
+                "all": [
+                  {
+                    "item": "2.2",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  },
+                  {
+                    "item": "2.3",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  }
+                ]
+              },
+              {
+                "item": "2.4",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Bias in classification of interventions",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "3.1",
+          "label": "Signalling question 3.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "3.2",
+          "label": "Signalling question 3.2",
+          "answers": "yn5"
+        },
+        {
+          "id": "3.3",
+          "label": "Signalling question 3.3",
+          "answers": "yn5"
+        }
+      ]
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Bias due to deviations from intended interventions",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "4.1",
+          "label": "Signalling question 4.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "4.2",
+          "label": "Signalling question 4.2",
+          "answers": "yn5",
+          "ask": {
+            "item": "4.1",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "4.3",
+          "label": "Signalling question 4.3",
+          "answers": "yn5"
+        },
+        {
+          "id": "4.4",
+          "label": "Signalling question 4.4",
+          "answers": "yn5"
+        },
+        {
+          "id": "4.5",
+          "label": "Signalling question 4.5",
+          "answers": "yn5"
+        },
+        {
+          "id": "4.6",
+          "label": "Signalling question 4.6",
+          "answers": "yn5",
+          "ask": {
+            "any": [
+              {
+                "item": "4.3",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              },
+              {
+                "item": "4.4",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              },
+              {
+                "item": "4.5",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d5",
+      "short": "D5",
+      "label": "Bias due to missing data",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "5.1",
+          "label": "Signalling question 5.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "5.2",
+          "label": "Signalling question 5.2",
+          "answers": "yn5"
+        },
+        {
+          "id": "5.3",
+          "label": "Signalling question 5.3",
+          "answers": "yn5"
+        },
+        {
+          "id": "5.4",
+          "label": "Signalling question 5.4",
+          "answers": "yn5",
+          "ask": {
+            "any": [
+              {
+                "item": "5.1",
+                "in": [
+                  "PN",
+                  "N"
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "item": "5.2",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  },
+                  {
+                    "item": "5.3",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "5.5",
+          "label": "Signalling question 5.5",
+          "answers": "yn5",
+          "ask": {
+            "any": [
+              {
+                "item": "5.1",
+                "in": [
+                  "PN",
+                  "N"
+                ]
+              },
+              {
+                "any": [
+                  {
+                    "item": "5.2",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  },
+                  {
+                    "item": "5.3",
+                    "in": [
+                      "Y",
+                      "PY"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d6",
+      "short": "D6",
+      "label": "Bias in measurement of outcomes",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "6.1",
+          "label": "Signalling question 6.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "6.2",
+          "label": "Signalling question 6.2",
+          "answers": "yn5"
+        },
+        {
+          "id": "6.3",
+          "label": "Signalling question 6.3",
+          "answers": "yn5"
+        },
+        {
+          "id": "6.4",
+          "label": "Signalling question 6.4",
+          "answers": "yn5"
+        }
+      ]
+    },
+    {
+      "id": "d7",
+      "short": "D7",
+      "label": "Bias in selection of the reported result",
+      "algorithm": "none",
+      "items": [
+        {
+          "id": "7.1",
+          "label": "Signalling question 7.1",
+          "answers": "yn5"
+        },
+        {
+          "id": "7.2",
+          "label": "Signalling question 7.2",
+          "answers": "yn5"
+        },
+        {
+          "id": "7.3",
+          "label": "Signalling question 7.3",
+          "answers": "yn5"
+        }
+      ]
+    }
   ],
-  "overall": { "kind": "worst", "note": "Key's default suggestion is the most severe domain; the official guidance decides the overall judgement." }
+  "overall": "worst"
 }
