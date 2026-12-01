@@ -45,6 +45,7 @@ const CASES = [
   { id: "view-extract-tools", stage: "extract", view: "tools" },
   { id: "view-synthesis", stage: "analysis", view: "synthesis" },
   { id: "view-outcomes", stage: "certainty", view: "outcomes" },
+  { id: "view-rob-assessors", stage: "rob", view: "assessors" },
   { id: "sheet-migrate", stage: "overview", sheet: "migrate" },
   { id: "sheet-protocol", stage: "overview", sheet: "protocol" },
   { id: "sheet-settings", stage: "overview", sheet: "settings" },
