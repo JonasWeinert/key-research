@@ -123,5 +123,14 @@
   "shell-library-reading": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Recently read"
+  },
+  "shell-files": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Participants: 48 adults",
+    "steps": [
+      {
+        "waitText": "README.md"
+      }
+    ]
   }
 }

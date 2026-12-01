@@ -46,4 +46,7 @@ export const shellSpecimens = {
   "shell-zotero-sheet": shell("sources"),
   // The library's To read and Recently read views, with queued and read sources (org.key.reading's gate).
   "shell-library-reading": { ...shell("sources"), counts: { toRead: 2, recent: 1 } },
+  // A linked folder open in the sidebar and its text file in a file tab (org.key.files' gate), on
+  // the package's specimen fixture (plugins/org.key.files/specimen/shell.ts).
+  "shell-files": shell("file", packageShellContent("file")),
 } satisfies Record<string, ShellSpecimen>;
