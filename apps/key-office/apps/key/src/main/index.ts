@@ -95,6 +95,7 @@ import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./br
 import { proxyForHost, toProxy } from "./browser/proxies";
 import type { BrowserAccessSeam } from "./browser-bridge/access-seam";
 import type { AccessRouteSeam } from "../../../../../../plugins/org.key.access/main/api";
+import type { ReadingEventsSeam, ReadingListSeam } from "../../../../../../plugins/org.key.reading/main/api";
 import { browserExtensionApi } from "./browser-bridge/sources";
 import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
 import { watchExtensionBuild } from "./browser-bridge/reload";
@@ -111,7 +112,6 @@ import { FIND_PDF_BANNER_HEIGHT, webPageRect } from "../shared/browser-layout";
 import { FindPdfPages, shortTitle, type FindPdfBanner } from "./find-pdf-pages";
 import { pointAtPdf, showPdfPointer } from "./browser/pdf-pointer";
 import { powerStateRequest, watchPowerState } from "./power-state";
-import { forgetReading, reportReading } from "./reading-events";
 import { TabSwitcher } from "./tab-switcher";
 import { SlideShows } from "./slide-show";
 import { switcherOrder, touchMru } from "../shared/tab-switcher";
@@ -378,7 +378,7 @@ const views = new Map<string, OwnedView>();
 const readerCalls = new Map<number, Set<Promise<unknown>>>();
 const readerReleases = new Map<string, Promise<void>>();
 function disposePdf(record: OwnedView) {
-  forgetReading(record.id);
+  appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.forget(record.id);
   const view = record.view;
   if (!view) return;
   const calls = [...(readerCalls.get(view.webContents.id) ?? [])];
@@ -4186,6 +4186,8 @@ else
               return workspace;
             },
             changed: () => emit("library-changed"),
+            // The "Reading list" choice: the reading list's (org.key.reading), none while it is off.
+            readingList: () => appPlugins.service<ReadingListSeam>("org.key.reading.list"),
             theme: () => themes.extensionTheme(),
           }), ...contributionsApi(new BrowserContributions({
             // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
@@ -5163,8 +5165,8 @@ else
         const v = bound(event.sender.id);
         if (v?.kind === "pdf") {
           v.viewState = value;
-          // Reading status and history (reading-events.ts).
-          reportReading((name, params) => actionCatalogue.run(name, params), v, value, () => emit("library-changed"));
+          // Reading status and history: the reading list's (org.key.reading), nothing while it is off.
+          appPlugins.service<ReadingEventsSeam>("org.key.reading.events")?.report(v, value, () => emit("library-changed"));
         }
       });
       shellVerb = async (w, action, p = {}) => {

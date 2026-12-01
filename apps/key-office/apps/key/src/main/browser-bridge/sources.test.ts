@@ -137,12 +137,22 @@ it("attaches a captured PDF or page and a video transcript through typed Rust ac
  expect(changed).toHaveBeenCalledTimes(4);
 });
 
-it("puts a saved page on the reading list through the reading-status action, and only when asked",async()=>{
+it("puts a saved page on the reading list through the reading list's seam, and only when asked",async()=>{
  const calls:[string,Record<string,unknown>][]=[];const action=vi.fn(async(n:string,a:Record<string,unknown>)=>{calls.push([n,a]);return n==='library.web.save'?{id:'s',title:'Work',source:{id:'s',kind:'web'}}:{};});
- const service=browserExtensionApi({invoke:vi.fn() as any,action:action as any,workspace,changed(){}});
+ const add=vi.fn(async()=>{});
+ const service=browserExtensionApi({invoke:vi.fn() as any,action:action as any,workspace,changed(){},readingList:()=>({add})});
  expect(await service.save!({...clip,draft:{patch:{},tags:[],note:'',savePdf:false,readingList:true}})).toMatchObject({id:'s',readingList:true});
  expect(calls[0][1].draft).toEqual({patch:{},tags:[],note:'',savePdf:false});
- expect(calls[1]).toEqual(['library.reading.set',{workspaceId:'w',ids:['s'],status:'unread'}]);
- calls.length=0;await service.save!({...clip,draft:{patch:{},tags:[],note:'',savePdf:false}});
- expect(calls.map(c=>c[0])).toEqual(['library.web.save']);
+ expect(add).toHaveBeenCalledWith('w',['s']);
+ calls.length=0;add.mockClear();await service.save!({...clip,draft:{patch:{},tags:[],note:'',savePdf:false}});
+ expect(calls.map(c=>c[0])).toEqual(['library.web.save']);expect(add).not.toHaveBeenCalled();
+});
+
+it("saves to the library only, and says so, while the reading list is off",async()=>{
+ const action=vi.fn(async(n:string)=>n==='library.web.save'?{id:'s',title:'Work',source:{id:'s',kind:'web'}}:{});
+ const service=browserExtensionApi({invoke:vi.fn(async()=>({})) as any,action:action as any,workspace,changed(){},readingList:()=>undefined});
+ const saved=await service.save!({...clip,draft:{patch:{},tags:[],note:'',savePdf:false,readingList:true}});
+ expect(saved).toMatchObject({id:'s'});expect(saved).not.toHaveProperty('readingList');
+ expect(action.mock.calls.map(c=>c[0])).toEqual(['library.web.save']);
+ expect(await service.info!()).toMatchObject({readingList:false});
 });

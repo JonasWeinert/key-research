@@ -3335,292 +3335,6 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Read the existing reading state for an explicit source id or reader content hash.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": false,
-      "name": "library.reading.get",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "finishedAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "manual": {
-            "type": "boolean"
-          },
-          "maxPage": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "openedAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "page": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "pageCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "pagesRead": {
-            "type": "integer"
-          },
-          "readAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "status": {
-            "enum": [
-              "unread",
-              "reading",
-              "read"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "manual",
-          "openedAt",
-          "readAt",
-          "finishedAt",
-          "page",
-          "maxPage",
-          "pagesRead",
-          "pageCount"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Read source reading state"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.reading.event",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "page": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "pageCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "id"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "finishedAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "manual": {
-            "type": "boolean"
-          },
-          "maxPage": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "openedAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "page": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "pageCount": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "pagesRead": {
-            "type": "integer"
-          },
-          "readAt": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "status": {
-            "enum": [
-              "unread",
-              "reading",
-              "read"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "manual",
-          "openedAt",
-          "readAt",
-          "finishedAt",
-          "page",
-          "maxPage",
-          "pagesRead",
-          "pageCount"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Report source reading"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
-      "description": "Set an explicit status on source ids or content hashes as one existing journal edit; omitted or null status restores automatic reading.",
-      "kinds": [
-        "library"
-      ],
-      "mutates": true,
-      "name": "library.reading.set",
-      "params": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              "unread",
-              "reading",
-              "read",
-              null
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "ids"
-        ],
-        "type": "object"
-      },
-      "result": {
-        "properties": {
-          "affected": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "entry": {
-            "type": [
-              "object",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "affected",
-          "entry"
-        ],
-        "type": "object"
-      },
-      "target": "desktop",
-      "title": "Set source reading status"
-    },
-    {
-      "contexts": [
-        "workspace"
-      ],
       "description": "Read an explicit source's manually linked, citing, cited and version sources through the existing store.",
       "kinds": [
         "library"
@@ -22005,6 +21719,280 @@
       },
       "target": "desktop",
       "title": "Check search recall"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Read the existing reading state for an explicit source id or reader content hash.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": false,
+      "name": "library.reading.get",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "finishedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "maxPage": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pageCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pagesRead": {
+            "type": "integer"
+          },
+          "readAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "reading",
+              "read"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "manual",
+          "openedAt",
+          "readAt",
+          "finishedAt",
+          "page",
+          "maxPage",
+          "pagesRead",
+          "pageCount"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Read source reading state"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.reading.event",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pageCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "finishedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "manual": {
+            "type": "boolean"
+          },
+          "maxPage": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pageCount": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pagesRead": {
+            "type": "integer"
+          },
+          "readAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "reading",
+              "read"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "manual",
+          "openedAt",
+          "readAt",
+          "finishedAt",
+          "page",
+          "maxPage",
+          "pagesRead",
+          "pageCount"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Report source reading"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
+      "description": "Set an explicit status on source ids or content hashes as one existing journal edit; omitted or null status restores automatic reading.",
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "library.reading.set",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "reading",
+              "read",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "affected": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "affected",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Set source reading status"
     },
     {
       "contexts": [

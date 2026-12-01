@@ -96,7 +96,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
 | Web reader and web search † | `WebPageReader.tsx`, `web-search.ts`, `WebResults.tsx` | core | `org.key.web` |
 | Library (lists, inbox, tags, collections, duplicates, entities, relation map) | `ReferenceLibrary.tsx`, `LibraryTable.tsx`, `InboxPage.tsx`, `Tag*.tsx`, `DuplicatesView.tsx`, `EntityPage.tsx`, `RelationMap.tsx`, `WorkspaceContent.tsx` | app | `org.key.library` |
-| Reading list | `key-store/src/reading.rs`, `reading-ui.tsx` | app | `org.key.reading` |
+| Reading list | `plugins/org.key.reading` (package: `crates/key-reading`, `main/`, `ui/`); its shared rows in `key-store/src/reading.rs` | app | `org.key.reading` (provides `org.key.reading.status`, `.events`, `.list`) |
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |
 | Systematic review | `key-review`, `renderer/review/` | app | `org.key.review` |
 | Canvas | `plugins/org.key.canvas` (package: `crates/key-canvas`, `ui/`), `store_canvas*` | app | `org.key.canvas` |

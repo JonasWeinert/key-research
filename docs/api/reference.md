@@ -62,9 +62,6 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `library.tag.previewConversion` | `library_tag_previewConversion` | desktop | read | Read the existing suggested property name and values for explicit tags. |
 | `library.tag.plan` | `library_tag_plan` | desktop | read | Validate an explicit tag plan against the current index and return its operation, preview and prediction without applying it. |
 | `library.tag.apply` | `library_tag_apply` | desktop | write | Apply explicit tag operations as one existing journal entry; withIndex defaults to false, true includes the changed index or tree. |
-| `library.reading.get` | `library_reading_get` | desktop | read | Read the existing reading state for an explicit source id or reader content hash. |
-| `library.reading.event` | `library_reading_event` | desktop | write | Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store. |
-| `library.reading.set` | `library_reading_set` | desktop | write | Set an explicit status on source ids or content hashes as one existing journal edit; omitted or null status restores automatic reading. |
 | `library.relation.list` | `library_relation_list` | desktop | read | Read an explicit source's manually linked, citing, cited and version sources through the existing store. |
 | `library.relation.link` | `library_relation_link` | desktop | write | Link two explicit source ids both ways as one journal entry; linked defaults to true, false unlinks them. |
 | `library.property.list` | `library_property_list` | desktop | read | Read shared property definitions, including their existing configuration and inferred formula types. |
@@ -385,6 +382,9 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `literature.term.list` | `literature_term_list` | desktop | read | Subject headings for the words, where a database offers them; empty otherwise. |
 | `literature.problem.create` | `literature_problem_create` | desktop | read | An address for reporting a database's problem, with its last error. |
 | `literature.recall.check` | `literature_recall_check` | desktop | read | Which known works (by DOI or title) a run found, overall and per database. |
+| `library.reading.get` | `library_reading_get` | desktop | read | Read the existing reading state for an explicit source id or reader content hash. |
+| `library.reading.event` | `library_reading_event` | desktop | write | Report an explicit reader event through existing automatic/manual status rules. kind defaults to page; open records opening. Pages are zero-based; negative pages are ignored by the store. |
+| `library.reading.set` | `library_reading_set` | desktop | write | Set an explicit status on source ids or content hashes as one existing journal edit; omitted or null status restores automatic reading. |
 | `review.list` | `review_list` | desktop | read | List the workspace's reviews with the databases they are made of. |
 | `review.create` | `review_create` | desktop | write | Create a review: its spec and its records database (screening board, conflicts, overview, included). |
 | `review.get` | `review_get` | desktop | read | A review's spec: databases, team, protocol, searches, analyses and placed outputs. |

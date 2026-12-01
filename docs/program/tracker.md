@@ -478,6 +478,46 @@ Workspace Settings › Zotero) against the baseline at 06d2f357. Layer baseline 
 | The action specimen's shell surfaces `shell-review*` time out on base 558e30d8 (review v2's `review.list` was unmocked; mocked now, the review screens still time out): not access's, left for the review owners | open |
 | `priority.rs`, `scheduler_host.rs` and main's `SLOW_FALLBACK` still name `web_access_` | open |
 
+## Phase 2b: org.key.reading (wave/p-reading)
+
+Done: the reading list is the package `plugins/org.key.reading`. Rust: `crates/key-reading`
+answers `store_reading`, `store_reading_event` and `store_set_reading_status` (the names the
+renderer and main used, through `register!`) as `library.reading.get`, `.event` and `.set` (now
+the manifest's, schemas unchanged, removed from key-actions with their tests), and holds the
+reader-driven status machine (from key-store's `reading_event`, writing through `plugin_store`,
+new `resolve_source`). The shared rows (`sources.read_state`, `source_reading`, `Store::reading`,
+`set_reading_status`) stay in key-store behind its reading seam: the library's lists, filters,
+sorting, formulas and the Inbox use them. Related sources (`library.relation.*`) are the
+library's (`related-sources.tsx`, split from `reading-ui.tsx`). Main: `main/plugin.ts` provides
+`org.key.reading.events` (reader page reports, `reading-events.ts` moved) and
+`org.key.reading.list` (the extension's saves), running the plugin's actions as the plugin. UI:
+the seam `org.key.reading.status` (status control, a source's status and summary, the library's
+To read and Recently read views), drawn by the source page, the selection panel, the Status
+column (text while off) and the library's view tabs. Extension: Key's `/info` says
+`readingList`; while off the save panel has no Library | Reading list choice and the pill no
+"Add to reading list", and a save asking for the list goes to the library only. Tests:
+`key-reading` 1 unit, 2 action, 2 reader, 2 lifecycle (kernel refuses the three actions while
+off and allows the library's; host stops, refuses, keeps the state dormant and the To read scope
+working, restores); `tests/disable.test.tsx` (3: seam and views gone and back, Status column as
+text, main's seams stop and the extension saves to the library only), `tests/views.test.tsx`
+(2, one moved from actions-hygiene-views), `tests/reading-events.test.ts` (moved),
+`sources.test.ts` (+1 off case), the extension's `pill.test.mjs` (+1). Pixels: new specimen
+`shell-library-reading` (To read and Recently read counted) and panel state
+`save-reading-list-off`; 287 of 290 shots unchanged against the baseline at 93d65cf7 (13 action
+and shell surfaces in both themes, 249 extension panel shots, pill): `shell-library-reading-dark`
+differs by 6 px of max delta 2 in the search field's shortcut badge (antialiasing), the pill's
+`article-fulltext` shots differ between two captures of the base itself (live pages).
+`target/reading-base` vs `target/reading-after`. Layer baseline 361 → 353.
+
+| Item | Status |
+|---|---|
+| The library's Inbox puts what it adds on the reading list through key-store's shared rows (`add_inbox_items`, host `inbox_added`), also while the reading list is off: invisible then (no To read view), and queued when it is back. Lead: keep, or gate it on the plugin | open (decision) |
+| No sidebar row or palette command for the reading list exists on main (it is the library's To read and Recently read views); nothing to move | done (checked) |
+| The PDF reader's "Mark as read" toolbar button stays in `PdfReader.tsx` (the reader page loads no plugin index); it calls the plugin's actions by name and hides while they are refused | accept |
+| `priority.rs` and `scheduler_host.rs` still name `store_reading*`/`store_set_reading_status` | open |
+| The shell's `ContextMenu` moved from `DatabaseView.tsx` to `context-menu.tsx` (re-exported) so packages can use it without a databases edge | done |
+| Fixed on the way: Find PDF's browser line asked the removed preload `access` (the access move missed it): it reads `access.status.get` now; the literature package's host test called `review_db_runs`, which review v2 renamed `review_search_runs` | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

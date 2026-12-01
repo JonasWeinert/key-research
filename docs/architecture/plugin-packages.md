@@ -392,3 +392,28 @@ Settings › Library access (a settings page placed with `after: "web"`, so it k
 the passkey sign-in card over a browser tab, and the "needs you in your browser" notice (an
 `app.end` host). A package page whose styles used to load before the shell's: keep the computed
 result (`.kx-access-lede` keeps the footnote margin it always showed).
+
+## 17. org.key.reading
+
+Moved: the reader-driven status (`crates/key-reading`: opening a source moves it to in progress,
+its last page to read, never past a status set by hand; from key-store's `reading_event`), the
+host's `store_reading`, `store_reading_event` and `store_set_reading_status` (registered with
+`register!`, the same names) and their three `library.reading.*` actions (now the manifest's;
+schemas unchanged, removed from key-actions); the status control, the source's reading summary
+and the library's To read and Recently read views (`ui/`, the seam `org.key.reading.status`);
+main's reader events (`main/reading-events.ts`, the seam `org.key.reading.events`) and the browser
+extension's "Reading list" choice (`org.key.reading.list`); their tests.
+
+The data is the library's shared rows and stays in key-store behind its reading seam
+(`reading.rs`: `Store::reading`, `set_reading_status`, the `source_reading` table and
+`sources.read_state`), because the library's lists, filters, sorting, formulas and the Inbox
+read or write them; the crate writes through `plugin_store` (new: `resolve_source`). Related
+sources (`library.relation.*`, `related-sources.tsx`) are the library's and stay on while the
+reading list is off. Off: its actions and commands are refused; the source page, a selection and
+the Status column show no control (the column shows the status as text); the library's views
+lose To read and Recently read (an open one goes back to All); readers report nothing; the
+extension is told by `/info` (`readingList: false`) and offers neither the panel's Library |
+Reading list choice nor the pill's "Add to reading list", and a save that asks for the list is
+saved to the library only. The PDF reader's "Mark as read" button (its own page, without the
+plugin index) hides because its reading actions are refused. The shell's `ContextMenu` moved
+out of `DatabaseView.tsx` into `context-menu.tsx` (re-exported there) so a package can use it.
