@@ -774,9 +774,24 @@ no longer import a plugin's file. Main's half (`main/plugin.ts`) tells running h
 options (automatic lookups, polite-pool address, the OpenAlex key) when the plugin starts. A Help
 topic (`metadata`, `ui/help.ts`); the sheet's and the notice's explanations stay the shell's.
 
-Turned off: its actions and commands are refused; the worker and the retraction recheck end; no
+Turned off: its actions and commands are refused; its two jobs leave the scheduler; no
 icon is fetched; a page preview uses the page alone (no registry lookup, no icon); Find PDF goes
 without the PDF address and access says none; the references' resolver asks nothing; review's
 OpenAlex requests through `metadata.openalex` are refused. Sources keep their fields, flags, notices
 and icons; the source page shows the notice without Dismiss and no OpenAlex row when nothing was
-found. On again, main re-sends the options and the worker starts with the host's next wake.
+found. On again, main re-sends the options and the jobs are back on the ledger.
+
+Background work is the kernel scheduler's (the follow-up): two manifest jobs, both `grace: "none"`
+so they keep the old threads' timing. `lookups` (`metadata.lookups.run`, every 30 s) looks sources
+up one at a time for up to 15 seconds a run and answers its own pace (`nextRunInMs`): a second
+while more waits or something asked meanwhile, four seconds while older PDFs wait, else 30; a run
+with nothing to do answers after one query. A source added, edited or opened asks for a run now:
+the plugin's `Lookups::wake` calls the host's `scheduler.jobs` `runNow`, the host emits
+`scheduler.job.run` and main passes it to the kernel as the plugin's `scheduler.job.run`
+(`scheduler-bridge.ts`); one request is outstanding at a time, and a wake during a run makes that
+run ask for the next at once. Without the kernel's ledger (a host on its own, tests) the plugin
+runs once on a thread instead. `retractions` (`metadata.retraction.recheck`, first after 120 s,
+then its own pace: 30 s while DOIs are due, half an hour once none is, five minutes while lookups
+are off or indexing is busy) rechecks up to 25 DOIs a run. Both show in the activity monitor and
+pause there. The Update metadata sheet is as tall as what it lists (its frame had
+`.key-ui-root`'s full height).
