@@ -15,6 +15,14 @@
     "kind": "rust",
     "crate": "key-zotero"
   },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Follows your Zotero library through the Key Sync plugin while Key is open."
+    }
+  ],
   "contributes": {
     "actions": [
       {
@@ -627,6 +635,34 @@
           "type": "object"
         },
         "result": {}
+      },
+      {
+        "name": "library.zotero.pluginSyncAll",
+        "title": "Sync every Zotero workspace through Key Sync",
+        "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "synced": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "nextRunInMs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "synced"
+          ]
+        }
       }
     ],
     "help": [
@@ -645,6 +681,20 @@
         "explain": "zotero.plugin",
         "keywords": "zotero plugin add-on",
         "order": 20
+      }
+    ]
+  },
+  "scheduling": {
+    "share": 10,
+    "idleUnloadSecs": 60,
+    "jobs": [
+      {
+        "id": "sync",
+        "action": "library.zotero.pluginSyncAll",
+        "everySecs": 15,
+        "class": "background",
+        "grace": "none",
+        "scope": "app"
       }
     ]
   },
