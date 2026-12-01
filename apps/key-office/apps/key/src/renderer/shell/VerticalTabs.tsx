@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
+import { FirstUseTip } from "../explain";
 import { hasItemDrag, readItemDrag } from "../item-links";
 import { openItemAt } from "../item-actions";
 import { TabKindIcon, type DropTarget, type TabsApi, type TabSummary } from "../tab-strip";
@@ -238,6 +239,7 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
           <Icon name={(narrow ? side === "left" : side === "right") ? "chevronRight" : "chevronLeft"} size={13} />
         </button>
       </div>
+      <FirstUseTip help="tip.split-tabs" anchor=".kx-vtabs-list" side={side === "left" ? "right" : "below"} when={all.length > 2} delay={2500} />
       <div className="kx-vtabs-scroll">
         {groups.map((group, g) => {
           const pinned = group.tabs.filter((t) => t.pinned);
