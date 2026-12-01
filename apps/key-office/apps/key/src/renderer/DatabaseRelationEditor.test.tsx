@@ -150,6 +150,35 @@ describe("relation editor on Key's search", () => {
     expect(save.mock.calls[0][0][0]).toMatchObject({ kind: "record", id: "target" });
   });
 
+  it("retries a failed save without losing links fetched before the failure", async () => {
+    const refs = Array.from({ length: 113 }, (_, i) => ({ kind: "note", id: `r${i}` }));
+    const offsets: number[] = [];
+    let fail = true;
+    const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>) => {
+      if (command === "store_find") return titles([]) as T;
+      if (command !== "store_database_cell_refs") throw Error(command);
+      const offset = Number(args?.offset);
+      offsets.push(offset);
+      if (offset === 108 && fail) { fail = false; throw Error("Unavailable"); }
+      return { refs: refs.slice(offset, offset + 50), resolvedRefs: [], total: refs.length } as T;
+    };
+    const { save } = await render({ invoke, cell: { databaseId: "db", rowId: "row" }, value: { refs: refs.slice(0, 8), more: 105 } });
+    // One page shown with "+105 more"; the save pages through the rest.
+    await act(async () => button("+105 more").click());
+    expect(offsets).toEqual([8]);
+    expect(host.textContent).toContain("+55 more");
+    // The save fetches the pages never shown; the last one fails, so nothing is saved.
+    await act(async () => button("Done").click());
+    expect(offsets).toEqual([8, 58, 108]);
+    expect(save).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("+55 more");
+    // Done again: the pages shown before the failure are kept, the unseen ones fetched afresh.
+    await act(async () => button("Done").click());
+    expect(offsets).toEqual([8, 58, 108, 58, 108]);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith(refs);
+  });
+
   it("keeps links on pages it never loaded", () => {
     expect(relationSaveOrder([{ kind: "note", id: "a" }, { kind: "note", id: "b" }], [{ kind: "note", id: "b" }, { kind: "tag", id: "x" }], [{ kind: "note", id: "c" }]))
       .toEqual([{ kind: "note", id: "b" }, { kind: "note", id: "c" }, { kind: "tag", id: "x" }]);
