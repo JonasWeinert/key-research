@@ -1,6 +1,7 @@
 // org.key.access in main: fetching PDFs through the person's institution (access-route.ts) and
 // the plugin's main-only actions (manifest `"target": "main"`, decided by the kernel): the
-// status of the route, publishers to ask again, and the library proxies found in Zotero. The
+// status of the route, publishers to ask again, and the person's library proxies (found in Zotero,
+// or added, changed and removed; their settings and what each network learned). The
 // person's browsers are the browser bridge's (`org.key.browser-bridge.connection`; connecting,
 // disconnecting and showing a waiting tab are its `browserBridge.*` actions); the browser shell
 // lends Key's own browser, the proxies and the notices (`org.key.browser.access`); the routes are
@@ -64,6 +65,18 @@ const plugin: MainPlugin = {
       },
       "access.proxy.list": async () => browser().proxies(),
       "access.proxy.import": async (params) => browser().importProxies({ follow: params.follow === true }),
+      // The person's own (person-only: no API, agent or plugin caller changes where Key's browser goes).
+      "access.proxy.prefs.set": async (params) => browser().setProxyPrefs(params.prefs as Record<string, unknown>),
+      "access.proxy.save": async (params) => browser().saveProxy(params.proxy as Record<string, unknown>),
+      "access.proxy.remove": async (params) => browser().removeProxy(String(params.id)),
+      "access.proxy.network": async (params) =>
+        browser().proxyNetwork({
+          op: String(params.op),
+          id: String(params.id),
+          ...(typeof params.proxyId === "string" ? { proxyId: params.proxyId } : {}),
+          ...(typeof params.host === "string" ? { host: params.host } : {}),
+          ...(params.access === "direct" || params.access === "proxy" ? { access: params.access } : {}),
+        }),
     });
     return { stop: async () => off() };
   },

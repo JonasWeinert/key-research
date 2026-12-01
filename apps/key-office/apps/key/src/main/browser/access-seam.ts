@@ -1,7 +1,7 @@
 // `org.key.browser.access`: what the browser shell lends institutional access (org.key.access's
 // main half, plugins/org.key.access/main/plugin.ts): Key's own browser off screen, the library
-// proxies the person has (imported from Zotero), the access settings, and the window's and the
-// system's notice that a fetch waits for the person. Provided by main (index.ts) with
+// proxies the person has (imported from Zotero, or their own) and their settings, the access
+// settings, and the window's and the system's notice that a fetch waits for the person. Provided by main (index.ts) with
 // `MainPlugins.provideHost`. The person's own browsers are the browser bridge's
 // (`org.key.browser-bridge.connection`, plugins/org.key.browser-bridge/main/api.ts).
 import type { AccessSetting } from "../../shared/access";
@@ -22,4 +22,9 @@ export interface BrowserAccessSeam {
   /** The library proxies found in Zotero and its connector, and looking for them again. */
   proxies(): Promise<{ proxies: { name: string; hosts: string[]; enabled: boolean }[] }>;
   importProxies(options: { follow?: boolean }): Promise<unknown>;
+  /** The person's proxy settings, proxies and learned networks, changed; each answers them all. */
+  setProxyPrefs(prefs: Record<string, unknown>): Promise<unknown>;
+  saveProxy(proxy: Record<string, unknown>): Promise<unknown>;
+  removeProxy(id: string): Promise<unknown>;
+  proxyNetwork(op: { op: string; id: string; proxyId?: string; host?: string; access?: "direct" | "proxy" }): Promise<unknown>;
 }

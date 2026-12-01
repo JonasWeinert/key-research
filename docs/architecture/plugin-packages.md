@@ -438,8 +438,12 @@ Find PDF's open-access chain uses it too). The routing tests moved with the code
 (`crates/key-access/tests/routing.rs`); the host's access tests run the plugin over the real seam
 (`tests/host.rs`).
 Main's half (`main/plugin.ts`) holds the route through the person's browser (`access-route.ts`,
-with its per-publisher pause `access-pace.ts`) and four `"target": "main"` actions (status, ask
-publishers again, list and import library proxies) that replace the `key:access` IPC. The person's
+with its per-publisher pause `access-pace.ts`) and eight `"target": "main"` actions that replace
+the `key:access` and `key:proxies` IPC: status, ask publishers again, and the person's library
+proxies (`access.proxy.list`, `.import`, and the person-only `.prefs.set`, `.save`, `.remove`,
+`.network`: no API, agent or plugin caller changes where Key's browser goes). The preload's
+`proxies` bridge is gone; the smokes (`smoke-proxies.cjs`, `record-screenshots.cjs`) call the
+actions. The person's
 browsers are the browser bridge's (§17): the route fetches through `org.key.browser-bridge.connection`
 by name, the status says `bridge: false` while it is off, and Settings › Library access and the
 "needs you" notice connect, disconnect and show a waiting tab with its person-only

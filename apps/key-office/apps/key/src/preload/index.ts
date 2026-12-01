@@ -132,7 +132,6 @@ contextBridge.exposeInMainWorld("key", {
   // window's shell asks which collections and resolves with the added source, or null.
   addFromSource: (request: { origin: { workspaceId: string; sourceId?: string | null }; work: Record<string, unknown> }) => ipcRenderer.invoke("key:add-from-source", request),
   addFromSourceDone: (requestId: string, result: unknown) => ipcRenderer.invoke("key:add-from-source-done", requestId, result),
-  proxies: (action: string, payload?: unknown) => ipcRenderer.invoke("key:proxies", action, payload),
   readerState: (state: unknown) => ipcRenderer.send("key:reader-state", state),
   // The status bar (shared/status-items.ts): a native view's own items, and their clicks.
   setStatusItems: (items: unknown) => ipcRenderer.send("key:status-items", items),

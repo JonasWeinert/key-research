@@ -29,12 +29,18 @@ fn decide(k: &mut Kernel, action: &str, params: Value) -> (Option<Route>, Option
 }
 
 const HOST_ACTIONS: &[&str] = &["access.institution.list", "access.route.list", "access.platform.list"];
-const MAIN_ACTIONS: &[&str] = &["access.status.get", "access.publisher.retry", "access.proxy.list", "access.proxy.import"];
+const MAIN_ACTIONS: &[&str] = &["access.status.get", "access.publisher.retry", "access.proxy.list", "access.proxy.import", "access.proxy.prefs.set", "access.proxy.save", "access.proxy.remove", "access.proxy.network"];
+/// The person's own proxy changes: only Key's windows run them (`personOnly`).
+const PERSON_ONLY: &[&str] = &["access.proxy.prefs.set", "access.proxy.save", "access.proxy.remove", "access.proxy.network"];
 
 fn params(action: &str) -> Value {
     match action {
         "access.route.list" => json!({"workspaceId": "w1", "url": "https://doi.org/10.1/x"}),
         "access.institution.list" => json!({"workspaceId": "w1", "query": "london"}),
+        "access.proxy.prefs.set" => json!({"workspaceId": "w1", "prefs": {"mode": "always"}}),
+        "access.proxy.save" => json!({"workspaceId": "w1", "proxy": {"name": "Mine", "scheme": "https://login.proxy.example/login?url=%u"}}),
+        "access.proxy.remove" => json!({"workspaceId": "w1", "id": "p1"}),
+        "access.proxy.network" => json!({"workspaceId": "w1", "op": "forget", "id": "n1"}),
         _ => json!({"workspaceId": "w1"}),
     }
 }
@@ -67,6 +73,31 @@ fn the_kernel_routes_access_actions_and_refuses_them_while_it_is_off() {
     for action in HOST_ACTIONS.iter().chain(MAIN_ACTIONS) {
         assert_ne!(decide(&mut k, action, params(action)).2, "plugin_disabled", "{action}");
     }
+}
+
+#[test]
+fn only_the_person_changes_their_library_proxies() {
+    let mut k = kernel();
+    k.open_agent("s1", "w1", None);
+    let decide_as = |k: &mut Kernel, caller: Caller, action: &str| {
+        let mut call: Call = serde_json::from_value(json!({"caller": caller, "action": action, "params": params(action), "workspaceId": "w1"})).unwrap();
+        call.grant = Some(key_kernel::Grant { workspace_ids: Some(vec!["w1".into()]), ..key_kernel::Grant::person() });
+        match k.decide(call).verdict {
+            Verdict::Refuse { code, .. } => code,
+            Verdict::Confirm { .. } => "confirm".into(),
+            Verdict::Allow => "allow".into(),
+        }
+    };
+    for caller in [Caller::Api { client_id: "c1".into() }, Caller::Agent { session_id: "s1".into() }, Caller::Plugin { plugin_id: "org.key.fill".into() }] {
+        for action in PERSON_ONLY {
+            assert_eq!(decide_as(&mut k, caller.clone(), action), "scope_denied", "{caller:?} {action}");
+        }
+    }
+    for action in PERSON_ONLY {
+        assert_eq!(decide_as(&mut k, Caller::Ui { window_id: 1 }, action), "allow", "{action} from Key's window");
+    }
+    // Reading them and importing Zotero's stays open to every caller, as before.
+    assert_eq!(decide_as(&mut k, Caller::Api { client_id: "c1".into() }, "access.proxy.list"), "allow");
 }
 
 /// A stand-in for the host's `metadata.scholarAccess` that records what it was asked: doi.org

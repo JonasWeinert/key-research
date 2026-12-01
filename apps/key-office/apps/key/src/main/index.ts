@@ -49,7 +49,10 @@ import { registerAddFromSource } from "./add-from-source";
 import { Registry, type WorkspaceInfo } from "./workspaces";
 import { OfficeActions } from "./office-actions";
 import { ActionCatalogueService, DESTRUCTIVE_ACTIONS } from "./actions";
-import { PACKAGE_MAIN_ACTIONS, MainPlugins } from "./app-plugins";
+import { PACKAGE_MAIN_ACTIONS, PACKAGE_SLOW_COMMANDS, MainPlugins } from "./app-plugins";
+import { setPackageSlowCommands } from "./rust-bridge";
+// Packages' slow host commands, for the bridge's slow lane before a host's table arrives.
+setPackageSlowCommands(PACKAGE_SLOW_COMMANDS);
 import { WorkspaceActions, requireWorkspaceActionOwner } from "./actions-workspace";
 import { commandNotifications } from "./actions-events";
 import { registerActionIpc } from "./actions-ipc";
@@ -4214,6 +4217,10 @@ else
       // Institutional access (org.key.access's main half) fetches PDFs through the browser bridge
       // (org.key.browser-bridge's own seam), Key's own browser and the person's proxies; the
       // browser shell lends the last two, the settings and the notices as a seam.
+      const running = () => {
+        if (!proxyService) throw Error("The browser is still starting");
+        return proxyService;
+      };
       appPlugins.provideHost("org.key.browser.access", {
         routing: !isTestRun(),
         settings: () => appSettings.get().access,
@@ -4233,11 +4240,13 @@ else
           const file = await browserService.downloadPdf(url, { timeoutMs: 25_000 }).catch(() => undefined);
           return file?.path;
         },
-        proxies: async () => {
-          if (!proxyService) throw Error("The browser is still starting");
-          return proxyService.snapshot();
-        },
+        proxies: async () => running().snapshot(),
         importProxies: (options) => importLibraryProxies(options),
+        // The person's own proxies and how Key's browser uses them (Settings, smokes).
+        setProxyPrefs: async (prefs) => running().setPrefs(prefs),
+        saveProxy: async (proxy) => running().saveProxy(proxy),
+        removeProxy: async (id) => running().removeProxy(id),
+        proxyNetwork: async (op) => running().networkOp(op),
       } satisfies BrowserAccessSeam);
       // Passkey sign-ins in browser tabs (browser/sign-in.ts).
       signInService = new SignInService(() => ({ notice: appSettings.get().signInNotice, browser: appSettings.get().signInBrowser }));
@@ -4767,19 +4776,6 @@ else
       ipcMain.handle("key:import-zotero", async (event, options) => {
         shell(event.sender.id);
         return importZotero(options);
-      });
-      // Library proxies for the in-app browser (the browser's; smokes read and import them here,
-      // Settings › Library access through org.key.access's actions).
-      ipcMain.handle("key:proxies", async (event, action, payload) => {
-        shell(event.sender.id);
-        if (!proxyService) throw Error("The browser is still starting");
-        if (action === "get") return proxyService.snapshot();
-        if (action === "prefs") return proxyService.setPrefs(payload ?? {});
-        if (action === "save") return proxyService.saveProxy(payload ?? {});
-        if (action === "remove") return proxyService.removeProxy(String(payload));
-        if (action === "network") return proxyService.networkOp(payload ?? {});
-        if (action === "import") return importLibraryProxies(payload ?? {});
-        throw Error("Unknown proxy action");
       });
       ipcMain.handle("key:zotero-workspace", (event, workspaceId?: unknown) => {
         shell(event.sender.id);

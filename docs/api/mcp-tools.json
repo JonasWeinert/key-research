@@ -70071,6 +70071,439 @@
       }
     },
     {
+      "name": "access_proxy_prefs_set",
+      "title": "Change library proxy settings",
+      "description": "Change how Key's browser uses the person's library proxies: when (only where this network needs them, always or never), whether a page that asks for a sign-in reloads through one, whether proxies are noticed while browsing, the sites never sent through one, and whether Zotero's proxies are brought in again as it syncs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "prefs": {
+            "type": "object",
+            "properties": {
+              "transparent": {
+                "type": "boolean"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "always",
+                  "never"
+                ]
+              },
+              "autoReload": {
+                "type": "boolean"
+              },
+              "autoRecognize": {
+                "type": "boolean"
+              },
+              "excluded": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "followZotero": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "prefs"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "prefs": {
+                "type": "object"
+              },
+              "proxies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "networks": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "network": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "prefs",
+              "proxies",
+              "networks"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "access_proxy_save",
+      "title": "Save a library proxy",
+      "description": "Add a library proxy by its address scheme (EZproxy, OpenAthens or a link resolver), or change one the person has (its sites, when it is used, the campus domains where it is not).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "proxy": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "proxy"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "prefs": {
+                "type": "object"
+              },
+              "proxies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "networks": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "network": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "prefs",
+              "proxies",
+              "networks"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "access_proxy_remove",
+      "title": "Remove a library proxy",
+      "description": "Forget one of the person's library proxies; its sites load directly again.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "prefs": {
+                "type": "object"
+              },
+              "proxies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "networks": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "network": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "prefs",
+              "proxies",
+              "networks"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "access_proxy_network",
+      "title": "Change what a network learned about proxies",
+      "description": "Forget a network Key's browser learned about, or choose for one of its proxies or sites whether it loads directly or through the proxy there (no choice forgets what it learned).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "forget",
+              "choose",
+              "choose-site"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "proxyId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "access": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "direct",
+              "proxy",
+              null
+            ]
+          }
+        },
+        "required": [
+          "op",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "prefs": {
+                "type": "object"
+              },
+              "proxies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "networks": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "network": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "prefs",
+              "proxies",
+              "networks"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "access_proxy_import",
       "title": "Import library proxies from Zotero",
       "description": "Look in Zotero and its browser connector for library proxies again and keep what is new (read only on Zotero's side).",

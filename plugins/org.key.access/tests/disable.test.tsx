@@ -105,6 +105,10 @@ it("stops main's half with the plugin: its actions and route go, Find PDF does w
     direct: async () => undefined,
     proxies: async () => ({ proxies: [] }),
     importProxies: async () => ({}),
+    setProxyPrefs: async () => ({}),
+    saveProxy: async () => ({}),
+    removeProxy: async () => ({}),
+    proxyNetwork: async () => ({}),
   };
   const invoke = vi.fn(async () => ({ routes: [{ kind: "direct", url: "https://publisher.example/a", label: "The page as it is" }], pace: { min: 0, max: 0 } }));
   const plugins = new MainPlugins([access]);
@@ -134,5 +138,61 @@ it("stops main's half with the plugin: its actions and route go, Find PDF does w
   await plugins.stateChanged({ id: ACCESS, state: "enabled" });
   expect(route()?.available()).toBe(true);
   expect(await plugins.runAction("access.publisher.retry", { workspaceId: "w1" })).toBeNull();
+  await plugins.stop();
+});
+
+it("runs the library proxies as its typed actions (no proxies IPC), refuses them while off, and runs them again", async () => {
+  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
+  const { default: access } = await import("../main/plugin");
+  // The browser shell's proxy service, as `org.key.browser.access` lends it: each step answers
+  // the person's settings, proxies and learned networks.
+  const snapshot = { prefs: { mode: "auto" }, proxies: [{ id: "p1", name: "LSE Library", hosts: ["www.jstor.org"], enabled: true }], networks: [{ id: "n1" }] };
+  const shell = {
+    proxies: vi.fn(async () => snapshot),
+    importProxies: vi.fn(async () => ({ found: [], added: 0, updated: 0, data: snapshot })),
+    setProxyPrefs: vi.fn(async () => snapshot),
+    saveProxy: vi.fn(async () => snapshot),
+    removeProxy: vi.fn(async () => snapshot),
+    proxyNetwork: vi.fn(async () => snapshot),
+  };
+  const browser: BrowserAccessSeam = {
+    routing: false,
+    settings: () => ({ browserRoute: true, pace: { default: [2, 3], publishers: {} } }),
+    needsYou: () => {},
+    savedProxy: () => undefined,
+    direct: async () => undefined,
+    ...shell,
+  };
+  const plugins = new MainPlugins([access]);
+  plugins.provideHost(BROWSER_ACCESS, browser);
+  await plugins.activate(() => ({ invoke: vi.fn() }) as never);
+  const steps: [string, Record<string, unknown>, () => unknown][] = [
+    ["access.proxy.list", {}, () => expect(shell.proxies).toHaveBeenCalled()],
+    ["access.proxy.import", { follow: true }, () => expect(shell.importProxies).toHaveBeenCalledWith({ follow: true })],
+    ["access.proxy.prefs.set", { prefs: { mode: "always", followZotero: true } }, () => expect(shell.setProxyPrefs).toHaveBeenCalledWith({ mode: "always", followZotero: true })],
+    ["access.proxy.save", { proxy: { name: "Mine", scheme: "https://login.proxy.example/login?url=%u" } }, () => expect(shell.saveProxy).toHaveBeenCalledWith({ name: "Mine", scheme: "https://login.proxy.example/login?url=%u" })],
+    ["access.proxy.remove", { id: "p1" }, () => expect(shell.removeProxy).toHaveBeenCalledWith("p1")],
+    ["access.proxy.network", { op: "choose", id: "n1", proxyId: "p1", access: "direct" }, () => expect(shell.proxyNetwork).toHaveBeenCalledWith({ op: "choose", id: "n1", proxyId: "p1", access: "direct" })],
+  ];
+  for (const [name, params, check] of steps) {
+    expect(plugins.handlesAction(name)).toBe(true);
+    const answer = await plugins.runAction(name, { workspaceId: "w1", ...params });
+    expect(name === "access.proxy.import" ? (answer as { data: unknown }).data : answer).toEqual(snapshot);
+    check();
+  }
+  // The manifest's closed parameters are checked before anything runs.
+  await expect(plugins.runAction("access.proxy.prefs.set", { workspaceId: "w1", prefs: { mode: "sometimes" } })).rejects.toMatchObject({ failure: { code: "invalid_params" } });
+  await expect(plugins.runAction("access.proxy.network", { workspaceId: "w1", op: "rename", id: "n1" })).rejects.toMatchObject({ failure: { code: "invalid_params" } });
+  // The preload's raw proxies bridge is gone: Settings and the smokes use these actions.
+  const { default: preload } = await import("../../../apps/key-office/apps/key/src/preload/index.ts?raw");
+  expect(preload).not.toContain("key:proxies");
+
+  await plugins.stateChanged({ id: ACCESS, state: "disabled" });
+  for (const [name, params] of steps) await expect(plugins.runAction(name, { workspaceId: "w1", ...params })).rejects.toMatchObject({ failure: { code: "target_unavailable" } });
+  shell.removeProxy.mockClear();
+
+  await plugins.stateChanged({ id: ACCESS, state: "enabled" });
+  expect(await plugins.runAction("access.proxy.remove", { workspaceId: "w1", id: "p1" })).toEqual(snapshot);
+  expect(shell.removeProxy).toHaveBeenCalledTimes(1);
   await plugins.stop();
 });

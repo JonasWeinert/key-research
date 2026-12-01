@@ -23,6 +23,13 @@ export interface LibraryProxy {
   hosts: string[];
   enabled: boolean;
 }
+/** The person's proxy settings, proxies and learned networks (main's proxy service). */
+export interface ProxySnapshot {
+  prefs: Record<string, unknown>;
+  proxies: LibraryProxy[];
+  networks: Record<string, unknown>[];
+  network?: { id: string; suffix?: string } | null;
+}
 type Empty = Record<string, never>;
 
 export interface AccessActionContract {
@@ -32,6 +39,10 @@ export interface AccessActionContract {
   "access.publisher.retry": [Empty, null];
   "access.proxy.list": [Empty, { proxies: LibraryProxy[] }];
   "access.proxy.import": [{ follow?: boolean }, { data?: { proxies?: LibraryProxy[] } }];
+  "access.proxy.prefs.set": [{ prefs: Record<string, unknown> }, ProxySnapshot];
+  "access.proxy.save": [{ proxy: Record<string, unknown> }, ProxySnapshot];
+  "access.proxy.remove": [{ id: string }, ProxySnapshot];
+  "access.proxy.network": [{ op: "forget" | "choose" | "choose-site"; id: string; proxyId?: string; host?: string; access?: "direct" | "proxy" | null }, ProxySnapshot];
   // The browser bridge's (org.key.browser-bridge), refused while it is off.
   "browserBridge.pair": [{ browser: string }, Record<string, unknown>];
   "browserBridge.unpair": [{ browser: string }, unknown];
