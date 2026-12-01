@@ -6,6 +6,8 @@
 //
 //   node scripts/ux-harness/run.cjs [--only=library-list,note] [--phases=panes,overlays,inputs,modals]
 //                                   [--quick] [--sources=320] [--out=dir] [--baseline=findings.json]
+//                                   [--preset=classic|vertical-tabs|activity-bar|…] [--mode=default|dense]
+//                                   [--arrangements=split-1280-20,split-1280-33,split-1280-50,w1440]
 const path = require("node:path");
 const { writeFile, mkdir, readFile } = require("node:fs/promises");
 const { REPO, wait, until, launchApp, setSize, theme, probe, capture, nativePages } = require("./lib.cjs");
@@ -21,9 +23,12 @@ const OUT = path.resolve(arg("out", path.join(REPO, "target/ux-review")));
 const ONLY = (arg("only", "") || "").split(",").filter(Boolean);
 const PHASES = (arg("phases", "panes,overlays,inputs,modals") || "").split(",");
 const QUICK = flag("quick");
+const PRESET = arg("preset", "");
+const MODE = arg("mode", "");
+const PICK = (arg("arrangements", "") || "").split(",").filter(Boolean);
 
 // Pane arrangements: [window width, [group shares], index of the surface's group].
-const ARRANGEMENTS = QUICK
+const ALL_ARRANGEMENTS = QUICK
   ? [["w1440", 1440, [1], 0], ["split-1280-33", 1280, [0.33, 0.67], 0], ["split-1680-20", 1680, [0.2, 0.8], 0]]
   : [
       ["w900", 900, [1], 0],
@@ -35,7 +40,16 @@ const ARRANGEMENTS = QUICK
       ["split3-1680-33", 1680, [0.34, 0.33, 0.33], 0],
       ["split3-1280-33", 1280, [0.34, 0.33, 0.33], 0],
     ];
-const DARK = new Set(["w1440", "split-1280-50"]);
+const ARRANGEMENTS = PICK.length
+  ? PICK.map((id) => {
+      const m = /^(?:w(\d+)|split-(\d+)-(\d+))$/.exec(id);
+      if (!m) throw Error(`unknown arrangement ${id}`);
+      if (m[1]) return [id, Number(m[1]), [1], 0];
+      const r = Number(m[3]) / 100;
+      return [id, Number(m[2]), [r, 1 - r], 0];
+    })
+  : ALL_ARRANGEMENTS;
+const DARK = new Set(PICK.length ? PICK : ["w1440", "split-1280-50"]);
 
 async function closeAll(ctx) {
   for (let i = 0; i < 3; i++) {
@@ -200,6 +214,12 @@ async function overlayPass(ctx, s, view, config, shots) {
   const errors = [];
   ctx.shell.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   try {
+    if (PRESET || MODE) {
+      await ctx.shell.evaluate((c) => window.key.theme.choose(c), { ...(MODE ? { mode: MODE } : {}), ...(PRESET ? { layout: { preset: PRESET } } : {}) });
+      await wait(900);
+    }
+    findings.preset = PRESET || "classic";
+    findings.mode = MODE || "default";
     const ids = await seed(ctx, { sources: Number(arg("sources", QUICK ? 120 : 320)) });
     await wait(1500);
     const surfaces = SURFACES.filter((s) => !ONLY.length || ONLY.includes(s.id));
