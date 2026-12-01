@@ -371,16 +371,23 @@ Turned off, the API's listener closes (`key` says Key isn't running), its caller
 are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
 the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
 the app's one list (`package-dedupe.ts`: `dedupe` for the main, renderer and vitest builds, `PACKAGE_ALIASES` for specimens rooted in a package) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
-Settings › Local API and › Command Line call the packages' person-only actions (`personOnly`,
-§16): `api.status`, `api.configure`, `api.clients.issue`, `.revoke`, `.activity`,
-`api.sessions.stop` and `cli.install.status`, `.add`, `.remove`, run in main in the Settings
-window's workspace (`ui/actions.ts`). No API, MCP, CLI, agent or plugin caller can list or run
-them, so minting a token, changing the listener and writing to the shell's PATH stay the
-person's own; they are not published in `docs/api`. The preload names neither plugin.
+Settings › Local API and › Command Line call the packages' shell-only actions (`shellOnly`,
+which implies `personOnly`, §16): `api.status`, `api.configure`, `api.clients.issue`, `.revoke`,
+`.activity`, `api.sessions.stop` and `cli.install.status`, `.add`, `.remove`, run in main in the
+Settings window's workspace (`ui/actions.ts`). Only a workspace shell window runs them: main
+stamps each renderer call with its origin (`facts.origin`, `shell` or `view`,
+`main/actions-ipc.ts`) and the kernel refuses a view, a plugin's page window, main and every
+external caller (`scope_denied`). No API, MCP, CLI, agent or plugin caller can list them either,
+so minting a token, changing the listener and writing to the shell's PATH stay the person's own
+act in Settings; they are not published in `docs/api`. The preload names neither plugin. MCP
+tool calls keep each client's catalogue per workspace (`ExternalActions.listCached`) until a
+plugin turns on or off, the Office host restarts, a client is revoked or its grant changes.
 
-Settings › Plugins counts a package's source files from its folder: `tools/plugin-packages.mjs`
-writes `renderer/contributions/package-files.json` (every file under `plugins/<id>/` but build
-output), which `check:layers` keeps current, beside `owns.paths` for the areas not moved yet.
+Settings › Plugins counts a package's source files: every file git keeps under `plugins/<id>/`
+(`tools/plugin-packages.mjs` `packageFiles`), beside `owns.paths` for the areas not moved yet.
+The renderer's builds, dev server, specimens and test runs write the index
+(`renderer/contributions/package-files.json`, ignored by git) before they bundle
+(`apps/key/package-files-plugin.ts`), so the packaged app has it and nobody regenerates it.
 
 ## 16. org.key.agent
 
@@ -399,7 +406,8 @@ Person-only actions. A manifest action may say `"personOnly": true`: the kernel 
 API, CLI, agent and plugin callers (`scope_denied`) and leaves it out of their catalogues
 (`actions.visible`), so an agent can never answer its own approvals or start threads. Every
 `agent.*` and `browserBridge.*` action is person-only. A plugin's page window (the agent window,
-`MainPluginContext.openPage`) runs actions in the workspace its address names.
+`MainPluginContext.openPage`) runs actions in the workspace its address names. An action may
+also say `"shellOnly": true`, narrower: only a workspace shell window runs it (§15).
 
 Turned off: the panel, view, palette entry, settings page and activity item leave; main's
 handlers stop (calls answer that the plugin is not running), the agent window closes and running
