@@ -40,12 +40,6 @@
 .kx-media-annotations blockquote { margin: 8px 0; white-space: pre-wrap; }
 .kx-media-annotations textarea { display: block; resize: vertical; min-height: 64px; width: 100%; box-sizing: border-box; font: inherit; color: var(--kx-text); background: var(--kx-bg); border: 1px solid var(--kx-line-strong); border-radius: var(--kx-radius-sm); padding: 8px; }
 .kx-media-caption-import { display: block; margin: 12px; }
-.kx-media-import { width: 100%; color: var(--kx-text); }
-.kx-media-import label { display: grid; gap: 6px; color: var(--kx-text-2); font-size: var(--kx-font-size-small); }
-.kx-media-import input { box-sizing: border-box; width: 100%; height: var(--kx-control-h-lg); padding: 0 8px; border: 0; border-radius: var(--kx-radius-sm); outline: none; background: var(--kx-field-bg); box-shadow: inset 0 0 0 1px var(--kx-field-border); color: var(--kx-text); font: var(--kx-font-size-body) var(--kx-font); }
-.kx-media-import input:focus { box-shadow: inset 0 0 0 1px var(--kx-field-focus), 0 0 0 3px var(--kx-accent-soft); }
-.kx-media-import-hint { margin: 8px 0 0; color: var(--kx-text-2); font-size: var(--kx-font-size-caption); }
-.kx-media-import [role="alert"] { margin: 8px 0 0; color: var(--kx-red); font-size: var(--kx-font-size-caption); }
 
 .kx-media-image-viewport:focus-visible { outline-offset: -3px; }
 

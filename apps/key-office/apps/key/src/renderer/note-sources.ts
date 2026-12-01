@@ -70,7 +70,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
   const media: NoteMediaHost = {
     save: async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const saved = await invoke<{ src: string }>("store_media_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
+      const saved = await invoke<{ src: string }>("store_note_image_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
       return saved.src;
     },
     url: (src) => (/^media\/[0-9a-f]+\.[a-z0-9]+$/.test(src) ? `key-media://${workspaceId.toLowerCase()}/${src.slice("media/".length)}` : src),

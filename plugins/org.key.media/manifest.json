@@ -15,6 +15,37 @@
     "kind": "rust",
     "crate": "key-media"
   },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "store_media_get"
+      },
+      {
+        "command": "store_media_save",
+        "class": "interactive"
+      },
+      {
+        "command": "store_media_annotations"
+      },
+      {
+        "command": "store_media_captions_parse"
+      },
+      {
+        "command": "store_media_transcript_attach",
+        "slow": true
+      },
+      {
+        "command": "store_media_anchor_parse"
+      },
+      {
+        "command": "store_media_link"
+      },
+      {
+        "command": "store_media_import_file",
+        "slow": true
+      }
+    ]
+  },
   "owns": {
     "actions": [
       "library.media.*"

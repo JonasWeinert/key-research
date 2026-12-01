@@ -17,8 +17,7 @@ key_plugin::register! {
     id: "org.key.media",
     manifest: "../../../manifest.json",
     // The renderer's existing command names, so the move changes no behaviour. A note's pasted
-    // image (`store_media_save` without `media`, as bytes) is the notes' and the host answers it
-    // before the packages.
+    // image is the notes' own host command (`store_note_image_save`), not one of these.
     commands: [
         "store_media_get", "store_media_save", "store_media_annotations", "store_media_captions_parse",
         "store_media_transcript_attach", "store_media_anchor_parse", "store_media_link", "store_media_import_file",
