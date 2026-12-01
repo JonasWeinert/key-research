@@ -122,6 +122,9 @@ pub struct WebSearch {
     transport: Box<Transport>,
     post: Box<http::PostTransport>,
     sleep: Box<Sleep>,
+    /// org.key.metadata's PDF address for an article page (`direct_pdf`), bound by the host;
+    /// none while it is off.
+    pub direct_pdf: std::sync::OnceLock<Box<dyn Fn(&str) -> Option<String> + Send + Sync>>,
 }
 
 impl Default for WebSearch {
@@ -143,6 +146,7 @@ impl WebSearch {
             transport,
             post: Box::new(|base, url, headers, body, cancel| http::send_post(base, url, headers, body, cancel)),
             sleep,
+            direct_pdf: Default::default(),
         }
     }
 
@@ -816,7 +820,7 @@ impl Library for StoreLibrary<'_> {
     }
     fn enrich_later(&self, id: &str) {
         self.library.openalex.focus(id);
-        let _ = self.call("store_enrich", json!({ "ids": [id] }));
+        self.library.openalex.enrich(id);
     }
     fn tag(&self, id: &str, tag: &str) -> Result<Json, String> {
         self.call("store_bulk_tag", json!({ "ids": [id], "add": [tag] }))

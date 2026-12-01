@@ -18,6 +18,8 @@ import { addFromSource, type AddOrigin } from "./add-from-source";
 import { useLibraryMatch } from "./library-match";
 import { AddToInboxButton, type InboxOrigin } from "./inbox-save";
 import "./entity.css";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 export type ListWork = Pick<WorkReference, "title" | "byline" | "year" | "container" | "doi" | "openalexId" | "matchedSourceId" | "text"> & {
   /** What the context already knows of its abstract (a feed's summary): shown when no lookup has one. */
@@ -115,11 +117,13 @@ export function SourceListItem({
   const [open, setOpen] = useState(false);
   // Read when first opened, kept when folded again.
   const [asked, setAsked] = useState(false);
+  // What OpenAlex knows of a work not in the library is org.key.metadata's to ask.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const [lookup, retry] = useRetryingLookup<About>(asked && !source ? `${id ?? ""}|${work?.openalexId ?? ""}` : null, () =>
     inLibrary
       ? invoke<Source | null>("store_source", { id }, workspaceId).then((s) => ({ abstract: s?.abstract, doi: s?.doi, oaUrl: s?.oaUrl, source: s }))
-      : work?.openalexId
-        ? invoke<About>("store_openalex_work", { openalexId: work.openalexId }, workspaceId)
+      : work?.openalexId && lookups
+        ? (lookups.action("metadata.work.get", { openalexId: work.openalexId, workspaceId }) as Promise<About>)
         : Promise.resolve({ abstract: null, doi: work?.doi }),
   );
   const looked: About | undefined = source ? { abstract: source.abstract, doi: source.doi, oaUrl: source.oaUrl, source } : lookup.status === "ready" ? lookup.value : undefined;

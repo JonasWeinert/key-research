@@ -2022,8 +2022,8 @@ pub(crate) mod tests {
     #[test]
     fn actions_dispatch_metadata_reports_only_successful_normalized_host_calls() {
         let mut request = envelope(
-            "metadata.metrics.get",
-            json!({"workspaceId":"one","id":"s","force":false}),
+            "library.source.graph",
+            json!({"workspaceId":"one","id":"s"}),
         );
         let action = normalize(&mut request, &[], &key_plugin::Plugins::none()).unwrap();
         let reply = value(
@@ -2037,7 +2037,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             reply,
-            json!({"ok":true,"result":{"id":"s"},"dispatch":{"command":"store_refresh","args":{"kind":"source","id":"s","force":false}}})
+            json!({"ok":true,"result":{"id":"s"},"dispatch":{"command":"store_source_graph","args":{"id":"s"}}})
         );
         let failure = value(
             finish_with_dispatch(

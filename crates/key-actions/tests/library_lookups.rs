@@ -1,34 +1,14 @@
+// The lookups themselves (metadata.enrich, metadata.metrics.get) are org.key.metadata's: its
+// tests/actions.rs.
 use key_actions::{ErrorCode, prepare};
 use serde_json::json;
 #[test]
-fn lookups_preserve_order_duplicates_and_optional_refresh_flags() {
+fn the_source_graph_prepares_its_exact_command() {
     for (name, command, args) in [
         (
             "library.source.graph",
             "store_source_graph",
             json!({"id":"source"}),
-        ),
-        (
-            "metadata.enrich",
-            "store_enrich",
-            json!({"ids":["b","a","b"]}),
-        ),
-        ("metadata.enrich", "store_enrich", json!({"ids":[]})),
-        ("metadata.metrics.get", "store_refresh", json!({"id":"s"})),
-        (
-            "metadata.metrics.get",
-            "store_refresh",
-            json!({"id":"p","force":null}),
-        ),
-        (
-            "metadata.metrics.get",
-            "store_refresh",
-            json!({"id":"v","force":false}),
-        ),
-        (
-            "metadata.metrics.get",
-            "store_refresh",
-            json!({"id":"s","force":true}),
         ),
     ] {
         let mut params = args.clone();
@@ -36,23 +16,14 @@ fn lookups_preserve_order_duplicates_and_optional_refresh_flags() {
         let call = prepare(name, params).unwrap();
         assert_eq!(call.workspace_id, "one");
         assert_eq!(call.command, command);
-        let mut expected = args;
-        if name == "metadata.metrics.get" {
-            expected["kind"] = json!("source");
-        }
-        assert_eq!(call.args, expected);
+        assert_eq!(call.args, args);
     }
 }
 #[test]
-fn lookups_reject_invalid_envelopes_without_queuing_work() {
+fn the_source_graph_rejects_invalid_envelopes() {
     for (name, mut params) in [
         ("library.source.graph", json!({"id":null})),
         ("library.source.graph", json!({"id":"s","focus":true})),
-        ("metadata.enrich", json!({"ids":[3]})),
-        ("metadata.enrich", json!({"ids":[],"current":true})),
-        ("metadata.metrics.get", json!({})),
-        ("metadata.metrics.get", json!({"kind":3,"id":"s"})),
-        ("metadata.metrics.get", json!({"id":"s","force":1})),
     ] {
         params["workspaceId"] = json!("one");
         assert_eq!(

@@ -5,6 +5,7 @@
 // compiles this file under cfg(test) from its generated registration list (plugins.rs).
 mod tests {
     use crate::actions::tests::with_workspace_action_host;
+    use crate::backend::lookups::Lookups;
     use crate::backend::seams;
     use crate::backend::web_search::{WebSearch, tests::Recorded};
     use key_plugin::{Host, Plugins};
@@ -33,14 +34,17 @@ mod tests {
     /// recorded transport (moved from the host's web_search/access.rs with the routing).
     struct Access {
         plugins: Plugins,
+        _metadata: Arc<Plugins>,
         _dir: tempfile::TempDir,
     }
 
     fn access(web: WebSearch) -> Access {
         let dir = tempfile::tempdir().unwrap();
         let store = key_store::Store::open(dir.path()).unwrap();
-        let plugins = Plugins::new(vec![key_access::plugin()], Host::new(store).provide("metadata.scholarAccess", seams::scholar_access(Arc::new(web))));
-        Access { plugins, _dir: dir }
+        // The PDF address is org.key.metadata's, through the host's lookups.
+        let (metadata, lookups) = Lookups::with_metadata(store.clone());
+        let plugins = Plugins::new(vec![key_access::plugin()], Host::new(store).provide("metadata.scholarAccess", seams::scholar_access(Arc::new(web), lookups)));
+        Access { plugins, _metadata: metadata, _dir: dir }
     }
 
     fn call(access: &Access, command: &str, args: Json) -> Result<Json, String> {
@@ -97,7 +101,7 @@ mod tests {
         .unwrap();
         assert_eq!(answer["target"], target);
         assert_eq!(answer["platform"], json!({ "id": "elsevier", "name": "ScienceDirect" }));
-        // The article's PDF, from the metadata area's addresses (key-scholar-access, through the seam).
+        // The article's PDF, from org.key.metadata's addresses (direct_pdf, through the seam).
         assert_eq!(answer["pdf"], "https://www.sciencedirect.com/science/article/pii/S0092867420300015/pdfft?isDTMRedir=true&download=true");
         let routes = answer["routes"].as_array().unwrap();
         assert_eq!(routes.iter().map(|r| r["kind"].as_str().unwrap()).collect::<Vec<_>>(), ["proxy", "proxy", "saml", "direct"]);
@@ -208,7 +212,9 @@ mod tests {
     #[test]
     fn the_seam_reaches_only_institutional_access_services_and_lends_the_pdf_address() {
         let (calls, web) = Recorded::routed(|_| (200, "{}".into())).search();
-        let scholar = seams::scholar_access(Arc::new(web));
+        let dir = tempfile::tempdir().unwrap();
+        let (metadata, lookups) = Lookups::with_metadata(key_store::Store::open(dir.path()).unwrap());
+        let scholar = seams::scholar_access(Arc::new(web), lookups);
         let other = scholar("send", &json!({ "service": "publisher", "base": "https://www.sciencedirect.com", "path": "x" }));
         assert!(other.is_err(), "only the three services are reached");
         let plain = scholar("send", &json!({ "service": "doiHandle", "base": "http://doi.org/api/handles", "path": "10.1/x" }));
@@ -217,5 +223,8 @@ mod tests {
         assert_eq!(scholar("directPdf", &json!({ "url": "https://arxiv.org/abs/1706.03762v7" })).unwrap(), json!("https://arxiv.org/pdf/1706.03762v7"));
         assert_eq!(scholar("directPdf", &json!({ "url": "https://example.org/" })).unwrap(), Json::Null);
         assert!(scholar("routes", &json!({})).is_err(), "the routing is the plugin's");
+        // With Metadata turned off the seam lends no PDF address, and access goes on without it.
+        metadata.set_disabled(&["org.key.metadata".into()]);
+        assert_eq!(scholar("directPdf", &json!({ "url": "https://arxiv.org/abs/1706.03762v7" })).unwrap(), Json::Null);
     }
 }

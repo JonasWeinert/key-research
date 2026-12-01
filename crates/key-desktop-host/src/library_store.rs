@@ -18,8 +18,9 @@ pub struct Library {
     pub store: Store,
     pub indexer: Indexer,
     pub references: super::reference_worker::ReferenceWorker,
-    pub openalex: super::openalex::OpenAlex,
-    /// Duplicate counts and retraction rechecks in the background (hygiene.rs).
+    /// org.key.metadata's lookups, icons and PDF addresses (lookups.rs); nothing while it is off.
+    pub openalex: super::lookups::Lookups,
+    /// Duplicate counts in the background (hygiene.rs).
     pub hygiene: super::hygiene::Hygiene,
     /// The host's plugin packages, bound once they exist: a video imported from its address
     /// takes its page's captions through org.key.media (`store_media_captions_parse`), and
@@ -175,17 +176,16 @@ impl Library {
         let _ = request_layout.set(super::models_commands::layout_requester(store.clone(), indexer.clone()));
         super::models_commands::resume(&store, &indexer);
         let references = super::reference_worker::ReferenceWorker::start(store.clone(), native, cache);
-        let openalex = super::openalex::OpenAlex::start(store.clone());
-        openalex.set_own_auto(super::workspace_settings::own(&store).lookups);
-        // Older PDFs are looked up only while indexing is idle, and not while it is paused.
-        let gate = indexer.clone();
-        openalex.set_backfill_gate(move || !gate.is_paused() && !gate.is_busy());
+        // Lookups are org.key.metadata's: its worker starts with the plugin, once the packages
+        // are bound (backend.rs), and reads this workspace's own lookups choice itself.
+        let packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>> = Default::default();
+        let openalex = super::lookups::Lookups::new(packages.clone());
         super::biblio_commands::start_watcher(store.clone());
         super::export_commands::start_watcher(store.clone());
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
-        let hygiene = super::hygiene::Hygiene::start(store.clone(), openalex.clone(), move || !idle.is_paused() && !idle.is_busy());
-        Ok(Self { store, indexer, references, openalex, hygiene, packages: Default::default() })
+        let hygiene = super::hygiene::Hygiene::start(store.clone(), move || !idle.is_paused() && !idle.is_busy());
+        Ok(Self { store, indexer, references, openalex, hygiene, packages })
     }
 
     /// Caption text read as cues by org.key.media; refused while it is off or not yet bound.
@@ -214,7 +214,7 @@ impl Library {
                 if matches!(command, "store_source_import_url" | "store_web_clip_import") {
                     if let (Some(id), Some(url)) = (value.get("id").and_then(Json::as_str), value.get("url").and_then(Json::as_str).or(args.get("url").and_then(Json::as_str))) {
                         let html = args.get("html").and_then(Json::as_str).map(String::from).or_else(|| args.get("htmlPath").and_then(Json::as_str).and_then(|p| std::fs::read(p).ok()).filter(|b| b.len() <= key_store::web_meta::MAX_HTML_BYTES).map(|b| String::from_utf8_lossy(&b).into_owned()));
-                        super::site_icons::capture_later(self.store.clone(), id.to_string(), url.to_string(), html, Vec::new());
+                        self.openalex.capture_icon(id, url, html, &Json::Null);
                     }
                 }
                 json_output(value)
@@ -363,7 +363,7 @@ impl Library {
                     "busy": self.indexer.is_busy(),
                     "activity": self.indexer.activity(),
                     "references": self.store.references_activity()?,
-                    "enrichment": self.store.enrichment_queue(self.openalex.options().auto)?,
+                    "enrichment": self.store.enrichment_queue(self.openalex.auto())?,
                     // Older PDFs identified and looked up in the background.
                     "backfill": self.store.backfill_status()?,
                     "vectors": self.store.vector_count()?,
@@ -640,7 +640,7 @@ impl Library {
                 json_output(self.store.link_related(&arg::<String>(args, "a")?, &arg::<String>(args, "b")?, linked)?)
             })(),
             _ => {
-                return super::openalex::dispatch(self, command, args)
+                return super::entity_commands::dispatch(self, command, args)
                     .or_else(|| super::hygiene::dispatch(self, command, args))
                     .or_else(|| super::linked_folders::dispatch(self, command, args, root))
                     .or_else(|| super::core_commands::dispatch(self, command, args))

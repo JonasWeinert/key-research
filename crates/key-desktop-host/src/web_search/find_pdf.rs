@@ -63,9 +63,10 @@ impl WebSearch {
     pub fn pdf_candidates(&self, source: &Json, email: Option<&str>) -> (Vec<Candidate>, Option<String>) {
         let mut out: Vec<Candidate> = Vec::new();
         // An open copy known only by its page: the PDF's own address goes first where the
-        // site's addresses give it (key-scholar-access `direct_pdf`), then the page as given.
+        // site's addresses give it (org.key.metadata's `direct_pdf`), then the page as given.
+        let direct_pdf = |url: &str| self.direct_pdf.get().and_then(|f| f(url));
         let mut push = |url: String, via: &'static str| {
-            for url in key_scholar_access::direct_pdf(&url).into_iter().chain([url]) {
+            for url in direct_pdf(&url).into_iter().chain([url]) {
                 if web_url(&url) && !out.iter().any(|c| c.url == url) {
                     out.push(Candidate { url, via });
                 }
@@ -86,7 +87,7 @@ impl WebSearch {
                 landing = work.landing_url.clone().filter(|u| !u.ends_with(".pdf"));
                 // An open-access work whose record has no PDF link: its page may give one.
                 if work.pdf_url.is_none() && work.open_access == Some(true) {
-                    if let Some(pdf) = landing.as_deref().and_then(key_scholar_access::direct_pdf) {
+                    if let Some(pdf) = landing.as_deref().and_then(direct_pdf) {
                         push(pdf, "openalex");
                     }
                 }
