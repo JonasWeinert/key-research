@@ -12,7 +12,9 @@ import { itemLinks, setItemDrag, type Link } from "./item-links";
 import { ItemBody, ItemHeader, itemAttrs, sendTo, useItemInfo } from "./item-ui";
 import LinkedFrom from "./LinkedFrom";
 import { bridge, creatorName, type Invoke, type Note } from "./library-api";
-import { markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
+import { markdownToPlainText } from "./markdown-plain-text";
+import { useNotesOn } from "./note-editing";
+import type { DraggedItem, ItemLink } from "./item-link";
 import { currentTheme, highlightColor } from "./content-colors";
 import "./inspector.css";
 import { withShortcut } from "./contributions/shortcuts";
@@ -25,10 +27,13 @@ const DocumentInfo = lazy(() => import("./office/DocumentInfo"));
 function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: Invoke; workspaceId: string; sourceId: string; sourceTitle: string }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
+  // A source's notes are org.key.notes's: none shown while it is off.
+  const notesOn = useNotesOn();
   useEffect(() => {
     let current = true;
     const load = () => {
-      void libraryAction("note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
+      if (notesOn) void libraryAction("note.list", { sourceId, workspaceId }).then((n) => current && setNotes(n)).catch(() => {});
+      else setNotes([]);
       void libraryAction("annotation.highlight.list", { workspaceId, hash: sourceId }).then((h) => current && setHighlights(h)).catch(() => {});
     };
     load();
@@ -39,7 +44,7 @@ function SourceExtras({ invoke, workspaceId, sourceId, sourceTitle }: { invoke: 
       stop();
       window.removeEventListener("key:note-saved", load);
     };
-  }, [invoke, workspaceId, sourceId]);
+  }, [invoke, workspaceId, sourceId, notesOn]);
   const theme = currentTheme();
   return (
     <>

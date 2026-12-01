@@ -45,7 +45,8 @@
 //     existed, …}): a work the library has is reconciled with it, never duplicated
 //   tag {id, tag} → the tagged source
 //
-// `library.indexer`: the library's indexer, told that values changed (wake → null).
+// `library.indexer`: the library's indexer, told that values changed (wake → null), or given a
+// note just saved to index at once with the links it makes (indexNote {id} → null).
 //
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
@@ -246,10 +247,17 @@ pub fn scheduler_jobs() -> Service {
     })
 }
 
-pub fn indexer(indexer: key_index::Indexer) -> Service {
-    Arc::new(move |method: &str, _args: &Json| match method {
+pub fn indexer(indexer: key_index::Indexer, store: key_store::Store) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
         "wake" => {
             indexer.wake();
+            Ok(Json::Null)
+        }
+        // A note just saved (org.key.notes): its passages and the links it makes, at once.
+        "indexNote" => {
+            let id = args["id"].as_str().ok_or_else(|| ServiceError::from("Name the note".to_string()))?;
+            let note = store.note(id).map_err(ServiceError::from)?.ok_or_else(|| ServiceError::from(format!("No note {id}")))?;
+            indexer.index_note(&note).map_err(|e| ServiceError::from(e.to_string()))?;
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),

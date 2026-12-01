@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "./registry";
 import { registerEditorCommands, activeEditorKind, engineBindings } from "./editor-commands";
 import { dispatchShortcut } from "./dispatcher";
-import { SLASH_ITEMS } from "../note-editor/menus";
+import { SLASH_ITEMS } from "../../../../../../../plugins/org.key.notes/ui/note-editor/menus";
 it("registers all note block actions with stable unique ids", () => {
   expect(SLASH_ITEMS.length).toBeGreaterThan(20);
   expect(new Set(SLASH_ITEMS.map(item => item.id)).size).toBe(SLASH_ITEMS.length);

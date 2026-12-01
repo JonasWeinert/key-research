@@ -12,7 +12,7 @@ import type { HighlightExportRequest } from "./export-events";
 import { Icon } from "./icons";
 import { openItemAt } from "./item-actions";
 import { bridge, type Collection, type Invoke } from "./library-api";
-import { itemFromHref } from "./note-editor/types";
+import { itemFromHref } from "./item-link";
 import { Group, Row } from "./Settings";
 import type { StatusItem } from "../shared/status-items";
 import "./markdown-export.css";

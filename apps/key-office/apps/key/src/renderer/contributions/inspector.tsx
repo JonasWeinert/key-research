@@ -5,7 +5,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { InspectorSection } from "@key/plugin-api";
 import type { Invoke } from "../library-api";
-import type { DraggedItem } from "../note-editor";
+import type { DraggedItem } from "../item-link";
 import type { ItemInfo } from "../item-actions";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 import type { WhenContext } from "./when";

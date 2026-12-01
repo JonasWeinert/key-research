@@ -1,7 +1,7 @@
 // The canvas scene as stored in key-store (`canvases.doc`), and the geometry the editor
 // needs: snapping with alignment guides, connector end points, groups and undo history.
 // Pure functions only, so they are tested without a DOM.
-import type { ItemLink } from "../../../apps/key-office/apps/key/src/renderer/note-editor";
+import type { ItemLink } from "../../org.key.notes/ui/note-editor";
 
 export type Point = [number, number];
 export interface Rect {

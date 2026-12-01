@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROOT, addFolder, buildTree, emptyLayout, moveNodes, parseLayout, removeFolder, sortTree } from "./sidebar-tree";
+import { ROOT, addFolder, buildTree, emptyLayout, keepDormant, moveNodes, parseLayout, removeFolder, sortTree } from "./sidebar-tree";
 
 const items = ["note:a", "note:b", "canvas:c", "record:d"];
 
@@ -52,5 +52,18 @@ describe("sidebar tree", () => {
   it("sorts with folders first", () => {
     const tree = new Map([[ROOT, ["note:b", "folder:z", "note:a"]]]);
     expect(sortTree(tree, (a, b) => a.localeCompare(b)).get(ROOT)).toEqual(["folder:z", "note:a", "note:b"]);
+  });
+  it("keeps the places of items a switched-off plugin's (notes) are not listing", () => {
+    // Notes are off: the folder holds a note the tree does not show; moving the canvas rewrites
+    // the folder's list from what is shown, and the note keeps its place after the record.
+    const before = parseLayout({ folders: { "folder:f": { name: "Reading" } }, children: { root: ["folder:f", "canvas:c"], "folder:f": ["record:d", "note:a"] } });
+    const shown = buildTree(before, ["canvas:c", "record:d"]);
+    const moved = moveNodes(before, shown, ["canvas:c"], "folder:f", 1);
+    const kept = keepDormant(moved, before, (key) => key.startsWith("note:"));
+    expect(kept.children["folder:f"]).toEqual(["record:d", "note:a", "canvas:c"]);
+    // Nothing dormant: the layout is as given; a removed folder's dormant items go to the top.
+    expect(keepDormant(moved, before, () => false)).toBe(moved);
+    const gone = removeFolder(before, shown, "folder:f");
+    expect(keepDormant(gone, before, (key) => key.startsWith("note:")).children[ROOT]).toContain("note:a");
   });
 });

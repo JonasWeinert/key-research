@@ -3,7 +3,7 @@
 // finder answering `pick`, short descriptions of cited works, and works embedded in another
 // manager's citations joining the library once each.
 import { describe, expect, it } from "vitest";
-import { citeHref } from "../note-editor/citations";
+import { citeHref } from "../../../../../../../plugins/org.key.notes/ui/note-editor/citations";
 import { citationProvider, citedItems, importEmbedded, pageOf } from "./integration";
 import { actionHost, ITEM13_ROUTES } from "../test-action-host";
 

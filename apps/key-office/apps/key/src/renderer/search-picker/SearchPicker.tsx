@@ -26,7 +26,7 @@ import { filterTerms, queryPattern } from "../search-highlight";
 import { byItem } from "../search-results";
 import type { Found } from "../unified-search";
 import type { Command } from "../Palette";
-import { fuzzyScore } from "../note-editor/fuzzy";
+import { fuzzyScore } from "../fuzzy";
 import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../item-actions";
 import { openWebSearchHit } from "../web-page-open";
 import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../item-ui";

@@ -20,10 +20,13 @@ import {
 } from "./item-actions";
 import { itemLinks } from "./item-links";
 import { bridge, type Invoke } from "./library-api";
-import NoteEditor, { itemFromHref, itemHref, setEmbedRenderer, setMapCenterSearch, type DraggedItem, type EmbedView, type ItemLink } from "./note-editor";
+import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
+import { setEmbedRenderer, setMapCenterSearch, type EmbedView } from "./item-embeds";
+import { markdownToPlainText } from "./markdown-plain-text";
+import { useSeam } from "./contributions/seams";
+import type { NotesEditing } from "../../../../../../plugins/org.key.notes/ui/api";
 import { EntityPopover, isEntityKind, type EntityRef } from "./entity-ui";
 import type { MapKind, MapNode } from "./library-api";
-import { noteSources } from "./note-sources";
 import { currentTheme, highlightColor } from "./content-colors";
 import type { MenuEntry } from "./contributions/menus";
 import { itemMenuEntries } from "./item-menu";
@@ -124,13 +127,18 @@ export function HighlightQuote({ text, color, comment }: { text?: string; color?
 
 /** What an item shows of itself: a note's text, a source's preview and abstract, a highlight's words. */
 export function ItemBody({ info, invoke, workspaceId, size = "card" }: { info: ItemInfo; invoke: Invoke; workspaceId: string; size?: "card" | "large" }) {
-  const sources = noteSourcesFor(invoke, workspaceId);
+  // A note's text draws in org.key.notes's editor (read-only); while notes is off, as plain text.
+  const notes = useSeam<NotesEditing>("org.key.notes.editing");
+  const sources = notes && noteSourcesFor(notes, invoke, workspaceId);
   if (!info.exists) return <p className="kx-item-empty">It may have been deleted.</p>;
   if (info.highlight) return <HighlightQuote text={info.highlight.text} color={info.highlight.color} comment={info.highlight.comment} />;
   if (info.body !== undefined)
     return info.body.trim() ? (
+      !notes || !sources ? (
+        <p className="kx-item-summary">{markdownToPlainText(info.body)}</p>
+      ) : (
       <div className="kx-item-note">
-        <NoteEditor
+        <notes.NoteEditor
           value={info.body}
           onChange={() => {}}
           readOnly
@@ -151,6 +159,7 @@ export function ItemBody({ info, invoke, workspaceId, size = "card" }: { info: I
           onOpenItem={sources.onOpenItem}
         />
       </div>
+      )
     ) : (
       <p className="kx-item-empty">Empty</p>
     );
@@ -172,8 +181,8 @@ export function ItemBody({ info, invoke, workspaceId, size = "card" }: { info: I
     );
   return null;
 }
-const sourcesCache = new Map<string, ReturnType<typeof noteSources>>();
-function noteSourcesFor(invoke: Invoke, workspaceId: string) {
+const sourcesCache = new Map<string, ReturnType<NotesEditing["noteSources"]>>();
+function noteSourcesFor({ noteSources }: NotesEditing, invoke: Invoke, workspaceId: string) {
   if (!sourcesCache.has(workspaceId)) sourcesCache.set(workspaceId, noteSources(invoke, workspaceId));
   return sourcesCache.get(workspaceId)!;
 }

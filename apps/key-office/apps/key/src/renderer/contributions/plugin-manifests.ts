@@ -6,10 +6,13 @@ import type { Manifest } from "@key/plugin-api";
 
 export type PluginManifest = Pick<Manifest, "id" | "name" | "version" | "publisher" | "description" | "layer" | "dependencies" | "permissions" | "contributes" | "owns">;
 
+const packages = import.meta.glob<PluginManifest>("../../../../../../../plugins/org.key.*/manifest.json", { eager: true, import: "default" });
 const files = {
   ...import.meta.glob<PluginManifest>("../../../../../../../plugins/first-party/*.json", { eager: true, import: "default" }),
-  ...import.meta.glob<PluginManifest>("../../../../../../../plugins/org.key.*/manifest.json", { eager: true, import: "default" }),
+  ...packages,
 };
+/** The plugins moved into packages (plugins/<id>/): a core one among them can be switched off. */
+export const packagedPlugins: ReadonlySet<string> = new Set(Object.values(packages).map((m) => m.id));
 
 /** A plugin package's source files, relative to plugins/<id>/: what the package owns, as
  *  `owns.paths` names it for the areas not moved yet. The builds, dev server and test runs write

@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../icons";
 import { itemIcon } from "../item-actions";
-import type { ItemKind } from "../note-editor/types";
+import type { ItemKind } from "../item-link";
 import { databaseCommands, type DatabaseRef, type ResolvedDatabaseRef } from "../database-client";
 import type { Invoke } from "../library-api";
 import { kindLabel, LINK_KIND_LABEL, LINK_KIND_ONE, LINK_KINDS, refKey, sameRef, useLinkSearch, type LinkResult } from "./link-search";

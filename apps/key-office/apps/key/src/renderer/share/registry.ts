@@ -9,7 +9,7 @@
 // Providers only describe actions; each action runs what Key already has (main's document
 // export and print, key-cite's citations, the store's BibTeX), never an export of its own.
 import type { IconName } from "../icons";
-import type { ItemLink } from "../note-editor";
+import type { ItemLink } from "../item-link";
 import type { ShareTarget as ShareTargetContribution } from "@key/plugin-api";
 import { ContributionPoint, type PluginId } from "../contributions/registry";
 

@@ -22,7 +22,7 @@ import { FilterButton, FilterLink, FilterLinks, fieldFilter, showInLibrary, sour
 import { EntityLink } from "./entity-ui";
 import { PaperRelations } from "./RelationMap";
 import { WorkReferences } from "./work-references";
-import NoteEditor from "./note-editor";
+import { useNotesEditing } from "./note-editing";
 import { noteSources } from "./note-sources";
 import LinkedFrom from "./LinkedFrom";
 import { ReadingStatusControl, RelatedSources, readingSummary, useReading } from "./reading-ui";
@@ -116,6 +116,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // The Zotero row shows while org.key.zotero is on.
   const zoteroMarks = useZoteroMarks();
   const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
+  // The source's notes are org.key.notes's: its editor through its seam, hidden while it is off.
+  const notesEditing = useNotesEditing();
   // The page's own note is the source's first note; it is created on the first keystroke.
   const page = notes[0];
   const pageId = useRef<string | undefined>(undefined);
@@ -240,6 +242,12 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     ];
     return () => offs.forEach((off) => off());
   }, [sourceId, workspaceId, loadSource, loadGraph, loadNotes, loadHighlights]);
+  // Notes turned back on in Settings › Plugins: the source's notes come back.
+  const notesWere = useRef(!!notesEditing);
+  useEffect(() => {
+    if (notesEditing && !notesWere.current) void loadNotes();
+    notesWere.current = !!notesEditing;
+  }, [notesEditing, loadNotes]);
   // The tab follows the title.
   useEffect(() => {
     if (source && viewId) void shellUi.title(viewId, source.title || "Untitled", source.siteIcon ? iconUrl(source.siteIcon, 16) : undefined);
@@ -951,6 +959,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           </section>
         )}
 
+        {notesEditing && (
         <div className="kx-page-note" data-part-of="notes">
           {page?.id && (
             <div className="kx-page-note-bar">
@@ -963,7 +972,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             </div>
           )}
           {/* One editor for the page's life: creating the note on the first keystroke must not remount it. */}
-          <NoteEditor
+          <notesEditing.NoteEditor
             value={pageNote}
             onChange={(body) => void savePage(body)}
             searchSources={sources.searchSources}
@@ -983,13 +992,14 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             placeholder="Write about this source. Type / for blocks, @ to link anything"
           />
         </div>
+        )}
 
         <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind: "source", id: sourceId }} />
         <RelatedSources invoke={invoke} workspaceId={workspaceId} source={source} />
         {graph && <WorkReferences invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} graph={graph} hasWork={!!source.openalexId} onChanged={() => void loadGraph()} />}
         {(!!graph?.topics.length || !!graph?.people.length || source.tags.length > 0) && <PaperRelations invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} title={source.title || "Untitled"} />}
 
-        {notes.length > 1 && (
+        {notesEditing && notes.length > 1 && (
           <section className="kx-page-section" data-part-of="notes">
             <h3>
               More notes <span className="kx-count">{notes.length - 1}</span>
@@ -1006,7 +1016,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                     <Icon name="trash" size={11} />
                   </button>
                 </div>
-                <NoteEditor
+                <notesEditing.NoteEditor
                   compact
                   autoFocus={!note.body && note === notes[notes.length - 1]}
                   value={note.body}

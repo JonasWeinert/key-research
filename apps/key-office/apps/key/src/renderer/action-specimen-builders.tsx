@@ -4,7 +4,7 @@ import ReferenceLibrary from "./ReferenceLibrary";
 import SourcePage from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
-import NoteEditor from "./note-editor/NoteEditor";
+import { useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
 import Settings, { type SettingsSection } from "./Settings";
@@ -35,7 +35,9 @@ function SourceInspector({ host }: Props) {
 function PdfToolbar() { return <PdfReader />; }
 function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
-  return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
+  // org.key.notes's editor, through its seam (loaded with the plugins by shell-specimen's plugin index).
+  const notes = useNotesEditing();
+  return <div className="b1-specimen-note">{notes && <notes.NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} />}</div>;
 }
 // The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
 /** A canvas tab while org.key.canvas is turned off: the turned-off tab, offering to turn it on. */

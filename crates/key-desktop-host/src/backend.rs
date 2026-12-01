@@ -3200,7 +3200,7 @@ impl Host {
             .provide("web.identifiers", seams::web_identifiers(web.clone()))
             .provide("library.files", seams::library_files(library.clone(), root.clone()))
             .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
-            .provide("library.indexer", seams::indexer(library.indexer.clone()))
+            .provide("library.indexer", seams::indexer(library.indexer.clone(), library.store.clone()))
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records())
