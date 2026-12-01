@@ -67,6 +67,11 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "store_endnote_status": result = { configured: false }; break;
       case "store_endnote_preview": result = { path: args?.path, name: "Thesis", references: 412, files: 236, groups: [{ id: "1", name: "Chapter 2 · Sleep", references: 58 }, { id: "2", name: "Methods", references: 31 }] }; break;
       case "store_bib_links": result = { links: [] }; break;
+      // Workspace Settings › Citations & export: the style, the key pattern and one file kept exported.
+      case "store_cite_styles": result = { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" }; break;
+      case "store_citation_key_pattern": result = { pattern: "auth.lower + year", default: "auth.lower + year" }; break;
+      case "store_citation_key_preview": result = { valid: true, examples: [["Memory, sleep and learning", "rivera2024"], ["Spaced practice in the classroom", "okafor2023"]] }; break;
+      case "store_autoexport_targets": result = [{ id: "t1", collectionId: null, format: "bibtex", path: "/fixture/Thesis/references.bib", options: {}, lastWritten: specimenTime, lastChecked: specimenTime, lastError: null, count: 248 }]; break;
       case "store_zotero_preview": result = { dataDir: "/fixture/Zotero", collections: [{ key: "SLEEP001", name: "Sleep and memory", parentKey: null, items: 86, total: 86 }, { key: "METHODS1", name: "Methods", parentKey: null, items: 24, total: 24 }], library: { items: 1240, files: 812, notes: 140, annotations: 2310 }, selected: { items: 1240, files: 812, notes: 140, annotations: 2310 }, unfiled: 318 }; break;
       case "store_workspace_settings": result = { own: { citationStyle: null, citationLocale: null, lookups: null, findPdfOnAdd: null, addFromSource: null }, app: { citationStyle: "apa", citationLocale: "en-GB", lookups: true }, effective: { citationStyle: "apa", citationLocale: "en-GB", lookups: true, findPdfOnAdd: true, addFromSource: "ask", battery: "low" } }; break;
       case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
@@ -121,7 +126,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
         "library.zotero.pluginStatus": "store_zotero_plugin_status", "library.zotero.status": "store_zotero_status", "library.zotero.location": "store_zotero_location",
-        "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.endnote.preview": "store_endnote_preview", "library.bibFile.list": "store_bib_links", "workspace.settings.get": "store_workspace_settings", "library.zotero.preview": "store_zotero_preview",
+        "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.endnote.preview": "store_endnote_preview", "library.bibFile.list": "store_bib_links",
+        "library.citationKey.pattern": "store_citation_key_pattern", "library.citationKey.preview": "store_citation_key_preview", "library.autoExport.targets": "store_autoexport_targets", "workspace.settings.get": "store_workspace_settings", "library.zotero.preview": "store_zotero_preview",
         // Item 15: canvases and source details.
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
