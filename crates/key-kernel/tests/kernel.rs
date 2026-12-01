@@ -462,7 +462,15 @@ fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     let kernel_row = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.kernel").expect("the kernel's ledger account");
     let jobs: Vec<&str> = kernel_row["jobs"].as_array().unwrap().iter().filter_map(|j| j["action"].as_str().or(j["id"].as_str())).collect();
     assert_eq!(jobs.len(), key_kernel::KERNEL_JOBS.len(), "{kernel_row}");
-    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true).is_ok());
+    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true, None).is_ok());
+    assert!(k.next_job_at().is_some(), "main is told when to ask again");
+    // A job's own pace: the sweep asks to run again in a minute, sooner than its day.
+    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true, Some(60_000)).is_ok());
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let kernel_row = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.kernel").unwrap();
+    let sweep = kernel_row["jobs"].as_array().unwrap().iter().find(|j| j["id"] == "pluginDataSweep").unwrap();
+    assert_eq!(sweep["dueAt"].as_u64().unwrap() - sweep["lastRun"].as_u64().unwrap(), 60_000, "{sweep}");
+    assert!(sweep.get("nextRun").is_some());
     // The kernel never goes idle in the registry, whatever the ledger says.
     let _ = k.tick();
     assert_ne!(k.registry.state("org.key.kernel"), Some(PluginState::Idle));

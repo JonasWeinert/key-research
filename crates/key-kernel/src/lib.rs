@@ -269,9 +269,15 @@ impl Kernel {
             .collect()
     }
 
-    /// A due job ran (main reports it): the ledger waits a full period for the next run.
-    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool) -> Result<(), String> {
-        self.scheduler.job_done(plugin, job, ok, now_ms()).map_err(|e| e.to_string())
+    /// A due job ran (main reports it): the ledger waits a full period for the next run, or
+    /// `next_in` ms when the job asked for a pace of its own.
+    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, next_in: Option<u64>) -> Result<(), String> {
+        self.scheduler.job_done_next(plugin, job, ok, next_in, now_ms()).map_err(|e| e.to_string())
+    }
+
+    /// When main should next ask for due jobs (ms on the kernel's clock), if any job can run.
+    pub fn next_job_at(&self) -> Option<u64> {
+        self.scheduler.next_job_at(now_ms())
     }
 
     fn wanted(&self, id: &str) -> bool {

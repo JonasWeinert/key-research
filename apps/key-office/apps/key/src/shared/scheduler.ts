@@ -13,7 +13,9 @@ export interface ActivityRow {
   calls: number; errors: number; overruns: number; queued: number; running: number; views: number;
   residentRequested: string | null; residentGrant: ResidentBudget | null;
   limits: SchedulerLimits; defaultLimits: SchedulerLimits; sandboxed: boolean;
-  jobs: { id: string; everySecs: number; lastRun: number | null; running: boolean }[];
+  /** dueAt: when it is due (a period after its last run, or the time it asked for); nextRun:
+   *  when the ledger will wake it as things stand (null while it runs, paused or held back). */
+  jobs: { id: string; everySecs: number; lastRun: number | null; running: boolean; dueAt?: number; nextRun?: number | null }[];
   overBudget: string | null;
 }
 export interface SchedulerSignals { userIdleSecs: number; onPower: boolean; lowPowerMode: boolean; thermal: "nominal" | "fair" | "serious" | "critical"; memory: "normal" | "warning" | "critical" }
