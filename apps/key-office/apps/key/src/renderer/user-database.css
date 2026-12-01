@@ -129,8 +129,11 @@
   flex: none;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   padding: 0 0 12px;
-  overflow-x: auto;
+}
+.key-db-view-tabs > .kui-otabs {
+  flex: 1 1 auto;
 }
 .key-db-view-tabs button {
   padding: 5px 8px;
@@ -293,8 +296,9 @@
   color: var(--kx-accent);
 }
 .key-db-toolbar-search { margin-left: auto; }
+.key-db-toolbar-search[data-grow] { flex: 0 1 180px; }
 .key-ui-root .key-db-toolbar-search .kui-input {
-  width: 180px;
+  width: 100%;
   min-height: 26px;
   padding: 3px 8px;
   border-radius: 7px;
@@ -642,9 +646,6 @@
 .key-db-row-peek .key-item-view-facts,
 .key-db-row-peek .key-item-view-empty { padding-left: 0; padding-right: 0; }
 .key-db-row-peek-actions { display: flex; justify-content: flex-end; }
-@container (max-width: 640px) {
-  .key-db-toolbar-label { display: none; }
-}
 @media (max-width: 560px) {
   .key-db-row-peek { padding: 16px; }
   .key-db-row-properties > div { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; }
@@ -652,9 +653,11 @@
 
 /* Database chrome draws no button shadows: they read as false dividers between controls. */
 .key-ui-root .key-user-database .kui-button[data-size] { box-shadow: none; }
-.key-ui-root .key-db-view-tabs { gap: 2px; padding: 0 0 8px; scrollbar-width: none; }
-.key-ui-root .key-db-view-tabs::-webkit-scrollbar { display: none; }
-.key-ui-root .key-db-view-tabs > .kui-button[data-size] {
+.key-ui-root .key-db-view-tabs { gap: 2px; padding: 0 0 8px; }
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size] {
+  width: 28px;
+  color: var(--kx-text-2);
+  background: transparent;
   flex: none;
   min-height: 28px;
   height: 28px;
@@ -662,9 +665,7 @@
   border-radius: var(--kx-radius-sm);
   font: 500 var(--kx-font-size-body)/28px var(--kx-font);
 }
-.key-ui-root .key-db-view-tabs > .kui-button[data-size]:hover { background: var(--kx-fill); color: var(--kx-text); }
-.key-ui-root .key-db-view-tabs > .kui-button[data-size][aria-selected="true"] { background: var(--kx-fill-2); }
-.key-ui-root .key-db-view-tabs > .kui-button[data-size]:focus-visible { outline: 2px solid var(--kx-accent); outline-offset: -2px; }
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size]:hover { background: var(--kx-fill); color: var(--kx-text); }
 /* A filter, sort, group or column setting in use is accent text, not a filled block. */
 .key-db-toolbar { gap: 2px; padding: 0 0 8px; }
 .key-ui-root .key-db-toolbar .kx-control.kui-button[data-size] { height: 28px; min-height: 28px; padding: 0 8px; border-radius: var(--kx-radius-sm); font: 500 var(--kx-font-size-body)/28px var(--kx-font); gap: 4px; }
@@ -707,3 +708,53 @@
 .key-user-database .key-db-gallery-title { font: 600 var(--kx-font-size-body)/20px var(--kx-font); }
 .key-user-database .kx-db-card { padding: 0; border-radius: var(--kx-radius-md); box-shadow: var(--kx-shadow-sm); border-color: transparent; }
 .key-user-database .kx-db-card:hover { box-shadow: var(--kx-shadow-card); }
+
+/* ── The mode's metrics: heights follow the row and control tokens, so Dense is dense here too ── */
+.key-ui-root .key-db-toolbar .kx-control.kui-button[data-size],
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size],
+.key-ui-root .key-db-add-menu.kui-button[data-size] { height: var(--kx-control-h); min-height: var(--kx-control-h); line-height: var(--kx-control-h); }
+.key-ui-root .key-db-view-tabs .key-db-view-add.kui-button[data-size] { width: var(--kx-control-h); }
+.key-ui-root .key-db-toolbar-search .kui-input { min-height: calc(var(--kx-control-h) - 2px); }
+.key-ui-root .kx-db-group-head .kx-db-group-toggle.kui-button[data-size],
+.key-ui-root .key-db-filter-chip > .kui-button[data-size] { height: var(--kx-row-h-compact); min-height: var(--kx-row-h-compact); }
+.key-ui-root .key-db-new-row.kui-button[data-size],
+.key-db-new-row-input { min-height: var(--kx-row-h-table); }
+.key-ui-root .key-db-new-row-input .kui-input { min-height: calc(var(--kx-row-h-table) - 4px); }
+.key-db-option-pill { font: min(12px, var(--kx-font-size-body))/min(20px, calc(var(--kx-row-h-table) - 6px)) var(--kx-font); }
+.kx-table-row .key-link-chip { height: min(22px, calc(var(--kx-row-h-table) - 4px)); line-height: min(22px, calc(var(--kx-row-h-table) - 4px)); }
+.key-db-row-properties > div,
+.key-db-row-properties .key-db-cell-button,
+.key-db-row-properties .key-db-checkbox-cell { min-height: calc(var(--kx-row-h-table) + 2px); }
+.key-db-row-properties .key-db-cell-button,
+.key-db-row-properties .key-db-checkbox-cell { height: calc(var(--kx-row-h-table) + 2px); line-height: calc(var(--kx-row-h-table) + 2px); }
+.key-ui-root .key-db-select-editor .kui-button[data-size],
+.key-ui-root .key-db-select-editor .kui-input,
+.key-ui-root .key-db-date-editor .kui-input { min-height: var(--kx-control-h); }
+.key-db-board-column header { min-height: calc(var(--kx-row-h-table) + 6px); }
+.key-ui-root .key-db-board-add.kui-button[data-size] { height: var(--kx-control-h-lg); }
+.key-ui-root .key-db-calendar-card.kui-button[data-size] { height: calc(var(--kx-control-h-sm) - 1px); padding-block: 0; line-height: calc(var(--kx-control-h-sm) - 1px); }
+.key-db-timeline-title-head,
+.key-db-timeline-ticks,
+.key-db-timeline-ticks span { height: calc(var(--kx-row-h-table-head) + 2px); }
+.key-db-timeline-title-head,
+.key-db-timeline-ticks span { padding-block: 0; line-height: calc(var(--kx-row-h-table-head) + 2px); }
+.key-db-timeline-bar { height: calc(var(--kx-row-h-table) - 6px); }
+/* A mode with solid capsules (Dense) fills option pills with their hue, labelled in solid-ink. */
+:root[data-kx-capsules="solid"] .key-db-option-pill {
+  background: var(--db-option-solid, var(--db-option-color, var(--kx-capsule-grey)));
+  color: var(--kx-capsule-solid-ink);
+  font-weight: var(--kx-weight-medium);
+}
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="red"] { --db-option-solid: var(--kx-capsule-red); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="orange"] { --db-option-solid: color-mix(in srgb, var(--kx-capsule-amber), var(--kx-capsule-red)); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="yellow"] { --db-option-solid: var(--kx-capsule-amber); }
+:root[data-kx-capsules="solid"] .key-db-option-pill[data-color="green"] { --db-option-solid: var(--kx-capsule-green); }
+.key-db-board-column > .key-db-board-add { flex: none; }
+/* Dense: board cards tighten with the rows (virtualised cards measure themselves). */
+:root[data-kx-mode="dense"] .key-ui-root .key-db-board-card.kui-button[data-size] { padding: 6px 8px; gap: 2px; }
+
+/* Database views keep their natural widths: equal-width tabs across a wide page read as a
+   stretched control. */
+.key-db-view-tabs .kui-otabs > .key-segmented {
+  flex: 0 1 auto;
+}

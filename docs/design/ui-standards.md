@@ -168,6 +168,15 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
 - **Floating toolbars** (PDF, canvas) are a single capsule with a `--kx-radius-lg` radius, a 4px
   inset and the pop shadow, 16px from the edge.
 - `Toolbar` in `@key/design-system`.
+- **Overflow is never loss.** A header or toolbar that can run out of room is an
+  `OverflowToolbar` (`@key/design-system/overflow`): each item has a priority (0 never leaves)
+  and may first drop its label (`collapse="icon"`, the label marked `data-ovf-label`); what
+  still does not fit goes into a trailing More (`…`) menu that presses it. Tab rows are
+  `OverflowTabs` (every `SegmentedTabs` in the shell is one): tabs that do not fit go into an
+  "N more" pop-up, and when not even the current tab fits, the row becomes one pop-up button
+  naming it. Chip rows are a `ChipRow`: one line, chips that do not fit collapse into "+N", a
+  row under 300px into a single "Filters" pop-up that counts what is on. Hiding something
+  with no way back to it is not allowed.
 
 ## Forms and field rows
 
@@ -277,9 +286,10 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
   (`@key/design-system/truncation`), unless the element has a tooltip of its own.
 - **Titles** in pages wrap to at most two lines (`-webkit-line-clamp: 2`). Abstracts and notes
   previews clamp to three.
-- **Never clip a control.** A toolbar that runs out of room wraps its trailing group to a
-  second line or collapses view options into a menu. It never overlaps, and never scrolls
-  horizontally except inside a floating tool palette.
+- **Never clip a control.** A toolbar that runs out of room collapses into its More menu
+  (see Toolbars and headers). It never wraps, never overlaps, and never scrolls horizontally
+  except inside a floating tool palette. A table keeps its columns readable by scrolling
+  sideways inside itself, with the title column pinned; the page never scrolls sideways.
 - **Scroll containers** sit at the pane level. Inner panels scroll only when they are
   independent (sidebar, inspector, list). A scrolling list keeps its header sticky with a
   hairline that appears when content scrolls under it.
@@ -287,14 +297,18 @@ All type uses the system font (`--kx-font`). Sizes come from the macOS text styl
 
 ## Window widths (900–2560px)
 
-Key's minimum window width is 900px. Layout is set by container queries on the pane
-(`.key-content-pane` is an inline-size container), not by viewport media queries, because a
-pane's width depends on the sidebar, the inspector and splits.
+Key's minimum window width is 900px. Layout is set by the pane, never the viewport, because a
+pane's width depends on the sidebar, the inspector and splits. The shared tiers
+(`PANE_TIERS` in `@key/design-system/overflow`) are **narrow** below 520px, **medium** 520–760px
+and **wide** above 760px; the shell writes the tier on every pane as `data-pane-tier`, so CSS
+says `[data-pane-tier="narrow"] .x { … }` and JS uses `usePaneTier`. `.key-content-pane` is
+also an inline-size container, so lengths use `cqi`, never `vw` (`check:ui-standards` fails on
+`vw` in pane layout).
 
 | Pane width | Behaviour |
 |---|---|
-| < 560px | Single column. Toolbars wrap view options under the title. Trailing row metadata hides except the date. The inspector opens as an overlay. |
-| 560–1000px | Toolbars on one row where they fit, otherwise view options wrap below. Floating tool palettes align to the leading edge and stack the zoom control above them. |
+| < 520px (narrow) | Single column. Headers stack the title over one line of controls; view options drop into More. List rows put the title on its own line with the details and status under it. Chip rows become a Filters pop-up. |
+| 520–1000px | Toolbars on one row, labels dropping to icons and then into More as needed. Floating tool palettes align to the leading edge and stack the zoom control above them. |
 | 1000–1440px | The design width. Everything on one row. |
 | > 1440px | Content that is read (pages, notes, settings forms) keeps a measure: 720px forms, 760px reading text, centred. Lists and tables grow, but trailing metadata stays a fixed column, so a row does not spread its parts across 2000px. |
 

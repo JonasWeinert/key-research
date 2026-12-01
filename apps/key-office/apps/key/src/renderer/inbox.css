@@ -4,7 +4,7 @@
 .kx-inbox {
   height: 100%;
   overflow-y: auto;
-  padding: 28px clamp(16px, 5vw, 56px) 48px;
+  padding: 28px clamp(16px, 5cqi, 56px) 48px;
   box-sizing: border-box;
 }
 .kx-inbox > * {
@@ -14,7 +14,6 @@
 }
 .kx-inbox-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
@@ -30,22 +29,29 @@
   color: var(--kx-text-3);
   font-size: var(--kx-font-size-body);
 }
+.kx-inbox-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .kx-inbox-tools {
-  display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  justify-content: flex-end;
   gap: 6px;
 }
 .kx-inbox-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px 12px;
   margin-bottom: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--kx-line);
 }
-.kx-inbox-bar > .key-segmented {
+.kx-inbox-bar > [data-ovf-item="views"] {
   flex: 0 1 260px;
+}
+.kx-inbox-bar > .kx-inbox-keys-item {
+  margin-left: auto;
 }
 .kx-inbox-filter {
   display: inline-flex;
@@ -87,11 +93,6 @@
   color: var(--kx-text-2);
   font: var(--kx-font-size-caption)/15px var(--kx-font);
   text-align: center;
-}
-@media (max-width: 720px) {
-  .kx-inbox-keys {
-    display: none;
-  }
 }
 .kx-inbox-list {
   outline: none;
@@ -197,4 +198,12 @@
   z-index: 35;
   width: min(var(--kx-inspector-width, 440px), 85%);
   box-shadow: var(--kx-shadow-pop);
+}
+/* A narrow pane: the title on its line, the actions under it. */
+[data-pane-tier="narrow"] .kx-inbox-head {
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-pane-tier="narrow"] .kx-inbox-tools {
+  justify-content: flex-start;
 }

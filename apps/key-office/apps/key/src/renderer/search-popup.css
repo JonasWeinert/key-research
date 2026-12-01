@@ -61,11 +61,6 @@
   padding: 8px 0 8px;
   border-bottom: 0.5px solid var(--kx-line);
 }
-.kx-spot-chips .kx-kind-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
 .kx-spot-body {
   display: flex;
   flex: 1;

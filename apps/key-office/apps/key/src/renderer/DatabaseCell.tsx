@@ -1,9 +1,10 @@
 import { toast } from "./item-actions";
 import { Button, Checkbox, Input } from "@key/design-system";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { createPortal } from "react-dom";
 import type { DatabaseColumn, DatabaseRow, ResolvedDatabaseRef } from "./database-client";
-import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft, popupPosition, safeDatabaseUrl } from "./database-cell-model";
+import { cellEditable, cellOptions, dateParts, displayCell, parseCellDraft, safeDatabaseUrl } from "./database-cell-model";
 import { cellLinks, type DatabaseRef } from "./database-client";
 import { LinkChips } from "./DatabaseItemView";
 import { LinkPicker } from "./link-picker/LinkPicker";
@@ -14,10 +15,41 @@ import { DatabaseRelationChips, openDatabaseReference } from "./DatabaseRelation
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 
-/** A popup's place, its height limit passed to the picker inside as a custom property. */
-function popupStyle(rect: DOMRect, width: number, height: number) {
-  const { left, top, maxHeight } = popupPosition(rect, { width, height });
-  return { left, top, "--key-popup-max": `${maxHeight}px` } as React.CSSProperties;
+type CellAnchor = { contextElement: Element; getBoundingClientRect(): DOMRect };
+
+/** Where a cell was, kept as the table scrolls. The cell itself gives way to its editor, so
+ *  this follows what holds it (the row's cell, the peek's property) at the same offset. */
+function cellAnchor(el: Element): CellAnchor {
+  const root = el.closest(".key-db-linked-cell") ?? el;
+  const host = root.parentElement ?? root;
+  const at = el.getBoundingClientRect();
+  const from = host.getBoundingClientRect();
+  return {
+    contextElement: host,
+    getBoundingClientRect: () => {
+      const now = host.getBoundingClientRect();
+      const x = at.left + now.left - from.left;
+      const y = at.top + now.top - from.top;
+      return { x, y, left: x, top: y, width: at.width, height: at.height, right: x + at.width, bottom: y + at.height, toJSON: () => ({}) } as DOMRect;
+    },
+  };
+}
+
+/** A cell's editor or picker, hung from the cell: below it (above when there is no room), kept
+ *  in the window and following the cell as the table scrolls. The room it got is passed to the
+ *  picker inside as `--key-popup-max`. `cover` lays it over the cell instead (the date editor). */
+function CellPopup({ anchor, className, height, cover, onKeyDown, children }: { anchor: CellAnchor; className: string; height: number; cover?: boolean; onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useAnchoredOverlay(true, box, anchor, {
+    placement: "bottom-start",
+    gap: cover ? -anchor.getBoundingClientRect().height : 4,
+    onPlace: () => {
+      const el = box.current;
+      const room = el ? parseFloat(el.style.maxHeight) : NaN;
+      el?.style.setProperty("--key-popup-max", `${Math.min(height, Number.isFinite(room) ? room - 18 : height)}px`);
+    },
+  });
+  return createPortal(<div ref={box} className={className} onKeyDown={onKeyDown}>{children}</div>, document.body);
 }
 
 /** One typed cell. The host validates committed values and merges stale cell writes. */
@@ -45,7 +77,7 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const links = column.type === "relation" ? [] : cellLinks(row.cells, column.id);
   const canLink = !!onLinks && column.type !== "relation";
   const linkButton = useRef<HTMLButtonElement>(null);
-  const beginLinks = (from?: Element | null) => { if (!canLink) return; setRect((from ?? linkButton.current ?? button.current ?? relation.current)?.getBoundingClientRect() ?? null); setLinking(true); };
+  const beginLinks = (from?: Element | null) => { if (!canLink) return; const el = from ?? linkButton.current ?? button.current ?? relation.current; setAnchor(el ? cellAnchor(el) : null); setLinking(true); };
   const [draft, setDraft] = useState("");
   const [end, setEnd] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -54,13 +86,14 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   const button = useRef<HTMLButtonElement>(null);
   const relation = useRef<HTMLSpanElement>(null);
   const newEmptyTitle = useRef(false);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [anchor, setAnchor] = useState<CellAnchor | null>(null);
   const value = row.cells[column.id];
   const editable = cellEditable(column, row);
   useEffect(() => { if (editing) input.current?.focus(); }, [editing]);
   const begin = (typed?: string) => {
     if (!editable) return;
-    setRect((button.current ?? relation.current)?.getBoundingClientRect() ?? null);
+    const el = button.current ?? relation.current;
+    setAnchor(el ? cellAnchor(el) : null);
     if (column.type === "select" || column.type === "multiSelect") {
       setSelected(column.type === "multiSelect" ? (Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : []) : typeof value === "string" ? [value] : []);
       setOptionQuery(typed ?? "");
@@ -120,24 +153,24 @@ export function DatabaseCell({ column, row, position, onSelect, onMove, onCommit
   };
   const options = cellOptions(column);
   const progress = column.type === "rollup" && (column.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
-  if (linking && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}>
+  if (linking && anchor) return <CellPopup anchor={anchor} className="key-db-cell-popup key-db-link-popup" height={440}>
     <LinkPicker invoke={invoke} workspaceId={workspaceId} label={`Links in ${column.name}`} selected={links} labels={refs}
       onCancel={() => { setLinking(false); onReturn(); }}
       onCommit={(next, how) => { setLinking(false); onReturn(); void onLinks!(next).catch(() => toast("Could not save these links. Try again.")); if (how.move) onMove("Tab", how.move === "previous"); }} />
-  </div>, document.body);
-  if (editing && column.type === "relation" && rect) return createPortal(<div className="key-db-cell-popup key-db-link-popup" style={popupStyle(rect, 480, 440)}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
-    onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></div>, document.body);
-  if (editing && ["select", "multiSelect"].includes(column.type) && rect) return createPortal(<div className="key-db-cell-popup" style={popupPosition(rect, { width: 260, height: 320 })}>
+  </CellPopup>;
+  if (editing && column.type === "relation" && anchor) return <CellPopup anchor={anchor} className="key-db-cell-popup key-db-link-popup" height={440}><DatabaseRelationEditor cell={databaseId ? { databaseId, rowId: row.id } : undefined} column={column} value={value} refs={refs} invoke={invoke} workspaceId={workspaceId}
+    onSave={items => save(items)} onMove={(shift) => onMove("Tab", shift)} onCancel={() => { setEditing(false); onReturn(); }} /></CellPopup>;
+  if (editing && ["select", "multiSelect"].includes(column.type) && anchor) return <CellPopup anchor={anchor} className="key-db-cell-popup" height={320}>
     <DatabaseSelectEditor column={column} selected={selected} initialQuery={optionQuery} onCancel={() => { setEditing(false); onReturn(); }} onMove={shift => onMove("Tab", shift)}
       onSave={(next, move, shift) => { if (save(next)) { if (move) onMove("Tab", !!shift); } }}
       onCreate={onCreateOption ? (name, current) => { setEditing(false); onReturn(); void onCreateOption(name, current).catch(() => toast("Could not create the option. Try again.")); } : undefined} />
-  </div>, document.body);
-  if (editing && column.type === "date" && rect) return createPortal(<div className="key-db-cell-popup key-db-date-editor" style={popupPosition({ ...rect, bottom: rect.top - 4 }, { width: 300, height: 180 })} onKeyDown={key}>
+  </CellPopup>;
+  if (editing && column.type === "date" && anchor) return <CellPopup anchor={anchor} className="key-db-cell-popup key-db-date-editor" height={180} cover onKeyDown={key}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input aria-label={`${column.name} end`} placeholder="End (optional)" value={end} onChange={event => setEnd(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input type="date" aria-label={`${column.name} date picker`} value={/^\d{4}-\d{2}-\d{2}/.test(draft) ? draft.slice(0, 10) : ""} onChange={event => setDraft(event.target.value ? event.target.value + (draft.length > 10 ? draft.slice(10) : "") : "")} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
     <Input type="date" aria-label={`${column.name} end date picker`} value={/^\d{4}-\d{2}-\d{2}/.test(end) ? end.slice(0, 10) : ""} onChange={event => setEnd(event.target.value ? event.target.value + (end.length > 10 ? end.slice(10) : "") : "")} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
-  </div>, document.body);
+  </CellPopup>;
   if (editing && ["title", "text", "number", "url"].includes(column.type)) return <span className="key-db-cell-editor" onKeyDown={key}>
     <Input ref={input as React.RefObject<HTMLInputElement>} aria-label={`Edit ${column.name}`} value={draft} onChange={event => setDraft(event.target.value)} onBlur={event => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) save(undefined, false); }} />
   </span>;

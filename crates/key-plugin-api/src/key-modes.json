@@ -62,6 +62,8 @@
       "kx-row-h": "22px",
       "kx-row-h-double": "36px",
       "kx-row-h-library": "40px",
+      "kx-row-h-table": "24px",
+      "kx-row-h-table-head": "24px",
       "kx-sidebar-row-h": "22px",
       "kx-header-h": "36px",
       "kx-gutter": "16px",

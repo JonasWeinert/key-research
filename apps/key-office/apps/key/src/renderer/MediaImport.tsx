@@ -28,7 +28,7 @@ export function MediaImport({ workspaceId, collectionId, onAdded }: {
         setOpen(false); };
     // The sheet vocabulary every sheet uses (.key-property-editor): a centred title and
     // subtitle with a close button, the form, and a footer with Cancel then the default button.
-    return <><button className="kx-page-action" onClick={() => setOpen(true)}>Add web or media…</button>{open && <GlobalDrawer presentation="sheet" label="Add web or media" onClose={close} busy={busy}>
+    return <><button className="kx-page-action" title="Add web or media" onClick={() => setOpen(true)}><Icon name="globe" size={14}/><span data-ovf-label>Add web or media…</span></button>{open && <GlobalDrawer presentation="sheet" label="Add web or media" onClose={close} busy={busy}>
       <form className="key-property-editor kx-media-import" role="dialog" aria-label="Add web or media" onSubmit={e => { e.preventDefault(); void add(); }}>
         <header>
           <h2>Add web or media</h2>

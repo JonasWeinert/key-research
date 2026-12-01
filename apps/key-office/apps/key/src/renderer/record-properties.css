@@ -104,7 +104,7 @@
 .key-record-formula small {
   flex-basis: 100%;
 }
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .key-record-property-row {
     grid-template-columns: 100px minmax(0, 1fr) 24px;
     gap: 8px;

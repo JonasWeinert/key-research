@@ -148,7 +148,7 @@ it("persists column visibility through the active view", async () => {
   });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')!.click(); });
   await act(async () => { host.querySelector<HTMLInputElement>('input[aria-label="Show Text"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
-  expect(ops).toEqual([{ type: "updateView", view: { ...view, columns: [{ id: "title", width: 240, hidden: false, pinned: false }, { id: "text", width: 180, hidden: true, pinned: false }] } }]);
+  expect(ops).toEqual([{ type: "updateView", view: { ...view, columns: [{ id: "title", width: 240, hidden: false, pinned: true }, { id: "text", width: 180, hidden: true, pinned: false }] } }]);
   await act(async () => { host.querySelector<HTMLInputElement>('input[aria-label="Show Text"]')!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Text column options"]')!.click(); });
   await act(async () => { [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.includes("Pin column"))!.click(); await new Promise(resolve => setTimeout(resolve, 0)); });

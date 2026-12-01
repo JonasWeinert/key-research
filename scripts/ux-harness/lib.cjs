@@ -7,8 +7,9 @@ const { existsSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 
 const REPO = path.resolve(__dirname, "../..");
-const APP = path.join(REPO, "apps/key-office/apps/key");
-const { electron } = require(path.join(APP, "scripts/lib/launch.cjs"));
+// UX_APP runs another build of the app (a copy of `out/` kept for a before/after comparison).
+const APP = process.env.UX_APP ? path.resolve(process.env.UX_APP) : path.join(REPO, "apps/key-office/apps/key");
+const { electron } = require(path.join(REPO, "apps/key-office/apps/key", "scripts/lib/launch.cjs"));
 const PROBES = require("node:fs").readFileSync(path.join(__dirname, "probes.js"), "utf8");
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,7 +65,7 @@ async function launchApp({ width = 1440, height = 900 } = {}) {
     },
   });
   if (process.env.UX_VERBOSE) app.process().stderr.on("data", (d) => process.stderr.write(`[main] ${d}`));
-  const shell = await app.firstWindow();
+  const shell = await app.firstWindow({ timeout: 180000 });
   shell.setDefaultTimeout(30000);
   await shell.waitForFunction(() => window.key);
   await shell.getByRole("region", { name: "Home", exact: true }).waitFor({ timeout: 60000 });

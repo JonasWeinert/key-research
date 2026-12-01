@@ -4,7 +4,7 @@
 .kx-db-page {
   height: 100%;
   overflow-y: auto;
-  padding: 22px clamp(16px, 4vw, 44px) 56px;
+  padding: 24px clamp(16px, 4cqi, 44px) 56px;
   box-sizing: border-box;
   font-size: 13px;
 }
@@ -24,12 +24,28 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 .kx-db-title h1 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-family: var(--kx-font-display);
   font-size: 24px;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.kx-db-title > :not(h1) {
+  flex: none;
+}
+/* A narrow pane: the title on its line, the stage tabs and tools under it. */
+[data-pane-tier="narrow"] .kx-db-page-head {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+[data-pane-tier="narrow"] .kx-db-tabs {
+  flex: none;
 }
 .kx-db-tabs {
   flex: 0 1 300px;
@@ -135,7 +151,7 @@
   gap: 22px;
   align-items: start;
 }
-@media (max-width: 980px) {
+@container (max-width: 980px) {
   .kx-db-build {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -920,7 +936,7 @@
 .kx-db-results[data-preview] {
   grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
 }
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .kx-db-results[data-preview] {
     grid-template-columns: minmax(0, 1fr);
   }

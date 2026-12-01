@@ -133,7 +133,7 @@
     for (const el of all) {
       const s = getComputedStyle(el);
       if ((s.overflowX === "auto" || s.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 2) {
-        const tableish = el.matches("table, [role=grid], [role=table], .kx-db-scroll, .kx-table, .kx-table-scroll, .pdfjs-scroll, .cm-scroller, .xterm-viewport, .kx-canvas, [class*=timeline], [class*=board], [class*=calendar]") || el.querySelector(":scope > table, :scope > [role=grid]");
+        const tableish = el.matches("table, [role=grid], [role=table], .kx-db-scroll, .kx-list[data-layout=table], .key-user-database > .kx-list, .kx-table, .kx-table-scroll, .pdfjs-scroll, .cm-scroller, .xterm-viewport, .kx-canvas, [class*=timeline], [class*=board], [class*=calendar]") || el.querySelector(":scope > table, :scope > [role=grid]");
         out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish });
       }
       // Content running out of a visible-overflow box into a neighbour, or a clipped box with no
@@ -159,13 +159,16 @@
       if (!el.matches(INTERACTIVE) && !el.matches("h1,h2,h3,p,span,label")) continue;
       const r = el.getBoundingClientRect();
       if (r.right > rootRect.right + 2 && r.left < rootRect.right && !el.closest("[role=menu], [role=dialog], .kx-menu, [class*=popover]")) {
-        let clippedBy = null;
+        // The tightest clip on the way up (a cell clips its text, the table clips the cell).
+        let cr = null;
         for (let n = el.parentElement; n && n !== root.parentElement; n = n.parentElement) {
-          const o = getComputedStyle(n).overflowX;
-          if (o !== "visible") { clippedBy = n; break; }
+          if (getComputedStyle(n).overflowX === "visible") continue;
+          const r2 = n.getBoundingClientRect();
+          if (!cr || r2.right < cr.right) cr = r2;
         }
-        const cr = clippedBy?.getBoundingClientRect();
-        if (!cr || r.right > cr.right + 2) out.outside.push({ ...describe(el), by: Math.round(r.right - rootRect.right) });
+        // Clipped by a box that itself ends inside the pane (a row's text, a table that scrolls
+        // sideways): not visible past the pane, so not a finding.
+        if (!cr || cr.right > rootRect.right + 2) out.outside.push({ ...describe(el), by: Math.round(r.right - rootRect.right) });
       }
     }
 
@@ -198,7 +201,11 @@
     for (const el of all.filter((e) => e.matches(TOOLBARS) && inRoot(e))) {
       // A block header stacks its title and subtitle on purpose (a sheet's centred header);
       // only a row of controls (flex or grid) can wrap.
-      if (!/flex|grid/.test(getComputedStyle(el).display)) continue;
+      const css = getComputedStyle(el);
+      if (!/flex|grid/.test(css.display)) continue;
+      // A column of rows (a header that puts its title, field and chips one under another) is
+      // not a wrapped row; its own rows are checked as toolbars.
+      if (/flex/.test(css.display) && css.flexDirection.startsWith("column")) continue;
       const n = lines(el);
       if (n > 1) out.toolbarWrap.push({ ...describe(el), lines: n, height: Math.round(el.getBoundingClientRect().height) });
     }

@@ -1,0 +1,259 @@
+/* The database's sheets (view layout, options, rollup, view name) on the shared sheet frame
+   (.key-property-editor, sheet.tsx), and the filter popover in the same vocabulary. */
+.key-global-drawer.key-global-sheet:has(.key-db-sheet) {
+  --kx-modal-width: 520px;
+}
+.key-db-sheet .key-property-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+.key-db-sheet .key-property-body > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: 500;
+}
+.key-db-sheet fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.key-db-sheet legend {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+  font-weight: 500;
+}
+.key-db-sheet fieldset > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-body);
+}
+.key-db-sheet fieldset > label > input {
+  margin: 0;
+  accent-color: var(--kx-accent);
+}
+
+/* View name: the layouts as a grid of choice tiles. */
+.key-db-sheet .key-db-layout-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.key-db-sheet .key-db-layout-picker > legend {
+  grid-column: 1 / -1;
+}
+.key-ui-root .key-db-sheet .key-db-layout-picker > .kui-button {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: var(--kx-control-h-lg);
+  padding: 0 8px;
+  border-radius: var(--kx-radius-sm);
+  background: var(--kx-bg);
+  color: var(--kx-text);
+  font-size: var(--kx-font-size-body);
+  outline: none;
+}
+.key-ui-root .key-db-sheet .key-db-layout-picker > .kui-button[aria-pressed="true"] {
+  background: var(--kx-accent-soft);
+  color: var(--kx-accent-text, var(--kx-accent));
+  box-shadow: inset 0 0 0 1.5px var(--kx-accent);
+}
+
+/* Options: one row per option, its move and remove buttons quiet icons. */
+.key-db-sheet .key-db-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-db-sheet .key-db-option > .kui-input {
+  flex: 1;
+  min-width: 0;
+}
+.key-db-sheet .key-db-option > .kui-select {
+  flex: none;
+  width: 108px;
+}
+.key-ui-root .key-db-sheet .key-db-option > .kui-button[data-variant="ghost"] {
+  flex: none;
+  min-width: 0;
+  min-height: var(--kx-control-h-sm);
+  height: var(--kx-control-h-sm);
+  padding: 0 6px;
+  color: var(--kx-text-2);
+}
+.key-db-sheet .key-db-option-add {
+  padding-top: 8px;
+  box-shadow: inset 0 1px 0 var(--kx-line);
+}
+.key-db-sheet .key-db-sheet-note {
+  margin: 0;
+  color: var(--kx-red);
+  font-size: var(--kx-font-size-small);
+}
+
+/* ── The filter popover: the sheet's header, body and footer at popover size ── */
+.key-ui-root .key-db-filter-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 85vw);
+  max-height: 70vh;
+  border: 0;
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-sunken);
+  box-shadow: var(--kx-shadow-pop);
+  color: var(--kx-text);
+  font: var(--kx-font-size-body)/1.4 var(--kx-font);
+}
+.key-ui-root .key-db-filter-popover > header {
+  position: relative;
+  flex: none;
+  padding: 16px 16px 8px;
+  text-align: center;
+}
+.key-ui-root .key-db-filter-popover > header h2 {
+  margin: 0;
+  font: 600 var(--kx-font-size-title3)/1.3 var(--kx-font-display, var(--kx-font));
+  letter-spacing: 0;
+}
+.key-db-filter-popover > header .kx-sheet-close {
+  top: 11px;
+  right: 11px;
+}
+.key-db-filter-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 16px 12px;
+}
+.key-ui-root .key-db-filter-popover > footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  box-shadow: inset 0 1px 0 var(--kx-line);
+}
+.key-ui-root .key-db-filter-popover > footer .kui-button {
+  min-height: var(--kx-control-h);
+  padding: 0 16px;
+  font-size: var(--kx-font-size-body);
+}
+.key-ui-root .key-db-filter-popover > footer .kui-button:not([data-variant]) {
+  min-width: 76px;
+  background: var(--kx-bg);
+}
+.key-ui-root .key-db-filter-popover > footer .kui-button[data-variant="primary"] {
+  min-width: 76px;
+}
+
+/* A group: its match line, its conditions, then quiet add buttons. Nested groups are inset. */
+.key-db-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.key-db-filter-group .key-db-filter-group {
+  padding: 8px 12px;
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-fill);
+}
+.key-db-filter-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--kx-control-h);
+  color: var(--kx-text-2);
+  font-size: var(--kx-font-size-small);
+}
+.key-db-filter-group-head > .kx-footer-spacer {
+  flex: 1;
+}
+.key-db-filter-group-head > strong {
+  color: var(--kx-text);
+  font-weight: 600;
+}
+.key-db-filter-adds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-left: -6px;
+}
+.key-ui-root .key-db-filter-popover .kui-button[data-variant="ghost"] {
+  flex: none;
+  gap: 4px;
+  min-height: var(--kx-control-h-sm);
+  height: var(--kx-control-h-sm);
+  padding: 0 6px;
+  border-radius: var(--kx-radius-sm);
+  color: var(--kx-accent-text, var(--kx-accent));
+  font-size: var(--kx-font-size-small);
+  box-shadow: none;
+}
+.key-ui-root .key-db-filter-popover .kui-button[data-variant="ghost"]:hover:not(:disabled) {
+  background: var(--kx-fill);
+}
+.key-ui-root .key-db-filter-popover .kui-button.key-db-filter-remove {
+  width: var(--kx-control-h-sm);
+  padding: 0;
+  color: var(--kx-text-3);
+}
+.key-ui-root .key-db-filter-popover .kui-button.key-db-filter-remove:hover:not(:disabled) {
+  color: var(--kx-text);
+}
+.key-db-filter-popover .key-db-filter-condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+.key-ui-root .key-db-filter-popover :is(.key-db-filter-condition, .key-db-filter-group-head) :is(.kui-select, .kui-input) {
+  min-height: var(--kx-control-h);
+  height: var(--kx-control-h);
+  font-size: var(--kx-font-size-body);
+}
+.key-db-filter-popover .key-db-filter-condition > .kui-select {
+  flex: 0 1 auto;
+  max-width: 180px;
+}
+.key-db-filter-popover .key-db-filter-condition > .kui-input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.key-db-filter-popover .key-db-filter-condition > .key-db-filter-remove {
+  margin-left: auto;
+}
+.key-db-filter-empty {
+  margin: 0;
+  color: var(--kx-text-3);
+  font-size: var(--kx-font-size-small);
+}
+.key-db-filter-multi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.key-db-filter-multi > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

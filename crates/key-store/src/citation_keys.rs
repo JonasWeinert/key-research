@@ -149,8 +149,17 @@ impl KeyPattern {
                 }
             }
         }
-        clean_key(&out)
+        let key = clean_key(&out);
+        if key.is_empty() { title_fallback(&source.title) } else { key }
     }
+}
+
+/// A key for a source the pattern says nothing about (an imported file with only a title):
+/// its first two significant title words ("healthIncome") rather than a bare "item".
+fn title_fallback(title: &str) -> String {
+    let words = title_words(&fold_ascii(title));
+    let key: String = words.iter().take(2).enumerate().map(|(i, w)| if i == 0 { w.to_lowercase() } else { capitalize(&w.to_lowercase()) }).collect();
+    clean_key(&key)
 }
 
 fn split_plus(text: &str) -> Vec<String> {
@@ -635,6 +644,18 @@ mod tests {
         assert!(KeyPattern::parse("auth.shout").is_err());
         let org = KeySourceFields::of(&[Creator { literal: Some("World Health Organization".into()), role: "author".into(), ..Default::default() }], Some(2020), "Report");
         assert_eq!(KeyPattern::parse(DEFAULT_PATTERN).unwrap().apply(&org), "who2020");
+    }
+
+    #[test]
+    fn untitled_authorless_sources_key_from_their_title() {
+        let pattern = KeyPattern::parse(DEFAULT_PATTERN).unwrap();
+        let only_title = KeySourceFields::of(&[], None, "Health versus income in later life");
+        assert_eq!(pattern.apply(&only_title), "healthVersus");
+        assert_eq!(pattern.apply(&KeySourceFields::of(&[], None, "Über die Ökonomie")), "uberOkonomie");
+        assert_eq!(pattern.apply(&KeySourceFields::of(&[], None, "")), "");
+        assert_eq!(unique_key(&pattern.apply(&KeySourceFields::of(&[], None, "")), &HashSet::new()), "item");
+        // Year alone still follows the pattern.
+        assert_eq!(pattern.apply(&KeySourceFields::of(&[], Some(2020), "Health")), "2020");
     }
 
     #[test]

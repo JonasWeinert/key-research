@@ -307,7 +307,7 @@
   max-width: 860px;
 }
 .key-record-page > .kx-page-cover {
-  margin: 0 calc(-1 * clamp(24px, 6vw, 72px)) 12px;
+  margin: 0 calc(-1 * clamp(24px, 6cqi, 72px)) 12px;
 }
 
 /* The title: sized by ItemPage for the pane and its length (--kx-title-size). */

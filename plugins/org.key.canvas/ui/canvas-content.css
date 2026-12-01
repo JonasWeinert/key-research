@@ -332,7 +332,7 @@ textarea.kx-canvas-text[data-centered] {
   background: var(--kx-fill-2);
   color: var(--kx-text);
 }
-.kx-canvas-card-faces.key-segmented {
+:is(.kx-canvas-card-faces.key-segmented, .kx-canvas-card-faces > .key-segmented) {
   margin: 6px 0 2px;
   pointer-events: auto;
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { Icon, type IconName } from "./icons";
 import { hasItemDrag, readItemDrag } from "./item-links";
 import { openItemAt } from "./item-actions";
@@ -175,18 +176,26 @@ function Tab({ tab, index, shift, dragged, focusable, onKey, onClose, onMenu }: 
   );
 }
 
+/** What releasing the dragged tab here would do, centred under the pointer at the window's top
+ *  and kept 12px inside the window. */
+function DragHint({ x, text }: { x: number; text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useAnchoredOverlay(true, ref, { x, y: 2 }, { placement: "bottom", gap: 0, margin: 12 });
+  return (
+    <div ref={ref} className="kx-tab-drag-hint" role="status" aria-live="polite">
+      <span>{text}</span>
+      <span className="kx-tab-drag-hint-key">Esc to cancel</span>
+    </div>
+  );
+}
+
 /** What a drag draws over the whole window: the hint, a drop preview and an insertion marker. */
 function DragOverlay({ drag }: { drag: TabDrag & { pointerX: number } }) {
   const target = drag.phase.mode === "away" ? drag.phase.target : undefined;
   const hint = dragHint(drag);
   return createPortal(
     <>
-      {hint && (
-        <div className="kx-tab-drag-hint" role="status" aria-live="polite" style={{ left: Math.max(12, Math.min(window.innerWidth - 280, drag.pointerX - 110)) }}>
-          <span>{hint}</span>
-          <span className="kx-tab-drag-hint-key">Esc to cancel</span>
-        </div>
-      )}
+      {hint && <DragHint x={drag.pointerX} text={hint} />}
       {target?.preview && (
         <div
           className="key-pane-drop-preview"

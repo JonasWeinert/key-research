@@ -73,6 +73,8 @@ export default function NotePage({ invoke, workspaceId, noteId, viewId }: { invo
         const look = (loaded.appearance ?? {}) as Record<string, unknown>;
         setCitationStyle({ style: typeof look.citationStyle === "string" ? look.citationStyle : undefined, locale: typeof look.citationLocale === "string" ? look.citationLocale : undefined });
         setNote(loaded);
+        // The tab says the note's own title, not "Untitled note" (S7).
+        if (viewId && loaded.title) void shellUi.title(viewId, loaded.title);
         if (loaded.sourceId) void libraryAction("library.source.get", { id: loaded.sourceId, workspaceId }).then((s) => current && setSource(s ?? undefined));
       })
       .catch((e) => current && setError(String(e)));

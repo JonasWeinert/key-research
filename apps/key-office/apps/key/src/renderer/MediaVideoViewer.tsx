@@ -1,5 +1,8 @@
 import { registerSurfaceCommands } from "./commands/surface-commands";
 import React, { useEffect, useRef, useState } from "react";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
+import { Icon } from "./icons";
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 import { embedCommand, embedTime, formatTime, safePlayback, videoKey } from "./media-video";
 import type { Playback } from "./media-video";
 import type { TimeAnchor } from "./media-types";
@@ -11,7 +14,11 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
     onTime?: (time: number) => void;
     onAnnotate?: (a: TimeAnchor) => void;
 }) {
-    const paused = useRef(true), frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null), [time, setTime] = useState(0), [rangeStart, setRangeStart] = useState<number>(), [error, setError] = useState("");
+    const paused = useRef(true), frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null), [time, setTime] = useState(0), [rangeStart, setRangeStart] = useState<number>(), [error, setError] = useState(""), [speed, setSpeed] = useState(1);
+    const changeSpeed = (n: number) => { setSpeed(n); if (safe?.mode === "embed")
+        send("speed", n);
+    else if (video.current)
+        video.current.playbackRate = n; };
     const safe = safePlayback(playback);
     const send = (action: "listen" | "play" | "pause" | "seek" | "speed", value?: number) => { if (action === "play")
         paused.current = false; if (action === "pause")
@@ -66,16 +73,25 @@ export function MediaVideoViewer({ playback, title, seek, onTime, onAnnotate }: 
             v.currentTime = next.time; if (next.paused === true)
             v.pause(); if (next.paused === false)
             void v.play().catch(e => setError(String(e))); }}/>}
-  <div className="kx-media-toolbar" role="toolbar" aria-label="Video controls">{safe.mode === "embed" && <><button onClick={() => send("play")}>Play</button><button onClick={() => send("pause")}>Pause</button></>}<output aria-label="Playback time">{formatTime(time)}</output><label>Speed <select aria-label="Playback speed" defaultValue="1" onChange={e => { if (safe.mode === "embed")
-        send("speed", Number(e.target.value));
-    else if (video.current)
-        video.current.playbackRate = Number(e.target.value); }}>{[.5, .75, 1, 1.25, 1.5, 2].map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
-  {onAnnotate && <><button onClick={() => onAnnotate({ kind: "time", start: time })}>Annotate timestamp</button><button aria-pressed={rangeStart !== undefined} onClick={() => { if (rangeStart === undefined)
+  {/* One line at any pane width: the range and annotate buttons drop their labels, then they and
+      the speed go into the More menu; play, pause and the time stay. */}
+  <OverflowToolbar label="Video controls" className="kx-media-toolbar">
+    {safe.mode === "embed" && <OverflowItem id="play" priority={0} label="Play"><button onClick={() => send("play")}>Play</button><button onClick={() => send("pause")}>Pause</button></OverflowItem>}
+    <OverflowItem id="time" priority={0} label="Playback time"><output aria-label="Playback time">{formatTime(time)}</output></OverflowItem>
+    <OverflowItem id="speed" priority={3} label="Speed" menu={SPEEDS.map(n => ({ id: `speed-${n}`, label: `${n}×`, checked: speed === n, onSelect: () => changeSpeed(n), section: "Speed" }))}>
+      <label>Speed <select aria-label="Playback speed" value={speed} onChange={e => changeSpeed(Number(e.target.value))}>{SPEEDS.map(n => <option key={n} value={n}>{n}×</option>)}</select></label>
+    </OverflowItem>
+    {onAnnotate && <OverflowItem id="annotate" priority={1} collapse="icon" label="Annotate timestamp" icon={<Icon name="comment" size={13} />}>
+      <button title="Annotate timestamp" onClick={() => onAnnotate({ kind: "time", start: time })}><Icon name="comment" size={13} /><span data-ovf-label>Annotate timestamp</span></button>
+    </OverflowItem>}
+    {onAnnotate && <OverflowItem id="range" priority={2} collapse="icon" label={rangeStart === undefined ? "Start range" : `End range from ${formatTime(rangeStart)}`} icon={<Icon name="clock" size={13} />}>
+      <button aria-pressed={rangeStart !== undefined} title={rangeStart === undefined ? "Start range" : "End range"} onClick={() => { if (rangeStart === undefined)
         setRangeStart(time);
     else {
         onAnnotate({ kind: "time", start: Math.min(rangeStart, time), end: Math.max(rangeStart, time) });
         setRangeStart(undefined);
-    } }}>{rangeStart === undefined ? "Start range" : `End range from ${formatTime(rangeStart)}`}</button></>}
-  </div>{error && <p role="alert">{error}</p>}
+    } }}><Icon name="clock" size={13} /><span data-ovf-label>{rangeStart === undefined ? "Start range" : `End range from ${formatTime(rangeStart)}`}</span></button>
+    </OverflowItem>}
+  </OverflowToolbar>{error && <p role="alert">{error}</p>}
  </section>;
 }

@@ -306,7 +306,7 @@
   color: var(--key-ui-muted);
   padding: 12px;
 }
-@media (max-width: 760px) {
+@container (max-width: 760px) {
 
   .key-ui-root .key-record-editor {
     padding: 20px;

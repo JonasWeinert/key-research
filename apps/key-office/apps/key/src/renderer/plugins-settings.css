@@ -18,7 +18,19 @@
   font-size: var(--kx-font-size-small);
 }
 .kx-plugins-row {
+  position: relative;
   gap: var(--kx-space-3);
+}
+/* The details button covers the whole row, so the chevron after the value opens it too; the
+   switch sits above it. */
+.kx-plugins-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kx-plugins-row > .kx-settings-control {
+  position: relative;
+  z-index: 1;
 }
 .kx-settings-row.kx-plugins-row > .kx-plugins-open {
   display: flex;

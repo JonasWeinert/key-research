@@ -701,6 +701,32 @@
   padding: 0 8px;
   font-size: var(--kx-font-size-small);
 }
+/* Row actions are quiet buttons: no fill until hovered. The window's one filled button is
+   in its footer (Done, or the open form's Merge, Nest, Convert or Remove). */
+.kx-tm-quiet {
+  background: transparent;
+  color: var(--kx-accent-text, var(--kx-accent));
+}
+.kx-tm-quiet[data-tone="plain"] {
+  color: var(--kx-text-2);
+}
+.kx-tm-quiet:hover:not(:disabled) {
+  background: var(--kx-fill);
+}
+/* The footers' push buttons (design-system Button) at the sheet size. */
+.kx-tag-manager :is(.kx-tm-foot, .kx-tm-action > footer) .kui-button {
+  min-width: 76px;
+  min-height: var(--kx-control-h);
+  padding: 0 16px;
+  font-size: var(--kx-font-size-body);
+}
+.kx-tag-manager :is(.kx-tm-foot, .kx-tm-action > footer) .kui-button:not([data-variant="primary"]) {
+  background: var(--kx-bg);
+}
+.kx-tag-manager .kui-button[data-variant="primary"][data-danger] {
+  border-color: var(--kx-red);
+  background: var(--kx-red);
+}
 .kx-tm-icon {
   display: grid;
   place-items: center;
@@ -835,7 +861,8 @@
   overflow: hidden;
 }
 .kx-tm-apply[data-pending] {
-  background: var(--kx-green);
+  background: transparent;
+  color: var(--kx-green);
   opacity: 1 !important;
 }
 .kx-tm-apply-check {

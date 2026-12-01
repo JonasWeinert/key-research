@@ -107,6 +107,13 @@ html[data-full-screen] .key-shell {
   flex: none;
   z-index: auto;
   border-left: 0.5px solid var(--kx-line);
+  /* A small window keeps the content usable: the panel gives way down to 280px before the
+     content gets narrower than about 400px beside the sidebar (P1-21). Window-level, so the
+     viewport is the right measure here. */
+  max-width: max(280px, 100vw - 620px); /* ui-standards: allow (window-level shell dock) */
+}
+.kx-edge-panel[data-dock="bottom"] {
+  max-width: none;
 }
 .kx-edge-panel[data-dock="left"] {
   border-left: 0;

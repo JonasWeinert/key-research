@@ -530,9 +530,20 @@ export default function App() {
     () =>
       api().on("focus-pane", (id) => {
         const pane = document.querySelector<HTMLElement>(`[data-content-view="${id}"]`);
-        const target =
-          pane?.querySelector<HTMLElement>("input, textarea, [contenteditable='true'], button, [tabindex]:not([tabindex='-1'])") ?? pane;
-        target?.focus({ preventScroll: true });
+        if (!pane) return;
+        // The page's primary control: one it names, else its first field or list. Never a
+        // decorative or help button ("Add icon", ⓘ) and never a menu trigger; with none,
+        // the pane itself takes focus (S7).
+        const shown = (el: HTMLElement) => el.getClientRects().length > 0 && !el.closest("[inert], [hidden], [aria-hidden='true']");
+        const decorative = ".kx-page-heading-actions, .kx-page-icon, .kx-explain, [data-help], [aria-haspopup]";
+        const named = [...pane.querySelectorAll<HTMLElement>("[data-autofocus], [data-primary-control]")].find(shown);
+        const first = [...pane.querySelectorAll<HTMLElement>("input:not([type=hidden], [type=checkbox], [type=radio]), textarea, [contenteditable='true'], [role=listbox], [role=grid], [role=tree], [role=list][tabindex]")].find(
+          (el) => shown(el) && !el.closest(decorative) && !(el as HTMLInputElement).disabled,
+        );
+        const target = named ?? first;
+        if (target) return target.focus({ preventScroll: true });
+        if (!pane.hasAttribute("tabindex")) pane.tabIndex = -1;
+        pane.focus({ preventScroll: true });
       }),
     [],
   );

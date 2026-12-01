@@ -9,6 +9,8 @@
   --kx-row-h-compact: 22px;
   --kx-row-h: 24px;
   --kx-row-h-double: 40px;
+  --kx-row-h-table: 30px;
+  --kx-row-h-table-head: 28px;
   --kx-control-h: 24px;
   --kx-control-h-lg: 28px;
   --kx-header-h: 40px;
@@ -17,6 +19,8 @@
   --kx-row-h-compact: 28px;
   --kx-row-h: 32px;
   --kx-row-h-double: 52px;
+  --kx-row-h-table: 38px;
+  --kx-row-h-table-head: 32px;
   --kx-control-h-lg: 34px;
   --kx-header-h: 48px;
 }
@@ -40,6 +44,16 @@
   color: var(--kx-kind-ink);
   box-shadow: none;
 }
+/* Status capsules filled with their hue and labelled in solid-ink (default: tinted, in ink): the
+   kit's toned badges here; database options in user-database.css, review pills in the plugin. */
+:root[data-kx-capsules="solid"] .kui-badge[data-tone]:not([data-tone="info"]) {
+  border-color: transparent;
+  background: var(--kx-capsule-grey);
+  color: var(--kx-capsule-solid-ink);
+}
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="success"] { background: var(--kx-capsule-green); }
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="warning"] { background: var(--kx-capsule-amber); }
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="danger"] { background: var(--kx-capsule-red); }
 /* The source list's selection filled with the accent: its icon takes the selection's ink. */
 :root[data-kx-selection="filled"] .kx-nav-item[aria-current="page"] svg {
   color: inherit;

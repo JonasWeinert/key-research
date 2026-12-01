@@ -13,6 +13,7 @@ import { ManagerPanel } from "./add-manager-panels";
 import { useAddManagers } from "./contributions/add-managers";
 import { openBibImport } from "./BiblioSheets";
 import { Icon } from "./icons";
+import { SheetFooter, SheetHeader } from "./sheet";
 import { toast } from "./item-actions";
 import { bridge, type Bridge, type Invoke, type Source } from "./library-api";
 import { libraryChanged } from "./library-nav";
@@ -183,13 +184,11 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
         takeDrop(e.dataTransfer);
       }}
     >
-      <header>
-        <h2>Add to library</h2>
-        <p>{collectionName ? `New sources go into “${collectionName}”.` : "By identifier, from another reference manager, or from files."}</p>
-        <button className="kx-sheet-close" aria-label="Close" onClick={onClose}>
-          <Icon name="close" size={10} />
-        </button>
-      </header>
+      <SheetHeader
+        title="Add to library"
+        subtitle={collectionName ? `New sources go into “${collectionName}”.` : "By identifier, from another reference manager, or from files."}
+        onClose={onClose}
+      />
       <div className="key-property-body">
         <IdentifierField
           ref={field}
@@ -236,7 +235,8 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
               </span>
               <h3 id="kx-add-drop-title">{adding ? "Adding…" : "Drop files here"}</h3>
               <p>PDFs and other documents, a folder, or a library file from another app.</p>
-              <Button type="button" variant="primary" disabled={adding} onClick={() => void chooseFiles()}>
+              {/* A bordered push button: the sheet's one filled button is Add, beside the identifiers. */}
+              <Button type="button" disabled={adding} onClick={() => void chooseFiles()}>
                 Choose files…
               </Button>
               <small>Library files: .bib, .ris, EndNote XML, .enw, .nbib, CSL-JSON, .csv, .tsv, and EndNote libraries (.enl, .enlp)</small>
@@ -256,22 +256,24 @@ export function AddSheetBody({ invoke, workspaceId, collectionId, collectionName
           </div>
         )}
       </div>
-      <footer>
-        <button
-          type="button"
-          className="kx-footer-link"
-          onClick={() => {
-            onClose();
-            onBlank();
-          }}
-        >
-          <Icon name="quote" size={13} /> New blank reference
-        </button>
-        <span className="kx-footer-spacer" />
+      <SheetFooter
+        leading={
+          <button
+            type="button"
+            className="kx-footer-link"
+            onClick={() => {
+              onClose();
+              onBlank();
+            }}
+          >
+            <Icon name="quote" size={13} /> New blank reference
+          </button>
+        }
+      >
         <Button type="button" onClick={onClose}>
           Done
         </Button>
-      </footer>
+      </SheetFooter>
     </div>
   );
 }
