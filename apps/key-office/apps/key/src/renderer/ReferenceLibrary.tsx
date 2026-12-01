@@ -795,7 +795,7 @@ export default function ReferenceLibrary({
             <h1>{title}</h1>
           </div>
           <OverflowToolbar label="Library actions" className="kx-page-actions">
-            <OverflowItem id="search" priority={0} grow minWidth={96} label="Search" className="kx-search-item">
+            <OverflowItem id="search" priority={0} grow minWidth={124} label="Search" className="kx-search-item">
             <SearchField
               invoke={invoke}
               workspaceId={workspaceId}

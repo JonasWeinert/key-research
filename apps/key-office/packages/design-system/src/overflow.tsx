@@ -718,7 +718,7 @@ export function ChipRow({
       <button
         type="button"
         className="kui-chip kui-chip-more"
-        hidden
+        hidden={state.asButton || state.hidden === 0}
         aria-haspopup="menu"
         aria-expanded={menu.open && !state.asButton}
         aria-label={`${state.hidden} more ${label.toLowerCase()}`}

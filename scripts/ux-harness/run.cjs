@@ -116,6 +116,9 @@ async function overlayTriggers(page, root) {
   return page.evaluate((root) => {
     const pane = root ? document.querySelector(root) : document.body;
     if (!pane) return [];
+    // Marks from an earlier pass (another arrangement) would make two elements answer to one
+    // trigger number; controls that stay mounted while out of sight keep theirs.
+    for (const old of document.querySelectorAll("[data-ux-trigger]")) old.removeAttribute("data-ux-trigger");
     const deny = /delete|remove|trash|close|discard|sign out|quit|reset|clear|empty|new note|create|pause|stop|run|split|share|import|export|open in|print/i;
     const els = [...pane.querySelectorAll("[aria-haspopup]:not([aria-haspopup=false]), [aria-expanded=false], button[title*='options' i], button[aria-label*='options' i], button[aria-label*='more' i], button[aria-label^='Sort' i], button[aria-label^='Group' i], button[aria-label*='filter' i], button[aria-label*='view' i], select")];
     const out = [];
