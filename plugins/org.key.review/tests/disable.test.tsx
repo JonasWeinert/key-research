@@ -66,13 +66,32 @@ it("leaves a source page without a reviews part, asking reviews nothing, while t
 it("stops main's half with the plugin and starts it again", async () => {
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: review } = await import("../main/plugin");
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
   expect(review.id).toBe(REVIEW);
+  const file = join(mkdtempSync(join(tmpdir(), "key-review-disable-")), "walk.pdf");
+  writeFileSync(file, "%PDF-1.7 walking");
+  // The host's steps as main lends them (the kernel adds the rest, the AI seam among them).
+  const invoke = vi.fn(async (_workspace: string, command: string) =>
+    command === "review_fulltext_info" ? { path: file } : command === "review_ai_request" ? { messages: [] } : { value: "include", score: 0.9, rationale: "Walking trial", model: "m" });
+  const ai = { ask: vi.fn(async () => ({ content: "{}", model: "m" })), status: () => ({ provider: "p", providerName: "P", model: "m", available: true }) };
   const plugins = new MainPlugins([review]);
-  await plugins.activate(() => ({ invoke: vi.fn() }) as never);
+  plugins.provideHost("org.key.ai.completion", ai);
+  await plugins.activate(() => ({ invoke }) as never);
   expect(plugins.running).toBe(true);
+  const bytes = { workspaceId: "w1", reviewId: "r1", rowId: "rec" };
+  expect(new TextDecoder().decode(await plugins.runAction("review.fulltext.bytes", bytes) as Uint8Array)).toBe("%PDF-1.7 walking");
+  // v2's names reach the host's engine commands in theirs (recordId, stage ta).
+  expect(invoke).toHaveBeenCalledWith("w1", "review_fulltext_info", expect.objectContaining({ recordId: "rec" }));
+  expect(await plugins.runAction("review.ai.suggest", { ...bytes, phase: "tiab" })).toMatchObject({ value: "include" });
+  expect(invoke).toHaveBeenCalledWith("w1", "review_ai_answer", expect.objectContaining({ reviewId: "r1", stage: "ta", content: "{}", call: expect.objectContaining({ provider: "p", modelReported: "m" }) }));
+  await expect(plugins.runAction("review.ai.suggest", { ...bytes, phase: "tiab", extra: 1 })).rejects.toThrow("params.extra is not a parameter");
   await plugins.stateChanged({ id: REVIEW, state: "disabled" });
   expect(plugins.running).toBe(false);
+  await expect(plugins.runAction("review.fulltext.bytes", bytes)).rejects.toThrow("Its plugin is not running");
   await plugins.stateChanged({ id: REVIEW, state: "enabled" });
   expect(plugins.running).toBe(true);
+  expect((await plugins.runAction("review.fulltext.bytes", bytes) as Uint8Array).length).toBe(16);
   await plugins.stop();
 });

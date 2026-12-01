@@ -951,12 +951,12 @@ function uiHost(w: ShellWindow): UiWindowHost {
 }
 /** Library readers open on a file their source no longer reads (a linked pair's shared file
  * replaced in the library or the review): each becomes a reader of the new file, from the top,
- * saying so. Which files moved is the host's answer (review_reader_follow). */
+ * saying so. Which files moved is the review's answer (the typed action `review.reader.follow`). */
 async function followSharedFiles(workspaceId: string) {
   const open = [...views.values()].filter((v) => v.kind === "pdf" && !v.temp && v.workspaceId === workspaceId);
   if (!open.length) return;
   const hashes = open.map((v) => v.source?.hash ?? v.id.split(":").at(-1)).filter((h): h is string => !!h);
-  const moved = await registry.invoke<Record<string, { sourceId: string; hash: string }>>("review_reader_follow", { hashes }, workspaceId).catch(() => ({}) as Record<string, { sourceId: string; hash: string }>);
+  const moved = await actionCatalogue.run<Record<string, { sourceId: string; hash: string }>>("review.reader.follow", { workspaceId, hashes }).catch(() => ({}) as Record<string, { sourceId: string; hash: string }>);
   for (const v of open) {
     const old = v.source?.hash ?? v.id.split(":").at(-1) ?? "";
     const to = moved[old];
@@ -4393,6 +4393,13 @@ else
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
       appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status() } satisfies AiCompletionSeam);
+      // Key's PDF finder and the browser bridge's outbox, for packages' main parts (the review's
+      // bulk full-text finding and outputs handed to the extension).
+      appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });
+      appPlugins.provideHost("org.key.browser.outbox", {
+        put: (item: { block: Record<string, unknown>; target?: Record<string, unknown> }) => { if (!browserBridge) throw Error("The browser bridge is not running"); return browserBridge.outboxPut(item); },
+        status: (id: string) => browserBridge?.outboxStatus(id),
+      });
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
