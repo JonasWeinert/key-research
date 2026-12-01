@@ -2,6 +2,7 @@
 import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetPluginsForTest } from "./contributions/lifecycle";
 import cases from "./action-specimen-cases.json";
 import { createActionSpecimenHost, specimenPdf, specimenSources, specimenWorkspace } from "./action-specimen-model";
 
@@ -41,6 +42,8 @@ beforeAll(async () => {
 afterEach(async () => {
   await act(async () => root?.unmount()); root = undefined; container?.remove();
   vi.useRealTimers();
+  // A specimen that draws a plugin turned off (canvas-off) has a window of its own when captured.
+  resetPluginsForTest();
 });
 
 describe("main-view specimen fixtures", () => {

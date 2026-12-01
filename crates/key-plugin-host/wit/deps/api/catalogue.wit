@@ -290,13 +290,193 @@ interface %database-formula {
     %status: func(params: %status-params) -> result<json, action-error>;
 }
 
+interface %feeds {
+    use types.{json, action-error};
+
+    record %arxiv-categories-params {
+        %workspace-id: string,
+    }
+
+    /// arXiv's subject categories with their feed addresses.
+    %arxiv-categories: func(params: %arxiv-categories-params) -> result<json, action-error>;
+
+    record %discover-params {
+        %workspace-id: string,
+        %url: string,
+    }
+
+    /// The feeds a web page offers: itself when it is one, else those it links to.
+    %discover: func(params: %discover-params) -> result<json, action-error>;
+
+    record %from-library-params {
+        %workspace-id: string,
+    }
+
+    /// The journals, people and topics the library has the most sources from.
+    %from-library: func(params: %from-library-params) -> result<json, action-error>;
+
+    record %poll-params {
+        %workspace-id: string,
+    }
+
+    /// Check every subscription whose time has come, one at a time, and remove items past their retention. Run by the scheduler.
+    /// Mutates.
+    %poll: func(params: %poll-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %workspace-id: string,
+        %kind: json,
+        %config: option<json>,
+    }
+
+    /// What following this would bring, before following it: recent items and how often they come.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %purge-params {
+        %workspace-id: string,
+    }
+
+    /// Remove Inbox items older than the retention allows now; returns how many went.
+    /// Mutates.
+    %purge: func(params: %purge-params) -> result<json, action-error>;
+
+    record %refresh-params {
+        %workspace-id: string,
+        %id: option<string>,
+    }
+
+    /// Check one subscription, or every one that is not paused, now. Returns how many items came in, the errors and how many were checked.
+    /// Mutates.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+
+    record %subscribe-params {
+        %workspace-id: string,
+        %kind: json,
+        %title: option<string>,
+        %config: option<json>,
+        %interval-minutes: option<s64>,
+        %paused: option<bool>,
+    }
+
+    /// Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.
+    /// Mutates.
+    %subscribe: func(params: %subscribe-params) -> result<json, action-error>;
+
+    record %suggest-params {
+        %workspace-id: string,
+        %query: string,
+    }
+
+    /// Journals, people, topics, arXiv categories and searches for typed words, or whether the text is a web address.
+    %suggest: func(params: %suggest-params) -> result<json, action-error>;
+
+    record %unsubscribe-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Remove an explicit subscription and the Inbox items only it brought, except those saved or added to the library.
+    /// Mutates.
+    %unsubscribe: func(params: %unsubscribe-params) -> result<json, action-error>;
+}
+
+interface %feeds-environment {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %online: option<bool>,
+        %low-power: option<bool>,
+    }
+
+    /// Whether the Mac is online and saving power; checks rest while it is offline or saving power.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %feeds-opml {
+    use types.{json, action-error};
+
+    record %export-params {
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// The subscriptions as OPML text, or written to an explicit file path.
+    /// Mutates.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %import-params {
+        %workspace-id: string,
+        %text: option<string>,
+        %path: option<string>,
+    }
+
+    /// Follow the feeds an OPML text or file lists; returns how many were added and how many were followed already.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+}
+
+interface %feeds-retention {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Days unread, read and dismissed Inbox items are kept (0 keeps them).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %workspace-id: string,
+        %set: json,
+    }
+
+    /// Set the days unread, read and dismissed Inbox items are kept (0 keeps them).
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %feeds-subscription {
+    use types.{json, action-error};
+
+    record %find-params {
+        %workspace-id: string,
+        %kind: json,
+        %config: option<json>,
+    }
+
+    /// The subscription that already follows this kind and config, or null.
+    %find: func(params: %find-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other).
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %update-params {
+        %workspace-id: string,
+        %id: string,
+        %title: option<string>,
+        %config: option<json>,
+        %interval-minutes: option<s64>,
+        %paused: option<bool>,
+    }
+
+    /// Rename, re-configure, re-schedule, pause or resume an explicit subscription.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
 interface %fill {
     use types.{json, action-error};
 
     record %again-ids-params {
-        %recipe-id: string,
         %ids: option<list<string>>,
         %include-edited: option<bool>,
+        %recipe-id: string,
         %workspace-id: string,
     }
 
@@ -315,10 +495,10 @@ interface %fill {
     %auto-candidates: func(params: %auto-candidates-params) -> result<json, action-error>;
 
     record %estimate-params {
-        %ids: option<list<string>>,
+        %again: option<bool>,
         %all: option<bool>,
         %collection-id: option<string>,
-        %again: option<bool>,
+        %ids: option<list<string>>,
         %recipe: json,
         %workspace-id: string,
     }
@@ -398,6 +578,14 @@ interface %fill-driver {
     /// Mutates.
     %active: func(params: %active-params) -> result<json, action-error>;
 
+    record %auto-params {
+        %workspace-id: string,
+    }
+
+    /// For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.
+    /// Mutates.
+    %auto: func(params: %auto-params) -> result<json, action-error>;
+
     record %cancel-params {
         %run-id: string,
         %workspace-id: string,
@@ -426,13 +614,13 @@ interface %fill-driver {
     %resume: func(params: %resume-params) -> result<json, action-error>;
 
     record %start-params {
-        %ids: option<list<string>>,
-        %all: option<bool>,
-        %collection-id: option<string>,
         %again: option<bool>,
+        %all: option<bool>,
+        %auto: option<bool>,
+        %collection-id: option<string>,
+        %ids: option<list<string>>,
         %recipe: json,
         %sample: option<bool>,
-        %auto: option<bool>,
         %workspace-id: string,
     }
 
@@ -564,10 +752,10 @@ interface %fill-run {
     use types.{json, action-error};
 
     record %answer-params {
-        %run-id: string,
-        %source-id: string,
         %content: option<string>,
         %error: option<string>,
+        %run-id: string,
+        %source-id: string,
         %tokens-in: option<s64>,
         %tokens-out: option<s64>,
         %workspace-id: string,
@@ -578,15 +766,15 @@ interface %fill-run {
     %answer: func(params: %answer-params) -> result<json, action-error>;
 
     record %create-params {
-        %ids: option<list<string>>,
-        %all: option<bool>,
-        %collection-id: option<string>,
         %again: option<bool>,
+        %all: option<bool>,
+        %auto: option<bool>,
+        %collection-id: option<string>,
+        %ids: option<list<string>>,
+        %model: option<string>,
+        %provider: option<string>,
         %recipe: json,
         %sample: option<bool>,
-        %auto: option<bool>,
-        %provider: option<string>,
-        %model: option<string>,
         %workspace-id: string,
     }
 
@@ -604,10 +792,10 @@ interface %fill-run {
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
-        %run-id: string,
-        %offset: option<s64>,
         %limit: option<s64>,
+        %offset: option<s64>,
         %passages: option<bool>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -623,8 +811,8 @@ interface %fill-run {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %next-params {
-        %run-id: string,
         %max: option<s64>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -642,11 +830,11 @@ interface %fill-run {
     %passages: func(params: %passages-params) -> result<json, action-error>;
 
     record %review-params {
-        %run-id: string,
         %accept: option<list<string>>,
-        %reject: option<list<string>>,
-        %edits: option<json>,
         %all: option<bool>,
+        %edits: option<json>,
+        %reject: option<list<string>>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -764,9 +952,9 @@ interface %library-bib-file {
     use types.{json, action-error};
 
     record %link-params {
-        %path: string,
         %collection-id: option<string>,
         %options: option<json>,
+        %path: string,
         %workspace-id: string,
     }
 
@@ -782,8 +970,8 @@ interface %library-bib-file {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %sync-params {
-        %id: option<string>,
         %force: option<bool>,
+        %id: option<string>,
         %workspace-id: string,
     }
 
@@ -801,8 +989,8 @@ interface %library-bib-file {
     %unlink: func(params: %unlink-params) -> result<json, action-error>;
 
     record %update-params {
-        %id: string,
         %collection-id: option<string>,
+        %id: string,
         %options: option<json>,
         %paused: option<bool>,
         %workspace-id: string,
@@ -899,8 +1087,8 @@ interface %library-canvas {
     use types.{json, action-error};
 
     record %create-params {
-        %title: option<string>,
         %workspace-id: string,
+        %title: option<string>,
     }
 
     /// Create an empty canvas (version 1, no cards or connectors) with the given title, or none.
@@ -908,8 +1096,8 @@ interface %library-canvas {
     %create: func(params: %create-params) -> result<json, action-error>;
 
     record %delete-params {
-        %id: string,
         %workspace-id: string,
+        %id: string,
     }
 
     /// Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.
@@ -917,8 +1105,8 @@ interface %library-canvas {
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
-        %id: string,
         %workspace-id: string,
+        %id: string,
     }
 
     /// Read an explicit canvas with its title and document; null when there is none.
@@ -932,10 +1120,10 @@ interface %library-canvas {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %save-params {
+        %workspace-id: string,
         %id: option<string>,
         %title: option<string>,
         %doc: option<json>,
-        %workspace-id: string,
     }
 
     /// Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.
@@ -1322,9 +1510,9 @@ interface %library-endnote {
     use types.{json, action-error};
 
     record %configure-params {
-        %path: option<string>,
-        %options: option<json>,
         %enabled: option<bool>,
+        %options: option<json>,
+        %path: option<string>,
         %remove: option<bool>,
         %workspace-id: string,
     }
@@ -1334,8 +1522,8 @@ interface %library-endnote {
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
     record %import-params {
-        %path: string,
         %options: option<json>,
+        %path: string,
         %workspace-id: string,
     }
 
@@ -1811,6 +1999,49 @@ interface %library-inbox {
     /// Mutates.
     %add-undo: func(params: %add-undo-params) -> result<json, action-error>;
 
+    record %added-params {
+        %id: string,
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// An explicit Inbox item became an explicit library source: the item is read and remembers it, and the source goes on the reading list unless the user already gave it a status.
+    /// Mutates.
+    %added: func(params: %added-params) -> result<json, action-error>;
+
+    record %counts-params {
+        %since: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// The Inbox's unread items, those found since a time (milliseconds; the new ones since it was last looked at), how many senders deliver into it and when the latest item came.
+    %counts: func(params: %counts-params) -> result<json, action-error>;
+
+    record %items-params {
+        %subscription-id: option<string>,
+        %kind: option<string>,
+        %view: option<json>,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %keep: option<list<string>>,
+        %saved-by-you: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view.
+    %items: func(params: %items-params) -> result<json, action-error>;
+
+    record %mark-read-params {
+        %subscription-id: option<string>,
+        %kind: option<string>,
+        %saved-by-you: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Mark every unread Inbox item read, or those of one sender, one sender's kind or what the user saved. Returns how many.
+    /// Mutates.
+    %mark-read: func(params: %mark-read-params) -> result<json, action-error>;
+
     record %overview-params {
         %ids: list<string>,
         %workspace-id: string,
@@ -1828,6 +2059,18 @@ interface %library-inbox {
     /// Keep an explicit work (in the web search result shape) as an Inbox item saved by the user, with where it was found (origin). A work the library has is filled in from it instead. Returns where it is now and whether it existed.
     /// Mutates.
     %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %set-params {
+        %ids: list<string>,
+        %read: option<bool>,
+        %saved: option<bool>,
+        %dismissed: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Mark explicit Inbox items read or unread, saved for later or not, dismissed or back. Dismissing reads an item too. Returns how many changed.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
 
     record %state-params {
         %works: json,
@@ -2271,9 +2514,9 @@ interface %library-review {
     use types.{json, action-error};
 
     record %agreement-params {
+        %pilot-id: option<string>,
         %review-id: string,
         %stage: string,
-        %pilot-id: option<string>,
         %workspace-id: string,
     }
 
@@ -2281,9 +2524,9 @@ interface %library-review {
     %agreement: func(params: %agreement-params) -> result<json, action-error>;
 
     record %ai-audit-close-params {
-        %review-id: string,
-        %audit-id: string,
         %actor: string,
+        %audit-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2292,18 +2535,40 @@ interface %library-review {
     %ai-audit-close: func(params: %ai-audit-close-params) -> result<json, action-error>;
 
     record %ai-audit-draw-params {
-        %review-id: string,
-        %task: string,
-        %stage: string,
-        %percent: f64,
-        %minimum: f64,
         %actor: string,
+        %minimum: f64,
+        %percent: f64,
+        %review-id: string,
+        %stage: string,
+        %task: string,
         %workspace-id: string,
     }
 
     /// Draw a sample of AI-assisted decisions to check by hand. The review is named by its explicit reviewId.
     /// Mutates.
     %ai-audit-draw: func(params: %ai-audit-draw-params) -> result<json, action-error>;
+
+    record %ai-extract-params {
+        %workspace-id: string,
+        %review-id: string,
+        %record-id: string,
+        %form-id: string,
+    }
+
+    /// Ask the AI service to answer a record's extraction form from its full text, saving the answers as suggestions and logging the call. The review is named by its explicit reviewId.
+    /// Mutates.
+    %ai-extract: func(params: %ai-extract-params) -> result<json, action-error>;
+
+    record %ai-suggest-params {
+        %workspace-id: string,
+        %review-id: string,
+        %record-id: string,
+        %stage: string,
+    }
+
+    /// Ask the AI service for a record's screening decision at a stage, with a score and rationale, and log the call in the review's AI use. The review is named by its explicit reviewId.
+    /// Mutates.
+    %ai-suggest: func(params: %ai-suggest-params) -> result<json, action-error>;
 
     record %ai-use-params {
         %review-id: string,
@@ -2314,8 +2579,8 @@ interface %library-review {
     %ai-use: func(params: %ai-use-params) -> result<json, action-error>;
 
     record %analyse-params {
-        %review-id: string,
         %request: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2323,9 +2588,9 @@ interface %library-review {
     %analyse: func(params: %analyse-params) -> result<json, action-error>;
 
     record %analysis-save-params {
-        %review-id: string,
-        %analysis: json,
         %actor: string,
+        %analysis: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2334,9 +2599,9 @@ interface %library-review {
     %analysis-save: func(params: %analysis-save-params) -> result<json, action-error>;
 
     record %archive-params {
-        %review-id: string,
-        %archived: bool,
         %actor: string,
+        %archived: bool,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2345,12 +2610,12 @@ interface %library-review {
     %archive: func(params: %archive-params) -> result<json, action-error>;
 
     record %assign-params {
-        %review-id: string,
-        %stage: string,
-        %mode: string,
-        %reviewers: json,
-        %double: f64,
         %actor: string,
+        %double: f64,
+        %mode: string,
+        %review-id: string,
+        %reviewers: json,
+        %stage: string,
         %workspace-id: string,
     }
 
@@ -2359,9 +2624,9 @@ interface %library-review {
     %assign: func(params: %assign-params) -> result<json, action-error>;
 
     record %audit-params {
-        %review-id: string,
-        %offset: f64,
         %limit: f64,
+        %offset: f64,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2369,11 +2634,11 @@ interface %library-review {
     %audit: func(params: %audit-params) -> result<json, action-error>;
 
     record %batch-origin-params {
-        %review-id: string,
+        %actor: string,
         %batch-id: string,
         %group: string,
         %name: string,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2382,9 +2647,9 @@ interface %library-review {
     %batch-origin: func(params: %batch-origin-params) -> result<json, action-error>;
 
     record %batch-remove-params {
-        %review-id: string,
-        %batch-id: string,
         %actor: string,
+        %batch-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2393,11 +2658,11 @@ interface %library-review {
     %batch-remove: func(params: %batch-remove-params) -> result<json, action-error>;
 
     record %bundle-params {
+        %anonymise: bool,
+        %current: option<json>,
+        %plots: json,
         %review-id: string,
         %viewer: string,
-        %plots: json,
-        %current: option<json>,
-        %anonymise: bool,
         %workspace-id: string,
     }
 
@@ -2405,8 +2670,8 @@ interface %library-review {
     %bundle: func(params: %bundle-params) -> result<json, action-error>;
 
     record %chase-cancel-params {
-        %review-id: string,
         %job-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2415,10 +2680,10 @@ interface %library-review {
     %chase-cancel: func(params: %chase-cancel-params) -> result<json, action-error>;
 
     record %chase-import-params {
-        %review-id: string,
+        %actor: string,
         %job-id: string,
         %order-by-links: bool,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2427,9 +2692,9 @@ interface %library-review {
     %chase-import: func(params: %chase-import-params) -> result<json, action-error>;
 
     record %chase-start-params {
+        %direction: string,
         %review-id: string,
         %seed-ids: list<string>,
-        %direction: string,
         %workspace-id: string,
     }
 
@@ -2438,8 +2703,8 @@ interface %library-review {
     %chase-start: func(params: %chase-start-params) -> result<json, action-error>;
 
     record %chase-status-params {
-        %review-id: string,
         %job-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2463,12 +2728,12 @@ interface %library-review {
     %checklist: func(params: %checklist-params) -> result<json, action-error>;
 
     record %checklist-note-params {
-        %review-id: string,
-        %list: string,
-        %item: string,
-        %location: string,
-        %text: string,
         %actor: string,
+        %item: string,
+        %list: string,
+        %location: string,
+        %review-id: string,
+        %text: string,
         %workspace-id: string,
     }
 
@@ -2477,10 +2742,10 @@ interface %library-review {
     %checklist-note: func(params: %checklist-note-params) -> result<json, action-error>;
 
     record %complete-form-params {
-        %review-id: string,
-        %record-id: string,
-        %form-id: string,
         %actor: string,
+        %form-id: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2497,11 +2762,11 @@ interface %library-review {
     %conduct: func(params: %conduct-params) -> result<json, action-error>;
 
     record %conduct-dismiss-params {
-        %review-id: string,
-        %check: string,
-        %reason: string,
-        %dismissed: bool,
         %actor: string,
+        %check: string,
+        %dismissed: bool,
+        %reason: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2510,8 +2775,8 @@ interface %library-review {
     %conduct-dismiss: func(params: %conduct-dismiss-params) -> result<json, action-error>;
 
     record %conduct-retractions-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2520,9 +2785,9 @@ interface %library-review {
     %conduct-retractions: func(params: %conduct-retractions-params) -> result<json, action-error>;
 
     record %contact-save-params {
-        %review-id: string,
-        %contact: json,
         %actor: string,
+        %contact: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2531,8 +2796,8 @@ interface %library-review {
     %contact-save: func(params: %contact-save-params) -> result<json, action-error>;
 
     record %contacts-params {
-        %review-id: string,
         %record-id: option<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2548,8 +2813,8 @@ interface %library-review {
     %conversion-kinds: func(params: %conversion-kinds-params) -> result<json, action-error>;
 
     record %convert-params {
-        %review-id: string,
         %request: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2568,8 +2833,8 @@ interface %library-review {
     %create: func(params: %create-params) -> result<json, action-error>;
 
     record %criteria-suggestions-params {
-        %review-id: string,
         %question: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2577,8 +2842,8 @@ interface %library-review {
     %criteria-suggestions: func(params: %criteria-suggestions-params) -> result<json, action-error>;
 
     record %db-runs-params {
-        %review-id: string,
         %limit: f64,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2586,15 +2851,15 @@ interface %library-review {
     %db-runs: func(params: %db-runs-params) -> result<json, action-error>;
 
     record %decide-params {
-        %review-id: string,
+        %actor: string,
+        %evidence: json,
+        %note: string,
+        %other: string,
+        %reasons: list<string>,
         %record-ids: list<string>,
+        %review-id: string,
         %stage: string,
         %value: string,
-        %reasons: list<string>,
-        %other: string,
-        %note: string,
-        %evidence: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -2620,12 +2885,12 @@ interface %library-review {
     %duplicates: func(params: %duplicates-params) -> result<json, action-error>;
 
     record %enrich-params {
-        %review-id: string,
-        %record-id: string,
+        %actor: string,
         %fields: json,
         %from: string,
-        %actor: string,
+        %record-id: string,
         %replace: bool,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2634,8 +2899,8 @@ interface %library-review {
     %enrich: func(params: %enrich-params) -> result<json, action-error>;
 
     record %export-params {
-        %review-id: string,
         %kind: string,
+        %review-id: string,
         %viewer: string,
         %workspace-id: string,
     }
@@ -2653,18 +2918,18 @@ interface %library-review {
     %export-r: func(params: %export-r-params) -> result<json, action-error>;
 
     record %extract-params {
-        %review-id: string,
-        %record-id: string,
-        %form-id: string,
+        %actor: string,
         %field-id: string,
-        %value: option<json>,
-        %quote: option<string>,
+        %final: option<bool>,
+        %form-id: string,
         %page: option<f64>,
+        %quote: option<string>,
+        %record-id: string,
+        %review-id: string,
         %source-id: option<string>,
         %source-pos: option<json>,
         %suggested: option<bool>,
-        %final: option<bool>,
-        %actor: string,
+        %value: option<json>,
         %workspace-id: string,
     }
 
@@ -2673,8 +2938,8 @@ interface %library-review {
     %extract: func(params: %extract-params) -> result<json, action-error>;
 
     record %extraction-params {
-        %review-id: string,
         %record-id: string,
+        %review-id: string,
         %viewer: string,
         %workspace-id: string,
     }
@@ -2683,8 +2948,8 @@ interface %library-review {
     %extraction: func(params: %extraction-params) -> result<json, action-error>;
 
     record %fill-missing-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2693,10 +2958,10 @@ interface %library-review {
     %fill-missing: func(params: %fill-missing-params) -> result<json, action-error>;
 
     record %flags-clear-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %stage: string,
         %actor: string,
+        %record-ids: list<string>,
+        %review-id: string,
+        %stage: string,
         %workspace-id: string,
     }
 
@@ -2705,9 +2970,9 @@ interface %library-review {
     %flags-clear: func(params: %flags-clear-params) -> result<json, action-error>;
 
     record %form-preview-params {
-        %review-id: string,
-        %form: json,
         %answers: json,
+        %form: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2723,12 +2988,12 @@ interface %library-review {
     %form-templates: func(params: %form-templates-params) -> result<json, action-error>;
 
     record %fulltext-params {
-        %review-id: string,
-        %record-id: string,
-        %status: option<string>,
-        %reason: option<string>,
-        %source-id: option<string>,
         %actor: string,
+        %reason: option<string>,
+        %record-id: string,
+        %review-id: string,
+        %source-id: option<string>,
+        %status: option<string>,
         %workspace-id: string,
     }
 
@@ -2737,13 +3002,13 @@ interface %library-review {
     %fulltext: func(params: %fulltext-params) -> result<json, action-error>;
 
     record %fulltext-attach-params {
-        %review-id: string,
-        %record-id: string,
-        %path: string,
+        %actor: string,
         %name: string,
         %origin: string,
         %owned-temp: bool,
-        %actor: string,
+        %path: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2751,10 +3016,19 @@ interface %library-review {
     /// Mutates.
     %fulltext-attach: func(params: %fulltext-attach-params) -> result<json, action-error>;
 
-    record %fulltext-check-params {
+    record %fulltext-bytes-params {
+        %workspace-id: string,
         %review-id: string,
         %record-id: string,
+    }
+
+    /// Read a record's full-text file (the review's own, else its library source's) as bytes. The review is named by its explicit reviewId.
+    %fulltext-bytes: func(params: %fulltext-bytes-params) -> result<json, action-error>;
+
+    record %fulltext-check-params {
         %file: json,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2762,9 +3036,9 @@ interface %library-review {
     %fulltext-check: func(params: %fulltext-check-params) -> result<json, action-error>;
 
     record %fulltext-csv-read-params {
+        %files: json,
         %review-id: string,
         %text: string,
-        %files: json,
         %workspace-id: string,
     }
 
@@ -2772,9 +3046,9 @@ interface %library-review {
     %fulltext-csv-read: func(params: %fulltext-csv-read-params) -> result<json, action-error>;
 
     record %fulltext-detach-params {
-        %review-id: string,
-        %record-id: string,
         %actor: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2783,8 +3057,8 @@ interface %library-review {
     %fulltext-detach: func(params: %fulltext-detach-params) -> result<json, action-error>;
 
     record %fulltext-info-params {
-        %review-id: string,
         %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2792,8 +3066,8 @@ interface %library-review {
     %fulltext-info: func(params: %fulltext-info-params) -> result<json, action-error>;
 
     record %fulltext-match-params {
-        %review-id: string,
         %files: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2801,10 +3075,10 @@ interface %library-review {
     %fulltext-match: func(params: %fulltext-match-params) -> result<json, action-error>;
 
     record %fulltext-reconcile-params {
-        %review-id: string,
-        %record-id: string,
-        %choice: string,
         %actor: string,
+        %choice: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2813,9 +3087,9 @@ interface %library-review {
     %fulltext-reconcile: func(params: %fulltext-reconcile-params) -> result<json, action-error>;
 
     record %fulltext-to-library-params {
-        %review-id: string,
-        %record-id: string,
         %actor: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2841,9 +3115,9 @@ interface %library-review {
     %get: func(params: %get-params) -> result<json, action-error>;
 
     record %grade-delete-params {
-        %review-id: string,
-        %key: string,
         %actor: string,
+        %key: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2852,9 +3126,9 @@ interface %library-review {
     %grade-delete: func(params: %grade-delete-params) -> result<json, action-error>;
 
     record %grade-order-params {
-        %review-id: string,
-        %order: list<string>,
         %actor: string,
+        %order: list<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2863,8 +3137,8 @@ interface %library-review {
     %grade-order: func(params: %grade-order-params) -> result<json, action-error>;
 
     record %grade-outcome-params {
-        %review-id: string,
         %key: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2880,8 +3154,8 @@ interface %library-review {
     %grade-overview: func(params: %grade-overview-params) -> result<json, action-error>;
 
     record %grade-preview-params {
-        %review-id: string,
         %rating: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2889,9 +3163,9 @@ interface %library-review {
     %grade-preview: func(params: %grade-preview-params) -> result<json, action-error>;
 
     record %grade-set-params {
-        %review-id: string,
-        %rating: json,
         %actor: string,
+        %rating: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2908,8 +3182,8 @@ interface %library-review {
     %grade-sof: func(params: %grade-sof-params) -> result<json, action-error>;
 
     record %highlights-params {
-        %review-id: string,
         %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2917,11 +3191,11 @@ interface %library-review {
     %highlights: func(params: %highlights-params) -> result<json, action-error>;
 
     record %highlights-apply-params {
-        %review-id: string,
-        %record-id: string,
-        %upserts: json,
-        %deleted: list<string>,
         %actor: string,
+        %deleted: list<string>,
+        %record-id: string,
+        %review-id: string,
+        %upserts: json,
         %workspace-id: string,
     }
 
@@ -2930,10 +3204,10 @@ interface %library-review {
     %highlights-apply: func(params: %highlights-apply-params) -> result<json, action-error>;
 
     record %highlights-carry-params {
-        %review-id: string,
-        %record-id: string,
-        %carry: bool,
         %actor: string,
+        %carry: bool,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2942,13 +3216,13 @@ interface %library-review {
     %highlights-carry: func(params: %highlights-carry-params) -> result<json, action-error>;
 
     record %import-db-run-params {
+        %actor: string,
+        %batch: json,
+        %keys: option<list<string>>,
+        %only-new: option<bool>,
         %review-id: string,
         %run-id: string,
-        %batch: json,
-        %actor: string,
-        %keys: option<list<string>>,
         %search-id: option<string>,
-        %only-new: option<bool>,
         %workspace-id: string,
     }
 
@@ -2957,11 +3231,11 @@ interface %library-review {
     %import-db-run: func(params: %import-db-run-params) -> result<json, action-error>;
 
     record %import-file-params {
+        %actor: string,
+        %batch: json,
+        %file-name: string,
         %review-id: string,
         %text: string,
-        %file-name: string,
-        %batch: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -2970,10 +3244,10 @@ interface %library-review {
     %import-file: func(params: %import-file-params) -> result<json, action-error>;
 
     record %import-inbox-params {
-        %review-id: string,
-        %ids: list<string>,
-        %batch: json,
         %actor: string,
+        %batch: json,
+        %ids: list<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2982,11 +3256,11 @@ interface %library-review {
     %import-inbox: func(params: %import-inbox-params) -> result<json, action-error>;
 
     record %import-library-params {
-        %review-id: string,
+        %actor: string,
+        %batch: json,
         %ids: option<list<string>>,
         %query: option<json>,
-        %batch: json,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -2995,10 +3269,10 @@ interface %library-review {
     %import-library: func(params: %import-library-params) -> result<json, action-error>;
 
     record %import-records-params {
-        %review-id: string,
-        %records: json,
-        %batch: json,
         %actor: string,
+        %batch: json,
+        %records: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3016,11 +3290,11 @@ interface %library-review {
     %import-review: func(params: %import-review-params) -> result<json, action-error>;
 
     record %labels-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %add: list<string>,
-        %remove: list<string>,
         %actor: string,
+        %add: list<string>,
+        %record-ids: list<string>,
+        %remove: list<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3038,11 +3312,11 @@ interface %library-review {
     %link-changes: func(params: %link-changes-params) -> result<json, action-error>;
 
     record %link-confirm-params {
-        %review-id: string,
-        %record-id: string,
-        %source-id: string,
-        %origin: string,
         %actor: string,
+        %origin: string,
+        %record-id: string,
+        %review-id: string,
+        %source-id: string,
         %workspace-id: string,
     }
 
@@ -3051,8 +3325,8 @@ interface %library-review {
     %link-confirm: func(params: %link-confirm-params) -> result<json, action-error>;
 
     record %link-diff-params {
-        %review-id: string,
         %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3060,9 +3334,9 @@ interface %library-review {
     %link-diff: func(params: %link-diff-params) -> result<json, action-error>;
 
     record %link-library-params {
-        %review-id: string,
-        %record-ids: list<string>,
         %actor: string,
+        %record-ids: list<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3079,11 +3353,11 @@ interface %library-review {
     %link-pending: func(params: %link-pending-params) -> result<json, action-error>;
 
     record %link-reject-params {
-        %review-id: string,
-        %record-id: string,
-        %source-id: string,
-        %origin: string,
         %actor: string,
+        %origin: string,
+        %record-id: string,
+        %review-id: string,
+        %source-id: string,
         %workspace-id: string,
     }
 
@@ -3108,11 +3382,11 @@ interface %library-review {
     %link-suggestions-for-source: func(params: %link-suggestions-for-source-params) -> result<json, action-error>;
 
     record %link-take-params {
-        %review-id: string,
-        %record-id: string,
+        %actor: string,
         %fields: json,
         %origin: string,
-        %actor: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3121,9 +3395,9 @@ interface %library-review {
     %link-take: func(params: %link-take-params) -> result<json, action-error>;
 
     record %link-undo-params {
-        %review-id: string,
         %actor: string,
         %redo: bool,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3132,10 +3406,10 @@ interface %library-review {
     %link-undo: func(params: %link-undo-params) -> result<json, action-error>;
 
     record %link-unlink-params {
-        %review-id: string,
-        %record-id: string,
-        %origin: string,
         %actor: string,
+        %origin: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3152,8 +3426,8 @@ interface %library-review {
     %links-for-source: func(params: %links-for-source-params) -> result<json, action-error>;
 
     record %links-refresh-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3178,10 +3452,10 @@ interface %library-review {
     %lookup: func(params: %lookup-params) -> result<json, action-error>;
 
     record %migrate-params {
+        %actor: string,
+        %mapping: json,
         %review-id: string,
         %text: string,
-        %mapping: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3207,11 +3481,11 @@ interface %library-review {
     %moderators: func(params: %moderators-params) -> result<json, action-error>;
 
     record %note-params {
-        %review-id: string,
-        %record-id: string,
-        %text: string,
-        %note-id: option<string>,
         %actor: string,
+        %note-id: option<string>,
+        %record-id: string,
+        %review-id: string,
+        %text: string,
         %workspace-id: string,
     }
 
@@ -3228,12 +3502,12 @@ interface %library-review {
     %outcomes: func(params: %outcomes-params) -> result<json, action-error>;
 
     record %pair-resolve-params {
-        %review-id: string,
         %a: string,
+        %actor: string,
         %b: string,
         %choice: string,
         %keep: option<string>,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3242,9 +3516,9 @@ interface %library-review {
     %pair-resolve: func(params: %pair-resolve-params) -> result<json, action-error>;
 
     record %pairs-params {
-        %review-id: string,
-        %offset: f64,
         %limit: f64,
+        %offset: f64,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3261,12 +3535,12 @@ interface %library-review {
     %parse-selection: func(params: %parse-selection-params) -> result<json, action-error>;
 
     record %pilot-create-params {
-        %review-id: string,
-        %stage: string,
-        %size: f64,
-        %reviewers: list<string>,
-        %name: string,
         %actor: string,
+        %name: string,
+        %review-id: string,
+        %reviewers: list<string>,
+        %size: f64,
+        %stage: string,
         %workspace-id: string,
     }
 
@@ -3275,10 +3549,10 @@ interface %library-review {
     %pilot-create: func(params: %pilot-create-params) -> result<json, action-error>;
 
     record %pilot-set-params {
-        %review-id: string,
-        %pilot-id: string,
-        %open: bool,
         %actor: string,
+        %open: bool,
+        %pilot-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3287,9 +3561,9 @@ interface %library-review {
     %pilot-set: func(params: %pilot-set-params) -> result<json, action-error>;
 
     record %preview-file-params {
+        %file-name: string,
         %review-id: string,
         %text: string,
-        %file-name: string,
         %workspace-id: string,
     }
 
@@ -3313,8 +3587,8 @@ interface %library-review {
     %protocol-doc: func(params: %protocol-doc-params) -> result<json, action-error>;
 
     record %protocol-impact-params {
-        %review-id: string,
         %protocol: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3322,9 +3596,9 @@ interface %library-review {
     %protocol-impact: func(params: %protocol-impact-params) -> result<json, action-error>;
 
     record %protocol-register-params {
-        %review-id: string,
-        %registration: json,
         %actor: string,
+        %registration: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3333,11 +3607,11 @@ interface %library-review {
     %protocol-register: func(params: %protocol-register-params) -> result<json, action-error>;
 
     record %protocol-save-params {
-        %review-id: string,
-        %protocol: json,
-        %note: string,
         %actor: string,
+        %note: string,
+        %protocol: json,
         %rescreen: bool,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3346,8 +3620,8 @@ interface %library-review {
     %protocol-save: func(params: %protocol-save-params) -> result<json, action-error>;
 
     record %protocol-unregister-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3356,10 +3630,10 @@ interface %library-review {
     %protocol-unregister: func(params: %protocol-unregister-params) -> result<json, action-error>;
 
     record %queue-params {
+        %filter: string,
         %review-id: string,
         %stage: string,
         %viewer: string,
-        %filter: string,
         %workspace-id: string,
     }
 
@@ -3367,8 +3641,8 @@ interface %library-review {
     %queue: func(params: %queue-params) -> result<json, action-error>;
 
     record %record-params {
-        %review-id: string,
         %record-id: string,
+        %review-id: string,
         %stage: string,
         %viewer: string,
         %workspace-id: string,
@@ -3378,10 +3652,10 @@ interface %library-review {
     %record: func(params: %record-params) -> result<json, action-error>;
 
     record %record-edit-params {
-        %review-id: string,
-        %record-id: string,
-        %fields: json,
         %actor: string,
+        %fields: json,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3390,11 +3664,11 @@ interface %library-review {
     %record-edit: func(params: %record-edit-params) -> result<json, action-error>;
 
     record %record-origin-params {
-        %review-id: string,
-        %record-ids: list<string>,
+        %actor: string,
         %group: string,
         %name: string,
-        %actor: string,
+        %record-ids: list<string>,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3403,8 +3677,8 @@ interface %library-review {
     %record-origin: func(params: %record-origin-params) -> result<json, action-error>;
 
     record %records-params {
-        %review-id: string,
         %query: json,
+        %review-id: string,
         %viewer: string,
         %workspace-id: string,
     }
@@ -3413,11 +3687,11 @@ interface %library-review {
     %records: func(params: %records-params) -> result<json, action-error>;
 
     record %records-remove-params {
-        %review-id: string,
+        %actor: string,
+        %reason: string,
         %record-ids: list<string>,
         %removed: bool,
-        %reason: string,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3426,9 +3700,9 @@ interface %library-review {
     %records-remove: func(params: %records-remove-params) -> result<json, action-error>;
 
     record %rename-params {
-        %review-id: string,
-        %name: string,
         %actor: string,
+        %name: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3437,10 +3711,10 @@ interface %library-review {
     %rename: func(params: %rename-params) -> result<json, action-error>;
 
     record %reopen-params {
-        %review-id: string,
-        %record-id: string,
-        %stage: string,
         %actor: string,
+        %record-id: string,
+        %review-id: string,
+        %stage: string,
         %workspace-id: string,
     }
 
@@ -3449,8 +3723,8 @@ interface %library-review {
     %reopen: func(params: %reopen-params) -> result<json, action-error>;
 
     record %report-export-params {
-        %review-id: string,
         %kind: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3458,14 +3732,14 @@ interface %library-review {
     %report-export: func(params: %report-export-params) -> result<json, action-error>;
 
     record %resolve-params {
-        %review-id: string,
+        %actor: string,
+        %note: string,
+        %other: string,
+        %reasons: list<string>,
         %record-id: string,
+        %review-id: string,
         %stage: string,
         %value: string,
-        %reasons: list<string>,
-        %other: string,
-        %note: string,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3474,10 +3748,10 @@ interface %library-review {
     %resolve: func(params: %resolve-params) -> result<json, action-error>;
 
     record %retract-params {
-        %review-id: string,
-        %record-id: string,
-        %event-id: string,
         %actor: string,
+        %event-id: string,
+        %record-id: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3494,12 +3768,12 @@ interface %library-review {
     %revman-export: func(params: %revman-export-params) -> result<json, action-error>;
 
     record %rob-analyse-params {
-        %review-id: string,
-        %outcome: string,
-        %timepoint: string,
-        %options: json,
-        %subgroups: bool,
         %mode: string,
+        %options: json,
+        %outcome: string,
+        %review-id: string,
+        %subgroups: bool,
+        %timepoint: string,
         %workspace-id: string,
     }
 
@@ -3507,15 +3781,15 @@ interface %library-review {
     %rob-analyse: func(params: %rob-analyse-params) -> result<json, action-error>;
 
     record %rob-answer-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
+        %actor: string,
         %domain: string,
         %question: option<string>,
-        %value: string,
-        %actor: string,
         %reason: option<string>,
+        %result: string,
+        %review-id: string,
+        %study-id: string,
         %support: option<string>,
+        %value: string,
         %workspace-id: string,
     }
 
@@ -3524,9 +3798,9 @@ interface %library-review {
     %rob-answer: func(params: %rob-answer-params) -> result<json, action-error>;
 
     record %rob-assessment-params {
+        %result: string,
         %review-id: string,
         %study-id: string,
-        %result: string,
         %viewer: string,
         %workspace-id: string,
     }
@@ -3535,11 +3809,11 @@ interface %library-review {
     %rob-assessment: func(params: %rob-assessment-params) -> result<json, action-error>;
 
     record %rob-complete-params {
+        %actor: string,
+        %complete: bool,
+        %result: string,
         %review-id: string,
         %study-id: string,
-        %result: string,
-        %complete: bool,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3548,12 +3822,12 @@ interface %library-review {
     %rob-complete: func(params: %rob-complete-params) -> result<json, action-error>;
 
     record %rob-evidence-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
+        %actor: string,
         %evidence: json,
         %removed: bool,
-        %actor: string,
+        %result: string,
+        %review-id: string,
+        %study-id: string,
         %workspace-id: string,
     }
 
@@ -3562,13 +3836,13 @@ interface %library-review {
     %rob-evidence: func(params: %rob-evidence-params) -> result<json, action-error>;
 
     record %rob-final-params {
+        %actor: string,
+        %domain: string,
+        %note: string,
+        %result: string,
         %review-id: string,
         %study-id: string,
-        %result: string,
-        %domain: string,
         %value: string,
-        %note: string,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3577,8 +3851,8 @@ interface %library-review {
     %rob-final: func(params: %rob-final-params) -> result<json, action-error>;
 
     record %rob-migrate-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3596,10 +3870,10 @@ interface %library-review {
     %rob-overview: func(params: %rob-overview-params) -> result<json, action-error>;
 
     record %rob-plots-params {
+        %options: option<json>,
+        %result: option<string>,
         %review-id: string,
         %tool-id: string,
-        %result: option<string>,
-        %options: option<json>,
         %workspace-id: string,
     }
 
@@ -3607,9 +3881,9 @@ interface %library-review {
     %rob-plots: func(params: %rob-plots-params) -> result<json, action-error>;
 
     record %rob-setup-params {
+        %actor: string,
         %review-id: string,
         %setup: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3618,10 +3892,10 @@ interface %library-review {
     %rob-setup: func(params: %rob-setup-params) -> result<json, action-error>;
 
     record %rob-study-params {
+        %actor: string,
+        %plan: json,
         %review-id: string,
         %study-id: string,
-        %plan: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3630,9 +3904,9 @@ interface %library-review {
     %rob-study: func(params: %rob-study-params) -> result<json, action-error>;
 
     record %rob-tool-delete-params {
+        %actor: string,
         %review-id: string,
         %tool-id: string,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3641,9 +3915,9 @@ interface %library-review {
     %rob-tool-delete: func(params: %rob-tool-delete-params) -> result<json, action-error>;
 
     record %rob-tool-save-params {
+        %actor: string,
         %review-id: string,
         %tool: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3660,9 +3934,9 @@ interface %library-review {
     %rob-tools: func(params: %rob-tools-params) -> result<json, action-error>;
 
     record %search-peer-review-params {
-        %review-id: string,
-        %entry: json,
         %actor: string,
+        %entry: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3671,9 +3945,9 @@ interface %library-review {
     %search-peer-review: func(params: %search-peer-review-params) -> result<json, action-error>;
 
     record %search-prior-params {
-        %review-id: string,
-        %entry: json,
         %actor: string,
+        %entry: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3690,9 +3964,9 @@ interface %library-review {
     %search-report: func(params: %search-report-params) -> result<json, action-error>;
 
     record %search-save-params {
+        %actor: string,
         %review-id: string,
         %search: json,
-        %actor: string,
         %workspace-id: string,
     }
 
@@ -3701,9 +3975,9 @@ interface %library-review {
     %search-save: func(params: %search-save-params) -> result<json, action-error>;
 
     record %search-source-params {
-        %review-id: string,
-        %detail: json,
         %actor: string,
+        %detail: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3712,11 +3986,11 @@ interface %library-review {
     %search-source: func(params: %search-source-params) -> result<json, action-error>;
 
     record %selection-targets-params {
+        %focus: option<json>,
+        %forms: json,
         %review-id: string,
         %text: string,
-        %forms: json,
         %values: json,
-        %focus: option<json>,
         %workspace-id: string,
     }
 
@@ -3741,8 +4015,8 @@ interface %library-review {
     %studies: func(params: %studies-params) -> result<json, action-error>;
 
     record %studies-export-params {
-        %review-id: string,
         %format: string,
+        %review-id: string,
         %which: string,
         %workspace-id: string,
     }
@@ -3751,10 +4025,10 @@ interface %library-review {
     %studies-export: func(params: %studies-export-params) -> result<json, action-error>;
 
     record %study-link-params {
-        %review-id: string,
-        %record-id: string,
-        %study-of: option<string>,
         %actor: string,
+        %record-id: string,
+        %review-id: string,
+        %study-of: option<string>,
         %workspace-id: string,
     }
 
@@ -3763,8 +4037,8 @@ interface %library-review {
     %study-link: func(params: %study-link-params) -> result<json, action-error>;
 
     record %synthesis-params {
-        %review-id: string,
         %request: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3772,9 +4046,9 @@ interface %library-review {
     %synthesis: func(params: %synthesis-params) -> result<json, action-error>;
 
     record %team-save-params {
-        %review-id: string,
-        %members: json,
         %actor: string,
+        %members: json,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3792,8 +4066,8 @@ interface %library-review {
     %template-read: func(params: %template-read-params) -> result<json, action-error>;
 
     record %undo-params {
-        %review-id: string,
         %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3802,10 +4076,10 @@ interface %library-review {
     %undo: func(params: %undo-params) -> result<json, action-error>;
 
     record %xpilot-close-params {
-        %review-id: string,
+        %actor: string,
         %pilot-id: string,
         %piloted: bool,
-        %actor: string,
+        %review-id: string,
         %workspace-id: string,
     }
 
@@ -3814,11 +4088,11 @@ interface %library-review {
     %xpilot-close: func(params: %xpilot-close-params) -> result<json, action-error>;
 
     record %xpilot-create-params {
-        %review-id: string,
-        %size: f64,
+        %actor: string,
         %extractors: list<string>,
         %form-ids: list<string>,
-        %actor: string,
+        %review-id: string,
+        %size: f64,
         %workspace-id: string,
     }
 
@@ -4357,16 +4631,16 @@ interface %library-zotero {
     use types.{json, action-error};
 
     record %configure-params {
-        %options: option<json>,
-        %token: option<string>,
-        %port: option<s64>,
         %library-i-d: option<s64>,
+        %options: option<json>,
         %paused: option<bool>,
-        %write-back: option<bool>,
-        %write-back-all: option<bool>,
+        %port: option<s64>,
         %remove: option<bool>,
+        %token: option<string>,
         %token-from: option<list<string>>,
         %workspace-id: string,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
     }
 
     /// Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.
@@ -4374,18 +4648,18 @@ interface %library-zotero {
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
     record %import-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Import from the Zotero database with the chosen options; its progress is readable while it runs.
@@ -4393,18 +4667,18 @@ interface %library-zotero {
     %import: func(params: %import-params) -> result<json, action-error>;
 
     record %items-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Every top-level item in the Zotero database, for choosing papers one by one.
@@ -4435,18 +4709,18 @@ interface %library-zotero {
     %plugin-sync: func(params: %plugin-sync-params) -> result<json, action-error>;
 
     record %preview-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.
@@ -4516,6 +4790,350 @@ interface %link {
 
     /// Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.
     %targets: func(params: %targets-params) -> result<json, action-error>;
+}
+
+interface %literature-connector {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %force: option<bool>,
+    }
+
+    /// Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.
+    /// Mutates.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %rollback-params {
+        %workspace-id: string,
+    }
+
+    /// Go back to the connectors before the last downloaded update (or the ones built into Key).
+    /// Mutates.
+    %rollback: func(params: %rollback-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %literature-estimate {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %request-id: string,
+    }
+
+    /// Stop the estimate with this request id.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %get-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %per-concept: option<bool>,
+        %request-id: option<string>,
+    }
+
+    /// How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-options {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %keys: option<json>,
+        %mailto: option<string>,
+        %update-url: option<string>,
+        %connectors-dir: option<string>,
+    }
+
+    /// Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %literature-problem {
+    use types.{json, action-error};
+
+    record %create-params {
+        %workspace-id: string,
+        %connector: string,
+        %error: option<string>,
+    }
+
+    /// An address for reporting a database's problem, with its last error.
+    %create: func(params: %create-params) -> result<json, action-error>;
+}
+
+interface %literature-query {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %text: string,
+        %default-field: option<string>,
+    }
+
+    /// Key's Boolean search syntax into a tree, or the problem and where it is.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %format-params {
+        %workspace-id: string,
+        %tree: json,
+        %default-field: option<string>,
+    }
+
+    /// A search tree as Key's Boolean search syntax.
+    %format: func(params: %format-params) -> result<json, action-error>;
+
+    record %import-params {
+        %workspace-id: string,
+        %text: string,
+        %dialect: option<string>,
+    }
+
+    /// A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.
+    %import: func(params: %import-params) -> result<json, action-error>;
+}
+
+interface %literature-recall {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %run-id: string,
+        %seeds: json,
+    }
+
+    /// Which known works (by DOI or title) a run found, overall and per database.
+    %check: func(params: %check-params) -> result<json, action-error>;
+}
+
+interface %literature-record {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+        %key: string,
+    }
+
+    /// One merged work of a run with every database's version of it.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-report {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+        %format: option<string>,
+    }
+
+    /// A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-result {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %run-id: string,
+        %keys: list<string>,
+        %collection-id: option<string>,
+        %lookup: option<bool>,
+        %tag: option<string>,
+        %label: option<string>,
+    }
+
+    /// Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+        %run-id: string,
+        %dedupe: option<bool>,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %connector: option<string>,
+    }
+
+    /// A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-run {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+    }
+
+    /// The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+        %limit: option<s64>,
+    }
+
+    /// The workspace's recent searches, newest first.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-saved {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Forget a saved search; its past runs stay.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's saved searches with when each last ran and how many works were new.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %id: string,
+        %limit: option<s64>,
+        %background: option<bool>,
+        %allow: option<list<string>>,
+        %saved-id: option<string>,
+    }
+
+    /// Run a saved search again, marking the works that are new since it last ran.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %id: option<string>,
+        %name: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+    }
+
+    /// Save the search under a name (with id, replace that saved search).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %literature-search {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %run-id: string,
+    }
+
+    /// Stop a running search; what came in so far stays.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %run-id: string,
+        %connector: option<string>,
+        %limit: option<s64>,
+    }
+
+    /// Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %start-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %label: option<string>,
+        %limit: option<s64>,
+        %background: option<bool>,
+        %allow: option<list<string>>,
+        %saved-id: option<string>,
+    }
+
+    /// Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.
+    /// Mutates.
+    %start: func(params: %start-params) -> result<json, action-error>;
+}
+
+interface %literature-strategy {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: option<string>,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %label: option<string>,
+        %format: option<string>,
+    }
+
+    /// The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-term {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %text: string,
+        %connectors: option<list<string>>,
+    }
+
+    /// Subject headings for the words, where a database offers them; empty otherwise.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-translation {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+    }
+
+    /// The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).
+    %list: func(params: %list-params) -> result<json, action-error>;
 }
 
 interface %metadata {
@@ -5179,6 +5797,11 @@ world catalogue {
     import %annotation-highlight;
     import %database;
     import %database-formula;
+    import %feeds;
+    import %feeds-environment;
+    import %feeds-opml;
+    import %feeds-retention;
+    import %feeds-subscription;
     import %fill;
     import %fill-cell;
     import %fill-driver;
@@ -5235,6 +5858,21 @@ world catalogue {
     import %library-workspace;
     import %library-zotero;
     import %link;
+    import %literature-connector;
+    import %literature-estimate;
+    import %literature-options;
+    import %literature-problem;
+    import %literature-query;
+    import %literature-recall;
+    import %literature-record;
+    import %literature-report;
+    import %literature-result;
+    import %literature-run;
+    import %literature-saved;
+    import %literature-search;
+    import %literature-strategy;
+    import %literature-term;
+    import %literature-translation;
     import %metadata;
     import %metadata-citations-by-year;
     import %metadata-metrics;
