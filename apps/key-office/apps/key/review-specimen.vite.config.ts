@@ -1,0 +1,28 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import { resolve } from "node:path";
+
+// Development-only review specimen (plugins/org.key.review/ui/specimen): the review tab over a
+// fixture, for scripts/review-specimen.cjs. It does not launch Electron or contact the host.
+const specimen = resolve(__dirname, "../../../../plugins/org.key.review/ui/specimen");
+export default defineConfig({
+  root: specimen,
+  base: "./",
+  plugins: [react()],
+  resolve: {
+    dedupe: ["react", "react-dom", "pdfjs-dist"],
+    alias: {
+      "@key-reader": resolve(__dirname, "../../../key/src"),
+      "@key/design-system": resolve(__dirname, "../../packages/design-system/src"),
+      "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),
+      "@key/office-kit": resolve(__dirname, "../../packages/office-kit/src"),
+      "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
+      "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
+      "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
+      react: resolve(__dirname, "../../node_modules/react"),
+      "react-dom": resolve(__dirname, "../../node_modules/react-dom"),
+    },
+  },
+  build: { rollupOptions: { input: resolve(specimen, "index.html") } },
+  server: { host: "127.0.0.1", port: 5219, strictPort: true, fs: { allow: [resolve(__dirname, "../../../..")] } },
+});
