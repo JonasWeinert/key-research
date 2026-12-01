@@ -58,6 +58,37 @@ fn the_kernel_refuses_bib_files_and_auto_exports_while_it_is_off() {
     );
 }
 
+/// Every citation-key action, which the core citations plugin owns (the layer map,
+/// docs/architecture/plugins.md §1): BibTeX files being off refuses none of them.
+const CITATION_KEY_ACTIONS: [&str; 8] = [
+    "library.citationKey.get",
+    "library.citationKey.sources",
+    "library.citationKey.set",
+    "library.citationKey.pin",
+    "library.citationKey.regenerate",
+    "library.citationKey.pattern",
+    "library.citationKey.setPattern",
+    "library.citationKey.preview",
+];
+
+#[test]
+fn citation_keys_are_the_core_citations_plugins_and_work_while_bibtex_is_off() {
+    let mut k = kernel();
+    let w = json!({"workspaceId": "w1"});
+    k.disable("org.key.bibtex").unwrap();
+    for action in CITATION_KEY_ACTIONS {
+        let (route, owner, verdict) = decide(&mut k, action, w.clone());
+        assert_eq!(owner.as_deref(), Some("org.key.citations"), "{action}");
+        assert_eq!(route, Some(Route::Desktop), "{action}");
+        assert_ne!(verdict, "plugin_disabled", "{action}");
+    }
+    assert_eq!(decide(&mut k, "library.autoExport.targets", w.clone()).2, "plugin_disabled");
+    k.enable("org.key.bibtex").unwrap();
+    for action in CITATION_KEY_ACTIONS {
+        assert_eq!(decide(&mut k, action, w.clone()).1.as_deref(), Some("org.key.citations"), "{action}");
+    }
+}
+
 /// Waits up to `limit` for `done`.
 fn eventually(limit: Duration, done: impl Fn() -> bool) -> bool {
     let start = Instant::now();

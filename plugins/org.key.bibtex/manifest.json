@@ -327,16 +327,11 @@
   },
   "owns": {
     "actions": [
-      "library.citationKey.*",
       "library.autoExport.*",
       "library.bibFile.*"
     ],
-    "paths": [
-      "apps/key-office/apps/key/src/renderer/citation-keys.tsx"
-    ],
     "crates": [
-      "key-bibsync",
-      "key-biblio"
+      "key-bibsync"
     ]
   }
 }

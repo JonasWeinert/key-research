@@ -1,6 +1,7 @@
 //! Bibliography files: import (with preview, progress and undo), export, quick copy and citation
 //! keys. Each action names its workspace, sources and files explicitly; key-biblio and key-store
-//! keep parsing, matching, journaling, key patterns and writes. Automatic exports are
+//! keep parsing, matching, journaling, key patterns and writes. Citation keys are the core
+//! org.key.citations' and work while BibTeX files is off; automatic exports are
 //! org.key.bibtex's (plugins/org.key.bibtex/manifest.json).
 use crate::desktop::{Definition, input};
 use crate::files::def;

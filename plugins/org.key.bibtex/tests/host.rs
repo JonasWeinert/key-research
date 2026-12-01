@@ -51,6 +51,33 @@ mod tests {
         });
     }
 
+    /// Citation keys are the core citations plugin's: with BibTeX files off, every
+    /// `library.citationKey.*` action still runs on the host, while the plugin's own are refused.
+    #[test]
+    fn citation_key_actions_work_while_bibtex_is_off() {
+        with_workspace_action_host(false, |_, legacy, reply| {
+            let run = |action: &str, params: Value| ok(reply, action, params);
+            legacy("store_index_control", json!({"action":"pause"}));
+            run("library.bibliography.import", json!({"text":"@article{lovelace1843,\n  title = {Notes on the Analytical Engine},\n  author = {Lovelace, Ada},\n  year = {1843}\n}\n","fileName":"refs.bib"}));
+            let id = run("library.source.list", json!({}))["items"][0]["id"].as_str().unwrap().to_string();
+            legacy("plugins_state", json!({"disabled":["org.key.bibtex"]}));
+            assert_ne!(reply("library.autoExport.targets", json!({}))["ok"], true, "its own actions are refused");
+            assert_ne!(reply("library.bibFile.list", json!({}))["ok"], true, "its own actions are refused");
+            assert!(run("library.citationKey.get", json!({"id":id})).is_object());
+            run("library.citationKey.set", json!({"id":id,"key":"ada1843","pinned":true}));
+            assert!(run("library.citationKey.get", json!({"id":id})).to_string().contains("ada1843"));
+            assert_eq!(run("library.citationKey.sources", json!({"keys":["ada1843","nobody"]})), json!([id, null]));
+            run("library.citationKey.pin", json!({"id":id,"pinned":false}));
+            run("library.citationKey.regenerate", json!({"ids":[id]}));
+            assert!(!run("library.citationKey.get", json!({"id":id})).to_string().contains("ada1843"));
+            assert!(run("library.citationKey.pattern", json!({}))["pattern"].is_string());
+            assert!(run("library.citationKey.preview", json!({"pattern":"auth.lower + year"})).is_object());
+            assert_eq!(run("library.citationKey.setPattern", json!({"pattern":"auth + year","regenerate":true}))["pattern"], "auth + year");
+            legacy("plugins_state", json!({"disabled":[]}));
+            assert_eq!(run("library.autoExport.targets", json!({})), json!([]));
+        });
+    }
+
     #[test]
     fn a_linked_files_pdf_is_attached_through_the_librarys_seam() {
         with_workspace_action_host(false, |_, legacy, reply| {

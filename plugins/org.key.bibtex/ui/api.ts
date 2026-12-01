@@ -1,6 +1,7 @@
 // org.key.bibtex's host actions: linking a .bib file (JabRef, BibDesk; both ways).
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { plural, type SyncConflict } from "../../../apps/key-office/apps/key/src/renderer/reference-managers-api";
+import type { AutoExportTarget } from "../../../apps/key-office/apps/key/src/renderer/BiblioSheets";
 
 // ── Linked .bib files (JabRef, BibDesk) ───────────────────────────────────────
 
@@ -57,4 +58,16 @@ export function bibReportLine(report: BibLinkReport): string {
     report.conflictCount && `${plural(report.conflictCount, "conflict")}`,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Nothing changed";
+}
+
+// ── Automatic exports ────────────────────────────────────────────────────────
+
+/** `org.key.bibtex.autoExport`: keeping a file exported, for the export sheet's "Keep
+ *  exported…" (org.key.citations). Absent while BibTeX files is off. */
+export interface AutoExportSeam {
+  /** Keeps the file at `path` exported (the whole library, or a collection) and writes it now. */
+  keep(
+    workspaceId: string,
+    target: { collectionId: string | null; format: string; path: string; options: unknown },
+  ): Promise<AutoExportTarget>;
 }

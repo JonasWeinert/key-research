@@ -10,7 +10,7 @@ import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
-import { CitationKeyRow } from "./citation-keys";
+import type { CitationKeysSeam } from "./citation-keys";
 import { Icon } from "./icons";
 import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
 import { ProgressRing } from "./index-activity";
@@ -102,6 +102,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [moreFields, setMoreFields] = useState(false);
   // Filled cells' marks, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
+  const CitationKeyRow = useSeam<CitationKeysSeam>("org.key.citations.keys")?.CitationKeyRow;
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
@@ -491,7 +492,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             <Creators creators={source.creators} onCommit={(creators) => void save({ creators })} />
           </div>
           {shown.map(([key, label, kind]) => key === "citationKey" ? (
-            <CitationKeyRow key={key} invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
+            CitationKeyRow && <CitationKeyRow key={key} invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
           ) : (
             <FieldRow
               key={key}

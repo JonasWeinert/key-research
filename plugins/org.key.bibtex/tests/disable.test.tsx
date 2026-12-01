@@ -8,9 +8,13 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { addManagers } from "../../../apps/key-office/apps/key/src/renderer/contributions/add-managers";
 import { contributedSettingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { seam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { statusItems } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 
 const electron = vi.hoisted(() => ({ app: { on: vi.fn(), off: vi.fn() } }));
 vi.mock("electron", () => electron);
+// The export sheet drawn in place, without the window's drawer.
+vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: unknown }) => children }));
 
 (globalThis as { key?: object }).key = { on: () => () => {} };
 beforeAll(async () => {
@@ -23,22 +27,31 @@ const ID = "org.key.bibtex";
 const surfaces = () => ({
   add: addManagers.all().filter((c) => c.owner === ID).map((c) => c.data.id),
   settings: contributedSettingsSections("workspace", "zotero").some((s) => s.id === "workspace.zotero.bib"),
+  // Automatic exports: their section of Citations & export, the failing-export status item and
+  // the export sheet's "Keep exported…" (the seam).
+  autoExport: [
+    contributedSettingsSections("workspace", "citations").some((s) => s.id === "workspace.citations.autoexport"),
+    statusItems.all().some((s) => s.owner === ID && s.data.id === "autoexport"),
+    !!seam("org.key.bibtex.autoExport"),
+  ],
 });
+const ON = { add: ["bib"], settings: true, autoExport: [true, true, true] };
+const OFF = { add: [], settings: false, autoExport: [false, false, false] };
 
 it("loads from the package through the shell's plugin index", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.bibtex/ui/index.tsx"))).toBe(true);
-  expect(surfaces()).toEqual({ add: ["bib"], settings: true });
+  expect(surfaces()).toEqual(ON);
 });
 
-it("hides its tile and settings while it is off, keeps the other managers, and brings them back", async () => {
+it("hides its tile, settings and automatic exports while it is off, keeps the other managers, and brings them back", async () => {
   await kernelPlugins.setEnabled({ pluginId: ID, enabled: false });
   expect(isPluginEnabled(ID)).toBe(false);
-  expect(surfaces()).toEqual({ add: [], settings: false });
+  expect(surfaces()).toEqual(OFF);
   expect(addManagers.all().map((m) => m.data.id)).toContain("mendeley");
   expect(addManagers.all().map((m) => m.data.id)).not.toContain("bib");
   await kernelPlugins.setEnabled({ pluginId: ID, enabled: true });
-  expect(surfaces()).toEqual({ add: ["bib"], settings: true });
+  expect(surfaces()).toEqual(ON);
 });
 
 it("stops main's sync timer with the plugin and starts it again", async () => {
@@ -72,4 +85,41 @@ it("stops main's sync timer with the plugin and starts it again", async () => {
   expect(replyAs).toHaveBeenCalled();
   await plugins.stop();
   vi.useRealTimers();
+});
+
+it("keeps citation keys, which are the core citations plugin's, while it is off", async () => {
+  await kernelPlugins.setEnabled({ pluginId: ID, enabled: false });
+  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.keys"]);
+  expect(seam("org.key.citations.keys")).toBeDefined();
+  expect(seam("org.key.citations.export")).toBeDefined();
+  await kernelPlugins.setEnabled({ pluginId: ID, enabled: true });
+  expect(contributedSettingsSections("workspace", "citations").map((s) => s.id)).toEqual(["workspace.citations.keys", "workspace.citations.autoexport"]);
+});
+
+it("offers the export sheet's \"Keep exported…\" only while it is on", async () => {
+  const React = await import("react");
+  const { act } = React;
+  const { createRoot } = await import("react-dom/client");
+  const { BiblioSheets, openBibExport } = await import("../../../apps/key-office/apps/key/src/renderer/BiblioSheets");
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const invoke = (async () => []) as never;
+  // The sheet lists the workspace's collections; this window has none.
+  const key = globalThis as { key?: Record<string, unknown> };
+  key.key = { ...key.key, action: async () => [] };
+  // The sheet is drawn over the window (a portal on the body).
+  const keep = () => [...document.body.querySelectorAll("button")].some((b) => b.textContent?.includes("Keep exported"));
+  await act(async () => root.render(React.createElement(BiblioSheets, { invoke, workspaceId: "w1" })));
+  await act(async () => openBibExport({}));
+  expect(document.body.textContent).toContain("Export references");
+  expect(keep()).toBe(true);
+  await act(async () => void (await kernelPlugins.setEnabled({ pluginId: ID, enabled: false })));
+  expect(keep()).toBe(false);
+  expect(document.body.textContent).toContain("Export references");
+  await act(async () => void (await kernelPlugins.setEnabled({ pluginId: ID, enabled: true })));
+  expect(keep()).toBe(true);
+  await act(async () => root.unmount());
+  container.remove();
 });
