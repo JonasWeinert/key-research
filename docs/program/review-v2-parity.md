@@ -210,7 +210,7 @@ library's ⌘Z hook `library_journal_step` is the plugin's again (link changes u
 |---|---|---|
 | Extraction answers of v1 forms (`extract.value`, `.final`, `.complete`: values, quotes, pages, positions) | journal | the extraction databases (form = schema; per-reviewer entries and evidence as hidden columns) |
 | v1-model risk-of-bias answers (`rob.*`: several assessors and blinding, custom tools, study plans, quotes, completion; actions `review.rob.overview`, `.assessment`, `.classicAnswer`, `.final`, `.classicSetup`, `.classicTools`, `.plots`, `.toolSave`, `.toolDelete`, `.study`, `.evidence`, `.complete`) | journal | v2's RoB databases; custom tools saved there are not yet offered by `review.rob.tools`/`.setup` |
-| GRADE ratings and order (`grade.set`, `grade.order`) | journal | the spec beside `review.grade` |
+| GRADE ratings and order | **moved**: the review's GRADE database (`databases.grade`: outcome, key, certainty, rating as audited JSON, position); the rating column's history is the ratings' history | `port::tests_certainty::grade_round_trips_through_its_database` |
 
 ## 2. UI entry points
 
@@ -273,8 +273,10 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 
 ## 8. Still to do on the engine side (this branch)
 - Move the journal-held data above into databases (extraction answers of v1 forms, the v1-model
-  RoB answers, GRADE ratings) and offer custom RoB tools in `review.rob.tools`/`.setup`.
-- CASP wording: there is no CASP package yet and no PDF text extractor on this Mac (pdftotext is
+  RoB answers with several assessors, custom tools and quotes) and offer custom RoB tools in
+  `review.rob.tools`/`.setup`. GRADE is done.
+- CASP wording (the coordinator relayed the user's yes to downloading; a download needs the
+  user's own approval in this agent's session, so it is not done): there is no CASP package yet and no PDF text extractor on this Mac (pdftotext is
   not installed; no permissive JS PDF library is in node_modules). Needs: the user's approval to
   download CASP's official checklists (PDF or Word forms) into the gitignored
   `rob-tools/downloads/casp-*`, then `rob-wording.mjs` gains PDF reading (key-pdfium's text, or
