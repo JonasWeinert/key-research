@@ -1,5 +1,5 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import ReferenceLibrary from "./ReferenceLibrary";
 import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
@@ -19,7 +19,6 @@ import { sourceRef } from "./note-sources";
 import type { AppSettings as SettingsValue } from "./library-api";
 import cases from "./action-specimen-cases.json";
 import { createActionSpecimenHost, specimenInfo, specimenNote, specimenRetractedId, specimenSettings, specimenSources, specimenWorkspace } from "./action-specimen-model";
-import MetadataUpdateSheet from "./MetadataUpdateSheet";
 
 export type ActionSpecimenHost = ReturnType<typeof createActionSpecimenHost>;
 type Props = { host: ActionSpecimenHost };
@@ -100,9 +99,19 @@ function WorkspaceSettingsZotero({ host, initial = "zotero" }: Props & { initial
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
 }
-/** "Update metadata…" for two sources: newer details per field, one edited by hand, a published version. */
+/** "Update metadata…" opened from a source's page: newer details per field, one edited by hand. */
 function MetadataUpdate({ host }: Props) {
-  return <><MetadataUpdateSheet invoke={host.invoke} workspaceId={specimenWorkspace} ids={specimenSources.slice(0, 2).map(source => source.id)} onClose={noop} onDone={noop} /><GlobalDrawerHost /></>;
+  useEffect(() => {
+    // As a person does it: the page's More menu, then Update metadata….
+    const timer = setInterval(() => {
+      const item = [...document.querySelectorAll<HTMLButtonElement>(".kx-source-more button")].find(b => b.textContent === "Update metadata…");
+      if (!item) return;
+      clearInterval(timer);
+      item.click();
+    }, 50);
+    return () => clearInterval(timer);
+  }, []);
+  return <><div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenSources[0].id} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div><GlobalDrawerHost /></>;
 }
 /** A retracted source's page: the notice at the top, with its link and Dismiss. */
 function SourceRetracted({ host }: Props) {

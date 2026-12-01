@@ -1,5 +1,5 @@
 /** Typed renderer calls into the Rust catalogue. No data logic or legacy fallback. */
-import { bridge, type Collection, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
+import { bridge, type Collection, type Invoke, type Facets, type LibraryStatus, type Note, type SearchResult, type Source, type SourceGraph, type SourcePage } from "./library-api";
 import type { ActionTransportOptions } from "../shared/actions";
 import type { BatchEdit, DuplicateReport, JournalEntry, MergePreview, Operation, Published, RefreshProposal, RetractionSummary } from "./library-hygiene";
 import type { SelectionOverview } from "./SelectionPanel";
@@ -298,4 +298,11 @@ export async function patchSource(workspaceId: string, id: string, patch: Record
 const ENTITY_ACTION = { person: "library.person.get", venue: "library.venue.get", topic: "library.topic.get", tag: "library.tag.get" } as const;
 export function entityPage(workspaceId: string, kind: keyof typeof ENTITY_ACTION, id: string) {
   return libraryAction(ENTITY_ACTION[kind], { workspaceId, id }) as Promise<LibraryActionContract[(typeof ENTITY_ACTION)[typeof kind]][1]>;
+}
+
+/** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
+export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
+  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
+  if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
+  return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
 }

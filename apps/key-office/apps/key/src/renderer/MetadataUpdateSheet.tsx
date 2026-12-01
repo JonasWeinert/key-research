@@ -17,7 +17,7 @@ import type { Invoke } from "./library-api";
 import { valueText, type RefreshProposal } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
-import { resolveConflicts, sourceConflicts } from "./source-move";
+import { libraryAction } from "./actions-library";
 import { useSeam } from "./contributions/seams";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
@@ -49,7 +49,7 @@ export default function MetadataUpdateSheet({
   useEffect(() => {
     let live = true;
     const load = conflicts
-      ? Promise.all(ids.map((id) => sourceConflicts(workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
+      ? Promise.all(ids.map((id) => libraryAction("library.source.conflicts", { workspaceId, id }) as Promise<unknown> as Promise<RefreshProposal>))
       : lookups
         ? lookups.action("metadata.preview", { ids, workspaceId })
         : Promise.reject(new Error(TURNED_OFF));
@@ -77,7 +77,8 @@ export default function MetadataUpdateSheet({
         for (const p of proposals) {
           const apply = Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new]));
           const dismiss = p.changes.filter((c) => !picked[`${p.id}:${c.field}`]).map((c) => c.field);
-          const op = await resolveConflicts(workspaceId, p.id, apply, dismiss);
+          const op = await libraryAction("library.source.resolveConflicts", { workspaceId, id: p.id, apply, dismiss });
+          libraryChanged();
           label ||= op.entry?.label ?? "";
         }
         onDone(label || "Kept the library's details");

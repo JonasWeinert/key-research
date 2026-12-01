@@ -13,7 +13,6 @@ import type { Invoke, Source } from "./library-api";
 import { NOTICE_LABEL, retractionOf } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
-import { sourceConflicts } from "./source-move";
 import { onLibraryChanged } from "./library-nav";
 import { useSeam } from "./contributions/seams";
 import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
@@ -71,7 +70,7 @@ export function ConflictsLine({ invoke, workspaceId, sourceId, onReview }: { inv
   useEffect(() => {
     let live = true;
     const read = () =>
-      void sourceConflicts(workspaceId, sourceId)
+      void libraryAction("library.source.conflicts", { workspaceId, id: sourceId })
         .then((p) => live && setCount(p.changes.length))
         .catch(() => live && setCount(0));
     read();

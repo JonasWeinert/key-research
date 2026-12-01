@@ -695,3 +695,22 @@ export function snippetParts(snippet: string): { text: string; match: boolean }[
     part.startsWith("[[") ? { text: part.slice(2, -2), match: true } : { text: part, match: false },
   );
 }
+
+/** A source flagged as retracted (or under an expression of concern) the user has not dismissed. */
+export function retractionOf(source: Pick<Source, "retracted"> & { retractionKind?: string | null; retractionDismissed?: number | null }) {
+  if (source.retractionDismissed) return undefined;
+  if (source.retracted === 1) return source.retractionKind === "withdrawal" ? "Withdrawn" : "Retracted";
+  if (source.retractionKind === "withdrawal") return "Withdrawn";
+  if (source.retractionKind === "expression_of_concern") return "Expression of concern";
+  return undefined;
+}
+
+export const NOTICE_LABEL: Record<string, string> = {
+  retraction: "Retraction notice",
+  withdrawal: "Withdrawal notice",
+  expression_of_concern: "Expression of concern",
+  correction: "Correction",
+  erratum: "Erratum",
+  corrigendum: "Corrigendum",
+  partial_retraction: "Partial retraction",
+};

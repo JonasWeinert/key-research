@@ -94,31 +94,10 @@ export interface RetractionSummary {
   items: { id: string; title: string; kind: string; notice?: string | null; flaggedAt?: number | null; retracted: boolean }[];
 }
 
-/** A source flagged as retracted (or under an expression of concern) the user has not dismissed. */
-export function retractionOf(source: Pick<Source, "retracted"> & { retractionKind?: string | null; retractionDismissed?: number | null }) {
-  if (source.retractionDismissed) return undefined;
-  if (source.retracted === 1) return source.retractionKind === "withdrawal" ? "Withdrawn" : "Retracted";
-  if (source.retractionKind === "withdrawal") return "Withdrawn";
-  if (source.retractionKind === "expression_of_concern") return "Expression of concern";
-  return undefined;
-}
-
-export const NOTICE_LABEL: Record<string, string> = {
-  retraction: "Retraction notice",
-  withdrawal: "Withdrawal notice",
-  expression_of_concern: "Expression of concern",
-  correction: "Correction",
-  erratum: "Erratum",
-  corrigendum: "Corrigendum",
-  partial_retraction: "Partial retraction",
-};
-
-/** Undo or redo the latest library operation; answers the toast text ("Undo: Tag 14 sources"). */
-export async function stepJournal(invoke: Invoke, workspaceId: string, undo: boolean): Promise<string | undefined> {
-  const result = await libraryAction(undo ? "history.undo" : "history.redo", { workspaceId });
-  if (!result.entry) return undo ? "Nothing to undo" : "Nothing to redo";
-  return `${undo ? "Undo" : "Redo"}: ${result.entry.label}`;
-}
+// Shown wherever a source is (lists, citations, notes): the shell's (library-api.ts).
+export { NOTICE_LABEL, retractionOf } from "./library-api";
+// The journal's step is the library actions' (actions-library.ts).
+export { stepJournal } from "./actions-library";
 
 /** A field value as one line of text. */
 export function valueText(value: unknown): string {
