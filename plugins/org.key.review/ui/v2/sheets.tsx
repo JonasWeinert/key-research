@@ -396,7 +396,7 @@ const showValue = (v: unknown): string => (v == null ? "–" : typeof v === "str
 
 /** A record: what it is, its decisions and its audit trail (`review.history`). */
 function RecordSheet({ cx, rowId, onClose }: { cx: ReviewContext; rowId: string; onClose: () => void }) {
-  const row = useLoad(() => cx.calls.row(cx.spec.databases.records, rowId), [cx.calls, rowId]);
+  const row = useLoad(() => cx.calls.row(cx.spec.databases.records, rowId, cx.actor.id), [cx.calls, rowId, cx.actor.id]);
   const history = useLoad(() => cx.calls.history(cx.spec.id, rowId), [cx.calls, cx.spec.id, rowId]);
   const rec = row.value ? recordOf(row.value) : undefined;
   const who = (id: string | null) => (id ? (cx.spec.team.find((p) => p.id === id)?.name ?? id) : "Key");

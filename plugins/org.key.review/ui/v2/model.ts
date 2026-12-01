@@ -195,7 +195,8 @@ export function reviewCalls(workspaceId: string) {
     /** A window of a review database (the records database, masked for `viewer`). */
     window: (databaseId: string, view: Record<string, unknown>, offset: number, limit: number) =>
       db<{ revision: number; rows: Row[]; total: number }>("database.window", { databaseId, view, offset, limit }),
-    row: (databaseId: string, rowId: string) => db<Row>("database.row", { databaseId, rowId }),
+    /** One row as `viewer` may see it (blind person cells masked, as in windows). */
+    row: (databaseId: string, rowId: string, viewer: string) => db<Row>("database.row", { databaseId, rowId, viewer }),
 
     // Planned ports (docs/program/review-v2-parity.md). Names agreed with the engine agent.
     archive: (reviewId: string, archived: boolean, person: string) => planned<ReviewSpec>("review.archive", { reviewId, archived, person }),

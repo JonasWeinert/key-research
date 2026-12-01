@@ -127,6 +127,17 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
     [reviewId],
   );
   const [views, setViews] = useState<Partial<Record<StageId, string>>>(() => (initialView ? { [initialStage ?? "overview"]: initialView } : {}));
+  // Opened again at a stage or view (a link, the palette, a reveal): go there.
+  useEffect(() => {
+    if (!initialStage) return;
+    go(initialStage);
+    if (initialView) setViews((x) => ({ ...x, [initialStage]: initialView }));
+  }, [initialStage, initialView, go]);
+  useEffect(() => {
+    if (!reveal) return;
+    go(reveal.stage === "ft" ? "ft" : "tiab");
+    setSheet({ kind: "record", rowId: reveal.recordId });
+  }, [reveal?.recordId, reveal?.stage, go]);
   const [spec, prisma] = review.value ?? [];
   // Changes made elsewhere (another window, the agent, a database edit) reload the review.
   const { reload } = review;
