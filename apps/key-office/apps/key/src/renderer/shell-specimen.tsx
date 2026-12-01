@@ -8,6 +8,10 @@ import type { AppSettings } from "./library-api";
 // As index.tsx: first-party plugins' renderer parts register themselves.
 import "./plugin-index";
 import { packageShellContent } from "./action-specimen-model";
+import { ActivitySpecimen } from "./activity-specimen";
+import type { Invoke } from "./library-api";
+
+const hostInvoke = () => (window as unknown as { key: { invoke: Invoke } }).key.invoke;
 
 interface ShellSpecimen {
   section: string;
@@ -46,4 +50,7 @@ export const shellSpecimens = {
   "shell-zotero-sheet": shell("sources"),
   // The library's To read and Recently read views, with queued and read sources (org.key.reading's gate).
   "shell-library-reading": { ...shell("sources"), counts: { toRead: 2, recent: 1 } },
+  // The activity bar in a note's tab: the library's Pages shows as Notes, and as Pages with notes off.
+  "shell-activity-bar": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} /> },
+  "shell-activity-bar-notes-off": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} notesOff /> },
 } satisfies Record<string, ShellSpecimen>;
