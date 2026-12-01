@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { safePlayback, videoKey, formatTime, embedCommand, embedTime } from "./media-video";
+import { safePlayback, videoKey, formatTime, embedCommand, embedTime } from "../ui/media-video";
 it("restricts iframe targets and handles bounded keyboard seeking", () => {
     expect(safePlayback({ mode: "embed", url: "https://www.youtube-nocookie.com/embed/abcdefghijk" })).toBeDefined();
     for (const url of ["javascript:bad()", "https://www.youtube-nocookie.com.evil.org/embed/abcdefghijk", "https://player.vimeo.com/video/12?evil=1"])

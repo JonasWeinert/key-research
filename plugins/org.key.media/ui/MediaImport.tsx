@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import type { Source } from "./library-api";
-import { libraryAction } from "./actions-library";
+import type { Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { Button } from "@key/design-system";
-import { GlobalDrawer } from "./GlobalDrawer";
-import { Icon } from "./icons";
-import { libraryChanged } from "./library-nav";
+import { GlobalDrawer } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
 export function MediaImport({ workspaceId, collectionId, onAdded }: {
     workspaceId: string;
     collectionId?: string;
@@ -12,7 +12,7 @@ export function MediaImport({ workspaceId, collectionId, onAdded }: {
 }) {
     const [open, setOpen] = useState(false), [url, setUrl] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
     const add = async () => { setBusy(true); setError(""); try {
-        const source = await libraryAction("library.source.importUrl", { workspaceId, url, collectionId: collectionId || null });
+        const source = await bridge().action<Source>("library.source.importUrl", { workspaceId, url, collectionId: collectionId || null });
         libraryChanged();
         onAdded(source);
         setOpen(false);

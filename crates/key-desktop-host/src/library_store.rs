@@ -23,6 +23,17 @@ pub struct Library {
     pub openalex: super::openalex::OpenAlex,
     /// Duplicate counts and retraction rechecks in the background (hygiene.rs).
     pub hygiene: super::hygiene::Hygiene,
+    /// The host's plugin packages, bound once they exist: a video imported from its address
+    /// takes its page's captions through org.key.media (`store_media_captions_parse`), and
+    /// none while Media is off.
+    pub packages: std::sync::Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>>,
+}
+
+/// Caption text read as cues by org.key.media through the host's packages.
+pub fn read_captions(packages: &std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>, text: &str) -> Result<Vec<key_store::media::captions::Cue>, String> {
+    let plugins = packages.get().and_then(std::sync::Weak::upgrade).ok_or("Media is not ready")?;
+    let cues = plugins.dispatch("store_media_captions_parse", &serde_json::json!({ "text": text })).ok_or("Media is not installed")??;
+    serde_json::from_value(cues).map_err(|e| e.to_string())
 }
 
 struct HostPdfText(NativePdfService, std::sync::Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>);
@@ -176,7 +187,12 @@ impl Library {
         super::formula_worker::start(store.clone());
         let idle = indexer.clone();
         let hygiene = super::hygiene::Hygiene::start(store.clone(), openalex.clone(), move || !idle.is_paused() && !idle.is_busy());
-        Ok(Self { store, file_terminals: Default::default(), file_environments: Default::default(), indexer, references, openalex, hygiene })
+        Ok(Self { store, file_terminals: Default::default(), file_environments: Default::default(), indexer, references, openalex, hygiene, packages: Default::default() })
+    }
+
+    /// Caption text read as cues by org.key.media; refused while it is off or not yet bound.
+    pub fn read_captions(&self, text: &str) -> Result<Vec<key_store::media::captions::Cue>, String> {
+        read_captions(&self.packages, text)
     }
 
     /// A key-store source the reader knows by content hash (or id, before hashing).
@@ -193,9 +209,9 @@ impl Library {
         if let Some(result) = super::source_move::dispatch(self, command, args, root) {
             return Some(result);
         }
-        if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch) {
+        if let Some(result) = super::media_commands::dispatch_with_fetch(&self.store, command, args, &super::media_fetch::fetch, &|text| self.read_captions(text)) {
             return Some(result.and_then(|value| {
-                if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply"|"store_media_import_file") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
+                if matches!(command,"store_source_import_url"|"store_web_clip_import"|"store_web_meta_apply") {self.indexer.wake();if let Some(id)=value.get("id").and_then(Json::as_str){self.openalex.focus(id);}self.openalex.wake();}
                 // Sources saved from the web take their site's icon in the background.
                 if matches!(command, "store_source_import_url" | "store_web_clip_import") {
                     if let (Some(id), Some(url)) = (value.get("id").and_then(Json::as_str), value.get("url").and_then(Json::as_str).or(args.get("url").and_then(Json::as_str))) {

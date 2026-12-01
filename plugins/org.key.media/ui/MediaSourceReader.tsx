@@ -1,6 +1,6 @@
 import { MEDIA_FOCUS_EVENT, takeMediaFocus } from "./media-open";
 import React, { useCallback, useEffect, useState } from "react";
-import { libraryAction } from "./actions-library";
+import { mediaAction } from "./actions";
 import type { MediaAnchor, MediaAnnotation, MediaState, TimeAnchor, RegionAnchor, Cue } from "./media-types";
 import { MediaImageViewer } from "./MediaImageViewer";
 import { MediaVideoViewer } from "./MediaVideoViewer";
@@ -13,8 +13,8 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor }: {
     initialAnchor?: MediaAnchor;
 }) {
     const [state, setState] = useState<MediaState>(), [error, setError] = useState(""), [draft, setDraft] = useState<AnnotationDraft>(), [seek, setSeek] = useState<TimeAnchor>(), [focus, setFocus] = useState<RegionAnchor>(), [time, setTime] = useState(0);
-    const load = useCallback(async () => { const next = await libraryAction("library.media.get", { workspaceId, id: sourceId }); setState(next); }, [sourceId, workspaceId]);
-    useEffect(() => { let cancelled = false; setState(undefined); setError(""); setDraft(undefined); libraryAction("library.media.get", { workspaceId, id: sourceId }).then(s => { if (!cancelled)
+    const load = useCallback(async () => { const next = await mediaAction("library.media.get", { workspaceId, id: sourceId }); setState(next); }, [sourceId, workspaceId]);
+    useEffect(() => { let cancelled = false; setState(undefined); setError(""); setDraft(undefined); mediaAction("library.media.get", { workspaceId, id: sourceId }).then(s => { if (!cancelled)
         setState(s); }).catch(e => { if (!cancelled)
         setError(String(e)); }); return () => { cancelled = true; }; }, [sourceId, workspaceId]);
     useEffect(() => { if (initialAnchor?.kind === "time")
@@ -28,14 +28,14 @@ export function MediaSourceReader({ workspaceId, sourceId, initialAnchor }: {
         setSeek({ ...a.anchor });
     else
         setFocus({ ...a.anchor }); };
-    const save = async (a: MediaAnnotation) => { await libraryAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [a], deleted: [] }); await load(); };
-    const remove = async (id: string) => { await libraryAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [], deleted: [id] }); await load(); };
-    const copy = async (a: MediaAnnotation) => { const link = await libraryAction("library.media.link", { workspaceId, id: sourceId, anchor: a.anchor }); await navigator.clipboard.writeText(link); };
+    const save = async (a: MediaAnnotation) => { await mediaAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [a], deleted: [] }); await load(); };
+    const remove = async (id: string) => { await mediaAction("library.media.annotations", { workspaceId, id: sourceId, upserts: [], deleted: [id] }); await load(); };
+    const copy = async (a: MediaAnnotation) => { const link = await mediaAction("library.media.link", { workspaceId, id: sourceId, anchor: a.anchor }); await navigator.clipboard.writeText(link); };
     const importCaptions = async (file: File) => { try {
         if (file.size > 4 * 1024 * 1024)
             throw new Error("Captions exceed 4 MiB");
-        const captions = await libraryAction("library.media.parseCaptions", { workspaceId, text: await file.text() });
-        await libraryAction("library.media.save", { workspaceId, id: sourceId, media: { ...state!.media, captions } });
+        const captions = await mediaAction("library.media.parseCaptions", { workspaceId, text: await file.text() });
+        await mediaAction("library.media.save", { workspaceId, id: sourceId, media: { ...state!.media, captions } });
         await load();
         setError("");
     }

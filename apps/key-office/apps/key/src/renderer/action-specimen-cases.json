@@ -16,6 +16,7 @@
   "app-sheet-bib": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library", "steps": [{ "click": "JabRef / BibDesk", "within": "aside[role=dialog][aria-label=\"Add to library\"]" }, { "settle": 300 }] },
   "workspace-settings-zotero": { "selector": ".kx-settings", "text": "Keep", "steps": [{ "settle": 300 }] },
   "canvas-off": { "selector": "[data-plugin-off]", "text": "Turn on Canvas" },
+  "media-off": { "selector": "[data-plugin-off]", "text": "Open with Media" },
   "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
   "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
   "settings-ai": { "selector": ".kx-settings", "text": "Claude Haiku", "steps": [{ "settle": 300 }] },

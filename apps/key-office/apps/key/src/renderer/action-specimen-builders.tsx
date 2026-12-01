@@ -1,7 +1,7 @@
 /** Eight builders using production views. Only their host and enclosing geometry are fixtures. */
 import { useState, type ComponentType } from "react";
 import ReferenceLibrary from "./ReferenceLibrary";
-import SourcePage from "./SourcePage";
+import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import NoteEditor from "./note-editor/NoteEditor";
@@ -43,6 +43,11 @@ function NotesEditor() {
 function CanvasOff({ host }: Props) {
   turnOff("org.key.canvas");
   return <Canvas host={host} />;
+}
+/** A video's source page while org.key.media is off: the source stays, offering Open with Media. */
+function MediaOff() {
+  turnOff("org.key.media");
+  return <div className="b1-specimen-source"><MediaOffNotice kind="video" /></div>;
 }
 /** Plugins this specimen draws turned off (each image has its own window and storage). */
 function turnOff(pluginId: string) {
@@ -131,6 +136,7 @@ export const actionSpecimenBuilders = {
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,
   "canvas-off": CanvasOff,
+  "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
   "settings-ai": SettingsAi,

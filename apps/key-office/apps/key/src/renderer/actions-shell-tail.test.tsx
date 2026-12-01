@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import * as host from "./test-action-host";
 import { openWebLink } from "../../../../../../plugins/org.key.web/ui/web-search";
 import { browseForPdf } from "./find-pdf";
-import { openMediaSource } from "./media-open";
+import { openMediaSource } from "../../../../../../plugins/org.key.media/ui/media-open";
 import { toggleWebPanel } from "../../../../../../plugins/org.key.web/ui/web-page-open";
 import { openDocumentFile, openFile } from "./office/open";
 import { filePage } from "./office/integration";

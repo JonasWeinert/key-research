@@ -133,14 +133,14 @@ export default function PluginsSettings() {
         page.native.render({ workspaces: [] })
       ) : (
         <>
-          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. Plugins with a switch can be turned off: what they add leaves Key until you switch them on again.</p>
+          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. Plugins with a switch can be turned off: what they add leaves Key until you switch them on again, and what they keep stays.</p>
           {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
             const group = pluginManifests.filter((m) => m.layer === layer);
             if (!group.length) return null;
             return (
-              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. Those without a switch always run for now." : undefined}>
+              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. Those without a switch always run." : undefined}>
                 {group.map((m) => (
                   <PluginRow key={m.id} plugin={m} onOpen={() => setSelected(m.id)} onToggle={(on) => toggle(m, on)} note={note?.id === m.id ? note.text : undefined} />
                 ))}
@@ -196,7 +196,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
   const added = contributions(plugin.id);
   const switchable = isSwitchable(plugin);
   const state: ReactNode = !switchable
-    ? "Always on while core plugins cannot be switched off."
+    ? "Always on: this core plugin has no switch yet."
     : enabled
       ? neededBy.filter(isPluginEnabled).length
         ? `Turning it off also turns off ${list(neededBy.filter(isPluginEnabled).map(nameOf))}.`

@@ -1,4 +1,4 @@
-import { registerSurfaceCommands } from "./commands/surface-commands";
+import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { fitScale, focusRegion, imagePoint, initialImageView, regionBetween, zoomImage } from "./media-image";
 import type { MediaAnnotation, RegionAnchor } from "./media-types";

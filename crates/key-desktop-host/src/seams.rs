@@ -233,6 +233,10 @@ pub fn library_import(store: key_store::Store, root: std::path::PathBuf, indexer
         }
         "imported" => {
             indexer.wake();
+            // An added source named by `id` (a media file) is looked up first.
+            if let Some(id) = args.get("id").and_then(Json::as_str) {
+                lookups.focus(id);
+            }
             lookups.wake();
             Ok(Json::Null)
         }

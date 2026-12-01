@@ -12,12 +12,12 @@ function run(file, args = [], cwd = office) {
   if (result.status !== 0) throw Error(`Specimen command failed: ${file} ${args.join(' ')} (${result.error?.message ?? result.status})`);
 }
 const builds = [
-  ['src/renderer/media-specimen.vite.config.ts', '/tmp/media-specimen-dist'], ['files-specimen.vite.config.ts', '/tmp/key-a2-files-specimen'],
+  ['media-specimen.vite.config.ts', '/tmp/media-specimen-dist'], ['files-specimen.vite.config.ts', '/tmp/key-a2-files-specimen'],
   ['keyboard-specimen.vite.config.ts', '/tmp/keyboard-specimen-dist'], ['citation-specimen.vite.config.ts', '/tmp/a3-citation-offer-dist'], ['web-specimen.vite.config.ts', '/tmp/key-web-specimen'],
   ['action-specimen.vite.config.ts', '/tmp/key-action-specimen'],
 ];
 const runners = [
-  resolve(electron, 'src/renderer/media-specimen.cjs'), resolve(electron, 'scripts/check-files-specimen.cjs'), resolve(office, 'scripts/keyboard-specimen.cjs'),
+  resolve(repo, 'plugins/org.key.media/specimen/media-specimen.cjs'), resolve(electron, 'scripts/check-files-specimen.cjs'), resolve(office, 'scripts/keyboard-specimen.cjs'),
   resolve(office, 'scripts/citation-specimen.cjs'), resolve(office, 'scripts/web-specimen.cjs'), resolve(repo, 'sites/cite/specimen.mjs'),
   resolve(office, 'extensions/key-browser/test/specimen.mjs'), resolve(office, 'extensions/key-browser/test/extension-insert.test.mjs'),
   resolve(office, 'scripts/action-specimen.cjs'),

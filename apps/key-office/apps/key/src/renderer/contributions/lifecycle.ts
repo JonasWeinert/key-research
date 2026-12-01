@@ -29,11 +29,12 @@ export interface SetEnabledResult {
 }
 
 const STORAGE = "key.plugins.disabled";
-/** App plugins have switches; a core plugin has one once it is a package (plugins/<id>/, its UI
- *  contributions and seams only, so turning it off leaves nothing of it drawn). The others wait
- *  for their move (K7). */
+/** App plugins have switches. A core plugin has one once it is a package (plugins/<id>/), whose
+ *  move made its views, actions and seams hide while it is off (org.key.media first); the core
+ *  areas not moved yet stay on. */
 export const SWITCHABLE_LAYERS: readonly string[] = ["app"];
-export const isSwitchable = (m: Pick<PluginManifest, "id" | "layer"> | undefined) => !!m && (SWITCHABLE_LAYERS.includes(m.layer) || (m.layer === "core" && packagedPlugins.has(m.id)));
+export const isSwitchable = (m: Pick<PluginManifest, "id" | "layer"> | undefined) =>
+  !!m && (SWITCHABLE_LAYERS.includes(m.layer) || (m.layer === "core" && packagedPlugins.has(m.id)));
 
 function readDisabled(): Set<string> {
   try {
