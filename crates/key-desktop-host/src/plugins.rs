@@ -45,6 +45,11 @@ mod org_key_literature_host_tests;
 #[path = "../../../plugins/org.key.media/tests/host.rs"]
 mod org_key_media_host_tests;
 
+/// org.key.metadata over this host's real seams.
+#[cfg(test)]
+#[path = "../../../plugins/org.key.metadata/tests/host.rs"]
+mod org_key_metadata_host_tests;
+
 /// org.key.review over this host's real seams.
 #[cfg(test)]
 #[path = "../../../plugins/org.key.review/tests/host.rs"]

@@ -3603,7 +3603,9 @@ impl Host {
         if command == "plugins_state" {
             let disabled: Vec<String> = serde_json::from_value(args.get("disabled").cloned().unwrap_or_default()).map_err(|e| e.to_string())?;
             self.plugins.set_disabled(&disabled);
-            // A plugin turned back on starts its background work again (org.key.metadata).
+            // A plugin turned back on starts its background work again (org.key.metadata); the
+            // references' lookups (scholarly_resolver.rs) are its too.
+            scholarly_resolver::set_lookups(self.plugins.is_enabled("org.key.metadata"));
             self.library.openalex.wake();
             return Ok(Output::Json(serde_json::json!({ "disabled": disabled })));
         }
