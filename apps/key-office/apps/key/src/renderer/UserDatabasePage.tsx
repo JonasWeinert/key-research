@@ -228,7 +228,8 @@ export default function UserDatabasePage(
       ...(layout === "board" ? { options: { board: { groupColumn: client.schema.columns.find(column => ["select", "checkbox", "relation"].includes(column.type))?.id ?? "", hiddenGroups: [], collapsedGroups: [], properties: [] } } } : {}),
       ...(layout === "calendar" ? { options: { calendar: { dateColumn: client.schema.columns.find(column => column.type === "date")?.id ?? "", mode: "month" } } } : {}),
       ...(layout === "timeline" ? { options: { timeline: { startColumn: client.schema.columns.find(column => column.type === "date")?.id ?? "", zoom: "week", properties: [] } } } : {}),
-      columns: client.schema.columns.map((column) => ({ id: column.id, width: 180, hidden: false, pinned: false })),
+      // The title column stays in view while the table scrolls sideways.
+      columns: client.schema.columns.map((column) => ({ id: column.id, width: 180, hidden: false, pinned: column.id === client.schema?.titleColumn })),
     };
     const saved = client.apply([{ type: "addView", view: next }]);
     setViewId(id);
@@ -424,6 +425,8 @@ export default function UserDatabasePage(
       id: column.id,
       label: column.name,
       width: defaultColumnWidth(column.type, column.id === client?.schema?.titleColumn),
+      // Pinned unless the view unpins it: a narrow pane scrolls the table under its titles.
+      pinned: column.id === client?.schema?.titleColumn,
       sortField: column.id,
       icon: columnTypeIcon(column.type),
       numeric: column.type === "number",

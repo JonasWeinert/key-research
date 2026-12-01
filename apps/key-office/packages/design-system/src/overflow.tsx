@@ -224,8 +224,15 @@ function useFit(row: RefObject<HTMLElement | null>, fit: () => void) {
   const latest = useRef(fit);
   latest.current = fit;
   const busy = useRef(false);
+  // A fit that changes what it measures (a "3 more" label that becomes the current tab's
+  // name) could flip back and forth render after render; a few fits a frame is the most a
+  // row ever needs, so more than that waits for the next frame instead of looping.
+  const runs = useRef({ count: 0, frame: 0 });
   const run = useCallback(() => {
     if (busy.current || !row.current) return;
+    const budget = runs.current;
+    if (!budget.frame) budget.frame = requestAnimationFrame(() => (runs.current = { count: 0, frame: 0 }));
+    if (++budget.count > 6) return;
     busy.current = true;
     try {
       latest.current();

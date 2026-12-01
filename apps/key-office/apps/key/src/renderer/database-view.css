@@ -436,3 +436,8 @@
   border-radius: 4px;
   background: var(--kx-bg-raised);
 }
+/* Pinned columns over a table scrolled sideways: a hairline and a soft edge, so the column
+   passing under them never reads as cut ("oder") (P1-23). */
+.kx-list[data-scrolled-x] :is(.kx-db-cell, .kx-db-head-cell)[data-pinned] {
+  box-shadow: inset -0.5px 0 0 var(--kx-line-strong), 6px 0 8px -6px var(--kx-shadow-color, var(--kx-line-strong));
+}

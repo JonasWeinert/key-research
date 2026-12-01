@@ -648,6 +648,8 @@ function DatabaseViewInner<T>(
         }
       }}
       data-layout={layout}
+      // Scrolled sideways: the pinned columns draw their edge over what passes under them.
+      onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled-x", event.currentTarget.scrollLeft > 0)}
     >
       {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
         empty

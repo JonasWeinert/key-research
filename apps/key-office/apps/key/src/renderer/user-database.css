@@ -749,3 +749,4 @@
 :root[data-kx-capsules="solid"] .key-db-option-pill[data-color="orange"] { --db-option-solid: color-mix(in srgb, var(--kx-capsule-amber), var(--kx-capsule-red)); }
 :root[data-kx-capsules="solid"] .key-db-option-pill[data-color="yellow"] { --db-option-solid: var(--kx-capsule-amber); }
 :root[data-kx-capsules="solid"] .key-db-option-pill[data-color="green"] { --db-option-solid: var(--kx-capsule-green); }
+.key-db-board-column > .key-db-board-add { flex: none; }
