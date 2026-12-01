@@ -1,7 +1,7 @@
-import { registerSurfaceCommands } from "./commands/surface-commands";
+import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import React, { useEffect, useRef, useState } from "react";
 import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 import { embedCommand, embedTime, formatTime, safePlayback, videoKey } from "./media-video";
 import type { Playback } from "./media-video";

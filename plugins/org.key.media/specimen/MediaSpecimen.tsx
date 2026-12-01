@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { MediaImageViewer } from "./MediaImageViewer";
-import { MediaVideoViewer } from "./MediaVideoViewer";
-import { MediaTranscript } from "./MediaTranscript";
-import { MediaAnnotations, type AnnotationDraft } from "./MediaAnnotations";
-import type { MediaAnnotation, TimeAnchor } from "./media-types";
-import "./native.css";
+import { MediaImageViewer } from "../ui/MediaImageViewer";
+import { MediaVideoViewer } from "../ui/MediaVideoViewer";
+import { MediaTranscript } from "../ui/MediaTranscript";
+import { MediaAnnotations, type AnnotationDraft } from "../ui/MediaAnnotations";
+import type { MediaAnnotation, TimeAnchor } from "../ui/media-types";
+import "../../../apps/key-office/apps/key/src/renderer/native.css";
 import "./media-specimen.css";
 const theme = new URLSearchParams(location.search).get("theme") || "light";
 document.documentElement.dataset.theme = theme;

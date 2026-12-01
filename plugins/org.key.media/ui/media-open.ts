@@ -1,5 +1,5 @@
-import { shellUi } from "./actions-shell";
-import { libraryAction } from "./actions-library";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { mediaAction } from "./actions";
 import type { MediaAnchor } from "./media-types";
 export const MEDIA_FOCUS_EVENT = "key:media-focus";
 const pending = new Map<string, MediaAnchor>();
@@ -8,7 +8,7 @@ export function focusMediaSource(workspaceId: string, sourceId: string, anchor: 
 export function takeMediaFocus(workspaceId: string, sourceId: string) { const k = key(workspaceId, sourceId), anchor = pending.get(k); pending.delete(k); return anchor; }
 export async function openMediaSource(workspaceId: string, sourceId: string, fragment?: string, title?: string, where: Record<string, unknown> = {}) {
     if (fragment) {
-        const anchor = await libraryAction("library.media.parseAnchor", { workspaceId, fragment });
+        const anchor = await mediaAction("library.media.parseAnchor", { workspaceId, fragment });
         focusMediaSource(workspaceId, sourceId, anchor);
     }
     return shellUi.openContent({ section: "source", workspaceId, sourceId, title: title || "Media", ...where });

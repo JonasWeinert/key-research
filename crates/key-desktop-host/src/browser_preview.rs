@@ -173,6 +173,7 @@ pub fn save(
             "store_source_import_url",
             &serde_json::json!({"url":url}),
             &super::media_fetch::fetch,
+            &|text| library.read_captions(text),
         )
         .ok_or("Import unavailable")??;
         store
