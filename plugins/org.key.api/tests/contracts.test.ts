@@ -25,6 +25,8 @@ import { request, MemoryResponse } from "../main/http-testing";
 import { inProcessApiFetch, sdkHttpClient } from "../main/mcp-testing";
 import { toolResult } from "../main/tools";
 let fixtureDirectory: string | undefined;
+/** Actions checked at once in the exhaustive contract test. */
+const CONTRACT_LANES = 8;
 /** The office host's own command name for a register name. */
 const officeHost = (name: string) => !name.startsWith("office.") ? name : Object.entries(ACTION_ALIASES).find(([, current]) => current === name)?.[0] ?? name.slice("office.".length);
 const officeRegister = (host: string) => ACTION_ALIASES[host] ?? `office.${host}`;
@@ -85,19 +87,24 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     try {
       expect((await stdio.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => mcpToolName(spec.name)));
       expect((await sdk.listTools()).tools.map(tool => tool.name)).toEqual(catalogue.actions.map(spec => mcpToolName(spec.name)));
-      for (const spec of catalogue.actions) {
+      // Each action over REST, then both MCP clients; actions run CONTRACT_LANES at a time over
+      // the same connections (every call is independent and nothing runs: closed inputs only).
+      const check = async (spec: (typeof catalogue.actions)[number]) => {
         const params = cases.get(spec.name)!, res = new MemoryResponse();
         await handler.handle(request(JSON.stringify(params), { authorization: `Bearer ${token}`, "content-type": "application/json" }, `/v1/actions/${spec.name}?workspaceId=w1`, "POST"), res.response, 47616);
         const reply = res.body as any;
         // Plugin data actions run only as their plugin (K2): an API client is refused before its input is read.
-        if (spec.name.startsWith("plugin.data.") && reply.error?.code === "scope_denied") continue;
+        if (spec.name.startsWith("plugin.data.") && reply.error?.code === "scope_denied") return;
         expect(reply.ok, spec.name).toBe(false); expect(reply.error?.message, spec.name).toContain("$b2_unknown");
-        expect(await sdk.callTool({ name: mcpToolName(spec.name), arguments: params }), spec.name).toEqual(toolResult(reply));
-        expect(await stdio.callTool({ name: mcpToolName(spec.name), arguments: params }), spec.name).toEqual(toolResult(reply));
-      }
+        const [viaSdk, viaStdio] = await Promise.all([sdk.callTool({ name: mcpToolName(spec.name), arguments: params }), stdio.callTool({ name: mcpToolName(spec.name), arguments: params })]);
+        expect(viaSdk, spec.name).toEqual(toolResult(reply));
+        expect(viaStdio, spec.name).toEqual(toolResult(reply));
+      };
+      const queue = [...catalogue.actions];
+      await Promise.all(Array.from({ length: CONTRACT_LANES }, async () => { for (let spec = queue.shift(); spec; spec = queue.shift()) await check(spec); }));
       expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
     } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
-  }, 600_000);
+  }, 120_000); // About 15 s once the Rust fixture is built in the checkout's target (scripts/api-contract-fixture.mjs).
   it("accepts deprecated names on invoke, never lists them, and refuses out-of-scope calls identically over HTTP and MCP", async () => {
     const token = `key_${"b".repeat(43)}`, client = { id: "client", name: "Scoped", createdAt: "", grant: grant({ readOnly: true, preapprovedDestructive: false, actionNames: ["library.*", "note.*", "ui.context"], os: [] }) };
     const f = fixture(); const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => client } });
