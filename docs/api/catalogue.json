@@ -48585,6 +48585,37 @@
         "workspace"
       ],
       "target": "main"
+    },
+    {
+      "name": "library.zotero.databaseSyncAll",
+      "title": "Sync every workspace with Zotero's database",
+      "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
     }
   ]
 }

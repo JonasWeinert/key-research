@@ -70767,6 +70767,69 @@
         "readOnlyHint": false,
         "destructiveHint": false
       }
+    },
+    {
+      "name": "library_zotero_databaseSyncAll",
+      "title": "Sync every workspace with Zotero's database",
+      "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "synced": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "synced"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
     }
   ]
 }

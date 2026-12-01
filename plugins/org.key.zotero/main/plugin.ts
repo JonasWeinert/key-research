@@ -11,6 +11,12 @@ import { startZoteroPluginSync } from "./sync";
 
 const ID = "org.key.zotero";
 
+/** `org.key.zotero.database` (main's, provideHost): syncs the workspaces that follow Zotero's
+ *  database while sync is on; answers how many synced. */
+export interface ZoteroDatabaseSync {
+  sync(force: boolean): Promise<number>;
+}
+
 /** `org.key.zotero.plugin`: the Key Sync plugin's controls (wake, status, install, restart, open). */
 export interface ZoteroPluginControls {
   plugin(action: unknown): Promise<unknown>;
@@ -43,7 +49,11 @@ const plugin: MainPlugin = {
       ipc: context.ipc,
     });
     context.provide("org.key.zotero.plugin", { plugin: sync.plugin } satisfies ZoteroPluginControls);
-    const off = context.actions({ "library.zotero.pluginSyncAll": () => sync.job() });
+    const off = context.actions({
+      "library.zotero.pluginSyncAll": () => sync.job(),
+      // The `database` job: main follows Zotero's database (its settings and workspaces).
+      "library.zotero.databaseSyncAll": async () => ({ synced: (await context.service<ZoteroDatabaseSync>("org.key.zotero.database")?.sync(false)) ?? 0 }),
+    });
     return {
       async stop() {
         sync.stop();

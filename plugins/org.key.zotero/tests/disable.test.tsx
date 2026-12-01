@@ -144,6 +144,13 @@ it("runs its sync as the scheduler's job at the hosts' pace, first four seconds 
   focus();
   await vi.advanceTimersByTimeAsync(0);
   expect(asks()).toHaveLength(2);
+  // The `database` job reaches main's follower of Zotero's database (its settings and workspaces).
+  expect(await plugins.runAction("library.zotero.databaseSyncAll", {})).toEqual({ synced: 0 });
+  const database = { sync: vi.fn(async () => 2) };
+  const offDatabase = plugins.provideHost("org.key.zotero.database", database);
+  expect(await plugins.runAction("library.zotero.databaseSyncAll", {})).toEqual({ synced: 2 });
+  expect(database.sync).toHaveBeenCalledWith(false);
+  offDatabase();
   await plugins.stop();
   // No workspace set up: it looks again in five minutes.
   const idle = new MainPlugins([zotero]);
