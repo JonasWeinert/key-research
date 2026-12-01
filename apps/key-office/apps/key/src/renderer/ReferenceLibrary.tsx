@@ -63,12 +63,8 @@ import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets
 import { AddSheet } from "./AddSheet";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
-<<<<<<< HEAD
 import { Passthrough, seam, useSeam } from "./contributions/seams";
-=======
-import { Passthrough, useSeam } from "./contributions/seams";
 import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
->>>>>>> main
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { registerSelectionAction } from "./selection-actions";
 import { clickSelection, moveSelection, type ListSelection } from "./list-selection";
