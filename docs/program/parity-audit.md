@@ -4,6 +4,8 @@ Read-only audit of everything that existed at af2b1831 against main at 91c82082 
 2,428 files changed). The question for every item: does it still exist, or is it replaced by a
 typed action, alias or contribution with the same capability?
 
+**Status: every finding below is fixed on wave/parity-fixes (commits noted under each).**
+
 **Result: (a) Lost: 0. (b) Changed behaviour, not approved: 3, all already open in the
 tracker, plus 1 test-tooling note. (c) Moved and fine: everything else. (d) Deleted tests
 without equivalents: 0 whole files; 2 single cases and 1 group of runtime guarantees are
@@ -57,12 +59,23 @@ none is on the lead's approved list, so they are flagged here.
    - The lead decided that citation keys belong to the core `org.key.citations`.
    - Fix: move `library.citationKey.*` and `citation-keys.tsx` to `org.key.citations`, and
      add a test that citation keys work with `org.key.bibtex` off.
+   - **Fixed** in 87987dd4 (test fix 9ae9d2dc): `library.citationKey.*`, `citation-keys.tsx` and
+     `key-biblio` are owned by `org.key.citations`; the source page's key row is the seam
+     `org.key.citations.keys` and the key pattern a section of Citations & export. Tests:
+     `citation_keys_are_the_core_citations_plugins_and_work_while_bibtex_is_off` (kernel, every
+     `library.citationKey.*` action) and `citation_key_actions_work_while_bibtex_is_off` (host).
 2. **The auto-export rows and BiblioSheets' "keep exported" option stay visible while
    BibTeX files is off, and their actions are then refused** (tracker line 259).
    - Before, they always worked.
    - Removed by: 9a9de16d.
    - Fix: hide them through `useSeam`/`when` on `org.key.bibtex` (as the Add sheet's tiles
      do), or move automatic export to `org.key.citations` together with item 1.
+   - **Fixed** in 87987dd4: the Auto-export section, the failing-export status item and the
+     export sheet's "Keep exported…" (seam `org.key.bibtex.autoExport`) are BibTeX files' own
+     (`plugins/org.key.bibtex/ui/auto-export.tsx`) and leave and return with it; tested in
+     `plugins/org.key.bibtex/tests/disable.test.tsx`. Every other plugin that can be turned off
+     (feeds, canvas, review, fill, literature, zotero, endnote, api, cli, agent) was audited: their
+     UI outside their packages already comes through contributions or seams and hides with them.
 3. **Canvas tabs are not restored while canvas is off.**
    - Evidence: main's tab restore still asks the raw `store_canvas`, which is refused while
      the plugin is off, so the tab is dropped (tracker line 209).
@@ -70,6 +83,12 @@ none is on the lead's approved list, so they are flagged here.
    - Removed by: 85d78948 and 49dc6877 (canvas moves).
    - Fix: restore through `library.canvas.get` with the other kinds, and draw the
      placeholder for a plugin that is off.
+   - **Fixed** in 5a6bd599: restore asks each kind's typed read (`main/saved-tabs.ts`) and keeps
+     a tab whose read is refused with `plugin_disabled`; any turned-off plugin's tab draws
+     "<Plugin> is turned off" with "Turn on <Plugin>" (`kernel.plugins.setEnabled`) and its content
+     returns when it is on (`PluginOffView`, `contributions/views.tsx`). Tests: `saved-tabs.test.ts`
+     and `plugin-off-view.test.tsx` (canvas, systematic review, literature databases); specimen
+     `canvas-off` (5f96ff48).
 
 Test-tooling note (not user-facing):
 
@@ -81,6 +100,10 @@ Test-tooling note (not user-facing):
   the scheduler".
 - The fill smoke now waits up to 45 s per automatic run.
 - Fix, if wanted: a test-only cadence override on the scheduler ledger.
+- **Fixed** in e21a7ed3: `KEY_SCHEDULER_TEST_CADENCE_MS`, taken by the kernel only in test mode
+  (`KEY_KERNEL_OS=fake`) and by main's due-jobs poll only with `KEY_TEST_MODE=1`: every job falls
+  due at most that often and runs without the grace. `smoke-agent-fill.cjs` (1.5 s) and
+  `smoke-inbox.cjs` (1 s) use it.
 
 ## (c) Moved and fine
 
@@ -228,6 +251,8 @@ Partly covered:
      `relationSaveOrder` tests.
 
    Fix: add the retry case back against the new picker.
+   **Fixed** in 417b92c7: "retries a failed save without losing links fetched before the
+   failure" (the code held; no change needed).
 2. **`key-extension-wasm/tests/runtime.rs`** (1f055dc2) tested the WASM runtime that
    `key-plugin-host` still uses.
    - Equivalents in `crates/key-plugin-host/tests/host.rs`: time and memory limits, crash
@@ -236,3 +261,8 @@ Partly covered:
      and "input is rejected before crossing the component boundary".
 
    Fix: add both cases to `key-plugin-host/tests/host.rs`.
+   **Fixed** in fdfd53e9. Components: the package loader refuses an oversized one and an invalid
+   one fails to compile, both before any instance, with no crash counted. Input did not hold:
+   oversized input reached the guest and could count as its crash. The host now refuses input
+   over the sandbox's limit (8 MiB + 64 KiB) for actions, hooks, events and extraction before
+   the call, and the instance is untouched.
