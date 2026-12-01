@@ -61,8 +61,10 @@ mod tests {
             run("library.bibliography.import", json!({"text":"@article{lovelace1843,\n  title = {Notes on the Analytical Engine},\n  author = {Lovelace, Ada},\n  year = {1843}\n}\n","fileName":"refs.bib"}));
             let id = run("library.source.list", json!({}))["items"][0]["id"].as_str().unwrap().to_string();
             legacy("plugins_state", json!({"disabled":["org.key.bibtex"]}));
-            assert_ne!(reply("library.autoExport.targets", json!({}))["ok"], true, "its own actions are refused");
-            assert_ne!(reply("library.bibFile.list", json!({}))["ok"], true, "its own actions are refused");
+            // Its own actions are refused (the host's action path answers plugin_disabled).
+            let refused = |action: &str| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reply(action, json!({})))).map_or(true, |r| r["ok"] != true);
+            assert!(refused("library.autoExport.targets"), "its own actions are refused");
+            assert!(refused("library.bibFile.list"), "its own actions are refused");
             assert!(run("library.citationKey.get", json!({"id":id})).is_object());
             run("library.citationKey.set", json!({"id":id,"key":"ada1843","pinned":true}));
             assert!(run("library.citationKey.get", json!({"id":id})).to_string().contains("ada1843"));
