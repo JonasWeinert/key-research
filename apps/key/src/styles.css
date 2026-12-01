@@ -55,7 +55,8 @@
 }
 html, body, #root, .key-ui-root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 button, input { font: inherit; }
-button { color: inherit; }
+/* Zero specificity: a button's own class (a design-system primary's ink) must win. */
+:where(button) { color: inherit; }
 
 @media (prefers-color-scheme: dark) {
   :root {
