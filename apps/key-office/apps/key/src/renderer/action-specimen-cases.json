@@ -25,5 +25,6 @@
   "settings-search-ai-off": { "selector": ".kx-settings", "text": "PDF analysis", "steps": [{ "settle": 300 }] },
   "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] },
   "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" },
-  "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" }
+  "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" },
+  "settings-citations": { "selector": ".kx-settings", "text": "Installed styles", "steps": [{ "settle": 300 }] }
 }
