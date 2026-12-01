@@ -6,7 +6,7 @@ async function main() {
   const browser = await launchBrowser();
   try {
     // KEY_SPECIMEN_CASES=a,b captures only those cases (an area's own surfaces while iterating).
-    const only = process.env.KEY_SPECIMEN_CASES?.split(',').filter(Boolean);
+    const only = process.env.KEY_SPECIMEN_CASES ? process.env.KEY_SPECIMEN_CASES.split(',') : undefined;
     for (const theme of ['light', 'dark']) for (const [surface, fixture] of Object.entries(cases)) {
       if (only && !only.includes(surface)) continue;
       // A context per image prevents selection, preferences, caches or editor state leaking.
