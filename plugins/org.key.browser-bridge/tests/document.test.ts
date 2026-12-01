@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { documentState } from "./document";
-import { documentInput } from "./extension-api";
+import { documentState } from "../main/document";
+import { documentInput } from "../main/extension-api";
 const workspace = { id: "w", name: "Library" };
 const sources = [{ id: "s1", title: "Evidence", creators: [{ family: "Doe" }], year: 2024 }, { id: "s2", title: "Methods", creators: [{ literal: "WHO" }] }];
 describe("browser Document view", () => {

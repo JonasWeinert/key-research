@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chromiumProfile, downloadsPdfs, firefoxDownloads } from "./pdf-setting";
+import { chromiumProfile, downloadsPdfs, firefoxDownloads } from "../main/pdf-setting";
 
 let home: string;
 const chrome = { id: "chrome", kind: "chrome" as const };

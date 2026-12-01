@@ -3,7 +3,7 @@ import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { allowedRequest, BrowserBridge } from "./bridge";
+import { allowedRequest, BrowserBridge } from "../main/bridge";
 
 let dir: string;
 let bridge: BrowserBridge;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { browserExtensionApi } from "./sources";
+import { browserExtensionApi } from "../main/sources";
 import { readFile, access } from "node:fs/promises";
-import type { Clip } from "./extension-api";
+import type { Clip } from "../main/extension-api";
 const clip: Clip = { kind: "page", title: "Page", html: "raw evidence".repeat(100000), url: "https://publisher.test/article", pageUrl: "https://publisher.test/article" };
 const workspace = () => ({ id: "w", name: "Library" });
 /** For paths that must not run a typed action. */
@@ -55,7 +55,7 @@ describe("browser source plumbing", () => {
 });
 
 it("passes the extension academic fixture unchanged to the single Rust clip command", async () => {
-  const html = await readFile(new URL("../../../../../extensions/key-browser/test/fixtures/academic.html", import.meta.url), "utf8");
+  const html = await readFile(new URL("../../../apps/key-office/extensions/key-browser/test/fixtures/academic.html", import.meta.url), "utf8");
   const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
     expect(command).toBe("store_web_clip_import"); expect(await readFile(String(args.htmlPath), "utf8")).toBe(html);
     return { id: "academic", title: "A scholarly article" };

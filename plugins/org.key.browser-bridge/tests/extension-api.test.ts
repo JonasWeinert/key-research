@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import { BrowserBridge } from "./bridge";
-import { clipInput, type ExtensionApi } from "./extension-api";
+import { BrowserBridge } from "../main/bridge";
+import { clipInput, type ExtensionApi } from "../main/extension-api";
 /** Exercise the real bridge handler/authentication on streams, with no TCP socket. */
 async function route(path: string, body?: unknown, headers: Record<string, string> = {}, api?: ExtensionApi, incoming = "unused") {
   const bridge = new BrowserBridge({ file: "unused", incoming, extension: api });
@@ -130,7 +130,7 @@ it("lists only authenticated destination data for a bounded selected workspace",
 });
 
 it("bounds edited metadata, authors, notes and tags and rejects filesystem edits", async () => {
-  const {draftInput}=await import('./extension-api');
+  const {draftInput}=await import('../main/extension-api');
   expect(draftInput({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI','AI'],note:'Note',savePdf:true,collectionId:'c',token:'secret'})).toEqual({patch:{title:'Edited'},authors:['Jane Doe'],tags:['AI'],note:'Note',savePdf:true,collectionId:'c'});
   for(const value of [{patch:{filePath:'/private/data'}},{patch:{title:42}},{authors:Array(201).fill('x')},{tags:[42]},{note:'x'.repeat(10001)},{savePdf:'yes'}])expect(()=>draftInput(value)).toThrow();
 });
