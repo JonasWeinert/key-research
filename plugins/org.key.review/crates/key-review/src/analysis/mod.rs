@@ -171,7 +171,7 @@ pub struct LeaveOneOut {
 pub struct AnalysisResult {
     pub shape: u32,
     pub runner: RunnerKind,
-    /// The engine and its version ("key-review 0.2.0", "metafor 4.6-0", "statsmodels 0.14.4").
+    /// The engine and its version ("key-review 0.2.0", "metafor 4.6-0", "PyMARE 0.0.13").
     pub engine: String,
     pub measure: String,
     pub measure_label: String,

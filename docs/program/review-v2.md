@@ -265,8 +265,8 @@ Analysis/<review>/
   data/spec.json       the analysis spec
   r/analysis.R         generated; metafor::escalc + rma (+ regtest, leave1out); writes result.json
   r/renv.lock          exact versions (renv::snapshot)
-  python/analysis.py   generated; statsmodels.stats.meta_analysis; writes result.json
-  python/pyproject.toml, python/uv.lock   exact versions (uv lock)
+  python/analysis.py   generated; PyMARE (REML, DL, fixed effect); writes result.json
+  python/requirements.txt, python/requirements.lock   exact versions (uv pip freeze)
   results/<runner>.json  the AnalysisResult
   logs/run-<timestamp>.log  stdout and stderr of every run
 ```
@@ -276,10 +276,9 @@ Analysis/<review>/
 - Installing: never silent. `review.runtime.prepare` answers the plan (packages and versions to
   install into the project only: `renv` project library, `uv` `.venv`); the UI asks; the action
   with `confirm: true` installs. Nothing is installed into the user's global library.
-- Licences: metafor (GPL ≥ 2), meta (GPL ≥ 2), renv (MIT), jsonlite (MIT); statsmodels
-  (BSD-3), numpy (BSD-3), scipy (BSD-3), pandas (BSD-3). These run in the user's environment and
-  are not distributed with Key. PyMARE (MIT) is the alternative Python engine with REML; it is
-  listed as an option, statsmodels is the default (wider install base, BSD).
+- Licences: metafor (GPL ≥ 2), renv (MIT), jsonlite (MIT); PyMARE (MIT), NumPy (BSD-3),
+  SciPy (BSD-3). These run in the user's environment and are not distributed with Key. Python
+  uses PyMARE's built-in REML (the user's decision, 2026-12-01; statsmodels has no REML).
 - Running: through the host's `process.run` seam (§3.4). Output streams to the run log and to
   the UI (`review.analysis.poll`). The script writes `results/<runner>.json`, which Key parses
   and validates against the shape.
@@ -402,12 +401,12 @@ the protocol document generator are not rebuilt in phase 2 (tracked).
 
 ## 8. Decisions for the user
 
-1. Approve downloading the official RoB 2, ROBINS-I, ROBINS-E templates, AMSTAR 2's item table
-   and the CASP checklists once, so the vendoring script fills the verbatim wording.
-2. ROBINS-I V2 is a draft (2025-11-20): ship when final, or ship the draft labelled as such.
-3. QUADAS-3 (2026) supersedes QUADAS-2; its licence is not stated: ask Bristol, or labels only.
-4. Python engine: statsmodels (BSD, DL and iterated τ²; no REML) by default, PyMARE (MIT, REML)
-   as the alternative.
+1. Decided: the official documents were downloaded once (gitignored `rob-tools/downloads/`);
+   RoB 2, ROBINS-I, ROBINS-E, ROBINS-I V2 and AMSTAR 2 wording is loaded (VERSIONS.md). CASP is
+   still to do (its checklists are PDFs; the extractor reads DOCX and HTML).
+2. Decided: ROBINS-I 2016 is the default; V2 (draft, 2025-11-20) is a separate tool labelled draft.
+3. Decided: QUADAS-3 ships domain labels and its citation only.
+4. Python engine: decided, PyMARE (MIT) with its built-in REML.
 
 ## 9. Built in phase 2 (engine, no new UI)
 
@@ -418,7 +417,7 @@ the protocol document generator are not rebuilt in phase 2 (tracked).
 | Review spec (K2 plugin data), records, PRISMA, extraction | `crates/key-review/src/{spec,records,prisma,extraction,dbs}.rs` | `src/tests.rs` end to end (search → blind screening → conflict → PRISMA → extraction → analysis → RoB 2 → outputs → refresh) |
 | RoB packages, algorithms, databases, reports | `rob-tools/*.json`, `src/rob/` | `rob::tests` (3), `rob::algorithms::tests` (2: every RoB 2 domain path, overall rules for RoB 2, ROBINS-I, AMSTAR 2, QUADAS-2, NOS), `rob::report::tests` |
 | Key engine and the result shape | `src/analysis/{mod,key}.rs` over `meta.rs` | `analysis::key::tests`: dat.bcg REML, DL, FE, Egger, prediction interval against metafor 5.2.1 to 1e-4 (values re-checked against the local R), plus the kept `meta` tests |
-| R and Python runners | `templates/analysis.{R,py}`, `src/analysis/{process,project,runtime,r,python}.rs` | `tests::r_runner_matches_key_on_dat_bcg` (renv project hydrated offline from the user's library, sandboxed run, metafor matches Key to 1e-4), `tests::python_runner_matches_key_on_dat_bcg` (uv venv reusing the user's statsmodels offline; REML, DL, FE match to 1e-4); both skip with a printed reason when R or Python is missing. `process` tests: the sandbox denies writes outside the project, cancel |
+| R and Python runners | `templates/analysis.{R,py}`, `src/analysis/{process,project,runtime,r,python}.rs` | `tests::r_runner_matches_key_on_dat_bcg` (renv project hydrated offline from the user's library, sandboxed run, metafor matches Key to 1e-4), `tests::python_runner_matches_key_on_dat_bcg` (uv venv with PyMARE installed into the project and pinned by `uv pip freeze`; REML, DL, FE match Key, and so metafor, to 1e-4); both skip with a printed reason when R or Python is missing. `process` tests: the sandbox denies writes outside the project, cancel |
 | GRADE | `src/analysis/grade.rs` | `analysis::grade::tests` (levels, suggestions, SoF row) |
 | Figures (SVG, PNG), PRISMA SVG/TikZ/LaTeX, tables, snippets, insertion | `src/outputs/` | `outputs::*::tests`; `tests::prisma_tikz_compiles` (pdflatex); `tests::specimens` (ignored: writes every figure for a visual check) |
 | Actions, facts, disable | `manifest.json` (37 `review.*` actions), `crates/key-kernel/src/facts.rs` | `tests/lifecycle.rs` (kernel and host), `tests/disable.test.tsx`, `tests/review-v2.test.ts` (every action has a client method with its closed envelope), key-kernel `events.rs` |

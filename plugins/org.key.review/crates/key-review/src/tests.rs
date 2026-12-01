@@ -244,17 +244,25 @@ fn r_runner_matches_key_on_dat_bcg() {
     assert!(r.script_hash.is_some());
 }
 
-/// The generated Python script against the user's Python (numpy, scipy, statsmodels) in a uv
-/// environment that reuses those packages offline. Skipped (and said) when missing.
+/// The generated Python script (PyMARE) in a uv environment the runner prepares, pinned in
+/// requirements.lock, against Key on dat.bcg (which matches metafor). Installing PyMARE needs
+/// PyPI once; `KEY_REVIEW_UV_CACHE` points uv at a shared cache so later runs reuse it. Skipped
+/// (and said) when uv or Python is missing.
 #[test]
 fn python_runner_matches_key_on_dat_bcg() {
     use crate::analysis::process::LocalProcess;
     use crate::analysis::runtime::{self, Jobs};
     use crate::analysis::{Runner, RunnerKind, key::KeyRunner, key::tests::bcg_input, project::Project};
     let rt = runtime::detect(RunnerKind::Python);
-    if !rt.found || rt.manager.is_none() || !["numpy", "scipy", "statsmodels"].iter().all(|p| rt.has(p)) {
-        eprintln!("SKIPPED python_runner_matches_key_on_dat_bcg: uv and a Python with numpy, scipy and statsmodels are not installed ({rt:?})");
+    if !rt.found || rt.manager.is_none() {
+        eprintln!("SKIPPED python_runner_matches_key_on_dat_bcg: uv and Python are not installed ({rt:?})");
         return;
+    }
+    if std::env::var_os("KEY_REVIEW_UV_CACHE").is_none() {
+        if let Some(home) = std::env::var_os("HOME") {
+            // SAFETY: set before any thread of this test reads the environment.
+            unsafe { std::env::set_var("KEY_REVIEW_UV_CACHE", std::path::PathBuf::from(home).join(".cache/uv")) };
+        }
     }
     let dir = tempfile::tempdir().unwrap();
     let project = Project::new(dir.path(), "BCG");
@@ -262,17 +270,16 @@ fn python_runner_matches_key_on_dat_bcg() {
     for method in ["reml", "dl", "fe"] {
         let input = bcg_input("RR", method);
         let plan = runtime::plan(&rt);
-        assert!(!plan.network);
         if !runtime::prepared(&project, RunnerKind::Python) {
             let prepared = jobs.wait(&runtime::start_prepare(&jobs, &project, &input, &rt, &plan).unwrap()).unwrap();
             assert!(prepared.ok, "{prepared:?}");
-            assert!(std::fs::read_to_string(project.root.join("python/requirements.lock")).unwrap().contains("statsmodels=="));
+            assert!(std::fs::read_to_string(project.root.join("python/requirements.lock")).unwrap().contains("pymare=="));
         }
         let run = jobs.wait(&runtime::start_run(&jobs, &project, &input, &rt).unwrap()).unwrap();
         assert!(run.ok, "{method}: {run:?}");
         let p = run.result.unwrap();
         let k = KeyRunner.run(&input).unwrap();
-        assert!(p.engine.starts_with("statsmodels"));
+        assert!(p.engine.starts_with("PyMARE"));
         for (a, b, what) in [(p.pooled.estimate, k.pooled.estimate, "estimate"), (p.pooled.se, k.pooled.se, "se"), (p.heterogeneity.tau2, k.heterogeneity.tau2, "tau2"), (p.heterogeneity.i2, k.heterogeneity.i2, "I2"), (p.heterogeneity.q, k.heterogeneity.q, "Q")] {
             assert!((a - b).abs() < 1e-4, "{method} {what}: Python {a} vs Key {b}");
         }

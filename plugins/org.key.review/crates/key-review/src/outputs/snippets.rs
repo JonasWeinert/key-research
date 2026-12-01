@@ -74,7 +74,7 @@ fn effect(r: &AnalysisResult) -> String {
 fn engine_citation(r: &AnalysisResult) -> String {
     match r.runner {
         crate::analysis::RunnerKind::R => format!("R with metafor [@viechtbauer2010metafor] ({})", r.engine),
-        crate::analysis::RunnerKind::Python => format!("Python with statsmodels [@seabold2010statsmodels] ({})", r.engine),
+        crate::analysis::RunnerKind::Python => format!("Python with PyMARE [@salo_pymare] ({})", r.engine),
         crate::analysis::RunnerKind::Key => format!("Key ({})", r.engine),
     }
 }

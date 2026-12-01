@@ -135,7 +135,7 @@ every run. You can edit the scripts; Key runs your edited version and records it
 | `data/studies.csv` | one row per study, exported from the review's extraction database |\n\
 | `data/spec.json` | the model: measure, method (fe, dl, reml), Hartung–Knapp, level |\n\
 | `r/analysis.R` | R: metafor (Viechtbauer 2010); `r/renv.lock` pins every package |\n\
-| `python/analysis.py` | Python: NumPy, SciPy and statsmodels; `python/requirements.lock` pins them |\n\
+| `python/analysis.py` | Python: PyMARE, NumPy and SciPy; `python/requirements.lock` pins them |\n\
 | `results/<runner>.json` | the result in Key's shape (the same for Key, R and Python) |\n\
 | `logs/` | output of every run |\n\n\
 ## Run it outside Key\n\n\
@@ -143,7 +143,7 @@ R (4.x):\n\n```sh\ncd r\nRscript -e 'renv::restore()'\nRscript analysis.R ..\n``
 Python (with uv):\n\n```sh\ncd python\nuv venv && uv pip install -r requirements.lock\nuv run python analysis.py ..\n```\n\n\
 ## Cite\n\n\
 - Viechtbauer W. Conducting meta-analyses in R with the metafor package. J Stat Softw. 2010;36(3):1–48. doi:10.18637/jss.v036.i03\n\
-- Seabold S, Perktold J. Statsmodels: econometric and statistical modeling with Python. Proc 9th Python in Science Conference. 2010.\n\
+- Salo T, Yarkoni T, Nichols TE, et al. PyMARE: Python Meta-Analysis & Regression Engine. https://github.com/neurostuff/PyMARE\n\
 - Virtanen P, et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. Nat Methods. 2020;17:261–272.\n\
 - Harris CR, et al. Array programming with NumPy. Nature. 2020;585:357–362.\n",
         label = input.label

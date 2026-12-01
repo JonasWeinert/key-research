@@ -1,5 +1,5 @@
 //! The Python runner: the user's Python through `uv`, a virtual environment in
-//! `Analysis/<review>/python/.venv` with NumPy, SciPy and statsmodels pinned in
+//! `Analysis/<review>/python/.venv` with NumPy, SciPy and PyMARE (MIT) pinned in
 //! `requirements.lock`, and the generated `analysis.py` (templates/analysis.py).
 use super::process::{ProcessRequest, which};
 use super::project::Project;
@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use std::process::Command;
 
 pub const SCRIPT: &str = include_str!("../../templates/analysis.py");
-/// What the script imports (all BSD-3-licensed).
-pub const PACKAGES: &[&str] = &["numpy", "scipy", "statsmodels"];
-pub const REQUIREMENTS: &str = "# What analysis.py needs; requirements.lock pins the exact versions.\nnumpy\nscipy\nstatsmodels\n";
-const PROBE: &str = "import importlib.metadata as m\nfor p in ['numpy', 'scipy', 'statsmodels']:\n    try: print(p, m.version(p))\n    except Exception: print(p, '-')\n";
+/// What the script imports: NumPy and SciPy (BSD-3), PyMARE (MIT).
+pub const PACKAGES: &[&str] = &["numpy", "scipy", "pymare"];
+pub const REQUIREMENTS: &str = "# What analysis.py needs; requirements.lock pins the exact versions.\nnumpy\nscipy\npymare\n";
+const PROBE: &str = "import importlib.metadata as m\nfor p in ['numpy', 'scipy', 'pymare']:\n    try: print(p, m.version(p))\n    except Exception: print(p, '-')\n";
 
 fn candidates() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = ["python3", "python"].iter().filter_map(|p| which(p)).collect();
@@ -69,9 +69,9 @@ pub fn plan(runtime: &Runtime) -> Plan {
     let network = !missing.is_empty();
     let mut steps = vec![format!("Create a virtual environment in Analysis/<review>/python/.venv with {}", runtime.program.as_deref().unwrap_or("your Python"))];
     if network {
-        steps.push("Download and install numpy, scipy and statsmodels from PyPI into that environment (not your Python)".into());
+        steps.push(format!("Download and install {} from PyPI into that environment (not your Python)", missing.join(", ")).into());
     } else {
-        steps.push("Use the numpy, scipy and statsmodels your Python already has (no download)".into());
+        steps.push("Use the numpy, scipy and pymare your Python already has (no download)".into());
     }
     steps.push("Write requirements.lock with the exact versions".into());
     Plan { kind: RunnerKind::Python, network, install: missing, steps }
@@ -82,8 +82,10 @@ pub fn prepare_steps(project: &Project, runtime: &Runtime, plan: &Plan, log: Pat
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let python = runtime.program.clone().ok_or("Python is not installed")?;
     let uv = runtime.manager.clone().ok_or("uv is not installed: Key prepares Python projects with uv (https://docs.astral.sh/uv/)")?;
-    let env = vec![("UV_CACHE_DIR".to_string(), dir.join(".uv-cache").display().to_string()), ("UV_PYTHON_DOWNLOADS".into(), "never".into())];
-    let step = |argv: Vec<String>, network: bool| ProcessRequest { argv, cwd: dir.clone(), env: env.clone(), network, log: Some(log.clone()), ..Default::default() };
+    // uv's cache stays in the project unless KEY_REVIEW_UV_CACHE names a shared one (tests).
+    let cache = std::env::var_os("KEY_REVIEW_UV_CACHE").map(PathBuf::from).unwrap_or_else(|| dir.join(".uv-cache"));
+    let env = vec![("UV_CACHE_DIR".to_string(), cache.display().to_string()), ("UV_PYTHON_DOWNLOADS".into(), "never".into())];
+    let step = |argv: Vec<String>, network: bool| ProcessRequest { argv, cwd: dir.clone(), env: env.clone(), writable: vec![cache.clone()], network, log: Some(log.clone()), ..Default::default() };
     let mut steps = Vec::new();
     let mut venv = vec![uv.clone(), "venv".into(), ".venv".into(), "--python".into(), python];
     if !plan.network {
@@ -93,8 +95,8 @@ pub fn prepare_steps(project: &Project, runtime: &Runtime, plan: &Plan, log: Pat
     if plan.network {
         steps.push(step(vec![uv.clone(), "pip".into(), "install".into(), "--python".into(), ".venv/bin/python".into(), "-r".into(), "requirements.txt".into()], true));
     }
-    let lock = "import importlib.metadata as m, pathlib\nnames = ['numpy', 'scipy', 'statsmodels', 'pandas', 'patsy', 'packaging']\nlines = []\nfor n in names:\n    try: lines.append(f'{n}=={m.version(n)}')\n    except Exception: pass\npathlib.Path('requirements.lock').write_text('\\n'.join(lines) + '\\n')\nprint('\\n'.join(lines))\n";
-    steps.push(step(vec![".venv/bin/python".into(), "-c".into(), lock.into()], false));
+    // Every package in the environment, exactly: the lockfile.
+    steps.push(step(vec!["/bin/sh".into(), "-c".into(), format!("'{uv}' pip freeze --python .venv/bin/python > requirements.lock && cat requirements.lock")], false));
     Ok(steps)
 }
 
