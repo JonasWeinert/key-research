@@ -750,3 +750,5 @@
 :root[data-kx-capsules="solid"] .key-db-option-pill[data-color="yellow"] { --db-option-solid: var(--kx-capsule-amber); }
 :root[data-kx-capsules="solid"] .key-db-option-pill[data-color="green"] { --db-option-solid: var(--kx-capsule-green); }
 .key-db-board-column > .key-db-board-add { flex: none; }
+/* Dense: board cards tighten with the rows (virtualised cards measure themselves). */
+:root[data-kx-mode="dense"] .key-ui-root .key-db-board-card.kui-button[data-size] { padding: 6px 8px; gap: 2px; }
