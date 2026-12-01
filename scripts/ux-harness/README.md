@@ -45,7 +45,9 @@ With `--baseline=<findings.json>` the run fails when any (check, surface) count 
 2. **Panes** (`run.cjs`): each surface (`surfaces.cjs`) opens in a tab of its own, then is
    arranged with the shell's real split (`ui.tab.split`, `ui.group.resize`): alone at window
    widths 900, 1024, 1440 and 2560; in two-way splits at 20, 33, 50 and 67 % of 1280 and 1680;
-   and in three-way splits. The pane's width in px is recorded with every finding.
+   and in three-way splits. The pane's width in px is recorded with every finding. The shell never
+   lays a pane out narrower than `MIN_GROUP_WIDTH` (240px, `shared/tab-model.ts`), so a 20 % split of
+   1280 measures about 224–240px, not 207 (or 145 with vertical tabs).
 3. **Overlays**: every trigger in the pane that declares a popup (`aria-haspopup`,
    `aria-expanded`), and Sort, Group, Filter, View and More buttons, is clicked; whatever newly
    floats is measured against its anchor (gap, direction, alignment, inside the window), then
