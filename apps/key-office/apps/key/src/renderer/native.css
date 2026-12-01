@@ -4501,3 +4501,10 @@ button.kx-note-source:hover {
 :root .kx-source-page-bar .kx-note-source select {
   color: var(--kx-text);
 }
+/* Inline titles typed in place draw no focus ring: the caret is the focus, as in macOS
+   documents (a ring would box the page's heading every time a page opens with its title
+   focused). */
+.key-shell :is(.kx-canvas-title, .key-record-title, .kx-note-title, .kx-source-page-title):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
