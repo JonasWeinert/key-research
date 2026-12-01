@@ -2057,7 +2057,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   position: relative;
   display: flex;
   align-items: center;
-  width: clamp(180px, 26vw, 300px);
+  width: clamp(180px, 26cqi, 300px);
 }
 .kx-search > svg {
   position: absolute;
@@ -3602,7 +3602,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-shell-content > .key-record-editor {
   flex: 1;
   overflow: auto;
-  padding: 28px clamp(24px, 6vw, 72px) 64px;
+  padding: 28px clamp(24px, 6cqi, 72px) 64px;
 }
 .key-record-editor > h1 {
   margin: 0 0 16px;

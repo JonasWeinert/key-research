@@ -4,7 +4,7 @@
 .kx-db-page {
   height: 100%;
   overflow-y: auto;
-  padding: 22px clamp(16px, 4vw, 44px) 56px;
+  padding: 22px clamp(16px, 4cqi, 44px) 56px;
   box-sizing: border-box;
   font-size: 13px;
 }

@@ -103,7 +103,7 @@
   flex: 1 1 auto;
 }
 .kx-library .kx-search {
-  flex: 0 1 clamp(200px, 30vw, 340px);
+  flex: 0 1 clamp(200px, 30cqi, 340px);
   width: auto;
   min-width: 0;
 }
@@ -1648,7 +1648,7 @@
 
 /* Search field with filter tokens, and its suggestion menu (Apple Mail style). */
 .kx-library .kx-search[data-tokens="true"] {
-  width: clamp(300px, 44vw, 580px);
+  width: clamp(300px, 44cqi, 580px);
 }
 /* While it holds a query or tokens the field takes the room up to Add before it wraps. */
 .kx-library .kx-search:is([data-tokens="true"], :has(.kx-search-input:not([data-empty]))) {

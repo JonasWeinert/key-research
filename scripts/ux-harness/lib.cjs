@@ -65,7 +65,7 @@ async function launchApp({ width = 1440, height = 900 } = {}) {
     },
   });
   if (process.env.UX_VERBOSE) app.process().stderr.on("data", (d) => process.stderr.write(`[main] ${d}`));
-  const shell = await app.firstWindow();
+  const shell = await app.firstWindow({ timeout: 180000 });
   shell.setDefaultTimeout(30000);
   await shell.waitForFunction(() => window.key);
   await shell.getByRole("region", { name: "Home", exact: true }).waitFor({ timeout: 60000 });
