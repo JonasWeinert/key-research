@@ -1290,7 +1290,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   margin: 0 0 0.45em;
+}
+/* The style and language pickers give way in a narrow note (P1-20): they shrink with an
+   ellipsis instead of pushing the page sideways. */
+.ne-bibliography-head > :not(.ne-bibliography-title) {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .ne-bibliography-head .ne-bibliography-title {
   flex: 1;
@@ -1298,7 +1305,9 @@
   margin: 0;
 }
 .ne-bibliography-style {
+  min-width: 48px;
   max-width: 180px;
+  text-overflow: ellipsis;
   height: 22px;
   padding: 0 4px;
   border: 0;

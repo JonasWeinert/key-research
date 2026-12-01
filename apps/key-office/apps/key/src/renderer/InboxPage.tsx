@@ -466,7 +466,7 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
         </OverflowToolbar>
       </header>
       <OverflowToolbar label="Inbox view" className="kx-inbox-bar">
-        <OverflowItem id="views" priority={0} grow minWidth={150} label="Inbox views">
+        <OverflowItem id="views" priority={0} grow minWidth={100} label="Inbox views">
         <SegmentedTabs
           label="Inbox views"
           size="small"
