@@ -24,15 +24,18 @@ impl key_office_actions::Host for NeverHost {
 fn main(){
  let mut input=String::new();std::io::stdin().read_to_string(&mut input).unwrap();
  let calls:Vec<Value>=serde_json::from_str(&input).unwrap();let mut errors=serde_json::Map::new();
- for call in calls {let name=call["name"].as_str().unwrap();let params=call["params"].clone();
  let packages=vec![${plugins}];
+ for call in calls {let name=call["name"].as_str().unwrap();let params=call["params"].clone();
  let error=if call["target"]=="desktop"{match key_plugin::prepare(&packages,name,params.clone()){Some(Err(key_plugin::PrepareError::Invalid(m)))=>json!({"action":name,"code":"invalid_params","message":m}),Some(Ok(_))=>panic!("Closed desktop input accepted: {name}"),None=>match key_actions::prepare(name,params){Err(e)=>serde_json::to_value(e).unwrap(),Ok(_)=>panic!("Closed desktop input accepted: {name}")}}}
  else if call["target"]=="main"{match key_actions::prepare_main(name,params){Err(e)=>serde_json::to_value(e).unwrap(),Ok(_)=>panic!("Closed main input accepted: {name}")}}
  else {match key_office_actions::run(&NeverHost,name,params){Err(e)=>json!(e),Ok(_)=>panic!("Closed Office input accepted: {name}")}};
  errors.insert(name.to_string(),error);}
  println!("{}",Value::Object(errors));
 }`);
-  const result = spawnSync('cargo', ['run', '--offline', '--quiet', '--manifest-path', join(dir, 'Cargo.toml')], { cwd: root, input: readFileSync(0, 'utf8'), encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+  // The checkout's own target folder unless one is given: in a fresh temporary one every run
+  // compiled key-actions and every package crate again (about two minutes each time).
+  const env = { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR || join(root, 'target') };
+  const result = spawnSync('cargo', ['run', '--offline', '--quiet', '--manifest-path', join(dir, 'Cargo.toml')], { cwd: root, env, input: readFileSync(0, 'utf8'), encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.status !== 0) throw Error('Rust closed-input contract fixture failed');
   process.stdout.write(result.stdout);

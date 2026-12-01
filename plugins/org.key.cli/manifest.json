@@ -18,7 +18,9 @@
     "org.key.api": "^0.1"
   },
   "owns": {
-    "actions": [],
+    "actions": [
+      "cli.*"
+    ],
     "crates": [
       "key-cli"
     ]
@@ -32,6 +34,86 @@
         "explain": "cli.what",
         "keywords": "terminal cli key command install pair login",
         "order": 10
+      }
+    ],
+    "actions": [
+      {
+        "name": "cli.install.status",
+        "title": "Command-line tool status",
+        "description": "Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "cli.install.add",
+        "title": "Install the command-line tool",
+        "description": "Settings › Command Line: link the bundled key tool into a folder.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "dir": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "dir"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "cli.install.remove",
+        "title": "Uninstall the command-line tool",
+        "description": "Settings › Command Line: remove Key's key link from a folder.",
+        "mutates": true,
+        "destructive": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "dir": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "dir"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
       }
     ]
   }

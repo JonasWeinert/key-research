@@ -11,7 +11,7 @@ import { Icon, isIconName, type IconName } from "./icons";
 import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
 import type { Permission } from "@key/plugin-api";
-import { pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
+import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
 import { dependenciesOf, dependentsOf, isPluginEnabled, kernelPlugins, pluginsRevision, subscribePlugins, SWITCHABLE_LAYERS } from "./contributions/lifecycle";
 import { menus } from "./contributions/menus";
 import { views } from "./contributions/views";
@@ -190,7 +190,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
   const counts: [number, string, string][] = [
     [owns.actions?.length ?? 0, "action", "actions"],
     [owns.commands?.length ?? 0, "command", "commands"],
-    [owns.paths?.length ?? 0, "source file or folder", "source files and folders"],
+    [ownedSources(plugin).length, "source file or folder", "source files and folders"],
     [owns.crates?.length ?? 0, "Rust crate", "Rust crates"],
   ];
   const added = contributions(plugin.id);

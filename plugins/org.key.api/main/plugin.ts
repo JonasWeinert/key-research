@@ -2,7 +2,7 @@
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { approvalDetails } from "./approval";
 import { LocalApiRuntime } from "./runtime";
-import { registerApiSettingsIpc } from "./settings";
+import { apiSettingsActions } from "./settings";
 import { ApiSessionHost } from "./sessions";
 import { API_SESSIONS_SEAM } from "./api-sessions";
 
@@ -40,7 +40,8 @@ const plugin: MainPlugin = {
     });
     const stopSessions = context.provide(API_SESSIONS_SEAM, sessions);
     runtime.settings.useSessions(sessions);
-    const stopSettings = registerApiSettingsIpc(context.ipc, runtime.settings, (sender) => context.requireShell(sender));
+    // Settings › Local API: the manifest's user-only actions, for the person's windows only.
+    const stopSettings = context.actions(apiSettingsActions(runtime.settings));
     const stopChanges = context.onWorkspaceChange((workspaceId, name) => runtime?.changed(workspaceId, name));
     const stopStarts = context.onOfficeHostStart(() => runtime?.office.reset());
     await runtime.start().catch(() => console.warn("Local API could not start; check Local API Settings"));

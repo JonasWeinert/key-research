@@ -39,6 +39,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   bridge.stop();
+  // A pairing's save may still be writing; the folder goes after it.
+  await bridge.saved();
   await rm(dir, { recursive: true, force: true });
 });
 

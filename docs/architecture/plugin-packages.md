@@ -372,8 +372,16 @@ Turned off, the API's listener closes (`key` says Key isn't running), its caller
 are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
 the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
 the app's one list (`package-dedupe.ts`: `dedupe` for the main, renderer and vitest builds, `PACKAGE_ALIASES` for specimens rooted in a package) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
-Stayed: the Settings pages' preload bridges (`localApi`, `cliInstall`), since token, listener and
-PATH changes must stay the person's own (see the tracker).
+Settings › Local API and › Command Line call the packages' person-only actions (`personOnly`,
+§16): `api.status`, `api.configure`, `api.clients.issue`, `.revoke`, `.activity`,
+`api.sessions.stop` and `cli.install.status`, `.add`, `.remove`, run in main in the Settings
+window's workspace (`ui/actions.ts`). No API, MCP, CLI, agent or plugin caller can list or run
+them, so minting a token, changing the listener and writing to the shell's PATH stay the
+person's own; they are not published in `docs/api`. The preload names neither plugin.
+
+Settings › Plugins counts a package's source files from its folder: `tools/plugin-packages.mjs`
+writes `renderer/contributions/package-files.json` (every file under `plugins/<id>/` but build
+output), which `check:layers` keeps current, beside `owns.paths` for the areas not moved yet.
 
 ## 16. org.key.agent
 

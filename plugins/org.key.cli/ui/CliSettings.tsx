@@ -2,7 +2,7 @@
 // the shell's PATH, with the Terminal commands for what Key can't do itself.
 import { useEffect, useState } from "react";
 import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
-import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { cliInstallActions } from "./actions";
 import type { CliInstallBridge, CliInstallStatus, CliLocation } from "./api";
 import "./cli-settings.css";
 
@@ -27,10 +27,7 @@ function Command({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** The preload's `cliInstall` bridge; the shell's Bridge type doesn't name plugins' bridges. */
-const installBridge = () => (bridge() as { cliInstall?: CliInstallBridge }).cliInstall;
-
-export default function CliSettings({ api = installBridge() }: { api?: CliInstallBridge }) {
+export default function CliSettings({ workspaceId, api = cliInstallActions(workspaceId) }: { workspaceId?: string; api?: CliInstallBridge }) {
   const [status, setStatus] = useState<CliInstallStatus>();
   const [chosen, setChosen] = useState<string>();
   const [busy, setBusy] = useState(false), [error, setError] = useState<string>();
