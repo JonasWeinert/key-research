@@ -46,7 +46,7 @@ export function ActivityBar({ cx, choice, side, onOrder }: { cx: ActivityContext
   const focusable = ids.includes(focusId ?? "") ? focusId : (shown.find((a) => a.entry.native.current?.(cx))?.id ?? ids[0]);
   const focus = (id: string) => {
     setFocusId(id);
-    bar.current?.querySelector<HTMLElement>(`[data-activity-id="${CSS.escape(id)}"]`)?.focus();
+    [...(bar.current?.querySelectorAll<HTMLElement>("[data-activity-id]") ?? [])].find((el) => el.dataset.activityId === id)?.focus();
   };
   const onKey = (id: string) => (e: KeyboardEvent<HTMLButtonElement>) => {
     const at = ids.indexOf(id);

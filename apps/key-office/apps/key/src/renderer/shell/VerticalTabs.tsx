@@ -11,9 +11,7 @@ import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type K
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 import { FirstUseTip } from "../explain";
-import { hasItemDrag, readItemDrag } from "../item-links";
-import { openItemAt } from "../item-actions";
-import { TabKindIcon, type DropTarget, type TabsApi, type TabSummary } from "../tab-strip";
+import { TabKindIcon, tabItemDrop, type DropTarget, type TabsApi, type TabSummary } from "../tab-strip";
 
 /** How long an item dragged in from elsewhere rests on a tab before that tab opens (tab-strip.tsx). */
 const SPRING_DELAY = 650;
@@ -72,7 +70,7 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
   const focus = (id: string | undefined) => {
     if (!id) return;
     setFocusId(id);
-    root.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(id)}"]`)?.focus();
+    [...(root.current?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? [])].find((el) => el.dataset.tabId === id)?.focus();
   };
   const onKey = (group: SideGroup, tab: TabSummary, index: number) => (e: KeyboardEvent<HTMLDivElement>) => {
     const at = all.findIndex((x) => x.tab.id === tab.id);
@@ -171,7 +169,7 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
   /** Items dragged in from elsewhere: resting on a tab opens it; dropped, they open in tabs. */
   const itemDrag = (group: SideGroup) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
-      if (!hasItemDrag(e.dataTransfer)) return;
+      if (!tabItemDrop.has(e.dataTransfer)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
       setItemOver(group.id);
@@ -190,11 +188,11 @@ export function VerticalTabs({ groups, narrow, onNarrow, onFocusGroup, lead, und
       setItemOver(undefined);
       clearTimeout(spring.current?.timer);
       spring.current = undefined;
-      const items = readItemDrag(e.dataTransfer);
+      const items = tabItemDrop.read(e.dataTransfer);
       if (!items.length) return;
       e.preventDefault();
       if (!group.focused) onFocusGroup(group.id);
-      for (const item of items.slice(0, 8)) openItemAt(item, "tab", item.title);
+      for (const item of items.slice(0, 8)) tabItemDrop.open(item, "tab", item.title);
     },
   });
 
