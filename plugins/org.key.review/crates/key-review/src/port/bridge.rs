@@ -447,7 +447,7 @@ impl Ids {
 }
 
 /// A stable event id for a fact read from history (36 characters, as events' ids are).
-fn stable_id(text: &str) -> String {
+pub fn stable_id(text: &str) -> String {
     let (a, b) = (super::events::hash64(1, text), super::events::hash64(2, text));
     format!("{:08x}-{:04x}-7{:03x}-8{:03x}-{:012x}", a >> 32, (a >> 16) & 0xffff, a & 0xfff, b >> 52, b & 0xffff_ffff_ffff)
 }
@@ -753,6 +753,8 @@ pub const MIRRORED: &[&str] = &[
     "review.create", "review.rename", "review.archive", "protocol.set", "criteria.alias", "team.set", "batch.add", "batch.remove", "batch.set", "batch.classify",
     "records.add", "dedup.candidates", "dedup.set", "decision", "resolve", "note", "labels", "fulltext.set", "assign", "pilot.set", "rescreen.flag", "ai.suggest",
     "record.remove", "record.origin", "record.edit", "record.enrich", "study.link", "search.set", "search.ran", "analysis.set",
+    // In the review's GRADE database (grade_db.rs).
+    "grade.set", "grade.order",
 ];
 
 /// Whether an event must also stay in the journal: retractions (their targets may be
@@ -881,6 +883,9 @@ pub fn apply(dbs: &dyn Databases, spec: &mut ReviewSpec, state: &State, events: 
     let ops = mirror_records(state, &rows, Some(&touched));
     if !ops.is_empty() {
         dbs.apply(&records, &ops, actor)?;
+    }
+    if events.iter().any(|e| e.kind.starts_with("grade.")) {
+        super::grade_db::mirror(dbs, spec, state)?;
     }
     Ok(events.iter().filter(|e| journaled(&e.kind)).cloned().collect())
 }

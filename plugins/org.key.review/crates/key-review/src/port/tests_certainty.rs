@@ -492,3 +492,12 @@ fn rob_and_grade_at_scale() {
     let _ = reviews.grade_outcome(&id, RESULT).unwrap();
     assert!(t.elapsed().as_millis() < 3000, "{:?}", t.elapsed());
 }
+
+/// GRADE ratings live in the review's GRADE database: the whole GRADE flow, with every write
+/// read back from the databases (no state kept between writes).
+#[test]
+fn grade_round_trips_through_its_database() {
+    crate::port::store::REPROJECT.with(|r| r.set(true));
+    grade_suggestions_rating_and_summary_of_findings();
+    crate::port::store::REPROJECT.with(|r| r.set(false));
+}

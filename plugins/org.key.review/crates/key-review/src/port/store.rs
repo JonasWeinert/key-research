@@ -25,6 +25,11 @@ pub(crate) fn e(error: impl std::fmt::Display) -> String {
 /// Records are carried in chunks of this many per `records.add` event.
 pub const CHUNK: usize = 500;
 
+thread_local! {
+    /// Tests of the round trip: every write is projected back from storage on this thread.
+    pub static REPROJECT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 pub struct Reviews {
     inner: Mutex<Inner>,
 }
@@ -248,7 +253,7 @@ impl Inner {
         let (_, journal) = journal::read(store, id)?;
         let mut stamp = serde_json::to_string(&spec).map_err(e)?;
         stamp.push_str(&format!("|{}|{journal}", revision(&spec.databases.records)));
-        for db in &spec.databases.extraction {
+        for db in spec.databases.extraction.iter().chain(std::iter::once(&spec.databases.grade)).filter(|d| !d.is_empty()) {
             stamp.push_str(&format!("|{}", revision(db)));
         }
         Ok((stamp, spec))
@@ -263,6 +268,12 @@ impl Inner {
             let history = store.database_cell_history(&spec.databases.records, None, None)?;
             let (journal, _) = journal::read(store, id)?;
             let mut events = bridge::project(&spec, &rows, &history, &journal);
+            if !spec.databases.grade.is_empty() {
+                let version = events.iter().rev().find(|e| e.kind == "protocol.set").map(|e| e.version.clone()).unwrap_or_default();
+                let grade_rows = self.dbs.rows(&spec.databases.grade)?;
+                let grade_history = store.database_cell_history(&spec.databases.grade, None, None)?;
+                events.extend(super::grade_db::project(id, &grade_rows, &grade_history, &version));
+            }
             let mut seen = std::collections::HashSet::new();
             events.retain(|e| seen.insert(e.id.clone()));
             let state = State::replay(id, events.iter());
@@ -313,7 +324,7 @@ impl Inner {
         let journal = bridge::apply(self.dbs.as_ref(), &mut spec, state, events)?;
         Specs(&store).save(&spec)?;
         journal::append(&store, id, &journal)?;
-        if std::env::var("KEY_REVIEW_REPROJECT").is_ok_and(|v| v == "1") || !self.states.contains_key(id) {
+        if std::env::var("KEY_REVIEW_REPROJECT").is_ok_and(|v| v == "1") || REPROJECT.with(|r| r.get()) || !self.states.contains_key(id) {
             self.states.remove(id);
             return Ok(());
         }

@@ -54,6 +54,9 @@ pub struct ReviewDatabases {
     pub extraction: Vec<String>,
     /// Tool id → database id.
     pub rob: BTreeMap<String, String>,
+    /// GRADE ratings of outcomes (port/grade_db.rs); empty until an outcome is rated.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub grade: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

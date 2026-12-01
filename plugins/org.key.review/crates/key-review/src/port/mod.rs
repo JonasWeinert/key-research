@@ -16,6 +16,7 @@ pub mod derive;
 pub mod events;
 pub mod export;
 pub mod grade;
+pub mod grade_db;
 pub mod host;
 pub mod import;
 pub mod interop;
