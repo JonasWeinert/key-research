@@ -4,15 +4,15 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ContextMenu } from "./DatabaseView";
 import { Icon } from "./icons";
 import { DatabaseBoardWindow } from "./database-board-window";
-import { boardCellValue, boardGroups, prepareBoardReorder, type BoardGroup } from "./database-board-model";
+import { boardCellValue, boardDefaultProperties, boardGroups, prepareBoardReorder, type BoardGroup } from "./database-board-model";
 import { cellOptions, displayCell } from "./database-cell-model";
-import { databaseCommands, type DatabaseClient, type DatabaseViewSpec, type DatabaseWindow, type DatabaseWindowRow } from "./database-client";
+import { databaseCommands, type DatabaseClient, type DatabaseColumn, type ResolvedDatabaseRef, type DatabaseViewSpec, type DatabaseWindow, type DatabaseWindowRow } from "./database-client";
 import { prepareInsertDatabaseRow } from "./database-rows-model";
 import type { Invoke } from "./library-api";
 import { DatabaseProgress, databaseProgress } from "./DatabaseProgress";
 import { subscribeDatabaseRefresh } from "./database-events";
 
-type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: string[]; properties: string[] };
+type Options = { groupColumn: string; hiddenGroups: string[]; collapsedGroups: string[]; properties?: string[] };
 type Drag = { row: DatabaseWindowRow; group: string };
 
 /** Each column pages independently; the host supplies its membership and order. */
@@ -89,7 +89,8 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
   useEffect(() => () => pager.dispose(), [pager]);
   const columns = client.schema?.columns ?? [];
   const title = columns.find(item => item.id === client.schema?.titleColumn);
-  const properties = options.properties.flatMap(id => { const item = columns.find(column => column.id === id); return item ? [item] : []; });
+  const shown = options.properties ?? boardDefaultProperties(columns, client.schema?.titleColumn, options.groupColumn, (JSON.parse(specKey) as DatabaseViewSpec).hiddenColumns);
+  const properties = shown.flatMap(id => { const item = columns.find(column => column.id === id); return item ? [item] : []; });
   const virtualizer = useVirtualizer({ count: collapsed ? 0 : pager.total, getScrollElement: () => scroll.current, estimateSize: () => 56 + properties.length * 24, measureElement: element => element.getBoundingClientRect().height + 8, overscan: 2, initialRect: { width: 260, height: 600 } });
   const items = virtualizer.getVirtualItems();
   const first = items[0]?.index ?? 0, last = items.at(-1)?.index ?? -1;
@@ -101,13 +102,30 @@ function BoardColumn({ group, commands, client, specKey, focused, generation, op
       {items.map(virtual => { const index = virtual.index; const item = pager.rowAt(index); if (!item) return null; const { row, refs } = item; return <Button className="key-db-board-card" type="button" key={row.id} data-index={index} ref={virtualizer.measureElement} style={{ top: virtual.start }} draggable
         onDragStart={event => { drag.current = { row, group: group.key }; event.dataTransfer.setData("text/plain", row.id); event.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { drag.current = null; }}
         onDrop={event => { if (!drag.current) return; event.preventDefault(); event.stopPropagation(); const moving = drag.current; drag.current = null; onMove(moving, group, { id: row.id, offset: index }); }} onClick={() => onOpen(row)}>
-        <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>{properties.map(property => {
-          const progress = property.type === "rollup" && (property.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(row.cells[property.id]) : undefined;
-          const option = property.type === "select" ? cellOptions(property).find(item => item.id === row.cells[property.id]) : undefined;
-          return <span className="key-db-board-property" key={property.id}>{progress ? <DatabaseProgress {...progress} label={`${property.name}: ${progress.done} of ${progress.total} done`} /> : option ? <span className="key-db-option-pill" data-color={option.color}>{option.name}</span> : displayCell(property, row, refs)}</span>;
-        })}
+        <strong>{title ? displayCell(title, row, refs) || "Untitled" : "Untitled"}</strong>
+        <BoardCardFields properties={properties} row={row} refs={refs} />
         {nested && row.childCount > 0 && (client.schema?.doneColumn ? <DatabaseProgress done={row.childDone} total={row.childCount} label={`${row.childDone} of ${row.childCount} sub-items done`} /> : <small>{row.childCount} sub-items</small>)}
       </Button>; })}
     </div></div><Button type="button" className="key-db-board-add" onClick={() => onAdd(group)}>+ New</Button></>}
   </div>;
+}
+
+/** A card's fields under its title: option values as pills on one line, every other value as a
+ *  quiet line of its own, ellipsised. Empty fields take no room. */
+function BoardCardFields({ properties, row, refs }: { properties: DatabaseColumn[]; row: DatabaseWindowRow; refs: ResolvedDatabaseRef[] }) {
+  const pills: React.ReactNode[] = [], lines: React.ReactNode[] = [];
+  for (const property of properties) {
+    const value = row.cells[property.id];
+    const progress = property.type === "rollup" && (property.config as { fn?: unknown } | null)?.fn === "percentChecked" ? databaseProgress(value) : undefined;
+    if (progress) { lines.push(<span className="key-db-board-property" key={property.id}><DatabaseProgress {...progress} label={`${property.name}: ${progress.done} of ${progress.total} done`} /></span>); continue; }
+    if (property.type === "select" || property.type === "multiSelect") {
+      const ids = (Array.isArray(value) ? value : value == null ? [] : [value]).map(String);
+      for (const option of cellOptions(property).filter(item => ids.includes(item.id))) pills.push(<span className="key-db-option-pill" data-color={option.color} key={`${property.id}:${option.id}`} title={`${property.name}: ${option.name}`}>{option.name}</span>);
+      continue;
+    }
+    if (property.type === "checkbox") { if (value) lines.push(<span className="key-db-board-property" key={property.id} title={property.name}><Icon name="check" size={12} />{property.name}</span>); continue; }
+    const text = displayCell(property, row, refs);
+    if (text) lines.push(<span className="key-db-board-property" key={property.id} title={`${property.name}: ${text}`}>{text}</span>);
+  }
+  return <>{!!pills.length && <span className="key-db-board-pills">{pills}</span>}{lines}</>;
 }

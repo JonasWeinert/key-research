@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { boardCellValue, boardGroups, prepareBoardReorder } from "./database-board-model";
+import { boardCellValue, boardDefaultProperties, boardGroups, prepareBoardReorder } from "./database-board-model";
 import { databaseCommands, type DatabaseActionRun } from "./database-client";
 import type { Invoke } from "./library-api";
 import { databaseActionRunner } from "./database-specimen-actions";
@@ -38,4 +38,10 @@ it("maps checkbox and relation group values without parsing reference ids", () =
   expect(boardCellValue(relation, groups[1], [ref, other])).toEqual([]);
   expect(boardCellValue(relation, groups[0], [other, ref])).toEqual([ref, other]);
   expect(() => boardCellValue(relation, { key: "bad", value: null, label: "Bad", count: 0 })).toThrow();
+});
+it("shows the first three visible fields after the title on a card until the view picks its own", () => {
+  const col = (id: string, type = "text") => ({ id, name: id, type, config: {} });
+  const columns = [col("t", "title"), col("status", "select"), col("year", "number"), col("hidden"), col("authors"), col("venue"), col("notes")];
+  expect(boardDefaultProperties(columns, "t", "status", ["hidden"])).toEqual(["year", "authors", "venue"]);
+  expect(boardDefaultProperties(columns.slice(0, 2), "t", "status")).toEqual([]);
 });

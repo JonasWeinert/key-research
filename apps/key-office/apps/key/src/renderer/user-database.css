@@ -688,6 +688,13 @@
 .key-db-board-card { left: 8px; right: 8px; width: auto; }
 .key-ui-root .key-db-board-card.kui-button[data-size] { padding: 8px 12px; border-radius: var(--kx-radius-md); box-shadow: var(--kx-shadow-sm); border-color: transparent; font: var(--kx-font-size-body)/20px var(--kx-font); }
 .key-ui-root .key-db-board-card.kui-button[data-size]:hover { background: var(--kx-bg); box-shadow: var(--kx-shadow-card); }
+/* A card: the title (two lines at most, medium weight), then its fields: option pills on one
+   line, every other value a quiet caption line of its own. */
+.key-db-board-card > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-weight: 500; }
+.key-db-board-card > .key-db-board-pills { display: flex; gap: 4px; max-width: 100%; overflow: hidden; margin-top: 2px; }
+.key-db-board-pills .key-db-option-pill { flex: 0 1 auto; min-width: 0; margin: 0; }
+.key-db-board-card > .key-db-board-property { display: flex; align-items: center; gap: 4px; max-width: 100%; color: var(--kx-text-2); font: var(--kx-font-size-small)/16px var(--kx-font); }
+.key-db-board-card > .key-db-board-property svg { flex: none; color: var(--kx-accent); }
 .key-ui-root .key-db-board-add.kui-button[data-size] { margin: 0 8px 8px; padding: 0 8px; height: 32px; border-radius: var(--kx-radius-sm); }
 .key-ui-root .key-db-board-add.kui-button[data-size]:hover { background: var(--kx-fill); }
 
@@ -752,6 +759,8 @@
 .key-db-board-column > .key-db-board-add { flex: none; }
 /* Dense: board cards tighten with the rows (virtualised cards measure themselves). */
 :root[data-kx-mode="dense"] .key-ui-root .key-db-board-card.kui-button[data-size] { padding: 6px 8px; gap: 2px; }
+:root[data-kx-mode="dense"] .key-db-board-card > strong { -webkit-line-clamp: 1; overflow-wrap: normal; white-space: nowrap; display: block; }
+:root[data-kx-mode="dense"] .key-db-board-card > .key-db-board-pills .key-db-option-pill { line-height: 18px; }
 
 /* Database views keep their natural widths: equal-width tabs across a wide page read as a
    stretched control. */
