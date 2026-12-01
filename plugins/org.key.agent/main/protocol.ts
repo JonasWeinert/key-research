@@ -69,5 +69,5 @@ export interface AgentResults {
   "transcript.append": { bytes: number };
   "transcript.read": AgentTranscriptEntry[];
 }
-/** One line of a thread's stored conversation (see crates/key-agent-core/src/transcripts.rs). */
+/** One line of a thread's stored conversation (see plugins/org.key.agent/crates/key-agent-core/src/transcripts.rs). */
 export type AgentTranscriptEntry = { type: string; [key: string]: unknown };

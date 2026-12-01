@@ -78,7 +78,7 @@ if (!missing.length) {
 
 // The agent (docs/program/c-key-agent.md): key-agent-core's state host beside the other hosts,
 // and the headless provider runtime bundled from the vendored fork (vendor/key-agent).
-execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-agent-core/Cargo.toml"], {
+execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.agent/crates/key-agent-core/Cargo.toml"], {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" },

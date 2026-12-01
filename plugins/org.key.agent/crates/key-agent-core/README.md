@@ -9,8 +9,8 @@ The stream plan records the runtime and B2 prerequisites.
 Build and test headlessly, keeping the existing Cargo target/profile environment:
 
 ```
-cargo test --offline --locked --manifest-path crates/key-agent-core/Cargo.toml
-cargo build --offline --locked --manifest-path crates/key-agent-core/Cargo.toml
+cargo test --offline --locked --manifest-path plugins/org.key.agent/crates/key-agent-core/Cargo.toml
+cargo build --offline --locked --manifest-path plugins/org.key.agent/crates/key-agent-core/Cargo.toml
 node tools/key-agent/rust-notices.mjs --check
 ```
 

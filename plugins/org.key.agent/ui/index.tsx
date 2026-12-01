@@ -1,14 +1,14 @@
 // org.key.agent in the renderer (docs/architecture/plugins.md §8): its sidebar panel, its
 // window as a view, its palette command and its page in Key Settings. The shell draws each of
 // them through its contribution points; nothing in the shell names the agent.
-import { contributeActivityItem } from "../contributions/activity";
-import { contributeMenu, type PaletteContext } from "../contributions/menus";
-import { contributePanel, type PanelContext } from "../contributions/panels";
-import { contributeView } from "../contributions/views";
-import { contributeSettingsPage } from "../settings-catalog";
-import { AGENT_SIDEBAR_MAX, AGENT_SIDEBAR_MIN, AGENT_SIDEBAR_WIDTH, AgentSidebar, AgentWindowPage } from "../agent/AgentSurfaces";
-import { AgentSettings } from "../agent/AgentSettings";
-import { agentApi, type AgentViewContext } from "../agent/useAgent";
+import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
+import { contributeMenu, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
+import { contributePanel, type PanelContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import { contributeSettingsPage } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { AGENT_SIDEBAR_MAX, AGENT_SIDEBAR_MIN, AGENT_SIDEBAR_WIDTH, AgentSidebar, AgentWindowPage } from "./AgentSurfaces";
+import { AgentSettings } from "./AgentSettings";
+import { agentApi, type AgentViewContext } from "./useAgent";
 
 const OWNER = "org.key.agent";
 
@@ -42,8 +42,12 @@ contributePanel(OWNER, { id: "agent", title: "Agent", icon: "sparkle", location:
   width: AGENT_SIDEBAR_WIDTH,
   minWidth: AGENT_SIDEBAR_MIN,
   maxWidth: AGENT_SIDEBAR_MAX,
-  available: () => Boolean(agentApi()),
-  render: (cx) => <AgentSidebar api={agentApi()!} context={agentContext(cx)} onClose={cx.close} />,
+  // The window's bridge or a stand-in (specimens); the workspace is the panel's own.
+  available: () => Boolean((window as unknown as { keyAgent?: unknown; key?: unknown }).keyAgent ?? (window as unknown as { key?: unknown }).key),
+  render: (cx) => {
+    const api = agentApi(cx.workspaceId);
+    return api ? <AgentSidebar api={api} context={agentContext(cx)} onClose={cx.close} /> : null;
+  },
 });
 
 // The agent window: threads, conversation, changes and commands (main opens it as a page).
@@ -55,8 +59,9 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.to
   run: (cx) => cx.togglePanel("agent"),
 });
 
-contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, () => {
-  const api = agentApi();
+contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, (cx) => {
+  // Which agents are installed is app-wide; the call names a workspace the window may use.
+  const api = agentApi(cx.workspaceId ?? cx.workspaces[0]?.id ?? "");
   return api ? <AgentSettings api={api} /> : null;
 });
 

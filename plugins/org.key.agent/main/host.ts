@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { RustHost, type HostRequest } from "../rust-bridge";
+import { RustHost, type HostRequest } from "../../../apps/key-office/apps/key/src/main/rust-bridge";
 import type { AgentArgs, AgentResults } from "./protocol";
 
 /** Opt-in process plumbing. Registering a model UI waits for the provider runtime.

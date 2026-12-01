@@ -2,7 +2,7 @@
 // away: what will happen, its target, a preview (the diff, the command, Key's arguments), and
 // Allow once (Return), Allow for this thread, or Decline (Esc) with an optional note.
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
 import { DiffBody } from "./Panes";
 import type { ApprovalItem, Diff } from "./model";

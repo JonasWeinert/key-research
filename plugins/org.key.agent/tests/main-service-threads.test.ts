@@ -2,9 +2,9 @@
 // scripted runtime: status, rename, archive, delete, per-thread settings, "allow for this
 // thread" rules, notes sent after a declined step, and Key's tool calls in the transcript.
 import { describe, expect, it, vi } from "vitest";
-import type { AgentArgs, AgentResults, AgentSession, AgentTranscriptEntry } from "./protocol";
-import type { AgentRuntimeArgs, AgentRuntimeEvent } from "./runtime";
-import { AgentService, approvalRule, type AgentServiceEvent } from "./service";
+import type { AgentArgs, AgentResults, AgentSession, AgentTranscriptEntry } from "../main/protocol";
+import type { AgentRuntimeArgs, AgentRuntimeEvent } from "../main/runtime";
+import { AgentService, approvalRule, type AgentServiceEvent } from "../main/service";
 
 function memoryCore() {
   const sessions = new Map<string, AgentSession>();
@@ -149,7 +149,7 @@ describe("AgentService approvals", () => {
 
 describe("Key's tool replies in words", () => {
   it("counts what a reply found and names what it read", async () => {
-    const { replySummary, approvalCard } = await import("./session-tools");
+    const { replySummary, approvalCard } = await import("../main/session-tools");
     expect(replySummary([1, 2, 3])).toEqual({ count: 3, itemTitle: null });
     expect(replySummary({ sources: [1, 2], total: 40 })).toEqual({ count: 40, itemTitle: null });
     expect(replySummary({ id: "s3", title: "Peer effects" })).toEqual({ count: null, itemTitle: "Peer effects" });

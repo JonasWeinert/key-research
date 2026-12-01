@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // Tool row words, Markdown, diffs and terminal colours.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classify, describe as label, groupLabel, program } from "./labels";
-import { LinkContext, Markdown } from "./markdown";
-import { ansi, parsePatch } from "./Panes";
-import { ToolGroup, ToolRow } from "./ToolRows";
-import type { ToolItem } from "./model";
+import { classify, describe as label, groupLabel, program } from "../ui/labels";
+import { LinkContext, Markdown } from "../ui/markdown";
+import { ansi, parsePatch } from "../ui/Panes";
+import { ToolGroup, ToolRow } from "../ui/ToolRows";
+import type { ToolItem } from "../ui/model";
 import { cleanup, click, render } from "./test-harness";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

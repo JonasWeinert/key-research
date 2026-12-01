@@ -6,18 +6,18 @@
 import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import { List, ListRow } from "@key/design-system";
-import "../chrome-tokens.css";
+import "../../../apps/key-office/apps/key/src/renderer/chrome-tokens.css";
 import "@key/design-system/styles.css";
-import "../design-shell.css";
-import "../native.css";
-import "../chrome.css";
-import "../shell.css";
-import "../inspector.css";
-import "../mac-shell.css";
-import "../menu.css";
-import { EdgePanels, usePanels } from "../contributions/panels";
-import { ContributedPage } from "../contributions/views";
-import { Icon } from "../icons";
+import "../../../apps/key-office/apps/key/src/renderer/design-shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/native.css";
+import "../../../apps/key-office/apps/key/src/renderer/chrome.css";
+import "../../../apps/key-office/apps/key/src/renderer/shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/inspector.css";
+import "../../../apps/key-office/apps/key/src/renderer/mac-shell.css";
+import "../../../apps/key-office/apps/key/src/renderer/menu.css";
+import { EdgePanels, usePanels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { ContributedPage } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { FIXTURES, PROVIDERS, THREADS, streamOf } from "./specimen-fixtures";
 import type { Entry, Event } from "./model";
 import type { AgentApi } from "./useAgent";
@@ -135,5 +135,5 @@ function Shell() {
 }
 
 // The plugin registers its panel and view once window.keyAgent exists.
-void import("../plugins/agent").then(() =>
+void import("./index").then(() =>
   createRoot(document.getElementById("root")!).render(view === "panel" ? <Shell /> : <div style={{ height: "100vh" }}><ContributedPage hash={location.hash} /></div>));

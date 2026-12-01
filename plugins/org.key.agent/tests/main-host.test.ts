@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { AgentHost } from "./host";
-import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "./protocol";
+import { AgentHost } from "../main/host";
+import type { AgentApprovalCall, AgentContext, AgentDiscovery } from "../main/protocol";
 
-const repo = resolve(import.meta.dirname, "../../../../../../..");
+const repo = resolve(import.meta.dirname, "../../..");
 const binary = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
 const hosts: AgentHost[] = [];
 const folders: string[] = [];
@@ -27,7 +27,7 @@ describe("AgentHost headless supervision", () => {
     const session = await engine.invoke("sessions.open", { sessionId: "s", title: "Research", context, grant: { workspaceId: "w", actions: ["text.insert"], allowMutations: true } });
     expect(session.contextRevision).toBe(1);
     await expect(engine.invoke("tools.list", { sessionId: "s" })).rejects.toThrow("catalogue");
-    const discovery: AgentDiscovery = JSON.parse(readFileSync(join(repo, "crates/key-agent-core/tests/fixtures/discovery.json"), "utf8"));
+    const discovery: AgentDiscovery = JSON.parse(readFileSync(join(repo, "plugins/org.key.agent/crates/key-agent-core/tests/fixtures/discovery.json"), "utf8"));
     await engine.invoke("catalogue.set", { discovery });
     expect((await engine.invoke("tools.list", { sessionId: "s" })).map((tool) => tool.name)).toEqual(["text.insert"]);
     const call: AgentApprovalCall = { sessionId: "s", approvalId: "a", contextRevision: 1, action: "text.insert", arguments: { doc: 1, text: "Hello" } };

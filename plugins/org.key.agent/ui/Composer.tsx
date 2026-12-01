@@ -3,7 +3,7 @@
 // items can be dropped on it. Under the field: what the agent sees (removable chips), the
 // agent and model, the permissions, and Send or Stop.
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Icon, type IconName } from "../icons";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ACCESS_LABEL, type Access, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
 import { ModelPicker, type PickerValue } from "./ModelPicker";
 import { Popover } from "./Popover";

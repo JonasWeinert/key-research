@@ -2,7 +2,7 @@
 // start with, and how Key's own tools reach a thread.
 import { useEffect, useState } from "react";
 import { Button, Select } from "@key/design-system";
-import { Group, Row } from "../Settings";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import { ACCESS_LABEL, type Access, type ProviderStatus } from "./model";
 import { defaultAccess, setDefaultAccess, type AgentApi } from "./useAgent";
 

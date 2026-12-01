@@ -1,4 +1,4 @@
-import type { ActionErrorCode } from "../../shared/actions";
+import type { ActionErrorCode } from "../../../apps/key-office/apps/key/src/shared/actions";
 // The agent's tool set: Key's action catalogue, narrowed to what the session's
 // current context (view, document, selection, workspace) makes relevant, with every
 // call re-checked and every mutation approved once by the user.

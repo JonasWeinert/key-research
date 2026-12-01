@@ -3,7 +3,7 @@
 // up. In a thread, a model of the thread's agent applies from the next message; another agent
 // starts a new thread.
 import { useId, useMemo, useRef, useState } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PROVIDER_LABEL, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
 import { modelChoices, modelLabel, PROVIDER_BLURB, takesCustomModel, type ModelChoice } from "./models";
 import { Popover } from "./Popover";

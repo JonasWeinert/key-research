@@ -2,7 +2,7 @@
 // the full input and output. Consecutive reads and searches fold into one row. Rows have a
 // fixed height whatever their status, so a call finishing never moves the thread.
 import { memo, useState, type ReactNode } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon, type AgentIconName } from "./AgentIcon";
 import { describe, groupLabel, type ToolClass } from "./labels";
 import { duration, type ToolItem } from "./model";

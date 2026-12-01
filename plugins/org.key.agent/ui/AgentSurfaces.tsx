@@ -1,9 +1,9 @@
 // The agent where the app shows it: the shell's agent sidebar panel and the agent window
-// (index.html#view/agent, opened by main/agent/plugin.ts); renderer/plugins/agent.tsx contributes both.
+// (index.html#view/agent, opened by main/plugin.ts); ui/index.tsx contributes both.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import "./agent.css";
-import { libraryAction } from "../actions-library";
-import type { IconName } from "../icons";
+import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
+import type { IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentPanel, AgentWindow } from "./AgentViews";
 import type { ContextChip, MentionSearch } from "./Composer";
 import { agentApi, useAgent, type AgentApi, type AgentViewContext, type Attachment } from "./useAgent";
@@ -88,6 +88,6 @@ function WindowSurface({ api }: { api: AgentApi }) {
 }
 
 export function AgentWindowPage() {
-  const api = agentApi();
+  const api = agentApi(fromHash().workspaceId);
   return api ? <WindowSurface api={api} /> : null;
 }

@@ -1,6 +1,6 @@
 // Key's tools for an agent session: org.key.api's session seam gives the session a caller of
 // its own (one workspace), and the gate narrows that caller's MCP server to the current view.
-import type { ApiActions, ApiSessions } from "../../shared/api-sessions";
+import type { ApiActions, ApiSessions } from "../../../apps/key-office/apps/key/src/shared/api-sessions";
 import type { AgentCore } from "./tools";
 import { AgentToolGate } from "./tools";
 import type { AgentService, AgentToolsOpener } from "./service";

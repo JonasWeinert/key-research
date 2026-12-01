@@ -1,5 +1,5 @@
 // Threads for the agent specimen and its tests: a literature task in Key, as the runtime and
-// Key's tool gate report it (the event shapes of main/agent/runtime.ts and service.ts).
+// Key's tool gate report it (the event shapes of main/runtime.ts and service.ts).
 import type { Entry, ProviderStatus, ThreadSummary } from "./model";
 
 // Relative to now, so times and the running turn's elapsed time read as they would.

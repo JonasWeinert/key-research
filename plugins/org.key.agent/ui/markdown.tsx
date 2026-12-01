@@ -18,7 +18,7 @@ import { StreamLanguage, type StreamParser } from "@codemirror/language";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { r } from "@codemirror/legacy-modes/mode/r";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 
 export type LinkOpener = (href: string) => void;
 export const LinkContext = createContext<LinkOpener>(() => {});

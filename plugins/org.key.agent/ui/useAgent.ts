@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { agentActions } from "./actions";
 import { applyAll, EMPTY, fold, lastUser, type Access, type Conversation, type Entry, type Event, type ProviderId, type ProviderStatus, type ThreadSummary } from "./model";
 
 /** The context the agent sees: what the window shows. Sent with each new thread and on change. */
@@ -12,7 +13,7 @@ export type ContextLabels = { view: string | null; selection: string | null };
 /** Something the user attached to a message: a Key item or a file. */
 export type Attachment = { id: string; kind: "item" | "file"; title: string; href: string; icon?: string };
 
-/** window.keyAgent (preload/agent.ts). */
+/** The agent as the renderer reaches it (actions.ts). */
 export interface AgentApi {
   providers(): Promise<ProviderStatus[]>;
   threads(): Promise<ThreadSummary[]>;
@@ -50,7 +51,9 @@ export const defaultProvider = (): ProviderId | null => { const v = read(PROVIDE
 export const defaultModel = (provider: ProviderId): string | null => read(MODEL_KEY(provider));
 export const rememberChoice = (provider: ProviderId, model: string | null) => { write(PROVIDER_KEY, provider); write(MODEL_KEY(provider), model); };
 
-export const agentApi = (): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent;
+/** The agent's API for a workspace's window: its typed actions (actions.ts). Specimens and
+ *  component tests stand in a fake as window.keyAgent. */
+export const agentApi = (workspaceId: string): AgentApi | undefined => (window as unknown as { keyAgent?: AgentApi }).keyAgent ?? agentActions(workspaceId);
 
 const lastThreadKey = (workspaceId: string) => `key.agent.thread.${workspaceId}`;
 const clean = (e: Error) => e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");

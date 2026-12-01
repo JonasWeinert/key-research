@@ -1,7 +1,7 @@
 // The agent window's side panes: the thread's changes as unified diffs with word-level
 // highlights, and the commands it ran with their output in ANSI colour.
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
 import { CopyButton } from "./markdown";
 import { commandRuns, duration, type Conversation, type Diff, type ToolItem } from "./model";

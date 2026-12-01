@@ -20,7 +20,7 @@ export type ThreadSummary = {
 export type Entry = { type: string; [key: string]: unknown };
 export type Event = Entry & { sessionId?: string };
 
-/** One call of Key's own tools (main/agent/session-tools.ts reports them). */
+/** One call of Key's own tools (main/session-tools.ts reports them). */
 export type KeyCall = {
   name: string; title: string | null; input: Record<string, unknown>; ok: boolean; count: number | null;
   itemTitle: string | null; error: string | null; output: string | null; startedAt: number; endedAt: number;

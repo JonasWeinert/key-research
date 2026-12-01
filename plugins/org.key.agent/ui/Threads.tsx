@@ -2,7 +2,7 @@
 // doing (running, waiting on you, failed). Rename, archive and delete from the row's menu or
 // the keyboard (Return opens, F2 renames, Delete asks to delete).
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { PROVIDER_LABEL, recencyGroups, relativeTime, type ThreadStatus, type ThreadSummary } from "./model";
 import { Popover } from "./Popover";
 import type { AgentState } from "./useAgent";

@@ -1,7 +1,7 @@
 // Setting up an agent: what Key found on this Mac, and for each agent that is missing or
 // signed out, the steps with commands to copy, then "Check again".
 import { useState } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { CopyButton } from "./markdown";
 import type { ProviderId, ProviderStatus } from "./model";
 import { PROVIDER_BLURB } from "./models";

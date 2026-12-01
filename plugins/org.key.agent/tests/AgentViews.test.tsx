@@ -3,8 +3,8 @@
 // panes, and recorded sessions replayed event by event.
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Composer, ITEM_DRAG_TYPE } from "./Composer";
-import { FIXTURES, streamOf } from "./specimen-fixtures";
+import { Composer, ITEM_DRAG_TYPE } from "../ui/Composer";
+import { FIXTURES, streamOf } from "../ui/specimen-fixtures";
 import { button, byLabel, cleanup, click, fakeApi, key, mount, openThread, PROVIDERS, render, settle, type } from "./test-harness";
 
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

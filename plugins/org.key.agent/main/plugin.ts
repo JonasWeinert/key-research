@@ -1,10 +1,11 @@
-// org.key.agent in main (docs/architecture/plugins.md §8): starts the agent (key-agent-core and
-// the runtime) on first use, serves the renderer's `agent:*` calls and gives each session Key's
-// tools through org.key.api's session seam. Nothing runs until a window asks.
-import { app, BrowserWindow, shell, type IpcMainInvokeEvent } from "electron";
+// org.key.agent in main (docs/architecture/plugin-packages.md §5): starts the agent (key-agent-core
+// and the runtime) on first use, runs its typed `agent.*` actions (manifest, `"target": "main"`,
+// person-only) and gives each session Key's tools through org.key.api's session seam. Nothing
+// runs until a window asks.
+import { app, BrowserWindow, shell } from "electron";
 import { join, resolve } from "node:path";
-import type { MainPlugin, MainPluginContext } from "../app-plugins";
-import type { ApiSessions } from "../../shared/api-sessions";
+import type { MainPlugin, MainPluginContext } from "../../../apps/key-office/apps/key/src/main/app-plugins";
+import type { ApiSessions } from "../../../apps/key-office/apps/key/src/shared/api-sessions";
 import { AgentHost } from "./host";
 import { AgentRuntime, runtimeScript } from "./runtime";
 import { AgentService, type AgentCreate } from "./service";
@@ -35,6 +36,8 @@ const plugin: MainPlugin = {
       parts = { core, runtime, service };
       return service;
     };
+    // The agent window: `#view/agent/<workspace>/<thread>`. Main lets a page window run actions in
+    // the workspace its address names.
     const openWindow = (workspaceId: string, threadId: string | null) => {
       const hash = ["view", "agent", workspaceId, threadId ?? ""].map(encodeURIComponent).join("/");
       if (agentWindow && !agentWindow.isDestroyed()) {
@@ -44,57 +47,66 @@ const plugin: MainPlugin = {
       }
       agentWindow = context.openPage(hash, { title: "Agent", width: 1280, height: 820, minWidth: 900, minHeight: 560 });
     };
-    const handlers: Record<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown> = {
-      "agent:open-window": (_e, workspaceId, threadId) => openWindow(typeof workspaceId === "string" ? workspaceId : "", typeof threadId === "string" ? threadId : null),
-      "agent:providers": () => agent().providers(),
-      "agent:threads": () => agent().threads(),
-      "agent:thread": (_e, id) => agent().thread(text(id, "id")),
-      "agent:create": (_e, options) => agent().create({ ...(options as AgentCreate), cwd: (options as AgentCreate).cwd || app.getPath("documents") }),
-      "agent:send": (_e, id, message) => agent().send(text(id, "id"), text(message, "message")),
-      // Web links in a thread open in the user's browser.
-      "agent:open-external": (_e, url) => {
-        if (typeof url !== "string" || !/^(https?:|mailto:)/.test(url)) throw new Error("Unknown link");
-        return shell.openExternal(url);
+    const str = (params: Record<string, unknown>, name: string) => text(params[name], name);
+    // The kernel decides each call and main checks its closed parameters before these run.
+    context.actions({
+      "agent.openWindow": async (p) => { openWindow(str(p, "workspaceId"), typeof p.threadId === "string" && p.threadId ? p.threadId : null); return {}; },
+      "agent.providers": async () => agent().providers(),
+      "agent.threads": async () => agent().threads(),
+      "agent.thread": async (p) => agent().thread(str(p, "id")),
+      "agent.create": async (p) => {
+        const { workspaceId: _workspaceId, ...options } = p as unknown as AgentCreate & { workspaceId: string };
+        return agent().create({ ...options, cwd: options.cwd || app.getPath("documents") });
       },
-      "agent:interrupt": (_e, id) => agent().interrupt(text(id, "id")),
-      "agent:respond": (_e, id, requestId, decision, options) => {
-        if (decision !== "allow" && decision !== "deny") throw new Error("Unknown decision");
-        const o = (options ?? {}) as { scope?: unknown; note?: unknown };
-        return agent().respond(text(id, "id"), text(requestId, "requestId"), decision, {
-          scope: o.scope === "thread" ? "thread" : "once",
-          ...(typeof o.note === "string" ? { note: o.note } : {}),
+      "agent.send": async (p) => agent().send(str(p, "id"), str(p, "message")),
+      "agent.interrupt": async (p) => agent().interrupt(str(p, "id")),
+      "agent.respond": async (p) => {
+        if (p.decision !== "allow" && p.decision !== "deny") throw new Error("Unknown decision");
+        return agent().respond(str(p, "id"), str(p, "requestId"), p.decision, {
+          scope: p.scope === "thread" ? "thread" : "once",
+          ...(typeof p.note === "string" ? { note: p.note } : {}),
         });
       },
-      "agent:rename": (_e, id, title) => agent().rename(text(id, "id"), text(title, "title")),
-      "agent:archive": (_e, id, archived) => agent().archive(text(id, "id"), archived === true),
-      "agent:delete": (_e, id) => agent().delete(text(id, "id")),
-      "agent:configure": (_e, id, settings) => {
-        const s = (settings ?? {}) as { model?: unknown; access?: unknown };
-        return agent().configure(text(id, "id"), {
-          ...(s.model === null || typeof s.model === "string" ? { model: s.model ? s.model.slice(0, 200) : null } : {}),
-          ...(s.access === "ask" || s.access === "auto" || s.access === "full" ? { access: s.access } : {}),
-        });
-      },
-      // key:// links in a thread open as Key tabs, through the same path as links from other apps.
-      "agent:open-link": (_e, url) => {
-        if (typeof url !== "string" || !/^key:\/\/[a-z]+\//.test(url)) throw new Error("Unknown link");
-        app.emit("open-url", { preventDefault() {} }, url);
+      "agent.rename": async (p) => agent().rename(str(p, "id"), str(p, "title")),
+      "agent.archive": async (p) => agent().archive(str(p, "id"), p.archived === true),
+      "agent.delete": async (p) => agent().delete(str(p, "id")),
+      "agent.configure": async (p) => agent().configure(str(p, "id"), {
+        ...(p.model === null || typeof p.model === "string" ? { model: p.model ? p.model.slice(0, 200) : null } : {}),
+        ...(p.access === "ask" || p.access === "auto" || p.access === "full" ? { access: p.access } : {}),
+      }),
+      // key:// links in a thread open as Key tabs, through the same path as links from other
+      // apps; web links open in the user's browser.
+      "agent.openLink": async (p) => {
+        const url = str(p, "url");
+        if (url.startsWith("key://")) {
+          if (!/^key:\/\/[a-z]+\//.test(url)) throw new Error("Unknown link");
+          app.emit("open-url", { preventDefault() {} }, url);
+          return {};
+        }
+        if (!/^(https?:|mailto:)/.test(url)) throw new Error("Unknown link");
+        await shell.openExternal(url);
+        return {};
       },
       // A window's view or selection changed: the session takes it, and the bus tells listeners.
-      "agent:context": async (_e, id, revision, ctx) => {
-        const session = await agent().setContext(text(id, "id"), Number(revision), ctx as AgentContext);
+      "agent.context": async (p) => {
+        const id = str(p, "id");
+        const ctx = p.context as AgentContext;
+        const session = await agent().setContext(id, Number(p.revision), ctx);
         context.events.live("agent.contextChanged", { sessionId: id, revision: session.contextRevision, view: (ctx as { view?: unknown } | null)?.view ?? null });
         return session;
       },
-      "agent:install-help": (_e, url) => {
-        if (typeof url !== "string" || !/^https:\/\/(developers\.openai\.com|docs\.anthropic\.com|agentclientprotocol\.com)\//.test(url)) throw new Error("Unknown link");
-        return shell.openExternal(url);
+      "agent.installHelp": async (p) => {
+        const url = str(p, "url");
+        if (!/^https:\/\/(developers\.openai\.com|docs\.anthropic\.com|agentclientprotocol\.com)\//.test(url)) throw new Error("Unknown link");
+        await shell.openExternal(url);
+        return {};
       },
-    };
-    for (const [channel, handle] of Object.entries(handlers)) context.ipc.handle(channel, handle);
+    });
     return {
       async stop() {
-        for (const channel of Object.keys(handlers)) context.ipc.removeHandler(channel);
+        // Turned off: the agent window goes with its threads (they are kept, and return with it).
+        if (agentWindow && !agentWindow.isDestroyed()) agentWindow.close();
+        agentWindow = undefined;
         if (!parts) return;
         await parts.service.closeAll();
         await Promise.allSettled([parts.runtime.shutdown(), parts.core.shutdown()]);

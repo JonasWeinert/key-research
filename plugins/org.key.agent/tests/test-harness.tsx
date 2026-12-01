@@ -2,9 +2,9 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vitest";
-import { AgentPanel, AgentWindow } from "./AgentViews";
-import type { Entry, ProviderStatus, ThreadSummary } from "./model";
-import { useAgent, type AgentApi, type AgentViewContext } from "./useAgent";
+import { AgentPanel, AgentWindow } from "../ui/AgentViews";
+import type { Entry, ProviderStatus, ThreadSummary } from "../ui/model";
+import { useAgent, type AgentApi, type AgentViewContext } from "../ui/useAgent";
 
 export const PROVIDERS: ProviderStatus[] = [
   { id: "codex", label: "Codex", available: true, path: "/bin/codex", version: "0.163.0", install: null, problem: null },

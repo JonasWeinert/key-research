@@ -1,6 +1,7 @@
 import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import { DEDUPE } from "./package-dedupe";
 export default defineConfig({
   main: { build: { externalizeDeps: false } },
   preload: {
@@ -13,7 +14,7 @@ export default defineConfig({
   renderer: {
     plugins: [react()],
     resolve: {
-      dedupe: ["react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual", "@key/design-system"],
+      dedupe: DEDUPE,
       alias: {
         "@key-reader": resolve(__dirname, "../../../key/src"),
         // The DOCX editor's UI (apps/key-office/packages/docx-ui), from source, on the app's own

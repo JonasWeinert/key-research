@@ -9,11 +9,11 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rea
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { AgentHost } from "./host";
-import { AgentRuntime, runtimeScript, type AgentRuntimeEvent } from "./runtime";
+import { AgentHost } from "../main/host";
+import { AgentRuntime, runtimeScript, type AgentRuntimeEvent } from "../main/runtime";
 
-const app = resolve(import.meta.dirname, "../../..");
-const repo = resolve(app, "../../../..");
+const repo = resolve(import.meta.dirname, "../../..");
+const app = resolve(repo, "apps/key-office/apps/key");
 const electron = join(app, "../../node_modules/electron/dist/Electron.app/Contents/MacOS/Electron");
 const debugHost = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
 const fixtures = join(repo, "tools/key-agent/fixtures");

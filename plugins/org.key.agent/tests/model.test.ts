@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, applyAll, duration, EMPTY, fold, pendingApprovals, recencyGroups, toolKey, type ToolItem } from "./model";
+import { apply, applyAll, duration, EMPTY, fold, pendingApprovals, recencyGroups, toolKey, type ToolItem } from "../ui/model";
 
 describe("agent conversation model", () => {
   it("folds a stored transcript into turns, messages, tools, diffs and the provider handle", () => {

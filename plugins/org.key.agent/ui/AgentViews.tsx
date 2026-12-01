@@ -1,7 +1,7 @@
 // The agent sidebar (one thread, a thread switcher, compact) and the agent window (threads,
 // the conversation, and the thread's changes and commands in resizable panes).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { ApprovalCard, type ApprovalAnswer } from "./Approval";
 import { Composer, messageWithAttachments, type ContextChip, type MentionSearch, type SlashCommand } from "./Composer";
 import { Conversation, type ThreadActions } from "./Conversation";

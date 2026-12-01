@@ -5,11 +5,11 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { AgentHost } from "./host";
-import { AgentRuntime, type AgentRuntimeEvent } from "./runtime";
-import { AgentService, type AgentServiceEvent } from "./service";
+import { AgentHost } from "../main/host";
+import { AgentRuntime, type AgentRuntimeEvent } from "../main/runtime";
+import { AgentService, type AgentServiceEvent } from "../main/service";
 
-const repo = resolve(import.meta.dirname, "../../../../../../..");
+const repo = resolve(import.meta.dirname, "../../..");
 const core = join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug/key-agent-host");
 const fixtures = join(repo, "tools/key-agent/fixtures");
 let script = "";

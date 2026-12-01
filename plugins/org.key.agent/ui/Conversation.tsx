@@ -3,7 +3,7 @@
 // scrolls up; then it stays put and offers a way back. Long threads are virtualised.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Icon } from "../icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { AgentIcon } from "./AgentIcon";
 import { groupable } from "./labels";
 import { CopyButton, LinkContext, Markdown, type LinkOpener } from "./markdown";

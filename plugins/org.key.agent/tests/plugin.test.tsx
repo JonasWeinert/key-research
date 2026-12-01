@@ -1,10 +1,10 @@
 // org.key.agent's renderer contributions: the shell finds the agent only through its points.
 import { describe, expect, it } from "vitest";
-import { contributedMenu, entryLabel, runEntry, type PaletteContext } from "../contributions/menus";
-import { panels } from "../contributions/panels";
-import { views } from "../contributions/views";
-import { settingsPages } from "../settings-catalog";
-import { agentContext } from "../plugins/agent";
+import { contributedMenu, entryLabel, runEntry, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
+import { panels } from "../../../apps/key-office/apps/key/src/renderer/contributions/panels";
+import { views } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
+import { settingsPages } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
+import { agentContext } from "../ui/index";
 
 describe("org.key.agent contributions", () => {
   it("contributes its sidebar panel, window view, palette row and settings page", () => {
