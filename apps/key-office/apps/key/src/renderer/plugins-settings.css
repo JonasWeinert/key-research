@@ -21,7 +21,7 @@
 .kx-plugins-tabs .key-segmented-track > [role="tab"] {
   flex: 0 0 auto;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 var(--kx-space-4, 16px);
 }
 .kx-plugins-failure {
   margin: 0 0 var(--kx-space-3);

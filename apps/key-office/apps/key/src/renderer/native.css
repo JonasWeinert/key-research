@@ -1994,7 +1994,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
     gap: 8px;
   }
   .kx-home-actions button {
-    padding: 10px 12px;
+    padding: 12px;
     min-width: 0;
   }
   .kx-home-actions strong {
