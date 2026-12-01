@@ -13,7 +13,7 @@ import { coverBackground, readAppearance } from "../../../apps/key-office/apps/k
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import type { DraggedItem, LinkEnd } from "../../../apps/key-office/apps/key/src/renderer/item-links";
-import { NoteEditor, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, noteSources, readItemDrag, setItemDrag } from "./seams";
+import { NoteEditor, hasExternalDrop, hasItemDrag, importDrop, itemHref, itemLinks, markdownToPlainText, readItemDrag, setItemDrag, useNoteSources, type NoteSources } from "./seams";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { registerSurfaceCommands, type SurfaceCommand } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import { bridge as libraryBridge, shortCreators, type Invoke, type Note, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -138,7 +138,7 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
   // Space pressed here (Quick Look takes the press that closes it, so its release isn't ours).
   const spaceDown = useRef(false);
   const [dropping, setDropping] = useState(false);
-  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
+  const sources = useNoteSources(invoke, workspaceId);
   /** Cards just placed, which take their content's height once it has loaded. */
   const fitting = useRef(new Set<string>());
   const fitCard = (id: string, height: number) => {
@@ -1279,7 +1279,7 @@ function ItemCard({
   invoke: Invoke;
   workspaceId: string;
   theme: Theme;
-  sources: ReturnType<typeof noteSources>;
+  sources: NoteSources;
   selected: boolean;
   /** A note card being written in. */
   editing: boolean;

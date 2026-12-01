@@ -435,7 +435,11 @@ export class BrowserBridge {
         else if (at.pathname === "/bibtex") { if (!api.bibliography) throw Error("Update Key to edit bibliographies"); const p = bibliographyInput(input); result = await api.bibliography(p.existing, p.incoming, p.workspaceId); }
         else { const p = citeInput(input); result = p.items || p.style || p.locale ? await api.cite(p.ids, p.workspaceId, { ...(p.items ? { items: p.items } : {}), ...(p.style ? { style: p.style } : {}), ...(p.locale ? { locale: p.locale } : {}) }) : await api.cite(p.ids, p.workspaceId); }
         return void send(200, result);
-      } catch (error) { return void send(400, { error: error instanceof Error ? error.message : "Browser request failed" }); }
+      } catch (error) {
+        // A refusal with a code (Media turned off) lets the extension explain it.
+        const code = (error as { code?: unknown } | null)?.code;
+        return void send(400, { error: error instanceof Error ? error.message : "Browser request failed", ...(error instanceof Error && error.name === "BridgeRefusal" && typeof code === "string" ? { code } : {}) });
+      }
     }
 
     if (kind === "outbox") {

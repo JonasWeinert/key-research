@@ -24,6 +24,26 @@ export function parseLayout(value: unknown): SidebarLayout {
   return { folders, children };
 }
 
+/** `next`, keeping where `previous` placed the items `dormant` names (a switched-off plugin's,
+ *  not listed while it is off): each stays in its folder (or the top level, when its folder went),
+ *  after the items it followed there, so it is back in place when the plugin is on again. */
+export function keepDormant(next: SidebarLayout, previous: SidebarLayout, dormant: (key: string) => boolean): SidebarLayout {
+  const placed = new Set(Object.values(next.children).flat());
+  let children: SidebarLayout["children"] | undefined;
+  for (const [parent, list] of Object.entries(previous.children)) {
+    list.forEach((key, i) => {
+      if (!dormant(key) || placed.has(key)) return;
+      children ??= Object.fromEntries(Object.entries(next.children).map(([k, v]) => [k, [...v]]));
+      const home = parent === ROOT || next.folders[parent] ? parent : ROOT;
+      const into = (children[home] ??= []);
+      const before = list.slice(0, i).reverse().find((k) => into.includes(k));
+      into.splice(before ? into.indexOf(before) + 1 : 0, 0, key);
+      placed.add(key);
+    });
+  }
+  return children ? { ...next, children } : next;
+}
+
 /** Every folder and existing item placed once, top level first, in stored order. */
 export function buildTree(layout: SidebarLayout, items: string[]): Tree {
   const exists = new Set([...items, ...Object.keys(layout.folders)]);

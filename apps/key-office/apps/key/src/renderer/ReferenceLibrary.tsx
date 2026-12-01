@@ -61,6 +61,7 @@ import { retractionOf, stepJournal, useHygiene } from "./library-hygiene";
 import "./reference-library.css";
 import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets";
 import { AddSheet } from "./AddSheet";
+import { AddAddress } from "./AddAddress";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
 import { Passthrough, seam, useSeam } from "./contributions/seams";
@@ -115,7 +116,8 @@ export default function ReferenceLibrary({
   onOpenHit: (hit: OpenHit) => void;
   onOpenNote: (note: { id: string; title: string }) => void;
 }) {
-  // "Add web or media…" and media search hits are Media's (org.key.media.sources); none while it is off.
+  // Media search hits and the add-by-address wording for images and video are Media's
+  // (org.key.media.sources); adding a web page by address is the library's and always there.
   const media = useSeam<MediaSources>("org.key.media.sources");
   const initial = currentSelection(workspaceId);
   const [collectionId, setCollectionId] = useState<string | undefined>(initial?.collectionId);
@@ -836,9 +838,9 @@ export default function ReferenceLibrary({
               }}
             />
             </OverflowItem>
-            {media && <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
-            <media.Import workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
-            </OverflowItem>}
+            <OverflowItem id="media" priority={2} collapse="icon" label={media ? "Add web or media…" : "Add web page…"} icon={<Icon name="globe" size={13} />}>
+            <AddAddress workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            </OverflowItem>
             <OverflowItem id="add" priority={0} collapse="icon" label="Add">
             <AddMenu
               onAdd={() => setAdding("")}

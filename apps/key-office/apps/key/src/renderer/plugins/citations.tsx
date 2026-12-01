@@ -10,6 +10,8 @@ import { contributeSettingsSection } from "../settings-catalog";
 import { bibliography, quoteAttribution, rtfDocument, writeRichClipboard } from "../cite";
 import { writeQuoteClipboard } from "../quote-clipboard";
 import { FloatingWorkCard } from "../floating-work-card";
+import type { Invoke } from "../library-api";
+import type { CitedWork } from "@key/office-kit/host/integration";
 
 const OWNER = "org.key.citations";
 
@@ -32,3 +34,12 @@ export interface CitationsCopy {
   FloatingWorkCard: typeof FloatingWorkCard;
 }
 provideSeam<CitationsCopy>(OWNER, "org.key.citations.copy", { bibliography, rtfDocument, writeRichClipboard, quoteAttribution, writeQuoteClipboard, FloatingWorkCard });
+/** `org.key.citations.works`: short details of cited works (titles, authors, whether the library
+ *  has them), for a writing surface's Citations pane and the card over a citation (a note's). */
+export interface CitationWorks {
+  describeWorks: (invoke: Invoke, workspaceId: string, ids: string[]) => Promise<CitedWork[]>;
+}
+provideSeam<CitationWorks>(OWNER, "org.key.citations.works", {
+  // Loaded with the first citation it describes, as before.
+  describeWorks: (invoke, workspaceId, ids) => import("../cite-finder/library").then((m) => m.describeWorks(invoke, workspaceId, ids)),
+});

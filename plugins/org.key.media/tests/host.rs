@@ -1,7 +1,7 @@
 // org.key.media over a workspace host's real store and dispatch (docs/architecture/
 // plugin-packages.md, "Tests"): its typed actions reach the package through the host's plugin
-// list and answer like the host commands they were; a note's pasted image (`store_media_save`
-// without `media`) stays the host's; a video added by its address takes its page's captions
+// list and answer like the host commands they were; a note's pasted image is the notes' own
+// host command (`store_note_image_save`), not Media's; a video added by its address takes its page's captions
 // through the plugin. The host compiles this file under cfg(test) from its generated
 // registration list (plugins.rs).
 mod tests {
@@ -35,10 +35,19 @@ mod tests {
             assert_eq!(legacy("store_media_save", json!({"id":video,"media":media})), json!({"saved":true}));
             let bad = reply("library.media.save", json!({"id":id,"media":media.clone()}));
             assert_eq!(bad["error"]["message"], "Transcript is unordered or outside media duration");
-            // The note-image path still takes a file and answers with its media/ address.
-            let note_image = legacy("store_media_save", json!({"path":image,"name":"figure.png"}));
+            // A note's image is the notes' own command: it takes a file and answers with its
+            // media/ address (Media's `store_media_save` needs a source's `media`).
+            let note_image = legacy("store_note_image_save", json!({"path":image,"name":"figure.png"}));
             assert!(note_image["src"].as_str().unwrap().starts_with("media/"), "{note_image}");
             assert!(root.join(note_image["src"].as_str().unwrap()).is_file());
+            // With Media off, notes still keep pasted images; Media's own save is refused.
+            legacy("plugins_state", json!({"disabled":["org.key.media"]}));
+            let off_image = legacy("store_note_image_save", json!({"path":image,"name":"figure.png"}));
+            assert_eq!(off_image["src"], note_image["src"]);
+            let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| legacy("store_media_get", json!({"id":id}))));
+            assert!(refused.is_err(), "Media's commands are refused while it is off");
+            legacy("plugins_state", json!({"disabled":[]}));
+            assert_eq!(reply("library.media.get", json!({"id":id}))["ok"], true);
             // Anchors, links and annotations.
             let anchor = run("library.media.parseAnchor", json!({"fragment":"region=0.1,0.1,0.2,0.2"}));
             assert_eq!(anchor, legacy("store_media_anchor_parse", json!({"fragment":"region=0.1,0.1,0.2,0.2"})));

@@ -8,7 +8,7 @@ import type { SearchText } from "../../../apps/key-office/apps/key/src/renderer/
 import type { LibraryAnnotations } from "../../../apps/key-office/apps/key/src/renderer/plugins/library";
 import type { LibraryWorks } from "../../../apps/key-office/apps/key/src/renderer/source-list";
 import type { CitationsCopy } from "../../../apps/key-office/apps/key/src/renderer/plugins/citations";
-import type { NotesEditing } from "../../../apps/key-office/apps/key/src/renderer/plugins/notes";
+import type { NotesEditing } from "../../org.key.notes/ui/api";
 import type { SourceMover } from "../../../apps/key-office/apps/key/src/renderer/source-move";
 import type { PdfFinder } from "../../../apps/key-office/apps/key/src/renderer/find-pdf";
 

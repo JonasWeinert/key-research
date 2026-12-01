@@ -1,8 +1,7 @@
 import { toast } from "./item-actions";
 import { Button } from "@key/design-system";
 import { useEffect, useMemo, useRef, useState } from "react";
-import NoteEditor from "./note-editor";
-import { noteSources } from "./note-sources";
+import { PlainMarkdown, useNotesEditing } from "./note-editing";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { DatabaseCell } from "./DatabaseCell";
 import { DatabaseSubItems } from "./DatabaseSubItems";
@@ -29,7 +28,9 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   on?: (event: string, callback: (value: unknown) => void) => () => void;
 }) {
   const commands = useMemo(() => databaseCommands(workspaceId), [invoke, workspaceId]);
-  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
+  // The body in the notes' editor (org.key.notes's seam), or as Markdown while notes is off.
+  const notes = useNotesEditing();
+  const sources = useMemo(() => notes?.noteSources(invoke, workspaceId), [notes, invoke, workspaceId]);
   const [row, setRow] = useState<DatabasePageRow | null>();
   const [refs, setRefs] = useState<ResolvedDatabaseRef[]>([]);
   const [parent, setParent] = useState<{ id: string; title: string }>();
@@ -37,6 +38,11 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
   const container = useRef<HTMLDivElement>(null);
   const writer = useRef<DatabaseRowBodyWriter | undefined>(undefined);
   const alive = useRef(true);
+  const writeBody = (body: string) => {
+    void writer.current?.write(body).catch(() => {
+      if (alive.current) toast("Could not save the row body. Try again.");
+    });
+  };
   const cellWrites = useRef(new Map<string, { confirmed: unknown; pending: { value: unknown }[] }>());
   const preview = (full: DatabasePageRow): DatabasePageRow => {
     const cells = { ...full.cells };
@@ -182,9 +188,9 @@ export function DatabaseRowPeek({ client, rowId, index, total, spec, invoke, wor
         </div>)}</div>
         {links && <ItemLinkSections view={{ ...links, outgoing: links.outgoing.filter(link => link.label !== "Subject") }} invoke={invoke} workspaceId={workspaceId} />}
         <DatabaseSubItems client={client} rowId={rowId} invoke={invoke} workspaceId={workspaceId} on={on} leave={leave} />
-        <NoteEditor value={row.body} onChange={body => { void writer.current?.write(body).catch(() => { if (alive.current) toast("Could not save the row body. Try again."); }); }}
+        {!notes || !sources ? <PlainMarkdown value={row.body} onChange={writeBody} placeholder="Start writing…" /> : <notes.NoteEditor value={row.body} onChange={writeBody}
           searchSources={sources.searchSources} resolveSource={sources.resolveSource} onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore} onOpenItem={sources.onOpenItem} media={sources.media}
-          citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />
+          citationFinder={sources.citationFinder} citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} formatBibliography={sources.formatBibliography} renderCitations={sources.renderCitations} checkCitations={sources.checkCitations} listCitationStyles={sources.listCitationStyles} restoreSource={sources.restoreSource} placeholder="Start writing…" />}
       </>}
       </>}
     </div>

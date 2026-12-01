@@ -9,9 +9,11 @@ import type { MediaSources } from "../../../../../../plugins/org.key.media/ui/ap
 import { bibliography, inTextCitation as engineInText, renderCitations, rtfDocument, rtfText, writeRichClipboard } from "./cite";
 import type { IconName } from "./icons";
 import { bridge, shortCreators, type Invoke, type Note, type PersonPageData, type Source, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
-import { itemFromHref, itemHref, markdownToPlainText, type DraggedItem, type ItemLink } from "./note-editor";
+import { itemFromHref, itemHref, type DraggedItem, type ItemLink } from "./item-link";
+import { markdownToPlainText } from "./markdown-plain-text";
 import { noteSources } from "./note-sources";
 import { seam } from "./contributions/seams";
+import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { describeLinkedFile, openLinkedFile } from "./linked-files";
 import { isDocumentFile, openDocumentFile } from "./office/open";
@@ -100,6 +102,8 @@ async function readItem(invoke: Invoke, workspaceId: string, item: ItemLink): Pr
   const missing = (label: string): ItemInfo => ({ item, title: `This ${label.toLowerCase()} no longer exists`, kindLabel: label, icon: itemIcon(item), exists: false });
   switch (item.kind) {
     case "note": {
+      // Notes are org.key.notes's (its seam); while it is off they stay, unopened.
+      if (!isPluginEnabled("org.key.notes")) return { item, title: "Note", kindLabel: "Note", icon: "note", subtitle: "Notes is turned off in Settings › Plugins", exists: false };
       const note = await libraryAction("note.get", { workspaceId, id: item.id });
       if (!note) return missing("Note");
       const title = note.title || markdownToPlainText(note.body).split("\n").find(Boolean) || "Untitled note";
@@ -414,6 +418,7 @@ export async function sendToNote(invoke: Invoke, workspaceId: string, noteId: st
   const markdown = await itemsMarkdown(invoke, workspaceId, items, mode);
   const live = openNotes.get(noteId);
   if (live) return live(markdown);
+  if (!isPluginEnabled("org.key.notes")) throw Error("Notes is turned off in Settings › Plugins");
   const note = await libraryAction("note.get", { workspaceId, id: noteId });
   if (!note) throw Error("This note no longer exists");
   const body = `${note.body.replace(/\s+$/, "")}\n\n${markdown}\n`;

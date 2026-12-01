@@ -89,7 +89,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Citation rendering | `key-cite`, `key-biblio`, `citation-*.tsx`, `cite-finder/`, `BiblioSheets.tsx` | core | `org.key.citations` |
 | DOCX/PPTX and citation insertion | `crates/key-office`, `packages/office-kit`, `docx-ui`, `pptx-ui`, `renderer/office/`, `main/office-*.ts` | core | `org.key.office` |
 | Databases, properties, formulas | `key-store/src/databases`, `Database*.tsx`, `formula*`, `Property*.tsx` | core | `org.key.databases` |
-| Notes | `renderer/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx` | core | `org.key.notes` |
+| Notes | `plugins/org.key.notes` (package: `crates/key-notes`, `ui/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx`; `note-sources.ts`, `note-citations.tsx`, `note-reveal.ts` and `heading-anchors.ts` still beside the shell) | core | `org.key.notes` |
 | Search and indexing | `key-index`, `key-semantic-search`, `key-embed`, `key-processing`, `SearchPage.tsx`, `unified-search.ts` | core | `org.key.search` |
 | Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |

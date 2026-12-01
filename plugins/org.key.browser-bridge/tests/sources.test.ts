@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { browserExtensionApi } from "../main/sources";
+import { BridgeRefusal, browserExtensionApi } from "../main/sources";
 import { readFile, access } from "node:fs/promises";
 import type { Clip } from "../main/extension-api";
 const clip: Clip = { kind: "page", title: "Page", html: "raw evidence".repeat(100000), url: "https://publisher.test/article", pageUrl: "https://publisher.test/article" };
@@ -155,4 +155,16 @@ it("saves to the library only, and says so, while the reading list is off",async
  expect(saved).toMatchObject({id:'s'});expect(saved).not.toHaveProperty('readingList');
  expect(action.mock.calls.map(c=>c[0])).toEqual(['library.web.save']);
  expect(await service.info!()).toMatchObject({readingList:false});
+});
+
+it("says Media is turned off in Key when a transcript is refused for it, and passes other failures on",async()=>{
+ const refused=Object.assign(new Error("library.media.attachTranscript: Media is turned off in Settings › Plugins"),{failure:{code:"plugin_disabled"}});
+ const action=vi.fn(async()=>{throw refused;});const changed=vi.fn();
+ const service=browserExtensionApi({invoke:vi.fn() as any,action:action as any,workspace,changed});
+ const input={sourceId:'v',workspaceId:'w',text:'WEBVTT',format:'webvtt',provider:'vimeo'} as const;
+ const error=await service.transcript!(input as any).catch((e:unknown)=>e);
+ expect(error).toBeInstanceOf(BridgeRefusal);expect(error).toMatchObject({message:"Media is turned off in Key",code:"media_off"});
+ expect(changed).not.toHaveBeenCalled();
+ action.mockImplementationOnce(async()=>{throw new Error("The captions have no lines");});
+ await expect(service.transcript!(input as any)).rejects.toThrow("The captions have no lines");
 });

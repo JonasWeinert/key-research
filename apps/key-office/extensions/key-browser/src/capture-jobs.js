@@ -7,7 +7,7 @@
   K.isVideoType = type => type === 'videoRecording' || type === 'video';
 
   const FULL_TEXT = ['waiting', 'looking', 'downloading', 'saving', 'pdf', 'page', 'failed'];
-  const TRANSCRIPT = ['waiting', 'looking', 'saving', 'saved', 'none', 'failed'];
+  const TRANSCRIPT = ['waiting', 'looking', 'saving', 'saved', 'none', 'off', 'failed'];
   /** Why no PDF came, in words (the reason codes are the bridge's `FULL_TEXT_REASONS`). */
   K.fullTextReasons = {
     'no-pdf': 'No PDF on the page', refused: 'The site refused the download', check: 'The site asked for a human check', 'sign-in': 'The site asked you to sign in',
@@ -69,6 +69,8 @@
         case 'saving': return { tone: 'busy', label: 'Saving the transcript…', detail: track || undefined, progress: null };
         case 'saved': return { tone: 'done', label: `Saved${part.cues ? ` · ${part.cues.toLocaleString('en')} ${part.cues === 1 ? 'line' : 'lines'}` : ''}`, detail: track || undefined };
         case 'none': return { tone: 'quiet', label: 'No captions for this video', detail: 'Nothing was attached' };
+        // Key's Media plugin keeps transcripts; while it is off the video is saved without one.
+        case 'off': return { tone: 'attention', label: 'Media is turned off in Key', detail: 'The video was saved. Turn on Media in Key’s Settings › Plugins, then retry.', retry: true };
         case 'failed': return { tone: 'error', label: 'Transcript not saved', detail: part.detail || 'Something went wrong', retry: true };
       }
     }

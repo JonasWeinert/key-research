@@ -15,6 +15,11 @@ export class NativePluginStates {
     this.disabled = new Set((await this.kernel().plugins()).plugins.filter((p) => p.state === "disabled").map((p) => p.id));
   }
 
+  /** Whether the kernel has the plugin on (as last heard). */
+  isOn(id: string): boolean {
+    return !this.disabled.has(id);
+  }
+
   request(): HostRequest {
     return { command: "plugins_state", args: { disabled: [...this.disabled].sort() } };
   }

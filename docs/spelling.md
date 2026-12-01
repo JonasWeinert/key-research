@@ -71,7 +71,7 @@ on macOS.
   (`SpellingProvider::replaces`, a seam in the key-docx fork). The deck back-end's checker is the
   kit's own.
 - **AutoCorrect** has one list, applied when a word ends (space or punctuation):
-  - notes: `renderer/note-editor/autocorrect.ts`, one transaction, so ⌘Z undoes it;
+  - notes: `plugins/org.key.notes/ui/note-editor/autocorrect.ts`, one transaction, so ⌘Z undoes it;
   - Key's text fields and editable text: `renderer/spelling/autocorrect-dom.ts`, not in
     password, search or opt-out fields;
   - documents and decks: their engines' own AutoCorrect, made Key's list on open and on every

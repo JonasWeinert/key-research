@@ -1,0 +1,31 @@
+/* Markdown shown without the notes' editor, while org.key.notes is switched off (note-editing.tsx):
+   the text where it is only read, the Markdown itself where it is edited. */
+.kx-note-plain {
+  margin: 0;
+  color: var(--kx-text);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kx-note-plain-source {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 240px;
+  field-sizing: content;
+  padding: 10px 12px;
+  border: 1px solid var(--kx-line);
+  border-radius: var(--kx-radius-md);
+  background: var(--kx-field-bg);
+  font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace;
+  resize: vertical;
+}
+.kx-note-plain-hint {
+  margin: 0 0 8px;
+  color: var(--kx-text-2);
+  font-size: 12px;
+}
+.kx-note-plain-source:focus-visible {
+  outline: 2px solid var(--kx-accent);
+  outline-offset: 1px;
+}

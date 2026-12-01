@@ -513,7 +513,7 @@ Moved: the media commands (`store_media_get`, `_save` with `media`, `_annotation
 reading (`captions.rs`, from key-store: WebVTT, SRT, YouTube json3/srv3/XML, TED, segments); its
 eight `library.media.*` actions (now the manifest's; schemas unchanged, removed from key-actions);
 the reader (image viewer, video player and their keys as surface commands, transcript,
-annotations, captions import), "Add web or media…" and the media open/focus helpers (`ui/`,
+annotations, captions import) and the media open/focus helpers (`ui/`,
 typed calls in `ui/actions.ts`); the specimen (`specimen/`, built by
 `apps/key/media-specimen.vite.config.ts`); their tests.
 
@@ -522,22 +522,72 @@ a source's media state in its properties, annotations in the shared `annotations
 caption and annotation text in the search `chunks`, anchors (`anchors.rs`, used by links) and the
 `Cue` shape. `Store::attach_transcript` now takes cues the plugin read. Adding an address
 (`library.source.importUrl`, the extension's and drop/paste video saves) and web clips stay the
-library's and web's (`media_commands.rs` keeps them); a video's captions found on its page are
-read through the plugin (`Library::read_captions`, `Plugins` bound after start) and skipped while
-it is off. A note's pasted image (`store_media_save` without `media`) stays the host's (notes).
+library's and web's (`media_commands.rs` keeps them), and so is the library toolbar's
+add-by-address sheet (`renderer/AddAddress.tsx`); a video's captions found on its page are read
+through the plugin (`Library::read_captions`, `Plugins` bound after start) and skipped while it is
+off. A note's pasted image is the notes' own host command, `store_note_image_save` (it was
+`store_media_save` without `media`), kept by the library's store whether Media is on or off. The
+eight media commands schedule themselves (`scheduling.commands`: `store_media_save` interactive,
+`store_media_import_file` and `store_media_transcript_attach` slow); the host's tables no longer
+name them.
 
-Seam: `org.key.media.sources` (`ui/api.ts`: `Reader`, `Import`, `open`, `focus`). The source page
-draws the reader for images and video, the library toolbar "Add web or media…", and search hits,
+Seam: `org.key.media.sources` (`ui/api.ts`: `Reader`, `address`, `open`, `focus`). The source page
+draws the reader for images and video, the add-by-address sheet takes Media's wording for images
+and video ("Add web or media…"; "Add web page…" while it is off, still adding any address), and search hits,
 item links and note links open a time or region through it. Turned off: actions and commands are
 refused, the seam goes, image and video sources open as plain sources whose page shows "Media is
-turned off" with **Open with Media** (turns it on), the toolbar has no "Add web or media…", links
-open the plain source, the extension's transcript capture is refused (`library.media.attachTranscript`),
-and a saved video gets no captions; transcripts and annotations stay searchable and dormant. On
+turned off" with **Open with Media** (turns it on), the toolbar offers "Add web page…", links
+open the plain source, and a saved video gets no captions. The extension's transcript capture is
+refused (`library.media.attachTranscript`): the bridge answers `code: "media_off"` and the panel
+shows "Media is turned off in Key" with a hint and Retry (`capture-jobs.js`, state `off`); transcripts and annotations stay searchable and dormant. On
 again, all of it returns. Core plugins that are packages have a switch in Settings › Plugins
 (`isSwitchable`: app plugins, and core plugins under `plugins/<id>/`); core areas not moved yet
 stay always on. The kernel already let core plugins be disabled (only kernel and shell are always on).
 
-## 21. org.key.web
+## 21. org.key.notes
+
+Moved: the notes' host commands (`store_notes`, `store_note`, `store_note_save`, `store_note_meta`,
+`store_note_delete`, now `crates/key-notes` through `register!`) and their five `note.*` actions
+(now the manifest's, removed from key-actions with their tests; `note.delete` destructive; the
+deprecated `library.note.*` names still alias them). A save indexes the note at once, with the
+links its `[[` mentions and citations make, through the host's `library.indexer` seam
+(`indexNote`, new). The `notes` table stays key-store's (search, links, smart queries, databases
+and the link picker read it), like canvases. UI: the note editor (`ui/note-editor/`), the note tab
+(`NotePage`), its library panel (`NoteLibrary`), the palette's New note and its ⌘⌥N (manifest
+`contributes.keybindings`), the activity bar's Notes, a Help topic (`ui/help.ts`) and the editor's
+idle preload; their tests (`tests/`).
+
+Like media (§20), notes is a core package and so has a switch in Settings › Plugins.
+
+Seams. Notes provides `org.key.notes.editing` (`ui/api.ts`: the editor, its preload, what an editor
+reads in a workspace (`noteSources`), the window's editable notes for review v2's note and HTML
+inserts, and the shell's item links and plain text for older consumers). The shell's views that
+show Markdown as notes do take the editor through it (`renderer/note-editing.tsx`): a source's
+notes (hidden while off), a database row's body and a Markdown file (their Markdown in a plain
+editor while off, saved unchanged), previews and embeds (plain text while off); the canvas's note
+cards (plain text while off) too. It consumes `org.key.search.find` (the library panel and the @
+menu's sections; without it no panel and plain section headers), `org.key.library.page` (a note
+page's properties), `org.key.databases.properties` (definitions and the property sheet) and
+`org.key.citations.works` (citation card details), all new and additive in those areas' renderer
+plugins.
+
+The shell's now: item links and drags (`renderer/item-link.ts`, from the editor's `types.ts`,
+re-exported there), embeds' renderer point (`item-embeds.ts`), Markdown to plain text
+(`markdown-plain-text.ts`), fuzzy matching (`fuzzy.ts`), the notes-changed events
+(`note-events.ts`), the quote clipboard format (`quote-clipboard.ts`, the citations' before; the
+PDF and web readers write it) and the citation link model every writing surface shares
+(`office-kit/src/citations/model.ts` and `surface.ts`, ownership only). The `key-media://`
+protocol (`main/note-media.ts`) is main's: it serves site icons, theme fonts and every view's
+media. Notes has no main half.
+
+Turned off: the note tab reads "Notes is turned off" with Turn on Notes, its actions and commands
+are refused, Home, entity pages, the sidebar's Workspace list and its menus offer no New note and
+list no notes (their places in folders are kept: `keepDormant`, `sidebar-tree.ts`), Send to offers
+no note, links to notes describe them as turned off, review's Insert sheet has no Note target,
+quick capture keeps typed text and says Notes is off. Notes stay, with their links, mentions and
+citations, and are still found by search.
+
+## 22. org.key.web
 
 A core package, switchable as §20 sets out. Moved: web search's renderer half (`web-search.ts`, `WebResults`,
 `WebPreview`, `WebAddButton`, `web-engines`), the saved page's reader (`WebPageReader`,
@@ -584,7 +634,7 @@ network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hi
   the host's own copy. Turning it on brings all of it back. Tests: `tests/disable.test.tsx` (4) and
   `crates/key-kernel/tests/web_package.rs` (2).
 
-## 22. org.key.ai
+## 23. org.key.ai
 
 A core package, switchable as §20 sets out. Moved: main's AI service (`main/ai/client.ts`,
 `providers.ts`, `service.ts` are `main/`, its tests `tests/client.test.ts`), Key Settings › AI

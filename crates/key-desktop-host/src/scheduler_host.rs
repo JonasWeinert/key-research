@@ -91,7 +91,6 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
         ("store_citation_key", "org.key.citations"),
         ("store_canvas", "org.key.canvas"),
         ("store_note", "org.key.notes"),
-        ("store_media_", "org.key.media"),
         ("file_", "org.key.files"),
         ("workspace_scan_linked_folder", "org.key.files"),
         ("store_linked_", "org.key.files"),
@@ -403,12 +402,17 @@ mod tests {
         for command in ["store_reading", "store_reading_event", "store_set_reading_status"] {
             assert_eq!(plugin_for_command(command), Some("org.key.reading"), "{command}");
         }
+        for command in ["store_media_get", "store_media_save", "store_media_transcript_attach", "store_media_import_file"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.media"), "{command}");
+        }
+        // A note's pasted image is the notes' own, not Media's.
+        assert_eq!(plugin_for_command("store_note_image_save"), Some("org.key.notes"));
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));
         assert_eq!(plugin_for_command("store_status"), None, "kernel work is not a plugin's");
         assert_eq!(plugin_for_command("scheduler_activity"), None);
         // Every family names a registered first-party plugin.
         let known: Vec<String> = key_scheduler::first_party::registrations().into_iter().map(|r| r.plugin).collect();
-        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_x", "store_index_x", "store_cite_x", "store_canvas", "store_note", "store_media_x", "file_x", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
+        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_x", "store_index_x", "store_cite_x", "store_canvas", "store_note", "file_x", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
             let plugin = plugin_for_command(command).unwrap();
             assert!(known.iter().any(|k| k == plugin), "{command} -> {plugin}");
         }

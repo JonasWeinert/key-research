@@ -9,6 +9,7 @@ import { shellUi } from "../actions-shell";
 import { contributeView, type ViewContext, type ViewOptions } from "../contributions/views";
 import { contributeSidebarItem, contributeSidebarSection } from "../contributions/sidebar";
 import { provideSeam } from "../contributions/seams";
+import { ItemProperties } from "../ItemPage";
 import { inboxSignals, useInboxCounts, type InboxSignals } from "../inbox-events";
 import type { ContentSpec } from "../WorkspaceContent";
 import HomeView from "../HomeView";
@@ -203,6 +204,13 @@ export interface LibraryItems {
   setItemDrag: typeof setItemDrag;
 }
 provideSeam<LibraryItems>(OWNER, "org.key.library.items", { hasExternalDrop, hasItemDrag, importDrop, itemLinks, readItemDrag, setItemDrag });
+
+/** `org.key.library.page`: an item page's properties (authors, the bibliographic fields and
+ *  user properties), for pages other plugins draw (a note's page). */
+export interface LibraryPage {
+  ItemProperties: typeof ItemProperties;
+}
+provideSeam<LibraryPage>(OWNER, "org.key.library.page", { ItemProperties });
 
 // The activity bar's Library and Inbox (Settings › Appearance › Layout).
 contributeActivityItem(OWNER, { id: "library", title: "Library", icon: "books", order: 100, when: "workspace.open" }, {

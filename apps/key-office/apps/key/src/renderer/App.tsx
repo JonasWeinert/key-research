@@ -24,7 +24,7 @@ import { EdgePanels, usePanels } from "./contributions/panels";
 import { entryBinding, entryLabel, menus, PALETTE_LEAD, runEntry, type PaletteContext } from "./contributions/menus";
 import { ContributedHosts, DockedPanel, WebChrome, windowDropFor, type AppHostContext } from "./contributions/hosts";
 import CommandCenter from "./CommandCenter";
-import type { DraggedItem } from "./note-editor";
+import type { DraggedItem } from "./item-link";
 import WorkspaceContent, { type ContentSpec } from "./WorkspaceContent";
 import { useRendererActions } from "./actions-react";
 import { SHOW_DOCUMENT_INFO } from "./shell-events";

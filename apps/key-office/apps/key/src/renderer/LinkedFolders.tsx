@@ -12,7 +12,7 @@ import { bridge, type Invoke } from "./library-api";
 import "./actions-files";
 import { libraryAction } from "./actions-library";
 import { ensureFileId, fileShowsAs, linkedEntries, linkedFolders, type LinkedEntries, type LinkedFile, type LinkedFolder } from "./linked-files";
-import { setItemDrag } from "./note-editor";
+import { setItemDrag } from "./item-link";
 import { isPresentationFile } from "./office/open";
 import RenameField from "./RenameField";
 import { SHORTCUTS, nameProblem, type LinkedRows, type TreeHost } from "./tree-keys";

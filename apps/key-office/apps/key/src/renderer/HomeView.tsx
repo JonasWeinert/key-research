@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LibrarySource } from "./LibraryHome";
 import { notesChanged } from "./note-events";
 import { useSeam } from "./contributions/seams";
+import { useNotesOn } from "./note-editing";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { ActivityBanner, useLibraryStatus } from "./index-activity";
 import type { AiModels } from "../../../../../../plugins/org.key.ai/ui/api";
@@ -126,6 +127,8 @@ export default function HomeView({
     searchable = summary?.counts?.searchable ?? recent.filter((d) => d.status === "indexed").length;
   // New canvas is org.key.canvas's (its seam); not offered while it is off.
   const canvases = useSeam<CanvasItems>("org.key.canvas.items");
+  // New note is org.key.notes's; not offered while it is off.
+  const notes = useNotesOn();
   const actions: ({ label: string; hint: string; icon: IconName; tone: string; run: () => void; disabled?: boolean } | false)[] = [
     {
       label: "Import PDFs",
@@ -147,7 +150,7 @@ export default function HomeView({
         openContent({ section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
     },
-    {
+    notes && {
       label: "New note",
       hint: "Capture a quick thought",
       icon: "note",

@@ -8,6 +8,7 @@ import { createTableDatabase } from "../database-record-model";
 import { shellUi } from "../actions-shell";
 import type { ContentSpec } from "../WorkspaceContent";
 import { provideSeam } from "../contributions/seams";
+import { PropertySheet, usePropertyDefinitions } from "../PropertySheets";
 import { lazyComponent } from "../lazy";
 import { FormulaValue, type DatabasesFormula } from "../formula-display";
 
@@ -37,6 +38,13 @@ export interface DatabasePages {
   UserDatabasePage: typeof UserDatabasePage;
 }
 provideSeam<DatabasePages>(OWNER, "org.key.databases.page", { UserDatabasePage });
+/** `org.key.databases.properties`: the workspace's property definitions and the sheet that adds
+ *  or edits one, for pages other plugins draw (a note's page). */
+export interface DatabaseProperties {
+  usePropertyDefinitions: typeof usePropertyDefinitions;
+  PropertySheet: typeof PropertySheet;
+}
+provideSeam<DatabaseProperties>(OWNER, "org.key.databases.properties", { usePropertyDefinitions, PropertySheet });
 // How a formula's value shows, for other plugins' UI (fill's review and cells).
 provideSeam<DatabasesFormula>(OWNER, "org.key.databases.formula", { FormulaValue });
 

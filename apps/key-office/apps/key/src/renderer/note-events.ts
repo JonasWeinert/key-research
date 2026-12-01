@@ -1,4 +1,4 @@
-import { markdownToPlainText } from "./note-editor/plainText";
+import { markdownToPlainText } from "./markdown-plain-text";
 /** Lets the sidebar list refresh when a note is created, renamed or deleted. */
 export const notesChanged = () => window.dispatchEvent(new Event("key:notes-changed"));
 /** A note's text was saved; canvases showing it re-read it. */

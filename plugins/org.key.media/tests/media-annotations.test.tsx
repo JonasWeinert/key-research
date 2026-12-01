@@ -4,7 +4,6 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 vi.mock("../../../apps/key-office/apps/key/src/renderer/GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
 import { MediaSourceReader } from "../ui/MediaSourceReader";
-import { MediaImport } from "../ui/MediaImport";
 import { typedHost, MEDIA_ROUTES } from "../../../apps/key-office/apps/key/src/renderer/test-action-host";
 it("loads ordinary image annotations, saves a region comment, deletes and copies an anchor link", async () => {
     vi.stubGlobal("ResizeObserver", class {
@@ -59,24 +58,6 @@ it("imports captions into a video's media state through key-store", async () => 
     expect(invoke).toHaveBeenCalledWith("store_media_captions_parse", { text: "WEBVTT\n\n00:01.000 --> 00:02.000\nHello" }, "w");
     expect(invoke).toHaveBeenCalledWith("store_media_save", { id: "v", media: { rotation: 0, duration: 10, captions: cues } }, "w");
     expect(el.querySelector('[role="alert"]')).toBeNull();
-    await act(async () => root.unmount());
-    el.remove();
-});
-it("adds a web or media address into the current collection", async () => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const added = { id: "n", kind: "video", title: "Talk" };
-    const invoke = vi.fn(async (command: string) => { if (command === "store_source_import_url") return added; throw new Error(command); });
-    typedHost(invoke, MEDIA_ROUTES);
-    const onAdded = vi.fn();
-    const el = document.createElement("div"), root = createRoot(el);
-    document.body.append(el);
-    await act(async () => root.render(<MediaImport workspaceId="w" collectionId="c1" onAdded={onAdded}/>));
-    await act(async () => [...el.querySelectorAll("button")].find(b => b.textContent === "Add web or media…")!.click());
-    const input = el.querySelector<HTMLInputElement>('input[type="url"]')!;
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "https://video.test/talk"); input.dispatchEvent(new Event("input", { bubbles: true })); });
-    await act(async () => { el.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    expect(invoke).toHaveBeenCalledWith("store_source_import_url", { url: "https://video.test/talk", collectionId: "c1" }, "w");
-    expect(onAdded).toHaveBeenCalledWith(added);
     await act(async () => root.unmount());
     el.remove();
 });

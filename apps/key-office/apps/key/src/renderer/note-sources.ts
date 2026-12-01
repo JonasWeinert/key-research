@@ -9,7 +9,7 @@ import { noteCitationFinder } from "./cite-finder/lazy";
 import { openFile } from "./office/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
-import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";
+import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import type { Found } from "./unified-search";
 import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
 
@@ -71,7 +71,7 @@ export function noteSources(invoke: Invoke, workspaceId: string) {
   const media: NoteMediaHost = {
     save: async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const saved = await invoke<{ src: string }>("store_media_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
+      const saved = await invoke<{ src: string }>("store_note_image_save", { name: file.name || null, mime: file.type || null, __binary: bytes }, workspaceId);
       return saved.src;
     },
     url: (src) => (/^media\/[0-9a-f]+\.[a-z0-9]+$/.test(src) ? `key-media://${workspaceId.toLowerCase()}/${src.slice("media/".length)}` : src),
