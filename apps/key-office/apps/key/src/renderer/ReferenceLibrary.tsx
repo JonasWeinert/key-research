@@ -795,7 +795,7 @@ export default function ReferenceLibrary({
             <h1>{title}</h1>
           </div>
           <OverflowToolbar label="Library actions" className="kx-page-actions">
-            <OverflowItem id="search" priority={0} grow minWidth={120} label="Search" className="kx-search-item">
+            <OverflowItem id="search" priority={0} grow minWidth={96} label="Search" className="kx-search-item">
             <SearchField
               invoke={invoke}
               workspaceId={workspaceId}
@@ -826,7 +826,7 @@ export default function ReferenceLibrary({
             <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
             <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
             </OverflowItem>
-            <OverflowItem id="add" priority={0} label="Add">
+            <OverflowItem id="add" priority={0} collapse="icon" label="Add">
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>
@@ -1569,9 +1569,9 @@ function AddMenu({
 }) {
   return (
     <div className="kx-add">
-      <button className="kx-button-primary" aria-haspopup="dialog" onClick={onAdd}>
+      <button className="kx-button-primary" aria-haspopup="dialog" aria-label="Add" title="Add sources" onClick={onAdd}>
         <Icon name="plus" size={14} />
-        Add
+        <span data-ovf-label>Add</span>
       </button>
       <details className="kx-menu">
         <summary aria-label="More ways to add">
