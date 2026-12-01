@@ -606,7 +606,7 @@
   display: none;
 }
 /* An item down to its icon is a square button. */
-.kui-ovf-item[data-ovf-icon] > :is(button, a, .kx-menu > button, .kx-menu > summary) {
+.kui-ovf-item[data-ovf-icon] :is(button, a, summary):has(> :is([data-ovf-label], .kui-ovf-label)) {
   justify-content: center;
   min-width: var(--kx-control-h, 28px);
   padding-inline: 0;
