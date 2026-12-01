@@ -1,7 +1,8 @@
 // Bibliographic import and export (key-biblio) and citation keys. A background thread
 // watches the library: when it has changed and then stayed still for a moment, sources
-// without a citation key get one. Linked .bib files and automatic exports are
-// org.key.bibtex's (plugins/org.key.bibtex), which runs its own watcher for the exports.
+// without a citation key get one. Both are the core org.key.citations'. Linked .bib files
+// and automatic exports are org.key.bibtex's (plugins/org.key.bibtex), which runs its own
+// watcher for the exports.
 
 use super::{json_output, library_store::Library};
 use crate::ipc::{Output, arg};

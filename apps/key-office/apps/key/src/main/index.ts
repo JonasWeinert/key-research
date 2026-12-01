@@ -57,6 +57,7 @@ import { RendererActionRouter, registerRendererActionReplies, rendererActionTarg
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
 import { unwrapActionReply } from "../shared/actions";
+import { savedTabItem } from "./saved-tabs";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
@@ -3375,10 +3376,10 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       record = await registry.invoke("workspace_record", { id: saved.recordId }, workspaceId);
       if (!record) return undefined;
     }
-    if (section === "note" && !(await registry.invoke("store_note", { id: saved.noteId }, workspaceId))) return undefined;
-    // A canvas tab comes back only while org.key.canvas is on (its host command is refused while it is off).
-    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId).catch(() => null))) return undefined;
-    if ((section === "source" || section === "webpage") && !(await registry.invoke("store_source", { id: saved.sourceId }, workspaceId))) return undefined;
+    // Whether the item is still there, through its typed read. A tab of a plugin that is turned
+    // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
+    // it as "turned off" with a way to turn the plugin on, and its content returns with it.
+    if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
     if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =

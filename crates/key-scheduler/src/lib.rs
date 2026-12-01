@@ -147,11 +147,24 @@ pub struct Scheduler {
     pub(crate) next_task: u64,
     /// The pass of the last dispatched task: a plugin that wakes starts here, not with credit.
     pub(crate) virtual_time: u64,
+    /// Test mode's cadence (`set_test_cadence`), else none.
+    pub(crate) test_cadence: Option<Ms>,
 }
 
 impl Scheduler {
     pub fn new(policy: Policy) -> Self {
-        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0 }
+        Self { policy, signals: Signals::default(), accounts: BTreeMap::new(), tasks: BTreeMap::new(), next_task: 1, virtual_time: 0, test_cadence: None }
+    }
+
+    /// For test mode only (the kernel takes it only there, `KEY_SCHEDULER_TEST_CADENCE_MS`):
+    /// every job falls due at most this often and runs as soon as it is due, without waiting for
+    /// the user to step away, so smoke runs of fill's automatic recipes and feeds' poll stay fast.
+    pub fn set_test_cadence(&mut self, every: Option<Ms>) {
+        self.test_cadence = every.map(|ms| ms.max(100));
+    }
+
+    pub fn test_cadence(&self) -> Option<Ms> {
+        self.test_cadence
     }
 
     /// Adds or updates a plugin (its manifest changed); usage and grants are kept.

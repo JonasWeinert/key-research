@@ -191,7 +191,9 @@ Stayed, on purpose or for a decision:
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
-  at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.
+  at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone; smoke runs use the
+  scheduler's test cadence instead (`KEY_SCHEDULER_TEST_CADENCE_MS`, which the kernel and main
+  take only in test mode: every job falls due at most that often and runs without the grace).
 
 ## 10. org.key.canvas: what moved, what stayed
 
@@ -221,8 +223,10 @@ Stayed, on purpose or for a decision:
   tables are the shell's, used by the inspector, highlights and item previews as well.
 - **The `new-canvas` default binding (⌘⌥C)** stays in the shell's `commands/catalog.ts` with
   every command's default keys; contributions cannot declare keys yet.
-- **Main's tab restore** still asks `store_canvas` whether a saved canvas tab exists; while the
-  plugin is off the host refuses it and the tab is not restored.
+- **Main's tab restore** asks `library.canvas.get` (with `note.get` and `library.source.get` for
+  the other kinds, `main/saved-tabs.ts`). While the plugin is off the read is refused and the tab
+  is kept: the window draws it as turned off with "Turn on Canvas" (`PluginOffView` in
+  `contributions/views.tsx`, for every plugin's tab types), and its content returns with it.
 
 ### The Inbox is the library's (the follow-up)
 
@@ -323,8 +327,11 @@ Contributions and seams:
 Stayed, on purpose or for a decision (see the tracker): the sync timers stay timers (the ledger
 cannot carry Key Sync's pace or a 15-second cadence); the Zotero database timer and the Zotero
 workspace helpers stay in main's `index.ts` (workspace registry, app settings, proxies) but run
-Zotero's actions as the plugin; `key-biblio` and the citation keys stay owned by
-`org.key.bibtex`, as before.
+Zotero's actions as the plugin. `key-biblio` and the citation keys are the core
+`org.key.citations`' (the layer map), so they work while BibTeX files is off; automatic exports
+are BibTeX files': their section of Workspace Settings › Citations & export, the failing-export
+status item and the export sheet's "Keep exported…" (through `org.key.bibtex.autoExport`) leave
+with it.
 
 ## 13. org.key.literature
 

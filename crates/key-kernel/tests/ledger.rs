@@ -86,3 +86,18 @@ fn reports_and_controls_reach_the_one_ledger_and_every_host_hears_what_is_held()
     serve(&mut h, &[("scheduler.action", json!({"name": "scheduler.plugin.resume", "params": {"plugin": "org.key.metadata"}}))]);
     assert_eq!(h.kernel.held_state()["held"], json!([]));
 }
+
+/// Smoke runs' shorter job cadence: taken only in test mode, never from the environment of a
+/// person's Key, and never zero.
+#[test]
+fn the_test_cadence_is_taken_only_in_test_mode() {
+    use key_kernel::host::test_cadence;
+    assert_eq!(test_cadence(Some("fake"), Some("1500")), Some(1500));
+    assert_eq!(test_cadence(None, Some("1500")), None, "not test mode");
+    assert_eq!(test_cadence(Some("macos"), Some("1500")), None, "not test mode");
+    assert_eq!(test_cadence(Some("fake"), None), None);
+    assert_eq!(test_cadence(Some("fake"), Some("0")), None);
+    assert_eq!(test_cadence(Some("fake"), Some("soon")), None);
+    // A kernel started without it keeps the manifests' cadence.
+    assert_eq!(host().kernel.scheduler.test_cadence(), None);
+}

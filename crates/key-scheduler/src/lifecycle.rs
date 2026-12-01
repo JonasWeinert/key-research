@@ -56,8 +56,10 @@ impl JobState {
     pub fn new(job: ScheduledJob, now: Ms) -> Self {
         Self { job, last_run: None, since: now, running: false }
     }
-    fn due_at(&self) -> Ms {
-        self.last_run.unwrap_or(self.since) + u64::from(self.job.every_secs) * 1000
+    /// When it is due: a period after its last run, or test mode's shorter cadence.
+    fn due_at(&self, test_cadence: Option<Ms>) -> Ms {
+        let period = u64::from(self.job.every_secs) * 1000;
+        self.last_run.unwrap_or(self.since) + test_cadence.map_or(period, |c| c.min(period))
     }
 }
 
@@ -209,17 +211,18 @@ impl Scheduler {
         // Jobs: never early; while the user is away (borrowing) at once, otherwise after a
         // grace, never under critical pressure.
         let mut wakes = Vec::new();
+        let test_cadence = self.test_cadence;
         for account in self.accounts.values_mut() {
             if account.user_paused {
                 continue;
             }
             for state in account.jobs.iter_mut() {
-                if state.running || now < state.due_at() {
+                if state.running || now < state.due_at(test_cadence) {
                     continue;
                 }
-                let waited = now - state.due_at();
+                let waited = now - state.due_at(test_cadence);
                 let shed = signals.pressure() != Pressure::None;
-                let ready = signals.borrowing() || (!shed && waited >= job_grace(state.job.every_secs, signals.on_power && !signals.low_power_mode));
+                let ready = test_cadence.is_some() || signals.borrowing() || (!shed && waited >= job_grace(state.job.every_secs, signals.on_power && !signals.low_power_mode));
                 if signals.pressure() == Pressure::Critical || !ready {
                     continue;
                 }

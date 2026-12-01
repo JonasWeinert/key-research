@@ -11,7 +11,12 @@ import type { Caller } from "../../shared/kernel";
 import type { DueJob, KernelClient, PluginDataDeclaration } from "./client";
 
 const KERNEL = "org.key.kernel";
-const JOB_EVERY_MS = 60_000;
+/** How often main asks the ledger for due jobs: a minute, or test mode's cadence
+ *  (`KEY_SCHEDULER_TEST_CADENCE_MS`, which the kernel takes only in test mode too). */
+export function jobPollMs(env: NodeJS.ProcessEnv = process.env): number {
+  const cadence = Number(env.KEY_SCHEDULER_TEST_CADENCE_MS);
+  return env.KEY_TEST_MODE === "1" && Number.isFinite(cadence) && cadence > 0 ? Math.max(100, Math.min(cadence, 60_000)) : 60_000;
+}
 
 export interface PluginDataDeps {
   kernel(): KernelClient;
@@ -73,7 +78,7 @@ export class PluginDataLifecycle {
   start(): void {
     // Hosts that started before the declarations arrived get them now.
     void this.refresh().then(() => this.declareAll(), () => undefined);
-    this.timer ??= setInterval(() => void this.runJobs(), JOB_EVERY_MS);
+    this.timer ??= setInterval(() => void this.runJobs(), jobPollMs());
     this.timer.unref?.();
   }
 

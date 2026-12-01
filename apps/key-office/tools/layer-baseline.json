@@ -159,7 +159,6 @@
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/MediaSourceReader.tsx (org.key.library -> org.key.media)",
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/MetadataUpdateSheet.tsx (org.key.library -> org.key.metadata)",
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/PropertySheets.tsx (org.key.library -> org.key.databases)",
-    "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/citation-keys.tsx (org.key.library -> org.key.bibtex)",
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/cite.ts (org.key.library -> org.key.citations)",
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/find-pdf.ts (org.key.library -> org.key.pdf)",
     "apps/key-office/apps/key/src/renderer/SourcePage.tsx -> apps/key-office/apps/key/src/renderer/index-activity.tsx (org.key.library -> org.key.search)",
@@ -200,7 +199,6 @@
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/CitationSettings.tsx (org.key.shell -> org.key.citations)",
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/MergeReview.tsx (org.key.shell -> org.key.library)",
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/add-from-source.tsx (org.key.shell -> org.key.library)",
-    "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/citation-keys.tsx (org.key.shell -> org.key.bibtex)",
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/file-names.tsx (org.key.shell -> org.key.files)",
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/index-activity.tsx (org.key.shell -> org.key.search)",
     "apps/key-office/apps/key/src/renderer/WorkspaceSettings.tsx -> apps/key-office/apps/key/src/renderer/markdown-export.tsx (org.key.shell -> org.key.files)",
@@ -232,7 +230,6 @@
     "apps/key-office/apps/key/src/renderer/add-from-source.tsx -> apps/key-office/apps/key/src/renderer/find-pdf.ts (org.key.library -> org.key.pdf)",
     "apps/key-office/apps/key/src/renderer/add-from-source.tsx -> apps/key-office/apps/key/src/renderer/source-move.ts (org.key.library -> org.key.files)",
     "apps/key-office/apps/key/src/renderer/add-identifiers.tsx -> apps/key-office/apps/key/src/renderer/source-move.ts (org.key.library -> org.key.files)",
-    "apps/key-office/apps/key/src/renderer/citation-keys.tsx -> apps/key-office/apps/key/src/renderer/BiblioSheets.tsx (org.key.bibtex -> org.key.citations)",
     "apps/key-office/apps/key/src/renderer/citation-link.tsx -> apps/key-office/apps/key/src/renderer/source-move.ts (org.key.citations -> org.key.files)",
     "apps/key-office/apps/key/src/renderer/cite-finder/CiteFinder.tsx -> apps/key-office/apps/key/src/renderer/search-picker/SearchPicker.tsx (org.key.citations -> org.key.search)",
     "apps/key-office/apps/key/src/renderer/cite-finder/CiteFinder.tsx -> apps/key-office/apps/key/src/renderer/search-picker/picker-rows.tsx (org.key.citations -> org.key.search)",
@@ -352,8 +349,7 @@
     "apps/key-office/apps/key/src/renderer/work-references.tsx -> apps/key-office/apps/key/src/renderer/source-list.tsx (org.key.metadata -> org.key.library)",
     "apps/key-office/apps/key/src/renderer/workspace-files.ts -> apps/key-office/apps/key/src/renderer/item-links.ts (org.key.files -> org.key.library)",
     "apps/key-office/apps/key/src/renderer/workspace-files.ts -> apps/key-office/apps/key/src/renderer/office/open.ts (org.key.files -> org.key.office)",
-    "crates/key-biblio -> crates/key-cite (org.key.bibtex -> org.key.citations)",
-    "crates/key-desktop-host -> crates/key-biblio (org.key.kernel -> org.key.bibtex)",
+    "crates/key-desktop-host -> crates/key-biblio (org.key.kernel -> org.key.citations)",
     "crates/key-desktop-host -> crates/key-cite (org.key.kernel -> org.key.citations)",
     "crates/key-desktop-host -> crates/key-embed (org.key.kernel -> org.key.search)",
     "crates/key-desktop-host -> crates/key-index (org.key.kernel -> org.key.search)",
@@ -370,6 +366,7 @@
     "crates/key-processing -> crates/key-library (org.key.search -> org.key.library)",
     "crates/key-semantic-search -> crates/key-library (org.key.search -> org.key.library)",
     "crates/key-semantic-search -> crates/key-models (org.key.search -> org.key.ai)",
-    "crates/key-sidecar-store -> crates/key-pdf-core (org.key.kernel -> org.key.pdf)"
+    "crates/key-sidecar-store -> crates/key-pdf-core (org.key.kernel -> org.key.pdf)",
+    "plugins/org.key.bibtex/crates/key-bibsync -> crates/key-biblio (org.key.bibtex -> org.key.citations)"
   ]
 }

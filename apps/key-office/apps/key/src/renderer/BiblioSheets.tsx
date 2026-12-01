@@ -12,10 +12,11 @@ import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
 import { bridge, type Collection, type Invoke } from "./library-api";
-import type { StatusItem } from "../shared/status-items";
 import "./biblio.css";
 import { Explain } from "./explain";
 import { shellUi } from "./actions-shell";
+import { useSeam } from "./contributions/seams";
+import type { AutoExportSeam } from "../../../../../../plugins/org.key.bibtex/ui/api";
 
 // The formats key-biblio reads (`Format`); it writes all but PubMed (MEDLINE) and MODS.
 export type BibFormat = "bibtex" | "biblatex" | "ris" | "csl-json" | "csv" | "tsv" | "endnote-xml" | "endnote-tagged" | "medline" | "mods";
@@ -166,6 +167,12 @@ export interface ExportRequest {
 }
 export const openBibImport = (request: ImportRequest = {}) => window.dispatchEvent(new CustomEvent("key:open-bib-import", { detail: request }));
 export const openBibExport = (request: ExportRequest = {}) => window.dispatchEvent(new CustomEvent("key:open-bib-export", { detail: request }));
+/** `org.key.citations.export`: the export sheet and its formats, for other plugins' UI (BibTeX
+ *  files' Auto-export section opens the sheet to add a file). */
+export interface BibExportSeam {
+  open(request?: ExportRequest): void;
+  formats: readonly (readonly [BibFormat, string, string])[];
+}
 /** Bibliography files among dropped paths (the rest are sources to add). */
 export const isBibliographyPath = (path: string) => /\.(bib|bibtex|ris|enw|nbib|medline)$/i.test(path);
 
@@ -698,6 +705,8 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // "Keep exported…" is BibTeX files' (org.key.bibtex): it shows only while that plugin is on.
+  const autoExport = useSeam<AutoExportSeam>("org.key.bibtex.autoExport");
   useEffect(() => {
     try {
       localStorage.setItem("key.export.format", format);
@@ -732,7 +741,8 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
         const result = await libraryAction("library.bibliography.export", { workspaceId, ...args(), path });
         setNotice(`Exported ${plural(result.count, "reference")}`);
       } else {
-        const target = await libraryAction("library.autoExport.save", { workspaceId, target: { id: "", collectionId: scope === "collection" ? collectionId : null, format, path, options } });
+        if (!autoExport) return;
+        const target = await autoExport.keep(workspaceId!, { collectionId: scope === "collection" ? collectionId : null, format, path, options });
         if (target.lastError) throw new Error(target.lastError);
         setNotice("Key keeps this file up to date. Change it in Workspace Settings › Citations & export.");
       }
@@ -822,7 +832,7 @@ function ExportSheet({ invoke, workspaceId, request, onClose }: { invoke: Invoke
           {error && <p className="kx-inline-error">{error}</p>}
         </div>
         <footer>
-          {scope !== "selection" && (
+          {scope !== "selection" && autoExport && (
             <Button type="button" disabled={busy} onClick={() => void run("keep")} title="Rewrite the file whenever the library changes">
               Keep exported…
             </Button>
@@ -852,33 +862,4 @@ export interface AutoExportTarget {
   lastChecked?: number | null;
   lastError?: string | null;
   count?: number | null;
-}
-
-/** A status bar item while an auto-export fails. */
-export function useAutoExportStatus(invoke: Invoke, workspaceId?: string): StatusItem | undefined {
-  const [failing, setFailing] = useState<AutoExportTarget[]>([]);
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
-  useEffect(() => {
-    if (!workspaceId) return;
-    const check = () =>
-      void libraryAction("library.autoExport.targets", { workspaceId })
-        .then((targets) => setFailing(targets.filter((t) => t.lastError)))
-        .catch(() => {});
-    check();
-    timer.current = setInterval(check, 15_000);
-    window.addEventListener("key:autoexport-changed", check);
-    return () => {
-      clearInterval(timer.current);
-      window.removeEventListener("key:autoexport-changed", check);
-    };
-  }, [workspaceId]);
-  if (!failing.length) return undefined;
-  const name = failing[0].path.split("/").pop();
-  return {
-    id: "autoexport",
-    label: failing.length === 1 ? `Export to ${name} failed` : `${failing.length} auto-exports failed`,
-    tone: "error",
-    title: `${failing.map((t) => `${t.path}: ${t.lastError}`).join("\n")}\n\nOpen Workspace Settings › Citations & export`,
-    priority: 60,
-  };
 }
