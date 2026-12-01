@@ -4,8 +4,6 @@
 // from other searches, the connectors' group in Settings › Services, and the query builder a
 // review's searches use). Switched off, every one of them goes at once and comes back when it
 // is switched on.
-// Its explanations, in the shell's help registry (the help point).
-import "./help";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";

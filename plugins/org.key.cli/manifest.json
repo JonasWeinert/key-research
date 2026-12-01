@@ -22,5 +22,17 @@
     "crates": [
       "key-cli"
     ]
+  },
+  "contributes": {
+    "help": [
+      {
+        "id": "command-line",
+        "title": "The key command-line tool",
+        "summary": "Searching, adding, citing and opening your library from Terminal, and pairing the key command with Key.",
+        "explain": "cli.what",
+        "keywords": "terminal cli key command install pair login",
+        "order": 10
+      }
+    ]
   }
 }
