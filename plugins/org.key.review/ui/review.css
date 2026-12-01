@@ -328,6 +328,13 @@
   background: var(--kx-accent-soft);
   color: var(--kx-accent-text);
 }
+/* A mode with solid capsules (Dense) fills status pills with their hue; plain labels stay tinted. */
+:root[data-kx-capsules="solid"] .kx-rv-pill:is([data-tone="green"], [data-tone="red"], [data-tone="amber"], [data-tone="warning"]) {
+  color: var(--kx-capsule-solid-ink);
+}
+:root[data-kx-capsules="solid"] .kx-rv-pill[data-tone="green"] { background: var(--kx-capsule-green); }
+:root[data-kx-capsules="solid"] .kx-rv-pill[data-tone="red"] { background: var(--kx-capsule-red); }
+:root[data-kx-capsules="solid"] .kx-rv-pill:is([data-tone="amber"], [data-tone="warning"]) { background: var(--kx-capsule-amber); }
 .kx-rv-mark {
   padding: 0 2px;
   border-radius: var(--kx-radius-xs);
