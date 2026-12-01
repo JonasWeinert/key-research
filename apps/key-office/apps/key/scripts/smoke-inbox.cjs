@@ -80,6 +80,8 @@ const item = (n, doi) => `<item><title>Inbox work number ${n} on cell tracking</
       KEY_WEB_OPENALEX_URL: mock,
       KEY_WEB_S2_URL: mock,
       KEY_FEEDS_ALLOW_LOOPBACK: "1",
+      // Feeds' poll is the scheduler job feeds.poll: test mode's cadence wakes it every second.
+      KEY_SCHEDULER_TEST_CADENCE_MS: "1000",
     },
   });
   const shot = (page, name) => page.screenshot({ path: path.join(temp, `${name}.png`) });

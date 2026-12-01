@@ -9,6 +9,8 @@
   --kx-row-h-compact: 22px;
   --kx-row-h: 24px;
   --kx-row-h-double: 40px;
+  --kx-row-h-table: 30px;
+  --kx-row-h-table-head: 28px;
   --kx-control-h: 24px;
   --kx-control-h-lg: 28px;
   --kx-header-h: 40px;
@@ -17,6 +19,8 @@
   --kx-row-h-compact: 28px;
   --kx-row-h: 32px;
   --kx-row-h-double: 52px;
+  --kx-row-h-table: 38px;
+  --kx-row-h-table-head: 32px;
   --kx-control-h-lg: 34px;
   --kx-header-h: 48px;
 }
@@ -31,6 +35,32 @@
 }
 :root[data-kx-density] .kx-tabs {
   height: var(--kx-header-h);
+}
+
+/* ── Mode flags: drawn treatments a theme's mode switches on (apply-theme.ts) ── */
+/* Kind badges filled with the kind's colour; site icons keep their neutral tile. */
+:root[data-kx-badges="filled"] :is(.kx-row-kind, .kx-kind-badge):not([data-site-icon]) {
+  background: var(--tone);
+  color: var(--kx-kind-ink);
+  box-shadow: none;
+}
+/* Status capsules filled with their hue and labelled in solid-ink (default: tinted, in ink): the
+   kit's toned badges here; database options in user-database.css, review pills in the plugin. */
+:root[data-kx-capsules="solid"] .kui-badge[data-tone]:not([data-tone="info"]) {
+  border-color: transparent;
+  background: var(--kx-capsule-grey);
+  color: var(--kx-capsule-solid-ink);
+}
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="success"] { background: var(--kx-capsule-green); }
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="warning"] { background: var(--kx-capsule-amber); }
+:root[data-kx-capsules="solid"] .kui-badge[data-tone="danger"] { background: var(--kx-capsule-red); }
+/* The source list's selection filled with the accent: its icon takes the selection's ink. */
+:root[data-kx-selection="filled"] .kx-nav-item[aria-current="page"] svg {
+  color: inherit;
+}
+/* Heavier list titles. */
+:root[data-kx-titles="heavy"] .kx-row-text > strong {
+  font-weight: var(--kx-weight-semibold);
 }
 
 /* ── Fonts: reading mode's serif follows the theme's serif face ── */
@@ -98,10 +128,10 @@
 
 /* ── Lists: the focused selection ── */
 :root[data-kx-slots~="list.row.selected.background"] .kx-list:focus-within .kx-row[aria-selected="true"] {
-  background: var(--kx-slot-list-row-selected-background, var(--kx-accent));
+  background: var(--kx-slot-list-row-selected-background, var(--kx-selection));
 }
 :root[data-kx-slots~="list.row.selected.foreground"] .kx-list:focus-within .kx-row[aria-selected="true"] {
-  color: var(--kx-slot-list-row-selected-foreground, var(--kx-accent-ink));
+  color: var(--kx-slot-list-row-selected-foreground, var(--kx-selection-ink));
 }
 
 /* ── Menus ── */

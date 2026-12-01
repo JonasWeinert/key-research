@@ -1,3 +1,4 @@
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { shellUi } from "./actions-shell";
 import { useNavigation } from "./commands/useNavigation";
 import { readerNavigation } from "./commands/reader-navigation";
@@ -795,9 +796,11 @@ export function WebPageReader({
           </span>
         </div>
         <span className="kx-spacer" />
-        <span className="kx-web-reader-tools">
+        {/* The title gives way first, then the tools drop into the More menu (Find and the
+            panels stay). */}
+        <OverflowToolbar label="Page tools" className="kx-web-reader-tools">
           {reading && (
-            <>
+            <OverflowItem id="type" priority={4} label="Text options…" icon={<Icon name="typography" size={13} />}>
               <button
                 type="button"
                 className="kx-icon-button"
@@ -808,6 +811,10 @@ export function WebPageReader({
               >
                 <Icon name="typography" size={14} />
               </button>
+            </OverflowItem>
+          )}
+          {reading && (
+            <OverflowItem id="contents" priority={3} label="Contents…" icon={<Icon name="list" size={13} />}>
               <button
                 type="button"
                 className="kx-icon-button kx-web-reader-count"
@@ -820,41 +827,48 @@ export function WebPageReader({
                 <Icon name="list" size={14} />
                 {readingState?.outline.length ? <span>{readingState.outline.length}</span> : null}
               </button>
-            </>
+            </OverflowItem>
           )}
-          <button type="button" className="kx-icon-button" aria-label="Reading mode" title={reading ? "Back to the saved page (⇧⌘R)" : "Reading mode: the article as text (⇧⌘R)"} aria-pressed={!!reading} onClick={toggleReading}>
-            <Icon name="readingMode" size={14} />
-          </button>
-          <button
-            type="button"
-            className="kx-icon-button"
-            aria-label="Find"
-            title="Find on this page (⌘F)"
-            aria-pressed={finding}
-            onClick={() => {
-              if (finding) closeFind();
-              else {
-                setFinding(true);
-                requestAnimationFrame(() => findInput.current?.focus());
-              }
-            }}
-          >
-            <Icon name="search" size={14} />
-          </button>
-        </span>
-        <span className="kx-web-reader-divider" aria-hidden="true" />
-        {url && (
-          <button type="button" className="kx-web-reader-action" title={`Open the live page: ${url}`} onClick={() => window.open(url, "_blank")}>
-            <Icon name="external" size={13} />
-            <span>Live page</span>
-          </button>
-        )}
-        <button type="button" className="kx-icon-button" title="Details and notes" aria-label="Details and notes" aria-pressed={panelTab === "details"} data-active={panelTab === "details" || undefined} onClick={() => showPanel("details")}>
-          <Icon name="info" size={14} filled={panelTab === "details"} />
-        </button>
-        <button type="button" className="kx-icon-button" title={panelTab ? "Hide the panel" : "Show highlights"} aria-label="Highlights" aria-pressed={panelTab === "highlights"} data-active={panelTab === "highlights" || undefined} onClick={() => showPanel(panelTab ? panelTab : "highlights")}>
-          <Icon name="panelRight" size={14} filled={!!panelTab} />
-        </button>
+          <OverflowItem id="reading" priority={2} label={reading ? "Back to the saved page" : "Reading mode"} icon={<Icon name="readingMode" size={13} />}>
+            <button type="button" className="kx-icon-button" aria-label="Reading mode" title={reading ? "Back to the saved page (⇧⌘R)" : "Reading mode: the article as text (⇧⌘R)"} aria-pressed={!!reading} onClick={toggleReading}>
+              <Icon name="readingMode" size={14} />
+            </button>
+          </OverflowItem>
+          <OverflowItem id="find" priority={0} label="Find">
+            <button
+              type="button"
+              className="kx-icon-button"
+              aria-label="Find"
+              title="Find on this page (⌘F)"
+              aria-pressed={finding}
+              onClick={() => {
+                if (finding) closeFind();
+                else {
+                  setFinding(true);
+                  requestAnimationFrame(() => findInput.current?.focus());
+                }
+              }}
+            >
+              <Icon name="search" size={14} />
+            </button>
+          </OverflowItem>
+          {url && (
+            <OverflowItem id="live" priority={1} collapse="icon" label="Open the live page" icon={<Icon name="external" size={13} />} className="kx-web-reader-live">
+              <button type="button" className="kx-web-reader-action" title={`Open the live page: ${url}`} onClick={() => window.open(url, "_blank")}>
+                <Icon name="external" size={13} />
+                <span data-ovf-label>Live page</span>
+              </button>
+            </OverflowItem>
+          )}
+          <OverflowItem id="panels" priority={0} label="Panels">
+            <button type="button" className="kx-icon-button" title="Details and notes" aria-label="Details and notes" aria-pressed={panelTab === "details"} data-active={panelTab === "details" || undefined} onClick={() => showPanel("details")}>
+              <Icon name="info" size={14} filled={panelTab === "details"} />
+            </button>
+            <button type="button" className="kx-icon-button" title={panelTab ? "Hide the panel" : "Show highlights"} aria-label="Highlights" aria-pressed={panelTab === "highlights"} data-active={panelTab === "highlights" || undefined} onClick={() => showPanel(panelTab ? panelTab : "highlights")}>
+              <Icon name="panelRight" size={14} filled={!!panelTab} />
+            </button>
+          </OverflowItem>
+        </OverflowToolbar>
       </header>
       <div className="kx-web-reader-body" ref={body}>
         <div className="kx-web-reader-page">

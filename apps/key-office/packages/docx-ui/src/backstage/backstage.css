@@ -4,7 +4,7 @@
   --kbs-paper: #ffffff;
   --kbs-paper-ink: #2b2b2e;
   --kbs-paper-line: rgb(0 0 0 / 0.16);
-  --kbs-paper-accent: rgb(10 108 255 / 0.55);
+  --kbs-paper-accent: color-mix(in srgb, var(--kx-accent) 55%, transparent);
   position: fixed;
   inset: 0;
   z-index: 50;

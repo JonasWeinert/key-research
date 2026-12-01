@@ -1,15 +1,19 @@
-// org.key.citations in the renderer: the bibliography import and export sheets, and the status
-// bar's item for automatic bibliography exports that are failing.
-import { contributeStatusItem } from "../contributions/status";
-import { openWorkspaceSettings } from "../settings-catalog";
-import { BiblioSheets, useAutoExportStatus } from "../BiblioSheets";
+// org.key.citations in the renderer: the bibliography import and export sheets, citation keys
+// (the pattern on Workspace Settings › Citations & export, and a source's key row through the
+// `org.key.citations.keys` seam), and the export sheet for other plugins' UI
+// (`org.key.citations.export`). Automatic exports are org.key.bibtex's.
+import { BiblioSheets, EXPORT_FORMATS, openBibExport, type BibExportSeam } from "../BiblioSheets";
+import { CitationKeyRow, CitationKeySettings, type CitationKeysSeam } from "../citation-keys";
 import { contributeHost } from "../contributions/hosts";
+import { provideSeam } from "../contributions/seams";
+import { contributeSettingsSection } from "../settings-catalog";
 
-contributeStatusItem("org.key.citations", { id: "autoexport", order: 100 }, {
-  use: ({ invoke, workspaceId }) => {
-    const item = useAutoExportStatus(invoke, workspaceId);
-    return item && { item, onClick: () => openWorkspaceSettings("citations", workspaceId) };
-  },
-});
+const OWNER = "org.key.citations";
 
-contributeHost("org.key.citations", { id: "biblio-sheets", slot: "app.end", order: 10 }, { render: ({ invoke, workspaceId }) => <BiblioSheets invoke={invoke} workspaceId={workspaceId} /> });
+contributeHost(OWNER, { id: "biblio-sheets", slot: "app.end", order: 10 }, { render: ({ invoke, workspaceId }) => <BiblioSheets invoke={invoke} workspaceId={workspaceId} /> });
+
+// Workspace Settings › Citations & export, after the citation style.
+contributeSettingsSection(OWNER, "workspace", "citations", "keys", 10, ({ invoke, workspaceId }) => (invoke ? <CitationKeySettings invoke={invoke} workspaceId={workspaceId} /> : null));
+
+provideSeam<CitationKeysSeam>(OWNER, "org.key.citations.keys", { CitationKeyRow });
+provideSeam<BibExportSeam>(OWNER, "org.key.citations.export", { open: openBibExport, formats: EXPORT_FORMATS });

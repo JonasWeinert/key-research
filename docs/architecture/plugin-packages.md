@@ -191,7 +191,9 @@ Stayed, on purpose or for a decision:
 - **Timing.** Polling waits for the ledger's job instead of a 60-second thread tick that
   started 20 seconds after the host: the first check after launch comes a minute or two later,
   on battery up to about five. A follow, an import or a changed subscription is still checked
-  at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone.
+  at once. `KEY_FEEDS_TICK_MS` and `KEY_FEEDS_START_DELAY_MS` are gone; smoke runs use the
+  scheduler's test cadence instead (`KEY_SCHEDULER_TEST_CADENCE_MS`, which the kernel and main
+  take only in test mode: every job falls due at most that often and runs without the grace).
 
 ## 10. org.key.canvas: what moved, what stayed
 
@@ -221,8 +223,10 @@ Stayed, on purpose or for a decision:
   tables are the shell's, used by the inspector, highlights and item previews as well.
 - **The `new-canvas` default binding (⌘⌥C)** stays in the shell's `commands/catalog.ts` with
   every command's default keys; contributions cannot declare keys yet.
-- **Main's tab restore** still asks `store_canvas` whether a saved canvas tab exists; while the
-  plugin is off the host refuses it and the tab is not restored.
+- **Main's tab restore** asks `library.canvas.get` (with `note.get` and `library.source.get` for
+  the other kinds, `main/saved-tabs.ts`). While the plugin is off the read is refused and the tab
+  is kept: the window draws it as turned off with "Turn on Canvas" (`PluginOffView` in
+  `contributions/views.tsx`, for every plugin's tab types), and its content returns with it.
 
 ### The Inbox is the library's (the follow-up)
 
@@ -323,6 +327,33 @@ Contributions and seams:
 Stayed, on purpose or for a decision (see the tracker): the sync timers stay timers (the ledger
 cannot carry Key Sync's pace or a 15-second cadence); the Zotero database timer and the Zotero
 workspace helpers stay in main's `index.ts` (workspace registry, app settings, proxies) but run
-Zotero's actions as the plugin; `key-biblio` and the citation keys stay owned by
-`org.key.bibtex`, as before.
+Zotero's actions as the plugin. `key-biblio` and the citation keys are the core
+`org.key.citations`' (the layer map), so they work while BibTeX files is off; automatic exports
+are BibTeX files': their section of Workspace Settings › Citations & export, the failing-export
+status item and the export sheet's "Keep exported…" (through `org.key.bibtex.autoExport`) leave
+with it.
 
+## 13. org.key.literature
+
+Moved whole: `crates/key-connectors`, the connector specs, fixtures and trust root (`connectors/`) (with the host's database search as `search.rs`), 28
+`literature.*` actions, the update check as the `checkUpdates` job, the Database search tab and
+everything it draws (`ui/`), Settings' connectors group (through a seam Settings draws), and a
+main half that re-sends `db_options` on enable. It reaches the library through the host's
+`library.add` seam and other plugins' UI through `org.key.library.works`, `org.key.pdf.find`,
+`org.key.files.sourceMove` and `org.key.review.send`; review reaches it through
+`org.key.literature.search` and the host's `Plugins`. A package's bare npm imports other than
+React need the app's tsconfig `paths` and Vite `dedupe` (`@tanstack/react-virtual`,
+`@key/design-system`); vitest
+compiles package JSX with the automatic runtime (`esbuild.jsx`).
+
+## 14. org.key.fill
+
+Moved: the engine and cells (`crates/key-fill`, from key-store), 26 `fill.*` actions, the
+status item, the fill sheet and the cells' marks (`ui/`, the seam `org.key.fill.ui`). A package
+whose tables live in the workspace database and whose edits change sources uses key-store's
+`plugin_store` (writer, readers, journaled edits, source writes, formulas) and makes its tables
+on first use; a library event it must follow while off is recorded by a trigger it owns
+(`fill_renames`). A consumer that wraps children in a provider's component uses
+`useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
+`fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
+AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).

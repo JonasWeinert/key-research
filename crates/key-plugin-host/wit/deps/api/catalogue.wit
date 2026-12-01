@@ -149,10 +149,11 @@ interface %database {
     record %row-params {
         %database-id: string,
         %row-id: string,
+        %viewer: option<string>,
         %workspace-id: string,
     }
 
-    /// Read an explicit row with its cells, body and parent, or null when there is none.
+    /// Read an explicit row with its cells, body and parent, or null when there is none. Blind person cells show only the viewer's own entry (others counted) unless the column reveals them to the viewer.
     %row: func(params: %row-params) -> result<json, action-error>;
 
     record %row-ids-params {
@@ -290,13 +291,193 @@ interface %database-formula {
     %status: func(params: %status-params) -> result<json, action-error>;
 }
 
+interface %feeds {
+    use types.{json, action-error};
+
+    record %arxiv-categories-params {
+        %workspace-id: string,
+    }
+
+    /// arXiv's subject categories with their feed addresses.
+    %arxiv-categories: func(params: %arxiv-categories-params) -> result<json, action-error>;
+
+    record %discover-params {
+        %workspace-id: string,
+        %url: string,
+    }
+
+    /// The feeds a web page offers: itself when it is one, else those it links to.
+    %discover: func(params: %discover-params) -> result<json, action-error>;
+
+    record %from-library-params {
+        %workspace-id: string,
+    }
+
+    /// The journals, people and topics the library has the most sources from.
+    %from-library: func(params: %from-library-params) -> result<json, action-error>;
+
+    record %poll-params {
+        %workspace-id: string,
+    }
+
+    /// Check every subscription whose time has come, one at a time, and remove items past their retention. Run by the scheduler.
+    /// Mutates.
+    %poll: func(params: %poll-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %workspace-id: string,
+        %kind: json,
+        %config: option<json>,
+    }
+
+    /// What following this would bring, before following it: recent items and how often they come.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %purge-params {
+        %workspace-id: string,
+    }
+
+    /// Remove Inbox items older than the retention allows now; returns how many went.
+    /// Mutates.
+    %purge: func(params: %purge-params) -> result<json, action-error>;
+
+    record %refresh-params {
+        %workspace-id: string,
+        %id: option<string>,
+    }
+
+    /// Check one subscription, or every one that is not paused, now. Returns how many items came in, the errors and how many were checked.
+    /// Mutates.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+
+    record %subscribe-params {
+        %workspace-id: string,
+        %kind: json,
+        %title: option<string>,
+        %config: option<json>,
+        %interval-minutes: option<s64>,
+        %paused: option<bool>,
+    }
+
+    /// Follow an RSS/Atom feed (found from a page address when needed), an OpenAlex search, author, journal or topic, new citations of a collection or source, or a PubMed search. Checked at once. Returns the subscription, how many items came in and whether it existed.
+    /// Mutates.
+    %subscribe: func(params: %subscribe-params) -> result<json, action-error>;
+
+    record %suggest-params {
+        %workspace-id: string,
+        %query: string,
+    }
+
+    /// Journals, people, topics, arXiv categories and searches for typed words, or whether the text is a web address.
+    %suggest: func(params: %suggest-params) -> result<json, action-error>;
+
+    record %unsubscribe-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Remove an explicit subscription and the Inbox items only it brought, except those saved or added to the library.
+    /// Mutates.
+    %unsubscribe: func(params: %unsubscribe-params) -> result<json, action-error>;
+}
+
+interface %feeds-environment {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %online: option<bool>,
+        %low-power: option<bool>,
+    }
+
+    /// Whether the Mac is online and saving power; checks rest while it is offline or saving power.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %feeds-opml {
+    use types.{json, action-error};
+
+    record %export-params {
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// The subscriptions as OPML text, or written to an explicit file path.
+    /// Mutates.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %import-params {
+        %workspace-id: string,
+        %text: option<string>,
+        %path: option<string>,
+    }
+
+    /// Follow the feeds an OPML text or file lists; returns how many were added and how many were followed already.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+}
+
+interface %feeds-retention {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+    }
+
+    /// Days unread, read and dismissed Inbox items are kept (0 keeps them).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %set-params {
+        %workspace-id: string,
+        %set: json,
+    }
+
+    /// Set the days unread, read and dismissed Inbox items are kept (0 keeps them).
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %feeds-subscription {
+    use types.{json, action-error};
+
+    record %find-params {
+        %workspace-id: string,
+        %kind: json,
+        %config: option<json>,
+    }
+
+    /// The subscription that already follows this kind and config, or null.
+    %find: func(params: %find-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every subscription with its schedule, counts and, after failures, a problem code (limited, unreachable, gone, blocked, not-a-feed, nothing-to-follow, other).
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %update-params {
+        %workspace-id: string,
+        %id: string,
+        %title: option<string>,
+        %config: option<json>,
+        %interval-minutes: option<s64>,
+        %paused: option<bool>,
+    }
+
+    /// Rename, re-configure, re-schedule, pause or resume an explicit subscription.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+}
+
 interface %fill {
     use types.{json, action-error};
 
     record %again-ids-params {
-        %recipe-id: string,
         %ids: option<list<string>>,
         %include-edited: option<bool>,
+        %recipe-id: string,
         %workspace-id: string,
     }
 
@@ -315,10 +496,10 @@ interface %fill {
     %auto-candidates: func(params: %auto-candidates-params) -> result<json, action-error>;
 
     record %estimate-params {
-        %ids: option<list<string>>,
+        %again: option<bool>,
         %all: option<bool>,
         %collection-id: option<string>,
-        %again: option<bool>,
+        %ids: option<list<string>>,
         %recipe: json,
         %workspace-id: string,
     }
@@ -398,6 +579,14 @@ interface %fill-driver {
     /// Mutates.
     %active: func(params: %active-params) -> result<json, action-error>;
 
+    record %auto-params {
+        %workspace-id: string,
+    }
+
+    /// For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.
+    /// Mutates.
+    %auto: func(params: %auto-params) -> result<json, action-error>;
+
     record %cancel-params {
         %run-id: string,
         %workspace-id: string,
@@ -426,13 +615,13 @@ interface %fill-driver {
     %resume: func(params: %resume-params) -> result<json, action-error>;
 
     record %start-params {
-        %ids: option<list<string>>,
-        %all: option<bool>,
-        %collection-id: option<string>,
         %again: option<bool>,
+        %all: option<bool>,
+        %auto: option<bool>,
+        %collection-id: option<string>,
+        %ids: option<list<string>>,
         %recipe: json,
         %sample: option<bool>,
-        %auto: option<bool>,
         %workspace-id: string,
     }
 
@@ -564,10 +753,10 @@ interface %fill-run {
     use types.{json, action-error};
 
     record %answer-params {
-        %run-id: string,
-        %source-id: string,
         %content: option<string>,
         %error: option<string>,
+        %run-id: string,
+        %source-id: string,
         %tokens-in: option<s64>,
         %tokens-out: option<s64>,
         %workspace-id: string,
@@ -578,15 +767,15 @@ interface %fill-run {
     %answer: func(params: %answer-params) -> result<json, action-error>;
 
     record %create-params {
-        %ids: option<list<string>>,
-        %all: option<bool>,
-        %collection-id: option<string>,
         %again: option<bool>,
+        %all: option<bool>,
+        %auto: option<bool>,
+        %collection-id: option<string>,
+        %ids: option<list<string>>,
+        %model: option<string>,
+        %provider: option<string>,
         %recipe: json,
         %sample: option<bool>,
-        %auto: option<bool>,
-        %provider: option<string>,
-        %model: option<string>,
         %workspace-id: string,
     }
 
@@ -604,10 +793,10 @@ interface %fill-run {
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
-        %run-id: string,
-        %offset: option<s64>,
         %limit: option<s64>,
+        %offset: option<s64>,
         %passages: option<bool>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -623,8 +812,8 @@ interface %fill-run {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %next-params {
-        %run-id: string,
         %max: option<s64>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -642,11 +831,11 @@ interface %fill-run {
     %passages: func(params: %passages-params) -> result<json, action-error>;
 
     record %review-params {
-        %run-id: string,
         %accept: option<list<string>>,
-        %reject: option<list<string>>,
-        %edits: option<json>,
         %all: option<bool>,
+        %edits: option<json>,
+        %reject: option<list<string>>,
+        %run-id: string,
         %workspace-id: string,
     }
 
@@ -764,9 +953,9 @@ interface %library-bib-file {
     use types.{json, action-error};
 
     record %link-params {
-        %path: string,
         %collection-id: option<string>,
         %options: option<json>,
+        %path: string,
         %workspace-id: string,
     }
 
@@ -782,8 +971,8 @@ interface %library-bib-file {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %sync-params {
-        %id: option<string>,
         %force: option<bool>,
+        %id: option<string>,
         %workspace-id: string,
     }
 
@@ -801,8 +990,8 @@ interface %library-bib-file {
     %unlink: func(params: %unlink-params) -> result<json, action-error>;
 
     record %update-params {
-        %id: string,
         %collection-id: option<string>,
+        %id: string,
         %options: option<json>,
         %paused: option<bool>,
         %workspace-id: string,
@@ -899,8 +1088,8 @@ interface %library-canvas {
     use types.{json, action-error};
 
     record %create-params {
-        %title: option<string>,
         %workspace-id: string,
+        %title: option<string>,
     }
 
     /// Create an empty canvas (version 1, no cards or connectors) with the given title, or none.
@@ -908,8 +1097,8 @@ interface %library-canvas {
     %create: func(params: %create-params) -> result<json, action-error>;
 
     record %delete-params {
-        %id: string,
         %workspace-id: string,
+        %id: string,
     }
 
     /// Delete an explicit canvas and the links it makes; links to it are kept to mend if it comes back.
@@ -917,8 +1106,8 @@ interface %library-canvas {
     %delete: func(params: %delete-params) -> result<json, action-error>;
 
     record %get-params {
-        %id: string,
         %workspace-id: string,
+        %id: string,
     }
 
     /// Read an explicit canvas with its title and document; null when there is none.
@@ -932,10 +1121,10 @@ interface %library-canvas {
     %list: func(params: %list-params) -> result<json, action-error>;
 
     record %save-params {
+        %workspace-id: string,
         %id: option<string>,
         %title: option<string>,
         %doc: option<json>,
-        %workspace-id: string,
     }
 
     /// Create (no id) or replace a canvas. A title or document left out or null keeps what is stored; a saved document rewrites the links its cards and connectors make.
@@ -1322,9 +1511,9 @@ interface %library-endnote {
     use types.{json, action-error};
 
     record %configure-params {
-        %path: option<string>,
-        %options: option<json>,
         %enabled: option<bool>,
+        %options: option<json>,
+        %path: option<string>,
         %remove: option<bool>,
         %workspace-id: string,
     }
@@ -1334,8 +1523,8 @@ interface %library-endnote {
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
     record %import-params {
-        %path: string,
         %options: option<json>,
+        %path: string,
         %workspace-id: string,
     }
 
@@ -1811,6 +2000,49 @@ interface %library-inbox {
     /// Mutates.
     %add-undo: func(params: %add-undo-params) -> result<json, action-error>;
 
+    record %added-params {
+        %id: string,
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// An explicit Inbox item became an explicit library source: the item is read and remembers it, and the source goes on the reading list unless the user already gave it a status.
+    /// Mutates.
+    %added: func(params: %added-params) -> result<json, action-error>;
+
+    record %counts-params {
+        %since: option<s64>,
+        %workspace-id: string,
+    }
+
+    /// The Inbox's unread items, those found since a time (milliseconds; the new ones since it was last looked at), how many senders deliver into it and when the latest item came.
+    %counts: func(params: %counts-params) -> result<json, action-error>;
+
+    record %items-params {
+        %subscription-id: option<string>,
+        %kind: option<string>,
+        %view: option<json>,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %keep: option<list<string>>,
+        %saved-by-you: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// A page of Inbox items, newest first, each with its work, whether it is read, saved, dismissed or in the library, and what delivered it or where the user saved it from. Narrow by view, by a sender (a feed or alert, subscriptionId), by a sender's kind or to what the user saved; keep lists items read while shown so they stay in the unread view.
+    %items: func(params: %items-params) -> result<json, action-error>;
+
+    record %mark-read-params {
+        %subscription-id: option<string>,
+        %kind: option<string>,
+        %saved-by-you: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Mark every unread Inbox item read, or those of one sender, one sender's kind or what the user saved. Returns how many.
+    /// Mutates.
+    %mark-read: func(params: %mark-read-params) -> result<json, action-error>;
+
     record %overview-params {
         %ids: list<string>,
         %workspace-id: string,
@@ -1828,6 +2060,18 @@ interface %library-inbox {
     /// Keep an explicit work (in the web search result shape) as an Inbox item saved by the user, with where it was found (origin). A work the library has is filled in from it instead. Returns where it is now and whether it existed.
     /// Mutates.
     %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %set-params {
+        %ids: list<string>,
+        %read: option<bool>,
+        %saved: option<bool>,
+        %dismissed: option<bool>,
+        %workspace-id: string,
+    }
+
+    /// Mark explicit Inbox items read or unread, saved for later or not, dismissed or back. Dismissing reads an item too. Returns how many changed.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
 
     record %state-params {
         %works: json,
@@ -2265,1574 +2509,6 @@ interface %library-relation {
 
     /// Read the relations around an explicit center for the relation map. kind is person, venue, topic (or field), tag, collection or source; a center that does not exist, including one of another kind, is null. limit defaults to 8 and is clamped to 1–40 per relation.
     %map: func(params: %map-params) -> result<json, action-error>;
-}
-
-interface %library-review {
-    use types.{json, action-error};
-
-    record %agreement-params {
-        %review-id: string,
-        %stage: string,
-        %pilot-id: option<string>,
-        %workspace-id: string,
-    }
-
-    /// Read reviewers' agreement at a stage, optionally within a pilot. The review is named by its explicit reviewId.
-    %agreement: func(params: %agreement-params) -> result<json, action-error>;
-
-    record %ai-audit-close-params {
-        %review-id: string,
-        %audit-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Close an AI audit. The review is named by its explicit reviewId.
-    /// Mutates.
-    %ai-audit-close: func(params: %ai-audit-close-params) -> result<json, action-error>;
-
-    record %ai-audit-draw-params {
-        %review-id: string,
-        %task: string,
-        %stage: string,
-        %percent: f64,
-        %minimum: f64,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Draw a sample of AI-assisted decisions to check by hand. The review is named by its explicit reviewId.
-    /// Mutates.
-    %ai-audit-draw: func(params: %ai-audit-draw-params) -> result<json, action-error>;
-
-    record %ai-use-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the log of AI suggestions and audits. The review is named by its explicit reviewId.
-    %ai-use: func(params: %ai-use-params) -> result<json, action-error>;
-
-    record %analyse-params {
-        %review-id: string,
-        %request: json,
-        %workspace-id: string,
-    }
-
-    /// Pool an outcome's studies with the requested options. The review is named by its explicit reviewId.
-    %analyse: func(params: %analyse-params) -> result<json, action-error>;
-
-    record %analysis-save-params {
-        %review-id: string,
-        %analysis: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save an analysis specification with the review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %analysis-save: func(params: %analysis-save-params) -> result<json, action-error>;
-
-    record %archive-params {
-        %review-id: string,
-        %archived: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Archive or restore a review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %archive: func(params: %archive-params) -> result<json, action-error>;
-
-    record %assign-params {
-        %review-id: string,
-        %stage: string,
-        %mode: string,
-        %reviewers: json,
-        %double: f64,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Assign a stage's records to everyone or split them by share, with a double-screened percentage. The review is named by its explicit reviewId.
-    /// Mutates.
-    %assign: func(params: %assign-params) -> result<json, action-error>;
-
-    record %audit-params {
-        %review-id: string,
-        %offset: f64,
-        %limit: f64,
-        %workspace-id: string,
-    }
-
-    /// Read the review's audit events, a page at a time. The review is named by its explicit reviewId.
-    %audit: func(params: %audit-params) -> result<json, action-error>;
-
-    record %batch-origin-params {
-        %review-id: string,
-        %batch-id: string,
-        %group: string,
-        %name: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set where a batch came from (group and name). The review is named by its explicit reviewId.
-    /// Mutates.
-    %batch-origin: func(params: %batch-origin-params) -> result<json, action-error>;
-
-    record %batch-remove-params {
-        %review-id: string,
-        %batch-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Remove an imported batch's records. The review is named by its explicit reviewId.
-    /// Mutates.
-    %batch-remove: func(params: %batch-remove-params) -> result<json, action-error>;
-
-    record %bundle-params {
-        %review-id: string,
-        %viewer: string,
-        %plots: json,
-        %current: option<json>,
-        %anonymise: bool,
-        %workspace-id: string,
-    }
-
-    /// Export the review with its plots and current analysis, optionally anonymised. The review is named by its explicit reviewId.
-    %bundle: func(params: %bundle-params) -> result<json, action-error>;
-
-    record %chase-cancel-params {
-        %review-id: string,
-        %job-id: string,
-        %workspace-id: string,
-    }
-
-    /// Cancel a citation-chasing job. The review is named by its explicit reviewId.
-    /// Mutates.
-    %chase-cancel: func(params: %chase-cancel-params) -> result<json, action-error>;
-
-    record %chase-import-params {
-        %review-id: string,
-        %job-id: string,
-        %order-by-links: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Import a finished chasing job's works as a round. The review is named by its explicit reviewId.
-    /// Mutates.
-    %chase-import: func(params: %chase-import-params) -> result<json, action-error>;
-
-    record %chase-start-params {
-        %review-id: string,
-        %seed-ids: list<string>,
-        %direction: string,
-        %workspace-id: string,
-    }
-
-    /// Start chasing citations from seed records, backward, forward or both. The review is named by its explicit reviewId.
-    /// Mutates.
-    %chase-start: func(params: %chase-start-params) -> result<json, action-error>;
-
-    record %chase-status-params {
-        %review-id: string,
-        %job-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read a citation-chasing job's progress. The review is named by its explicit reviewId.
-    %chase-status: func(params: %chase-status-params) -> result<json, action-error>;
-
-    record %chase-view-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read citation-chasing rounds and seeds. The review is named by its explicit reviewId.
-    %chase-view: func(params: %chase-view-params) -> result<json, action-error>;
-
-    record %checklist-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the reporting checklists and their notes. The review is named by its explicit reviewId.
-    %checklist: func(params: %checklist-params) -> result<json, action-error>;
-
-    record %checklist-note-params {
-        %review-id: string,
-        %list: string,
-        %item: string,
-        %location: string,
-        %text: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Write where a checklist item is reported. The review is named by its explicit reviewId.
-    /// Mutates.
-    %checklist-note: func(params: %checklist-note-params) -> result<json, action-error>;
-
-    record %complete-form-params {
-        %review-id: string,
-        %record-id: string,
-        %form-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Mark a record's form complete. The review is named by its explicit reviewId.
-    /// Mutates.
-    %complete-form: func(params: %complete-form-params) -> result<json, action-error>;
-
-    record %conduct-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the review's conduct checks. The review is named by its explicit reviewId.
-    %conduct: func(params: %conduct-params) -> result<json, action-error>;
-
-    record %conduct-dismiss-params {
-        %review-id: string,
-        %check: string,
-        %reason: string,
-        %dismissed: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Dismiss (or restore) a conduct check with a reason. The review is named by its explicit reviewId.
-    /// Mutates.
-    %conduct-dismiss: func(params: %conduct-dismiss-params) -> result<json, action-error>;
-
-    record %conduct-retractions-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Check records' DOIs for retractions and flag them. The review is named by its explicit reviewId.
-    /// Mutates.
-    %conduct-retractions: func(params: %conduct-retractions-params) -> result<json, action-error>;
-
-    record %contact-save-params {
-        %review-id: string,
-        %contact: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save a contact with a study's authors. The review is named by its explicit reviewId.
-    /// Mutates.
-    %contact-save: func(params: %contact-save-params) -> result<json, action-error>;
-
-    record %contacts-params {
-        %review-id: string,
-        %record-id: option<string>,
-        %workspace-id: string,
-    }
-
-    /// List contacts with study authors, for one record or all. The review is named by its explicit reviewId.
-    %contacts: func(params: %contacts-params) -> result<json, action-error>;
-
-    record %conversion-kinds-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List the effect-size conversions and their inputs. The review is named by its explicit reviewId.
-    %conversion-kinds: func(params: %conversion-kinds-params) -> result<json, action-error>;
-
-    record %convert-params {
-        %review-id: string,
-        %request: json,
-        %workspace-id: string,
-    }
-
-    /// Convert reported statistics into an effect size. The review is named by its explicit reviewId.
-    %convert: func(params: %convert-params) -> result<json, action-error>;
-
-    record %create-params {
-        %name: string,
-        %owner-name: string,
-        %template: option<string>,
-        %workspace-id: string,
-    }
-
-    /// Create a review owned by the named person, optionally from a protocol template; answers its id and the owner's actor id.
-    /// Mutates.
-    %create: func(params: %create-params) -> result<json, action-error>;
-
-    record %criteria-suggestions-params {
-        %review-id: string,
-        %question: json,
-        %workspace-id: string,
-    }
-
-    /// Suggest criteria for a question, one per element of its framework. The review is named by its explicit reviewId.
-    %criteria-suggestions: func(params: %criteria-suggestions-params) -> result<json, action-error>;
-
-    record %db-runs-params {
-        %review-id: string,
-        %limit: f64,
-        %workspace-id: string,
-    }
-
-    /// List recent database search runs to import from. The review is named by its explicit reviewId.
-    %db-runs: func(params: %db-runs-params) -> result<json, action-error>;
-
-    record %decide-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %stage: string,
-        %value: string,
-        %reasons: list<string>,
-        %other: string,
-        %note: string,
-        %evidence: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Record a screening decision on records at a stage, with reasons, a note and evidence. The review is named by its explicit reviewId.
-    /// Mutates.
-    %decide: func(params: %decide-params) -> result<json, action-error>;
-
-    record %delete-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Delete a review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %delete: func(params: %delete-params) -> result<json, action-error>;
-
-    record %duplicates-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the groups of duplicates and how many pairs remain to check. The review is named by its explicit reviewId.
-    %duplicates: func(params: %duplicates-params) -> result<json, action-error>;
-
-    record %enrich-params {
-        %review-id: string,
-        %record-id: string,
-        %fields: json,
-        %from: string,
-        %actor: string,
-        %replace: bool,
-        %workspace-id: string,
-    }
-
-    /// Fill a record's fields from a lookup, optionally replacing what it has. The review is named by its explicit reviewId.
-    /// Mutates.
-    %enrich: func(params: %enrich-params) -> result<json, action-error>;
-
-    record %export-params {
-        %review-id: string,
-        %kind: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Export a review file of a kind as a viewer sees it. The review is named by its explicit reviewId.
-    %export: func(params: %export-params) -> result<json, action-error>;
-
-    record %export-r-params {
-        %review-id: string,
-        %spec: json,
-        %workspace-id: string,
-    }
-
-    /// Export an analysis as an R project. The review is named by its explicit reviewId.
-    %export-r: func(params: %export-r-params) -> result<json, action-error>;
-
-    record %extract-params {
-        %review-id: string,
-        %record-id: string,
-        %form-id: string,
-        %field-id: string,
-        %value: option<json>,
-        %quote: option<string>,
-        %page: option<f64>,
-        %source-id: option<string>,
-        %source-pos: option<json>,
-        %suggested: option<bool>,
-        %final: option<bool>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Record an answer to a form field, with its quote, page and place in the full text. The review is named by its explicit reviewId.
-    /// Mutates.
-    %extract: func(params: %extract-params) -> result<json, action-error>;
-
-    record %extraction-params {
-        %review-id: string,
-        %record-id: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Read a record's forms and answers as a viewer sees them. The review is named by its explicit reviewId.
-    %extraction: func(params: %extraction-params) -> result<json, action-error>;
-
-    record %fill-missing-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Fill records' missing details from their duplicates and the library. The review is named by its explicit reviewId.
-    /// Mutates.
-    %fill-missing: func(params: %fill-missing-params) -> result<json, action-error>;
-
-    record %flags-clear-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %stage: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Clear records' flags at a stage. The review is named by its explicit reviewId.
-    /// Mutates.
-    %flags-clear: func(params: %flags-clear-params) -> result<json, action-error>;
-
-    record %form-preview-params {
-        %review-id: string,
-        %form: json,
-        %answers: json,
-        %workspace-id: string,
-    }
-
-    /// Read which of a form's fields show for answers. The review is named by its explicit reviewId.
-    %form-preview: func(params: %form-preview-params) -> result<json, action-error>;
-
-    record %form-templates-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List the extraction form templates. The review is named by its explicit reviewId.
-    %form-templates: func(params: %form-templates-params) -> result<json, action-error>;
-
-    record %fulltext-params {
-        %review-id: string,
-        %record-id: string,
-        %status: option<string>,
-        %reason: option<string>,
-        %source-id: option<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set a record's full-text status or reason, or link a library source as its full text. The review is named by its explicit reviewId.
-    /// Mutates.
-    %fulltext: func(params: %fulltext-params) -> result<json, action-error>;
-
-    record %fulltext-attach-params {
-        %review-id: string,
-        %record-id: string,
-        %path: string,
-        %name: string,
-        %origin: string,
-        %owned-temp: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Attach a file as a record's full text (sharing it with a linked source). The review is named by its explicit reviewId.
-    /// Mutates.
-    %fulltext-attach: func(params: %fulltext-attach-params) -> result<json, action-error>;
-
-    record %fulltext-check-params {
-        %review-id: string,
-        %record-id: string,
-        %file: json,
-        %workspace-id: string,
-    }
-
-    /// Check whether a found PDF is the record's work, another record's or unknown. The review is named by its explicit reviewId.
-    %fulltext-check: func(params: %fulltext-check-params) -> result<json, action-error>;
-
-    record %fulltext-csv-read-params {
-        %review-id: string,
-        %text: string,
-        %files: json,
-        %workspace-id: string,
-    }
-
-    /// Read a CSV that names records' full-text files. The review is named by its explicit reviewId.
-    %fulltext-csv-read: func(params: %fulltext-csv-read-params) -> result<json, action-error>;
-
-    record %fulltext-detach-params {
-        %review-id: string,
-        %record-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Detach a record's full text. The review is named by its explicit reviewId.
-    /// Mutates.
-    %fulltext-detach: func(params: %fulltext-detach-params) -> result<json, action-error>;
-
-    record %fulltext-info-params {
-        %review-id: string,
-        %record-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read where a record's full text is, its type and whether it exists. The review is named by its explicit reviewId.
-    %fulltext-info: func(params: %fulltext-info-params) -> result<json, action-error>;
-
-    record %fulltext-match-params {
-        %review-id: string,
-        %files: json,
-        %workspace-id: string,
-    }
-
-    /// Propose which records dropped files are the full texts of. The review is named by its explicit reviewId.
-    %fulltext-match: func(params: %fulltext-match-params) -> result<json, action-error>;
-
-    record %fulltext-reconcile-params {
-        %review-id: string,
-        %record-id: string,
-        %choice: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Settle a full text that differs between a record and its linked source by the chosen side. The review is named by its explicit reviewId.
-    /// Mutates.
-    %fulltext-reconcile: func(params: %fulltext-reconcile-params) -> result<json, action-error>;
-
-    record %fulltext-to-library-params {
-        %review-id: string,
-        %record-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Add a record's full text to the library as a source linked to it. The review is named by its explicit reviewId.
-    /// Mutates.
-    %fulltext-to-library: func(params: %fulltext-to-library-params) -> result<json, action-error>;
-
-    record %fulltexts-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List records' full texts with what is still needed. The review is named by its explicit reviewId.
-    %fulltexts: func(params: %fulltexts-params) -> result<json, action-error>;
-
-    record %get-params {
-        %review-id: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Read a review's summary as a viewer sees it. The review is named by its explicit reviewId.
-    %get: func(params: %get-params) -> result<json, action-error>;
-
-    record %grade-delete-params {
-        %review-id: string,
-        %key: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Delete an outcome's GRADE rating. The review is named by its explicit reviewId.
-    /// Mutates.
-    %grade-delete: func(params: %grade-delete-params) -> result<json, action-error>;
-
-    record %grade-order-params {
-        %review-id: string,
-        %order: list<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set the order of outcomes in the summary of findings. The review is named by its explicit reviewId.
-    /// Mutates.
-    %grade-order: func(params: %grade-order-params) -> result<json, action-error>;
-
-    record %grade-outcome-params {
-        %review-id: string,
-        %key: string,
-        %workspace-id: string,
-    }
-
-    /// Read one outcome's GRADE rating and its evidence. The review is named by its explicit reviewId.
-    %grade-outcome: func(params: %grade-outcome-params) -> result<json, action-error>;
-
-    record %grade-overview-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List outcomes with their GRADE certainty ratings. The review is named by its explicit reviewId.
-    %grade-overview: func(params: %grade-overview-params) -> result<json, action-error>;
-
-    record %grade-preview-params {
-        %review-id: string,
-        %rating: json,
-        %workspace-id: string,
-    }
-
-    /// Read the certainty a GRADE rating would give. The review is named by its explicit reviewId.
-    %grade-preview: func(params: %grade-preview-params) -> result<json, action-error>;
-
-    record %grade-set-params {
-        %review-id: string,
-        %rating: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save an outcome's GRADE rating. The review is named by its explicit reviewId.
-    /// Mutates.
-    %grade-set: func(params: %grade-set-params) -> result<json, action-error>;
-
-    record %grade-sof-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the summary-of-findings table. The review is named by its explicit reviewId.
-    %grade-sof: func(params: %grade-sof-params) -> result<json, action-error>;
-
-    record %highlights-params {
-        %review-id: string,
-        %record-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the highlights on a record's full text. The review is named by its explicit reviewId.
-    %highlights: func(params: %highlights-params) -> result<json, action-error>;
-
-    record %highlights-apply-params {
-        %review-id: string,
-        %record-id: string,
-        %upserts: json,
-        %deleted: list<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save and delete highlights on a record's full text. The review is named by its explicit reviewId.
-    /// Mutates.
-    %highlights-apply: func(params: %highlights-apply-params) -> result<json, action-error>;
-
-    record %highlights-carry-params {
-        %review-id: string,
-        %record-id: string,
-        %carry: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Copy a record's highlights to its linked source, or take them back. The review is named by its explicit reviewId.
-    /// Mutates.
-    %highlights-carry: func(params: %highlights-carry-params) -> result<json, action-error>;
-
-    record %import-db-run-params {
-        %review-id: string,
-        %run-id: string,
-        %batch: json,
-        %actor: string,
-        %keys: option<list<string>>,
-        %search-id: option<string>,
-        %only-new: option<bool>,
-        %workspace-id: string,
-    }
-
-    /// Import a database search run's works (all, or the given work keys) as a batch. The review is named by its explicit reviewId.
-    /// Mutates.
-    %import-db-run: func(params: %import-db-run-params) -> result<json, action-error>;
-
-    record %import-file-params {
-        %review-id: string,
-        %text: string,
-        %file-name: string,
-        %batch: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Import a records file's records as a batch. The review is named by its explicit reviewId.
-    /// Mutates.
-    %import-file: func(params: %import-file-params) -> result<json, action-error>;
-
-    record %import-inbox-params {
-        %review-id: string,
-        %ids: list<string>,
-        %batch: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Import Inbox items as a batch. The review is named by its explicit reviewId.
-    /// Mutates.
-    %import-inbox: func(params: %import-inbox-params) -> result<json, action-error>;
-
-    record %import-library-params {
-        %review-id: string,
-        %ids: option<list<string>>,
-        %query: option<json>,
-        %batch: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Import library sources, by ids or a library query, as a batch. The review is named by its explicit reviewId.
-    /// Mutates.
-    %import-library: func(params: %import-library-params) -> result<json, action-error>;
-
-    record %import-records-params {
-        %review-id: string,
-        %records: json,
-        %batch: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Import records given as metadata as a batch. The review is named by its explicit reviewId.
-    /// Mutates.
-    %import-records: func(params: %import-records-params) -> result<json, action-error>;
-
-    record %import-review-params {
-        %text: string,
-        %workspace-id: string,
-    }
-
-    /// Create a review from an exported review file's text.
-    /// Mutates.
-    %import-review: func(params: %import-review-params) -> result<json, action-error>;
-
-    record %labels-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %add: list<string>,
-        %remove: list<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Add and remove labels on records. The review is named by its explicit reviewId.
-    /// Mutates.
-    %labels: func(params: %labels-params) -> result<json, action-error>;
-
-    record %link-changes-params {
-        %review-id: string,
-        %since: f64,
-        %workspace-id: string,
-    }
-
-    /// Read which linked records' sources changed since a stamp. The review is named by its explicit reviewId.
-    %link-changes: func(params: %link-changes-params) -> result<json, action-error>;
-
-    record %link-confirm-params {
-        %review-id: string,
-        %record-id: string,
-        %source-id: string,
-        %origin: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Confirm that a record is a library source. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-confirm: func(params: %link-confirm-params) -> result<json, action-error>;
-
-    record %link-diff-params {
-        %review-id: string,
-        %record-id: string,
-        %workspace-id: string,
-    }
-
-    /// Compare a record's details with its linked source's; null when it is not linked. The review is named by its explicit reviewId.
-    %link-diff: func(params: %link-diff-params) -> result<json, action-error>;
-
-    record %link-library-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Link records to library sources, adding them where needed. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-library: func(params: %link-library-params) -> result<json, action-error>;
-
-    record %link-pending-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Count each linked record's differences from its source. The review is named by its explicit reviewId.
-    %link-pending: func(params: %link-pending-params) -> result<json, action-error>;
-
-    record %link-reject-params {
-        %review-id: string,
-        %record-id: string,
-        %source-id: string,
-        %origin: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Reject a suggestion that a record is a library source. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-reject: func(params: %link-reject-params) -> result<json, action-error>;
-
-    record %link-suggestions-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List records likely in the library already, to confirm. The review is named by its explicit reviewId.
-    %link-suggestions: func(params: %link-suggestions-params) -> result<json, action-error>;
-
-    record %link-suggestions-for-source-params {
-        %source-id: string,
-        %workspace-id: string,
-    }
-
-    /// List review records that may be an explicit library source, to confirm or reject.
-    %link-suggestions-for-source: func(params: %link-suggestions-for-source-params) -> result<json, action-error>;
-
-    record %link-take-params {
-        %review-id: string,
-        %record-id: string,
-        %fields: json,
-        %origin: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Take chosen fields from a record or its linked source into the other. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-take: func(params: %link-take-params) -> result<json, action-error>;
-
-    record %link-undo-params {
-        %review-id: string,
-        %actor: string,
-        %redo: bool,
-        %workspace-id: string,
-    }
-
-    /// Undo (or redo) the latest link change. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-undo: func(params: %link-undo-params) -> result<json, action-error>;
-
-    record %link-unlink-params {
-        %review-id: string,
-        %record-id: string,
-        %origin: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Unlink a record from its library source. The review is named by its explicit reviewId.
-    /// Mutates.
-    %link-unlink: func(params: %link-unlink-params) -> result<json, action-error>;
-
-    record %links-for-source-params {
-        %source-id: string,
-        %workspace-id: string,
-    }
-
-    /// List the review records linked to an explicit library source.
-    %links-for-source: func(params: %links-for-source-params) -> result<json, action-error>;
-
-    record %links-refresh-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Link records to the library sources that are the same work and report conflicts. The review is named by its explicit reviewId.
-    /// Mutates.
-    %links-refresh: func(params: %links-refresh-params) -> result<json, action-error>;
-
-    record %list-params {
-        %workspace-id: string,
-    }
-
-    /// List the workspace's reviews with their record and screening counts.
-    %list: func(params: %list-params) -> result<json, action-error>;
-
-    record %lookup-params {
-        %doi: string,
-        %pmid: string,
-        %workspace-id: string,
-    }
-
-    /// Look a DOI or PubMed id up for a review record's details; null when nothing is found.
-    %lookup: func(params: %lookup-params) -> result<json, action-error>;
-
-    record %migrate-params {
-        %review-id: string,
-        %text: string,
-        %mapping: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Migrate records and decisions from another tool's export with a field mapping. The review is named by its explicit reviewId.
-    /// Mutates.
-    %migrate: func(params: %migrate-params) -> result<json, action-error>;
-
-    record %migrate-preview-params {
-        %review-id: string,
-        %text: string,
-        %workspace-id: string,
-    }
-
-    /// Read another tool's export before migrating it. The review is named by its explicit reviewId.
-    %migrate-preview: func(params: %migrate-preview-params) -> result<json, action-error>;
-
-    record %moderators-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List the study characteristics usable as moderators. The review is named by its explicit reviewId.
-    %moderators: func(params: %moderators-params) -> result<json, action-error>;
-
-    record %note-params {
-        %review-id: string,
-        %record-id: string,
-        %text: string,
-        %note-id: option<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Add a note to a record, or replace one by its id. The review is named by its explicit reviewId.
-    /// Mutates.
-    %note: func(params: %note-params) -> result<json, action-error>;
-
-    record %outcomes-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List extracted outcomes with their timepoints and study counts. The review is named by its explicit reviewId.
-    %outcomes: func(params: %outcomes-params) -> result<json, action-error>;
-
-    record %pair-resolve-params {
-        %review-id: string,
-        %a: string,
-        %b: string,
-        %choice: string,
-        %keep: option<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Mark a pair as duplicates (keeping one), distinct, or restore it. The review is named by its explicit reviewId.
-    /// Mutates.
-    %pair-resolve: func(params: %pair-resolve-params) -> result<json, action-error>;
-
-    record %pairs-params {
-        %review-id: string,
-        %offset: f64,
-        %limit: f64,
-        %workspace-id: string,
-    }
-
-    /// List pairs of records that may be duplicates, a page at a time. The review is named by its explicit reviewId.
-    %pairs: func(params: %pairs-params) -> result<json, action-error>;
-
-    record %parse-selection-params {
-        %review-id: string,
-        %text: string,
-        %workspace-id: string,
-    }
-
-    /// Read the numbers, estimates and intervals in a selected passage. The review is named by its explicit reviewId.
-    %parse-selection: func(params: %parse-selection-params) -> result<json, action-error>;
-
-    record %pilot-create-params {
-        %review-id: string,
-        %stage: string,
-        %size: f64,
-        %reviewers: list<string>,
-        %name: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Draw a screening pilot of a size for reviewers at a stage. The review is named by its explicit reviewId.
-    /// Mutates.
-    %pilot-create: func(params: %pilot-create-params) -> result<json, action-error>;
-
-    record %pilot-set-params {
-        %review-id: string,
-        %pilot-id: string,
-        %open: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Open or close a screening pilot. The review is named by its explicit reviewId.
-    /// Mutates.
-    %pilot-set: func(params: %pilot-set-params) -> result<json, action-error>;
-
-    record %preview-file-params {
-        %review-id: string,
-        %text: string,
-        %file-name: string,
-        %workspace-id: string,
-    }
-
-    /// Read a records file's format, count and first records without importing it. The review is named by its explicit reviewId.
-    %preview-file: func(params: %preview-file-params) -> result<json, action-error>;
-
-    record %prisma-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the PRISMA flow counts. The review is named by its explicit reviewId.
-    %prisma: func(params: %prisma-params) -> result<json, action-error>;
-
-    record %protocol-doc-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the protocol as a document. The review is named by its explicit reviewId.
-    %protocol-doc: func(params: %protocol-doc-params) -> result<json, action-error>;
-
-    record %protocol-impact-params {
-        %review-id: string,
-        %protocol: json,
-        %workspace-id: string,
-    }
-
-    /// Report what saving a protocol would change: a new version and how many decisions it affects. The review is named by its explicit reviewId.
-    %protocol-impact: func(params: %protocol-impact-params) -> result<json, action-error>;
-
-    record %protocol-register-params {
-        %review-id: string,
-        %registration: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Record the protocol's registration. The review is named by its explicit reviewId.
-    /// Mutates.
-    %protocol-register: func(params: %protocol-register-params) -> result<json, action-error>;
-
-    record %protocol-save-params {
-        %review-id: string,
-        %protocol: json,
-        %note: string,
-        %actor: string,
-        %rescreen: bool,
-        %workspace-id: string,
-    }
-
-    /// Save a protocol, as a new version when screening has begun, optionally flagging decisions to screen again. The review is named by its explicit reviewId.
-    /// Mutates.
-    %protocol-save: func(params: %protocol-save-params) -> result<json, action-error>;
-
-    record %protocol-unregister-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Remove the protocol's registration. The review is named by its explicit reviewId.
-    /// Mutates.
-    %protocol-unregister: func(params: %protocol-unregister-params) -> result<json, action-error>;
-
-    record %queue-params {
-        %review-id: string,
-        %stage: string,
-        %viewer: string,
-        %filter: string,
-        %workspace-id: string,
-    }
-
-    /// List the record ids a viewer has to screen at a stage. The review is named by its explicit reviewId.
-    %queue: func(params: %queue-params) -> result<json, action-error>;
-
-    record %record-params {
-        %review-id: string,
-        %record-id: string,
-        %stage: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Read one record at a stage as a viewer sees it. The review is named by its explicit reviewId.
-    %record: func(params: %record-params) -> result<json, action-error>;
-
-    record %record-edit-params {
-        %review-id: string,
-        %record-id: string,
-        %fields: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Edit a record's metadata fields. The review is named by its explicit reviewId.
-    /// Mutates.
-    %record-edit: func(params: %record-edit-params) -> result<json, action-error>;
-
-    record %record-origin-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %group: string,
-        %name: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set where records came from; an empty group clears it. The review is named by its explicit reviewId.
-    /// Mutates.
-    %record-origin: func(params: %record-origin-params) -> result<json, action-error>;
-
-    record %records-params {
-        %review-id: string,
-        %query: json,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// List records matching a query as a viewer sees them. The review is named by its explicit reviewId.
-    %records: func(params: %records-params) -> result<json, action-error>;
-
-    record %records-remove-params {
-        %review-id: string,
-        %record-ids: list<string>,
-        %removed: bool,
-        %reason: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Remove records from the review with a reason, or restore them. The review is named by its explicit reviewId.
-    /// Mutates.
-    %records-remove: func(params: %records-remove-params) -> result<json, action-error>;
-
-    record %rename-params {
-        %review-id: string,
-        %name: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Rename a review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rename: func(params: %rename-params) -> result<json, action-error>;
-
-    record %reopen-params {
-        %review-id: string,
-        %record-id: string,
-        %stage: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Reopen a record's resolved decision at a stage. The review is named by its explicit reviewId.
-    /// Mutates.
-    %reopen: func(params: %reopen-params) -> result<json, action-error>;
-
-    record %report-export-params {
-        %review-id: string,
-        %kind: string,
-        %workspace-id: string,
-    }
-
-    /// Export a reporting document of a kind. The review is named by its explicit reviewId.
-    %report-export: func(params: %report-export-params) -> result<json, action-error>;
-
-    record %resolve-params {
-        %review-id: string,
-        %record-id: string,
-        %stage: string,
-        %value: string,
-        %reasons: list<string>,
-        %other: string,
-        %note: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Resolve reviewers' conflicting decisions on a record at a stage. The review is named by its explicit reviewId.
-    /// Mutates.
-    %resolve: func(params: %resolve-params) -> result<json, action-error>;
-
-    record %retract-params {
-        %review-id: string,
-        %record-id: string,
-        %event-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Retract one decision event of a record. The review is named by its explicit reviewId.
-    /// Mutates.
-    %retract: func(params: %retract-params) -> result<json, action-error>;
-
-    record %revman-export-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Export the review for RevMan, with its problems. The review is named by its explicit reviewId.
-    %revman-export: func(params: %revman-export-params) -> result<json, action-error>;
-
-    record %rob-analyse-params {
-        %review-id: string,
-        %outcome: string,
-        %timepoint: string,
-        %options: json,
-        %subgroups: bool,
-        %mode: string,
-        %workspace-id: string,
-    }
-
-    /// Pool an outcome by risk of bias (subgroups or restriction). The review is named by its explicit reviewId.
-    %rob-analyse: func(params: %rob-analyse-params) -> result<json, action-error>;
-
-    record %rob-answer-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
-        %domain: string,
-        %question: option<string>,
-        %value: string,
-        %actor: string,
-        %reason: option<string>,
-        %support: option<string>,
-        %workspace-id: string,
-    }
-
-    /// Answer a domain's signalling question (or the domain) for a study result. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-answer: func(params: %rob-answer-params) -> result<json, action-error>;
-
-    record %rob-assessment-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Read a study result's risk-of-bias assessment as a viewer sees it. The review is named by its explicit reviewId.
-    %rob-assessment: func(params: %rob-assessment-params) -> result<json, action-error>;
-
-    record %rob-complete-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
-        %complete: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Mark a study result's assessment complete or not. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-complete: func(params: %rob-complete-params) -> result<json, action-error>;
-
-    record %rob-evidence-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
-        %evidence: json,
-        %removed: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save or remove a quote supporting a domain's judgement. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-evidence: func(params: %rob-evidence-params) -> result<json, action-error>;
-
-    record %rob-final-params {
-        %review-id: string,
-        %study-id: string,
-        %result: string,
-        %domain: string,
-        %value: string,
-        %note: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set a domain's consensus judgement with a note. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-final: func(params: %rob-final-params) -> result<json, action-error>;
-
-    record %rob-migrate-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Move earlier risk-of-bias assessments to the current model. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-migrate: func(params: %rob-migrate-params) -> result<json, action-error>;
-
-    record %rob-overview-params {
-        %review-id: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// Read every study's risk-of-bias assessments as a viewer sees them. The review is named by its explicit reviewId.
-    %rob-overview: func(params: %rob-overview-params) -> result<json, action-error>;
-
-    record %rob-plots-params {
-        %review-id: string,
-        %tool-id: string,
-        %result: option<string>,
-        %options: option<json>,
-        %workspace-id: string,
-    }
-
-    /// Read the traffic-light and summary plots for a tool and result. The review is named by its explicit reviewId.
-    %rob-plots: func(params: %rob-plots-params) -> result<json, action-error>;
-
-    record %rob-setup-params {
-        %review-id: string,
-        %setup: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set the risk-of-bias tool, assessors and blinding. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-setup: func(params: %rob-setup-params) -> result<json, action-error>;
-
-    record %rob-study-params {
-        %review-id: string,
-        %study-id: string,
-        %plan: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Set a study's risk-of-bias tool and results to assess. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-study: func(params: %rob-study-params) -> result<json, action-error>;
-
-    record %rob-tool-delete-params {
-        %review-id: string,
-        %tool-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Delete a risk-of-bias tool. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-tool-delete: func(params: %rob-tool-delete-params) -> result<json, action-error>;
-
-    record %rob-tool-save-params {
-        %review-id: string,
-        %tool: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save a risk-of-bias tool. The review is named by its explicit reviewId.
-    /// Mutates.
-    %rob-tool-save: func(params: %rob-tool-save-params) -> result<json, action-error>;
-
-    record %rob-tools-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List the review's risk-of-bias tools, the shipped ones and a blank one. The review is named by its explicit reviewId.
-    %rob-tools: func(params: %rob-tools-params) -> result<json, action-error>;
-
-    record %search-peer-review-params {
-        %review-id: string,
-        %entry: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save or delete a search peer-review entry; answers its id. The review is named by its explicit reviewId.
-    /// Mutates.
-    %search-peer-review: func(params: %search-peer-review-params) -> result<json, action-error>;
-
-    record %search-prior-params {
-        %review-id: string,
-        %entry: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save or delete a prior-work entry; answers its id. The review is named by its explicit reviewId.
-    /// Mutates.
-    %search-prior: func(params: %search-prior-params) -> result<json, action-error>;
-
-    record %search-report-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read the search report: sources, peer review and prior work. The review is named by its explicit reviewId.
-    %search-report: func(params: %search-report-params) -> result<json, action-error>;
-
-    record %search-save-params {
-        %review-id: string,
-        %search: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Record a search strategy with the review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %search-save: func(params: %search-save-params) -> result<json, action-error>;
-
-    record %search-source-params {
-        %review-id: string,
-        %detail: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Save a search source's details. The review is named by its explicit reviewId.
-    /// Mutates.
-    %search-source: func(params: %search-source-params) -> result<json, action-error>;
-
-    record %selection-targets-params {
-        %review-id: string,
-        %text: string,
-        %forms: json,
-        %values: json,
-        %focus: option<json>,
-        %workspace-id: string,
-    }
-
-    /// Suggest the form fields a selected passage can fill. The review is named by its explicit reviewId.
-    %selection-targets: func(params: %selection-targets-params) -> result<json, action-error>;
-
-    record %stamp-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// Read how many events a review has and its latest, to tell whether it changed elsewhere. The review is named by its explicit reviewId.
-    %stamp: func(params: %stamp-params) -> result<json, action-error>;
-
-    record %studies-params {
-        %review-id: string,
-        %viewer: string,
-        %workspace-id: string,
-    }
-
-    /// List the included studies as a viewer sees them. The review is named by its explicit reviewId.
-    %studies: func(params: %studies-params) -> result<json, action-error>;
-
-    record %studies-export-params {
-        %review-id: string,
-        %format: string,
-        %which: string,
-        %workspace-id: string,
-    }
-
-    /// Export included, excluded or all studies as RIS, BibTeX or CSV. The review is named by its explicit reviewId.
-    %studies-export: func(params: %studies-export-params) -> result<json, action-error>;
-
-    record %study-link-params {
-        %review-id: string,
-        %record-id: string,
-        %study-of: option<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Mark a record as a report of another record's study, or unlink it with null. The review is named by its explicit reviewId.
-    /// Mutates.
-    %study-link: func(params: %study-link-params) -> result<json, action-error>;
-
-    record %synthesis-params {
-        %review-id: string,
-        %request: json,
-        %workspace-id: string,
-    }
-
-    /// Run an advanced synthesis (meta-regression, sensitivity) on a request. The review is named by its explicit reviewId.
-    %synthesis: func(params: %synthesis-params) -> result<json, action-error>;
-
-    record %team-save-params {
-        %review-id: string,
-        %members: json,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Replace a review's team members and roles. The review is named by its explicit reviewId.
-    /// Mutates.
-    %team-save: func(params: %team-save-params) -> result<json, action-error>;
-
-    record %template-read-params {
-        %review-id: string,
-        %text: string,
-        %workspace-id: string,
-    }
-
-    /// Parse a protocol template's text. The review is named by its explicit reviewId.
-    %template-read: func(params: %template-read-params) -> result<json, action-error>;
-
-    record %undo-params {
-        %review-id: string,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Undo the latest decision or link change made in the review. The review is named by its explicit reviewId.
-    /// Mutates.
-    %undo: func(params: %undo-params) -> result<json, action-error>;
-
-    record %xpilot-close-params {
-        %review-id: string,
-        %pilot-id: string,
-        %piloted: bool,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Close an extraction pilot, as piloted or not. The review is named by its explicit reviewId.
-    /// Mutates.
-    %xpilot-close: func(params: %xpilot-close-params) -> result<json, action-error>;
-
-    record %xpilot-create-params {
-        %review-id: string,
-        %size: f64,
-        %extractors: list<string>,
-        %form-ids: list<string>,
-        %actor: string,
-        %workspace-id: string,
-    }
-
-    /// Draw an extraction pilot of a size for extractors and forms. The review is named by its explicit reviewId.
-    /// Mutates.
-    %xpilot-create: func(params: %xpilot-create-params) -> result<json, action-error>;
-
-    record %xpilots-params {
-        %review-id: string,
-        %workspace-id: string,
-    }
-
-    /// List extraction pilots and their agreement. The review is named by its explicit reviewId.
-    %xpilots: func(params: %xpilots-params) -> result<json, action-error>;
 }
 
 interface %library-scholarly {
@@ -4357,16 +3033,16 @@ interface %library-zotero {
     use types.{json, action-error};
 
     record %configure-params {
-        %options: option<json>,
-        %token: option<string>,
-        %port: option<s64>,
         %library-i-d: option<s64>,
+        %options: option<json>,
         %paused: option<bool>,
-        %write-back: option<bool>,
-        %write-back-all: option<bool>,
+        %port: option<s64>,
         %remove: option<bool>,
+        %token: option<string>,
         %token-from: option<list<string>>,
         %workspace-id: string,
+        %write-back: option<bool>,
+        %write-back-all: option<bool>,
     }
 
     /// Change the Key Sync plugin's sync: options, pairing code, port, library, paused, sending changes back (writeBack, writeBackAll) or remove. What is left out stays as it is.
@@ -4374,18 +3050,18 @@ interface %library-zotero {
     %configure: func(params: %configure-params) -> result<json, action-error>;
 
     record %import-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Import from the Zotero database with the chosen options; its progress is readable while it runs.
@@ -4393,18 +3069,18 @@ interface %library-zotero {
     %import: func(params: %import-params) -> result<json, action-error>;
 
     record %items-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Every top-level item in the Zotero database, for choosing papers one by one.
@@ -4435,18 +3111,18 @@ interface %library-zotero {
     %plugin-sync: func(params: %plugin-sync-params) -> result<json, action-error>;
 
     record %preview-params {
-        %data-dir: option<string>,
-        %collections: option<list<string>>,
-        %collection-keys: option<list<string>>,
-        %item-keys: option<list<string>>,
-        %unlink-outside-scope: option<bool>,
-        %attachments: option<bool>,
-        %notes: option<bool>,
         %annotations: option<bool>,
+        %attachments: option<bool>,
+        %collection-keys: option<list<string>>,
+        %collections: option<list<string>>,
+        %data-dir: option<string>,
+        %item-keys: option<list<string>>,
         %mirror-collections: option<bool>,
+        %notes: option<bool>,
+        %unlink-outside-scope: option<bool>,
+        %workspace-id: string,
         %write-back: option<bool>,
         %write-back-all: option<bool>,
-        %workspace-id: string,
     }
 
     /// Read the Zotero database (its default place, or dataDir): collections with counts and what the chosen options (collections, items, attachments, notes, annotations) cover. Nothing is stored.
@@ -4516,6 +3192,350 @@ interface %link {
 
     /// Read shared picker targets, including workspace pages and indexed database rows. text defaults to empty, kinds to all and limit to 8; unknown kind strings retain existing filtering semantics.
     %targets: func(params: %targets-params) -> result<json, action-error>;
+}
+
+interface %literature-connector {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %force: option<bool>,
+    }
+
+    /// Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.
+    /// Mutates.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %rollback-params {
+        %workspace-id: string,
+    }
+
+    /// Go back to the connectors before the last downloaded update (or the ones built into Key).
+    /// Mutates.
+    %rollback: func(params: %rollback-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+    }
+
+    /// Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %literature-estimate {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %request-id: string,
+    }
+
+    /// Stop the estimate with this request id.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %get-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %per-concept: option<bool>,
+        %request-id: option<string>,
+    }
+
+    /// How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-options {
+    use types.{json, action-error};
+
+    record %set-params {
+        %workspace-id: string,
+        %keys: option<json>,
+        %mailto: option<string>,
+        %update-url: option<string>,
+        %connectors-dir: option<string>,
+    }
+
+    /// Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %literature-problem {
+    use types.{json, action-error};
+
+    record %create-params {
+        %workspace-id: string,
+        %connector: string,
+        %error: option<string>,
+    }
+
+    /// An address for reporting a database's problem, with its last error.
+    %create: func(params: %create-params) -> result<json, action-error>;
+}
+
+interface %literature-query {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %text: string,
+        %default-field: option<string>,
+    }
+
+    /// Key's Boolean search syntax into a tree, or the problem and where it is.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %format-params {
+        %workspace-id: string,
+        %tree: json,
+        %default-field: option<string>,
+    }
+
+    /// A search tree as Key's Boolean search syntax.
+    %format: func(params: %format-params) -> result<json, action-error>;
+
+    record %import-params {
+        %workspace-id: string,
+        %text: string,
+        %dialect: option<string>,
+    }
+
+    /// A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.
+    %import: func(params: %import-params) -> result<json, action-error>;
+}
+
+interface %literature-recall {
+    use types.{json, action-error};
+
+    record %check-params {
+        %workspace-id: string,
+        %run-id: string,
+        %seeds: json,
+    }
+
+    /// Which known works (by DOI or title) a run found, overall and per database.
+    %check: func(params: %check-params) -> result<json, action-error>;
+}
+
+interface %literature-record {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+        %key: string,
+    }
+
+    /// One merged work of a run with every database's version of it.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-report {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+        %format: option<string>,
+    }
+
+    /// A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-result {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %run-id: string,
+        %keys: list<string>,
+        %collection-id: option<string>,
+        %lookup: option<bool>,
+        %tag: option<string>,
+        %label: option<string>,
+    }
+
+    /// Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+        %run-id: string,
+        %dedupe: option<bool>,
+        %offset: option<s64>,
+        %limit: option<s64>,
+        %connector: option<string>,
+    }
+
+    /// A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-run {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: string,
+    }
+
+    /// The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+        %limit: option<s64>,
+    }
+
+    /// The workspace's recent searches, newest first.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-saved {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Forget a saved search; its past runs stay.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// The workspace's saved searches with when each last ran and how many works were new.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %id: string,
+        %limit: option<s64>,
+        %background: option<bool>,
+        %allow: option<list<string>>,
+        %saved-id: option<string>,
+    }
+
+    /// Run a saved search again, marking the works that are new since it last ran.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %id: option<string>,
+        %name: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+    }
+
+    /// Save the search under a name (with id, replace that saved search).
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %literature-search {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %run-id: string,
+    }
+
+    /// Stop a running search; what came in so far stays.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %run-id: string,
+        %connector: option<string>,
+        %limit: option<s64>,
+    }
+
+    /// Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %start-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %label: option<string>,
+        %limit: option<s64>,
+        %background: option<bool>,
+        %allow: option<list<string>>,
+        %saved-id: option<string>,
+    }
+
+    /// Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.
+    /// Mutates.
+    %start: func(params: %start-params) -> result<json, action-error>;
+}
+
+interface %literature-strategy {
+    use types.{json, action-error};
+
+    record %get-params {
+        %workspace-id: string,
+        %run-id: option<string>,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+        %label: option<string>,
+        %format: option<string>,
+    }
+
+    /// The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.
+    %get: func(params: %get-params) -> result<json, action-error>;
+}
+
+interface %literature-term {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %text: string,
+        %connectors: option<list<string>>,
+    }
+
+    /// Subject headings for the words, where a database offers them; empty otherwise.
+    %list: func(params: %list-params) -> result<json, action-error>;
+}
+
+interface %literature-translation {
+    use types.{json, action-error};
+
+    record %list-params {
+        %workspace-id: string,
+        %query: option<json>,
+        %connectors: option<list<string>>,
+        %overrides: option<json>,
+        %options: option<json>,
+    }
+
+    /// The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).
+    %list: func(params: %list-params) -> result<json, action-error>;
 }
 
 interface %metadata {
@@ -4943,6 +3963,2108 @@ interface %plugin-data-upgrade {
     %step: func(params: %step-params) -> result<json, action-error>;
 }
 
+interface %review {
+    use types.{json, action-error};
+
+    record %agreement-params {
+        %pilot-id: option<string>,
+        %review-id: string,
+        %phase: json,
+        %workspace-id: string,
+    }
+
+    /// Read reviewers' agreement (kappa) at a phase, optionally within a pilot.
+    %agreement: func(params: %agreement-params) -> result<json, action-error>;
+
+    record %analyse-params {
+        %request: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Pool an outcome's studies with the requested options.
+    %analyse: func(params: %analyse-params) -> result<json, action-error>;
+
+    record %archive-params {
+        %person: string,
+        %archived: bool,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Archive or restore a review.
+    /// Mutates.
+    %archive: func(params: %archive-params) -> result<json, action-error>;
+
+    record %assign-params {
+        %person: string,
+        %double: option<f64>,
+        %mode: string,
+        %review-id: string,
+        %reviewers: json,
+        %phase: json,
+        %workspace-id: string,
+    }
+
+    /// Assign a phase's records to everyone or split them by share, with a double-screened percentage.
+    /// Mutates.
+    %assign: func(params: %assign-params) -> result<json, action-error>;
+
+    record %audit-params {
+        %limit: option<f64>,
+        %offset: option<f64>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the review's decision history, a page at a time, newest first.
+    %audit: func(params: %audit-params) -> result<json, action-error>;
+
+    record %bundle-params {
+        %anonymise: option<bool>,
+        %current: option<json>,
+        %plots: option<json>,
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Export the review with its plots and current analysis, optionally anonymised.
+    %bundle: func(params: %bundle-params) -> result<json, action-error>;
+
+    record %checklist-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the reporting checklists (PRISMA 2020, abstracts, scoping, living) and their notes.
+    %checklist: func(params: %checklist-params) -> result<json, action-error>;
+
+    record %conduct-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the review's conduct checks.
+    %conduct: func(params: %conduct-params) -> result<json, action-error>;
+
+    record %conflicts-params {
+        %workspace-id: string,
+        %review-id: string,
+        %person: string,
+    }
+
+    /// Records whose reviewers disagree, for the lead or an arbiter.
+    %conflicts: func(params: %conflicts-params) -> result<json, action-error>;
+
+    record %contacts-params {
+        %row-id: option<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List contacts with study authors, for one record or all.
+    %contacts: func(params: %contacts-params) -> result<json, action-error>;
+
+    record %conversions-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the effect-size conversions and their inputs.
+    %conversions: func(params: %conversions-params) -> result<json, action-error>;
+
+    record %convert-params {
+        %request: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Convert reported statistics into an effect size.
+    %convert: func(params: %convert-params) -> result<json, action-error>;
+
+    record %create-params {
+        %workspace-id: string,
+        %title: string,
+        %owner-name: option<string>,
+        %team: option<json>,
+        %protocol: option<json>,
+    }
+
+    /// Create a review: its spec and its records database (screening board, conflicts, overview, included).
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %decide-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %person: string,
+        %phase: json,
+        %decision: option<json>,
+        %reason: option<string>,
+    }
+
+    /// One reviewer's screening decision (blind to the others'); agreement settles the record, disagreement is a conflict.
+    /// Mutates.
+    %decide: func(params: %decide-params) -> result<json, action-error>;
+
+    record %decide-many-params {
+        %person: string,
+        %evidence: option<json>,
+        %note: option<string>,
+        %other: option<string>,
+        %reasons: option<list<string>>,
+        %row-ids: list<string>,
+        %review-id: string,
+        %phase: json,
+        %value: string,
+        %workspace-id: string,
+    }
+
+    /// Record a screening decision on records at a phase, with reasons, a note and evidence.
+    /// Mutates.
+    %decide-many: func(params: %decide-many-params) -> result<json, action-error>;
+
+    record %delete-params {
+        %workspace-id: string,
+        %review-id: string,
+    }
+
+    /// Delete a review's spec; its databases stay in the library.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %duplicates-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the groups of duplicates and how many pairs remain to check.
+    %duplicates: func(params: %duplicates-params) -> result<json, action-error>;
+
+    record %export-params {
+        %kind: string,
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Export a review file of a kind (review, screening, audit, template, extraction, dictionary, outcomes, PRISMA …) as a person sees it.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %export-r-params {
+        %review-id: string,
+        %spec: json,
+        %workspace-id: string,
+    }
+
+    /// Export an outcome analysis as an R project.
+    %export-r: func(params: %export-r-params) -> result<json, action-error>;
+
+    record %get-params {
+        %workspace-id: string,
+        %review-id: string,
+    }
+
+    /// A review's spec: databases, team, protocol, searches, analyses and placed outputs.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %grade-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+        %runner: option<json>,
+        %rating: option<json>,
+        %high-risk-weight: option<f64>,
+    }
+
+    /// Suggested GRADE ratings from an analysis and, given a rating, the certainty of evidence.
+    %grade: func(params: %grade-params) -> result<json, action-error>;
+
+    record %highlights-params {
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the highlights on a record's full text.
+    %highlights: func(params: %highlights-params) -> result<json, action-error>;
+
+    record %history-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: option<string>,
+        %tool-id: option<string>,
+    }
+
+    /// The audit trail of screening decisions (or a tool's judgements): who, what, when.
+    %history: func(params: %history-params) -> result<json, action-error>;
+
+    record %import-params {
+        %text: option<string>,
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// Create a review from an exported review file's text (or a path to it).
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %list-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's reviews with the databases they are made of.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %lookup-params {
+        %doi: option<string>,
+        %pmid: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Look a DOI or PubMed id up for a review record's details; null when nothing is found.
+    %lookup: func(params: %lookup-params) -> result<json, action-error>;
+
+    record %migrate-params {
+        %person: string,
+        %mapping: json,
+        %review-id: string,
+        %text: option<string>,
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// Migrate records and decisions from another tool's export with a field mapping.
+    /// Mutates.
+    %migrate: func(params: %migrate-params) -> result<json, action-error>;
+
+    record %moderators-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the study characteristics usable as moderators.
+    %moderators: func(params: %moderators-params) -> result<json, action-error>;
+
+    record %outcomes-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List extracted outcomes with their timepoints and study counts.
+    %outcomes: func(params: %outcomes-params) -> result<json, action-error>;
+
+    record %prisma-params {
+        %workspace-id: string,
+        %review-id: string,
+    }
+
+    /// PRISMA 2020 flow counts computed from the records database.
+    %prisma: func(params: %prisma-params) -> result<json, action-error>;
+
+    record %queue-params {
+        %filter: option<string>,
+        %review-id: string,
+        %phase: json,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List the record ids a person has to screen at a phase.
+    %queue: func(params: %queue-params) -> result<json, action-error>;
+
+    record %record-params {
+        %row-id: string,
+        %review-id: string,
+        %phase: json,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read one record at a phase as a person sees it (other reviewers' blind entries hidden).
+    %record: func(params: %record-params) -> result<json, action-error>;
+
+    record %reopen-params {
+        %person: string,
+        %row-id: string,
+        %review-id: string,
+        %phase: json,
+        %workspace-id: string,
+    }
+
+    /// Reopen a record's resolved decision at a phase.
+    /// Mutates.
+    %reopen: func(params: %reopen-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %person: string,
+        %phase: json,
+        %decision: json,
+        %reason: option<string>,
+    }
+
+    /// The lead's or an arbiter's final decision on a record, with the reason for a full-text exclusion.
+    /// Mutates.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %resolve-with-params {
+        %person: string,
+        %note: option<string>,
+        %other: option<string>,
+        %reasons: option<list<string>>,
+        %row-id: string,
+        %review-id: string,
+        %phase: json,
+        %value: string,
+        %workspace-id: string,
+    }
+
+    /// Resolve reviewers' conflicting decisions on a record at a phase, with reasons and a note.
+    /// Mutates.
+    %resolve-with: func(params: %resolve-with-params) -> result<json, action-error>;
+
+    record %retract-params {
+        %person: string,
+        %event-id: string,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Retract one decision of a record by its event id.
+    /// Mutates.
+    %retract: func(params: %retract-params) -> result<json, action-error>;
+
+    record %revman-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Export the review for RevMan, with its problems.
+    %revman: func(params: %revman-params) -> result<json, action-error>;
+
+    record %stamp-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read how many events a review has and its latest, to tell whether it changed elsewhere.
+    %stamp: func(params: %stamp-params) -> result<json, action-error>;
+
+    record %studies-params {
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List the included studies as a person sees them.
+    %studies: func(params: %studies-params) -> result<json, action-error>;
+
+    record %summaries-params {
+        %workspace-id: string,
+    }
+
+    /// List the workspace's reviews with their record and screening counts.
+    %summaries: func(params: %summaries-params) -> result<json, action-error>;
+
+    record %summary-params {
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read a review's summary (counts, stages, team, protocol, imports) as a person sees it.
+    %summary: func(params: %summary-params) -> result<json, action-error>;
+
+    record %synthesis-params {
+        %request: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Run an advanced synthesis (meta-regression, sensitivity, publication bias, dependence) on a request.
+    %synthesis: func(params: %synthesis-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Undo the person's latest decision or link change in the review.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+
+    record %update-params {
+        %workspace-id: string,
+        %review-id: string,
+        %title: option<string>,
+        %team: option<json>,
+        %protocol: option<json>,
+    }
+
+    /// Change a review's title, team or protocol; the records database's columns follow.
+    /// Mutates.
+    %update: func(params: %update-params) -> result<json, action-error>;
+
+    record %xpilots-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List extraction pilots and their agreement.
+    %xpilots: func(params: %xpilots-params) -> result<json, action-error>;
+}
+
+interface %review-ai {
+    use types.{json, action-error};
+
+    record %audit-close-params {
+        %person: string,
+        %audit-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Close an AI audit.
+    /// Mutates.
+    %audit-close: func(params: %audit-close-params) -> result<json, action-error>;
+
+    record %audit-draw-params {
+        %person: string,
+        %minimum: option<f64>,
+        %percent: option<f64>,
+        %review-id: string,
+        %phase: json,
+        %task: string,
+        %workspace-id: string,
+    }
+
+    /// Draw a sample of AI-assisted decisions to check by hand.
+    /// Mutates.
+    %audit-draw: func(params: %audit-draw-params) -> result<json, action-error>;
+
+    record %extract-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %form-id: string,
+    }
+
+    /// Ask the AI service to answer a record's extraction form from its full text, saving the answers as suggestions and logging the call. The review is named by its explicit reviewId.
+    /// Mutates.
+    %extract: func(params: %extract-params) -> result<json, action-error>;
+
+    record %suggest-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %phase: json,
+    }
+
+    /// Ask the AI service for a record's screening decision at a stage, with a score and rationale, and log the call in the review's AI use. The review is named by its explicit reviewId.
+    /// Mutates.
+    %suggest: func(params: %suggest-params) -> result<json, action-error>;
+
+    record %use-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the log of AI suggestions and audits.
+    %use: func(params: %use-params) -> result<json, action-error>;
+}
+
+interface %review-analyses {
+    use types.{json, action-error};
+
+    record %save-params {
+        %person: string,
+        %analysis: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save an analysis specification of the outcome analysis panel with the review.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %review-analysis {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %workspace-id: string,
+        %job-id: string,
+    }
+
+    /// Stop a running prepare or run job.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %export-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+        %runner: json,
+        %overwrite: option<bool>,
+    }
+
+    /// Write the analysis's data and scripts to Analysis/<review>/ (keeps edited scripts unless overwrite).
+    /// Mutates.
+    %export: func(params: %export-params) -> result<json, action-error>;
+
+    record %input-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+    }
+
+    /// The study data an analysis exports from its extraction database.
+    %input: func(params: %input-params) -> result<json, action-error>;
+
+    record %poll-params {
+        %workspace-id: string,
+        %job-id: string,
+    }
+
+    /// Output since the last poll and, when done, the result.
+    %poll: func(params: %poll-params) -> result<json, action-error>;
+
+    record %result-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+        %runner: option<json>,
+    }
+
+    /// An analysis's result from a runner (Key's runs now; R and Python read their last run).
+    %result: func(params: %result-params) -> result<json, action-error>;
+
+    record %run-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+        %runner: option<json>,
+    }
+
+    /// Run an analysis with Key's engine (answers the result) or the user's R or Python (answers a job to poll).
+    /// Mutates.
+    %run: func(params: %run-params) -> result<json, action-error>;
+
+    record %save-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis: json,
+    }
+
+    /// Save an analysis: its extraction database, effect mapping and model.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %review-chase {
+    use types.{json, action-error};
+
+    record %cancel-params {
+        %job-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Cancel a citation-chasing job.
+    /// Mutates.
+    %cancel: func(params: %cancel-params) -> result<json, action-error>;
+
+    record %import-params {
+        %person: string,
+        %job-id: string,
+        %order-by-links: option<bool>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Import a finished chasing job's works as records of a citation-searching round.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %start-params {
+        %direction: string,
+        %review-id: string,
+        %seed-ids: list<string>,
+        %workspace-id: string,
+    }
+
+    /// Start chasing citations from seed records, backward, forward or both.
+    /// Mutates.
+    %start: func(params: %start-params) -> result<json, action-error>;
+
+    record %status-params {
+        %job-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read a citation-chasing job's progress.
+    %status: func(params: %status-params) -> result<json, action-error>;
+
+    record %view-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read citation-chasing rounds and seeds.
+    %view: func(params: %view-params) -> result<json, action-error>;
+}
+
+interface %review-checklist {
+    use types.{json, action-error};
+
+    record %note-params {
+        %person: string,
+        %item: string,
+        %list: string,
+        %location: string,
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Write where a checklist item is reported.
+    /// Mutates.
+    %note: func(params: %note-params) -> result<json, action-error>;
+}
+
+interface %review-conduct {
+    use types.{json, action-error};
+
+    record %dismiss-params {
+        %person: string,
+        %check: string,
+        %dismissed: option<bool>,
+        %reason: option<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Dismiss (or restore) a conduct check with a reason.
+    /// Mutates.
+    %dismiss: func(params: %dismiss-params) -> result<json, action-error>;
+
+    record %retractions-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Check records' DOIs for retractions and flag them.
+    /// Mutates.
+    %retractions: func(params: %retractions-params) -> result<json, action-error>;
+}
+
+interface %review-contacts {
+    use types.{json, action-error};
+
+    record %save-params {
+        %person: string,
+        %contact: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save a contact with a study's authors.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+}
+
+interface %review-duplicates {
+    use types.{json, action-error};
+
+    record %pairs-params {
+        %limit: option<f64>,
+        %offset: option<f64>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List pairs of records that may be duplicates, a page at a time.
+    %pairs: func(params: %pairs-params) -> result<json, action-error>;
+
+    record %resolve-params {
+        %a: string,
+        %person: string,
+        %b: string,
+        %choice: string,
+        %keep: option<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a pair as duplicates (keeping one), distinct, or restore it.
+    /// Mutates.
+    %resolve: func(params: %resolve-params) -> result<json, action-error>;
+
+    record %unfold-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %person: option<string>,
+    }
+
+    /// Unfold a record folded into another as its duplicate: the two are marked distinct and it is screened on its own.
+    /// Mutates.
+    %unfold: func(params: %unfold-params) -> result<json, action-error>;
+}
+
+interface %review-extraction {
+    use types.{json, action-error};
+
+    record %answer-params {
+        %person: string,
+        %field-id: string,
+        %final: option<bool>,
+        %form-id: string,
+        %page: option<f64>,
+        %quote: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %source-id: option<string>,
+        %source-pos: option<json>,
+        %suggested: option<bool>,
+        %value: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Record an answer to a form field, with its quote, page and place in the full text.
+    /// Mutates.
+    %answer: func(params: %answer-params) -> result<json, action-error>;
+
+    record %complete-params {
+        %person: string,
+        %form-id: string,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a record's form complete.
+    /// Mutates.
+    %complete: func(params: %complete-params) -> result<json, action-error>;
+
+    record %create-params {
+        %workspace-id: string,
+        %review-id: string,
+        %title: option<string>,
+        %fields: option<json>,
+    }
+
+    /// Create an extraction database whose schema is the form.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %include-params {
+        %workspace-id: string,
+        %review-id: string,
+    }
+
+    /// Bind included records to library sources and give each a row in the extraction and risk-of-bias databases.
+    /// Mutates.
+    %include: func(params: %include-params) -> result<json, action-error>;
+
+    record %parse-params {
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Read the numbers, estimates and intervals in a selected passage.
+    %parse: func(params: %parse-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %answers: json,
+        %form: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read which of a form's fields show for answers.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %record-params {
+        %row-id: string,
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read a record's forms and answers as a person sees them.
+    %record: func(params: %record-params) -> result<json, action-error>;
+
+    record %targets-params {
+        %focus: option<json>,
+        %forms: option<json>,
+        %review-id: string,
+        %text: string,
+        %values: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Suggest the form fields a selected passage can fill.
+    %targets: func(params: %targets-params) -> result<json, action-error>;
+}
+
+interface %review-forms {
+    use types.{json, action-error};
+
+    record %templates-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the extraction form templates.
+    %templates: func(params: %templates-params) -> result<json, action-error>;
+}
+
+interface %review-fulltext {
+    use types.{json, action-error};
+
+    record %attach-params {
+        %person: string,
+        %name: option<string>,
+        %origin: option<string>,
+        %owned-temp: option<bool>,
+        %path: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Attach a file as a record's full text (sharing it with a linked source).
+    /// Mutates.
+    %attach: func(params: %attach-params) -> result<json, action-error>;
+
+    record %bytes-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+    }
+
+    /// Read a record's full-text file (the review's own, else its library source's) as bytes. The review is named by its explicit reviewId.
+    %bytes: func(params: %bytes-params) -> result<json, action-error>;
+
+    record %check-params {
+        %file: option<json>,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Check whether a found PDF is the record's work, another record's or unknown.
+    %check: func(params: %check-params) -> result<json, action-error>;
+
+    record %csv-params {
+        %files: json,
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Read a CSV that names records' full-text files.
+    %csv: func(params: %csv-params) -> result<json, action-error>;
+
+    record %detach-params {
+        %person: string,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Detach a record's full text.
+    /// Mutates.
+    %detach: func(params: %detach-params) -> result<json, action-error>;
+
+    record %find-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-ids: option<list<string>>,
+        %person: string,
+    }
+
+    /// Look for the full texts of records that need one (all, or the rows given), through Key's PDF finder, attaching each PDF found; answers a job to follow.
+    /// Mutates.
+    %find: func(params: %find-params) -> result<json, action-error>;
+
+    record %find-cancel-params {
+        %workspace-id: string,
+        %job-id: string,
+    }
+
+    /// Stop a full-text finding job after the record in hand.
+    /// Mutates.
+    %find-cancel: func(params: %find-cancel-params) -> result<json, action-error>;
+
+    record %find-status-params {
+        %workspace-id: string,
+        %job-id: string,
+    }
+
+    /// Read a full-text finding job's progress: done, total, found, and the pages to open by hand.
+    %find-status: func(params: %find-status-params) -> result<json, action-error>;
+
+    record %info-params {
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read where a record's full text is, its type and whether it exists.
+    %info: func(params: %info-params) -> result<json, action-error>;
+
+    record %list-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List records' full texts with what is still needed.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %match-params {
+        %files: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Propose which records dropped files are the full texts of.
+    %match: func(params: %match-params) -> result<json, action-error>;
+
+    record %reconcile-params {
+        %person: string,
+        %choice: string,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Settle a full text that differs between a record and its linked source by the chosen side.
+    /// Mutates.
+    %reconcile: func(params: %reconcile-params) -> result<json, action-error>;
+
+    record %set-params {
+        %person: string,
+        %reason: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %source-id: option<string>,
+        %status: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Set a record's full-text status or reason, or link a library source as its full text.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+
+    record %to-library-params {
+        %person: string,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Add a record's full text to the library as a source linked to it.
+    /// Mutates.
+    %to-library: func(params: %to-library-params) -> result<json, action-error>;
+}
+
+interface %review-grade {
+    use types.{json, action-error};
+
+    record %delete-params {
+        %person: string,
+        %key: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete an outcome's GRADE rating.
+    /// Mutates.
+    %delete: func(params: %delete-params) -> result<json, action-error>;
+
+    record %get-params {
+        %key: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read one outcome's GRADE rating and its evidence.
+    %get: func(params: %get-params) -> result<json, action-error>;
+
+    record %list-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List outcomes with their GRADE certainty ratings.
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %order-params {
+        %person: string,
+        %order: list<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Set the order of outcomes in the summary of findings.
+    /// Mutates.
+    %order: func(params: %order-params) -> result<json, action-error>;
+
+    record %preview-params {
+        %rating: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the certainty a GRADE rating of an extracted outcome would give.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+
+    record %save-params {
+        %person: string,
+        %rating: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save an outcome's GRADE rating.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %sof-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the summary-of-findings table.
+    %sof: func(params: %sof-params) -> result<json, action-error>;
+}
+
+interface %review-highlights {
+    use types.{json, action-error};
+
+    record %apply-params {
+        %person: string,
+        %deleted: option<list<string>>,
+        %row-id: string,
+        %review-id: string,
+        %upserts: json,
+        %workspace-id: string,
+    }
+
+    /// Save and delete highlights on a record's full text.
+    /// Mutates.
+    %apply: func(params: %apply-params) -> result<json, action-error>;
+
+    record %carry-params {
+        %person: string,
+        %carry: bool,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Copy a record's highlights to its linked source, or take them back.
+    /// Mutates.
+    %carry: func(params: %carry-params) -> result<json, action-error>;
+}
+
+interface %review-links {
+    use types.{json, action-error};
+
+    record %changes-params {
+        %review-id: string,
+        %since: option<f64>,
+        %workspace-id: string,
+    }
+
+    /// Read which linked records' sources changed since a stamp.
+    %changes: func(params: %changes-params) -> result<json, action-error>;
+
+    record %confirm-params {
+        %person: string,
+        %origin: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// Confirm that a record is a library source.
+    /// Mutates.
+    %confirm: func(params: %confirm-params) -> result<json, action-error>;
+
+    record %diff-params {
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Compare a record's details with its linked source's; null when it is not linked.
+    %diff: func(params: %diff-params) -> result<json, action-error>;
+
+    record %for-source-params {
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the review records linked to an explicit library source.
+    %for-source: func(params: %for-source-params) -> result<json, action-error>;
+
+    record %link-params {
+        %person: string,
+        %row-ids: list<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Link records to library sources, adding them where needed.
+    /// Mutates.
+    %link: func(params: %link-params) -> result<json, action-error>;
+
+    record %pending-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Count each linked record's differences from its source.
+    %pending: func(params: %pending-params) -> result<json, action-error>;
+
+    record %refresh-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Link records to the library sources that are the same work and report conflicts.
+    /// Mutates.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+
+    record %reject-params {
+        %person: string,
+        %origin: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// Reject a suggestion that a record is a library source.
+    /// Mutates.
+    %reject: func(params: %reject-params) -> result<json, action-error>;
+
+    record %suggestions-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List records likely in the library already, to confirm.
+    %suggestions: func(params: %suggestions-params) -> result<json, action-error>;
+
+    record %suggestions-for-source-params {
+        %source-id: string,
+        %workspace-id: string,
+    }
+
+    /// List review records that may be an explicit library source, to confirm or reject.
+    %suggestions-for-source: func(params: %suggestions-for-source-params) -> result<json, action-error>;
+
+    record %take-params {
+        %person: string,
+        %fields: json,
+        %origin: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Take chosen fields from a record or its linked source into the other.
+    /// Mutates.
+    %take: func(params: %take-params) -> result<json, action-error>;
+
+    record %undo-params {
+        %person: string,
+        %redo: option<bool>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Undo (or redo) the latest link change.
+    /// Mutates.
+    %undo: func(params: %undo-params) -> result<json, action-error>;
+
+    record %unlink-params {
+        %person: string,
+        %origin: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Unlink a record from its library source.
+    /// Mutates.
+    %unlink: func(params: %unlink-params) -> result<json, action-error>;
+}
+
+interface %review-migrate {
+    use types.{json, action-error};
+
+    record %preview-params {
+        %review-id: string,
+        %text: option<string>,
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// Read another tool's export (Covidence, Rayyan) before migrating it.
+    %preview: func(params: %preview-params) -> result<json, action-error>;
+}
+
+interface %review-outbox {
+    use types.{json, action-error};
+
+    record %put-params {
+        %workspace-id: string,
+        %block: json,
+        %target: option<json>,
+    }
+
+    /// Put a review output (its block: HTML, text, LaTeX or TikZ, SVG or PNG image, marker, link) in the browser bridge's outbox; the paired extension takes it, inserts it into the open document and acknowledges it.
+    /// Mutates.
+    %put: func(params: %put-params) -> result<json, action-error>;
+
+    record %status-params {
+        %workspace-id: string,
+        %id: string,
+    }
+
+    /// Read whether the browser took an output from the outbox: pending, inserted, failed or expired, with what the extension said.
+    %status: func(params: %status-params) -> result<json, action-error>;
+}
+
+interface %review-output {
+    use types.{json, action-error};
+
+    record %insert-params {
+        %workspace-id: string,
+        %review-id: string,
+        %output: json,
+        %target: option<string>,
+        %anchor: option<string>,
+    }
+
+    /// Render an output for a document and record where it was placed, so refresh can replace it.
+    /// Mutates.
+    %insert: func(params: %insert-params) -> result<json, action-error>;
+
+    record %refresh-params {
+        %workspace-id: string,
+        %review-id: string,
+        %document: string,
+        %target: option<string>,
+    }
+
+    /// Render every marked output of the review in a document's text again and replace it.
+    %refresh: func(params: %refresh-params) -> result<json, action-error>;
+
+    record %render-params {
+        %workspace-id: string,
+        %review-id: string,
+        %output: json,
+        %target: option<string>,
+    }
+
+    /// Render a PRISMA diagram, table, figure or snippet for a target (docx, note, latex, googleDocs, generic).
+    %render: func(params: %render-params) -> result<json, action-error>;
+
+    record %snippet-params {
+        %workspace-id: string,
+        %review-id: string,
+        %section: string,
+    }
+
+    /// A commonly worded methods or results paragraph filled from the review.
+    %snippet: func(params: %snippet-params) -> result<json, action-error>;
+}
+
+interface %review-pilot {
+    use types.{json, action-error};
+
+    record %create-params {
+        %person: string,
+        %name: option<string>,
+        %review-id: string,
+        %reviewers: list<string>,
+        %size: f64,
+        %phase: json,
+        %workspace-id: string,
+    }
+
+    /// Draw a screening pilot of a size for reviewers at a phase.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+
+    record %set-params {
+        %person: string,
+        %open: option<bool>,
+        %pilot-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Open or close a screening pilot.
+    /// Mutates.
+    %set: func(params: %set-params) -> result<json, action-error>;
+}
+
+interface %review-protocol {
+    use types.{json, action-error};
+
+    record %criteria-params {
+        %question: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Suggest criteria for a question, one per element of its framework.
+    %criteria: func(params: %criteria-params) -> result<json, action-error>;
+
+    record %doc-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the protocol as a document.
+    %doc: func(params: %doc-params) -> result<json, action-error>;
+
+    record %impact-params {
+        %protocol: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Report what saving a protocol would change: a new version and how many decisions it affects.
+    %impact: func(params: %impact-params) -> result<json, action-error>;
+
+    record %register-params {
+        %person: string,
+        %registration: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Record the protocol's registration.
+    /// Mutates.
+    %register: func(params: %register-params) -> result<json, action-error>;
+
+    record %save-params {
+        %person: string,
+        %note: option<string>,
+        %protocol: json,
+        %rescreen: option<bool>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save the full protocol, as a new version when screening has begun, optionally flagging decisions to screen again.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %template-params {
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Parse a protocol template's text.
+    %template: func(params: %template-params) -> result<json, action-error>;
+
+    record %unregister-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Remove the protocol's registration.
+    /// Mutates.
+    %unregister: func(params: %unregister-params) -> result<json, action-error>;
+}
+
+interface %review-reader {
+    use types.{json, action-error};
+
+    record %follow-params {
+        %workspace-id: string,
+        %hashes: list<string>,
+    }
+
+    /// Which of the given full-text files a linked record and source no longer share, and the file each now reads (open readers follow it).
+    %follow: func(params: %follow-params) -> result<json, action-error>;
+}
+
+interface %review-records {
+    use types.{json, action-error};
+
+    record %add-params {
+        %workspace-id: string,
+        %review-id: string,
+        %records: json,
+        %label: option<string>,
+        %kind: option<json>,
+        %query: option<string>,
+    }
+
+    /// Add records (title, authors, year, venue, doi, abstract, ids) as one search of the given kind.
+    /// Mutates.
+    %add: func(params: %add-params) -> result<json, action-error>;
+
+    record %add-from-library-params {
+        %workspace-id: string,
+        %review-id: string,
+        %source-ids: list<string>,
+        %label: option<string>,
+    }
+
+    /// Add library sources to the review as records bound to them.
+    /// Mutates.
+    %add-from-library: func(params: %add-from-library-params) -> result<json, action-error>;
+
+    record %edit-params {
+        %person: string,
+        %fields: json,
+        %row-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Edit a record's metadata fields.
+    /// Mutates.
+    %edit: func(params: %edit-params) -> result<json, action-error>;
+
+    record %enrich-params {
+        %person: string,
+        %fields: json,
+        %from: option<string>,
+        %row-id: string,
+        %replace: option<bool>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Fill a record's fields from a lookup, optionally replacing what it has.
+    /// Mutates.
+    %enrich: func(params: %enrich-params) -> result<json, action-error>;
+
+    record %fill-missing-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Fill records' missing details from their duplicates and the library.
+    /// Mutates.
+    %fill-missing: func(params: %fill-missing-params) -> result<json, action-error>;
+
+    record %flags-clear-params {
+        %person: string,
+        %row-ids: list<string>,
+        %review-id: string,
+        %phase: json,
+        %workspace-id: string,
+    }
+
+    /// Clear records' flags to screen again at a phase.
+    /// Mutates.
+    %flags-clear: func(params: %flags-clear-params) -> result<json, action-error>;
+
+    record %import-file-params {
+        %person: string,
+        %batch: option<json>,
+        %file-name: option<string>,
+        %review-id: string,
+        %text: option<string>,
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// Import a records file's records (RIS, BibTeX, EndNote, PubMed, MODS, CSV, CSL-JSON) as a search.
+    /// Mutates.
+    %import-file: func(params: %import-file-params) -> result<json, action-error>;
+
+    record %import-inbox-params {
+        %person: string,
+        %batch: option<json>,
+        %ids: option<list<string>>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Import Inbox items as a search.
+    /// Mutates.
+    %import-inbox: func(params: %import-inbox-params) -> result<json, action-error>;
+
+    record %import-library-params {
+        %person: string,
+        %batch: option<json>,
+        %ids: option<list<string>>,
+        %query: option<json>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Import library sources, by ids or a library query, as a search.
+    /// Mutates.
+    %import-library: func(params: %import-library-params) -> result<json, action-error>;
+
+    record %labels-params {
+        %person: string,
+        %add: option<list<string>>,
+        %row-ids: list<string>,
+        %remove: option<list<string>>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Add and remove labels on records.
+    /// Mutates.
+    %labels: func(params: %labels-params) -> result<json, action-error>;
+
+    record %list-params {
+        %query: option<json>,
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// List records matching a query as a person sees them (blind entries hidden).
+    %list: func(params: %list-params) -> result<json, action-error>;
+
+    record %note-params {
+        %person: string,
+        %note-id: option<string>,
+        %row-id: string,
+        %review-id: string,
+        %text: string,
+        %workspace-id: string,
+    }
+
+    /// Add a note to a record, or replace one by its id.
+    /// Mutates.
+    %note: func(params: %note-params) -> result<json, action-error>;
+
+    record %origin-params {
+        %person: string,
+        %group: option<string>,
+        %name: option<string>,
+        %row-ids: list<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Set where records came from; an empty group clears it.
+    /// Mutates.
+    %origin: func(params: %origin-params) -> result<json, action-error>;
+
+    record %preview-file-params {
+        %file-name: option<string>,
+        %review-id: string,
+        %text: option<string>,
+        %workspace-id: string,
+        %path: option<string>,
+    }
+
+    /// Read a records file's format, count and first records without importing it.
+    %preview-file: func(params: %preview-file-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %person: string,
+        %reason: option<string>,
+        %row-ids: list<string>,
+        %removed: option<bool>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Remove records from the review with a reason, or restore them.
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %retrieval-params {
+        %workspace-id: string,
+        %review-id: string,
+        %row-id: string,
+        %status: json,
+    }
+
+    /// Mark a record's full text as found, requested or not retrieved.
+    /// Mutates.
+    %retrieval: func(params: %retrieval-params) -> result<json, action-error>;
+
+    record %study-link-params {
+        %person: string,
+        %row-id: string,
+        %review-id: string,
+        %study-of: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Mark a record as a report of another record's study, or unlink it with null.
+    /// Mutates.
+    %study-link: func(params: %study-link-params) -> result<json, action-error>;
+}
+
+interface %review-report {
+    use types.{json, action-error};
+
+    record %export-params {
+        %kind: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Export a reporting document of a kind.
+    %export: func(params: %export-params) -> result<json, action-error>;
+}
+
+interface %review-rob {
+    use types.{json, action-error};
+
+    record %analyse-params {
+        %mode: string,
+        %options: option<json>,
+        %outcome: string,
+        %review-id: string,
+        %subgroups: bool,
+        %timepoint: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Pool an outcome by risk of bias (subgroups or restriction).
+    %analyse: func(params: %analyse-params) -> result<json, action-error>;
+
+    record %answer-params {
+        %workspace-id: string,
+        %review-id: string,
+        %tool-id: string,
+        %row-id: string,
+        %person: string,
+        %item: string,
+        %value: option<string>,
+    }
+
+    /// Answer one signalling question; the domain and overall suggestions follow.
+    /// Mutates.
+    %answer: func(params: %answer-params) -> result<json, action-error>;
+
+    record %assessment-params {
+        %result: option<string>,
+        %review-id: string,
+        %study-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read a study result's risk-of-bias assessment of the assessor model as a person sees it.
+    %assessment: func(params: %assessment-params) -> result<json, action-error>;
+
+    record %assessments-params {
+        %workspace-id: string,
+        %review-id: string,
+        %tool-id: string,
+    }
+
+    /// Every study's answers, suggestions and judgements for a tool.
+    %assessments: func(params: %assessments-params) -> result<json, action-error>;
+
+    record %classic-answer-params {
+        %person: string,
+        %domain: string,
+        %question: option<string>,
+        %reason: option<string>,
+        %result: option<string>,
+        %review-id: string,
+        %study-id: string,
+        %support: option<string>,
+        %value: string,
+        %workspace-id: string,
+    }
+
+    /// Answer a domain's signalling question (or the domain) for a study result as one of several assessors.
+    /// Mutates.
+    %classic-answer: func(params: %classic-answer-params) -> result<json, action-error>;
+
+    record %classic-setup-params {
+        %person: string,
+        %review-id: string,
+        %setup: option<json>,
+        %workspace-id: string,
+    }
+
+    /// Set the assessor model's tool, assessors and blinding.
+    /// Mutates.
+    %classic-setup: func(params: %classic-setup-params) -> result<json, action-error>;
+
+    record %classic-tools-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List the assessor model's tools: the shipped ones, the review's own and a blank one.
+    %classic-tools: func(params: %classic-tools-params) -> result<json, action-error>;
+
+    record %complete-params {
+        %person: string,
+        %complete: bool,
+        %result: option<string>,
+        %review-id: string,
+        %study-id: string,
+        %workspace-id: string,
+    }
+
+    /// Mark a study's assessment complete or not.
+    /// Mutates.
+    %complete: func(params: %complete-params) -> result<json, action-error>;
+
+    record %evidence-params {
+        %person: string,
+        %evidence: option<json>,
+        %removed: option<bool>,
+        %result: option<string>,
+        %review-id: string,
+        %study-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save or remove a quote supporting a domain's judgement.
+    /// Mutates.
+    %evidence: func(params: %evidence-params) -> result<json, action-error>;
+
+    record %final-params {
+        %person: string,
+        %domain: string,
+        %note: option<string>,
+        %result: option<string>,
+        %review-id: string,
+        %study-id: string,
+        %value: string,
+        %workspace-id: string,
+    }
+
+    /// Set a domain's consensus judgement between assessors, with a note.
+    /// Mutates.
+    %final: func(params: %final-params) -> result<json, action-error>;
+
+    record %judge-params {
+        %workspace-id: string,
+        %review-id: string,
+        %tool-id: string,
+        %row-id: string,
+        %person: string,
+        %domain: string,
+        %level: option<string>,
+        %reason: option<string>,
+        %support: option<string>,
+    }
+
+    /// A domain's or the overall judgement; differing from the algorithm's suggestion needs a reason.
+    /// Mutates.
+    %judge: func(params: %judge-params) -> result<json, action-error>;
+
+    record %migrate-params {
+        %person: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Move earlier risk-of-bias assessments to the current model (there are none: answers nothing to migrate).
+    /// Mutates.
+    %migrate: func(params: %migrate-params) -> result<json, action-error>;
+
+    record %overview-params {
+        %review-id: string,
+        %person: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Read every study's risk-of-bias assessments of the assessor model (several assessors, blinding) as a person sees them.
+    %overview: func(params: %overview-params) -> result<json, action-error>;
+
+    record %plots-params {
+        %options: option<json>,
+        %result: option<string>,
+        %review-id: string,
+        %tool-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the traffic-light and summary plots of the assessor model for a tool and result.
+    %plots: func(params: %plots-params) -> result<json, action-error>;
+
+    record %report-params {
+        %workspace-id: string,
+        %review-id: string,
+        %tool-id: string,
+        %detail: option<bool>,
+    }
+
+    /// A report citing the tool (token, reference, licence, link) with each study's judgements.
+    %report: func(params: %report-params) -> result<json, action-error>;
+
+    record %setup-params {
+        %workspace-id: string,
+        %review-id: string,
+        %tool-id: string,
+    }
+
+    /// Create the tool's database for the review, add the included studies and the tool's reference to the library.
+    /// Mutates.
+    %setup: func(params: %setup-params) -> result<json, action-error>;
+
+    record %study-params {
+        %person: string,
+        %plan: json,
+        %review-id: string,
+        %study-id: string,
+        %workspace-id: string,
+    }
+
+    /// Set a study's risk-of-bias tool and results to assess.
+    /// Mutates.
+    %study: func(params: %study-params) -> result<json, action-error>;
+
+    record %tool-params {
+        %workspace-id: string,
+        %tool-id: string,
+        %review-id: option<string>,
+    }
+
+    /// A tool's package: domains, items, answer options, levels, algorithms, citation and licence. With a review, also its own saved tools.
+    %tool: func(params: %tool-params) -> result<json, action-error>;
+
+    record %tool-delete-params {
+        %person: string,
+        %review-id: string,
+        %tool-id: string,
+        %workspace-id: string,
+    }
+
+    /// Delete a custom risk-of-bias tool.
+    /// Mutates.
+    %tool-delete: func(params: %tool-delete-params) -> result<json, action-error>;
+
+    record %tool-save-params {
+        %person: string,
+        %review-id: string,
+        %tool: json,
+        %workspace-id: string,
+    }
+
+    /// Save a custom risk-of-bias tool (a package the user owns).
+    /// Mutates.
+    %tool-save: func(params: %tool-save-params) -> result<json, action-error>;
+
+    record %tools-params {
+        %workspace-id: string,
+        %review-id: option<string>,
+    }
+
+    /// The shipped risk-of-bias and appraisal tools with their citation and licence; with a review, also the tools saved in it.
+    %tools: func(params: %tools-params) -> result<json, action-error>;
+}
+
+interface %review-runtime {
+    use types.{json, action-error};
+
+    record %detect-params {
+        %workspace-id: string,
+        %runner: json,
+    }
+
+    /// Which R or Python Key would use, its version and the packages it has.
+    %detect: func(params: %detect-params) -> result<json, action-error>;
+
+    record %prepare-params {
+        %workspace-id: string,
+        %review-id: string,
+        %analysis-id: string,
+        %runner: json,
+        %confirm: option<bool>,
+    }
+
+    /// Without confirm: the plan (what would be installed, into the project only). With confirm: run it as a job.
+    /// Mutates.
+    %prepare: func(params: %prepare-params) -> result<json, action-error>;
+}
+
+interface %review-search {
+    use types.{json, action-error};
+
+    record %import-params {
+        %workspace-id: string,
+        %review-id: string,
+        %run-id: string,
+        %label: option<string>,
+    }
+
+    /// Add a literature search run's records to the review, deduplicated against its records and the library.
+    /// Mutates.
+    %import: func(params: %import-params) -> result<json, action-error>;
+
+    record %import-run-params {
+        %person: string,
+        %batch: option<json>,
+        %keys: option<list<string>>,
+        %only-new: option<bool>,
+        %review-id: string,
+        %run-id: string,
+        %search-id: option<string>,
+        %workspace-id: string,
+    }
+
+    /// Import a database search run's works (all, or the given work keys; only new ones for an update search).
+    /// Mutates.
+    %import-run: func(params: %import-run-params) -> result<json, action-error>;
+
+    record %origin-params {
+        %person: string,
+        %batch-id: string,
+        %group: option<string>,
+        %name: option<string>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Set where a search's records came from (PRISMA group and name).
+    /// Mutates.
+    %origin: func(params: %origin-params) -> result<json, action-error>;
+
+    record %peer-review-params {
+        %person: string,
+        %entry: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save or delete a search peer-review entry; answers its id.
+    /// Mutates.
+    %peer-review: func(params: %peer-review-params) -> result<json, action-error>;
+
+    record %prior-params {
+        %person: string,
+        %entry: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save or delete a prior-work entry; answers its id.
+    /// Mutates.
+    %prior: func(params: %prior-params) -> result<json, action-error>;
+
+    record %remove-params {
+        %person: string,
+        %batch-id: string,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Remove an imported search's records from every count (they stay, marked removed).
+    /// Mutates.
+    %remove: func(params: %remove-params) -> result<json, action-error>;
+
+    record %report-params {
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Read the PRISMA-S search report: sources, peer review and prior work.
+    %report: func(params: %report-params) -> result<json, action-error>;
+
+    record %runs-params {
+        %limit: option<f64>,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// List recent database search runs to import from.
+    %runs: func(params: %runs-params) -> result<json, action-error>;
+
+    record %save-params {
+        %person: string,
+        %review-id: string,
+        %search: json,
+        %workspace-id: string,
+    }
+
+    /// Record a database search strategy with the review.
+    /// Mutates.
+    %save: func(params: %save-params) -> result<json, action-error>;
+
+    record %source-params {
+        %person: string,
+        %detail: json,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Save a search source's details.
+    /// Mutates.
+    %source: func(params: %source-params) -> result<json, action-error>;
+}
+
+interface %review-studies {
+    use types.{json, action-error};
+
+    record %export-params {
+        %format: string,
+        %review-id: string,
+        %which: string,
+        %workspace-id: string,
+    }
+
+    /// Export included, excluded or all studies as RIS, BibTeX or CSV.
+    %export: func(params: %export-params) -> result<json, action-error>;
+}
+
+interface %review-xpilot {
+    use types.{json, action-error};
+
+    record %close-params {
+        %person: string,
+        %pilot-id: string,
+        %piloted: bool,
+        %review-id: string,
+        %workspace-id: string,
+    }
+
+    /// Close an extraction pilot, as piloted or not.
+    /// Mutates.
+    %close: func(params: %close-params) -> result<json, action-error>;
+
+    record %create-params {
+        %person: string,
+        %extractors: list<string>,
+        %form-ids: list<string>,
+        %review-id: string,
+        %size: f64,
+        %workspace-id: string,
+    }
+
+    /// Draw an extraction pilot of a size for extractors and forms.
+    /// Mutates.
+    %create: func(params: %create-params) -> result<json, action-error>;
+}
+
 interface %scheduler-activity {
     use types.{json, action-error};
 
@@ -5179,6 +6301,11 @@ world catalogue {
     import %annotation-highlight;
     import %database;
     import %database-formula;
+    import %feeds;
+    import %feeds-environment;
+    import %feeds-opml;
+    import %feeds-retention;
+    import %feeds-subscription;
     import %fill;
     import %fill-cell;
     import %fill-driver;
@@ -5222,7 +6349,6 @@ world catalogue {
     import %library-reading;
     import %library-record;
     import %library-relation;
-    import %library-review;
     import %library-scholarly;
     import %library-source;
     import %library-summary;
@@ -5235,6 +6361,21 @@ world catalogue {
     import %library-workspace;
     import %library-zotero;
     import %link;
+    import %literature-connector;
+    import %literature-estimate;
+    import %literature-options;
+    import %literature-problem;
+    import %literature-query;
+    import %literature-recall;
+    import %literature-record;
+    import %literature-report;
+    import %literature-result;
+    import %literature-run;
+    import %literature-saved;
+    import %literature-search;
+    import %literature-strategy;
+    import %literature-term;
+    import %literature-translation;
     import %metadata;
     import %metadata-citations-by-year;
     import %metadata-metrics;
@@ -5248,6 +6389,34 @@ world catalogue {
     import %plugin-data-field;
     import %plugin-data-record;
     import %plugin-data-upgrade;
+    import %review;
+    import %review-ai;
+    import %review-analyses;
+    import %review-analysis;
+    import %review-chase;
+    import %review-checklist;
+    import %review-conduct;
+    import %review-contacts;
+    import %review-duplicates;
+    import %review-extraction;
+    import %review-forms;
+    import %review-fulltext;
+    import %review-grade;
+    import %review-highlights;
+    import %review-links;
+    import %review-migrate;
+    import %review-outbox;
+    import %review-output;
+    import %review-pilot;
+    import %review-protocol;
+    import %review-reader;
+    import %review-records;
+    import %review-report;
+    import %review-rob;
+    import %review-runtime;
+    import %review-search;
+    import %review-studies;
+    import %review-xpilot;
     import %scheduler-activity;
     import %scheduler-limits;
     import %scheduler-plugin;

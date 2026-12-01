@@ -553,7 +553,7 @@ input.kx-settings-select::placeholder {
   --light-panel: #ffffff;
   --dark-bg: #1c1c1e;
   --dark-panel: #3a3a3c;
-  --preview-accent: #0a6cff;
+  --preview-accent: var(--kx-accent);
   position: relative;
   display: block;
   width: 100px;

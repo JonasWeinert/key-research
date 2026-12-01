@@ -10,6 +10,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
+import { useTokenPx } from "./theme/token-px";
 import {
   forwardRef,
   useCallback,
@@ -114,19 +116,39 @@ export function DatabaseToolbar<T>({
   /** What the rows can be grouped by; no Group menu without. */
   groupFields?: [string, string][];
 }) {
+  const shownLayouts = LAYOUTS.filter(([id]) => layouts.includes(id));
+  // One line at any pane width: labels go first, then Columns, Group and Sort move into the
+  // More menu; the layout switch is the last to go, and lists its choices there.
   return (
-    <>
-      {groupFields && state.layout !== "grid" && <DatabaseGroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />}
-      <DatabaseSortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
-      {state.layout === "table" && <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
-      <div className="kx-segmented" role="group" aria-label="Layout">
-        {LAYOUTS.filter(([id]) => layouts.includes(id)).map(([id, label, icon]) => (
-          <Button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
-            <Icon name={icon} size={15} />
-          </Button>
-        ))}
-      </div>
-    </>
+    <OverflowToolbar label="View options" className="kx-view-controls">
+      {groupFields && state.layout !== "grid" && (
+        <OverflowItem id="group" priority={3} collapse="icon" label="Group…" icon={<Icon name="layers" size={13} />}>
+          <DatabaseGroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />
+        </OverflowItem>
+      )}
+      <OverflowItem id="sort" priority={2} collapse="icon" label="Sort…" icon={<Icon name="sort" size={13} />}>
+        <DatabaseSortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
+      </OverflowItem>
+      {state.layout === "table" && (
+        <OverflowItem id="columns" priority={4} collapse="icon" label="Columns…" icon={<Icon name="columns" size={13} />}>
+          <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />
+        </OverflowItem>
+      )}
+      <OverflowItem
+        id="layout"
+        priority={1}
+        label="View as"
+        menu={shownLayouts.map(([id, label, icon]) => ({ id: `layout-${id}`, label, icon: <Icon name={icon} size={13} />, checked: state.layout === id, onSelect: () => onChange({ layout: id }), section: "View as" }))}
+      >
+        <div className="kx-segmented" role="group" aria-label="Layout">
+          {shownLayouts.map(([id, label, icon]) => (
+            <Button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
+              <Icon name={icon} size={15} />
+            </Button>
+          ))}
+        </div>
+      </OverflowItem>
+    </OverflowToolbar>
   );
 }
 
@@ -175,7 +197,7 @@ export function DatabaseGroupMenu({ group, fields, onChange }: { group?: string;
       summary={
         <>
           <Icon name="layers" size={14} />
-          <span>{current ? current[1] : "Group"}</span>
+          <span data-ovf-label>{current ? current[1] : "Group"}</span>
         </>
       }
     >
@@ -207,8 +229,8 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
       summary={
         <>
           <Icon name="sort" size={14} />
-          <span>{sorts.length ? label(sorts[0].field) : "Sort"}</span>
-          {sorts.length > 1 && <span className="kx-count">+{sorts.length - 1}</span>}
+          <span data-ovf-label>{sorts.length ? label(sorts[0].field) : "Sort"}</span>
+          {sorts.length > 1 && <span className="kx-count" data-ovf-label>+{sorts.length - 1}</span>}
         </>
       }
     >
@@ -287,7 +309,7 @@ export function DatabaseColumnMenu<T>({
       summary={
         <>
           <Icon name="columns" size={14} />
-          Columns
+          <span data-ovf-label>Columns</span>
           {indicateChanges && changed > 0 && <span className="kx-count">{changed}</span>}
         </>
       }
@@ -424,7 +446,7 @@ interface Props<T> {
 }
 
 type Slot = { header: string; row: number } | { header?: undefined; row: number };
-const GROUP_HEAD = 34;
+// Table rows and group heads follow the mode's table row (--kx-row-h-table); these are fallbacks.
 
 const TABLE_ROW = 34;
 const CARD_MIN = 158;
@@ -461,7 +483,7 @@ function DatabaseViewInner<T>(
     rowAttrs,
     renderListRow,
     managedListRows,
-    listRowHeight = 58,
+    listRowHeight: listRowHeightProp,
     renderCard,
     cardSize,
     onRange,
@@ -501,11 +523,16 @@ function DatabaseViewInner<T>(
   const rangeGroups = layout !== "grid" ? range?.groups ?? [] : [];
   const groupedLayout = useMemo(() => rangeLayout(rangeGroups, range?.collapsedGroups), [rangeGroups, range?.collapsedGroups]);
   const count = slots ? slots.length : layout === "grid" ? Math.ceil(rowCount / perRow) : rangeGroups.length ? groupedLayout.count : rowCount;
-  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? TABLE_ROW : listRowHeight;
+  // List rows default to the library row height of the theme's mode (--kx-row-h-library).
+  const libraryRow = useTokenPx("--kx-row-h-library", 56);
+  const listRowHeight = listRowHeightProp ?? libraryRow;
+  const tableRow = useTokenPx("--kx-row-h-table", TABLE_ROW);
+  const groupHead = tableRow;
+  const size = layout === "grid" ? (cardSize?.height ?? CARD_HEIGHT) : layout === "table" ? tableRow : listRowHeight;
   const virtualizer = useVirtualizer({
     count,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? GROUP_HEAD : size),
+    estimateSize: (index) => (slots?.[index]?.header !== undefined || (rangeGroups.length > 0 && groupedLayout.slotAt(index).kind === "group") ? groupHead : size),
     overscan: layout === "grid" ? 3 : 12,
     paddingStart: layout === "grid" ? 14 : 0,
     scrollMargin: 0,
@@ -513,7 +540,7 @@ function DatabaseViewInner<T>(
   useEffect(() => {
     virtualizer.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, perRow, size, slots, range?.groups, range?.collapsedGroups]);
+  }, [layout, perRow, size, groupHead, slots, range?.groups, range?.collapsedGroups]);
   const slotOf = (index: number) => (slots ? Math.max(0, slots.findIndex((s) => s.header === undefined && s.row === index)) : rangeGroups.length ? groupedLayout.slotFor(index) : Math.floor(index / perRow));
   useImperativeHandle(
     ref,
@@ -621,6 +648,8 @@ function DatabaseViewInner<T>(
         }
       }}
       data-layout={layout}
+      // Scrolled sideways: the pinned columns draw their edge over what passes under them.
+      onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled-x", event.currentTarget.scrollLeft > 0)}
     >
       {!rowCount && empty && !(range && (table || (layout === "list" && managedListRows))) ? (
         empty
@@ -648,7 +677,7 @@ function DatabaseViewInner<T>(
               }
               if (rangeGroups.length) {
                 const entry = groupedLayout.slotAt(item.index);
-                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
+                if (entry.kind === "group") return <div key={`group:${item.index}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: groupHead, width: table ? tableWidth : undefined }}>
                   {range?.onToggleGroup ? <Button type="button" className="kx-db-group-toggle" aria-expanded={!range.collapsedGroups?.has(rangeGroupKey(entry.group.value))} onClick={() => range.onToggleGroup?.(entry.group)}>
                     <Icon name={range.collapsedGroups?.has(rangeGroupKey(entry.group.value)) ? "chevronRight" : "chevronDown"} size={14} />
                     {range.renderGroup ? range.renderGroup(entry.group) : String(entry.group.value ?? "Empty")}
@@ -662,7 +691,7 @@ function DatabaseViewInner<T>(
               if (!row) return null;
               if (slot?.header !== undefined)
                 return (
-                  <div key={`group:${slot.header}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: GROUP_HEAD, width: table ? tableWidth : undefined }}>
+                  <div key={`group:${slot.header}`} className="kx-db-group-head" role="presentation" style={{ transform: `translateY(${item.start}px)`, height: groupHead, width: table ? tableWidth : undefined }}>
                     {renderGroup ? renderGroup(slot.header, row) : slot.header}
                   </div>
                 );

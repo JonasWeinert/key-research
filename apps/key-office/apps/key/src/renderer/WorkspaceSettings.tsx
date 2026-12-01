@@ -12,7 +12,6 @@ import { useContributionPoint } from "./contributions/registry";
 import { workspaceSettings, type BatteryMode, type WorkspaceSettingsPatch, type WorkspaceSettingsState } from "./workspace-settings-api";
 import { ADD_MODES } from "./add-from-source";
 import CitationSettings from "./CitationSettings";
-import { CitationKeySettings } from "./citation-keys";
 import { MarkdownExportSettings } from "./markdown-export";
 import { FileSettings } from "./file-names";
 import MergeReview from "./MergeReview";
@@ -144,7 +143,8 @@ export default function WorkspaceSettings({
         {current === "citations" && (
           <>
             <CitationStyle invoke={invoke} workspaceId={id} ws={ws} />
-            <CitationKeySettings invoke={invoke} workspaceId={id} />
+            {/* Citation keys (org.key.citations), then automatic exports (org.key.bibtex, gone while it is off). */}
+            {contributedSettingsSections("workspace", "citations").map(({ id: key, render }) => <Fragment key={key}>{render({ workspaces, workspaceId: id, invoke, info, settings, onSettings, onWorkspace, onWorkspacesChanged })}</Fragment>)}
           </>
         )}
         {current === "markdown" && <MarkdownExportSettings invoke={invoke} workspaceId={id} />}

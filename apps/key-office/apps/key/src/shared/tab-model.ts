@@ -322,10 +322,12 @@ export function layoutGroups(groups: Pick<TabGroup, "id" | "size">[], rect: Rect
   return { groups: laidOut, sashes };
 }
 
-/** A group's content: below its tab strip. */
-export function groupBody<R extends Rect>(group: R): R {
-  const strip = Math.min(TAB_STRIP_HEIGHT, group.height);
-  return { ...group, y: group.y + strip, height: group.height - strip };
+/** A group's content: below its tab strip (or header), inset on its sides and bottom when
+ * the layout puts the content on a card (shared/shell-layout.ts `groupChrome`). */
+export function groupBody<R extends Rect>(group: R, chrome: { strip: number; inset: number } = { strip: TAB_STRIP_HEIGHT, inset: 0 }): R {
+  const strip = Math.min(chrome.strip, group.height);
+  const inset = Math.max(0, Math.min(chrome.inset, Math.floor(group.width / 4)));
+  return { ...group, x: group.x + inset, y: group.y + strip, width: Math.max(0, group.width - 2 * inset), height: Math.max(0, group.height - strip - inset) };
 }
 
 /** New sizes after dragging the sash between group `index` and the next to `x` (pixels from

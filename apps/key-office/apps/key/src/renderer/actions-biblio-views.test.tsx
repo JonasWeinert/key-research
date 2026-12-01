@@ -9,6 +9,8 @@ vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: Reac
 vi.mock("./item-actions", async original => ({ ...(await original<typeof import("./item-actions")>()), toast: vi.fn() }));
 import { BiblioSheets, openBibExport, openBibImport } from "./BiblioSheets";
 import { CitationKeyRow, CitationKeySettings, copyCitation } from "./citation-keys";
+import { provideSeam } from "./contributions/seams";
+import { AutoExportSettings, autoExportSeam } from "../../../../../../plugins/org.key.bibtex/ui/auto-export";
 import { actionHost, ITEM13_ROUTES } from "./test-action-host";
 import type { Invoke, Source } from "./library-api";
 
@@ -67,6 +69,8 @@ it("previews, imports and undoes a bibliography file in the named workspace", as
 
 it("copies, exports and keeps a bibliography exported from the export sheet", async () => {
   const fixture = host();
+  // "Keep exported…" is BibTeX files' (org.key.bibtex), through its seam.
+  const unprovide = provideSeam("org.key.bibtex", "org.key.bibtex.autoExport", autoExportSeam);
   await act(async () => root.render(<BiblioSheets invoke={fixture.invoke} workspaceId={ws} />));
   await act(async () => openBibExport({})); await flush();
   await act(async () => button("Copy").click()); await flush();
@@ -75,6 +79,7 @@ it("copies, exports and keeps a bibliography exported from the export sheet", as
   expect(fixture.of("store_biblio_export")[1].args).toMatchObject({ format: "bibtex", scope: {}, path: "/out/refs.bib" });
   await act(async () => button("Keep exported").click()); await flush();
   expect(fixture.of("store_autoexport_save")[0]).toEqual({ command: "store_autoexport_save", args: { target: { id: "", collectionId: null, format: "bibtex", path: "/out/refs.bib", options: expect.any(Object) } }, workspace: ws });
+  unprovide();
 });
 
 it("edits, pins and regenerates a source's key and copies references", async () => {
@@ -101,7 +106,7 @@ it("reads and previews the key pattern, applies it and runs and removes automati
   vi.useFakeTimers();
   const fixture = host();
   vi.stubGlobal("confirm", () => true);
-  await act(async () => root.render(<CitationKeySettings invoke={fixture.invoke} workspaceId={ws} />)); await flush();
+  await act(async () => root.render(<><CitationKeySettings invoke={fixture.invoke} workspaceId={ws} /><AutoExportSettings workspaceId={ws} /></>)); await flush();
   expect(fixture.of("store_citation_key_pattern")[0]).toEqual({ command: "store_citation_key_pattern", args: {}, workspace: ws });
   expect(fixture.of("store_autoexport_targets")[0]).toEqual({ command: "store_autoexport_targets", args: {}, workspace: ws });
   await act(async () => { await vi.advanceTimersByTimeAsync(250); }); await flush();

@@ -124,7 +124,8 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
   return (
     <section className="kx-highlights">
       <header className="kx-highlights-head">
-        <div>
+        <div className="kx-highlights-headline">
+        <div className="kx-highlights-title">
           <h1>Highlights</h1>
           <span className="kx-highlights-count">{rows ? `${shown.length} of ${rows.length}` : "Loading…"}</span>
         </div>
@@ -136,6 +137,7 @@ export default function HighlightsPage({ invoke, workspaceId }: { invoke: Invoke
           <button className="kx-highlights-toggle" aria-pressed={grouped} onClick={() => setGrouped(!grouped)}>
             {grouped ? "By source" : "Newest first"}
           </button>
+        </div>
         </div>
         <div className="kx-highlights-colors" role="group" aria-label="Colours">
           {present.map((color) => (

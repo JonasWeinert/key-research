@@ -567,9 +567,21 @@ impl Host {
         result.map(|r| (r, usage))
     }
 
+    /// Input larger than the sandbox takes is refused here, before it is copied into the guest:
+    /// it never reaches the plugin, starts no instance and counts as none of its crashes.
+    fn admit(&self, id: &str, bytes: usize) -> Result<(), CallError> {
+        let entry = self.entry(id)?;
+        let limit = Self::sandbox_limits(lock(&entry).limits).maximum_input_bytes;
+        if bytes > limit {
+            return Err(CallError::new("invalid_params", format!("The input for {id} is {bytes} bytes; a plugin takes at most {limit} bytes")));
+        }
+        Ok(())
+    }
+
     /// One of the plugin's own actions, as the kernel approved it.
     pub fn run_action(&self, id: &str, action: &str, params: &Value) -> Result<Value, CallError> {
         let params = params.to_string();
+        self.admit(id, action.len() + params.len())?;
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Plugin(p) => p.key_plugin_handlers().call_run_action(&mut live.store, action, &params),
             Bound::Listener(p) => p.key_plugin_handlers().call_run_action(&mut live.store, action, &params),
@@ -597,6 +609,7 @@ impl Host {
     pub fn run_hook(&self, id: &str, hook: &str, value: &Value) -> Result<Value, CallError> {
         use listener::exports::key::plugin::listeners::HookResult;
         let text = value.to_string();
+        self.admit(id, hook.len() + text.len())?;
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Listener(l) => l.key_plugin_listeners().call_on_hook(&mut live.store, hook, &text).map(Some),
             _ => Ok(None),
@@ -614,6 +627,7 @@ impl Host {
     /// Facts that passed the plugin's filters (K6), in journal order. Ok when it took them.
     pub fn deliver(&self, id: &str, events: &[Value]) -> Result<(), CallError> {
         let list: Vec<String> = events.iter().map(Value::to_string).collect();
+        self.admit(id, list.iter().map(String::len).sum())?;
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Listener(l) => l.key_plugin_listeners().call_on_events(&mut live.store, &list).map(Some),
             _ => Ok(None),
@@ -639,6 +653,7 @@ impl Host {
 
     /// Runs one extractor over a page snapshot (`metadata.extractors`).
     pub fn extract(&self, id: &str, page: &Snapshot) -> Result<Vec<Value>, CallError> {
+        self.admit(id, serde_json::to_string(page).map_or(usize::MAX, |s| s.len()))?;
         let snapshot = page.to_wit();
         let (r, _) = self.call(id, |live| match &live.bound {
             Bound::Extractor(x) => x.key_plugin_extract().call_extract(&mut live.store, &snapshot),

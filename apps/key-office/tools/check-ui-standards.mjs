@@ -9,7 +9,9 @@
 //   rows      a hovered or selected list/table row is a full-bleed band, never a rounded box
 //             (menus, popovers, palettes and sidebar source lists are exempt);
 //   controls  an enabled control (button, select, [role=button]) is never --kx-text-3, the
-//             disabled and decorative colour: quiet actions use --kx-text-2.
+//             disabled and decorative colour: quiet actions use --kx-text-2;
+//   panes     pane content is sized by its pane, never the window: no vw units (use cqi or
+//             the pane tiers, [data-pane-tier]); window-level shell rules say `ui-standards: allow`.
 // Only the diff is checked, so old lines never fail. A line or rule containing
 // `ui-standards: allow` (with a reason) is skipped. A stylesheet of document content (canvas
 // cards, the reading mode's reflowed text), whose type the standards exempt, says so once in
@@ -36,6 +38,9 @@ const FONT_SHORTHAND = /(?<![-\w])font\s*:\s*(?:[a-z0-9-]+\s+)*\d+(?:\.\d+)?px[\
 const RADIUS = /(?<![-\w])border(?:-[a-z]+)?-radius\s*:\s*([^;{}]+)/;
 const HEIGHT = /(?<![-\w])(?:min-|max-)?height\s*:\s*(\d+(?:\.\d+)?)px/;
 const PX = /(-?\d+(?:\.\d+)?)px\b/g;
+// Pane layout sized by the window: vw in a clamp(), or in padding, margin, gap or flex. Overlays
+// kept inside the window (`min(420px, calc(100vw - 16px))`) are window-level and fine.
+const VIEWPORT_WIDTH = /(?:clamp\([^;]*\d+(?:\.\d+)?vw|(?<![-\w])(?:padding|margin|gap|flex)(?:-[a-z-]+)?\s*:[^;]*\d+(?:\.\d+)?vw)/;
 
 export const onSpacingScale = (n) => Math.abs(n) < 2 || [2, 4, 6].includes(Math.abs(n)) || Math.abs(n) % 4 === 0;
 
@@ -57,6 +62,7 @@ export function lineProblems(line) {
     const n = Number(height[1]);
     if (n >= 16 && n <= 48 && n % 2 !== 0) problems.push(`off-grid height ${n}px (use --kx-control-h*/--kx-row-h* or the 4px grid)`);
   }
+  if (VIEWPORT_WIDTH.test(body)) problems.push("pane layout sized by the window (vw): size it by the pane with cqi or [data-pane-tier]");
   return problems;
 }
 

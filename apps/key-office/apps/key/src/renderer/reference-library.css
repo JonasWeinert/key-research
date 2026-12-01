@@ -54,10 +54,32 @@
   justify-content: flex-end;
   min-width: 0;
 }
-/* Buttons beside the search field never wrap their label; the search field gives way instead. */
-.kx-library .kx-page-actions > :not(.kx-search) {
-  flex: none;
+/* Buttons beside the search field never wrap their label; the search field gives way first,
+   then "Add web or media…" drops its label and then goes into the More menu (OverflowToolbar). */
+.kx-library .kx-page-actions {
+  gap: 8px;
+}
+.kx-library .kx-page-actions .kx-page-action {
   white-space: nowrap;
+}
+.kx-library .kx-page-actions > .kx-search-item {
+  flex: 0 1 340px;
+}
+.kx-library .kx-page-actions > .kx-search-item > .kx-search {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.kx-library .kx-page-actions > .kx-search-item:has(.kx-search[data-tokens="true"], .kx-search-input:not([data-empty])),
+.kx-library[data-stacked="true"] .kx-page-actions > .kx-search-item {
+  flex: 1 1 auto;
+}
+/* A narrow field keeps its magnifier and filter button: the ⌘F hint goes first. */
+[data-pane-tier="narrow"] .kx-library .kx-search kbd {
+  display: none;
+}
+[data-pane-tier="narrow"] .kx-library .kx-search-field {
+  padding-right: 28px;
 }
 /* The title keeps its place and Add its line while the search field grows downwards. */
 .kx-library .kx-page-head {
@@ -72,16 +94,22 @@
 .kx-library .kx-page-head > .kx-page-actions {
   margin-top: 8px;
 }
-/* A narrow list (measured in ReferenceLibrary.tsx): search and Add get their own row. */
+/* A narrow list (measured in ReferenceLibrary.tsx): search and Add get their own row, under
+   the title (a column, never a wrapped row). */
+.kx-library[data-stacked="true"] .kx-page-head {
+  flex-direction: column;
+  align-items: stretch;
+}
 .kx-library[data-stacked="true"] .kx-page-head > .kx-page-actions {
-  flex-basis: 100%;
+  flex: none;
+  width: 100%;
   margin-top: 0;
 }
 .kx-library[data-stacked="true"] .kx-search {
   flex: 1 1 auto;
 }
 .kx-library .kx-search {
-  flex: 0 1 clamp(200px, 30vw, 340px);
+  flex: 0 1 clamp(200px, 30cqi, 340px);
   width: auto;
   min-width: 0;
 }
@@ -156,60 +184,48 @@
   border-top: 1px solid var(--kx-line);
 }
 
-/* Scope, sort and facet bars: one block under the title. The views keep the width their tabs
-   need (never stretched); the view controls sit at the end of their line, and when the two
-   do not fit together (`data-stacked`, measured in ReferenceLibrary) the controls move down
-   beside the facets instead of taking a line of their own. Only a pane too narrow for every
-   tab scrolls the tab bar (labels are never cut). */
+/* Scope, sort and facet bars: one block under the title. The first line holds the views and
+   the view controls, the second the kind chips. Neither ever wraps: views that do not fit go
+   into a "N more" pop-up, the controls drop their labels and then go into More, and the chips
+   into "+N" or a single Filters pop-up (OverflowTabs, OverflowToolbar, ChipRow). */
 .kx-filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 20px 8px;
   box-shadow: inset 0 -1px 0 var(--kx-line);
 }
-.kx-library .kx-filter-bar > .kx-scope-tabs {
-  order: 1;
-  flex: 0 1 auto;
-  max-width: 100%;
+.kx-filter-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
-.kx-library .kx-filter-bar > .kx-scope-tabs .key-segmented-track > [role="tab"] {
+.kx-library .kx-filter-line > .kx-scope-tabs {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+.kx-library .kx-scope-tabs .key-segmented-track > [role="tab"] {
   flex: 0 0 auto;
   min-width: 0;
   padding: 0 12px;
 }
-.kx-filter-bar > .kx-controls-end {
-  order: 2;
+.kx-filter-line > .kx-controls-end {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  min-width: 64px;
   margin-left: auto;
 }
-.kx-filter-break {
-  display: none;
-  order: 3;
-  flex: 0 0 100%;
-  height: 0;
+.kx-filter-line > .kx-controls-end > .kx-view-controls {
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 .kx-filter-bar > .kx-facet-bar {
-  order: 4;
-  flex: 1 1 100%;
-  margin-top: 8px;
-}
-/* Only the Tags chip: in the filter line, not a line of its own. */
-.kx-filter-bar:not([data-stacked]) > .kx-facet-bar[data-compact] {
-  order: 1;
-  flex: 0 1 auto;
-  margin-top: 0;
-}
-.kx-filter-bar[data-stacked] > .kx-filter-break {
-  display: block;
-}
-.kx-filter-bar[data-stacked] > .kx-facet-bar {
-  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-}
-.kx-filter-bar[data-stacked] > .kx-controls-end {
-  order: 5;
-  margin-top: 8px;
 }
 .kx-library .kx-control {
   position: relative;
@@ -390,10 +406,10 @@
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 58px;
+  gap: var(--kx-space-3);
+  height: var(--kx-row-h-library);
   margin: 0;
-  padding: 0 var(--kx-space-5);
+  padding: 0 var(--kx-gutter-list);
   /* A hovered or selected row is a full-bleed band (docs/design/ui-standards.md). */
   border-radius: 0;
   cursor: default;
@@ -403,56 +419,71 @@
   background: var(--kx-bg-sunken);
 }
 .kx-row[aria-selected="true"] {
-  background: var(--kx-accent-soft);
+  background: var(--kx-selection-inactive);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] {
-  background: var(--kx-accent);
-  color: var(--kx-accent-ink);
+  background: var(--kx-selection);
+  color: var(--kx-selection-ink);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-text > span,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-date,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-badge,
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-star {
-  color: color-mix(in srgb, var(--kx-accent-ink) 78%, transparent);
+  color: color-mix(in srgb, var(--kx-selection-ink) 78%, transparent);
 }
 .kx-list:focus-within .kx-row[aria-selected="true"] .kx-row-kind {
-  background: var(--kx-on-accent);
-  color: var(--kx-accent-ink);
+  background: color-mix(in srgb, var(--kx-selection-ink) 20%, transparent);
+  box-shadow: none;
+  color: var(--kx-selection-ink);
 }
 .kx-row[data-trashed="true"] {
   opacity: 0.6;
 }
+/* Kind badges: tinted with the kind's colour (the default), or filled with it when the mode
+   or the person's choice says so (theme.css, data-kx-badges). Sizes follow the mode. */
 .kx-row-kind {
-  --tone: var(--kx-text-2);
+  --tone: var(--kx-kind-note);
   display: grid;
   place-items: center;
   flex: none;
-  width: 30px;
-  height: 34px;
+  width: var(--kx-badge-w);
+  height: var(--kx-badge-h);
   border-radius: var(--kx-radius-xs) var(--kx-radius-sm) var(--kx-radius-xs) var(--kx-radius-xs);
-  background: color-mix(in srgb, var(--tone) 11%, var(--kx-bg));
+  background: color-mix(in srgb, var(--tone) 14%, var(--kx-bg));
   color: var(--tone);
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--tone) 25%, transparent);
 }
+.kx-row > .kx-row-kind svg {
+  width: var(--kx-badge-glyph);
+  height: var(--kx-badge-glyph);
+}
 .kx-row-kind[data-kind="pdf"],
 .kx-kind-badge[data-kind="pdf"] {
-  --tone: var(--kx-red);
+  --tone: var(--kx-kind-pdf);
 }
 .kx-row-kind[data-kind="web"],
 .kx-kind-badge[data-kind="web"] {
-  --tone: var(--kx-accent);
+  --tone: var(--kx-kind-web);
 }
 .kx-row-kind[data-kind="video"],
 .kx-kind-badge[data-kind="video"] {
-  --tone: var(--kx-indigo);
+  --tone: var(--kx-kind-video);
 }
 .kx-row-kind[data-kind="audio"],
 .kx-kind-badge[data-kind="audio"] {
-  --tone: var(--kx-amber);
+  --tone: var(--kx-kind-book);
 }
 .kx-row-kind[data-kind="image"],
 .kx-kind-badge[data-kind="image"] {
-  --tone: var(--kx-green);
+  --tone: var(--kx-kind-dataset);
+}
+.kx-row-kind[data-kind="reference"],
+.kx-kind-badge[data-kind="reference"] {
+  --tone: var(--kx-kind-article);
+}
+.kx-row-kind[data-kind="file"],
+.kx-kind-badge[data-kind="file"] {
+  --tone: var(--kx-kind-report);
 }
 .kx-row-text {
   display: flex;
@@ -468,7 +499,7 @@
   white-space: nowrap;
 }
 .kx-row-text > strong {
-  font-weight: 500;
+  font-weight: var(--kx-weight-medium);
   font-size: var(--kx-font-size-body);
 }
 .kx-row-text > span {
@@ -734,7 +765,7 @@
 .kx-passage mark {
   border-radius: var(--kx-radius-xs);
   padding: 0 1px;
-  background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
+  background: var(--kx-match-bg);
   color: inherit;
 }
 .kx-results-more {
@@ -1394,7 +1425,7 @@
 }
 .kx-cell-property {
   height: 100%;
-  line-height: 36px;
+  line-height: var(--kx-row-h-table);
 }
 .kx-cell-property.computed {
   font-style: italic;
@@ -1623,7 +1654,7 @@
 
 /* Search field with filter tokens, and its suggestion menu (Apple Mail style). */
 .kx-library .kx-search[data-tokens="true"] {
-  width: clamp(300px, 44vw, 580px);
+  width: clamp(300px, 44cqi, 580px);
 }
 /* While it holds a query or tokens the field takes the room up to Add before it wraps. */
 .kx-library .kx-search:is([data-tokens="true"], :has(.kx-search-input:not([data-empty]))) {
@@ -1980,11 +2011,11 @@
   padding: 2px 0;
   border: 0;
   background: transparent;
-  color: var(--kx-text-2);
+  color: var(--kx-accent-text);
   font: var(--kx-font-size-small) var(--kx-font);
 }
 .kx-page-properties-foot button:hover {
-  color: var(--kx-accent);
+  color: var(--kx-text);
 }
 .kx-page-abstract {
   margin: 12px 0 0;
@@ -2463,4 +2494,48 @@
 }
 .kx-file-card > .kx-file-name {
   padding-right: 92px;
+}
+
+/* A narrow pane (under 520px, the shared tier): one column. The title takes the row's full
+   width on its first line; the details share the second line with the counts, status and
+   star, which keep their own size (P0-3). */
+[data-pane-tier="narrow"] .kx-library .kx-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: var(--kx-space-2);
+  row-gap: 2px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row > :first-child {
+  grid-row: 1 / 3;
+  align-self: start;
+  margin-top: 1px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text {
+  display: contents;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text > strong {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text > span {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-end {
+  grid-column: 3;
+  grid-row: 2;
+  gap: 4px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-badge {
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-status:empty {
+  display: none;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row:not(:hover, [aria-selected="true"]) .kx-row-star:not([data-on="true"]) {
+  display: none;
 }

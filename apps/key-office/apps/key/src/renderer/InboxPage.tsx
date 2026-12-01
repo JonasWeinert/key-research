@@ -11,6 +11,7 @@ import { useNavigation } from "./commands/useNavigation";
 // came from, and each says why it is here. "Feeds & alerts…" manages what is followed.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { ContextMenu } from "./DatabaseView";
 import { inboxChanged as feedsChanged, markInboxSeen, onInboxChanged as onFeedsChanged, type InboxItem, type InboxItemPage, type InboxWork } from "./inbox-events";
 import { libraryAction } from "./actions-library";
@@ -442,23 +443,30 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           <h1>Inbox</h1>
           {page && <span className="kx-inbox-count">{page.unread ? `${page.unread.toLocaleString()} unread` : "All read"}</span>}
         </div>
-        <div className="kx-inbox-tools">
+        <OverflowToolbar label="Inbox actions" className="kx-inbox-tools">
           {feeds && (
-            <button className="kx-page-action" onClick={refresh} disabled={refreshing || !subscriptions.length} title="Check every feed now">
-              <Icon name="retry" size={12} /> {refreshing ? "Checking…" : "Check now"}
-            </button>
+            <OverflowItem id="check" priority={3} collapse="icon" label="Check now" icon={<Icon name="retry" size={13} />}>
+              <button className="kx-page-action" onClick={refresh} disabled={refreshing || !subscriptions.length} title="Check every feed now">
+                <Icon name="retry" size={12} /> <span data-ovf-label>{refreshing ? "Checking…" : "Check now"}</span>
+              </button>
+            </OverflowItem>
           )}
-          <button className="kx-page-action" onClick={markAllRead} disabled={!page?.unread}>
-            <Icon name="check" size={12} /> Mark all read
-          </button>
+          <OverflowItem id="read" priority={2} collapse="icon" label="Mark all read" icon={<Icon name="check" size={13} />}>
+            <button className="kx-page-action" onClick={markAllRead} disabled={!page?.unread} title="Mark all read">
+              <Icon name="check" size={12} /> <span data-ovf-label>Mark all read</span>
+            </button>
+          </OverflowItem>
           {feeds && (
-            <button className="kx-page-action" onClick={() => setManaging(true)}>
-              <Icon name="feed" size={12} /> Feeds &amp; alerts…
-            </button>
+            <OverflowItem id="feeds" priority={1} collapse="icon" label="Feeds & alerts…" icon={<Icon name="feed" size={13} />}>
+              <button className="kx-page-action" onClick={() => setManaging(true)} title="Feeds & alerts">
+                <Icon name="feed" size={12} /> <span data-ovf-label>Feeds &amp; alerts…</span>
+              </button>
+            </OverflowItem>
           )}
-        </div>
+        </OverflowToolbar>
       </header>
-      <div className="kx-inbox-bar">
+      <OverflowToolbar label="Inbox view" className="kx-inbox-bar">
+        <OverflowItem id="views" priority={0} grow minWidth={100} label="Inbox views">
         <SegmentedTabs
           label="Inbox views"
           size="small"
@@ -473,6 +481,8 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
             { id: "saved", label: "Saved", badge: page?.saved ? page.saved.toLocaleString() : undefined },
           ]}
         />
+        </OverflowItem>
+        <OverflowItem id="filter" priority={1} collapse="icon" label={`Show: ${filterLabel}`} icon={<Icon name="filter" size={13} />}>
         <button
           className="kx-inbox-filter"
           aria-haspopup="menu"
@@ -484,9 +494,11 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           }}
         >
           {chosen && feeds ? <Icon name={feeds.kindIcon[chosen.kind]} size={12} /> : <Icon name="filter" size={12} />}
-          <span>{filterLabel}</span>
+          <span data-ovf-label>{filterLabel}</span>
           <Icon name="chevronDown" size={10} />
         </button>
+        </OverflowItem>
+        <OverflowItem id="group" priority={2} collapse="icon" label={`Group: ${GROUP_LABEL[grouping]}`} icon={<Icon name="layers" size={13} />}>
         <button
           className="kx-inbox-filter"
           aria-haspopup="menu"
@@ -498,15 +510,21 @@ export default function InboxPage({ invoke, workspaceId, viewId, active }: { inv
           }}
         >
           <Icon name="layers" size={12} />
-          <span>{GROUP_LABEL[grouping]}</span>
+          <span data-ovf-label>{GROUP_LABEL[grouping]}</span>
           <Icon name="chevronDown" size={10} />
         </button>
+        </OverflowItem>
+        {/* A reminder of the keys, the first to go: "How the Inbox works" says the same. */}
+        <OverflowItem id="keys" priority={9} label="Keys" menu={[]} className="kx-inbox-keys-item">
         <span className="kx-inbox-keys" aria-hidden="true">
           <kbd>j</kbd>
           <kbd>k</kbd> move · <kbd>a</kbd> add · <kbd>s</kbd> save · <kbd>e</kbd> dismiss · <kbd>o</kbd> open · <kbd>x</kbd> select
         </span>
+        </OverflowItem>
+        <OverflowItem id="explain" priority={0} label="How the Inbox works">
         <Explain help="inbox.triage" />
-      </div>
+        </OverflowItem>
+      </OverflowToolbar>
       {menu?.which === "filter" && (
         <ContextMenu x={menu.x} y={menu.y} label="Show items from" onClose={() => setMenu(undefined)}>
           {(close) => {

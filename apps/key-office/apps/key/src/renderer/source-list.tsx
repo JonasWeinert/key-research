@@ -29,6 +29,14 @@ export type ListWork = Pick<WorkReference, "title" | "byline" | "year" | "contai
 };
 type About = { abstract?: string | null; doi?: string | null; title?: string | null; oaUrl?: string | null; source?: Source | null };
 
+/** `org.key.library.works`: what other plugins show and do with works found elsewhere (a
+ *  database search's results): the library's row for a work, and the workspace's Inbox
+ *  collection. */
+export interface LibraryWorks {
+  SourceListItem: typeof SourceListItem;
+  inboxCollection: typeof import("./item-links").inboxCollection;
+}
+
 export function SourceListItem({
   work,
   source,

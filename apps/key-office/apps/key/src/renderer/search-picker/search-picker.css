@@ -30,7 +30,7 @@
 .kx-picker mark {
   border-radius: var(--kx-radius-xs);
   padding: 0 1px;
-  background: color-mix(in srgb, var(--kx-amber) 30%, transparent);
+  background: var(--kx-match-bg);
   color: inherit;
 }
 .kx-picker .kx-search .kx-search-input:is(:focus, :focus-visible) {
@@ -51,7 +51,7 @@
   width: auto;
   min-width: 0;
 }
-.kx-picker-tabs.key-segmented {
+:is(.kx-picker-tabs.key-segmented, .kx-picker-tabs > .key-segmented) {
   flex: 0 0 max(148px, calc(20% - 10px));
   align-self: center;
 }

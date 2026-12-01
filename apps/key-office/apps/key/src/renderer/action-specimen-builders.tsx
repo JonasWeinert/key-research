@@ -6,6 +6,7 @@ import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import NoteEditor from "./note-editor/NoteEditor";
 import { ContributedView } from "./contributions/views";
+import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
 import Settings, { type SettingsSection } from "./Settings";
 import WorkspaceSettings from "./WorkspaceSettings";
 import type { WorkspaceSettingsSection } from "./settings-catalog";
@@ -37,6 +38,15 @@ function NotesEditor() {
   return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
 }
 // The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
+/** A canvas tab while org.key.canvas is turned off: the turned-off tab, offering to turn it on. */
+function CanvasOff({ host }: Props) {
+  turnOff("org.key.canvas");
+  return <Canvas host={host} />;
+}
+/** Plugins this specimen draws turned off (each image has its own window and storage). */
+function turnOff(pluginId: string) {
+  if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
+}
 function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general" }: Props & { initial?: SettingsSection }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
@@ -52,12 +62,25 @@ function SettingsPlugin({ host }: Props) {
   sessionStorage.setItem("key.settings.plugins.selected", "org.key.cli");
   return <AppSettings host={host} initial="plugins" />;
 }
+/** Settings › Services & API keys, with the database connectors' group. */
+function SettingsServices({ host }: Props) {
+  return <AppSettings host={host} initial="services" />;
+}
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
 }
 /** Workspace Settings › Zotero: Zotero, then the EndNote library and .bib files it follows. */
-function WorkspaceSettingsZotero({ host }: Props) {
-  const [section, setSection] = useState<WorkspaceSettingsSection>("zotero");
+/** Workspace Settings › Citations & export: the key pattern, then BibTeX files' automatic exports. */
+function WorkspaceSettingsCitations({ host }: Props) {
+  return <WorkspaceSettingsZotero host={host} initial="citations" />;
+}
+/** The same page with BibTeX files turned off: the automatic exports are gone, the keys stay. */
+function WorkspaceSettingsCitationsOff({ host }: Props) {
+  turnOff("org.key.bibtex");
+  return <WorkspaceSettingsZotero host={host} initial="citations" />;
+}
+function WorkspaceSettingsZotero({ host, initial = "zotero" }: Props & { initial?: WorkspaceSettingsSection }) {
+  const [section, setSection] = useState<WorkspaceSettingsSection>(initial);
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   return <><WorkspaceSettings section={section} onSection={setSection} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }] as never} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} /><GlobalDrawerHost /></>;
 }
@@ -79,9 +102,13 @@ export const actionSpecimenBuilders = {
   "app-menu": AppMenu,
   "settings-plugins": SettingsPlugins,
   "settings-plugin": SettingsPlugin,
+  "settings-services": SettingsServices,
   "app-sheet-endnote": AppSheet,
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,
+  "canvas-off": CanvasOff,
+  "workspace-settings-citations": WorkspaceSettingsCitations,
+  "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

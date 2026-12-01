@@ -1,6 +1,7 @@
 // The editors a source's details are made of (fields, creators, tags, typed properties),
 // shared by the source page, which is also the library's details panel, and other pages.
-import { FillCellMark, useSourceFillCells } from "./fill-cells";
+import { Passthrough, useSeam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Creator } from "./citation";
 import { FilterButton, FilterLink, FilterLinks, fieldFilter, sourceFilter } from "./filter-links";
@@ -291,13 +292,15 @@ export function TypedProperties({
   formula?: (d: PropertyDefinition) => string;
 }) {
   const defined = new Set(definitions.map((d) => d.name));
-  const filled = useSourceFillCells(source.id);
+  // Filled cells' marks, while org.key.fill is on.
+  const fill = useSeam<FillUi>("org.key.fill.ui");
+  const FillCells = fill?.SourceCells ?? Passthrough;
   // Key's own records (a saved page's snapshot details) are not properties to show.
   const extra = Object.fromEntries(Object.entries(source.properties).filter(([key]) => !defined.has(key) && !INTERNAL_PROPERTIES.has(key)));
   const glyph = (type: string) => <Icon name={propertyTypeIcon(type)} size={11} />;
   // Rows only: they sit in the Details list under the bibliographic fields.
   return (
-    <>
+    <FillCells sourceId={source.id}>
       {definitions.map((definition) => {
         const value = source.properties[definition.name];
         const text = value === undefined || value === null ? "" : String(value);
@@ -338,7 +341,7 @@ export function TypedProperties({
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               />
             )}
-            {filled[definition.name] && <FillCellMark sourceId={source.id} property={definition.name} mark={filled[definition.name]} />}
+            {fill && <fill.SourceCellMark sourceId={source.id} property={definition.name} />}
             <FilterButton filter={definition.type !== "formula" && definition.type !== "boolean" && text ? sourceFilter.property(definition.name, text) : undefined} />
             {onFill ? (
               definition.type !== "formula" && (
@@ -355,7 +358,7 @@ export function TypedProperties({
         );
       })}
       {Object.keys(extra).length > 0 && <PropertyRows properties={extra} onCommit={onCommit} embedded />}
-    </>
+    </FillCells>
   );
 }
 

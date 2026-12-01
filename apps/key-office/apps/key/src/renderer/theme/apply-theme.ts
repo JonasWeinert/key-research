@@ -5,6 +5,8 @@
 // a selector from a plugin; document content has no token here and keeps its own colours.
 import type { ActiveTheme } from "../../shared/themes";
 import "./theme.css";
+import { THEME_APPLIED } from "./token-px";
+import { setActiveLayout } from "./layout-store";
 
 export const THEME_STYLE_ID = "kx-plugin-theme";
 const FONT_PREFIX = "key-media://theme-fonts/";
@@ -33,14 +35,15 @@ export interface ApplyOptions {
   fonts?: { create(family: string, source: string, descriptors: FontFaceDescriptors): FontFace; set: FontFaceSet } | null;
 }
 
-/** Applies `theme` (Key's own when its id is null). Refuses CSS that is not custom properties. */
+/** Applies `theme` (Key's own when its id is null: then the CSS is only its mode, accent and
+ *  density). Refuses CSS that is not custom properties. */
 export function applyTheme(theme: ActiveTheme, options: ApplyOptions = {}): boolean {
   const doc = options.doc ?? document;
   const root = doc.documentElement;
-  const css = theme.id ? safeThemeCss(theme.css) : "";
+  const css = theme.css ? safeThemeCss(theme.css) : "";
   if (css === null) {
     console.error(`Key refused the theme ${theme.title}: it is not only custom properties`);
-    return applyTheme({ ...theme, id: null, css: "", slots: [], fonts: [] }, options);
+    return applyTheme({ ...theme, id: null, css: "", slots: [], fonts: [], flags: undefined }, options);
   }
   let style = doc.getElementById(THEME_STYLE_ID) as HTMLStyleElement | null;
   if (css) {
@@ -57,13 +60,25 @@ export function applyTheme(theme: ActiveTheme, options: ApplyOptions = {}): bool
   set("data-kx-slots", theme.id && theme.slots.length ? theme.slots.join(" ") : null);
   set("data-kx-fonts", css ? fontRoles(css).join(" ") || null : null);
   set("data-kx-density", theme.density && theme.density !== "regular" ? theme.density : null);
+  // The mode: its id, and the drawn treatments it switches on (theme.css).
+  set("data-kx-mode", theme.mode && theme.mode !== "default" ? theme.mode : null);
+  set("data-kx-badges", theme.flags?.filledBadges ? "filled" : null);
+  set("data-kx-capsules", theme.flags?.solidCapsules ? "solid" : null);
+  set("data-kx-selection", theme.flags?.filledSelection ? "filled" : null);
+  set("data-kx-titles", theme.flags?.heavyTitles ? "heavy" : null);
+
+  // The shell's composition (Settings › Appearance › Layout) comes with the theme.
+  setActiveLayout(theme.layout);
+
+  // Layout that JS measures (virtualised rows) reads the new heights.
+  doc.dispatchEvent(new Event(THEME_APPLIED));
 
   const fonts = options.fonts === undefined ? browserFonts(doc) : options.fonts;
   if (fonts) {
     for (const face of loaded) fonts.set.delete(face);
     loaded = [];
     if (theme.id && css) {
-      for (const f of theme.fonts) {
+      for (const f of theme.fonts ?? []) {
         // Only files main serves from inside the theme's package; nothing else is fetched.
         if (!f.url.startsWith(FONT_PREFIX) || !/^[0-9a-f]{32}\.(woff2|otf|ttf)$/.test(f.url.slice(FONT_PREFIX.length))) continue;
         const face = fonts.create(f.family, `url("${f.url}")`, { weight: String(f.weight), style: f.italic ? "italic" : "normal", display: "swap" });

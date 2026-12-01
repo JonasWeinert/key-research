@@ -12,24 +12,24 @@
   --kx-sidebar-solid: #ececee;
   --kx-sidebar-tint: rgb(236 236 238 / 0.55);
   --kx-text: #1d1d1f;
-  --kx-text-2: #6e6e73;
+  --kx-text-2: #67676c;
   --kx-text-3: #a1a1a6;
-  --kx-line: rgb(0 0 0 / 0.07);
-  --kx-line-strong: rgb(0 0 0 / 0.13);
-  --kx-fill: rgb(0 0 0 / 0.045);
-  --kx-fill-2: rgb(0 0 0 / 0.075);
+  --kx-line: rgb(0 0 0 / 0.08);
+  --kx-line-strong: rgb(0 0 0 / 0.14);
+  --kx-fill: rgb(0 0 0 / 0.05);
+  --kx-fill-2: rgb(0 0 0 / 0.08);
   /* Text fields: an edge that holds 3:1 against the window and grouped forms (WCAG 1.4.11),
      a placeholder that holds 4.5:1, the accent edge when focused. Disabled fields drop to
-     --kx-fill, --kx-line and --kx-text-3, so on and off never look alike. */
+     the --kx-disabled-* fill, edge and ink, so on and off never look alike. */
   --kx-field-bg: #ffffff;
   --kx-field-border: rgb(0 0 0 / 0.44);
-  --kx-field-placeholder: #6b6b70;
-  --kx-field-focus: #0a6cff;
-  --kx-sidebar-selected: rgb(0 0 0 / 0.085);
-  --kx-accent: #0a6cff;
+  --kx-field-placeholder: #67676c;
+  --kx-field-focus: #3e7d2c;
+  --kx-sidebar-selected: rgb(0 0 0 / 0.09);
+  --kx-accent: #3e7d2c;
   --kx-accent-ink: #ffffff;
   --kx-on-accent: rgb(255 255 255 / 0.2);
-  --kx-accent-soft: rgb(10 108 255 / 0.11);
+  --kx-accent-soft: rgb(62 125 44 / 0.11);
   --kx-green: #1f9d55;
   --kx-amber: #c77700;
   --kx-red: #d93a30;
@@ -37,8 +37,8 @@
   /* Readable roles that hold WCAG AA on every surface (bg, raised, sunken, tinted):
      quiet text that still carries meaning (hints, markers, meta), accent text on its soft
      fill, inline code, and lines that are part of content (rules, table grids, 3:1). */
-  --kx-text-muted: #6b6b70;
-  --kx-accent-text: #0a5fd6;
+  --kx-text-muted: #67676c;
+  --kx-accent-text: #356b25;
   --kx-code-ink: #c42f25;
   /* Syntax colours for code in agent answers (Xcode's default palette, adjusted for contrast). */
   --kx-syntax-keyword: #9b2393;
@@ -52,10 +52,10 @@
   --kx-diff-del: rgba(217, 58, 48, 0.12);
   --kx-diff-del-strong: rgba(217, 58, 48, 0.3);
   --kx-line-content: rgb(0 0 0 / 0.44);
-  --kx-shadow-sm: 0 0.5px 1px rgb(0 0 0 / 0.08), 0 0 0 0.5px rgb(0 0 0 / 0.07);
-  --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.08);
+  --kx-shadow-sm: 0 0.5px 1px rgb(0 0 0 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 0.5px rgb(0 0 0 / 0.08);
   --kx-shadow-lift: 0 8px 24px -8px rgb(0 0 0 / 0.18), 0 0 0 0.5px rgb(0 0 0 / 0.08);
-  --kx-shadow-pop: 0 12px 32px -6px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  --kx-shadow-pop: 0 12px 32px -6px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.12);
   --kx-cover-0: #e9e4da;
   --kx-cover-1: #dfe7e2;
   --kx-cover-2: #e2e5ee;
@@ -77,6 +77,47 @@
   /* Site icons that would vanish on this background sit on a quiet tile (SourceIcon). */
   --kx-icon-tile-dark-glyph: transparent;
   --kx-icon-tile-light-glyph: #4a4a4f;
+  /* Ink for view and page titles, the toolbar band, and the source list's selection. */
+  --kx-title-ink: #1d1d1f;
+  --kx-header-bg: #ffffff;
+  --kx-sidebar-selected-ink: #1d1d1f;
+  /* The focused list selection and menu highlight: the accent in light, a deeper accent in dark
+     so a selected band reads as selection, not as a button. Its ink holds 4.5:1. */
+  --kx-selection: #3e7d2c;
+  --kx-selection-ink: #ffffff;
+  /* Unfocused list selection; hover edge of a field; search fields; disabled controls (fill, ink and edge together). */
+  --kx-selection-inactive: rgb(62 125 44 / 0.13);
+  --kx-field-border-hover: rgb(0 0 0 / 0.56);
+  --kx-search-bg: #ffffff;
+  --kx-search-border: rgb(0 0 0 / 0.44);
+  --kx-disabled-bg: rgb(0 0 0 / 0.03);
+  --kx-disabled-text: #a1a1a6;
+  --kx-disabled-border: rgb(0 0 0 / 0.07);
+  /* Matched search terms (Key's highlight yellow as a tint) and status colours as text, 4.5:1 on the window and their tints. */
+  --kx-match-bg: rgb(255 196 0 / 0.36);
+  --kx-red-text: #c0342a;
+  --kx-green-text: #187b43;
+  --kx-amber-text: #9b5d00;
+  /* Status capsules: tinted with the status hue and labelled in ink; a mode with solid capsules fills them and labels them in solid-ink. */
+  --kx-capsule-green: #1f9d55;
+  --kx-capsule-amber: #c77700;
+  --kx-capsule-red: #d93a30;
+  --kx-capsule-grey: #67676c;
+  --kx-capsule-ink: #1d1d1f;
+  --kx-capsule-solid-ink: #ffffff;
+  /* Kind badge colours (article, PDF, web page, book…): the tint and glyph of a tinted badge, the fill of a filled one. */
+  --kx-kind-article: #3b6fd4;
+  --kx-kind-pdf: #d0453a;
+  --kx-kind-web: #1f8fb3;
+  --kx-kind-book: #b8770a;
+  --kx-kind-chapter: #a0662a;
+  --kx-kind-thesis: #7a5bd6;
+  --kx-kind-preprint: #5b6bd6;
+  --kx-kind-dataset: #1f9568;
+  --kx-kind-video: #c2407e;
+  --kx-kind-note: #77777d;
+  --kx-kind-report: #4f7ea8;
+  --kx-kind-ink: #ffffff;
   --kx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --kx-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
   /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
@@ -111,6 +152,17 @@
   --kx-row-h: 28px;
   --kx-row-h-double: 44px;
   --kx-header-h: 44px;
+  --kx-row-h-library: 56px;
+  --kx-row-h-table: 34px;
+  --kx-row-h-table-head: 30px;
+  --kx-sidebar-row-h: 28px;
+  --kx-gutter-list: 20px;
+  --kx-toolbar-gap: 8px;
+  --kx-badge-w: 30px;
+  --kx-badge-h: 34px;
+  --kx-badge-glyph: 16px;
+  --kx-weight-title: 600;
+  --kx-weight-view: 700;
   --kx-radius-hair: 2px;
   --kx-radius-xs: 4px;
   --kx-radius-sm: 6px;
@@ -130,30 +182,30 @@
 }
 :root[data-theme="dark"] {
   --kx-bg: #1e1e20;
-  --kx-bg-raised: #28282b;
+  --kx-bg-raised: #2a2a2d;
   --kx-bg-sunken: #19191b;
   --kx-sidebar-solid: #262628;
   --kx-sidebar-tint: rgb(30 30 32 / 0.45);
   --kx-text: #f2f2f4;
   --kx-text-2: #a1a1a8;
-  --kx-text-3: #6c6c73;
-  --kx-line: rgb(255 255 255 / 0.07);
-  --kx-line-strong: rgb(255 255 255 / 0.13);
-  --kx-fill: rgb(255 255 255 / 0.055);
-  --kx-fill-2: rgb(255 255 255 / 0.09);
+  --kx-text-3: #67676d;
+  --kx-line: rgb(255 255 255 / 0.08);
+  --kx-line-strong: rgb(255 255 255 / 0.15);
+  --kx-fill: rgb(255 255 255 / 0.06);
+  --kx-fill-2: rgb(255 255 255 / 0.1);
   --kx-field-bg: rgb(255 255 255 / 0.055);
   --kx-field-border: rgb(255 255 255 / 0.36);
-  --kx-field-placeholder: #929299;
-  --kx-field-focus: #3d8bff;
-  --kx-sidebar-selected: rgb(255 255 255 / 0.1);
-  --kx-accent: #3d8bff;
-  --kx-accent-soft: rgb(61 139 255 / 0.2);
+  --kx-field-placeholder: #a1a1a8;
+  --kx-field-focus: #7fb85a;
+  --kx-sidebar-selected: rgb(255 255 255 / 0.11);
+  --kx-accent: #7fb85a;
+  --kx-accent-soft: rgb(127 184 90 / 0.2);
   --kx-green: #3bd17f;
   --kx-amber: #ffb340;
   --kx-red: #ff6961;
   --kx-indigo: #8e8cf5;
   --kx-text-muted: #929299;
-  --kx-accent-text: #6aa5ff;
+  --kx-accent-text: #93c96e;
   --kx-code-ink: #ff6961;
   --kx-syntax-keyword: #ff7ab2;
   --kx-syntax-string: #ff8170;
@@ -166,10 +218,10 @@
   --kx-diff-del: rgba(255, 105, 97, 0.14);
   --kx-diff-del-strong: rgba(255, 105, 97, 0.34);
   --kx-line-content: rgb(255 255 255 / 0.35);
-  --kx-shadow-sm: 0 0 0 0.5px rgb(255 255 255 / 0.1);
+  --kx-shadow-sm: 0 0 0 0.5px rgb(255 255 255 / 0.12);
   --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(255 255 255 / 0.08);
   --kx-shadow-lift: 0 10px 28px -8px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.1);
-  --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.65), 0 0 0 0.5px rgb(255 255 255 / 0.12);
+  --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.65), 0 0 0 0.5px rgb(255 255 255 / 0.14);
   --kx-cover-0: #3a362f;
   --kx-cover-1: #2f3833;
   --kx-cover-2: #30343e;
@@ -190,6 +242,42 @@
   --kx-show-laser-glow: rgb(255 42 26 / 0.45);
   --kx-icon-tile-dark-glyph: #e9e9ec;
   --kx-icon-tile-light-glyph: transparent;
+  --kx-accent-ink: #111114;
+  --kx-on-accent: rgb(0 0 0 / 0.14);
+  --kx-title-ink: #f2f2f4;
+  --kx-header-bg: #1e1e20;
+  --kx-sidebar-selected-ink: #f2f2f4;
+  --kx-selection: #58803e;
+  --kx-selection-ink: #ffffff;
+  --kx-selection-inactive: rgb(127 184 90 / 0.22);
+  --kx-field-border-hover: rgb(255 255 255 / 0.48);
+  --kx-search-bg: rgb(255 255 255 / 0.055);
+  --kx-search-border: rgb(255 255 255 / 0.36);
+  --kx-disabled-bg: rgb(255 255 255 / 0.025);
+  --kx-disabled-text: #67676d;
+  --kx-disabled-border: rgb(255 255 255 / 0.06);
+  --kx-match-bg: rgb(255 204 0 / 0.3);
+  --kx-red-text: #ff6961;
+  --kx-green-text: #3bd17f;
+  --kx-amber-text: #ffb340;
+  --kx-capsule-green: #3bd17f;
+  --kx-capsule-amber: #ffb340;
+  --kx-capsule-red: #ff6961;
+  --kx-capsule-grey: #a1a1a8;
+  --kx-capsule-ink: #f2f2f4;
+  --kx-capsule-solid-ink: #121210;
+  --kx-kind-article: #6f9bff;
+  --kx-kind-pdf: #ff7b70;
+  --kx-kind-web: #4cc3e6;
+  --kx-kind-book: #f0b04a;
+  --kx-kind-chapter: #d99b5c;
+  --kx-kind-thesis: #a891ff;
+  --kx-kind-preprint: #8e9bff;
+  --kx-kind-dataset: #4fd49f;
+  --kx-kind-video: #ff7ab5;
+  --kx-kind-note: #a1a1a8;
+  --kx-kind-report: #86b2d8;
+  --kx-kind-ink: #111114;
   /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
      repeated in every theme block so each block stays complete. */
   --kx-space-0_5: 2px;
@@ -222,6 +310,17 @@
   --kx-row-h: 28px;
   --kx-row-h-double: 44px;
   --kx-header-h: 44px;
+  --kx-row-h-library: 56px;
+  --kx-row-h-table: 34px;
+  --kx-row-h-table-head: 30px;
+  --kx-sidebar-row-h: 28px;
+  --kx-gutter-list: 20px;
+  --kx-toolbar-gap: 8px;
+  --kx-badge-w: 30px;
+  --kx-badge-h: 34px;
+  --kx-badge-glyph: 16px;
+  --kx-weight-title: 600;
+  --kx-weight-view: 700;
   --kx-radius-hair: 2px;
   --kx-radius-xs: 4px;
   --kx-radius-sm: 6px;
@@ -242,30 +341,30 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --kx-bg: #1e1e20;
-    --kx-bg-raised: #28282b;
+    --kx-bg-raised: #2a2a2d;
     --kx-bg-sunken: #19191b;
     --kx-sidebar-solid: #262628;
     --kx-sidebar-tint: rgb(30 30 32 / 0.45);
     --kx-text: #f2f2f4;
     --kx-text-2: #a1a1a8;
-    --kx-text-3: #6c6c73;
-    --kx-line: rgb(255 255 255 / 0.07);
-    --kx-line-strong: rgb(255 255 255 / 0.13);
-    --kx-fill: rgb(255 255 255 / 0.055);
-    --kx-fill-2: rgb(255 255 255 / 0.09);
+    --kx-text-3: #67676d;
+    --kx-line: rgb(255 255 255 / 0.08);
+    --kx-line-strong: rgb(255 255 255 / 0.15);
+    --kx-fill: rgb(255 255 255 / 0.06);
+    --kx-fill-2: rgb(255 255 255 / 0.1);
     --kx-field-bg: rgb(255 255 255 / 0.055);
     --kx-field-border: rgb(255 255 255 / 0.36);
-    --kx-field-placeholder: #929299;
-    --kx-field-focus: #3d8bff;
-    --kx-sidebar-selected: rgb(255 255 255 / 0.1);
-    --kx-accent: #3d8bff;
-    --kx-accent-soft: rgb(61 139 255 / 0.2);
+    --kx-field-placeholder: #a1a1a8;
+    --kx-field-focus: #7fb85a;
+    --kx-sidebar-selected: rgb(255 255 255 / 0.11);
+    --kx-accent: #7fb85a;
+    --kx-accent-soft: rgb(127 184 90 / 0.2);
     --kx-green: #3bd17f;
     --kx-amber: #ffb340;
     --kx-red: #ff6961;
     --kx-indigo: #8e8cf5;
     --kx-text-muted: #929299;
-    --kx-accent-text: #6aa5ff;
+    --kx-accent-text: #93c96e;
     --kx-code-ink: #ff6961;
     --kx-syntax-keyword: #ff7ab2;
     --kx-syntax-string: #ff8170;
@@ -278,10 +377,10 @@
     --kx-diff-del: rgba(255, 105, 97, 0.14);
     --kx-diff-del-strong: rgba(255, 105, 97, 0.34);
     --kx-line-content: rgb(255 255 255 / 0.35);
-    --kx-shadow-sm: 0 0 0 0.5px rgb(255 255 255 / 0.1);
+    --kx-shadow-sm: 0 0 0 0.5px rgb(255 255 255 / 0.12);
     --kx-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(255 255 255 / 0.08);
     --kx-shadow-lift: 0 10px 28px -8px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.1);
-    --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.65), 0 0 0 0.5px rgb(255 255 255 / 0.12);
+    --kx-shadow-pop: 0 14px 36px -6px rgb(0 0 0 / 0.65), 0 0 0 0.5px rgb(255 255 255 / 0.14);
     --kx-cover-0: #3a362f;
     --kx-cover-1: #2f3833;
     --kx-cover-2: #30343e;
@@ -302,6 +401,42 @@
     --kx-show-laser-glow: rgb(255 42 26 / 0.45);
     --kx-icon-tile-dark-glyph: #e9e9ec;
     --kx-icon-tile-light-glyph: transparent;
+    --kx-accent-ink: #111114;
+    --kx-on-accent: rgb(0 0 0 / 0.14);
+    --kx-title-ink: #f2f2f4;
+    --kx-header-bg: #1e1e20;
+    --kx-sidebar-selected-ink: #f2f2f4;
+    --kx-selection: #58803e;
+    --kx-selection-ink: #ffffff;
+    --kx-selection-inactive: rgb(127 184 90 / 0.22);
+    --kx-field-border-hover: rgb(255 255 255 / 0.48);
+    --kx-search-bg: rgb(255 255 255 / 0.055);
+    --kx-search-border: rgb(255 255 255 / 0.36);
+    --kx-disabled-bg: rgb(255 255 255 / 0.025);
+    --kx-disabled-text: #67676d;
+    --kx-disabled-border: rgb(255 255 255 / 0.06);
+    --kx-match-bg: rgb(255 204 0 / 0.3);
+    --kx-red-text: #ff6961;
+    --kx-green-text: #3bd17f;
+    --kx-amber-text: #ffb340;
+    --kx-capsule-green: #3bd17f;
+    --kx-capsule-amber: #ffb340;
+    --kx-capsule-red: #ff6961;
+    --kx-capsule-grey: #a1a1a8;
+    --kx-capsule-ink: #f2f2f4;
+    --kx-capsule-solid-ink: #121210;
+    --kx-kind-article: #6f9bff;
+    --kx-kind-pdf: #ff7b70;
+    --kx-kind-web: #4cc3e6;
+    --kx-kind-book: #f0b04a;
+    --kx-kind-chapter: #d99b5c;
+    --kx-kind-thesis: #a891ff;
+    --kx-kind-preprint: #8e9bff;
+    --kx-kind-dataset: #4fd49f;
+    --kx-kind-video: #ff7ab5;
+    --kx-kind-note: #a1a1a8;
+    --kx-kind-report: #86b2d8;
+    --kx-kind-ink: #111114;
     /* Layout scale (docs/design/ui-standards.md). Sizes do not change with the theme; they are
        repeated in every theme block so each block stays complete. */
     --kx-space-0_5: 2px;
@@ -334,6 +469,17 @@
     --kx-row-h: 28px;
     --kx-row-h-double: 44px;
     --kx-header-h: 44px;
+    --kx-row-h-library: 56px;
+    --kx-row-h-table: 34px;
+    --kx-row-h-table-head: 30px;
+    --kx-sidebar-row-h: 28px;
+    --kx-gutter-list: 20px;
+    --kx-toolbar-gap: 8px;
+    --kx-badge-w: 30px;
+    --kx-badge-h: 34px;
+    --kx-badge-glyph: 16px;
+    --kx-weight-title: 600;
+    --kx-weight-view: 700;
     --kx-radius-hair: 2px;
     --kx-radius-xs: 4px;
     --kx-radius-sm: 6px;
@@ -431,6 +577,7 @@
   box-shadow: inset 0 0 0 0.5px var(--kx-line-strong), var(--kx-shadow-sm);
 }
 :is(.key-shell, .key-global-drawer) .kui-button[data-variant="primary"] {
+  color: var(--kx-accent-ink);
   box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.15), inset 0 0.5px 0 rgb(255 255 255 / 0.18);
 }
 :is(.key-shell, .key-global-drawer) .kui-button:active:not(:disabled) {
@@ -603,7 +750,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 28px;
+  height: var(--kx-sidebar-row-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--kx-radius-sm);
@@ -628,6 +775,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
 }
 .kx-nav-item[aria-current="page"] {
   background: var(--kx-sidebar-selected);
+  color: var(--kx-sidebar-selected-ink);
   font-weight: 500;
 }
 .kx-nav-item:disabled {
@@ -1631,7 +1779,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   border: 0;
   border-radius: var(--kx-radius-sm);
   background: transparent;
-  color: var(--kx-accent);
+  color: var(--kx-accent-text);
   font: 500 var(--kx-font-size-small) var(--kx-font);
   cursor: default;
 }
@@ -1909,7 +2057,7 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
   position: relative;
   display: flex;
   align-items: center;
-  width: clamp(180px, 26vw, 300px);
+  width: clamp(180px, 26cqi, 300px);
 }
 .kx-search > svg {
   position: absolute;
@@ -3454,7 +3602,7 @@ html.kx-modal-open :is(.key-group-strips, .kx-sidebar-titlebar) {
 .key-shell-content > .key-record-editor {
   flex: 1;
   overflow: auto;
-  padding: 28px clamp(24px, 6vw, 72px) 64px;
+  padding: 28px clamp(24px, 6cqi, 72px) 64px;
 }
 .key-record-editor > h1 {
   margin: 0 0 16px;
@@ -4233,6 +4381,30 @@ button.kx-note-source:hover {
   background: var(--kx-field-bg);
   box-shadow: inset 0 0 0 1px var(--kx-field-border);
 }
+/* Search fields draw from the search tokens (a theme's mode may set them apart). */
+:root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search, .kx-search-field) {
+  background: var(--kx-search-bg);
+  box-shadow: inset 0 0 0 1px var(--kx-search-border);
+}
+/* The edge darkens under the pointer, as a macOS field does. */
+:root :is(
+    .kx-settings-select,
+    .kx-settings-form input,
+    .kx-search-input:not(.kx-search-field .kx-search-input),
+    .kx-db-name,
+    .kx-db-year,
+    .kx-db-term-input input,
+    .kx-local-api-port,
+    .kx-access-search > input,
+    .kx-access-pace > input,
+    .kx-tm-search input,
+    .kx-tm-input,
+    .kx-chip-input,
+    .kx-md-pane textarea
+  ):hover:not(:focus, :disabled),
+:root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search, .kx-search-field):hover:not(:focus-within, :has(:disabled)) {
+  box-shadow: inset 0 0 0 1px var(--kx-field-border-hover);
+}
 :root :is(
     .kx-settings-select,
     .kx-settings-form input,
@@ -4274,16 +4446,16 @@ button.kx-note-source:hover {
     .kx-chip-input
   ):disabled,
 :root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search, .kx-search-field):has(:is(input, textarea):disabled) {
-  background: var(--kx-fill);
-  box-shadow: inset 0 0 0 1px var(--kx-line);
-  color: var(--kx-text-3);
+  background: var(--kx-disabled-bg);
+  box-shadow: inset 0 0 0 1px var(--kx-disabled-border);
+  color: var(--kx-disabled-text);
 }
 :root :is(input, textarea)::placeholder {
   color: var(--kx-field-placeholder);
   opacity: 1;
 }
 :root :is(input, textarea):disabled::placeholder {
-  color: var(--kx-text-3);
+  color: var(--kx-disabled-text);
 }
 /* The search fields' own icons are part of the field, not disabled text. */
 :root :is(.kx-settings-search, .kx-follow-search, .kx-highlights-search) {
@@ -4328,4 +4500,11 @@ button.kx-note-source:hover {
 /* The item type in a source page's bar is a pop-up: its value reads as text, not as a hint. */
 :root .kx-source-page-bar .kx-note-source select {
   color: var(--kx-text);
+}
+/* Inline titles typed in place draw no focus ring: the caret is the focus, as in macOS
+   documents (a ring would box the page's heading every time a page opens with its title
+   focused). */
+.key-shell :is(.kx-canvas-title, .key-record-title, .kx-note-title, .kx-source-page-title):focus-visible {
+  outline: none;
+  box-shadow: none;
 }

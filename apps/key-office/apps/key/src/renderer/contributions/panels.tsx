@@ -4,6 +4,7 @@
 // `agentSidebar` (beside the inspector); `sidebar`, `inspector` and `drawer` follow M4.
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Panel, PanelLocation } from "@key/plugin-api";
+import type { PanelDock } from "../../shared/shell-layout";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 import { accepts, type WhenContext } from "./when";
 
@@ -39,6 +40,11 @@ export const contributePanel = (owner: PluginId, panel: Panel, binding: PanelBin
 
 const stored = (id: string) => { try { return localStorage.getItem(`key.panel.${id}.open`) === "true"; } catch { return false; } };
 const storedWidth = (id: string) => { try { return Number(localStorage.getItem(`key.panel.${id}.width`)) || undefined; } catch { return undefined; } };
+const storedHeight = () => { try { return Number(localStorage.getItem("key.panels.bottom.height")) || undefined; } catch { return undefined; } };
+/** Panels docked at the bottom (Settings › Appearance › Layout) share one height. */
+export const BOTTOM_PANEL = { height: 300, min: 160, max: 0.7 };
+export const clampBottom = (height: number, viewport = typeof window === "undefined" ? 900 : window.innerHeight) =>
+  Math.round(Math.max(BOTTOM_PANEL.min, Math.min(viewport * BOTTOM_PANEL.max, height)));
 const resizable = (binding: PanelBinding) => binding.minWidth !== undefined && binding.maxWidth !== undefined;
 /** A panel's width: the user's, kept between its bounds, else its default. */
 export function panelWidth(binding: PanelBinding, chosen: number | undefined): number {
@@ -51,6 +57,7 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
   useContributionPoint(panels);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [widths, setWidths] = useState<Record<string, number | undefined>>({});
+  const [height, setHeightState] = useState<number | undefined>(storedHeight);
   const here = panels.all().filter((p) => p.data.location === location && accepts(p.data.when, when) && (p.native.available?.() ?? true));
   const isOpen = (id: string) => open[id] ?? stored(id);
   const set = (id: string, value: boolean) => {
@@ -72,6 +79,16 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
         else localStorage.setItem(`key.panel.${id}.width`, String(Math.round(width)));
       } catch { /* private mode */ }
     },
+    /** The bottom dock's height. */
+    height: clampBottom(height ?? BOTTOM_PANEL.height),
+    setHeight: (value: number | null, keep = true) => {
+      setHeightState(value ?? undefined);
+      if (!keep) return;
+      try {
+        if (value === null) localStorage.removeItem("key.panels.bottom.height");
+        else localStorage.setItem("key.panels.bottom.height", String(clampBottom(value)));
+      } catch { /* private mode */ }
+    },
     isOpen,
     toggle: (id: string) => set(id, !isOpen(id)),
     close: (id: string) => set(id, false),
@@ -79,7 +96,9 @@ export function usePanels(location: PanelLocation, when: WhenContext) {
 }
 
 /** The drag handle on a resizable panel's leading edge: drag, arrow keys, double-click to reset. */
-function PanelSash({ panel, width, state }: { panel: ReturnType<typeof usePanels>["shown"][number]; width: number; state: ReturnType<typeof usePanels> }) {
+function PanelSash({ panel, width, state, dock = "right" }: { panel: ReturnType<typeof usePanels>["shown"][number]; width: number; state: ReturnType<typeof usePanels>; dock?: "left" | "right" }) {
+  // Docked on the right the leading edge is the left one: dragging left widens; on the left, the reverse.
+  const sign = dock === "right" ? 1 : -1;
   const drag = useRef<{ x: number; width: number; frame: number; last: number } | null>(null);
   const { minWidth = width, maxWidth = width } = panel.native;
   const id = panel.data.id;
@@ -93,7 +112,7 @@ function PanelSash({ panel, width, state }: { panel: ReturnType<typeof usePanels
     const d = drag.current;
     if (!d) return;
     // The panel sits at the right edge: dragging its leading edge left widens it.
-    d.last = Math.min(maxWidth, Math.max(minWidth, d.width + d.x - e.clientX));
+    d.last = Math.min(maxWidth, Math.max(minWidth, d.width + sign * (d.x - e.clientX)));
     if (!d.frame) d.frame = requestAnimationFrame(() => { if (drag.current) { drag.current.frame = 0; state.setWidth(id, drag.current.last, false); } });
   };
   const up = () => {
@@ -107,7 +126,7 @@ function PanelSash({ panel, width, state }: { panel: ReturnType<typeof usePanels
     const step = e.shiftKey ? 64 : 16;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      state.setWidth(id, Math.min(maxWidth, Math.max(minWidth, width + (e.key === "ArrowLeft" ? step : -step))));
+      state.setWidth(id, Math.min(maxWidth, Math.max(minWidth, width + sign * (e.key === "ArrowLeft" ? step : -step))));
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       state.setWidth(id, e.key === "Home" ? maxWidth : minWidth);
@@ -116,6 +135,7 @@ function PanelSash({ panel, width, state }: { panel: ReturnType<typeof usePanels
   return (
     <div
       className="kx-edge-panel-sash"
+      data-dock={dock}
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${panel.data.title}`}
@@ -134,19 +154,68 @@ function PanelSash({ panel, width, state }: { panel: ReturnType<typeof usePanels
   );
 }
 
-/** Draws the open panels at the agent-sidebar edge, right to left from `right` points. */
-export function EdgePanels({ state, right, cx }: { state: ReturnType<typeof usePanels>; right: number; cx: Omit<PanelContext, "close"> }) {
+/** The bottom dock's top edge: drag up to make the panels taller, arrow keys, double-click resets. */
+function BottomSash({ state }: { state: ReturnType<typeof usePanels> }) {
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  return (
+    <div
+      className="kx-edge-panel-sash"
+      data-dock="bottom"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize the bottom panels"
+      aria-valuenow={state.height}
+      tabIndex={0}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { y: e.clientY, height: state.height };
+      }}
+      onPointerMove={(e) => drag.current && state.setHeight(clampBottom(drag.current.height + drag.current.y - e.clientY), false)}
+      onPointerUp={(e) => {
+        if (!drag.current) return;
+        state.setHeight(clampBottom(drag.current.height + drag.current.y - e.clientY));
+        drag.current = null;
+      }}
+      onPointerCancel={() => (drag.current = null)}
+      onDoubleClick={() => state.setHeight(null)}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        state.setHeight(clampBottom(state.height + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 64 : 16)));
+      }}
+    />
+  );
+}
+
+/** Draws the open panels at the agent-sidebar edge. Without `dock`, fixed right to left from
+ *  `right` points; with one, in the flow of the shell's dock (Settings › Appearance › Layout):
+ *  side by side on the left or right, or across the bottom at the dock's height. */
+export function EdgePanels({ state, right = 0, cx, dock }: { state: ReturnType<typeof usePanels>; right?: number; cx: Omit<PanelContext, "close">; dock?: PanelDock }) {
   let offset = right;
+  if (dock === "bottom" && state.shown.length)
+    return (
+      <div className="kx-edge-dock" data-dock="bottom" style={{ height: state.height }}>
+        <BottomSash state={state} />
+        {state.shown.map((panel) => (
+          <div key={panel.data.id} className="kx-edge-panel" data-dock="bottom" aria-label={panel.data.title}>
+            {panel.native.render({ ...cx, close: () => state.close(panel.data.id) })}
+          </div>
+        ))}
+      </div>
+    );
   return (
     <>
       {state.shown.map((panel) => {
         const width = state.widthOf(panel);
-        const style = { right: offset, width };
+        const style = dock ? { width } : { right: offset, width };
         offset += width;
         return (
-          <div key={panel.data.id} className="kx-edge-panel" aria-label={panel.data.title} style={style}>
+          <div key={panel.data.id} className="kx-edge-panel" data-dock={dock} aria-label={panel.data.title} style={style}>
             {panel.native.render({ ...cx, close: () => state.close(panel.data.id) })}
-            {resizable(panel.native) && <PanelSash panel={panel} width={width} state={state} />}
+            {resizable(panel.native) && <PanelSash panel={panel} width={width} state={state} dock={dock === "left" ? "left" : "right"} />}
           </div>
         );
       })}

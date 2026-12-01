@@ -6823,2427 +6823,6 @@
       }
     },
     {
-      "name": "fill_recipe_list",
-      "title": "List fill recipes",
-      "description": "Read saved recipes in the existing update order.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_recipe_starters",
-      "title": "List starter recipes",
-      "description": "Read Key's built-in fill recipe gallery without saving it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_recipe_save",
-      "title": "Save fill recipe",
-      "description": "Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "recipe": {
-            "additionalProperties": false,
-            "properties": {
-              "auto": {
-                "type": "boolean"
-              },
-              "autoSince": {
-                "type": "integer"
-              },
-              "budget": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "dailyTokens": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "instruction": {
-                "type": "string"
-              },
-              "method": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "onChange": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "property": {
-                "type": "string"
-              },
-              "refill": {
-                "type": "boolean"
-              },
-              "rule": {
-                "additionalProperties": false,
-                "properties": {
-                  "formula": {
-                    "type": "string"
-                  },
-                  "input": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "sections": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "shape": {
-                "type": "string"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipe"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_recipe_delete",
-      "title": "Delete fill recipe",
-      "description": "Delete an explicit saved recipe; existing run snapshots and answers remain.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "null"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true
-      }
-    },
-    {
-      "name": "fill_recipe_export",
-      "title": "Export fill recipe",
-      "description": "Validate a recipe and return shareable JSON text without ids or automatic-fill dates.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "recipe": {
-            "additionalProperties": false,
-            "properties": {
-              "auto": {
-                "type": "boolean"
-              },
-              "autoSince": {
-                "type": "integer"
-              },
-              "budget": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "dailyTokens": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "instruction": {
-                "type": "string"
-              },
-              "method": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "onChange": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "property": {
-                "type": "string"
-              },
-              "refill": {
-                "type": "boolean"
-              },
-              "rule": {
-                "additionalProperties": false,
-                "properties": {
-                  "formula": {
-                    "type": "string"
-                  },
-                  "input": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "sections": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "shape": {
-                "type": "string"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipe"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "properties": {
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text"
-            ],
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_recipe_import",
-      "title": "Import fill recipe",
-      "description": "Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "text": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_recipe_validate",
-      "title": "Validate fill recipe",
-      "description": "Return the store's validated recipe and defaults without saving it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "recipe": {
-            "additionalProperties": false,
-            "properties": {
-              "auto": {
-                "type": "boolean"
-              },
-              "autoSince": {
-                "type": "integer"
-              },
-              "budget": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "dailyTokens": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "instruction": {
-                "type": "string"
-              },
-              "method": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "onChange": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "property": {
-                "type": "string"
-              },
-              "refill": {
-                "type": "boolean"
-              },
-              "rule": {
-                "additionalProperties": false,
-                "properties": {
-                  "formula": {
-                    "type": "string"
-                  },
-                  "input": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "sections": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "shape": {
-                "type": "string"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipe"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_estimate",
-      "title": "Estimate fill run",
-      "description": "Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "again": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "all": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "recipe": {
-            "additionalProperties": false,
-            "properties": {
-              "auto": {
-                "type": "boolean"
-              },
-              "autoSince": {
-                "type": "integer"
-              },
-              "budget": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "dailyTokens": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "instruction": {
-                "type": "string"
-              },
-              "method": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "onChange": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "property": {
-                "type": "string"
-              },
-              "refill": {
-                "type": "boolean"
-              },
-              "rule": {
-                "additionalProperties": false,
-                "properties": {
-                  "formula": {
-                    "type": "string"
-                  },
-                  "input": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "sections": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "shape": {
-                "type": "string"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipe"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_create",
-      "title": "Create fill run",
-      "description": "Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "again": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "all": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "auto": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "collectionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "model": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "recipe": {
-            "additionalProperties": false,
-            "properties": {
-              "auto": {
-                "type": "boolean"
-              },
-              "autoSince": {
-                "type": "integer"
-              },
-              "budget": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "dailyTokens": {
-                "minimum": 0,
-                "type": "integer"
-              },
-              "description": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "inputs": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "instruction": {
-                "type": "string"
-              },
-              "method": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "onChange": {
-                "type": "string"
-              },
-              "options": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "property": {
-                "type": "string"
-              },
-              "refill": {
-                "type": "boolean"
-              },
-              "rule": {
-                "additionalProperties": false,
-                "properties": {
-                  "formula": {
-                    "type": "string"
-                  },
-                  "input": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  }
-                },
-                "type": "object"
-              },
-              "sections": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "shape": {
-                "type": "string"
-              },
-              "task": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "sample": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipe"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_next",
-      "title": "Advance fill run",
-      "description": "Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "max": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "runId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_answer",
-      "title": "Record fill answer",
-      "description": "Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "content": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "error": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runId": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": "string"
-          },
-          "tokensIn": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "tokensOut": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId",
-          "sourceId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_status",
-      "title": "Set stored fill status",
-      "description": "Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "runId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId",
-          "status"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_list",
-      "title": "List fill runs",
-      "description": "List nonsample runs, newest first, with limit defaulting to 20.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_get",
-      "title": "Read fill run",
-      "description": "Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "offset": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "passages": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "runId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_passages",
-      "title": "Read fill evidence",
-      "description": "Read the stored evidence passages for an explicit run and source.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "runId": {
-            "type": "string"
-          },
-          "sourceId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId",
-          "sourceId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_review",
-      "title": "Review fill proposals",
-      "description": "Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "accept": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "all": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "edits": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "reject": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "runId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_undo",
-      "title": "Undo fill run",
-      "description": "Undo the run's journaled reviews and reopen accepted proposals for review.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "runId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_run_delete",
-      "title": "Delete fill run",
-      "description": "Delete an explicit run and its proposal records through the existing handler.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "runId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "runId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "null"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": true
-      }
-    },
-    {
-      "name": "fill_autoCandidates",
-      "title": "Read automatic fill candidates",
-      "description": "Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "limit": {
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "settleMs": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_sync",
-      "title": "Synchronise fill provenance",
-      "description": "Update edited and out-of-date cell provenance using existing input and recipe hashes.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_marks",
-      "title": "Read fill marks",
-      "description": "Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_sourceCells",
-      "title": "Read source fill marks",
-      "description": "Synchronise provenance and read fill marks for an explicit source.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_cell_get",
-      "title": "Read filled cell",
-      "description": "Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "property": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "property"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_cell_useAnswer",
-      "title": "Use fill answer again",
-      "description": "Restore the cell's stored answer and clear its user edit in one journaled transaction.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "property": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "property"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_cell_keep",
-      "title": "Keep current filled value",
-      "description": "Keep the current value and clear its out-of-date mark through the existing journaled handler.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "property": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "property"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "object"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
-      "name": "fill_againIds",
-      "title": "Read refill source ids",
-      "description": "Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "type": "string"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "includeEdited": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "recipeId": {
-            "type": "string"
-          },
-          "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "recipeId"
-        ],
-        "type": "object"
-      },
-      "outputSchema": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "error": {
-            "type": "object",
-            "properties": {
-              "action": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "message": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "result"
-            ]
-          },
-          {
-            "required": [
-              "error"
-            ]
-          }
-        ],
-        "additionalProperties": false
-      },
-      "annotations": {
-        "readOnlyHint": false,
-        "destructiveHint": false
-      }
-    },
-    {
       "name": "link_get",
       "title": "Read item links",
       "description": "Read an explicit item's outgoing links and backlinks through the full host path, including database-row enrichment and existing own-source-note exclusions.",
@@ -31156,6 +28735,4534 @@
       },
       "annotations": {
         "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_list",
+      "title": "List fill recipes",
+      "description": "Read saved recipes in the existing update order.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_starters",
+      "title": "List starter recipes",
+      "description": "Read Key's built-in fill recipe gallery without saving it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_save",
+      "title": "Save fill recipe",
+      "description": "Validate and save an explicit recipe, retaining automatic-fill dates and cell invalidation in the store.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "recipe": {
+            "additionalProperties": false,
+            "properties": {
+              "auto": {
+                "type": "boolean"
+              },
+              "autoSince": {
+                "type": "integer"
+              },
+              "budget": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dailyTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "onChange": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "property": {
+                "type": "string"
+              },
+              "refill": {
+                "type": "boolean"
+              },
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "formula": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "sections": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_delete",
+      "title": "Delete fill recipe",
+      "description": "Delete an explicit saved recipe; existing run snapshots and answers remain.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "fill_recipe_export",
+      "title": "Export fill recipe",
+      "description": "Validate a recipe and return shareable JSON text without ids or automatic-fill dates.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "recipe": {
+            "additionalProperties": false,
+            "properties": {
+              "auto": {
+                "type": "boolean"
+              },
+              "autoSince": {
+                "type": "integer"
+              },
+              "budget": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dailyTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "onChange": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "property": {
+                "type": "string"
+              },
+              "refill": {
+                "type": "boolean"
+              },
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "formula": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "sections": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_import",
+      "title": "Import fill recipe",
+      "description": "Validate shared recipe text, assigning a fresh id and disabling automatic filling; does not save it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_recipe_validate",
+      "title": "Validate fill recipe",
+      "description": "Return the store's validated recipe and defaults without saving it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "recipe": {
+            "additionalProperties": false,
+            "properties": {
+              "auto": {
+                "type": "boolean"
+              },
+              "autoSince": {
+                "type": "integer"
+              },
+              "budget": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dailyTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "onChange": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "property": {
+                "type": "string"
+              },
+              "refill": {
+                "type": "boolean"
+              },
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "formula": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "sections": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_estimate",
+      "title": "Estimate fill run",
+      "description": "Estimate eligible sources and tokens with existing scope rules: nonempty ids, else all, else collection, else empty. again may synchronise cell provenance; no provider is called.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "all": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "recipe": {
+            "additionalProperties": false,
+            "properties": {
+              "auto": {
+                "type": "boolean"
+              },
+              "autoSince": {
+                "type": "integer"
+              },
+              "budget": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dailyTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "onChange": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "property": {
+                "type": "string"
+              },
+              "refill": {
+                "type": "boolean"
+              },
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "formula": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "sections": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_create",
+      "title": "Create fill run",
+      "description": "Create a stored run snapshot with explicit scope, sample and provider metadata. Does not start a provider or main's driver.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "again": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "all": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "auto": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipe": {
+            "additionalProperties": false,
+            "properties": {
+              "auto": {
+                "type": "boolean"
+              },
+              "autoSince": {
+                "type": "integer"
+              },
+              "budget": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dailyTokens": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "onChange": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "property": {
+                "type": "string"
+              },
+              "refill": {
+                "type": "boolean"
+              },
+              "rule": {
+                "additionalProperties": false,
+                "properties": {
+                  "formula": {
+                    "type": "string"
+                  },
+                  "input": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "sections": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "shape": {
+                "type": "string"
+              },
+              "task": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "sample": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipe"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_next",
+      "title": "Advance fill run",
+      "description": "Process rules locally or claim the next AI requests and their evidence. max defaults to 4; does not contact a provider.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_answer",
+      "title": "Record fill answer",
+      "description": "Validate a provider answer or record its error for an explicit run/source, retaining token accounting and automatic review rules.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "tokensIn": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tokensOut": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "sourceId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_status",
+      "title": "Set stored fill status",
+      "description": "Set a stored run to running, paused or cancelled using existing guards. Does not start or abort main's provider driver.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_list",
+      "title": "List fill runs",
+      "description": "List nonsample runs, newest first, with limit defaulting to 20.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_get",
+      "title": "Read fill run",
+      "description": "Read the stored run and ordered proposals with explicit paging; passages are omitted unless requested.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "passages": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_passages",
+      "title": "Read fill evidence",
+      "description": "Read the stored evidence passages for an explicit run and source.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "sourceId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_review",
+      "title": "Review fill proposals",
+      "description": "Accept, edit or reject explicit proposals, or accept all, through the existing journaled transaction and changed-since guards. Edit values are arbitrary JSON.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "all": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "edits": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "reject": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_undo",
+      "title": "Undo fill run",
+      "description": "Undo the run's journaled reviews and reopen accepted proposals for review.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_run_delete",
+      "title": "Delete fill run",
+      "description": "Delete an explicit run and its proposal records through the existing handler.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "fill_autoCandidates",
+      "title": "Read automatic fill candidates",
+      "description": "Synchronise cell provenance and read eligible recipes and ids with existing daily limits. settleMs defaults to 20000 and is clamped at zero; no run or provider is started.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "settleMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_sync",
+      "title": "Synchronise fill provenance",
+      "description": "Update edited and out-of-date cell provenance using existing input and recipe hashes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_marks",
+      "title": "Read fill marks",
+      "description": "Synchronise provenance and read edited/out-of-date cell marks and saved recipes with stale counts.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_sourceCells",
+      "title": "Read source fill marks",
+      "description": "Synchronise provenance and read fill marks for an explicit source.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_cell_get",
+      "title": "Read filled cell",
+      "description": "Synchronise provenance and read an explicit cell's answer, current/user values, evidence and history; null when absent.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id",
+          "property"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_cell_useAnswer",
+      "title": "Use fill answer again",
+      "description": "Restore the cell's stored answer and clear its user edit in one journaled transaction.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id",
+          "property"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_cell_keep",
+      "title": "Keep current filled value",
+      "description": "Keep the current value and clear its out-of-date mark through the existing journaled handler.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id",
+          "property"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_againIds",
+      "title": "Read refill source ids",
+      "description": "Synchronise provenance and read stale cells for an explicit recipe and optional source scope; includeEdited defaults to false.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "includeEdited": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "recipeId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "recipeId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_options_set",
+      "title": "Set database search options",
+      "description": "Hand the workspace's database search the keys it may use (by service id), the polite-pool address, the update address and the folder downloaded connector updates are kept in. Sent by the app when a host starts and when a key changes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectorsDir": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "mailto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updateUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_list",
+      "title": "List databases",
+      "description": "Every connector database search can use: name, category, coverage, the fields and filters it supports, the keys it needs and whether they are set, and its health.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_status",
+      "title": "Get connector bundle status",
+      "description": "Which connectors are in use (the ones built into Key or a downloaded update), whether that update is signed, and when updates were last checked.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_check",
+      "title": "Check for connector updates",
+      "description": "Check the update address for a newer connector bundle and install it when its files check out. With force (Settings' Check now), even when checked today; without it (the ledger's checkUpdates job), at most once a day and not with KEY_CONNECTORS_NO_AUTO_CHECK. Answers the state (updated, current, failed, unconfigured, skipped) and the connectors that changed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_connector_rollback",
+      "title": "Roll back connector update",
+      "description": "Go back to the connectors before the last downloaded update (or the ones built into Key).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_translation_list",
+      "title": "Translate search",
+      "description": "The search in each database's own syntax, with what each can and cannot do and how it will be run (one query, several, or a harvest checked locally).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_estimate_get",
+      "title": "Estimate result counts",
+      "description": "How many works each database would return, and with perConcept per concept of the search; a later estimate with the same requestId replaces this one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "perConcept": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_estimate_cancel",
+      "title": "Cancel estimate",
+      "description": "Stop the estimate with this request id.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_start",
+      "title": "Start database search",
+      "description": "Run the search in the chosen databases in the background, one thread per database, polite to each service. Answers the run id; results come with literature.result.list.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_cancel",
+      "title": "Cancel database search",
+      "description": "Stop a running search; what came in so far stays.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_search_run",
+      "title": "Fetch more search results",
+      "description": "Fetch further pages for the databases that have more (also carries on a cancelled run), for one database or all.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_result_list",
+      "title": "List search results",
+      "description": "A page of a run's works, merged across databases with duplicates removed (or every version with dedupe false), each marked when the library has it or it is new since the saved search last ran; with the run's progress per database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dedupe": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_record_get",
+      "title": "Get search record",
+      "description": "One merged work of a run with every database's version of it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_result_add",
+      "title": "Add search results to library",
+      "description": "Add these works of a run to the library through the source move (a work the library has is reconciled, never duplicated), optionally to a collection, tagged, and looked up by DOI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lookup": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "keys"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_list",
+      "title": "List saved searches",
+      "description": "The workspace's saved searches with when each last ran and how many works were new.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_save",
+      "title": "Save search",
+      "description": "Save the search under a name (with id, replace that saved search).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_saved_delete",
+      "title": "Delete saved search",
+      "description": "Forget a saved search; its past runs stay.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    },
+    {
+      "name": "literature_saved_run",
+      "title": "Run saved search",
+      "description": "Run a saved search again, marking the works that are new since it last ran.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "savedId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_report_get",
+      "title": "Get search report",
+      "description": "A run's report for the record: what was searched where, how, when and with what counts, as JSON, CSV or Markdown.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "json",
+              "csv",
+              "markdown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_strategy_get",
+      "title": "Get search strategy",
+      "description": "The search strategy of a run, or of a search not run yet (the plan only), as Markdown, text, JSON or CSV.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "format": {
+            "enum": [
+              "markdown",
+              "text",
+              "json",
+              "csv",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "description": "Connector options by connector id",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "overrides": {
+            "description": "Native query text by connector id, used in place of the translation",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "The search: a Boolean tree of terms (`expr`) with filters, as plugins/org.key.literature/connectors/COMMANDS.md describes",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "runId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_run_get",
+      "title": "Get search run",
+      "description": "The whole run: strategy, counts per database and query, and records with provenance (the stable read for PRISMA identification numbers).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_run_list",
+      "title": "List search runs",
+      "description": "The workspace's recent searches, newest first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_check",
+      "title": "Parse search text",
+      "description": "Key's Boolean search syntax into a tree, or the problem and where it is.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_format",
+      "title": "Format search tree",
+      "description": "A search tree as Key's Boolean search syntax.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "defaultField": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tree": {
+            "type": "object"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "tree"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_query_import",
+      "title": "Import database query",
+      "description": "A query copied from PubMed, Scopus or Web of Science (or detected) as Key's search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dialect": {
+            "enum": [
+              "auto",
+              "pubmed",
+              "scopus",
+              "wos",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_term_list",
+      "title": "Suggest search terms",
+      "description": "Subject headings for the words, where a database offers them; empty otherwise.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_problem_create",
+      "title": "Report connector problem",
+      "description": "An address for reporting a database's problem, with its last error.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "connector": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "connector"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "literature_recall_check",
+      "title": "Check search recall",
+      "description": "Which known works (by DOI or title) a run found, overall and per database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "seeds": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "doi": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "required": [
+          "runId",
+          "seeds"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
         "destructiveHint": false
       }
     },
@@ -54913,6 +57020,307 @@
       }
     },
     {
+      "name": "ui_content_setFrame",
+      "title": "Set the content frame",
+      "description": "Lays the named window's native views out in this rectangle (window points: the editor groups with their strips), each group's content below a strip of `strip` points, inset by `inset` and rounded by `radius`, as the window's layout (Settings › Appearance › Layout) places it; `titleBar` (the title band's height) centres the window's traffic lights in it. Replaces the sidebar and inspector widths while set.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "windowId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "height": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "strip": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 80
+          },
+          "inset": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "titleBar": {
+            "type": "number",
+            "minimum": 24,
+            "maximum": 64
+          }
+        },
+        "required": [
+          "windowId",
+          "x",
+          "y",
+          "width",
+          "height",
+          "strip",
+          "inset",
+          "radius"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": {
+              "windowId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "workspaceId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "focused": {
+                "enum": [
+                  true,
+                  false
+                ]
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "tabIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "maxLength": 4096
+                      }
+                    },
+                    "activeTabId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "\\S",
+                          "maxLength": 4096
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "groupId",
+                    "tabIds",
+                    "activeTabId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "tabs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tabId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "maxLength": 4096
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "pinned": {
+                      "enum": [
+                        true,
+                        false
+                      ]
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "viewId": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "maxLength": 4096
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "workspaceId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "item": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "\\S",
+                                "maxLength": 4096
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "viewId",
+                          "kind",
+                          "title",
+                          "workspaceId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "tabId",
+                    "groupId",
+                    "title",
+                    "views"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "activeGroupId": {
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 4096
+              },
+              "activeTabId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "activeViewId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 4096
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "windowId",
+              "workspaceId",
+              "focused",
+              "groups",
+              "tabs",
+              "activeTabId",
+              "activeViewId"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
       "name": "ui_overlay_open",
       "title": "Show an overlay",
       "description": "Marks a shell overlay (a sheet or drawer, by its own id) as covering the named window's native views and returns still frames of those views for the overlay to draw behind it.",
@@ -67077,12 +69485,8 @@
             ]
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -67146,12 +69550,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -67215,12 +69615,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -67284,12 +69680,8 @@
             "type": "string"
           },
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "required": [
@@ -67350,12 +69742,8 @@
         "additionalProperties": false,
         "properties": {
           "workspaceId": {
-            "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
-            "not": {
-              "const": "all"
-            },
-            "pattern": "\\S",
-            "type": "string"
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
           }
         },
         "type": "object"
@@ -67368,6 +69756,65 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "result"
+            ]
+          },
+          {
+            "required": [
+              "error"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false
+      }
+    },
+    {
+      "name": "fill_driver_auto",
+      "title": "Fill automatic recipes",
+      "description": "For the named workspace, once its driver is watched (fill.driver.active or a started run), start runs of automatic recipes over the sources added since and the values that went out of date and settled, within each recipe's daily token limit. Run by the plugin's scheduled `auto` job; can start provider work.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "null"
           },
           "error": {
             "type": "object",

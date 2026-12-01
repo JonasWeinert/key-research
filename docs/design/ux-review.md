@@ -94,6 +94,41 @@ gitignored and rebuilt by the harness.
 
 **P1**: 23 findings.
 
+## Status after the fix batches
+
+Batch A (`wave/ux-fix-a`) fixed S2, S3, S4, S5 and S8. Batch B (`wave/ux-fix-b`) fixed S1, S6 and
+S7, the remaining overlay findings, the narrow-pane layouts and the Dense mode's fixed-height
+surfaces. Harness counts before and after batch B are in the tracker's batch B row.
+
+| Finding | Status | How |
+|---|---|---|
+| P0-1 | Fixed (A) | Scoped `.kx-page-title` (S8) |
+| P0-2 | Fixed (B) | Library header is an `OverflowToolbar`: the search field gives way to a 120px floor, "Add web or media…" drops to its icon and then into More; a narrow library stacks title over controls; ⌘F hint hides in a narrow pane |
+| P0-3 | Fixed (B) | Narrow-tier list rows: title on its own full-width line, details, counts and status on the second |
+| P0-4 | Fixed (A) | Kit re-skinned (S4) |
+| P0-5 | Fixed (B) | Kind facets are a `ChipRow`: one line, "+N", then one Filters pop-up; never wraps |
+| P0-6 | Fixed (A) | Anchored menus (S3) |
+| P1-1 – P1-9 | Fixed (A) | S2, S3 |
+| P1-3, P1-4, P1-5 | Fixed (A), confirmed (B) | Already on `useAnchoredOverlay`; the harness pairing was the artefact |
+| P1-10 | Fixed (B) | Web reader tools in an `OverflowToolbar`; the title gives way first; "Live page" never wraps |
+| P1-11 | Fixed (B) | Every `SegmentedTabs` in the shell is an `OverflowTabs` ("N more" pop-up) |
+| P1-12 | Fixed (B) | Database view tabs are `OverflowTabs`; rename and the view menu kept |
+| P1-13 | Fixed (B) | Search bar is an `OverflowToolbar` with the kind chips as a `ChipRow`; padding in `cqi` |
+| P1-14 | Fixed (B) | Inbox and highlights headers on one line (or title over controls when narrow); the keys reminder is the first to go |
+| P1-15 | Fixed (B) | Video controls in an `OverflowToolbar` (speed in the More menu as a checked list) |
+| P1-16 | Fixed (A) | Cover titles clamp (S5, S8) |
+| P1-17 | Fixed (B) | Shared sheet header and footer (S6) |
+| P1-18 | Fixed (B) | Focus lands on the page's first field or list, never a decorative or help button; otherwise the pane |
+| P1-19 | Fixed (B) | Note and canvas tabs take their title on load |
+| P1-20 | Fixed (B) | The bibliography style and language pickers shrink; the note no longer scrolls sideways |
+| P1-21 | Fixed (B) | A docked edge panel gives way to 280px in a small window so the content keeps about 400px |
+| P1-22 | Fixed (B) | The table scrolls sideways inside itself (counted as intended), the page does not |
+| P1-23 | Fixed (B) | The title column is pinned by default and draws an edge while the table scrolls under it |
+| P2-1, P2-2, P2-3, P2-4 (chevron order) | Fixed (A, B) | S4, S6 |
+| P2-9, P2-13, P2-14 | Fixed (B) | S7 |
+| P2-10 | Open | Board cards still show only the title |
+| P2-4 (full-width pill segmented control), P2-5 – P2-8, P2-11, P2-12, P2-15 – P2-18 | Open | Not in batch B's scope |
+
 ## Systemic causes
 
 Each cause has the fix that removes it as a class and an estimate of how many findings it

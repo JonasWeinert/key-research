@@ -67,11 +67,19 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "store_endnote_status": result = { configured: false }; break;
       case "store_endnote_preview": result = { path: args?.path, name: "Thesis", references: 412, files: 236, groups: [{ id: "1", name: "Chapter 2 · Sleep", references: 58 }, { id: "2", name: "Methods", references: 31 }] }; break;
       case "store_bib_links": result = { links: [] }; break;
+      // Workspace Settings › Citations & export: the style, the key pattern and one file kept exported.
+      case "store_cite_styles": result = { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" }; break;
+      case "store_citation_key_pattern": result = { pattern: "auth.lower + year", default: "auth.lower + year" }; break;
+      case "store_citation_key_preview": result = { valid: true, examples: [["Memory, sleep and learning", "rivera2024"], ["Spaced practice in the classroom", "okafor2023"]] }; break;
+      case "store_autoexport_targets": result = [{ id: "t1", collectionId: null, format: "bibtex", path: "/fixture/Thesis/references.bib", options: {}, lastWritten: specimenTime, lastChecked: specimenTime, lastError: null, count: 248 }]; break;
       case "store_zotero_preview": result = { dataDir: "/fixture/Zotero", collections: [{ key: "SLEEP001", name: "Sleep and memory", parentKey: null, items: 86, total: 86 }, { key: "METHODS1", name: "Methods", parentKey: null, items: 24, total: 24 }], library: { items: 1240, files: 812, notes: 140, annotations: 2310 }, selected: { items: 1240, files: 812, notes: 140, annotations: 2310 }, unfiled: 318 }; break;
       case "store_workspace_settings": result = { own: { citationStyle: null, citationLocale: null, lookups: null, findPdfOnAdd: null, addFromSource: null }, app: { citationStyle: "apa", citationLocale: "en-GB", lookups: true }, effective: { citationStyle: "apa", citationLocale: "en-GB", lookups: true, findPdfOnAdd: true, addFromSource: "ask", battery: "low" } }; break;
       case "workspace_attributes": result = [{ name: "Status", type: "select", options: ["Reading", "Done"] }]; break;
       case "store_fill_marks": result = { cells: {}, recipes: [] }; break;
       case "store_fill_source_cells": result = {}; break;
+      // Settings › Services: no keys stored yet, and the connectors built into Key.
+      case "services_list": result = { storage: { backend: "keychain", reason: "", locked: false }, services: [] }; break;
+      case "db_connectors_status": result = { sequence: 0, origin: "baseline", updatesConfigured: true, connectors: 26, lastCheckAt: Date.parse("2026-11-29T09:00:00Z"), lastResult: "current" }; break;
       case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
       case "source_conflicts": result = { id: args?.id, title: sources[0].title, via: null, changes: [] }; break;
       case "find_pdf_page": result = null; break;
@@ -118,11 +126,14 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "library.cite.render": "store_cite_render", "library.cite.styles": "store_cite_styles", "library.cite.check": "store_cite_check",
         "library.cite.links": "store_cite_links", "library.cite.attribution": "store_cite_attribution", "library.reading.set": "store_set_reading_status",
         "library.zotero.pluginStatus": "store_zotero_plugin_status", "library.zotero.status": "store_zotero_status", "library.zotero.location": "store_zotero_location",
-        "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.endnote.preview": "store_endnote_preview", "library.bibFile.list": "store_bib_links", "workspace.settings.get": "store_workspace_settings", "library.zotero.preview": "store_zotero_preview",
+        "library.endnote.libraries": "store_endnote_libraries", "library.endnote.status": "store_endnote_status", "library.endnote.preview": "store_endnote_preview", "library.bibFile.list": "store_bib_links",
+        "library.citationKey.pattern": "store_citation_key_pattern", "library.citationKey.preview": "store_citation_key_preview", "library.autoExport.targets": "store_autoexport_targets", "workspace.settings.get": "store_workspace_settings", "library.zotero.preview": "store_zotero_preview",
         // Item 15: canvases and source details.
         "library.canvas.list": "store_canvases", "library.canvas.get": "store_canvas", "library.canvas.save": "store_canvas_save", "library.canvas.delete": "store_canvas_delete",
         "library.source.details": "library_metadata_details",
         "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "review.links.suggestionsForSource": "review_link_suggestions_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
+        // Settings › Services: database search's connectors (org.key.literature).
+        "literature.connector.status": "db_connectors_status",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
@@ -191,7 +202,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
   const content = { section, workspaceId: specimenWorkspace, ...extra };
-  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", review: specimenReview.summary.review.name }[section] ?? section;
+  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", databases: "Database search", review: specimenReview.summary.review.name }[section] ?? section;
   const tabs = {
     workspaceId: specimenWorkspace, windowId: "specimen-window", actionWindowId: 1, windowCount: 1,
     windows: [{ windowId: "specimen-window", workspaceId: specimenWorkspace }],
@@ -241,6 +252,8 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     invoke: async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string): Promise<T> =>
       Object.hasOwn(shellCommands, command) ? (structuredClone(shellCommands[command]) as T) : invoke<T>(command, args, workspaceId),
     onActionRequest: () => () => {},
+    // Database search shows its sample data (db-search-mock.ts), as without the engine.
+    dbSearchMock: section === "databases",
     syncCommands: () => {},
     viewCommands: async () => [],
     workspaces: async () => [structuredClone(workspace)],

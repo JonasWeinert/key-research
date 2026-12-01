@@ -9,7 +9,11 @@
   "app-menu": { "selector": "[role=menu]", "text": "Copy reference" },
   "settings-plugins": { "selector": ".kx-settings", "text": "Command Line" },
   "settings-plugin": { "selector": ".kx-settings", "text": "Adds to Key" },
+  "settings-services": { "selector": ".kx-settings", "text": "Database connectors" },
   "app-sheet-endnote": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library", "steps": [{ "click": "EndNote", "within": "aside[role=dialog][aria-label=\"Add to library\"]" }, { "settle": 300 }] },
   "app-sheet-bib": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library", "steps": [{ "click": "JabRef / BibDesk", "within": "aside[role=dialog][aria-label=\"Add to library\"]" }, { "settle": 300 }] },
-  "workspace-settings-zotero": { "selector": ".kx-settings", "text": "Keep", "steps": [{ "settle": 300 }] }
+  "workspace-settings-zotero": { "selector": ".kx-settings", "text": "Keep", "steps": [{ "settle": 300 }] },
+  "canvas-off": { "selector": "[data-plugin-off]", "text": "Turn on Canvas" },
+  "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
+  "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] }
 }

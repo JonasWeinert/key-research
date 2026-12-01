@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px clamp(16px, 3vw, 32px) 8px;
+  padding: 16px clamp(16px, 3cqi, 32px) 8px;
 }
 .kx-rv-title {
   display: flex;
@@ -73,13 +73,13 @@
 }
 .kx-rv-stages {
   flex: 0 0 auto;
-  margin: 0 clamp(16px, 3vw, 32px) 4px;
+  margin: 0 clamp(16px, 3cqi, 32px) 4px;
 }
 .kx-rv-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 12px clamp(16px, 3vw, 32px) 40px;
+  padding: 12px clamp(16px, 3cqi, 32px) 40px;
 }
 .kx-rv-page[data-stage="ta"] .kx-rv-body,
 .kx-rv-page[data-stage="ft"] .kx-rv-body,
@@ -330,6 +330,13 @@
   background: var(--kx-accent-soft);
   color: var(--kx-accent-text);
 }
+/* A mode with solid capsules (Dense) fills status pills with their hue; plain labels stay tinted. */
+:root[data-kx-capsules="solid"] .kx-rv-pill:is([data-tone="green"], [data-tone="red"], [data-tone="amber"], [data-tone="warning"]) {
+  color: var(--kx-capsule-solid-ink);
+}
+:root[data-kx-capsules="solid"] .kx-rv-pill[data-tone="green"] { background: var(--kx-capsule-green); }
+:root[data-kx-capsules="solid"] .kx-rv-pill[data-tone="red"] { background: var(--kx-capsule-red); }
+:root[data-kx-capsules="solid"] .kx-rv-pill:is([data-tone="amber"], [data-tone="warning"]) { background: var(--kx-capsule-amber); }
 .kx-rv-mark {
   padding: 0 2px;
   border-radius: var(--kx-radius-xs);
@@ -1983,7 +1990,7 @@ kbd,
     width: 90px;
   }
 }
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .kx-rv-viewer > span {
     display: none;
   }

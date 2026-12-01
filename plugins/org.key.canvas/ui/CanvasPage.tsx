@@ -8,6 +8,7 @@
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { coverBackground, readAppearance } from "../../../apps/key-office/apps/key/src/renderer/page-appearance";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -182,6 +183,8 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
         const loadedDoc = normalizeDoc(canvas.doc);
         setDocState(loadedDoc);
         setTitle(canvas.title);
+        // The tab says the canvas's own title, not "Untitled canvas" (S7).
+        if (viewId && canvas.title) void shellUi.title(viewId, canvas.title);
         const box = root.current?.getBoundingClientRect();
         setView(fitView(bounds(loadedDoc.nodes), box?.width || 1000, box?.height || 700));
         setLoaded(true);
@@ -1050,19 +1053,33 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
         </button>
       </header>
 
-      <div className="kx-canvas-chrome kx-canvas-toolbar" role="toolbar" aria-label="Canvas tools">
+      {/* One capsule at any pane width: colours, then grouping, links and undo go into its
+          More menu before the drawing tools do. */}
+      <OverflowToolbar label="Canvas tools" className="kx-canvas-chrome kx-canvas-toolbar">
+        <OverflowItem id="tools" priority={0} label="Tools">
         {TOOLS.map((t) => (
           <button key={t.tool} aria-pressed={tool === t.tool} title={`${t.label} (${t.key.toUpperCase()})`} aria-label={t.label} onClick={() => setTool(t.tool)}>
             <Icon name={t.icon} size={15} />
           </button>
         ))}
+        </OverflowItem>
+        <OverflowItem id="add" priority={0} label="Add item">
         <span className="kx-canvas-sep" />
         <button aria-pressed={adding} title="Add a note, source, highlight or canvas (/)" aria-label="Add item" onClick={() => setAdding(!adding)}>
           <Icon name="plus" size={15} />
         </button>
+        </OverflowItem>
+        <OverflowItem id="links" priority={3} label={showLinks ? "Hide lines between linked cards" : "Show lines between linked cards"} icon={<Icon name="link" size={13} />}>
         <button aria-pressed={showLinks} title={showLinks ? "Hide lines between linked cards" : "Show lines between linked cards"} aria-label="Show links" onClick={() => setShowLinks(!showLinks)}>
           <Icon name="link" size={15} />
         </button>
+        </OverflowItem>
+        <OverflowItem
+          id="colors"
+          priority={4}
+          label="Colour"
+          menu={CONTENT_COLORS.map((key) => ({ id: `color-${key}`, label: key, checked: color === key, onSelect: () => setSelectionColor(key), section: "Colour", icon: <span className="kx-canvas-swatch" style={{ background: contentColor(key, theme) }} /> }))}
+        >
         <span className="kx-canvas-sep" />
         <div className="kx-canvas-colors" role="group" aria-label="Colour">
           {CONTENT_COLORS.map((key) => (
@@ -1071,17 +1088,30 @@ export default function CanvasPage({ invoke, workspaceId, canvasId, viewId }: { 
             </button>
           ))}
         </div>
+        </OverflowItem>
+        <OverflowItem id="group" priority={2} label={grouped ? "Ungroup" : "Group"} icon={<Icon name="group" size={13} />}>
         <span className="kx-canvas-sep" />
         <button title={grouped ? "Ungroup (⇧⌘G)" : "Group (⌘G)"} aria-label={grouped ? "Ungroup" : "Group"} disabled={selectedNodes.length < 2 && !grouped} onClick={() => commit(grouped ? ungroup(doc, selected) : group(doc, selected))}>
           <Icon name="group" size={15} />
         </button>
+        </OverflowItem>
+        <OverflowItem
+          id="history"
+          priority={1}
+          label="Undo and redo"
+          menu={[
+            { id: "undo", label: "Undo", icon: <Icon name="undo" size={13} />, disabled: !history.current.canUndo, onSelect: undo },
+            { id: "redo", label: "Redo", icon: <Icon name="redo" size={13} />, disabled: !history.current.canRedo, onSelect: redo },
+          ]}
+        >
         <button title="Undo (⌘Z)" aria-label="Undo" disabled={!history.current.canUndo} onClick={undo}>
           <Icon name="undo" size={15} />
         </button>
         <button title="Redo (⇧⌘Z)" aria-label="Redo" disabled={!history.current.canRedo} onClick={redo}>
           <Icon name="redo" size={15} />
         </button>
-      </div>
+        </OverflowItem>
+      </OverflowToolbar>
 
       <div className="kx-canvas-chrome kx-canvas-zoom" role="group" aria-label="Zoom">
         <button aria-label="Zoom out" onClick={() => zoomBy(1 / 1.2)}>

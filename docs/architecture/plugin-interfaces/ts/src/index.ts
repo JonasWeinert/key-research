@@ -196,6 +196,8 @@ export interface Contributions {
   settings?: SettingsPage[];
   themes?: Theme[];
   statusItems?: StatusItem[];
+  /** Icons in the activity bar; the person reorders and hides them. */
+  activityItems?: ActivityItem[];
   contextKeys?: ContextKey[];
   browser?: BrowserContributions | null;
   hosts?: HostContribution[];
@@ -364,6 +366,68 @@ export interface Theme {
   slots?: Record<string, Partial<Record<SlotProperty, string>>>;
   /** Package files or installed system fonts only; never URLs. */
   fonts?: ThemeFont[];
+  /** Named variants picked in Settings › Appearance; declared on one entry of the pair, the
+   *  first is the default. Without modes a theme has one, `default`. */
+  modes?: ThemeMode[];
+  /** Shell layouts offered beside Key's own; declared on one entry of the pair. */
+  layouts?: LayoutPreset[];
+}
+
+/** A named shell layout: the options that differ from Key's classic layout. Every option is a
+ *  closed set; insets and rounding are steps of Key's spacing and radius scales. */
+export interface LayoutPreset {
+  /** `[a-z0-9-]`, 1 to 32 characters, not one of Key's own (`classic`, `focus`, …). */
+  id: string;
+  name: string;
+  description?: string;
+  layout?: LayoutPatch;
+}
+
+export interface LayoutPatch {
+  sidebar?: SidebarPlace;
+  tabs?: TabsPlace;
+  narrowTabs?: boolean;
+  activityBar?: ActivityPlace;
+  tabStyle?: TabStyle;
+  inspector?: Side;
+  panels?: PanelDock;
+  statusBar?: boolean;
+  titleBar?: TitleBar;
+  inset?: Inset;
+  rounding?: Rounding;
+}
+
+export type SidebarPlace = "left" | "right" | "hidden";
+export type TabsPlace = "top" | "side";
+export type ActivityPlace = "left" | "right" | "off";
+export type TabStyle = "attached" | "floating" | "compact";
+export type Side = "left" | "right";
+export type PanelDock = "left" | "right" | "bottom";
+export type TitleBar = "compact" | "regular";
+export type Inset = "none" | "small" | "medium" | "large";
+export type Rounding = "none" | "small" | "medium" | "large";
+
+/** One mode: token overrides per appearance (colours, plus metric tokens: type sizes,
+ *  control, row and header heights, gutters, radii, badge size, title weights) and flags.
+ *  The person's density applies on top. */
+export interface ThemeMode {
+  /** `[a-z0-9-]`, 1 to 32 characters. */
+  id: string;
+  name: string;
+  description?: string;
+  light?: Record<string, string>;
+  dark?: Record<string, string>;
+  flags?: ModeFlags;
+  /** A layout the mode suggests while the person's layout is Automatic: one of the theme's
+   *  `layouts` or Key's (Dense suggests `compact`). */
+  layout?: string;
+}
+
+export interface ModeFlags {
+  filledBadges?: boolean;
+  solidCapsules?: boolean;
+  filledSelection?: boolean;
+  heavyTitles?: boolean;
 }
 
 export type FontRole = "ui" | "display" | "serif" | "mono";
@@ -386,6 +450,20 @@ export interface StatusItem {
   id: string;
   render: string;
   action?: string | null;
+  when?: When | null;
+}
+
+export interface ActivityItem {
+  /** `[a-z0-9-]`, unique in the plugin. */
+  id: string;
+  /** Tooltip and accessible name. */
+  title: string;
+  icon: string;
+  /** The action a click runs. */
+  action: string;
+  /** A hook returning a count, re-run on `<id>.changed`. */
+  badge?: string | null;
+  order?: number | null;
   when?: When | null;
 }
 

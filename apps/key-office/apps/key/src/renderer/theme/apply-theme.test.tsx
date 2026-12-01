@@ -60,6 +60,30 @@ describe("applying a theme", () => {
     expect(root.dataset.kxDensity).toBeUndefined();
   });
 
+  it("switches Key's modes live: the mode's custom properties and its drawn flags, then back", () => {
+    const root = document.documentElement;
+    const heard = vi.fn();
+    document.addEventListener("kx-theme-applied", heard);
+    const dense: ActiveTheme = {
+      ...KEY,
+      mode: "dense",
+      flags: { filledBadges: true, solidCapsules: true, filledSelection: true, heavyTitles: true },
+      css: ':root:root[data-theme="light"] {\n  --kx-row-h-library: 40px;\n  --kx-sidebar-solid: #e9e7da;\n}\n',
+    };
+    applyTheme(dense, { fonts: null });
+    expect(document.getElementById(THEME_STYLE_ID)!.textContent).toContain("--kx-row-h-library: 40px;");
+    expect(root.dataset.kxTheme).toBeUndefined();
+    expect([root.dataset.kxMode, root.dataset.kxBadges, root.dataset.kxCapsules, root.dataset.kxSelection, root.dataset.kxTitles]).toEqual(["dense", "filled", "solid", "filled", "heavy"]);
+    applyTheme({ ...dense, flags: { ...dense.flags!, filledBadges: false } }, { fonts: null });
+    expect(root.dataset.kxBadges).toBeUndefined();
+    applyTheme(KEY, { fonts: null });
+    expect(document.getElementById(THEME_STYLE_ID)).toBeNull();
+    expect(root.dataset.kxMode).toBeUndefined();
+    expect(root.dataset.kxSelection).toBeUndefined();
+    expect(heard).toHaveBeenCalledTimes(3);
+    document.removeEventListener("kx-theme-applied", heard);
+  });
+
   it("follows changes from other windows through the bridge", async () => {
     let push: (t: unknown) => void = () => {};
     const stop = startThemeSync({ active: async () => paper, onChange: (cb) => ((push = cb), () => {}) });
@@ -124,5 +148,47 @@ describe("Settings › Appearance", () => {
     expect(host.querySelector("[role=alert]")!.textContent).toBe("Paper is missing fonts/x.ttf");
     act(() => root.unmount());
     // The first import of Settings loads every plugin's renderer part.
+  }, 30_000);
+
+  it("shows the selected theme's modes, Key's accents and the badge choice", async () => {
+    const { default: AppearanceSettings } = await import("./AppearanceSettings");
+    const swatch = { window: "#ffffff", sidebar: "#ececee", raised: "#ffffff", text: "#1d1d1f", secondary: "#67676c", accent: "#3e7d2c", line: "rgb(0 0 0 / 0.08)" };
+    const flags = { filledBadges: false, solidCapsules: false, filledSelection: false, heavyTitles: false };
+    const list: ThemeList = {
+      themes: [], active: null, mode: "default", accent: "green", badges: null, density: "regular", refused: [],
+      key: {
+        modes: [
+          { id: "default", name: "Default", description: "Native proportions.", flags, preview: { light: swatch, dark: swatch } },
+          { id: "dense", name: "Dense", description: "Smaller rows.", flags: { ...flags, filledBadges: true }, preview: { light: { ...swatch, sidebar: "#e9e7da" }, dark: swatch } },
+        ],
+        accents: [{ id: "green", name: "Key green", light: "#3e7d2c", dark: "#7fb85a" }, { id: "blue", name: "Blue", light: "#0a6cff", dark: "#3d8bff" }],
+      },
+    };
+    // The kernel keeps the choice: the next list reflects it.
+    const choose = vi.fn(async (c: { mode?: string | null }) => {
+      if (c.mode !== undefined) list.mode = c.mode ?? "default";
+      return KEY;
+    });
+    const api = { list: vi.fn(async () => ({ ...list })), active: async () => KEY, choose };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<AppearanceSettings api={api} />));
+    const modes = [...host.querySelectorAll<HTMLButtonElement>(".kx-appearance-modes .kx-appearance-tile")];
+    expect(modes.map((t) => t.querySelector(".kx-appearance-name")!.textContent)).toEqual(["Default", "Dense"]);
+    expect(modes[0].getAttribute("aria-checked")).toBe("true");
+    expect(modes[1].querySelector<HTMLElement>(".kx-appearance-mini")!.style.getPropertyValue("--p-sidebar")).toBe("#e9e7da");
+    await act(async () => modes[1].click());
+    expect(choose).toHaveBeenLastCalledWith({ mode: "dense" });
+    expect(modes[1].getAttribute("aria-checked")).toBe("true");
+    const accents = [...host.querySelectorAll<HTMLButtonElement>(".kx-appearance-accent")];
+    expect(accents.map((a) => a.getAttribute("aria-label"))).toEqual(["Key green", "Blue"]);
+    await act(async () => accents[1].click());
+    expect(choose).toHaveBeenLastCalledWith({ accent: "blue" });
+    const badges = [...host.querySelectorAll<HTMLButtonElement>("[aria-label='Kind badges'] button")];
+    expect(badges.map((b) => b.textContent)).toEqual(["Automatic", "Tinted", "Filled"]);
+    await act(async () => badges[2].click());
+    expect(choose).toHaveBeenLastCalledWith({ badges: "filled" });
+    act(() => root.unmount());
   }, 30_000);
 });

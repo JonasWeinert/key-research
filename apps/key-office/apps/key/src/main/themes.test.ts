@@ -74,6 +74,54 @@ describe("themes through the kernel", () => {
     }
   });
 
+  it("switches the shell layout live in every window, checked twice", async () => {
+    const { client, service, sent } = setup();
+    try {
+      const list = await service.list();
+      expect(list.layouts?.map((l) => l.id)).toEqual(["classic", "activity-bar", "vertical-tabs", "focus", "compact"]);
+      sent.length = 0;
+      const chosen = await service.choose(themeChoice({ layout: { preset: "vertical-tabs", set: { sidebar: "right" } } }));
+      expect(chosen.layout).toMatchObject({ preset: "vertical-tabs", modified: true, layout: { tabs: "side", sidebar: "right" } });
+      expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ layout: expect.objectContaining({ preset: "vertical-tabs" }) })]);
+      const reset = await service.choose(themeChoice({ layout: { reset: true } }));
+      expect(reset.layout).toMatchObject({ modified: false, layout: { sidebar: "left" } });
+      // Main refuses what is not a layout before the kernel sees it.
+      for (const bad of [{ preset: "../x" }, { set: { sidebar: "top" } }, { set: { padding: 4 } }, { activity: { order: ["nope"] } }, { css: "x" }])
+        expect(() => themeChoice({ layout: bad }), JSON.stringify(bad)).toThrow();
+    } finally {
+      await client.shutdown();
+    }
+  });
+
+  it("switches Key's modes and accent live in every window and the add-on", async () => {
+    const { client, service, sent } = setup();
+    try {
+      const list = await service.list();
+      expect(list.key?.modes.map((m) => m.name)).toEqual(["Default", "Dense"]);
+      expect(list.key?.accents[0]).toMatchObject({ id: "green", light: "#3e7d2c" });
+      // Key's default mode is native.css itself: nothing to apply, nothing for the add-on.
+      expect(await service.extensionTheme()).toBeUndefined();
+      expect(service.accent(false)).toBe("#3e7d2c");
+
+      const dense = await service.choose({ mode: "dense" });
+      expect(dense).toMatchObject({ id: null, mode: "dense", flags: { filledBadges: true, filledSelection: true } });
+      expect(dense.css).toContain("--kx-row-h-library: 40px;");
+      expect(sent.at(-1)).toEqual(["theme-changed", expect.objectContaining({ mode: "dense" })]);
+      expect(await service.extensionTheme()).toMatchObject({ id: "key/dense/green", colors: { light: { "kx-sidebar-solid": "#e9e7da" }, dark: { "kx-sidebar-solid": "#212019" } } });
+
+      const blue = await service.choose({ accent: "blue", badges: "tinted" });
+      expect(blue.flags?.filledBadges).toBe(false);
+      expect(blue.colors.light?.["kx-accent"]).toBe("#0a6cff");
+      expect(service.accent(true)).toBe("#3d8bff");
+      await expect(service.choose({ mode: "huge" })).rejects.toThrow(/No mode huge/);
+
+      const back = await service.choose({ mode: null, accent: null, badges: null });
+      expect(back).toMatchObject({ mode: "default", accent: "green", css: "" });
+    } finally {
+      await client.shutdown();
+    }
+  });
+
   it("keeps Key's theme while the kernel is not running", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "key-themes-"));
     dirs.push(dataDir);
@@ -88,6 +136,10 @@ describe("themes through the kernel", () => {
     expect(() => themeChoice({ theme: "https://evil.example/theme.json" })).toThrow();
     expect(() => themeChoice({ density: "tiny" })).toThrow();
     expect(() => themeChoice("paper")).toThrow();
+    expect(themeChoice({ mode: "dense", accent: null, badges: "filled" })).toEqual({ mode: "dense", accent: null, badges: "filled" });
+    expect(() => themeChoice({ mode: "Dense; }" })).toThrow();
+    expect(() => themeChoice({ accent: "#ff0000" })).toThrow();
+    expect(() => themeChoice({ badges: "glowing" })).toThrow();
   });
 
   it("sends themes only to Key's own pages", () => {

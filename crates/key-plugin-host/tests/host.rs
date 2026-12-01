@@ -263,3 +263,73 @@ fn listeners_run_before_hooks_and_take_filtered_facts() {
     host.set_limits_for_tests(P, Limits { call_ms: 200, memory_mb: 32 });
     assert!(host.run_action(P, "org.example.probe.loop", &json!({})).is_err());
 }
+
+/// Writes a package whose component is `component`, pinned to its digest when it loads.
+fn package_with(root: &Path, id: &str, component: &[u8]) {
+    package(root, id, granted());
+    std::fs::write(root.join(id).join("probe.wasm"), component).unwrap();
+    if let Ok(loaded) = std::panic::catch_unwind(|| digest_of(&root.join(id))) {
+        std::fs::write(root.join(DIGESTS_FILE), serde_json::to_vec(&json!({ id: loaded })).unwrap()).unwrap();
+    }
+}
+const DIGESTS_FILE: &str = "digests.json";
+
+#[test]
+fn invalid_and_oversized_components_are_rejected_before_instantiation() {
+    // Larger than a package may carry: the loader refuses it, so it is never compiled.
+    let root = tempfile::tempdir().unwrap();
+    let mut big = PROBE.to_vec();
+    big.resize(32 * 1024 * 1024 + 1, 0);
+    package_with(root.path(), P, &big);
+    let error = load_package(&root.path().join(P), Some("0")).unwrap_err();
+    assert!(error.contains("component") || error.contains("bytes") || error.contains("large"), "{error}");
+    let (found, issues) = discover(root.path());
+    assert!(found.is_empty() && !issues.is_empty(), "{issues:?}");
+
+    // Not a component: the call is refused when it is compiled, before any instance starts,
+    // and the host neither counts a crash nor keeps an instance.
+    let root = tempfile::tempdir().unwrap();
+    package_with(root.path(), P, b"not a component");
+    let (found, issues) = discover(root.path());
+    let main = Arc::new(Main::default());
+    let host = Host::new(main.clone()).unwrap();
+    match found.into_iter().next() {
+        // The loader may refuse it outright: rejected before instantiation as well.
+        None => assert!(!issues.is_empty()),
+        Some(p) => {
+            host.add(p);
+            host.set_enabled(P, true).unwrap();
+            for _ in 0..4 {
+                let e = host.run_action(P, "org.example.probe.echo", &json!({})).unwrap_err();
+                assert_eq!(e.code, "execution_failed", "{e:?}");
+                assert!(e.message.contains("InvalidComponent"), "{e:?}");
+            }
+            let status = host.status();
+            let probe = &status["plugins"][0];
+            assert_eq!(probe["loaded"], false, "{status}");
+            assert_eq!(probe["quarantined"], false, "never instantiated, so never a crash: {status}");
+            assert_eq!(probe["stats"]["crashes"], 0, "{status}");
+            assert!(!main.events.lock().unwrap().iter().any(|(n, _)| n == "plugin.crashed"));
+        }
+    }
+}
+
+#[test]
+fn input_is_rejected_before_crossing_the_component_boundary() {
+    let (host, main, _root) = host_granted();
+    assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap()["calls"], 1);
+    // More than the sandbox takes (8 MiB and a little): refused before the guest sees it.
+    let huge = "x".repeat(9 * 1024 * 1024);
+    let e = host.run_action(P, "org.example.probe.echo", &json!({ "text": huge })).unwrap_err();
+    assert_eq!(e.code, "invalid_params", "{e:?}");
+    assert!(e.message.contains("at most"), "{e:?}");
+    let e = host.run_hook(P, "library.source.update", &json!({ "text": huge })).unwrap_err();
+    assert_eq!(e.code, "invalid_params", "{e:?}");
+    let e = host.deliver(P, &[json!({ "text": huge })]).unwrap_err();
+    assert_eq!(e.code, "invalid_params", "{e:?}");
+    let page = key_plugin_host::Snapshot { url: "https://example.org/".into(), document: Some(huge.clone()), ..Default::default() };
+    assert_eq!(host.extract(P, &page).unwrap_err().code, "invalid_params");
+    // The same instance carries on: nothing reached it, nothing crashed.
+    assert_eq!(host.run_action(P, "org.example.probe.echo", &json!({})).unwrap()["calls"], 2, "the instance was not touched");
+    assert!(!main.events.lock().unwrap().iter().any(|(n, _)| n == "plugin.crashed"));
+}

@@ -1,5 +1,6 @@
 // org.key.databases in the renderer: record pages (a page, a filtered database, a table
 // database), "All items & linked files", and the New database command.
+import { contributeActivityItem } from "../contributions/activity";
 import { contributeView } from "../contributions/views";
 import { contributeMenu, type PaletteContext } from "../contributions/menus";
 import { RecordPage, RecordsPage } from "../RecordPage";
@@ -8,6 +9,7 @@ import { shellUi } from "../actions-shell";
 import type { ContentSpec } from "../WorkspaceContent";
 import { provideSeam } from "../contributions/seams";
 import { lazyComponent } from "../lazy";
+import { FormulaValue, type DatabasesFormula } from "../formula-display";
 
 const OWNER = "org.key.databases";
 const isSourceRecord = (spec: ContentSpec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true);
@@ -35,3 +37,11 @@ export interface DatabasePages {
   UserDatabasePage: typeof UserDatabasePage;
 }
 provideSeam<DatabasePages>(OWNER, "org.key.databases.page", { UserDatabasePage });
+// How a formula's value shows, for other plugins' UI (fill's review and cells).
+provideSeam<DatabasesFormula>(OWNER, "org.key.databases.formula", { FormulaValue });
+
+// The activity bar's Databases: every database and page of the workspace.
+contributeActivityItem(OWNER, { id: "databases", title: "Databases", icon: "database", order: 400, when: "workspace.open" }, {
+  current: (cx) => cx.section === "records" || cx.section === "record",
+  run: (cx) => cx.openContent({ section: "records", workspaceId: cx.workspaceId }),
+});

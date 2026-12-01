@@ -107,7 +107,7 @@ pub fn naming_context(source: &Source) -> Json {
 /// The file's name (without extension) under the rules; "Untitled" when nothing is left.
 pub fn base_name(source: &Source, rules: &NamingRules, template: &Template) -> String {
     let rendered = template.render(&naming_context(source));
-    let name = clean(&rendered, rules);
+    let name = clean(&drop_empty_segments(&rendered), rules);
     if name.is_empty() {
         let title = clean(source.title(), rules);
         return if title.is_empty() { "Untitled".into() } else { title };
@@ -123,6 +123,32 @@ pub fn file_name(source: &Source, rules: &NamingRules, template: &Template, ext:
         Some(ext) => format!("{base}.{ext}"),
         None => base,
     }
+}
+
+/// A word that only joins parts of a name ("-", "–", "_", ",", "|").
+fn is_joiner(word: &str) -> bool {
+    !word.is_empty() && word.chars().all(|c| matches!(c, '-' | '–' | '—' | '_' | ',' | ';' | '|' | '·' | '+' | '&'))
+}
+
+/// A rendered template with the separators of empty fields gone: "- - Title" → "Title",
+/// "Smith - - Title" → "Smith - Title", "Smith - 2020 -" → "Smith - 2020". Separators written
+/// without spaces ("{{year}}_{{title}}") lose their leading and trailing runs.
+pub fn drop_empty_segments(rendered: &str) -> String {
+    let mut words: Vec<&str> = Vec::new();
+    for word in rendered.split_whitespace() {
+        // "Smith, , 2020": a joiner after one ("Smith,") joins nothing.
+        let after_joiner = |w: &&str| w.chars().last().is_some_and(|c| is_joiner(&c.to_string()));
+        if is_joiner(word) && words.last().is_none_or(after_joiner) {
+            continue;
+        }
+        words.push(word);
+    }
+    while words.last().is_some_and(|w| is_joiner(w)) {
+        words.pop();
+    }
+    let joined = words.join(" ");
+    let edge = |c: char| matches!(c, '-' | '–' | '—' | '_' | ',' | ';' | '|' | '·');
+    joined.trim_matches(edge).trim().to_string()
 }
 
 const RESERVED: &[&str] = &["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"];
@@ -244,7 +270,10 @@ mod tests {
         let t = Template::parse(&rules.template).unwrap();
         assert_eq!(file_name(&source("On growth: a study", &["Smith"], "2020-03"), &rules, &t, None), "Smith - 2020 - On growth - a study.pdf");
         assert_eq!(file_name(&source("T", &["Smith", "Jones"], "1999"), &rules, &t, None), "Smith and Jones - 1999 - T.pdf");
-        assert_eq!(file_name(&source("T", &["Smith", "Jones", "Lee"], ""), &rules, &t, None), "Smith et al. - - T.pdf");
+        assert_eq!(file_name(&source("T", &["Smith", "Jones", "Lee"], ""), &rules, &t, None), "Smith et al. - T.pdf");
+        assert_eq!(file_name(&source("Health versus income in later life", &[], ""), &rules, &t, None), "Health versus income in later life.pdf");
+        assert_eq!(file_name(&source("T", &[], "2001"), &rules, &t, None), "2001 - T.pdf");
+        assert_eq!(file_name(&source("", &["Smith"], "2001"), &rules, &t, None), "Smith - 2001.pdf");
     }
 
     #[test]
@@ -262,6 +291,22 @@ mod tests {
         assert!(clean(&long, &NamingRules { max_length: 240, ..Default::default() }).len() <= 240);
         let t = Template::parse("{{nothing}}").unwrap();
         assert_eq!(base_name(&source("", &[], ""), &rules, &t), "Untitled");
+    }
+
+    #[test]
+    fn empty_fields_leave_no_separators() {
+        assert_eq!(drop_empty_segments("- - Title"), "Title");
+        assert_eq!(drop_empty_segments("Smith -  - Title"), "Smith - Title");
+        assert_eq!(drop_empty_segments("Smith - 2020 - "), "Smith - 2020");
+        assert_eq!(drop_empty_segments("__2020_Title_"), "2020_Title");
+        assert_eq!(drop_empty_segments("Smith, , 2020"), "Smith, 2020");
+        assert_eq!(drop_empty_segments("A - B - C"), "A - B - C");
+        assert_eq!(drop_empty_segments(" - - "), "");
+        let rules = NamingRules { separator: "_".into(), ..Default::default() };
+        let t = Template::parse(&rules.template).unwrap();
+        assert_eq!(base_name(&source("On growth", &[], ""), &rules, &t), "On_growth");
+        let underscored = Template::parse("{{firstCreator}}_{{year}}_{{title}}").unwrap();
+        assert_eq!(base_name(&source("Title", &[], "2020"), &NamingRules::default(), &underscored), "2020_Title");
     }
 
     #[test]

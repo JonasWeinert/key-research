@@ -1,5 +1,5 @@
 /** Type-only mirror of the Rust main_workspace/main_fill catalogue. */
-import type { Recipe, RunSummary } from "../renderer/FillSheet";
+import type { Recipe, RunSummary } from "../../../../../../plugins/org.key.fill/ui/api";
 type FillRecipe = Omit<Partial<Recipe>, "rule"> & { rule?: Partial<Recipe["rule"]>; autoSince?: number };
 export interface ActionWorkspaceInfo {
   id: string;

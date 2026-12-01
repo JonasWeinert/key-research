@@ -11,13 +11,13 @@ import { GlobalDrawerHost, GlobalDialog } from "./GlobalDrawer";
 import type { SearchPreviewState } from "./search-preview";
 import { TabSwitcher } from "./TabSwitcher";
 import { GroupTabStrip, type DropTarget, type TabDrop, type TabSummary, type TabsApi } from "./tab-strip";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LibrarySource, LibraryHit } from "./LibraryHome";
 import "./shell.css";
 import WorkspaceSwitcher from "./WorkspaceSwitcher";
 import { dismissAll } from "@key-reader/ui/dismiss";
 import { endToast, setShellContext, stayingToast, toast } from "./item-actions";
-import { ContributedSidebar } from "./contributions/sidebar";
+import { ContributedSidebar, revealSidebarSection } from "./contributions/sidebar";
 import { ItemLayer, onShowInInspector, selectItems, useSelectedItems } from "./item-ui";
 import Inspector from "./Inspector";
 import { EdgePanels, usePanels } from "./contributions/panels";
@@ -31,9 +31,14 @@ import { SHOW_DOCUMENT_INFO } from "./shell-events";
 import type { ReaderPanelTab } from "./ReaderPanel";
 import type { WebBarState } from "./BrowserBar";
 import { ShareButton, ShareHost } from "./share/SharePopover";
-import { GROUP_GAP, MAX_GROUPS, TAB_STRIP_HEIGHT, dragGroupSash, groupBody, layoutGroups, layoutPanel, type Rect } from "../shared/tab-model";
-import { STATUS_BAR_HEIGHT } from "../shared/status-items";
+import { GROUP_GAP, MAX_GROUPS, dragGroupSash, groupBody, layoutGroups, layoutPanel, type Rect } from "../shared/tab-model";
 import { StatusBar } from "./status-bar";
+import { ACTIVITY_BAR_WIDTH, SIDE_TABS_NARROW, SIDE_TABS_WIDTH, TRAFFIC_LIGHTS_END, columns, groupChrome, type LayoutPatch } from "../shared/shell-layout";
+import { chooseLayout, useShellLayout } from "./theme/layout-store";
+import { ActivityBar } from "./shell/ActivityBar";
+import { GroupHeader, VerticalTabs } from "./shell/VerticalTabs";
+import type { ActivityContext } from "./contributions/activity";
+import "./shell/layout.css";
 import { dragPassedOn, onDragEnded } from "./drag-tracking";
 import { withShortcut } from "./contributions/shortcuts";
 // Loaded on first use: most sessions never open these.
@@ -143,6 +148,7 @@ const emptyTabs: TabState = { groups: [], tabs: [], activeTabId: "", activeViewI
 const EDGE_BAND = 140;
 const SASH_STEP = 0.025;
 const INSPECTOR_WIDTH = 300;
+const setLayout = (set: LayoutPatch) => void chooseLayout({ set }).catch(() => {});
 /** The item a content pane shows, for the inspector when nothing is selected. */
 function paneItem(content?: ContentSpec, title?: string): DraggedItem | undefined {
   if (!content) return undefined;
@@ -239,13 +245,45 @@ export default function App() {
       cancelAnimationFrame(frame);
     };
   }, []);
-  // The content area's size, which native views and DOM panes share.
-  const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight - STATUS_BAR_HEIGHT });
-  useEffect(() => {
-    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight - STATUS_BAR_HEIGHT });
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+  // The layout this window draws (Settings › Appearance › Layout): which columns, in which
+  // order, and how each group's content sits (its strip, inset and corners).
+  const shell = useShellLayout();
+  const L = shell.layout;
+  const chrome = groupChrome(L);
+  const order = columns(L);
+  const sidebarShown = L.sidebar !== "hidden";
+  // Where the editor groups' content goes, measured in window points: native views and DOM
+  // panes share it, and main is told (`ui.content.setFrame`), so nothing assumes a fixed shell.
+  const panesRef = useRef<HTMLDivElement>(null);
+  const stripsRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState({ x: 0, y: 0, width: window.innerWidth, height: window.innerHeight, strips: 0 });
+  const measure = useCallback(() => {
+    const el = panesRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const strips = Math.round(stripsRef.current?.getBoundingClientRect().left ?? 0);
+    const next = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), strips };
+    setArea((a) => (a.x === next.x && a.y === next.y && a.width === next.width && a.height === next.height && a.strips === next.strips ? a : next));
   }, []);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const el = panesRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(document.documentElement);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+  // Main lays native views out in the same frame, with the same strip, inset and corners.
+  useEffect(() => {
+    const frame = { x: area.x, y: Math.max(0, area.y - chrome.strip), width: area.width, height: area.height + Math.min(area.y, chrome.strip), ...chrome, titleBar: chrome.strip };
+    const id = requestAnimationFrame(() => void shellUi.contentFrame(frame).catch(() => {}));
+    return () => cancelAnimationFrame(id);
+  }, [area.x, area.y, area.width, area.height, chrome.strip, chrome.inset, chrome.radius]);
   // A sash being dragged (between groups, or a reader and its panel): what is shown until
   // main confirms it. Main moves native views once per frame meanwhile.
   const [dragSizes, setDragSizes] = useState<number[]>();
@@ -492,18 +530,29 @@ export default function App() {
     () =>
       api().on("focus-pane", (id) => {
         const pane = document.querySelector<HTMLElement>(`[data-content-view="${id}"]`);
-        const target =
-          pane?.querySelector<HTMLElement>("input, textarea, [contenteditable='true'], button, [tabindex]:not([tabindex='-1'])") ?? pane;
-        target?.focus({ preventScroll: true });
+        if (!pane) return;
+        // The page's primary control: one it names, else its first field or list. Never a
+        // decorative or help button ("Add icon", ⓘ) and never a menu trigger; with none,
+        // the pane itself takes focus (S7).
+        const shown = (el: HTMLElement) => el.getClientRects().length > 0 && !el.closest("[inert], [hidden], [aria-hidden='true']");
+        const decorative = ".kx-page-heading-actions, .kx-page-icon, .kx-explain, [data-help], [aria-haspopup]";
+        const named = [...pane.querySelectorAll<HTMLElement>("[data-autofocus], [data-primary-control]")].find(shown);
+        const first = [...pane.querySelectorAll<HTMLElement>("input:not([type=hidden], [type=checkbox], [type=radio]), textarea, [contenteditable='true'], [role=listbox], [role=grid], [role=tree], [role=list][tabindex]")].find(
+          (el) => shown(el) && !el.closest(decorative) && !(el as HTMLInputElement).disabled,
+        );
+        const target = named ?? first;
+        if (target) return target.focus({ preventScroll: true });
+        if (!pane.hasAttribute("tabindex")) pane.tabIndex = -1;
+        pane.focus({ preventScroll: true });
       }),
     [],
   );
-  // Editor groups side by side, in pixels from the content area's left edge (right of the
-  // sidebar) and the window's top. Main places native views with the same function and numbers.
-  const contentWidth = Math.max(0, viewport.width - sidebarWidth - inspectorWidth);
+  // Editor groups side by side, in window points: each group's strip in the title band above
+  // the measured content area. Main places native views with the same function and numbers.
+  const contentWidth = area.width;
   const laidOut = layoutGroups(
     tabs.groups.map((g, i) => ({ id: g.id, size: dragSizes?.[i] ?? g.size })),
-    { x: 0, y: 0, width: contentWidth, height: viewport.height },
+    { x: area.x, y: Math.max(0, area.y - chrome.strip), width: area.width, height: area.height + Math.min(area.y, chrome.strip) },
   );
   const groupRect = (groupId: string) => laidOut.groups.find((g) => g.id === groupId);
   /** Where each shown tab's view (and a reader's panel) sits. */
@@ -513,7 +562,7 @@ export default function App() {
     const rect = groupRect(group.id);
     const tab = tabs.tabs.find((t) => t.id === group.activeTabId);
     if (!rect || !tab?.views[0]) continue;
-    const body = groupBody(rect);
+    const body = groupBody(rect, chrome);
     if (tab.panel) {
       const ratio = dragPanel?.tabId === tab.id ? dragPanel.ratio : tab.panel.ratio;
       const split = layoutPanel(body, ratio);
@@ -525,7 +574,7 @@ export default function App() {
   /** What releasing a tab dragged out of its strip at (x, y) would do: join another group's
    * strip, move into another group, or open a group of its own beside one. */
   const locateDrop = (x: number, y: number, drag: { tabId: string; groupId: string }): DropTarget | undefined => {
-    if (y <= TAB_STRIP_HEIGHT + 4) {
+    if (y <= area.y + 4) {
       const strip = [...document.querySelectorAll<HTMLElement>("[data-group-strip]")].find((el) => {
         const r = el.getBoundingClientRect();
         return x >= r.left && x < r.right;
@@ -538,11 +587,11 @@ export default function App() {
       const marker = index < rects.length ? rects[index].left - 1 : (rects.at(-1)?.right ?? strip.getBoundingClientRect().left + 8) + 1;
       return { drop: { kind: "move", tabId: drag.tabId, groupId, index }, label: "Release to move to this group", marker: { x: marker } };
     }
-    const cx = x - sidebarWidth;
+    const cx = x;
     const rect = laidOut.groups.find((g) => cx >= g.x && cx < g.x + g.width);
     if (!rect) return undefined;
-    const body = groupBody(rect);
-    const onScreen = { ...body, x: body.x + sidebarWidth };
+    const body = groupBody(rect, chrome);
+    const onScreen = body;
     const source = tabs.groups.find((g) => g.id === drag.groupId);
     const own = rect.id === drag.groupId;
     // A group's only tab cannot leave it for a group beside it: that would empty it.
@@ -594,14 +643,22 @@ export default function App() {
     if (!el) return;
     new ResizeObserver(([entry]) => setSidebarHeight(entry.contentRect.height)).observe(el);
   }, []);
+  // The layout may hide the sidebar outright; the toggle (and Show sidebar) brings it back.
+  const collapsed = sidebarCollapsed || !sidebarShown;
+  const toggleSidebar = () => {
+    if (!sidebarShown) {
+      setSidebarCollapsed(false);
+      setLayout({ sidebar: "left" });
+    } else setSidebarCollapsed((v) => !v);
+  };
   const sidebarToggle = (
     <button
       className="key-sidebar-toggle"
       data-command-id="sidebar"
-      aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-      aria-expanded={!sidebarCollapsed}
-      title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-      onClick={() => setSidebarCollapsed((v) => !v)}
+      aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+      aria-expanded={!collapsed}
+      title={collapsed ? "Show sidebar" : "Hide sidebar"}
+      onClick={toggleSidebar}
     >
       <Icon name="sidebar" />
     </button>
@@ -637,119 +694,88 @@ export default function App() {
     }));
     return { lead: rows.filter((r) => r.lead).map((r) => r.row), rest: rows.filter((r) => !r.lead).map((r) => r.row) };
   })();
-  return (
-    <div
-      className="key-shell"
-      data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
-      data-inbox-drop={inboxDrop || undefined}
-      // Files and links dropped where nothing else takes them go where a plugin's window drop
-      // target says (the files plugin: the library's Inbox, or the workspace's Documents folder
-      // for Word, OpenDocument, RTF and PowerPoint files).
-      onDragOverCapture={inboxPassed.capture}
-      onDragOver={(e) => {
-        inboxPassed.took(e);
-        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
-        if (!target) return setInboxDrop(false);
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-        setInboxDrop(target.kind);
+  // Columns left to right; a hidden sidebar stays mounted at the left, collapsed, so its state
+  // and measurements survive (and focus order follows what is drawn).
+  const renderOrder = order.includes("sidebar") ? order : (["sidebar", ...order] as typeof order);
+  const sideTabsWidth = L.narrowTabs ? SIDE_TABS_NARROW : SIDE_TABS_WIDTH;
+  const columnWidth = (column: string) => (column === "activity" ? ACTIVITY_BAR_WIDTH : column === "sidebar" ? (collapsed ? 0 : sidebarWidth) : column === "tabs" ? sideTabsWidth : 0);
+  /** How much of a column's title band the traffic lights cover: what it must keep clear. */
+  const leftOf = (column: string) => {
+    let left = 0;
+    for (const c of renderOrder) {
+      if (c === column) break;
+      left += columnWidth(c);
+    }
+    return left;
+  };
+  const lightsClear = (column: string, x?: number) => ({ "--kx-lights-clear": `${Math.max(0, TRAFFIC_LIGHTS_END - (x ?? leftOf(column)))}px` });
+  const activityCx: ActivityContext = {
+    invoke,
+    workspaceId,
+    section: activeView?.content?.section ?? (activeView ? "" : "home"),
+    openContent,
+    revealSidebar: (id) => {
+      if (!sidebarShown) setLayout({ sidebar: "left" });
+      setSidebarCollapsed(false);
+      setTimeout(() => revealSidebarSection(id), 240);
+    },
+    panelOpen: (id) => edgePanels.isOpen(id),
+    togglePanel: (id) => edgePanels.toggle(id),
+    openSettings: () => setSettingsSection("general"),
+  };
+  const activityEl = L.activityBar !== "off" && (
+    <ActivityBar cx={activityCx} choice={shell.activity} side={L.activityBar === "right" ? "right" : "left"} onOrder={(next) => void chooseLayout({ activity: { ...shell.activity, order: next } }).catch((e) => setError(String(e)))} />
+  );
+  const sideTabsEl = L.tabs === "side" && (
+    <VerticalTabs
+      groups={tabs.groups.map((g) => ({ id: g.id, tabs: summaries.get(g.id) ?? [], focused: tabs.groups.length < 2 || g.id === tabs.activeGroupId, api: groupApi(tabs.actionWindowId, g.id) }))}
+      narrow={L.narrowTabs}
+      onNarrow={(narrowTabs) => setLayout({ narrowTabs })}
+      onFocusGroup={(id) => layoutTask(() => shellLayout.focusGroup(id))}
+      lead={L.sidebar !== "right" && collapsed ? sidebarToggle : undefined}
+      underLights={leftOf("tabs") < TRAFFIC_LIGHTS_END}
+      side={L.sidebar === "right" ? "right" : "left"}
+      locateDrop={locateDrop}
+      onContentDrag={contentDragging}
+      lone={totalTabs < 2 && (tabs.windowCount ?? 1) < 2}
+      style={{ width: sideTabsWidth, ...lightsClear("tabs") } as React.CSSProperties}
+    />
+  );
+  const panelsEl = workspaceId && (
+    <EdgePanels
+      state={edgePanels}
+      dock={L.panels}
+      cx={{
+        workspaceId,
+        content: activeView?.content as { section?: string; path?: string } | undefined,
+        documentViewId,
+        selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
       }}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setInboxDrop(false)}
-      onDrop={(e) => {
-        setInboxDrop(false);
-        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
-        if (!target || !workspaceId) return;
-        e.preventDefault();
-        target.binding.drop({ ...hostCx, workspaceId }, e.dataTransfer, { alwaysAsk: e.altKey });
-      }}
-    >
-      <GlobalDrawerHost />
-      <TabSwitcher tabs={tabs.tabs} groups={tabs.groups.map((g) => g.id)} />
-      <ItemLayer />
-      <ContributedHosts slot="app.start" cx={hostCx} />
-      <CommandCenter
-        viewId={activeView?.id}
-        keyboard={prefs?.settings.keyboard}
-        invoke={invoke}
-        workspaceId={workspaceId}
-        section={section}
-        commands={[
-          // Plugins' rows that lead the list (new note, the library, reviews), then the window's own.
-          ...paletteRows.lead,
-          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", run: () => setInspectorOpen((o) => !o) },
-          { id: "sidebar", label: sidebarCollapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: () => setSidebarCollapsed((v) => !v) },
-          { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
-          { id: "capture", label: "Quick capture", icon: "plus", run: () => layoutTask(() => shellUi.quickCapture()) },
-          { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
-          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
-          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
-          { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
-          // The rest of the rows plugins contribute to the palette (contributions/menus.ts).
-          ...paletteRows.rest,
-        ]}
-      />
-      {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
-        <WorkspaceSettings
-          section={workspaceSettings.section}
-          onSection={(section) => setWorkspaceSettings((s) => s && { ...s, section })}
-          workspaceId={workspaceSettings.workspaceId ?? workspaceId ?? workspaces[0].id}
-          onWorkspace={(id) => setWorkspaceSettings((s) => s && { ...s, workspaceId: id })}
-          invoke={invoke}
-          workspaces={workspaces}
-          settings={prefs.settings}
-          info={prefs.info}
-          onSettings={updatePrefs}
-          onClose={() => setWorkspaceSettings(undefined)}
-          onWorkspacesChanged={refreshWorkspaces}
-          onRemoved={(shown) => setWorkspaceSettings((s) => s && { ...s, workspaceId: shown, section: "workspace" })}
-        />
-      )}
-      {prefs && settingsSection && !welcome && (
-        <Settings
-          section={settingsSection}
-          onSection={setSettingsSectionState}
-          invoke={invoke}
-          workspaceId={workspaceId}
-          workspaces={workspaces}
-          settings={prefs.settings}
-          info={prefs.info}
-          onSettings={updatePrefs}
-          onClose={() => setSettingsSection(undefined)}
-          onShowWelcome={() => {
-            setSettingsSection(undefined);
-            setWelcome(true);
-          }}
-          onOpenLibrary={(id) => {
-            setSettingsSection(undefined);
-            if (id === tabs.workspaceId) openContent({ section: "sources", workspaceId: id });
-            else void switchWorkspace(id);
-          }}
-          onWorkspacesChanged={refreshWorkspaces}
-        />
-      )}
-      {prefs && welcome && (
-        <Onboarding
-          invoke={invoke}
-          workspaces={workspaces}
-          info={prefs.info}
-          theme={prefs.settings.theme}
-          onTheme={(theme) => updatePrefs({ theme })}
-          autoDownload={prefs.settings.modelsAutoDownload !== false}
-          onAutoDownload={(modelsAutoDownload) => updatePrefs({ modelsAutoDownload })}
-          onFinish={(id) => {
-            setWelcome(false);
-            updatePrefs({ onboarded: true });
-            refreshWorkspaces();
-            if (id && id !== tabs.workspaceId) void switchWorkspace(id);
-            else if (id) openContent({ section: "sources", workspaceId: id });
-          }}
-        />
-      )}
+    />
+  );
+  const inspectorEl = inspectorOpen && (
+    <div className="kx-dock-inspector" data-side={L.inspector} style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
+      <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />
+    </div>
+  );
+  /** A side of the content: the inspector outermost, edge panels nearer the content. */
+  const dockEls = (side: "left" | "right") => {
+    const panelsHere = L.panels === side && panelsEl;
+    const inspectorHere = L.inspector === side && inspectorEl;
+    if (!panelsHere && !inspectorHere) return null;
+    return (
+      <div className="kx-dock" data-side={side}>
+        {side === "left" ? <>{inspectorHere}{panelsHere}</> : <>{panelsHere}{inspectorHere}</>}
+      </div>
+    );
+  };
+  const sidebarEl = (
       <div
         ref={sidebarSlot}
-        className={`key-sidebar-slot ${sidebarCollapsed ? "collapsed" : ""}`}
+        className={`key-sidebar-slot ${collapsed ? "collapsed" : ""}`}
+        data-side={L.sidebar === "right" ? "right" : "left"}
         data-resizing={sidebarResizing || undefined}
-        style={{ "--kx-sidebar-width": `${sidebarSize}px` } as React.CSSProperties}
+        style={{ "--kx-sidebar-width": `${sidebarSize}px`, ...lightsClear("sidebar") } as React.CSSProperties}
       >
         <aside
           className="key-sidebar key-ui-root"
@@ -758,8 +784,8 @@ export default function App() {
               "--workspace-accent": selectedWorkspace?.color || "#64748b",
             } as React.CSSProperties
           }
-          inert={sidebarCollapsed}
-          aria-hidden={sidebarCollapsed}
+          inert={collapsed}
+          aria-hidden={collapsed}
         >
           {/* The workspace sits in the title bar, between the traffic lights and the toggle. */}
           <div className="kx-sidebar-titlebar">
@@ -843,7 +869,7 @@ export default function App() {
             </div>
           </div>
         </aside>
-        {!sidebarCollapsed && (
+        {!collapsed && (
           <div
             className="kx-sidebar-resizer"
             role="separator"
@@ -859,7 +885,10 @@ export default function App() {
               setSidebarResizing(true);
             }}
             onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) setSidebarSize(clampSidebar(e.clientX));
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              // The sidebar's edge follows the pointer from whichever side it is on.
+              const box = e.currentTarget.parentElement!.getBoundingClientRect();
+              setSidebarSize(clampSidebar(L.sidebar === "right" ? box.right - e.clientX : e.clientX - box.left));
             }}
             onPointerUp={() => setSidebarResizing(false)}
             onPointerCancel={() => setSidebarResizing(false)}
@@ -867,12 +896,47 @@ export default function App() {
           />
         )}
       </div>
-      <div className="kx-main">
+  );
+  const mainEl = (
+      <div className="kx-main" data-tabs={L.tabs}>
       {/* One strip per editor group, at the height of the window's title bar. */}
-      <div className="key-group-strips">
+      <div className="key-group-strips" ref={stripsRef}>
         {tabs.groups.map((group, index) => {
           const rect = groupRect(group.id);
           if (!rect) return null;
+          const focused = tabs.groups.length < 2 || group.id === tabs.activeGroupId;
+          const last = index === tabs.groups.length - 1;
+          // The sidebar's toggle, while it is collapsed, sits on the strip next to it.
+          const lead = index === 0 && L.sidebar !== "right" && collapsed && !order.includes("tabs") ? sidebarToggle : undefined;
+          const stripStyle = { position: "absolute", top: 0, left: rect.x - area.strips, width: rect.width, ...(index === 0 ? lightsClear("main", rect.x) : {}) } as React.CSSProperties;
+          const trailing = (
+            <div className="key-chrome-layout-controls">
+              {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
+              <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={focused} />
+              <button
+                title={withShortcut("Split right", "split")}
+                aria-label="Split right"
+                disabled={tabs.groups.length >= MAX_GROUPS}
+                onClick={() => layoutTask(() => shellLayout.splitRight(group.activeTabId))}
+              >
+                <Icon name="split" />
+              </button>
+              {last && L.sidebar === "right" && collapsed && sidebarToggle}
+            </div>
+          );
+          if (L.tabs === "side")
+            return (
+              <GroupHeader
+                key={group.id}
+                tab={summaries.get(group.id)?.find((t) => t.active)}
+                focused={focused}
+                lead={lead}
+                trailing={trailing}
+                onFocus={() => layoutTask(() => shellLayout.focusGroup(group.id))}
+                onMenu={(x, y) => void groupApi(tabs.actionWindowId, group.id).showMenu(x, y)}
+                style={stripStyle}
+              />
+            );
           return (
             <GroupTabStrip
               key={group.id}
@@ -880,33 +944,29 @@ export default function App() {
               groupId={group.id}
               tabs={summaries.get(group.id) ?? []}
               first={index === 0}
-              focused={tabs.groups.length < 2 || group.id === tabs.activeGroupId}
+              focused={focused}
               lone={totalTabs < 2 && (tabs.windowCount ?? 1) < 2}
-              style={{ position: "absolute", top: 0, left: rect.x, width: rect.width }}
+              style={stripStyle}
               locateDrop={locateDrop}
               onContentDrag={contentDragging}
               onFocusGroup={() => layoutTask(() => shellLayout.focusGroup(group.id))}
-              chromeControl={index === 0 && sidebarCollapsed ? sidebarToggle : undefined}
-              trailingControls={
-                <div className="key-chrome-layout-controls">
-                  {/* Share, for whatever the group shows (docs/share.md): the same place on every tab. */}
-                  <ShareButton view={tabs.tabs.find((t) => t.id === group.activeTabId)?.views[0]} focused={tabs.groups.length < 2 || group.id === tabs.activeGroupId} />
-                  <button
-                    title={withShortcut("Split right", "split")}
-                    aria-label="Split right"
-                    disabled={tabs.groups.length >= MAX_GROUPS}
-                    onClick={() => layoutTask(() => shellLayout.splitRight(group.activeTabId))}
-                  >
-                    <Icon name="split" />
-                  </button>
-                </div>
-              }
+              chromeControl={lead}
+              trailingControls={trailing}
             />
           );
         })}
       </div>
+      <div className="kx-work">
+      {dockEls("left")}
+      <div className="kx-center">
       <div className="key-shell-body key-ui-root">
-        <div className="key-content-panes">
+        <div className="key-content-panes" ref={panesRef}>
+          {/* On a card (floating tabs, an inset): each group's content sits on its own. */}
+          {chrome.inset > 0 &&
+            laidOut.groups.map((g) => {
+              const body = groupBody(g, chrome);
+              return <div key={`${g.id}-card`} className="kx-group-card" aria-hidden data-focused={tabs.groups.length < 2 || g.id === tabs.activeGroupId || undefined} style={{ left: body.x - area.x, top: body.y - area.y, width: body.width, height: body.height }} />;
+            })}
           {tabs.tabs
             .flatMap((t) => [{ view: t.views[0], docked: undefined as string | undefined }, ...(t.panel ? [{ view: t.panel as ViewState, docked: t.views[0]?.id }] : [])])
             .filter(({ view }) => view?.content)
@@ -926,7 +986,7 @@ export default function App() {
                   onFocusCapture={() => {
                     if (tabs.activeViewId !== v.id) layoutTask(() => shellUi.show(v.id));
                   }}
-                  style={rect && { left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width, height: rect.height }}
+                  style={rect && { left: rect.x - area.x, top: rect.y - area.y, width: rect.width, height: rect.height }}
                 >
                   {!!(v.back?.length || v.forward) && (
                     <nav className="key-pane-history" aria-label="History">
@@ -991,7 +1051,7 @@ export default function App() {
                 cx={{
                   viewId: v.id,
                   web: v.web as unknown as Record<string, unknown>,
-                  rect: { left: rect.x, top: rect.y - TAB_STRIP_HEIGHT, width: rect.width, height: rect.height },
+                  rect: { left: rect.x - area.x, top: rect.y - area.y, width: rect.width, height: rect.height },
                   task: layoutTask,
                   history: (step) => shellLayout.history(v.id, step),
                 }}
@@ -1006,20 +1066,137 @@ export default function App() {
           )}
         </div>
       </div>
+      {L.panels === "bottom" && panelsEl}
       </div>
-      {workspaceId && (
-        <EdgePanels state={edgePanels} right={inspectorOpen ? INSPECTOR_WIDTH : 0} cx={{
-          workspaceId,
-          content: activeView?.content as { section?: string; path?: string } | undefined,
-          documentViewId,
-          selection: selected.map((item) => item.id).filter((id): id is string => typeof id === "string"),
-        }} />
+      {dockEls("right")}
+      </div>
+      </div>
+  );
+  return (
+    <div
+      className="key-shell"
+      data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
+      data-inbox-drop={inboxDrop || undefined}
+      // Files and links dropped where nothing else takes them go where a plugin's window drop
+      // target says (the files plugin: the library's Inbox, or the workspace's Documents folder
+      // for Word, OpenDocument, RTF and PowerPoint files).
+      onDragOverCapture={inboxPassed.capture}
+      onDragOver={(e) => {
+        inboxPassed.took(e);
+        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
+        if (!target) return setInboxDrop(false);
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setInboxDrop(target.kind);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setInboxDrop(false)}
+      onDrop={(e) => {
+        setInboxDrop(false);
+        const target = !e.defaultPrevented && workspaceId ? windowDropFor(e.dataTransfer) : undefined;
+        if (!target || !workspaceId) return;
+        e.preventDefault();
+        target.binding.drop({ ...hostCx, workspaceId }, e.dataTransfer, { alwaysAsk: e.altKey });
+      }}
+    >
+      <GlobalDrawerHost />
+      <TabSwitcher tabs={tabs.tabs} groups={tabs.groups.map((g) => g.id)} />
+      <ItemLayer />
+      <ContributedHosts slot="app.start" cx={hostCx} />
+      <CommandCenter
+        viewId={activeView?.id}
+        keyboard={prefs?.settings.keyboard}
+        invoke={invoke}
+        workspaceId={workspaceId}
+        section={section}
+        commands={[
+          // Plugins' rows that lead the list (new note, the library, reviews), then the window's own.
+          ...paletteRows.lead,
+          { id: "inspector", label: inspectorOpen ? "Hide inspector" : "Show inspector", icon: "panelRight", run: () => setInspectorOpen((o) => !o) },
+          { id: "sidebar", label: collapsed ? "Show sidebar" : "Hide sidebar", icon: "sidebar", run: toggleSidebar },
+          // The layout (Settings › Appearance › Layout), a step at a time.
+          { id: "layout.sidebar-side", label: L.sidebar === "right" ? "Move sidebar to the left" : "Move sidebar to the right", icon: "sidebar", keywords: "toggle sidebar side layout left right", run: () => setLayout({ sidebar: L.sidebar === "right" ? "left" : "right" }) },
+          { id: "layout.vertical-tabs", label: L.tabs === "side" ? "Show tabs along the top" : "Show tabs down the side", icon: "tabs", keywords: "toggle vertical tabs layout side list", run: () => setLayout({ tabs: L.tabs === "side" ? "top" : "side" }) },
+          { id: "layout.activity-bar", label: L.activityBar === "off" ? "Show the activity bar" : "Hide the activity bar", icon: "columns", keywords: "toggle activity bar layout icons column vs code", run: () => setLayout({ activityBar: L.activityBar === "off" ? (L.sidebar === "right" ? "right" : "left") : "off" }) },
+          { id: "layout.floating-tabs", label: L.tabStyle === "floating" ? "Attach tabs to the strip" : "Float tabs on cards", icon: "tabs", keywords: "toggle floating tabs style rounded padding cards layout", run: () => setLayout({ tabStyle: L.tabStyle === "floating" ? "attached" : "floating" }) },
+          { id: "layout.inspector-side", label: L.inspector === "right" ? "Move inspector to the left" : "Move inspector to the right", icon: "panelRight", keywords: "toggle inspector side layout", run: () => setLayout({ inspector: L.inspector === "right" ? "left" : "right" }) },
+          { id: "layout.panels", label: L.panels === "bottom" ? "Dock panels at the side" : "Dock panels at the bottom", icon: "panelRight", keywords: "agent panel dock bottom side layout", run: () => setLayout({ panels: L.panels === "bottom" ? "right" : "bottom" }) },
+          { id: "layout.status-bar", label: L.statusBar ? "Hide the status bar" : "Show the status bar", icon: "info", keywords: "toggle status bar layout", run: () => setLayout({ statusBar: !L.statusBar }) },
+          { id: "layout.settings", label: "Layout settings…", icon: "columns", keywords: "layout presets shell composition classic focus compact vertical tabs activity bar", run: () => setSettingsSection("layout") },
+          { id: "split", label: "Split right", icon: "split", run: () => tabs.activeTabId ? layoutTask(() => shellLayout.splitRight(tabs.activeTabId)) : layoutTask(() => shellUi.splitRight()) },
+          { id: "capture", label: "Quick capture", icon: "plus", run: () => layoutTask(() => shellUi.quickCapture()) },
+          { id: "settings", label: "Key Settings", icon: "gear", run: () => setSettingsSection("general") },
+          { id: "workspace-settings", label: "Workspace settings…", icon: "folder", run: () => openSettingsTarget({ window: "workspace", section: "workspace" }) },
+          { id: "shortcuts", label: "Keyboard shortcuts", icon: "info", run: () => window.dispatchEvent(new CustomEvent("key:shortcuts")) },
+          { id: "all-tabs", label: "Show all tabs", icon: "tabs", keywords: "switch tab overview open tabs", run: () => setTimeout(() => layoutTask(() => shellUi.tabSwitcher("open"))) },
+          // The rest of the rows plugins contribute to the palette (contributions/menus.ts).
+          ...paletteRows.rest,
+        ]}
+      />
+      {prefs && workspaceSettings && !welcome && workspaces.length > 0 && (
+        <WorkspaceSettings
+          section={workspaceSettings.section}
+          onSection={(section) => setWorkspaceSettings((s) => s && { ...s, section })}
+          workspaceId={workspaceSettings.workspaceId ?? workspaceId ?? workspaces[0].id}
+          onWorkspace={(id) => setWorkspaceSettings((s) => s && { ...s, workspaceId: id })}
+          invoke={invoke}
+          workspaces={workspaces}
+          settings={prefs.settings}
+          info={prefs.info}
+          onSettings={updatePrefs}
+          onClose={() => setWorkspaceSettings(undefined)}
+          onWorkspacesChanged={refreshWorkspaces}
+          onRemoved={(shown) => setWorkspaceSettings((s) => s && { ...s, workspaceId: shown, section: "workspace" })}
+        />
       )}
-      {inspectorOpen && (
-        <div style={{ "--kx-inspector-width": `${INSPECTOR_WIDTH}px` } as React.CSSProperties}>
-          <Inspector invoke={invoke} workspaceId={workspaceId} items={selected} onClose={() => setInspectorOpen(false)} documentViewId={documentViewId} />
-        </div>
+      {prefs && settingsSection && !welcome && (
+        <Settings
+          section={settingsSection}
+          onSection={setSettingsSectionState}
+          invoke={invoke}
+          workspaceId={workspaceId}
+          workspaces={workspaces}
+          settings={prefs.settings}
+          info={prefs.info}
+          onSettings={updatePrefs}
+          onClose={() => setSettingsSection(undefined)}
+          onShowWelcome={() => {
+            setSettingsSection(undefined);
+            setWelcome(true);
+          }}
+          onOpenLibrary={(id) => {
+            setSettingsSection(undefined);
+            if (id === tabs.workspaceId) openContent({ section: "sources", workspaceId: id });
+            else void switchWorkspace(id);
+          }}
+          onWorkspacesChanged={refreshWorkspaces}
+        />
       )}
+      {prefs && welcome && (
+        <Onboarding
+          invoke={invoke}
+          workspaces={workspaces}
+          info={prefs.info}
+          theme={prefs.settings.theme}
+          onTheme={(theme) => updatePrefs({ theme })}
+          autoDownload={prefs.settings.modelsAutoDownload !== false}
+          onAutoDownload={(modelsAutoDownload) => updatePrefs({ modelsAutoDownload })}
+          onFinish={(id) => {
+            setWelcome(false);
+            updatePrefs({ onboarded: true });
+            refreshWorkspaces();
+            if (id && id !== tabs.workspaceId) void switchWorkspace(id);
+            else if (id) openContent({ section: "sources", workspaceId: id });
+          }}
+        />
+      )}
+      {renderOrder.map((column) => (
+        <Fragment key={column}>
+          {column === "activity" && activityEl}
+          {column === "sidebar" && sidebarEl}
+          {column === "tabs" && sideTabsEl}
+          {column === "main" && mainEl}
+        </Fragment>
+      ))}
       {/* Sashes between groups: drag to resize the two beside it, double-click to even all out. */}
       {laidOut.sashes.map((sash) => {
         const sizes = () => dragSizes ?? tabs.groups.map((g) => g.size);
@@ -1043,14 +1220,14 @@ export default function App() {
             title="Drag to resize · double-click to make all groups the same width"
             tabIndex={0}
             data-sash-index={sash.index}
-            style={{ left: sidebarWidth + sash.x, width: sash.width }}
+            style={{ left: sash.x, top: sash.y, width: sash.width, height: sash.height }}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.setPointerCapture(e.pointerId);
               sashDragging.current = true;
             }}
             onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(dragGroupSash(sizes(), sash.index, e.clientX - sidebarWidth, contentWidth));
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(dragGroupSash(sizes(), sash.index, e.clientX - area.x, contentWidth));
             }}
             onPointerUp={(e) => {
               if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
@@ -1066,7 +1243,7 @@ export default function App() {
             onKeyDown={(e) => {
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               e.preventDefault();
-              const at = laidOut.groups[sash.index + 1].x - GROUP_GAP + (e.key === "ArrowLeft" ? -1 : 1) * SASH_STEP * contentWidth;
+              const at = laidOut.groups[sash.index + 1].x - area.x - GROUP_GAP + (e.key === "ArrowLeft" ? -1 : 1) * SASH_STEP * contentWidth;
               resize(dragGroupSash(sizes(), sash.index, at, contentWidth), true);
             }}
           />
@@ -1074,7 +1251,7 @@ export default function App() {
       })}
       {/* A reader's panel: the sash between them sets the panel's share of the tab. */}
       {panels.map((p) => {
-        const ratioAt = (x: number) => (p.body.x + p.body.width - (x - sidebarWidth) - GROUP_GAP) / Math.max(1, p.body.width - 2 * GROUP_GAP);
+        const ratioAt = (x: number) => (p.body.x + p.body.width - x - GROUP_GAP) / Math.max(1, p.body.width - 2 * GROUP_GAP);
         const resize = (ratio: number, done = false) => {
           const clamped = Math.min(0.8, Math.max(0.2, ratio));
           setDragPanel({ tabId: p.tabId, viewId: p.readerId, ratio: clamped });
@@ -1093,7 +1270,7 @@ export default function App() {
             aria-valuenow={Math.round(p.ratio * 100)}
             title="Drag to resize · double-click to reset"
             tabIndex={0}
-            style={{ left: sidebarWidth + p.sash.x, top: p.sash.y, width: p.sash.width, height: p.sash.height }}
+            style={{ left: p.sash.x, top: p.sash.y, width: p.sash.width, height: p.sash.height }}
             onPointerDown={(e) => {
               e.preventDefault();
               e.currentTarget.setPointerCapture(e.pointerId);

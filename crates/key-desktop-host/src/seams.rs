@@ -26,7 +26,8 @@
 // `web.identifiers`: a work by its identifier through web search's lookups:
 //   resolve {kind: "doi" | "pmid", value} → the work in web search's result shape, or null
 //
-// `literature.runs`: database search runs (databases.rs), by their `db_*` command's name:
+// `literature.runs`: database search runs (org.key.literature's `db_*` commands, through the
+// host's plugin packages, so refused while it is off), by the command's name:
 //   connectors | runs | run | results | strategy {…the command's arguments} → its answer
 //
 // `library.databases`: user databases as a plugin builds on them (org.key.review's records,
@@ -36,11 +37,23 @@
 //   apply {id, ops, actor?} → the apply result, at the database's current revision; `actor`
 //     names who made audited changes
 //
+// `library.add`: the library's way in for works found elsewhere (database search), each in web
+// search's result shape (`WebResult`):
+//   has {works: [WebResult…]} → {"<index>": source id} for the works the library has (the
+//     store's matcher; title-only matches count, as on a results page)
+//   add {work, collectionId?, lookup?, more?, origin?} → the source move's answer ({source,
+//     existed, …}): a work the library has is reconciled with it, never duplicated
+//   tag {id, tag} → the tagged source
+//
+// `library.indexer`: the library's indexer, told that values changed (wake → null).
+//
+// `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
+// (record {plugin, tokens} → null).
+//
 // `bibtex.records`: records files read by key-biblio:
 //   read {content, fileName?} → {format (null when unknown), medline, records: [source input], warnings}
-use super::databases::Databases;
 use super::library_store::Library;
-use super::web_search::{StoreLibrary, WebSearch, filters::WebFilters, identifiers, openalex};
+use super::web_search::{self, StoreLibrary, WebSearch, filters::WebFilters, identifiers, library::Asked, openalex, types::WebResult};
 use crate::ipc::Output;
 use std::path::PathBuf;
 use key_plugin::{Service, ServiceError};
@@ -143,16 +156,15 @@ pub fn web_identifiers(web: Arc<WebSearch>) -> Service {
     })
 }
 
-pub fn literature_runs(databases: Arc<Databases>, web: Arc<WebSearch>, library: Arc<Library>, root: PathBuf) -> Service {
+pub fn literature_runs(plugins: Arc<std::sync::OnceLock<std::sync::Weak<key_plugin::Plugins>>>) -> Service {
     Arc::new(move |method: &str, args: &Json| {
         if !matches!(method, "connectors" | "runs" | "run" | "results" | "strategy") {
             return Err(missing("literature.runs", method));
         }
         let command = format!("db_{method}");
-        let store = StoreLibrary { library: &library, root: &root };
-        match databases.dispatch(&web, &store, &command, args) {
-            Some(Ok(Output::Json(v))) => Ok(v),
-            Some(Ok(_)) => Err(ServiceError::from("Unexpected answer from database search".to_string())),
+        let plugins = plugins.get().and_then(std::sync::Weak::upgrade).ok_or_else(|| ServiceError::from("Database search is not ready".to_string()))?;
+        match plugins.dispatch(&command, args) {
+            Some(Ok(v)) => Ok(v),
             Some(Err(e)) => Err(ServiceError::from(e)),
             None => Err(ServiceError::from(format!("Database search has no {command}"))),
         }
@@ -230,6 +242,58 @@ pub fn scheduler_jobs() -> Service {
                 Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))
             }
             other => Err(missing("scheduler.jobs", other)),
+        }
+    })
+}
+
+pub fn indexer(indexer: key_index::Indexer) -> Service {
+    Arc::new(move |method: &str, _args: &Json| match method {
+        "wake" => {
+            indexer.wake();
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),
+    })
+}
+
+pub fn usage() -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "record" => {
+            let plugin = args["plugin"].as_str().ok_or_else(|| ServiceError::from("Name the plugin".to_string()))?;
+            super::scheduler_host::tokens(plugin, args["tokens"].as_u64().unwrap_or(0));
+            Ok(Json::Null)
+        }
+        other => Err(ServiceError::from(format!("scheduler.usage has no method {other}"))),
+    })
+}
+
+pub(super) fn library_add(web: Arc<WebSearch>, library: Arc<Library>, root: PathBuf) -> Service {
+    Arc::new(move |method: &str, args: &Json| {
+        let store = StoreLibrary { library: &library, root: &root };
+        let work = |value: &Json| serde_json::from_value::<WebResult>(value.clone()).map_err(|e| ServiceError::from(format!("Not a work: {e}")));
+        match method {
+            "has" => {
+                let mut asked = Vec::new();
+                for (i, value) in args["works"].as_array().into_iter().flatten().enumerate() {
+                    asked.push(Asked { key: i.to_string(), ..Asked::from(&work(value)?) });
+                }
+                Ok(Json::Object(web_search::library::existing(&store, &asked, false)))
+            }
+            "add" => web_search::add_to_library(
+                &web,
+                &store,
+                work(&args["work"])?,
+                args["collectionId"].as_str(),
+                args["lookup"].as_bool().unwrap_or(false),
+                &args["more"],
+                &args["origin"],
+            )
+            .map_err(ServiceError::from),
+            "tag" => {
+                let (Some(id), Some(tag)) = (args["id"].as_str(), args["tag"].as_str()) else { return Err(ServiceError::from("Name a source and a tag".to_string())) };
+                web_search::Library::tag(&store, id, tag).map_err(ServiceError::from)
+            }
+            other => Err(ServiceError::from(format!("library.add has no method {other}"))),
         }
     })
 }

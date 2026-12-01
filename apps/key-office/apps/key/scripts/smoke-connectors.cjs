@@ -19,7 +19,7 @@ const repo = path.resolve(__dirname, "../../../../..");
 const hostBin = process.argv[2] || process.env.KEY_HOST_EXECUTABLE || path.join(repo, "target-agent/debug/key-desktop-host");
 const toolBin = process.argv[3] || process.env.KEY_CONNECTORS_BIN || path.join(repo, "target-agent/debug/key-connectors");
 if (!fs.existsSync(toolBin)) {
-  // Exit 77: skipped (run-smokes.cjs). Build it with `cargo build -p key-connectors`.
+  // Exit 77: skipped (run-smokes.cjs). Build it with `cargo build --manifest-path plugins/org.key.literature/crates/key-connectors/Cargo.toml`.
   console.log(`skip: no key-connectors tool at ${toolBin} (set KEY_CONNECTORS_BIN)`);
   process.exit(77);
 }
@@ -39,7 +39,7 @@ const matchKey = (method, url) => {
   return `${method} ${url.host}${url.pathname}?${pairs.map(([k, v]) => `${k}=${v}`).join("&")}`;
 };
 const answers = new Map();
-const fixturesDir = path.join(repo, "connectors/fixtures");
+const fixturesDir = path.join(repo, "plugins/org.key.literature/connectors/fixtures");
 for (const id of fs.readdirSync(fixturesDir)) {
   for (const f of fs.readdirSync(path.join(fixturesDir, id))) {
     const fixture = JSON.parse(fs.readFileSync(path.join(fixturesDir, id, f), "utf8"));
@@ -50,8 +50,8 @@ for (const id of fs.readdirSync(fixturesDir)) {
 // ── Bundles: v5 (EconStor bumped to 1.1.0), and a tampered v6.
 const specsCopy = path.join(temp, "specs");
 fs.mkdirSync(specsCopy);
-for (const f of fs.readdirSync(path.join(repo, "connectors/specs"))) {
-  let text = fs.readFileSync(path.join(repo, "connectors/specs", f), "utf8");
+for (const f of fs.readdirSync(path.join(repo, "plugins/org.key.literature/connectors/specs"))) {
+  let text = fs.readFileSync(path.join(repo, "plugins/org.key.literature/connectors/specs", f), "utf8");
   if (f === "econstor.json") text = text.replace(/"version": "[0-9.]+"/, '"version": "1.1.0"').replace('"name": "EconStor"', '"name": "EconStor (updated)"');
   fs.writeFileSync(path.join(specsCopy, f), text);
 }
@@ -165,7 +165,7 @@ function host(port, extraEnv = {}, dir = "connectors") {
   return { child, invoke };
 }
 
-const specOf = (id) => JSON.parse(fs.readFileSync(path.join(repo, "connectors/specs", `${id}.json`), "utf8"));
+const specOf = (id) => JSON.parse(fs.readFileSync(path.join(repo, "plugins/org.key.literature/connectors/specs", `${id}.json`), "utf8"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {

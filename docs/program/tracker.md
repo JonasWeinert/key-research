@@ -21,8 +21,11 @@ Status keys:
 | CLI and MCP bugs from the live test (MCP tool names `.`→`_`, MCP default workspace, hybrid search for unembedded sources, `key open` not found, null result line) | done | merged from `wave/b3-fixes` |
 | Agent UI and UX polish | done | merged from `wave/agent-ux` |
 | UX review of the real running app: done (`docs/design/ux-review.md`, harness `scripts/ux-harness`). Fix batch A (shared causes S2 inputs, S3 positioning, S4 design-system skin, S5 ellipsis, S8 leaking classes): done. Full harness run against the review's baseline: S2 147→23 unique (the rest are bare inline titles, by design), S5 7→2 (PRISMA SVG text, S1), S3 48→19 unique against the right-edge pass, P0-1, P0-4 and P0-6 fixed. Tests: vitest (renderer suites, anchored-overlay), key-plugin-api themes, test:ui-standards, typecheck, layers, ownership, ui-standards, theme-colors, build | done | `wave/ux-fix-a` |
+| UX fix batch B: every view fits its pane. Pane-aware primitives in `@key/design-system/overflow` (ported from the explorer): `OverflowToolbar` (priorities, labels drop to icons, then a More menu that presses the parked control), `OverflowTabs` (every shell `SegmentedTabs` becomes one: "N more" pop-up, or one pop-up naming the current tab), `ChipRow` ("+N", then one Filters pop-up), shared pane tiers (`PANE_TIERS` narrow < 520 ≤ medium < 760 ≤ wide; the shell writes `data-pane-tier` on every pane; `cqi` not `vw`, enforced by `check:ui-standards`). Adopted by the library header, views, view controls, kind chips and rows (P0-2, P0-3, P0-5), database toolbar and view tabs (P1-12), search (P1-13), inbox, highlights (P1-14), video (P1-15), web reader (P1-10), canvas palette, review stages (P1-11) and every other segmented tab row; database tables scroll sideways inside themselves with a pinned title column and edge (P1-22, P1-23); notes no longer scroll sideways (P1-20); a docked edge panel gives way in a small window (P1-21). Dense: database tables, boards, calendars and timelines on the mode's row and control tokens (`--kx-row-h-table*`), solid status capsules. S6: shared `SheetHeader`/`SheetFooter`, one primary per sheet (database filter and sheets, Add sheet, tag manager, Settings › Plugins value before chevron). S7: first focus on the page's field or list, note and canvas tab titles, "- -" file names and "item" keys, record kind label, empty note snippets. Overlays: tip card, reading-mode comment card, database cell editors, shortcut hints and tab drag hint on the anchored hook. Harness (`--preset`, `--mode`, `--arrangements`, `UX_APP`), split panes at 20/33/50 and w1440, light and dark: unique findings Classic 91→51 (horizontal-scroll 30→5, toolbar-wraps 7→1, pills-wrap 4→0, overlap 13→5), Vertical tabs 78→33 (28→6, 6→0, 4→0, 9→4), Dense 69→29 (28→2, 6→0, 4→0, 9→4); library and search alone 25→5. Rises explained in the notes below. Tests: vitest (full, 1557 pass; `host.test.ts` needs key-agent-host as before), overflow primitives, key-biblio, key-store citation keys, key-plugin-api, typecheck, ownership, layers, ui-standards, theme-colors, build | done | `wave/ux-fix-b` |
+| Design direction F ("Refined + Key accent") as Key's default look, and theme modes: F's tokens in native.css (all three blocks; leaf green `--kx-accent` #3e7d2c/#7fb85a, accent text, a deeper `--kx-selection` for focused rows and menus in dark, new `selection-inactive`, `title-ink`, `header-bg`, `sidebar-selected-ink`, `field-border-hover`, `search-*`, `disabled-*`, `match-bg`, status `*-text`, `capsule-*`, `kind-*` and the mode metrics `row-h-library`, `sidebar-row-h`, `gutter-list`, `toolbar-gap`, `badge-*`, `weight-title/view`); green primary buttons with legible ink, accent quiet actions ("Add icon", "Add cover", "Add a property", link buttons), the kit's primary and focus on the accent, no hard-coded blue left (main's Find PDF pointer follows the theme). Theme contract: `modes` on a theme (`ThemeMode`, `ModeFlags`, `MODE_TOKENS`, density applied on top, AA per mode and appearance), Key's own modes Default (F) and Dense (E, `key-modes.json`), seven accents (`KEY_ACCENTS`, AA in every mode) and a kind badge choice; kernel `themes.choose {mode, accent, badges}` with fallback to the default mode; Settings › Appearance shows modes, accents and badges; windows and the add-on switch live. Paper and High contrast given the new tokens at AA. Docs: plugins.md §4.2, kernel-api.md, DESIGN.md. Tests: key-plugin-api (themes 10, contract 16, first-party), key-kernel (all, themes 4), vitest full (1532), main/themes + apply-theme live switch, extension suite (172), typecheck, ownership, layers, ui-standards, theme-colors, build | done | `wave/apply-f` |
 | UX fix batch B: S1 pane-sized overflow, remaining P0/P1 view fixes, S6 sheet and button unification, S7 shell state, the gaps (onboarding, quick capture, workspace switcher, launcher) | open | after the first area moves land |
-| Shell composition customisation: a layout model for the shell (sidebar left/right, tabs horizontal/vertical, an activity bar on either side or off, tab style attached/floating with padding and rounding, inspector side, status bar, title bar density). User settings in Appearance › Layout with live preview. Theme plugins can contribute layout presets and modes. Starts after F lands, before UX batch B (which then makes every layout fit narrow panes) | open | next |
+| Shell composition customisation: the shell renders from a typed layout (`crates/key-plugin-api/src/layout.rs`, mirrored in `shared/shell-layout.ts`): sidebar left/right/hidden, tabs top or a vertical list (group headers, pinned icons, narrow mode), activity bar left/right/off (new `activityItems` contribution point; Library, Search, Inbox, Databases, Notes, Reviews, Agent, Settings; badges, tooltips, reorder and hide), tab style attached/floating/compact, inspector left/right, agent and edge panels left/right/bottom, status bar on/off, title bar regular/compact, content inset and rounding on the spacing and radius scales. The kernel keeps the layout with theme, mode and accent (`themes.choose {layout}`, `themes.active.layout`) and every window switches live; theme plugins contribute `layouts`, a mode may suggest one (Dense → Compact). Presets Classic, Activity bar, Vertical tabs, Focus, Compact. Settings › Layout (tiles with miniatures, every option, Reset to preset, activity items), palette commands (`layout.*`), the explorer's Layout control. Native views follow through `ui.content.setFrame` (frame, strip, inset, corner radius, traffic lights). Tests: key-plugin-api (layout unit tests, theme layouts), key-kernel themes (layouts chosen/kept/reset/suggested, a theme's layouts), vitest (shell-layout, activity-behaviour, main/themes live switching, contributions), `scripts/smoke-shell-layout.cjs` (every preset and combinations in the real app with a 33/67 split: live switch, drawn and Tab order, panes under their strips, inspector side, status bar, sidebar toggle, vertical-tab drag to split) | done | `wave/shell-layout` |
+| Review v2: systematic review and meta-analysis rebuilt on Key databases and literature search. Risk-of-bias tools as licensed data packages with citation tokens and signalling questions. Analysis and certainty in Key, R (renv) or Python (uv), with a reproducibility folder in the workspace. PRISMA, tables, figures and wording inserted into DOCX/notes/Overleaf/Docs (SVG default, TikZ option). Engine now; UI after F and UX batch B | active | `wave/review-v2` |
 | Push main to origin (everything since af2b1831; held until the user tested) | open | main |
 
 ## K1 kernel authority (wave/k1-kernel)
@@ -204,7 +207,7 @@ eagerly in the specimen gives zero changed pixels).
 | The canvas specimen's CSS now loads lazily (like the app); accept its recaptured baseline, or keep an eager import in the specimen builders (one layer entry) | decide |
 | `new-canvas`'s default ⌘⌥C stays in the shell's `commands/catalog.ts`: contributions cannot declare keys yet | open |
 | `tests/canvas-views.test.tsx` still holds item 15's search-details test (`SearchSourceMetadata`) beside the canvas ones; move it back to the app when that file is next touched | open |
-| Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | open |
+| Main's tab restore still asks the raw `store_canvas` command (refused while off, so the tab is not restored); move to `library.canvas.get` with the other kinds | done (wave/parity-fixes: restore asks each kind's typed read, `main/saved-tabs.ts`; a turned-off plugin's tab restores as a turned-off tab with "Turn on <plugin>", `PluginOffView` in `contributions/views.tsx`) |
 | `org.key.notes.editing` makes `renderer/plugins/notes.tsx` import `note-sources` eagerly (the main bundle grows by it; the editor itself stays lazy) | verify |
 
 ## Phase 2b: org.key.review (wave/p-review)
@@ -288,11 +291,105 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 |---|---|
 | The sync timers (Key Sync's adaptive pace, Zotero's database every 30 s, EndNote every 30 s, .bib every 15 s, each also on window focus) stay timers in the packages' `main/plugin.ts`, running the plugin's typed actions as the plugin and stopping with it. Lead's decision: K3 follow-up, give the scheduler ledger per-job next-run times and sub-minute cadence, then move these timers onto it as manifest jobs | open (K3) |
 | The Zotero database sync timer, `key:import-zotero`, `key:zotero-workspace` and `key:sync-zotero` stay in main's `index.ts` (workspace registry, app settings `zoteroSync`, the browser's proxies); they run Zotero's actions as the plugin and the timer skips while Zotero is off. Lead's decision: fine for now | decided (for now) |
-| `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | decide |
-| `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | open (citations move) |
+| `key-bibsync` uses `key-biblio`'s public parsing and export API, and `key-biblio` stays owned by `org.key.bibtex`, as before the move. The layer map puts it under `org.key.citations`; moving it there makes `key-bibsync → key-biblio`, `key-desktop-host → key-biblio` and `key-review → key-biblio` new cross-plugin edges unless the library's import and export become a seam | moved (wave/parity-fixes): `key-biblio` is `org.key.citations`'; the baseline relabels `key-desktop-host → key-biblio` and trades `key-biblio → key-cite` for `key-bibsync → key-biblio` (key-review's is a dev-dependency); a seam for the parser would remove the last one: decide |
+| `library.citationKey.*` and `citation-keys.tsx` are still owned by `org.key.bibtex`, so turning BibTeX files off refuses citation-key actions. Lead's decision: citation keys belong to `org.key.citations` (core) and must not be refused with BibTeX files off; do it in the core citations move | done (wave/parity-fixes: owned by `org.key.citations`; the source page's key row is its `org.key.citations.keys` seam, the key pattern its section of Citations & export; tests `citation_keys_are_the_core_citations_plugins_and_work_while_bibtex_is_off`, `citation_key_actions_work_while_bibtex_is_off`) |
 | The auto-export watcher now starts with the bibtex instance, which a host prelude creates (`store_autoexport_targets`); before, it was a host thread started with every host | verify |
-| The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | open |
+| The auto-export settings rows (`citation-keys.tsx`) and BiblioSheets' "keep exported" option do not hide while BibTeX files is off; their actions are refused then | done (wave/parity-fixes: the Auto-export section, the failing-export status item and "Keep exported…" (seam `org.key.bibtex.autoExport`) are the package's, `ui/auto-export.tsx`; `tests/disable.test.tsx`) |
 | `priority.rs` and `scheduler_host.rs` still name these packages' commands, as with feeds | open |
+
+## Phase 2b plugin packages: org.key.literature (wave/p-literature)
+
+Done: literature database search is the package `plugins/org.key.literature`. Rust:
+`crates/key-connectors` moved in whole (engine, specs compiler, `key-connectors` tool, fixtures
+test; its own Cargo workspace, out of the root one) and the host's `databases.rs` became its
+`search.rs`, registered with `key_plugin::register!` (`commands: ["db_"]`); 28 typed actions
+`literature.*` in the manifest (connector list/status/check/rollback, options.set,
+translation.list, estimate.get/cancel, search.start/cancel/resume, result.list/add,
+record.get, saved.list/save/delete/run, report.get, strategy.get, run.get/list,
+query.parse/format/import, term.suggest, problem.report, recall.check). Search results reach the
+library only through the host's new `library.add` seam (`has`, `add`, `tag`; `seams.rs`); review
+reads search runs through the host's `Plugins` (a `Literature` callback in `review_commands.rs`,
+refused while literature is off). The 6-hourly update thread is the manifest job `checkUpdates`
+(`literature.connector.check` without force; `KEY_CONNECTORS_NO_AUTO_CHECK` still honoured).
+UI: DatabaseSearchPage, the query builder, picker, translations, results, report, strategy,
+sample data and Settings' connectors group moved to `ui/`, calling typed actions only
+(`ui/actions.ts`); seams `org.key.literature.entry` (Search page pill, search picker button),
+`.settings` (Settings › Services group) and `.search` (a review's Searches tab). Consumed seams
+added additively by their owners: `org.key.review.send` (review's, after the merge with main), `org.key.library.works`,
+`org.key.pdf.find`, `org.key.files.sourceMove`. Main: `main/plugin.ts` re-sends `db_options` when
+the plugin is turned back on. `db-ui.tsx` (Popover, downloadText …, used by review and user
+databases) stays in the renderer, now owned by the shell. Tests: key-connectors 45 unit, 2
+fixtures, 3 lifecycle (kernel refuses and drops the job; host stops, refuses, keeps saved
+searches, restores; manifest/schema checks); host 253 (1 ignored) incl. 2 in
+`plugins/org.key.literature/tests/host.rs` (routing and switch, `library.add` seam);
+`tests/disable.test.tsx` (5), `tests/db-search-api.test.ts` (3), `tests/db-query.test.ts`;
+vitest 1500 of 1501 pass besides skips (`src/main/agent/host.test.ts` as known); key-actions,
+kernel, key-plugin, scheduler pass; typecheck, ownership, layers, theme/UI checks and build pass.
+Pixels: new specimens `shell-db-search` and `settings-services`; zero changed pixels on all 42
+action/shell shots against the baseline at 7380cc48 (+ the case's wait step), `target/lit-baseline2`
+vs `target/lit-after3` in the p-literature worktree. Layer baseline 450 → 414 (36 removed, none added).
+
+| Item | Status |
+|---|---|
+| `connectors/` (specs, fixtures, schema, trust root) moved into the package (`plugins/org.key.literature/connectors`); the crate, `tools/connectors`, the three workflows and the smokes read it there | done |
+| Review's Searches tab: after the merge with main, review (its own package) draws nothing there while literature is off (review's seam usage kept); review's host reads runs through the `literature.runs` seam, which the host now serves through its packages, so refused while literature is off | done |
+| `db_options` stays in main's host key requests (`services/setup.ts`, keys are the shell's); the package's main half only re-sends it | open |
+| The host's class tables still name `db_*` commands (`priority.rs`, `scheduler_host.rs`, `events.rs`), and `db_search_cancel`/`db_estimate_cancel` are still answered "at once" by name in `backend.rs` (now through `Plugins`) | open |
+| The update check runs in the host's dispatch thread (was its own background-class thread) and first runs when the ledger wakes it rather than 60 s after start | verify |
+| Renamed to the verb list, old names kept as hidden aliases (key-actions' register; the host resolves them before its packages): `literature.search.resume` → `literature.search.run`, `literature.term.suggest` → `literature.term.list`, `literature.problem.report` → `literature.problem.create`, `literature.query.parse` → `literature.query.check`; `literature.query.import` kept (import is a list verb). Test: `plugins/org.key.literature/tests/host.rs` | done |
+| Bare `@tanstack/react-virtual` from a package needed tsconfig `paths` and Vite `dedupe` entries | open (convention) |
+
+## Phase 2b plugin packages: org.key.fill (wave/p-fill)
+
+Done: AI property fill is the package `plugins/org.key.fill`. Rust: `crates/key-fill` holds the
+engine (recipes, validation, estimates, runs, review, undo, automatic candidates: key-store's
+`fill.rs`) and the cells (provenance, out-of-date and edited marks, history: `fill_cells.rs`),
+its host commands (`store_fill_*`, was the host's `fill_commands.rs`) registered with
+`key_plugin::register!`, and 26 typed `fill.*` actions in the manifest (recipe, estimate, run,
+autoCandidates, sync, marks, sourceCells, cell, againIds) with the schemas they had in
+key-actions. Its tables (`fill_recipes`, `fill_runs`, `fill_items`, `fill_cells`) are made by the
+crate's `ensure_schema` the first time fill runs in a workspace (existing data kept as it is) and
+stay while it is off. key-store gained `plugin_store` (additive): the writer and readers, a
+journaled edit, writing a source's fields with its choices and search row, a source row, and
+formulas. A property renamed in the library is noted by a trigger fill creates
+(`fill_renames`) and followed by fill's cells, recipes and runs before fill next reads them, so
+key-store no longer calls fill on a rename (also while fill is off). Through the host's new
+seams fill wakes the indexer (`library.indexer`) and books its runs' tokens on the kernel's
+ledger (`scheduler.usage`). UI: FillSheet, the cells' marks and popover, and the status item
+are in `ui/`; the library, a source's page and details, the list's property cells, the property
+sheets and the entry tools draw them from the seam `org.key.fill.ui` (nothing while fill is off);
+fill draws formula values from databases' new seam `org.key.databases.formula`. Tests:
+`key-fill` 14 unit (moved from key-store), 9 action tests (moved from key-actions, now against
+the manifest), 2 lifecycle (kernel refuses `fill.*` including the driver's actions; host stops
+and refuses, data kept, a rename made while off is followed, restored on enable); host 253 (its
+fill action tests now normalize through the host's own packages); `tests/views.test.tsx`
+(moved, 9) and `tests/disable.test.tsx` (3: status item and seam hidden and restored, a source's
+properties without marks or fill calls while off). key-actions' catalogue fixture regenerated;
+its alias and destructive checks read the packages' manifests. Pixels: zero changed on all 50
+action, shell and action-controls shots (library list, source inspector, shell library views,
+`b1-fill-gallery`, `b1-fill-review`, …) against the baseline at 534196e8
+(`target/key-baselines-fill-534196e8` vs `target/key-after-fill-1`, after merging literature). Layer
+baseline 414 → 403 (11 fill violations removed, none added).
+
+After merging main (d78f5952): the driver and `auto` job moved, `connectors/` moved, four literature
+actions renamed. Checks: host 257 (1 ignored), key-fill 29, key-connectors 50, key-actions 92,
+key-store 365, kernel 19, scheduler 17, key-plugin 1; vitest 1542 of 1543 (the known
+`src/main/agent/host.test.ts`); typecheck, ownership, layers (370, unchanged), plugin packages,
+theme/UI checks and build pass. Pixels: zero changed on all 64 action, shell and action-controls
+shots against main at d78f5952 (`target/base-main-d78f5952` vs `target/after-merge-1`).
+`shell-db-search` and `settings-services` (only on this branch) differ from before the merge
+only where main's field-contrast change (`native.css`, `--kx-field-border` on `.kx-db-term-input
+input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
+
+| Item | Status |
+|---|---|
+| The fill driver moved into the package's main part (`main/driver.ts`, `main/plugin.ts`) with its actions in the manifest (`"target": "main"`); it asks main's AI service through `org.key.ai.completion` (the seam gained `ready`, `cost`, and `local`/`reason` in `status`, additively). Tests: `tests/driver.test.ts` (11, moved from main's fill-driver tests), `crates/key-fill/tests/driver_actions.rs` (4, moved from key-actions' `main_fill`) | done |
+| Automatic recipes are the manifest job `auto` (45 s, background class, `fill.driver.auto`); the ledger wakes it per running workspace, and the lifecycle test checks it is dropped while fill is off. `KEY_FILL_AUTO_MS` (used by `smoke-agent-fill.cjs`) no longer applies; the smoke uses the scheduler's test-mode cadence `KEY_SCHEDULER_TEST_CADENCE_MS` instead (wave/parity-fixes) | done |
+| `fill.property.*` (the legacy per-property primitives: agent recipe get/save, context, guarded apply, copy known) stay in key-actions and the library's compat commands (`workspace_*`), with the key-library fallback; the kernel still refuses them while fill is off (`owns.actions: fill.*`) | open |
+| key-store's journal still lists `fill_cells` among its journaled row tables (`journal.rs` ROW_TABLES), so undo of a review covers its cells | open |
+| The host's class tables still name `store_fill_*` (`priority.rs`, `scheduler_host.rs`) | open |
+| A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
+| Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
@@ -310,6 +407,10 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 | Vim layer on real keyboards and non-US layouts | verify |
 
 ## Known bugs and gaps (not yet assigned)
+
+- Flaky under extreme load (load average 50+ with many agents): `editor-config.test.ts`'s TypeScript folding case sometimes still returns null after a full parse; the other main failures in the post-layout run were 5 s timeouts that pass with more time. Re-check when the machine is idle.
+
+- Review's Searches tab shows nothing while literature is off; it should say why and offer to turn literature on (fold into the review v2 UI pass). `literature.query.import` keeps its name.
 
 - Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
 
@@ -344,7 +445,8 @@ Tests: key-zotero (33 unit, 2 action, 2 lifecycle), key-endnote (10, 2, 2), key-
 - The extension's "Add" for a missing citation opens Cite with the key rather than importing from the document's `.bib`. A bot-check page can't save from the DOI in the URL.
 - ~~12 GPUI-era crates sit outside ownership coverage.~~ Retired in K8 (Q3); `key-extension-wasm` and `-package` reused and owned by `org.key.kernel`.
 - `tree_performance_50000_rows` RSS budget is tight under parallel load (passes alone).
-- UX batch A leftovers (for batch B): the harness still reports "Add related…" (source page) and review Explain as not following scroll and far from their anchor although the screenshots show them anchored (likely the harness pairing the wrong "Explain" trigger, and measuring the picker before its results load); Note's Library panel (a side panel, not a popover) and the Reading status pop-up at the right edge. Showing the database table at narrow widths (P0-1 fix) exposes its S1 overflow (outside-pane 101→288, nested sideways scroll, board "+ New" overlap), now measurable. The ID field's "Choose files…" and three sheet headers count as fixed once the sheet header probe skips stacked block headers.
+- UX batch B notes. Harness fixes (applied to the before runs too): a control past the pane counts only when no box inside the pane clips it (the old rule counted every cell of a sideways-scrolling table and every truncated row link), database tables count as intended sideways scrollers, a header laid out as a column is not a wrapped toolbar, controls parked in an overflow menu are not clicked as triggers, and stale trigger marks are cleared between passes. Remaining rises, all measurement: "opened nothing" on library row entity links whose centre is past their row's ellipsis (they truncate now); one more Explain/Group popover "not following scroll" on the literature database page (unchanged code); the note's Library button reads "faded" because first focus now lands in the note and it fades while typing, by design. Left: P2-10 board cards show only the title; the review page's second-level tabs and narrow review layout wait for review v2's UI; Settings › Plugins "Plugins | Activity" still a full-width track (P2-4); `DatabaseBoundSheet` ("Add from library", "Auto-add rules") still has its own sheet header; the home page and literature database page scroll 14–16px sideways at a 207px pane.
+- ~~UX batch A leftovers (for batch B)~~ done in batch B (the Explain and "Add related…" findings were harness pairing; the database table's S1 overflow is fixed): the harness still reports "Add related…" (source page) and review Explain as not following scroll and far from their anchor although the screenshots show them anchored (likely the harness pairing the wrong "Explain" trigger, and measuring the picker before its results load); Note's Library panel (a side panel, not a popover) and the Reading status pop-up at the right edge. Showing the database table at narrow widths (P0-1 fix) exposes its S1 overflow (outside-pane 101→288, nested sideways scroll, board "+ New" overlap), now measurable. The ID field's "Choose files…" and three sheet headers count as fixed once the sheet header probe skips stacked block headers.
 - B1's recaptured visual baseline (`target/key-baselines-recapture`) was deleted with the wave-a-merge worktree. Recapture at a known commit before the next zero-pixel gate.
 - The T3 Code upstream clone was deleted with the c-key-agent worktree. Reclone from github.com/JonasWeinert/key-agent when the fork needs updating.
 - `host.test.ts` (agent) needs `key-agent-host` built first; the test should build or skip clearly.
@@ -427,6 +529,8 @@ Open:
 - The browser extension's specimen (`extensions/key-browser/test/specimen.mjs`) times out waiting for "Connected to Key" at b3edcf02, so `specimen:baselines` cannot complete.
 
 ## Decisions on record
+
+- 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
 
 - **Plugin architecture:** see memory `plugin-architecture-decisions` and `docs/architecture/plugins.md` §13.
   - Sandboxed third-party plugins: WASM in any language, a JS worker for UI, webviews.

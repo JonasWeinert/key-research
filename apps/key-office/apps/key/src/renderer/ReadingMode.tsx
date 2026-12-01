@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import type { PdfReaderHandle } from "@key-reader/pdfjs/PdfJsBenchmarkApp";
 import { HIGHLIGHT_COLORS, HIGHLIGHT_COLOR_RGB, type HighlightColor } from "@key-reader/pdfjs/reader-model";
 import { useDismiss } from "@key-reader/ui/dismiss";
-import { useAnchoredOverlay } from "@key/design-system/anchored";
+import { useAnchoredOverlay, type Anchor } from "@key/design-system/anchored";
 import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
 import { SelectionMenu, type ReaderMark, type ReaderMarkMenu, type ReaderPassage, type ReaderSelectionActions, type ReaderSelectionMode } from "@key-reader/ui/SelectionMenu";
 import { markAt, paintTextMarks } from "@key-reader/ui/text-marks";
@@ -376,6 +376,16 @@ function offsetIn(el: HTMLElement, node: Node, offset: number) {
   return countChars(range.cloneContents());
 }
 /** A DOM range for offsets into an element's text. */
+/** A rectangle measured inside `scroller`, moved as it scrolls (a selection that is gone). */
+function scrolledWith(rect: DOMRect, scroller: HTMLElement) {
+  const top = scroller.scrollTop;
+  const left = scroller.scrollLeft;
+  return {
+    contextElement: scroller,
+    getBoundingClientRect: () => new DOMRect(rect.x - (scroller.scrollLeft - left), rect.y - (scroller.scrollTop - top), rect.width, rect.height),
+  };
+}
+
 function rangeIn(el: Element, start: number, end: number): Range | null {
   const range = document.createRange();
   let seen = 0;
@@ -990,7 +1000,9 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
   // Comments: a new one on the selection (a highlight with its comment), or a highlight's own,
   // opened by clicking its words or the comment mark beside them.
   const [draft, setDraft] = useState<{ chosen: NonNullable<typeof selection>; comment: string } | null>(null);
-  const [card, setCard] = useState<{ id: string; rect: DOMRect } | null>(null);
+  // The selection a new comment is for, moved by however far the page has scrolled since.
+  const draftAnchor = useMemo(() => (draft && scroller.current ? scrolledWith(draft.chosen.rect, scroller.current) : null), [draft?.chosen]);
+  const [card, setCard] = useState<{ id: string; anchor: Anchor } | null>(null);
   const cardMark = card ? marks.find((m) => m.annotationId === card.id) : undefined;
   const editAnnotation = async (id: string, patch: { color?: HighlightColor; comment?: string } | null) => {
     try {
@@ -1021,7 +1033,8 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       const part = el.dataset.part ?? (el.dataset.caption !== undefined ? "caption" : "");
       const offset = offsetIn(el, caret.startContainer, caret.startOffset);
       const hit = marks.find((m) => m.item === item && (m.part ?? "") === part && m.start <= offset && offset < m.end);
-      if (hit) setCard({ id: hit.annotationId, rect: rangeIn(el, hit.start, hit.end)?.getBoundingClientRect() ?? el.getBoundingClientRect() });
+      // The highlight itself, measured as it moves, so the card follows it as the page scrolls.
+      if (hit) setCard({ id: hit.annotationId, anchor: { contextElement: el, getBoundingClientRect: () => (rangeIn(el, hit.start, hit.end) ?? el).getBoundingClientRect() } });
     };
     host.addEventListener("click", click);
     return () => host.removeEventListener("click", click);
@@ -1136,7 +1149,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
               className="kx-reading-comment"
               title={notes.map((n) => n.comment).join("\n\n")}
               aria-label={`${notes.length === 1 ? "Comment" : `${notes.length} comments`}: ${notes.map((n) => n.comment).join(" · ")}`}
-              onClick={(event) => setCard({ id: notes[0].annotationId, rect: event.currentTarget.getBoundingClientRect() })}
+              onClick={(event) => setCard({ id: notes[0].annotationId, anchor: event.currentTarget })}
             >
               <Icon name="comment" size={13} />
             </button>
@@ -1349,7 +1362,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       />
       {draft && (
         <CommentPopover
-          rect={draft.chosen.rect}
+          anchor={draftAnchor ?? draft.chosen.rect}
           quote={draft.chosen.text}
           comment={draft.comment}
           onChange={(comment) => setDraft({ ...draft, comment })}
@@ -1364,7 +1377,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
       {card && cardMark && (
         <CommentPopover
           key={card.id}
-          rect={card.rect}
+          anchor={card.anchor}
           comment={cardMark.comment ?? ""}
           color={cardMark.color}
           editing
@@ -1386,7 +1399,7 @@ const ReadingMode = forwardRef<ReadingModeHandle, Props>(function ReadingMode(
 
 /** A comment on a new highlight (quote and text), or a highlight's colour, comment and delete. */
 function CommentPopover({
-  rect,
+  anchor,
   quote,
   comment,
   color,
@@ -1397,7 +1410,7 @@ function CommentPopover({
   onSave,
   onDelete,
 }: {
-  rect: DOMRect;
+  anchor: Anchor;
   quote?: string;
   comment: string;
   color?: string;
@@ -1412,17 +1425,15 @@ function CommentPopover({
   const [text, setText] = useState(comment);
   const value = onChange ? comment : text;
   useDismiss(true, { refs: [box], onDismiss: onCancel, scroll: false });
-  const width = 320;
-  const left = Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, innerWidth - width - 8));
-  const below = rect.bottom + 10;
-  const top = below + 220 < innerHeight ? below : Math.max(8, rect.top - 230);
+  // Under the highlight (above when there is no room), following it as the page scrolls.
+  useAnchoredOverlay(true, box, anchor, { placement: "bottom", gap: 10 });
   return createPortal(
     <form
       ref={box}
       className="kx-reading-popover kx-reading-comment-card"
       role="dialog"
       aria-label={editing ? "Highlight" : "Add comment"}
-      style={{ left, top, width }}
+      style={{ width: 320 }}
       onSubmit={(event) => {
         event.preventDefault();
         onSave(value);

@@ -41,8 +41,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: connectors-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+            plugins/org.key.literature/crates/key-connectors/target
+          key: connectors-${{ runner.os }}-${{ hashFiles('plugins/org.key.literature/crates/key-connectors/Cargo.lock') }}
       - name: Last good answers (fixtures)
         run: tools/connectors/test ${{ inputs.connector && format('--id {0}', inputs.connector) || '' }} --report fixtures.json || true
       - name: Live tests

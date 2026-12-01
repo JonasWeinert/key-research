@@ -25,10 +25,17 @@ export function byItem(entries: Found[]): ItemGroup[] {
     // A highlight is an item of its own; a page of a document belongs to the document.
     const key = entry.anchor?.startsWith("highlight:") ? `${entry.kind}:${entry.id}:${entry.anchor}` : `${entry.kind}:${entry.id}`;
     const group = groups.get(key) ?? { key, item: { ...entry, anchor: entry.anchor?.startsWith("highlight:") ? entry.anchor : undefined, snippet: undefined, where: undefined }, matches: [] };
-    if (entry.snippet || entry.where) group.matches.push(entry);
+    if (shownMatch(entry)) group.matches.push(entry);
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/** A match worth a line under its item: one with text, or one that leads somewhere inside the
+ *  item ("p. 4"). A note found by its title alone comes back as "Note" with no text: nothing. */
+export function shownMatch(entry: Found): boolean {
+  if (entry.snippet?.trim()) return true;
+  return !!entry.where?.trim() && !!entry.anchor && entry.where !== KIND_ONE[kindOf(entry)];
 }
 
 /** One item found: its kind's icon, its title, its byline and each passage that matched.

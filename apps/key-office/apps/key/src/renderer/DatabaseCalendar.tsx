@@ -5,6 +5,7 @@ import { displayCell } from "./database-cell-model";
 import { calendarRange, dayNumber, shiftCalendarAnchor } from "./database-calendar-model";
 import { calendarWeekSegments } from "./database-calendar-layout";
 import { Popover } from "./db-ui";
+import { useTokenPx } from "./theme/token-px";
 
 type Mode = "month" | "week";
 
@@ -20,6 +21,8 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
   const dragging = useRef<{ row: DatabaseWindowRow; day?: string } | null>(null);
   const firstWeek = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState(mode === "week" ? 8 : 4);
+  // One lane per card: the mode's small control height plus a 2 px gap (24 px by default).
+  const lane = useTokenPx("--kx-control-h-sm", 22) + 2;
   const [more, setMore] = useState<{ day: string; rows: DatabaseWindowRow[]; anchor: DOMRect }>();
   const range = calendarRange(anchor, mode);
   const first = dayNumber(range.start)!, last = dayNumber(range.end)!;
@@ -27,9 +30,9 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
   useEffect(() => {
     const element = firstWeek.current;
     if (!element) return;
-    const update = () => { const height = element.getBoundingClientRect().height; if (height) setSlots(Math.max(1, Math.floor((height - 54) / 24))); };
+    const update = () => { const height = element.getBoundingClientRect().height; if (height) setSlots(Math.max(1, Math.floor((height - 30 - lane) / lane))); };
     update(); const observer = new ResizeObserver(update); observer.observe(element); return () => observer.disconnect();
-  }, [mode, range.start]);
+  }, [mode, range.start, lane]);
   const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -62,7 +65,7 @@ export function DatabaseCalendar({ anchor, mode, dateColumn, titleColumn, rows, 
               {!!hidden.length && <Button type="button" className="key-db-calendar-more" onClick={event => setMore({ day, rows: segments.filter(segment => segment.start <= index && segment.end >= index).map(segment => segment.row), anchor: event.currentTarget.getBoundingClientRect() })}>+{hidden.length} more</Button>}
             </div>;
           })}
-          <div className="key-db-calendar-segments">{segments.filter(segment => segment.lane < slots).map(segment => <div key={segment.row.id} className="key-db-calendar-segment" style={{ gridColumn: `${segment.start + 1} / ${segment.end + 2}`, top: 30 + segment.lane * 24 }}>
+          <div className="key-db-calendar-segments">{segments.filter(segment => segment.lane < slots).map(segment => <div key={segment.row.id} className="key-db-calendar-segment" style={{ gridColumn: `${segment.start + 1} / ${segment.end + 2}`, top: 30 + segment.lane * lane }}>
             <Button type="button" className="key-db-calendar-card" draggable onDragStart={event => { const rect = event.currentTarget.getBoundingClientRect(); const part = rect.width ? Math.max(0, Math.min(segment.end - segment.start, Math.floor((event.clientX - rect.left) / rect.width * (segment.end - segment.start + 1)))) : 0; dragging.current = { row: segment.row, day: weekDays[segment.start + part] }; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", segment.row.id); }} onDragEnd={() => { dragging.current = null; }} onClick={() => onOpen(segment.row)}>{title(segment.row, datedRefs)}</Button>
           </div>)}</div>
         </div>;

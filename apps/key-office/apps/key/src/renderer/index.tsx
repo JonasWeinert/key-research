@@ -4,6 +4,8 @@ import "./chrome-tokens.css";
 import { openLayers, trackDetailsMenus } from "@key-reader/ui/dismiss";
 import { anchorDetailsMenus, anchorMenuPanels } from "@key/design-system/anchored";
 import { showFullTextOnHover } from "@key/design-system/truncation";
+import { OverflowTabs, trackPaneTiers } from "@key/design-system/overflow";
+import { provideOverflowTabs } from "@key-reader/ui/SegmentedTabs";
 import App from "./App";
 import { shellUi } from "./actions-shell";
 import { preloadNoteEditorWhenIdle } from "./note-editor";
@@ -43,6 +45,11 @@ trackDetailsMenus("details.kx-menu, details.key-library-tools-menu");
 // …and hang from their summary: flipped at the window's edge, kept on screen, following it.
 anchorDetailsMenus();
 anchorMenuPanels();
+// Every content pane says how wide it is: narrow, medium or wide, on the
+// shared breakpoints (PANE_TIERS), so pane CSS never reads the viewport.
+trackPaneTiers(".key-content-pane");
+// Every segmented tab row puts the tabs that do not fit into a "N more" pop-up.
+provideOverflowTabs(OverflowTabs as never);
 // Text cut short by an ellipsis or a line clamp shows all of it in a tooltip.
 showFullTextOnHover();
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;

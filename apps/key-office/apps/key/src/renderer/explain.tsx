@@ -8,7 +8,7 @@
 //   <Explain help="settings.services.api-key" label />      "What is an API key?" as a link
 //   <EmptyState help="empty.inbox" icon="inbox" action={{ label: "Add a feed…", onClick }} learnMore="feeds.what" />
 //   <FirstUseTip help="tip.inbox-keys" anchor={ref} />      once, beside `anchor`
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
@@ -300,6 +300,8 @@ export const markTipSeen = (id: TipId) => {
 export const setTipsShown = (shown: boolean) => writeTips({ ...readTips(), off: !shown });
 export const resetTips = () => writeTips({ seen: [], off: false });
 
+const TIP_SIDE: Record<string, string> = { bottom: "below", top: "above", right: "right", left: "left" };
+
 // One tip on screen at a time: the first to ask holds it.
 let showing: string | null = null;
 
@@ -310,7 +312,7 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
   const entry = HELP[help] as TipEntry;
   const eligible = when && !tips.off && !tips.seen.includes(help) && !shell()?.automation;
   const [ready, setReady] = useState(false);
-  const [place, setPlace] = useState<{ left: number; top: number; arrow: number; side: string }>();
+  const [place, setPlace] = useState<{ arrow: number; side: string }>();
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const target = () => (typeof anchor === "string" ? document.querySelector(anchor) : anchor.current);
@@ -341,37 +343,39 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
     return () => el.removeEventListener("pointerdown", dismiss);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-  useLayoutEffect(() => {
-    if (!ready) return;
-    const position = () => {
+  // The feature it points at, once it is on the page (a selector may match only later).
+  const [element, setElement] = useState<Element | null>(null);
+  useEffect(() => {
+    if (!ready) return setElement(null);
+    const find = () => {
       const el = target();
-      const card = ref.current;
       const box = el?.getBoundingClientRect();
-      if (!box || !card || !el?.isConnected || (!box.width && !box.height) || box.bottom < 0 || box.top > window.innerHeight) return setPlace(undefined);
-      const w = card.offsetWidth;
-      const h = card.offsetHeight;
-      const m = 8;
-      let s = side;
-      if (s === "below" && box.bottom + 10 + h > window.innerHeight - m) s = "above";
-      if (s === "above" && box.top - 10 - h < m) s = "below";
-      if (s === "right" && box.right + 10 + w > window.innerWidth - m) s = "below";
-      const left = s === "right" ? box.right + 10 : Math.max(m, Math.min(box.left + box.width / 2 - w / 2, window.innerWidth - w - m));
-      const top = s === "right" ? Math.max(m, box.top + box.height / 2 - h / 2) : s === "below" ? box.bottom + 10 : box.top - 10 - h;
-      const arrow = s === "right" ? box.top + box.height / 2 - top : box.left + box.width / 2 - left;
-      setPlace({ left, top, arrow: Math.max(12, Math.min(arrow, (s === "right" ? h : w) - 12)), side: s });
+      const seen = !!el && el.isConnected && !!box && !!(box.width || box.height) && box.bottom > 0 && box.top < window.innerHeight;
+      setElement(seen ? el : null);
     };
-    position();
-    const timer = setInterval(position, 500);
-    window.addEventListener("resize", position);
-    document.addEventListener("scroll", position, true);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("resize", position);
-      document.removeEventListener("scroll", position, true);
-    };
+    find();
+    const timer = setInterval(find, 500);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, side]);
-  if (!eligible || !ready) return null;
+  }, [ready]);
+  // Beside the feature (flipped at the window's edge), following it as anything scrolls, with
+  // its arrow on the feature's middle.
+  useAnchoredOverlay(!!element, ref, element, {
+    placement: side === "right" ? "right" : side === "above" ? "top" : "bottom",
+    gap: 10,
+    onPlace: (placement, at) => {
+      const card = ref.current;
+      const box = element?.getBoundingClientRect();
+      if (!card || !box) return;
+      const main = placement.split("-")[0];
+      const across = main === "left" || main === "right";
+      const length = across ? card.offsetHeight : card.offsetWidth;
+      const arrow = across ? box.top + box.height / 2 - at.y : box.left + box.width / 2 - at.x;
+      const next = { side: TIP_SIDE[main] ?? "below", arrow: Math.round(Math.max(12, Math.min(arrow, length - 12))) };
+      setPlace((now) => (now?.side === next.side && now.arrow === next.arrow ? now : next));
+    },
+  });
+  if (!eligible || !ready || !element) return null;
   return createPortal(
     <div
       ref={ref}
@@ -380,7 +384,7 @@ export function FirstUseTip({ help, anchor, when = true, side = "below", delay =
       aria-labelledby={titleId}
       data-tip={help}
       data-side={place?.side}
-      style={place ? { left: place.left, top: place.top, ["--kx-tip-arrow" as string]: `${place.arrow}px` } : { visibility: "hidden", left: 0, top: 0 }}
+      style={place ? { ["--kx-tip-arrow" as string]: `${place.arrow}px` } : undefined}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();

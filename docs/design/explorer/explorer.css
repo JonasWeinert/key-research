@@ -846,3 +846,55 @@ svg.i.lg { width: 20px; height: 20px; }
 @container pane (max-width: 520px) { .hdr { padding-inline: 12px; } }
 @container pane (max-width: 300px) { .otb > .grow { min-width: 112px; } }
 .sb > * { flex: none; }
+
+/* ───────────── Shell layouts (the Layout control; Key's Settings › Layout) ─────────────
+   The Screens view draws its windows in one of Key's layout presets: an activity bar, the
+   sidebar on either side or hidden, vertical tabs, floating or compact tabs, and the content on
+   a card with an inset and rounding from the spacing and radius scales. */
+.shell-win[data-inset="small"] { --x-inset: var(--kx-space-1); }
+.shell-win[data-inset="medium"] { --x-inset: var(--kx-space-2); }
+.shell-win[data-inset="large"] { --x-inset: var(--kx-space-3); }
+.shell-win[data-rounding="small"] { --x-round: var(--kx-radius-sm); }
+.shell-win[data-rounding="medium"] { --x-round: var(--kx-radius-md); }
+.shell-win[data-rounding="large"] { --x-round: var(--kx-radius-lg); }
+.shell-win[data-sidebar="right"] .win-body > .sb { box-shadow: inset 0.5px 0 0 var(--kx-line-strong); }
+.shell-win[data-inspector="left"] .win-body > .content + div:has(> .insp) { order: -1; border-left: 0 !important; border-right: 0.5px solid var(--kx-line-strong); }
+.ab { width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--kx-sidebar-solid); box-shadow: inset -0.5px 0 0 var(--kx-line-strong); }
+.win-body > .content ~ .ab { box-shadow: inset 0.5px 0 0 var(--kx-line-strong); }
+.ab .push { flex: 1; }
+.ab-i { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--kx-radius-md); background: transparent; color: var(--kx-text-2); }
+.ab-i:hover { background: var(--kx-fill); color: var(--kx-text); }
+.ab-i[aria-current="page"] { background: var(--kx-accent-soft); color: var(--kx-accent-text); }
+.ab-i[aria-current="page"]::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--kx-accent); }
+.win-body > .content ~ .ab .ab-i[aria-current="page"]::before { left: auto; right: -6px; border-radius: 2px 0 0 2px; }
+.ab-i svg { width: 18px; height: 18px; }
+.ab-badge { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--kx-radius-pill); background: var(--kx-accent); color: var(--kx-accent-ink, #fff); font: 600 var(--kx-font-size-mini, 10px)/15px var(--kx-font); box-shadow: 0 0 0 2px var(--kx-sidebar-solid); }
+.vt { width: 200px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--kx-sidebar-solid); box-shadow: inset -0.5px 0 0 var(--kx-line-strong); overflow: auto; }
+.win-body > .content ~ .vt { box-shadow: inset 0.5px 0 0 var(--kx-line-strong); }
+.vt.narrow { width: 48px; padding: 8px 6px; }
+.vt-pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+.vt-pin { height: 30px; display: grid; place-items: center; border: 0; border-radius: var(--kx-radius-md); background: var(--kx-fill); color: var(--kx-text-2); }
+.vt-list { display: flex; flex-direction: column; gap: 1px; }
+.vt-t { display: flex; align-items: center; gap: 8px; height: var(--kx-row-h-compact, 26px); padding: 0 8px; border: 0; border-radius: var(--kx-radius-sm); background: transparent; color: var(--kx-text); font-size: var(--kx-font-size-small); text-align: left; min-width: 0; }
+.vt.narrow .vt-t { justify-content: center; padding: 0; }
+.vt-t .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-t:hover { background: var(--kx-fill); }
+.vt-t.cur { background: var(--kx-bg); box-shadow: var(--kx-shadow-sm); font-weight: 500; }
+.vt-t .badge { width: 14px; height: 16px; border-radius: 2px; }
+.vt-t .badge svg { width: 11px; height: 11px; }
+.vt-new { color: var(--kx-text-2); }
+.tabhead { gap: 4px; }
+.tabhead-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--kx-font-size-small); font-weight: 500; }
+.tabhead-t .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabhead-t .badge { width: 14px; height: 16px; }
+.shell-win[data-title="compact"] .tabbar { height: 30px; }
+.shell-win[data-tabstyle="compact"] .tab { height: 22px; min-width: 72px; flex-basis: 168px; padding: 0 4px 0 8px; border-radius: var(--kx-radius-xs); }
+.shell-win[data-tabstyle="floating"] .tabbar .tabs { gap: 4px; }
+.shell-win[data-tabstyle="floating"] .tab { border-radius: var(--kx-radius-md); }
+.shell-win[data-tabstyle="floating"] .tab.cur { background: var(--kx-bg); box-shadow: var(--kx-shadow-card); }
+/* The content on a card: the chrome shows around it. */
+.shell-win:not([data-inset="none"]) .win-body > .content { background: var(--kx-sidebar-solid); }
+.shell-win:not([data-inset="none"]) .content > .tabbar { border-bottom: 0; background: transparent; }
+.shell-win:not([data-inset="none"]) .content > :not(.tabbar) { margin: 0 var(--x-inset) var(--x-inset); border-radius: var(--x-round, 0); background: var(--kx-bg); box-shadow: var(--kx-shadow-card); overflow: hidden; }
+.shell-win:not([data-inset="none"]) .win-body > div:has(> .insp) { margin: 0 var(--x-inset) var(--x-inset) 0; border: 0 !important; border-radius: var(--x-round, 0); box-shadow: var(--kx-shadow-card); align-self: stretch; background: var(--kx-bg); }
+.shell-win:not([data-inset="none"]) .win-body { background: var(--kx-sidebar-solid); }

@@ -2,6 +2,7 @@
 // kind chips and the library's filter tokens. While the tab is focused, a click in the
 // sidebar narrows the search (a collection, the library, a note …) instead of leaving;
 // clicking the same thing again opens it.
+import { ChipRow, OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { shellUi } from "./actions-shell";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_FIND, FIND_KINDS, KIND_LABEL, kindOf, onPendingFind, sidebarFilter, takePendingFind, useFind, type FindKind, type FindResult, type FindState } from "./global-search";
@@ -19,7 +20,8 @@ import { useWebSearch, webTokenNote } from "./web-search";
 import { useWebAdd } from "./WebAddButton";
 import WebPreview from "./WebPreview";
 import WebResults, { WebPill } from "./WebResults";
-import { DatabasesPill, openDatabaseSearch } from "./db-search-entry";
+import { useSeam } from "./contributions/seams";
+import type { LiteratureEntry } from "../../../../../../plugins/org.key.literature/ui/api";
 import "./reference-library.css";
 import "./search-page.css";
 import { Explain } from "./explain";
@@ -27,35 +29,34 @@ import { Explain } from "./explain";
 /** All · Sources · Notes …, each with its count; a click shows only that kind (⌘-click adds it).
  *  `only` limits the chips to some kinds (the note's library panel). */
 export function KindChips({ result, kinds, onKinds, none, only = FIND_KINDS }: { result: FindResult; kinds: FindKind[]; onKinds: (kinds: FindKind[]) => void; none?: boolean; only?: FindKind[] }) {
+  // One line: kinds that do not fit go into "+N", a narrow row into one "Show" pop-up.
   return (
-    <div className="kx-kind-chips" role="group" aria-label="Show">
-      <button type="button" aria-pressed={!kinds.length && !none} onMouseDown={(e) => e.preventDefault()} onClick={() => onKinds([])}>
-        All <span className="kx-count">{result.all}</span>
-      </button>
-      {only.map((kind) => (
-        <button
-          key={kind}
-          type="button"
-          data-kind={kind}
-          aria-pressed={kinds.includes(kind) && !none}
-          disabled={!result.counts[kind] && !kinds.includes(kind)}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) =>
+    <ChipRow
+      className="kx-kind-chips"
+      label="Show"
+      buttonLabel="Show"
+      keepFocus
+      chips={[
+        { id: "all", label: "All", count: result.all, pressed: !kinds.length && !none, onToggle: () => onKinds([]) },
+        ...only.map((kind) => ({
+          id: kind,
+          label: KIND_LABEL[kind],
+          count: result.counts[kind],
+          pressed: kinds.includes(kind) && !none,
+          disabled: !result.counts[kind] && !kinds.includes(kind),
+          onToggle: (e?: { metaKey: boolean; shiftKey: boolean }) =>
             onKinds(
-              e.metaKey || e.shiftKey
+              e && (e.metaKey || e.shiftKey)
                 ? kinds.includes(kind)
                   ? kinds.filter((k) => k !== kind)
                   : [...kinds, kind]
                 : kinds.length === 1 && kinds[0] === kind
                   ? []
                   : [kind],
-            )
-          }
-        >
-          {KIND_LABEL[kind]} <span className="kx-count">{result.counts[kind]}</span>
-        </button>
-      ))}
-    </div>
+            ),
+        })),
+      ]}
+    />
   );
 }
 
@@ -76,6 +77,8 @@ const readWebMode = (workspaceId: string): WebMode => {
 export default function SearchPage({ invoke, workspaceId, active, viewId }: { invoke: Invoke; workspaceId: string; active: boolean; viewId?: string }) {
   const [state, setState] = useState<FindState>(() => takePendingFind(workspaceId) ?? EMPTY_FIND);
   useEffect(() => onPendingFind(workspaceId, setState), [workspaceId]);
+  // Database search (org.key.literature), while it is on.
+  const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
   const result = useFind(invoke, workspaceId, state, 40);
   // The Web pill: web results alone, or (⌘-click) beside the workspace's. Off: no network.
   const [web, setWebState] = useState<WebMode>(() => readWebMode(workspaceId));
@@ -235,29 +238,48 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
           }}
           tokenNote={web === "only" && webSearch.ready ? (f) => webTokenNote(f, webSearch) : undefined}
         />
-        <div className="kx-search-page-bar">
-          <KindChips
-            result={result}
-            kinds={state.kinds}
-            none={web === "only"}
-            onKinds={(kinds) => {
-              setState((s) => ({ ...s, kinds }));
-              if (web === "only") setWeb("off");
-            }}
-          />
-          <WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
-          <DatabasesPill onClick={() => openDatabaseSearch(workspaceId, state.text)} />
-          <Explain help="search.syntax" />
-          <span className="kx-spacer" />
-          <div className="kx-segmented" role="group" aria-label="Group by">
-            <button type="button" aria-pressed={groupBy === "section"} onClick={() => setGroupBy("section")}>
-              Sections
-            </button>
-            <button type="button" aria-pressed={groupBy === "kind"} onClick={() => setGroupBy("kind")}>
-              Kinds
-            </button>
-          </div>
-        </div>
+        <OverflowToolbar label="Search options" className="kx-search-page-bar">
+          <OverflowItem id="kinds" priority={0} grow minWidth={110} label="Show">
+            <KindChips
+              result={result}
+              kinds={state.kinds}
+              none={web === "only"}
+              onKinds={(kinds) => {
+                setState((s) => ({ ...s, kinds }));
+                if (web === "only") setWeb("off");
+              }}
+            />
+          </OverflowItem>
+          <OverflowItem id="web" priority={2} label="Search the web">
+            <WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
+          </OverflowItem>
+          {literature && (
+            <OverflowItem id="databases" priority={3} label="Search literature databases">
+              <literature.DatabasesPill onClick={() => literature.openDatabaseSearch(workspaceId, state.text)} />
+            </OverflowItem>
+          )}
+          <OverflowItem id="explain" priority={4} label="Search syntax">
+            <Explain help="search.syntax" />
+          </OverflowItem>
+          <OverflowItem
+            id="group"
+            priority={1}
+            label="Group by"
+            menu={[
+              { id: "group-section", label: "Sections", checked: groupBy === "section", onSelect: () => setGroupBy("section"), section: "Group by" },
+              { id: "group-kind", label: "Kinds", checked: groupBy === "kind", onSelect: () => setGroupBy("kind"), section: "Group by" },
+            ]}
+          >
+            <div className="kx-segmented" role="group" aria-label="Group by">
+              <button type="button" aria-pressed={groupBy === "section"} onClick={() => setGroupBy("section")}>
+                Sections
+              </button>
+              <button type="button" aria-pressed={groupBy === "kind"} onClick={() => setGroupBy("kind")}>
+                Kinds
+              </button>
+            </div>
+          </OverflowItem>
+        </OverflowToolbar>
         <p className="kx-search-page-hint">Click the sidebar to filter: a collection, Sources, Highlights or a note. Click again to open it.</p>
       </header>
       <div

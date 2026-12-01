@@ -1,15 +1,13 @@
-// Citation keys in the UI: the row in a source's details (edit, copy, pin, regenerate) and
-// the Settings section for the key pattern and auto-export targets. The store makes and
-// keeps the keys (key-store citation_keys.rs, key-biblio).
-import { useEffect, useState } from "react";
+// Citation keys in the UI (org.key.citations): the row in a source's details (edit, copy, pin,
+// regenerate) and the Settings section for the key pattern. The store makes and keeps the keys
+// (key-store citation_keys.rs, key-biblio). Automatic exports are org.key.bibtex's.
+import { useEffect, useState, type ComponentType } from "react";
 import { libraryAction } from "./actions-library";
 import { Icon } from "./icons";
 import { libraryChanged } from "./library-nav";
-import { type Collection, type Invoke, type Source } from "./library-api";
-import { EXPORT_FORMATS, openBibExport, type AutoExportTarget } from "./BiblioSheets";
+import { type Invoke, type Source } from "./library-api";
 import { Group, Row } from "./Settings";
 import "./biblio.css";
-import { shellUi } from "./actions-shell";
 
 interface KeyInfo {
   key?: string | null;
@@ -22,6 +20,11 @@ export async function copyCitation(workspaceId: string | undefined, ids: string[
   const text = await libraryAction("library.bibliography.copy", { workspaceId: workspaceId!, ids, format });
   await navigator.clipboard.writeText(text);
   return text;
+}
+
+/** `org.key.citations.keys`: a source's citation key row, for the library's source page. */
+export interface CitationKeysSeam {
+  CitationKeyRow: ComponentType<{ invoke: Invoke; workspaceId?: string; source: Source; onChanged: () => void }>;
 }
 
 export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { invoke: Invoke; workspaceId?: string; source: Source; onChanged: () => void }) {
@@ -93,16 +96,6 @@ export function CitationKeyRow({ invoke, workspaceId, source, onChanged }: { inv
   );
 }
 
-const FORMAT_LABEL = Object.fromEntries(EXPORT_FORMATS.map(([id, label]) => [id, label]));
-const ago = (at?: number | null) => {
-  if (!at) return "never";
-  const s = Math.round((Date.now() - at) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(at).toLocaleDateString();
-};
-
 /** Workspace Settings › Citations & export. */
 /** For one workspace (Workspace Settings keys it by workspace, so state starts fresh). */
 export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; workspaceId?: string }) {
@@ -110,8 +103,6 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
   const [saved, setSaved] = useState("");
   const [fallback, setFallback] = useState("auth.lower + year");
   const [preview, setPreview] = useState<{ valid: boolean; error?: string | null; examples: [string, string][] }>();
-  const [targets, setTargets] = useState<AutoExportTarget[]>([]);
-  const [collections, setCollections] = useState<Collection[]>([]);
   const [note, setNote] = useState("");
   const load = () => {
     if (!workspaceId) return;
@@ -120,8 +111,6 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
       setSaved(p.pattern);
       setFallback(p.default);
     });
-    void libraryAction("library.autoExport.targets", { workspaceId }).then(setTargets);
-    void libraryAction("library.collection.list", { workspaceId }).then(setCollections);
   };
   useEffect(load, [workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -129,18 +118,12 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
     const timer = setTimeout(() => void libraryAction("library.citationKey.preview", { workspaceId, pattern }).then((p) => setPreview(p as typeof preview)), 200);
     return () => clearTimeout(timer);
   }, [pattern, workspaceId]);
-  useEffect(() => {
-    const timer = setInterval(() => workspaceId && void libraryAction("library.autoExport.targets", { workspaceId }).then(setTargets).catch(() => {}), 5000);
-    return () => clearInterval(timer);
-  }, [workspaceId]);
   const apply = async (regenerate: boolean) => {
     const result = await libraryAction("library.citationKey.setPattern", { workspaceId: workspaceId!, pattern, regenerate });
     setSaved(pattern);
     setNote(regenerate ? `${(result.changed ?? 0).toLocaleString()} keys generated again; pinned keys were kept.` : "New sources get keys from this pattern.");
     libraryChanged();
   };
-  const changed = () => window.dispatchEvent(new CustomEvent("key:autoexport-changed"));
-  const names = new Map(collections.map((c) => [c.id, c.name]));
   return (
     <>
       <Group
@@ -171,48 +154,6 @@ export function CitationKeySettings({ invoke, workspaceId }: { invoke: Invoke; w
           </button>
           <button className="kx-settings-button" disabled={!preview?.valid} onClick={() => window.confirm("Generate every unpinned citation key again from this pattern? Documents citing the old keys would need updating.") && void apply(true)}>
             Regenerate keys…
-          </button>
-        </Row>
-      </Group>
-      <Group
-        title="Auto-export"
-        footer="Key rewrites each file a moment after the library changes, only when its contents change, keeping entries in key order so git and Overleaf diffs stay small. For Overleaf, keep the file in a folder synced with Dropbox or a clone of the project's git repository."
-      >
-        {targets.length === 0 && <Row label="No files are kept exported" detail="Export a library or collection and choose “Keep exported…”." />}
-        {targets.map((t) => (
-          <Row
-            key={t.id}
-            label={
-              <>
-                {t.path.split("/").pop()} <small className="kx-settings-tag">{FORMAT_LABEL[t.format] ?? t.format}</small>
-              </>
-            }
-            detail={
-              t.lastError ? (
-                <span className="kx-citekey-error">{t.lastError}</span>
-              ) : (
-                `${t.collectionId ? names.get(t.collectionId) ?? "Collection" : "Whole library"} · ${t.count?.toLocaleString() ?? "–"} entries · written ${ago(t.lastWritten)} · ${t.path.replace(/^\/Users\/[^/]+/, "~")}`
-              )
-            }
-          >
-            <button className="kx-settings-button" onClick={() => void libraryAction("library.autoExport.run", { workspaceId: workspaceId!, id: t.id }).then((all) => (setTargets(all), changed()))}>
-              Write now
-            </button>
-            <button className="kx-settings-button" aria-label={`Show ${t.path} in Finder`} onClick={() => void shellUi.revealPath(t.path)}>
-              <Icon name="folder" size={12} />
-            </button>
-            <button
-              className="kx-settings-button"
-              aria-label={`Stop exporting to ${t.path}`}
-              onClick={() => void libraryAction("library.autoExport.remove", { workspaceId: workspaceId!, id: t.id }).then(() => (load(), changed()))}
-            >
-              Stop
-            </button>
-          </Row>
-        ))}
-        <Row label="Add a file">
-          <button className="kx-settings-button" onClick={() => openBibExport({ workspaceId })}>
-            Export…
           </button>
         </Row>
       </Group>

@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAnchoredOverlay } from "@key/design-system/anchored";
 import { createPortal } from "react-dom";
 import { commandRegistry, type CommandContext, type CommandRegistry } from "./registry";
 import { effectiveKeys, type Keymap } from "./keymap";
 import { currentPlatform, displayBinding } from "./keys";
 import { eligibleHint, holdHints } from "./hints";
 import "./keyboard.css";
-interface Hint { id: string; keys: string; x: number; y: number }
+interface Hint { id: string; keys: string; x: number; y: number; element: HTMLElement }
 const label = (value: string) => value.replace(/[…:.]+$/g, "").trim().toLowerCase();
 export function collectHints(doc: Document, registry: CommandRegistry, keymap: Keymap, context: CommandContext): Hint[] {
   const platform = currentPlatform(), result: Hint[] = [], view = doc.defaultView!;
@@ -22,7 +23,7 @@ export function collectHints(doc: Document, registry: CommandRegistry, keymap: K
       const s = view.getComputedStyle(parent), r = parent.getBoundingClientRect();
       if ((/auto|scroll|hidden|clip/.test(s.overflowY) && (rect.top < r.top || rect.bottom > r.bottom)) || (/auto|scroll|hidden|clip/.test(s.overflowX) && (rect.left < r.left || rect.right > r.right))) { clipped = true; break; }
     }
-    if (!clipped) result.push({ id: `${id}:${result.length}`, keys, x: Math.max(4, Math.min(view.innerWidth - 100, rect.right - 8)), y: Math.max(4, rect.top - 10) });
+    if (!clipped) result.push({ id: `${id}:${result.length}`, keys, element, x: Math.max(4, Math.min(view.innerWidth - 100, rect.right - 8)), y: Math.max(4, rect.top - 10) });
   }
   return result;
 }
@@ -43,5 +44,18 @@ export default function ShortcutHints({ keymap, context, registry = commandRegis
     return () => { off(); document.removeEventListener("scroll", update, true); window.removeEventListener("resize", update); };
   }, [visible, keymap, registry, context]);
   if (!visible || !hints.length) return null;
-  return createPortal(<div className="kx-shortcut-hints" aria-hidden="true">{hints.map(hint => <kbd key={hint.id} style={{ left: hint.x, top: hint.y }}>{hint.keys}</kbd>)}</div>, document.body);
+  return createPortal(<div className="kx-shortcut-hints" aria-hidden="true">{hints.map(hint => <HintBadge key={hint.id} hint={hint} />)}</div>, document.body);
+}
+/** One badge on its control's top-right corner, moving with it as anything scrolls. */
+function HintBadge({ hint }: { hint: Hint }) {
+  const ref = useRef<HTMLElement>(null);
+  const corner = useMemo(() => ({
+    contextElement: hint.element,
+    getBoundingClientRect: () => {
+      const r = hint.element.getBoundingClientRect(), x = r.right - 8, y = r.top - 10;
+      return { x, y, left: x, top: y, right: x, bottom: y, width: 0, height: 0, toJSON: () => ({}) } as DOMRect;
+    },
+  }), [hint.element]);
+  useAnchoredOverlay(true, ref, corner, { placement: "bottom-start", gap: 0, margin: 4, topLayer: false });
+  return <kbd ref={ref} style={{ left: hint.x, top: hint.y }}>{hint.keys}</kbd>;
 }

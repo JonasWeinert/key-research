@@ -5,13 +5,20 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children }: { children: React.ReactNode }) => children }));
 import { ShellTabControlsSpecimen } from "./action-shell-controls-specimen";
 import WorkspaceSettings from "./WorkspaceSettings";
-import FillSheet from "./FillSheet";
+import { seam } from "./contributions/seams";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { createActionControlsHost, controlRun, controlWorkspace, controlRecord } from "./action-controls-specimen-model";
 import WorkspaceContent from "./WorkspaceContent";
 // Record pages are the databases and library plugins' views.
 import "./plugins/databases";
 import "./plugins/library";
 import { specimenInfo, specimenSettings, specimenWorkspace } from "./action-specimen-model";
+
+// The fill sheet, from org.key.fill (loaded with the plugin index).
+const FillSheetOf = (props: import("react").ComponentProps<FillUi["Sheet"]>) => {
+  const Sheet = seam<FillUi>("org.key.fill.ui")?.Sheet;
+  return Sheet ? <Sheet {...props} /> : null;
+};
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;
@@ -30,7 +37,7 @@ it.each(["workspace-general", "workspace-indexing", "fill-gallery", "fill-review
     ? <WorkspaceContent viewId="control-view" spec={{ section: "record", workspaceId: specimenWorkspace, record: controlRecord }} visible tabs={{ tabs: [], activeTabId: "control-tab", activeViewId: "control-view" }} />
     : surface.startsWith("workspace-")
     ? <WorkspaceSettings section={surface === "workspace-indexing" ? "indexing" : "workspace"} onSection={noop} workspaceId={specimenWorkspace} onWorkspace={noop} invoke={host.invoke} workspaces={[controlWorkspace]} settings={specimenSettings} info={specimenInfo} onSettings={noop} onClose={noop} onWorkspacesChanged={noop} onRemoved={noop} />
-    : <FillSheet invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />));
+    : <FillSheetOf invoke={host.invoke} workspaceId={specimenWorkspace} targets={[]} runId={surface === "fill-review" ? controlRun.id : undefined} onSaved={noop} onClose={noop} />));
   const text = { "workspace-general": "Works added from a source", "workspace-indexing": "2 PDFs use an older analysis", "fill-gallery": "Start from a recipe", "fill-review": "Memory, sleep and learning", "record-page": "Revision 4", "shell-tabs": "Research questions" }[surface];
   expect(container.textContent).toContain(text);
   expect(host.unexpected).toEqual([]);

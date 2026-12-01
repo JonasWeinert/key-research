@@ -1,7 +1,26 @@
 /** Themes as the kernel gives them (crates/key-kernel themes.rs, docs/architecture/kernel-api.md). */
+import type { ActiveLayout, LayoutChoice, LayoutPresetEntry } from "./shell-layout";
 export type Density = "compact" | "regular" | "comfortable";
 
 export interface ThemeSwatch { window: string; sidebar: string; raised: string; text: string; secondary: string; accent: string; line: string }
+
+/** How kind badges are drawn when the person overrides the mode: tinted or filled. */
+export type Badges = "tinted" | "filled";
+
+/** Drawn treatments a mode switches on (crates/key-plugin-api `ModeFlags`). */
+export interface ModeFlags { filledBadges: boolean; solidCapsules: boolean; filledSelection: boolean; heavyTitles: boolean }
+
+/** A mode of a theme as Settings shows it: the first is the theme's default. */
+export interface ThemeModeEntry {
+  id: string;
+  name: string;
+  description: string;
+  flags: ModeFlags;
+  preview: Partial<Record<"light" | "dark", ThemeSwatch>>;
+}
+
+/** An accent of Key's own theme. */
+export interface AccentEntry { id: string; name: string; light: string; dark: string }
 
 /** The theme every window applies. `id: null` is Key's own. */
 export interface ActiveTheme {
@@ -19,8 +38,16 @@ export interface ActiveTheme {
   /** Families used when installed on this Mac. */
   systemFonts: string[];
   density: Density;
+  /** The mode applied (the theme's default when the chosen one is gone). */
+  mode?: string;
+  /** Key's own accent; `null` under a plugin theme. */
+  accent?: string | null;
+  /** The drawn treatments, with the person's badge choice applied. */
+  flags?: ModeFlags;
   /** Why a chosen theme is not applied (its plugin is off, a font is missing). */
   problem: string | null;
+  /** The shell's layout every window draws (shared/shell-layout.ts). */
+  layout?: ActiveLayout;
 }
 
 export interface ThemeListEntry {
@@ -32,16 +59,25 @@ export interface ThemeListEntry {
   preview: Partial<Record<"light" | "dark", ThemeSwatch>>;
   fonts: string[];
   systemFonts: string[];
+  modes?: ThemeModeEntry[];
   problem: string | null;
 }
 
 export interface ThemeList {
   themes: ThemeListEntry[];
   active: string | null;
+  mode?: string;
+  accent?: string | null;
+  badges?: Badges | null;
   density: Density;
+  /** Key's own theme: its modes and accents. */
+  key?: { modes: ThemeModeEntry[]; accents: AccentEntry[] };
   /** Theme manifests refused at load, with the validator's reason. */
   refused: { file: string; reason: string }[];
   unavailable?: boolean;
+  /** Layout presets: Key's, then theme plugins'. */
+  layouts?: LayoutPresetEntry[];
+  layout?: ActiveLayout;
 }
 
-export interface ThemeChoice { theme?: string | null; density?: Density }
+export interface ThemeChoice { theme?: string | null; mode?: string | null; accent?: string | null; badges?: Badges | null; density?: Density; layout?: LayoutChoice }

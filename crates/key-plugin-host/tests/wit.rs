@@ -1,11 +1,20 @@
 //! `wit/deps/api/catalogue.wit` is generated from the action catalogue (key-actions' desktop
-//! and main catalogues) by key-plugin-api's generator. `KEY_PLUGIN_BLESS=1` rewrites it.
+//! and main catalogues, and the plugin packages' manifests) by key-plugin-api's generator. `KEY_PLUGIN_BLESS=1` rewrites it.
 use serde_json::json;
 use std::path::Path;
 
 fn generated() -> String {
     let mut actions = serde_json::to_value(key_actions::desktop_catalogue()).unwrap()["actions"].as_array().unwrap().clone();
     actions.extend(serde_json::to_value(key_actions::main_catalogue()).unwrap()["actions"].as_array().unwrap().iter().cloned());
+    // Plugin packages declare their actions in their manifests (plugins/org.key.*/manifest.json).
+    let plugins = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let mut manifests: Vec<_> = std::fs::read_dir(&plugins).unwrap().flatten().map(|e| e.path().join("manifest.json")).filter(|p| p.is_file() && p.parent().and_then(|d| d.file_name()).is_some_and(|n| n.to_string_lossy().starts_with("org.key."))).collect();
+    manifests.sort();
+    for manifest in manifests {
+        let m: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+        let known: std::collections::BTreeSet<String> = actions.iter().filter_map(|a| a["name"].as_str().map(str::to_string)).collect();
+        actions.extend(m["contributes"]["actions"].as_array().into_iter().flatten().filter(|a| a["name"].as_str().is_some_and(|n| !known.contains(n))).cloned());
+    }
     actions.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
     let wit = key_plugin_api::wit::catalogue_wit(&json!({"version": 1, "actions": actions}), "key:api@0.1.0").unwrap();
     format!("// Generated from the action catalogue by key-plugin-api (wit::catalogue_wit). Do not edit:\n// KEY_PLUGIN_BLESS=1 cargo test -p key-plugin-host --test wit rewrites it.\n{wit}")

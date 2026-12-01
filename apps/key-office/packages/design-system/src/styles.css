@@ -23,9 +23,10 @@
   --key-ui-border-subtle: oklch(15% 0 0 / 0.07);
   --key-ui-hover: oklch(15% 0 0 / 0.055);
   --key-ui-selected: oklch(15% 0 0 / 0.085);
-  --key-ui-primary: var(--key-ui-text);
-  --key-ui-primary-ink: var(--key-ui-bg);
-  --key-ui-focus: #476bba;
+  /* Key's accent (native.css) where the shell's tokens are loaded; Key green otherwise. */
+  --key-ui-primary: var(--kx-accent, #3e7d2c);
+  --key-ui-primary-ink: var(--kx-accent-ink, #ffffff);
+  --key-ui-focus: var(--kx-accent, #3e7d2c);
   --key-ui-danger: #b42336;
   --key-ui-success: #187448;
   --key-ui-warning: #97600d;
@@ -58,7 +59,9 @@
   --key-ui-border-subtle: #ffffff12;
   --key-ui-hover: #ffffff0d;
   --key-ui-selected: #ffffff16;
-  --key-ui-focus: #9fb8f0;
+  --key-ui-primary: var(--kx-accent, #7fb85a);
+  --key-ui-primary-ink: var(--kx-accent-ink, #111114);
+  --key-ui-focus: var(--kx-accent, #7fb85a);
   --key-ui-danger: #f99caa;
   --key-ui-success: #7cd4aa;
   --key-ui-warning: #e2bc70;
@@ -77,7 +80,9 @@
     --key-ui-border-subtle: #ffffff12;
     --key-ui-hover: #ffffff0d;
     --key-ui-selected: #ffffff16;
-    --key-ui-focus: #9fb8f0;
+    --key-ui-primary: var(--kx-accent, #7fb85a);
+    --key-ui-primary-ink: var(--kx-accent-ink, #111114);
+    --key-ui-focus: var(--kx-accent, #7fb85a);
     --key-ui-danger: #f99caa;
     --key-ui-success: #7cd4aa;
     --key-ui-warning: #e2bc70;
@@ -557,4 +562,235 @@
   overflow: visible;
   color: inherit;
   background: none;
+}
+
+/* ── Pane-aware overflow (overflow.tsx) ──────────────────────────────────
+   One line, always: what does not fit is parked (OverflowToolbar), listed in a pop-up
+   (OverflowTabs, ChipRow) or collapses to its icon, and the row never wraps or scrolls. */
+.kui-ovf {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--kx-toolbar-gap, 6px);
+  min-width: 0;
+}
+.kui-ovf-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: inherit;
+  min-width: 0;
+}
+.kui-ovf-item[data-grow] {
+  flex: 1 1 0;
+}
+.kui-ovf-item[data-grow] > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Parked at the row's end, under the More button: out of sight and out of the way, but a
+   popover the item opens from the More menu still hangs from there. */
+.kui-ovf-item[data-ovf-hidden] {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.kui-ovf-item[data-ovf-hidden] :is([data-floating], [data-floating] *) {
+  visibility: visible;
+  pointer-events: auto;
+}
+.kui-ovf-item[data-ovf-icon] :is([data-ovf-label], .kui-ovf-label) {
+  display: none;
+}
+/* An item down to its icon is a square button. */
+.kui-ovf-item[data-ovf-icon] :is(button, a, summary):has(> :is([data-ovf-label], .kui-ovf-label)) {
+  justify-content: center;
+  min-width: var(--kx-control-h, 28px);
+  padding-inline: 0;
+}
+.kui-ovf:not([data-overflowing]) > .kui-ovf-more {
+  display: none;
+}
+.kui-ovf-more,
+.kui-otabs-more {
+  flex: none;
+}
+/* The More button: a quiet square toolbar button, as macOS draws a toolbar's overflow chevron. */
+.kui-ovf > .kui-ovf-more {
+  display: inline-grid;
+  place-items: center;
+  width: var(--kx-control-h, 28px);
+  height: var(--kx-control-h, 28px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  background: transparent;
+  color: var(--kx-text-2, var(--key-ui-muted));
+  box-shadow: none;
+  cursor: default;
+}
+.kui-ovf > .kui-ovf-more:hover,
+.kui-ovf > .kui-ovf-more[aria-expanded="true"] {
+  background: var(--kx-fill, var(--key-ui-hover));
+  color: var(--kx-text, var(--key-ui-text));
+}
+.kui-ovf > .kui-ovf-more:focus-visible {
+  outline: 2px solid var(--kx-accent, var(--key-ui-focus));
+  outline-offset: -2px;
+}
+
+.kui-otabs {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.kui-otabs {
+  flex: 1 1 auto;
+}
+.kui-otabs > .key-segmented {
+  min-width: 0;
+}
+/* The tabs keep their labels: past what fits they go into the pop-up, never cut. */
+.kui-otabs .key-segmented-track {
+  overflow: hidden;
+}
+.kui-otabs .key-segmented-track > [role="tab"][data-ovf-hidden] {
+  display: none;
+}
+.kui-otabs[data-collapsed] > .key-segmented {
+  display: none;
+}
+.kui-otabs:not([data-overflowing]) > .kui-otabs-more {
+  display: none;
+}
+.kui-otabs-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--kx-radius-sm, 6px);
+  background: var(--kx-fill, var(--key-ui-hover));
+  color: var(--kx-text-2, var(--key-ui-muted));
+  font: 500 var(--kx-font-size-small, 12px) / 1 var(--kx-font, var(--key-ui-font));
+  white-space: nowrap;
+  cursor: default;
+}
+.kui-otabs[data-collapsed] > .kui-otabs-more {
+  color: var(--kx-text, var(--key-ui-text));
+  max-width: 100%;
+}
+.kui-otabs-more-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kui-otabs[data-collapsed] .kui-otabs-count,
+.kui-otabs:not([data-collapsed]) .kui-otabs-current {
+  display: none;
+}
+.kui-otabs[data-size="small"] .kui-otabs-more {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--kx-font-size-caption, 11px);
+}
+.kui-otabs-more:hover,
+.kui-otabs-more[aria-expanded="true"] {
+  background: var(--kx-fill-2, var(--key-ui-selected));
+  color: var(--kx-text, var(--key-ui-text));
+}
+.kui-otabs-more:focus-visible {
+  outline: 2px solid var(--kx-accent, var(--key-ui-focus));
+  outline-offset: 1px;
+}
+.kui-ovf-chevron {
+  flex: none;
+  opacity: 0.7;
+}
+
+.kui-chiprow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  /* Room for the focus ring of the chips, which the row clips. */
+  padding: 2px;
+  margin: -2px;
+}
+.kui-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--kx-chip-h, 24px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--kx-radius-pill, 999px);
+  background: var(--kx-fill, var(--key-ui-hover));
+  color: var(--kx-text-2, var(--key-ui-muted));
+  font: 500 var(--kx-font-size-caption, 11px) / 1 var(--kx-font, var(--key-ui-font));
+  white-space: nowrap;
+  cursor: default;
+}
+.kui-chip:hover {
+  background: var(--kx-fill-2, var(--key-ui-selected));
+  color: var(--kx-text, var(--key-ui-text));
+}
+.kui-chip[aria-pressed="true"] {
+  background: var(--kx-accent-soft, var(--key-ui-selected));
+  color: var(--kx-accent-text, var(--key-ui-primary));
+}
+.kui-chip[aria-pressed="true"] .kui-chip-count {
+  opacity: 1;
+}
+.kui-chip:focus-visible {
+  outline: 2px solid var(--kx-accent, var(--key-ui-focus));
+  outline-offset: 1px;
+}
+.kui-chip svg {
+  flex: none;
+}
+.kui-chip-count {
+  color: inherit;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.kui-chip[hidden],
+.kui-chip[data-ovf-hidden],
+.kui-chiprow:not([data-as-button]) > .kui-chip-button,
+.kui-chiprow[data-as-button] > [data-chip],
+.kui-chiprow[data-as-button] > .kui-chip-more {
+  display: none;
+}
+
+.kui-overflow-menu[data-checkable] > button {
+  padding-inline-start: 4px;
+}
+.kui-overflow-check {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-size: 11px;
+}
+.kui-overflow-icon {
+  display: inline-flex;
+  flex: none;
+}
+.kui-overflow-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kui-overflow-detail {
+  margin-inline-start: 12px;
 }

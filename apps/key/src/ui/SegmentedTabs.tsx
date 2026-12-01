@@ -12,7 +12,7 @@
 //
 // `tablist` semantics: arrow keys, Home and End move between tabs (choosing as they go).
 // Give `panelId(id)` to point each tab at its panel (`aria-controls`).
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import './segmented-tabs.css';
 
 export interface SegmentedTab<T extends string = string> {
@@ -37,9 +37,28 @@ export interface SegmentedTabsProps<T extends string = string> {
   panelId?: (id: T) => string;
   className?: string;
   style?: CSSProperties;
+  /** Tabs past the bar's width: into a pop-up ("menu", where the host provides one) or a
+   *  sideways scroll. */
+  overflow?: 'menu' | 'scroll';
 }
 
-export function SegmentedTabs<T extends string = string>({
+// The host's pane-aware tab row (Key's shell provides the design system's OverflowTabs): tabs
+// that do not fit go into a "N more" pop-up instead of scrolling out of sight. This module
+// stays free of the host's packages, so the host hands it in once at startup.
+let Overflowing: ComponentType<SegmentedTabsProps<string>> | null = null;
+export function provideOverflowTabs(component: ComponentType<SegmentedTabsProps<string>> | null) {
+  Overflowing = component;
+}
+
+export function SegmentedTabs<T extends string = string>(props: SegmentedTabsProps<T>) {
+  if (Overflowing && props.overflow !== 'scroll') {
+    const Component = Overflowing as unknown as ComponentType<SegmentedTabsProps<T>>;
+    return <Component {...props} />;
+  }
+  return <ScrollingTabs {...props} />;
+}
+
+function ScrollingTabs<T extends string = string>({
   label,
   tabs,
   value,

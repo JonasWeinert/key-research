@@ -10,7 +10,7 @@ import { openFile as openFileInKey } from "./office/open";
 import { AnnotationText } from "./annotation-text";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bibliography, inTextCitation, rtfDocument, writeRichClipboard } from "./cite";
-import { CitationKeyRow } from "./citation-keys";
+import type { CitationKeysSeam } from "./citation-keys";
 import { Icon } from "./icons";
 import { ContainerIcon, SourceIcon, iconUrl, venueIcon } from "./source-icon";
 import { ProgressRing } from "./index-activity";
@@ -26,7 +26,7 @@ import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import LinkedFrom from "./LinkedFrom";
 import { ReadingStatusControl, RelatedSources, readingSummary, useReading } from "./reading-ui";
-import { useSeam } from "./contributions/seams";
+import { Passthrough, useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
@@ -37,7 +37,7 @@ import { toast } from "./item-actions";
 import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
 import { PropertySheet, usePropertyDefinitions, type PropertySheetState } from "./PropertySheets";
 import { ZoteroMark, ZoteroSourceLine, isZoteroCollection, isZoteroSource, useZoteroMarks, useZoteroSync } from "./zotero-marks";
-import { FillCellsProvider } from "./fill-cells";
+import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { AutoText, Creators, DEFAULT_FIELDS, FIELDS, FieldRow, MORE_FIELDS, TagEditor, TypedProperties, indexLabel } from "./SourceInspector";
 import MetadataUpdateSheet from "./MetadataUpdateSheet";
 import { ConflictsLine, RetractionNotice, VersionsLine } from "./source-notices";
@@ -100,6 +100,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [collections, setCollections] = useState<Collection[]>([]);
   const [tagSuggestions, setTagSuggestions] = useState<Facet[]>([]);
   const [moreFields, setMoreFields] = useState(false);
+  // Filled cells' marks, while org.key.fill is on.
+  const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
+  const CitationKeyRow = useSeam<CitationKeysSeam>("org.key.citations.keys")?.CitationKeyRow;
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
@@ -489,7 +492,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
             <Creators creators={source.creators} onCommit={(creators) => void save({ creators })} />
           </div>
           {shown.map(([key, label, kind]) => key === "citationKey" ? (
-            <CitationKeyRow key={key} invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
+            CitationKeyRow && <CitationKeyRow key={key} invoke={invoke} workspaceId={workspaceId} source={source} onChanged={() => void loadSource()} />
           ) : (
             <FieldRow
               key={key}

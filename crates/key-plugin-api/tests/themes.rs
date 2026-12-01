@@ -1,5 +1,5 @@
 //! Themes against the app's real tokens and Key's first-party themes (plugins.md §4.2, K10).
-use key_plugin_api::theme::{self, FIXED_TOKENS, THEME_TOKENS, contrast_checks, key_default, key_font_stack};
+use key_plugin_api::theme::{self, Density, FIXED_TOKENS, KEY_ACCENTS, MODE_TOKENS, THEME_TOKENS, accent_tokens, contrast_checks, key_default, key_entries, key_font_stack, key_modes, with_mode};
 use key_plugin_api::{Appearance, FontRole, Manifest};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -29,11 +29,10 @@ fn native_blocks() -> [BTreeMap<String, String>; 3] {
 fn every_native_token_is_themable_or_fixed_for_a_reason() {
     let [light, dark, system] = native_blocks();
     for name in light.keys().chain(dark.keys()).chain(system.keys()) {
-        let themable = THEME_TOKENS.iter().any(|(n, _)| n == name);
-        let fixed = FIXED_TOKENS.iter().any(|(n, _)| n == name);
-        assert!(themable ^ fixed, "{name} must be in exactly one of THEME_TOKENS and FIXED_TOKENS");
+        let lists = [THEME_TOKENS.iter().any(|(n, _)| n == name), MODE_TOKENS.iter().any(|(n, _)| n == name), FIXED_TOKENS.iter().any(|(n, _)| n == name)];
+        assert_eq!(lists.iter().filter(|x| **x).count(), 1, "{name} must be in exactly one of THEME_TOKENS, MODE_TOKENS and FIXED_TOKENS");
     }
-    for (name, _) in THEME_TOKENS {
+    for (name, _) in THEME_TOKENS.iter().chain(MODE_TOKENS) {
         assert!(light.contains_key(*name), "{name} is themable but not in native.css");
     }
     for (name, _) in FIXED_TOKENS {
@@ -183,4 +182,146 @@ fn committed_compiled_themes_are_current() {
     }
     let committed = std::fs::read_to_string(&path).unwrap_or_default();
     assert!(committed == generated, "first-party-themes.json is stale; run KEY_PLUGIN_API_BLESS=1 cargo test");
+}
+
+// ── Modes ──────────────────────────────────────────────────────────────────────────────
+
+fn failing(checks: Vec<theme::ContrastCheck>) -> Vec<theme::ContrastCheck> {
+    checks.into_iter().filter(|c| c.ratio < c.minimum).collect()
+}
+
+#[test]
+fn key_modes_validate_and_meet_wcag_aa_in_light_and_dark() {
+    let modes = key_modes();
+    assert_eq!(modes.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["default", "dense"]);
+    assert!(modes[1].flags.filled_badges && modes[1].flags.solid_capsules && modes[1].flags.filled_selection);
+    let [light, dark] = key_entries();
+    // Key's own entries carry its modes through the same validation as a plugin's.
+    let mut declared = light.clone();
+    declared.modes = modes.clone();
+    let all = [declared.clone(), dark.clone()];
+    assert_eq!(theme::mode_issues(&all[0], &all), Vec::<(String, String)>::new());
+    for entry in [&light, &dark] {
+        assert!(failing(contrast_checks(entry, false)).is_empty(), "Key {:?}: {:#?}", entry.appearance, failing(contrast_checks(entry, false)));
+        for mode in &modes {
+            let checks = theme::mode_contrast_checks(entry, mode, false);
+            assert!(checks.len() >= 30, "{} measured {}", mode.id, checks.len());
+            assert!(failing(checks.clone()).is_empty(), "Key {} {:?}: {:#?}", mode.id, entry.appearance, failing(checks));
+        }
+    }
+}
+
+#[test]
+fn every_key_accent_meets_wcag_aa_in_every_mode() {
+    let [light, dark] = key_entries();
+    for accent in KEY_ACCENTS {
+        for mode in key_modes() {
+            for entry in [&light, &dark] {
+                let mut t = with_mode(entry, &mode);
+                t.tokens.extend(accent_tokens(accent, entry.appearance, mode.flags));
+                let bad = failing(contrast_checks(&t, false));
+                assert!(bad.is_empty(), "{} in {} {:?}: {bad:#?}", accent.id, mode.id, entry.appearance);
+            }
+        }
+    }
+    assert_eq!(KEY_ACCENTS[0].id, theme::DEFAULT_ACCENT);
+    assert_eq!(KEY_ACCENTS[0].light.0, key_default(Appearance::Light, "kx-accent").unwrap());
+    assert_eq!(KEY_ACCENTS[0].dark.0, key_default(Appearance::Dark, "kx-accent").unwrap());
+}
+
+fn with_modes(modes: Value) -> Value {
+    let mut value = paper_example();
+    value["contributes"]["themes"][0]["modes"] = modes;
+    value
+}
+
+#[test]
+fn modes_are_validated_like_themes_and_checked_for_contrast() {
+    let good = json!([
+        {"id": "default", "name": "Default"},
+        {"id": "dense", "name": "Dense", "description": "Smaller rows.", "light": {"kx-control-h": "22px", "kx-row-h-library": "40px", "kx-weight-title": "700", "kx-line": "rgb(0 0 0 / 0.12)"}, "flags": {"filledBadges": true}}
+    ]);
+    assert!(issues(with_modes(good.clone())).is_empty(), "{:#?}", issues(with_modes(good)));
+    let found = issues(with_modes(json!([
+        {"id": "Dense!", "name": ""},
+        {"id": "remote", "name": "Remote", "light": {"kx-accent": "url(https://evil.example/x.png)", "kx-bg": "#fff; } * { display: none", "kx-made-up": "#fff", "kx-control-h": "2em", "kx-weight-title": "650", "kx-show-laser": "#fff"}},
+        {"id": "remote", "name": "Twice"},
+        {"id": "faint", "name": "Faint", "light": {"kx-text-2": "#c8c8c8"}}
+    ])));
+    for expected in [
+        "modes[0]: a mode id is 1 to 32 characters",
+        "modes[0]: a mode's name is 1 to 24 characters",
+        "modes[1].light.kx-accent: mode tokens are kx-* names with plain values, never CSS: URLs are not allowed",
+        "modes[1].light.kx-bg: mode tokens are kx-* names with plain values, never CSS: `;` is not allowed",
+        "modes[1].light.kx-made-up: mode tokens are kx-* names with plain values, never CSS: kx-made-up is not one of Key's tokens",
+        "modes[1].light.kx-control-h: mode tokens are kx-* names with plain values, never CSS: 2em is not a length",
+        "modes[1].light.kx-weight-title: mode tokens are kx-* names with plain values, never CSS: 650 is not a font weight",
+        "modes[1].light.kx-show-laser: mode tokens are kx-* names with plain values, never CSS: kx-show-laser is not themable",
+        "modes[2]: mode id remote is used twice",
+        "modes[3]: kx-text-2 on kx-bg is",
+    ] {
+        assert!(found.iter().any(|i| i.contains(expected)), "{expected}\nin {found:#?}");
+    }
+    // Metric tokens belong to modes, not to a theme's own tokens.
+    let mut value = paper_example();
+    value["contributes"]["themes"][0]["tokens"]["kx-control-h"] = json!("22px");
+    assert!(issues(value).iter().any(|i| i.contains("kx-control-h is set by a theme's modes")));
+    // Modes are declared once per theme.
+    let mut value = with_modes(good.clone());
+    value["contributes"]["themes"][1]["modes"] = good;
+    assert!(issues(value).iter().any(|i| i.contains("declare a theme's modes on one of its entries")));
+}
+
+#[test]
+fn a_missing_mode_falls_back_to_the_default_and_density_applies_on_top() {
+    let modes = key_modes();
+    assert_eq!(theme::pick_mode(&modes, Some("gone")).id, "default");
+    assert_eq!(theme::pick_mode(&modes, None).id, "default");
+    assert_eq!(theme::pick_mode(&modes, Some("dense")).id, "dense");
+    // A theme without modes has one, `default`.
+    let paper = first_party("org.key.theme-paper");
+    let pair: Vec<&key_plugin_api::Theme> = paper.contributes.themes.iter().collect();
+    assert_eq!(theme::modes_of(&pair).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["default"]);
+    let compiled = theme::compile(&paper.id, &paper.contributes.themes).remove(0);
+    assert_eq!(compiled.modes.len(), 1);
+
+    let (default, dense) = (&modes[0], &modes[1]);
+    assert!(theme::density_tokens(default, Density::Regular).is_empty(), "Key's regular density is native.css");
+    assert_eq!(theme::density_tokens(default, Density::Compact)["kx-row-h"], "24px");
+    assert_eq!(theme::density_tokens(default, Density::Compact)["kx-row-h-library"], "48px");
+    assert_eq!(theme::density_tokens(dense, Density::Regular)["kx-control-h"], "22px");
+    assert_eq!(theme::density_tokens(dense, Density::Compact)["kx-control-h"], "20px", "floored");
+    assert_eq!(theme::density_tokens(dense, Density::Compact)["kx-row-h-library"], "32px");
+    assert_eq!(theme::density_tokens(dense, Density::Comfortable)["kx-row-h-library"], "48px");
+
+    let css = theme::mode_css(dense, Density::Regular, &Default::default(), &Default::default());
+    assert!(css.contains("--kx-row-h-library: 40px;") && css.contains("--kx-sidebar-solid: #212019;") && css.contains("--kx-sidebar-solid: #e9e7da;"), "{css}");
+    for line in css.lines() {
+        let line = line.trim();
+        let structural = line == "}" || line.starts_with(":root:root[data-theme=") || line.starts_with(":root:root:not([data-theme=") || line.starts_with("@media (prefers-color-scheme: ");
+        assert!(structural || (line.starts_with("--kx-") && line.ends_with(';') && !line.contains('{')), "unexpected line: {line}");
+    }
+    assert_eq!(theme::mode_css(default, Density::Regular, &Default::default(), &Default::default()), "");
+}
+
+#[test]
+fn theme_layouts_take_only_allowed_values_and_modes_suggest_known_ones() {
+    let mut value = paper_example();
+    value["contributes"]["themes"][0]["layouts"] = json!([{"id": "reader", "name": "Reader", "description": "Sidebar right.", "layout": {"sidebar": "right", "tabStyle": "floating", "inset": "medium"}}]);
+    value["contributes"]["themes"][0]["modes"] = json!([{"id": "default", "name": "Default"}, {"id": "reading", "name": "Reading", "layout": "reader"}, {"id": "small", "name": "Small", "layout": "compact"}]);
+    assert_eq!(issues(value.clone()), Vec::<String>::new());
+
+    // A mode naming a layout nobody offers; a theme reusing one of Key's ids.
+    value["contributes"]["themes"][0]["modes"][1]["layout"] = json!("nowhere");
+    value["contributes"]["themes"][0]["layouts"][0]["id"] = json!("focus");
+    let found = issues(value.clone());
+    assert!(found.iter().any(|i| i.contains("modes[1].layout: nowhere is not one of this theme's layouts")), "{found:#?}");
+    assert!(found.iter().any(|i| i.contains("layout id focus is one of Key's own")), "{found:#?}");
+
+    // Values outside each option's set, and anything that is not an option, are not read at all.
+    for bad in [json!({"sidebar": "top"}), json!({"inset": "13px"}), json!({"rounding": "huge"}), json!({"style": "display:none"})] {
+        let mut value = paper_example();
+        value["contributes"]["themes"][0]["layouts"] = json!([{"id": "x", "name": "X", "layout": bad}]);
+        assert!(serde_json::from_value::<Manifest>(value).is_err(), "{bad}");
+    }
 }

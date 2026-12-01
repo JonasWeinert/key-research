@@ -285,6 +285,20 @@ impl Manifest {
         for (i, s) in cx.citation_styles.iter().enumerate() {
             c.package_path(format!("contributes.citationStyles[{i}].path"), &s.path);
         }
+        let mut activity_ids = BTreeSet::new();
+        for (i, item) in cx.activity_items.iter().enumerate() {
+            let path = format!("contributes.activityItems[{i}]");
+            if !crate::layout::valid_id(&item.id) || !activity_ids.insert(item.id.as_str()) {
+                c.fail(&path, "an activity item id is 1 to 32 characters of a-z, 0-9 and -, unique in the plugin");
+            }
+            if item.title.trim().is_empty() || item.title.chars().count() > 40 {
+                c.fail(&path, "an activity item's title is 1 to 40 characters");
+            }
+            if item.icon.trim().is_empty() || item.action.trim().is_empty() {
+                c.fail(&path, "an activity item has an icon and an action");
+            }
+            c.when(format!("{path}.when"), &item.when);
+        }
         for (i, s) in cx.status_items.iter().enumerate() {
             c.when(format!("contributes.statusItems[{i}].when"), &s.when);
         }
@@ -366,6 +380,9 @@ impl Manifest {
                         c.fail(&file_path, "weight is 100..=900 in steps of 100");
                     }
                 }
+            }
+            for issue in crate::theme::mode_issues(theme, &cx.themes).into_iter().chain(crate::theme::layout_issues(theme, &cx.themes)) {
+                c.fail(format!("{path}.{}", issue.0), issue.1);
             }
         }
         if let Some(browser) = &cx.browser {

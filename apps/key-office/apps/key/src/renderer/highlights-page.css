@@ -3,17 +3,35 @@
 .kx-highlights {
   height: 100%;
   overflow-y: auto;
-  padding: 28px clamp(16px, 5vw, 56px) 48px;
+  padding: 28px clamp(16px, 5cqi, 56px) 48px;
   box-sizing: border-box;
 }
+/* Title and tools on one line, the colours under them; a narrow pane puts the tools on a line
+   of their own, with the filter field taking its width. */
 .kx-highlights-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 860px;
+  margin: 0 auto 16px;
+}
+.kx-highlights-headline {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px 20px;
-  max-width: 860px;
-  margin: 0 auto 16px;
+  min-width: 0;
+}
+.kx-highlights-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-pane-tier="narrow"] .kx-highlights-headline {
+  flex-direction: column;
+  align-items: stretch;
 }
 .kx-highlights-head h1 {
   display: inline;
@@ -27,7 +45,17 @@
 }
 .kx-highlights-tools {
   display: flex;
+  flex: 0 1 auto;
   gap: 8px;
+  min-width: 0;
+}
+.kx-highlights-tools > .kx-highlights-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kx-highlights-tools > :not(.kx-highlights-search) {
+  flex: none;
+  white-space: nowrap;
 }
 .kx-highlights-search {
   display: flex;
@@ -40,6 +68,8 @@
 }
 .kx-highlights-search input {
   width: 200px;
+  min-width: 0;
+  flex: 1 1 auto;
   border: 0;
   outline: none;
   background: transparent;
@@ -57,11 +87,18 @@
   font: inherit;
   font-size: var(--kx-font-size-small);
 }
+/* One line of colours: past the pane's width it scrolls, with faded edges (as Finder's tags). */
 .kx-highlights-colors {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
   width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent);
+}
+.kx-highlights-colors > * {
+  flex: none;
 }
 .kx-highlights-color button,
 .kx-highlights-color input {

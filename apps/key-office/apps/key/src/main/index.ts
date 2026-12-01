@@ -57,6 +57,7 @@ import { RendererActionRouter, registerRendererActionReplies, rendererActionTarg
 import { UiActions, type UiWindowHost } from "./actions-ui";
 import type { OsOpenDialog, OsSaveDialog } from "../shared/actions-os";
 import { unwrapActionReply } from "../shared/actions";
+import { savedTabItem } from "./saved-tabs";
 import { paneHistoryEntry as paneEntry, stepPaneHistory } from "./actions-pane-history";
 import { groupLayoutActions } from "./actions-group-layout";
 import { tabLayoutActions } from "./actions-tab-layout";
@@ -255,6 +256,11 @@ type ShellWindow = {
   sidebarWidth: number;
   /** The inspector panel at the right edge, 0 while it is closed. */
   inspectorWidth?: number;
+  /** Where the renderer's layout puts the editor groups (`ui.content.setFrame`); while set it
+   * replaces the sidebar and inspector widths. */
+  contentFrame?: { x: number; y: number; width: number; height: number; strip: number; inset: number; radius: number };
+  /** The title band's height the traffic lights are centred in (40, or 32 for a compact one). */
+  titleBar?: number;
   globalOverlay?: string;
   overlayCaptureSequence: number;
   overlayCaptureKey: string;
@@ -658,6 +664,17 @@ function setSidebarWidth(w: ShellWindow, width: unknown) {
   w.sidebarWidth = width !== null && Number.isFinite(Number(width)) ? Math.max(0, Math.min(360, Number(width))) : 240;
   placeViews(w);
 }
+function setContentFrame(w: ShellWindow, frame: NonNullable<ShellWindow["contentFrame"]> & { titleBar?: number }) {
+  const n = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+  const band = frame.titleBar === undefined ? undefined : Math.max(24, Math.min(64, n(frame.titleBar, 64)));
+  if (band !== undefined && band !== (w.titleBar ?? 40) && process.platform === "darwin" && !w.window.isDestroyed()) {
+    w.titleBar = band;
+    // The lights are 12pt tall: centred in the band (14 in Key's 40pt one).
+    w.window.setWindowButtonPosition({ x: 16, y: Math.round((band - 12) / 2) });
+  }
+  w.contentFrame = { x: n(frame.x, 100000), y: n(frame.y, 100000), width: n(frame.width, 100000), height: n(frame.height, 100000), strip: n(frame.strip, 80), inset: n(frame.inset, 32), radius: n(frame.radius, 32) };
+  placeViews(w);
+}
 function setInspectorWidth(w: ShellWindow, width: unknown) {
   w.inspectorWidth = Math.max(0, Math.min(480, Number(width) || 0));
   placeViews(w);
@@ -912,6 +929,7 @@ function uiHost(w: ShellWindow): UiWindowHost {
     setTitle: (viewId, title, icon) => setContentTitle(w, viewId, title, icon),
     sidebarWidth: width => setSidebarWidth(w, width),
     inspectorWidth: width => setInspectorWidth(w, width),
+    contentFrame: frame => setContentFrame(w, frame),
     overlay: async (overlayId, open) => { if (open) return openOverlay(w, overlayId); closeOverlay(w, overlayId); },
     focusWindow: target => focusWindowPart(w, target),
     revealPdf: (viewId, anchor) => {
@@ -1228,8 +1246,8 @@ function siteOf(url: string) {
     return "";
   }
 }
-/** The pointer's colour: Key's accent in the app's theme (white halo around it on the page). */
-const pointerAccent = () => (nativeTheme.shouldUseDarkColors ? "#3d8bff" : "#0a6cff");
+/** The pointer's colour: the accent of the theme Key shows (white halo around it on the page). */
+const pointerAccent = () => themes.accent(nativeTheme.shouldUseDarkColors);
 /** A PDF download started in a Find PDF tab: the banner says it is being saved. */
 function findPdfSaving(contents: Electron.WebContents | undefined) {
   const record = contents && [...views.values()].find((v) => v.kind === "web" && v.view?.webContents === contents);
@@ -1848,6 +1866,8 @@ function attach(record: OwnedView, w: ShellWindow) {
  * sashes with the same function and numbers. */
 function laidOutGroups(w: ShellWindow) {
   const [width, height] = w.window.getContentSize();
+  const frame = w.contentFrame;
+  if (frame) return layoutGroups(w.state.groups, { x: frame.x, y: frame.y, width: Math.min(frame.width, width), height: Math.min(frame.height, height) }).groups;
   return layoutGroups(w.state.groups, {
     x: w.sidebarWidth,
     y: 0,
@@ -1863,7 +1883,9 @@ function placeViews(w: ShellWindow) {
     const tab = group?.tabs.find((t) => t.id === group.activeTabId);
     const record = tab && views.get(tab.viewId);
     if (!record?.view) continue;
-    const body = groupBody(rect);
+    const body = groupBody(rect, w.contentFrame);
+    // On a card the native view takes the card's corners; a reader beside its panel stays square.
+    (record.view as { setBorderRadius?(radius: number): void }).setBorderRadius?.(record.panel ? 0 : (w.contentFrame?.radius ?? 0));
     // A reader with its panel open keeps the left part; the panel is the renderer's.
     record.view.setBounds(record.panel ? layoutPanel(body, record.panel.ratio).main : record.kind === "web" ? webPageRect(body, record.findPdf ? FIND_PDF_BANNER_HEIGHT : 0) : body);
   }
@@ -3354,10 +3376,10 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
       record = await registry.invoke("workspace_record", { id: saved.recordId }, workspaceId);
       if (!record) return undefined;
     }
-    if (section === "note" && !(await registry.invoke("store_note", { id: saved.noteId }, workspaceId))) return undefined;
-    // A canvas tab comes back only while org.key.canvas is on (its host command is refused while it is off).
-    if (section === "canvas" && !(await registry.invoke("store_canvas", { id: saved.canvasId }, workspaceId).catch(() => null))) return undefined;
-    if ((section === "source" || section === "webpage") && !(await registry.invoke("store_source", { id: saved.sourceId }, workspaceId))) return undefined;
+    // Whether the item is still there, through its typed read. A tab of a plugin that is turned
+    // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
+    // it as "turned off" with a way to turn the plugin on, and its content returns with it.
+    if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
     if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =
@@ -3997,7 +4019,7 @@ else
         library: (command, args, workspaceId) => registry.invoke(command, args, workspaceId),
       });
       const notifyCommand = commandNotifications({ bus, followSharedFiles });
-      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed(), fill: (command, args, workspaceId) => ai.handle(command, args, workspaceId) });
+      const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
         // Commands that change which folders are watched have main's watcher follow too.
         completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
@@ -4392,7 +4414,7 @@ else
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
-      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status() } satisfies AiCompletionSeam);
+      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status(), ready: () => ai.ready(), cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut) } satisfies AiCompletionSeam);
       // Key's PDF finder and the browser bridge's outbox, for packages' main parts (the review's
       // bulk full-text finding and outputs handed to the extension).
       appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });

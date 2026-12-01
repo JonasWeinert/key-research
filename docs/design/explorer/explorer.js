@@ -51,7 +51,19 @@
   const alpha = (c, a) => { const p = parse(c); return `rgb(${p.r} ${p.g} ${p.b} / ${a})`; };
 
   /* ───────────── State ───────────── */
-  const DEF = { view: "overview", dir: "A", theme: "light", density: "regular", accent: "default", bg: "default", badges: "default", pane: 520, cmpL: "A", cmpR: "D", win: 1280 };
+  const DEF = { view: "overview", dir: "A", theme: "light", density: "regular", accent: "default", bg: "default", badges: "default", pane: 520, cmpL: "A", cmpR: "D", win: 1280, layout: "classic" };
+  // The shell layouts Key ships (crates/key-plugin-api/src/key-layouts.json, Settings › Layout):
+  // each a patch over Classic. The Screens view draws its windows in the chosen one.
+  const CLASSIC = { sidebar: "left", tabs: "top", narrowTabs: false, activityBar: "off", tabStyle: "attached", inspector: "right", statusBar: true, titleBar: "regular", inset: "none", rounding: "none" };
+  const LAYOUTS = {
+    classic: { name: "Classic", patch: {} },
+    "activity-bar": { name: "Activity bar", patch: { activityBar: "left" } },
+    "vertical-tabs": { name: "Vertical tabs", patch: { tabs: "side", inset: "medium", rounding: "medium" } },
+    focus: { name: "Focus", patch: { sidebar: "hidden", tabStyle: "floating", inset: "large", rounding: "large" } },
+    compact: { name: "Compact", patch: { tabStyle: "compact", titleBar: "compact" } },
+    "right-hand": { name: "Right-hand", patch: { sidebar: "right", activityBar: "right", inspector: "left" } },
+  };
+  const layoutOf = () => ({ ...CLASSIC, ...(LAYOUTS[state.layout] ?? LAYOUTS.classic).patch });
   const state = { ...DEF };
   try { Object.assign(state, JSON.parse(localStorage.getItem("kx-explorer") || "{}")); } catch (e) { /* storage unavailable */ }
   (location.hash.slice(1) || "").split("&").forEach((kv) => {
@@ -59,12 +71,13 @@
     if (k in DEF && v) state[k] = k === "pane" || k === "win" ? Math.max(200, Math.min(2400, +v)) : decodeURIComponent(v);
   });
   if (!KX.directions[state.dir]) state.dir = "A";
+  if (!LAYOUTS[state.layout]) state.layout = "classic";
   if (!KX.directions[state.cmpL]) state.cmpL = "A";
   if (!KX.directions[state.cmpR]) state.cmpR = "D";
   if (!(state.bg === "default" || /^#[0-9a-f]{6}$/i.test(state.bg) || KX.backgrounds.some((b) => b.id === state.bg))) state.bg = "default";
   const save = () => {
     try { localStorage.setItem("kx-explorer", JSON.stringify(state)); } catch (e) { /* ignore */ }
-    const hash = ["view", "dir", "theme", "density", "accent", "bg", "badges", "pane"].map((k) => `${k}=${encodeURIComponent(state[k])}`).join("&");
+    const hash = ["view", "dir", "theme", "density", "accent", "bg", "badges", "pane", "layout"].map((k) => `${k}=${encodeURIComponent(state[k])}`).join("&");
     history.replaceState(null, "", "#" + hash);
   };
   const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -456,6 +469,7 @@
   }
   function fitTabStrip(bar) {
     const tabs = $$(".tab", bar), box = $(".tabs", bar), more = $(".tabs-more", bar);
+    if (!box) return; // A group header under vertical tabs has no strip to fit.
     tabs.forEach((t) => t.classList.remove("is-collapsed"));
     bar.classList.remove("has-overflow");
     const fits = () => box.scrollWidth <= box.clientWidth + 1;
@@ -667,7 +681,44 @@
       <button class="sbi hide-n">${ic("sparkle")}<span class="lbl">Semantic index up to date</span></button>
     </div>`;
   }
+  const TABS = [["article", "All sources", 1], ["pdf", "Preregistration and the shrinking effect: evidence from 412 psychology studies"], ["note", "Chapter 2 draft: why preregistered effects shrink"], ["db", "Coding sheet: 2026 replication"], ["web", "Why vague preregistrations behave like no plan at all"], ["book", "Measurement before modelling"], ["video", "Lecture 9: causal diagrams"]];
+  /** The activity bar: one icon per part of Key, the current one marked, Settings at the foot. */
+  function activityBar() {
+    const items = [["article", "Library", 1], ["search", "Search"], ["inbox", "Inbox", 0, 12], ["db", "Databases"], ["note", "Notes"], ["check", "Reviews"], ["sparkle", "Agent"]];
+    const b = ([i, l, cur, n]) => `<button class="ab-i" ${cur ? 'aria-current="page"' : ""} aria-label="${l}${n ? `, ${n} unread` : ""}" ${tip(l)}>${ic(i)}${n ? `<span class="ab-badge">${n}</span>` : ""}</button>`;
+    return `<nav class="ab" aria-label="Activity bar">${items.map(b).join("")}<span class="push"></span>${b(["gear", "Settings"])}</nav>`;
+  }
+  /** Vertical tabs: the window's tabs listed down the side, pinned ones as icons on top. */
+  function sideTabs(narrow) {
+    return `<nav class="vt ${narrow ? "narrow" : ""}" aria-label="Tabs"><div class="vt-pins">${[["home", "Home"], ["inbox", "Inbox"]].map(([i, l]) => `<button class="vt-pin" ${tip(l)}>${ic(i)}</button>`).join("")}</div>
+      <div class="vt-list" role="tablist" aria-orientation="vertical">${TABS.map(([k, l, cur]) => `<button class="vt-t ${cur ? "cur" : ""}" role="tab" aria-selected="${!!cur}" ${narrow ? tip(l) : ""}>${badge(k)}${narrow ? "" : `<span class="lbl">${esc(l)}</span>`}</button>`).join("")}
+      <button class="vt-t vt-new">${ic("plus")}${narrow ? "" : `<span class="lbl">New tab</span>`}</button></div></nav>`;
+  }
+  /** A window's body in the chosen layout: the columns in their order, the content on a card. */
+  function composeWin(body) {
+    const L = layoutOf();
+    const parts = [];
+    if (L.activityBar === "left") parts.push(activityBar());
+    let rest = body;
+    const sb = /^<nav class="sb"[\s\S]*?<\/nav>/.exec(body.trim());
+    const sbHtml = sb ? sb[0] : "";
+    if (sb) rest = body.trim().slice(sbHtml.length);
+    // Insp on the other side when it is to the left.
+    if (L.sidebar === "left" && sbHtml) parts.push(sbHtml);
+    if (L.tabs === "side" && L.sidebar !== "right") parts.push(sideTabs(L.narrowTabs));
+    parts.push(rest);
+    if (L.tabs === "side" && L.sidebar === "right") parts.push(sideTabs(L.narrowTabs));
+    if (L.sidebar === "right" && sbHtml) parts.push(sbHtml);
+    if (L.activityBar === "right") parts.push(activityBar());
+    return parts.join("");
+  }
+  const layoutAttrs = () => {
+    const L = layoutOf();
+    const card = L.inset !== "none" || L.tabStyle === "floating";
+    return `data-tabstyle="${L.tabStyle}" data-tabs="${L.tabs}" data-title="${L.titleBar}" data-inset="${card ? (L.inset === "none" ? "small" : L.inset) : "none"}" data-rounding="${L.rounding === "none" && card ? "medium" : L.rounding}" data-sidebar="${L.sidebar}" data-inspector="${L.inspector}"`;
+  };
   function tabStrip() {
+    if (layoutOf().tabs === "side") return `<div class="tabbar tabhead"><span class="tabhead-t">${badge("article")}<span class="lbl">All sources</span></span><button class="btn btn-quiet btn-icon" ${tip("Share")}>${ic("share")}</button><button class="btn btn-quiet btn-icon" ${tip("Split right")}>${ic("split")}</button></div>`;
     const tabs = [["article", "All sources", 1], ["pdf", "Preregistration and the shrinking effect: evidence from 412 psychology studies"], ["note", "Chapter 2 draft: why preregistered effects shrink"], ["db", "Coding sheet: 2026 replication"], ["web", "Why vague preregistrations behave like no plan at all"], ["book", "Measurement before modelling"], ["video", "Lecture 9: causal diagrams"]];
     return `<div class="tabbar" role="tablist" aria-label="Open tabs">
       <div class="tabs">${tabs.map(([k, l, cur]) => `<button class="tab ${cur ? "cur" : ""}" role="tab" aria-selected="${!!cur}">${badge(k)}<span class="lbl">${esc(l)}</span><span class="x" ${tip("Close tab")}>${ic("x")}</span></button>`).join("")}</div>
@@ -948,6 +999,7 @@
       </div>
       <div class="x-bar">
         <div class="x-group"><span class="x-label" id="lbl-app">Appearance</span><div class="seg" role="radiogroup" aria-labelledby="lbl-app" data-x>${["light", "dark", "auto"].map((th) => `<button class="seg-btn" aria-pressed="${state.theme === th}" data-theme-set="${th}">${th[0].toUpperCase() + th.slice(1)}</button>`).join("")}</div></div>
+        <div class="x-group"><span class="x-label" id="lbl-lay">Layout</span><div class="seg" role="radiogroup" aria-labelledby="lbl-lay" data-x>${Object.entries(LAYOUTS).map(([k, l]) => `<button class="seg-btn" aria-pressed="${state.layout === k}" data-layout="${k}" data-tip="Screens in the ${l.name} layout">${l.name}</button>`).join("")}</div></div>
         <div class="x-group"><span class="x-label" id="lbl-den">Density</span><div class="seg" role="radiogroup" aria-labelledby="lbl-den" data-x>${["compact", "regular", "comfortable"].map((th) => `<button class="seg-btn" aria-pressed="${state.density === th}" data-density="${th}">${th[0].toUpperCase() + th.slice(1)}</button>`).join("")}</div></div>
         <div class="x-group"><span class="x-label" id="lbl-acc">Accent</span><div class="x-swatches" role="radiogroup" aria-labelledby="lbl-acc">${KX.accents.map((a) => `<button class="x-swatch ${a.id === "default" ? "is-default" : ""}" style="--sw:${a.id === "default" ? "transparent" : a[m]}" aria-pressed="${state.accent === a.id}" data-accent="${a.id}" aria-label="${a.name}" data-tip="${a.name}"></button>`).join("")}</div></div>
         <div class="x-group"><span class="x-label" id="lbl-bg">Background</span><div class="x-swatches" role="radiogroup" aria-labelledby="lbl-bg">${bgSw}<label class="x-swatch is-custom" aria-pressed="${custom}" data-tip="Custom colour${custom ? ` · ${state.bg}` : ""}" style="--sw:${custom ? bgBase(state.bg, m) : "transparent"}">${ic("plus")}<input type="color" data-bg-custom value="${customVal}" aria-label="Custom background colour"></label></div>
@@ -959,12 +1011,13 @@
   }
   const hexOf = (v) => (typeof v === "string" ? v : toHex(v));
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("#top [data-view], #top [data-dir], #top [data-theme-set], #top [data-density], #top [data-accent], #top [data-preset], #top [data-bg], #top [data-badges]");
+    const b = e.target.closest("#top [data-view], #top [data-dir], #top [data-theme-set], #top [data-density], #top [data-accent], #top [data-preset], #top [data-bg], #top [data-badges], #top [data-layout]");
     if (!b) return;
     if (b.dataset.view) { state.view = b.dataset.view; render(true); }
     else if (b.dataset.dir) setDir(b.dataset.dir);
     else if (b.dataset.themeSet) { state.theme = b.dataset.themeSet; render(); }
     else if (b.dataset.density) { state.density = b.dataset.density; render(); }
+    else if (b.dataset.layout) { state.layout = b.dataset.layout; if (state.view !== "screens") state.view = "screens"; render(true); }
     else if (b.dataset.accent) { state.accent = b.dataset.accent; render(); }
     else if (b.dataset.bg) { state.bg = b.dataset.bg; render(); }
     else if (b.dataset.badges) { state.badges = b.dataset.badges; render(); }
@@ -1463,7 +1516,7 @@
   /* ───────────── Composite screens ───────────── */
   function viewScreens() {
     const wsel = `<span class="popup"><select data-win aria-label="Window width">${[1024, 1280, 1440].map((w) => `<option value="${w}" ${state.win === w ? "selected" : ""}>${w}px window</option>`).join("")}</select>${ic("chev-down")}</span>`;
-    const win = (body, title, h) => `<div class="win" style="height:${h || 760}px"><div class="win-tb"><span class="lights"><i></i><i></i><i></i></span><span class="t2 trunc" style="font-size:var(--kx-font-size-small);flex:1;text-align:center;margin-right:52px">${esc(title)}</span></div><div class="win-body">${body}</div></div>`;
+    const win = (body, title, h) => `<div class="win shell-win" ${layoutAttrs()} style="height:${h || 760}px"><div class="win-tb"><span class="lights"><i></i><i></i><i></i></span><span class="t2 trunc" style="font-size:var(--kx-font-size-small);flex:1;text-align:center;margin-right:52px">${esc(title)}</span></div><div class="win-body">${composeWin(body)}</div></div>`;
     const s1 = win(`${sidebar({ sel: "All sources" })}<div class="content">${tabStrip()}<div class="page" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">${libraryHeader()}<div class="scroll">${rows(SRC, { sel: 0 })}</div>${statusbar()}</div></div>`, "Key — Personal");
     const s2 = win(`${sidebar({ sel: "Chapter 2: why preregistered effects shrink" })}<div class="content">${tabStrip()}<div class="scroll page"><div class="page-in">
         <div class="crumbs">${badge("pdf", "sm")}<span>Journal article</span><span>·</span><span>Thesis › Chapter 2</span></div>
@@ -1489,7 +1542,7 @@
     const s5 = win(`${sidebar({ sel: "All sources" }).replace('<nav class="sb"', '<nav class="sb" inert')}<div class="content" inert>${tabStrip()}<div class="page" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0">${libraryHeader()}<div class="scroll">${rows(SRC, { sel: 0 })}</div>${statusbar()}</div></div><div class="gs-scrim"></div><div class="gs-float-wrap">${gsPanel({ place: "float" })}</div>`, "Key — Personal");
     const cap = (h, p, extra = "") => `<div class="screen-cap"><h2>${h}</h2><p>${p}</p>${extra}</div>`;
     return `<div style="max-width:1460px;margin:0 auto" class="x-content" id="screens">
-      <div class="wrap"><span class="x-label">Screens render at</span>${wsel}<span class="x-label">and narrow with the browser window when it is smaller.</span></div>
+      <div class="wrap"><span class="x-label">Screens render at</span>${wsel}<span class="x-label">in the <b>${esc((LAYOUTS[state.layout] ?? LAYOUTS.classic).name)}</b> layout (the Layout control above), and narrow with the browser window when it is smaller.</span></div>
       <section class="screen">${cap("Library list", "All 325 sources, scope tabs, facets and the status bar. Rows use the direction's selection and density.")}${s1}</section>
       <section class="screen gs-demo" id="search-screen">${cap("Search everything", "⌘⇧F over the library. Scopes with counts, filter tokens, results grouped by kind, a preview of the selected result. Use ↑ ↓ in the field.", gsSwitch())}${s5}</section>
       <section class="screen">${cap("Source page with inspector", "Item page at the reading measure with highlights; inspector at 320px. Page actions read as enabled.")}${s2}</section>

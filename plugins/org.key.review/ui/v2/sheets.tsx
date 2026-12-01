@@ -6,8 +6,10 @@ import { useMemo, useState } from "react";
 import { List, ListRow, SectionHeader } from "../../../../apps/key-office/packages/design-system/src";
 import { shellUi } from "../../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { libraryAction } from "../../../../apps/key-office/apps/key/src/renderer/actions-library";
-import type { LiteratureSearch } from "../../../../apps/key-office/apps/key/src/renderer/plugins/literature";
-import type { RunSummary } from "../../../../apps/key-office/apps/key/src/renderer/db-search-api";
+import type { LiteratureSearch } from "../../../org.key.literature/ui/api";
+import type { DbSearchApi } from "../../../org.key.literature/ui/api";
+
+type RunSummary = Awaited<ReturnType<DbSearchApi["runs"]>>[number];
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import { DeleteReviewSheet, type ReviewContext } from "./ReviewTab";

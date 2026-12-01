@@ -5,16 +5,14 @@
 // search off, the tab says so and offers to turn it on.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { List, ListRow, SectionHeader } from "../../../../apps/key-office/packages/design-system/src";
-import type { DbConnector, DbQuery, DbSearchApi, RunPage } from "../../../../apps/key-office/apps/key/src/renderer/db-search-api";
-import type { LiteratureSearch } from "../../../../apps/key-office/apps/key/src/renderer/plugins/literature";
+import type { DbConnector, DbQuery, DbSearchApi, RunPage } from "../../../org.key.literature/ui/api";
+import type { LiteratureSearch } from "../../../org.key.literature/ui/api";
 import { useSeam } from "../../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { kernelPlugins } from "../../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle";
 import { Icon } from "../../../../apps/key-office/apps/key/src/renderer/icons";
 import type { ReviewContext } from "./ReviewTab";
 import { Banner, Btn, Empty, Segmented } from "./kit";
 import { errorText, formatDate, plural, type ImportReport, type Search } from "./model";
-import "../../../../apps/key-office/apps/key/src/renderer/db-search.css";
-import "../../../../apps/key-office/apps/key/src/renderer/db-boolean.css";
 
 const KIND_LABEL: Record<string, string> = { database: "Database", register: "Register", library: "Library", citations: "Citation searching", website: "Website", other: "Other" };
 export const importText = (r: ImportReport) =>
