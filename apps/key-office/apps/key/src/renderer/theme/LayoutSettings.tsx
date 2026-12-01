@@ -2,13 +2,14 @@
 // miniature of each, then every option on its own, grouped by what it moves. Each change goes
 // to the kernel at once and every window redraws, so the window behind the sheet is the live
 // preview. "Reset to preset" drops the options changed on top of the chosen preset.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Group, Row } from "../Settings";
 import { Icon, isIconName } from "../icons";
 import { Button } from "@key/design-system";
 import { CLASSIC_LAYOUT, columns, KEY_LAYOUT, type ActiveLayout, type LayoutChoice, type LayoutPresetEntry, type ShellLayout } from "../../shared/shell-layout";
 import type { ThemeList } from "../../shared/themes";
-import { activityItems, arrangeActivity, moveActivity } from "../contributions/activity";
+import { activityItems, activityLook, arrangeActivity, currentActivityId, moveActivity } from "../contributions/activity";
+import { pluginsRevision, subscribePlugins } from "../contributions/lifecycle";
 import { useContributionPoint } from "../contributions/registry";
 import type { ThemeApi } from "./AppearanceSettings";
 import "./layout-settings.css";
@@ -92,17 +93,18 @@ const OPTION_NAMES: Record<keyof ShellLayout, string> = {
 
 function ActivityItems({ active, choose }: { active: ActiveLayout; choose(choice: LayoutChoice): void }) {
   useContributionPoint(activityItems);
+  useSyncExternalStore(subscribePlugins, pluginsRevision);
   const arranged = arrangeActivity(activityItems.all(), active.activity);
   const ids = arranged.map((a) => a.id);
-  const hidden = new Set(active.activity.hidden ?? []);
+  const hidden = new Set((active.activity.hidden ?? []).map(currentActivityId));
   return (
     <ul className="kx-layout-activity" aria-label="Activity bar items">
-      {arranged.map(({ entry, id }, index) => (
+      {arranged.map(({ entry, id }, index) => { const { title, icon } = activityLook(entry); return (
         <li key={id}>
           <input
             type="checkbox"
             className="kx-switch"
-            aria-label={`Show ${entry.data.title}`}
+            aria-label={`Show ${title}`}
             checked={!hidden.has(id)}
             onChange={(e) => {
               const next = new Set(hidden);
@@ -111,18 +113,18 @@ function ActivityItems({ active, choose }: { active: ActiveLayout; choose(choice
               choose({ activity: { ...active.activity, hidden: [...next] } });
             }}
           />
-          <Icon name={isIconName(entry.data.icon) ? entry.data.icon : "puzzle"} size={16} />
-          <span>{entry.data.title}</span>
+          <Icon name={isIconName(icon) ? icon : "puzzle"} size={16} />
+          <span>{title}</span>
           <span className="kx-layout-activity-moves">
-            <button type="button" aria-label={`Move ${entry.data.title} up`} title="Move up" disabled={index === 0} onClick={() => choose({ activity: { ...active.activity, order: moveActivity(ids, id, -1) } })}>
+            <button type="button" aria-label={`Move ${title} up`} title="Move up" disabled={index === 0} onClick={() => choose({ activity: { ...active.activity, order: moveActivity(ids, id, -1) } })}>
               <Icon name="chevronUp" size={12} />
             </button>
-            <button type="button" aria-label={`Move ${entry.data.title} down`} title="Move down" disabled={index === ids.length - 1} onClick={() => choose({ activity: { ...active.activity, order: moveActivity(ids, id, 1) } })}>
+            <button type="button" aria-label={`Move ${title} down`} title="Move down" disabled={index === ids.length - 1} onClick={() => choose({ activity: { ...active.activity, order: moveActivity(ids, id, 1) } })}>
               <Icon name="chevronDown" size={12} />
             </button>
           </span>
         </li>
-      ))}
+      ); })}
     </ul>
   );
 }

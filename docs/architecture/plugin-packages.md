@@ -36,7 +36,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
 | `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Main asks the ledger again when the next job is due. While the person uses the Mac a due job waits a grace (half its period, at least a minute); `grace: "period"` opts in to one period (a job under a minute that keeps its pace) and, first party only, `grace: "none"` runs it when due like a timer. `scope: "app"` runs it once (a main-side action that looks after every workspace) instead of in each running workspace. A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week), and the plugin may ask to run its own job now (`scheduler.job.run {job}`, for example when a window gets focus). The activity monitor shows each job's cadence, last run and next run |
-| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access and org.key.reading; feeds, review and the others still sit in the host's tables |
+| `scheduling.commands` | first party: how the desktop host schedules the host commands the crate answers, `{command, class?, slow?, changesSources?}` by exact name (class default foreground). The host's priority table, the bridge's slow lane (and its fallback before the table arrives), source-change refreshes and the ledger's booking read these (`key_scheduler::first_party::commands`), so no host table names the package's commands. Used by org.key.access, org.key.reading and org.key.notes; feeds, review and the others still sit in the host's tables |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust
@@ -554,8 +554,12 @@ links its `[[` mentions and citations make, through the host's `library.indexer`
 (`indexNote`, new). The `notes` table stays key-store's (search, links, smart queries, databases
 and the link picker read it), like canvases. UI: the note editor (`ui/note-editor/`), the note tab
 (`NotePage`), its library panel (`NoteLibrary`), the palette's New note and its ⌘⌥N (manifest
-`contributes.keybindings`), the activity bar's Notes, a Help topic (`ui/help.ts`) and the editor's
-idle preload; their tests (`tests/`).
+`contributes.keybindings`), a Help topic (`ui/help.ts`) and the editor's idle preload; their tests
+(`tests/`). Its five commands' classes are in the manifest (`scheduling.commands`, all interactive
+as before); the host's tables no longer name them. The activity bar's Notes is the library's
+`pages` item: drawn as Notes while notes is on (an item's `look`, `contributions/activity.tsx`)
+and as Pages, the sidebar's canvases and pages, while it is off; the person's order and hiding of
+the old `org.key.notes/notes` carry over (`RENAMED_ACTIVITY`).
 
 Like media (§20), notes is a core package and so has a switch in Settings › Plugins.
 

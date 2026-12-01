@@ -1,8 +1,7 @@
 // org.key.notes in the renderer (docs/architecture/plugin-packages.md): the note tab, the
-// palette's New note, the activity bar's Notes and the `org.key.notes.editing` seam (ui/api.ts),
+// palette's New note and the `org.key.notes.editing` seam (ui/api.ts),
 // through which the shell and other plugins show and edit Markdown as notes do. Turned off, all
 // of it leaves at once; notes stay in the workspace, dormant, and return when it is on again.
-import { contributeActivityItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/activity";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeMenu, PALETTE_LEAD, type PaletteContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/menus";
@@ -45,8 +44,5 @@ provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor
 // capture, the slide show or a view's own window, nor under test).
 if (typeof window !== "undefined" && location.hash !== "#capture" && location.hash !== "#show" && !location.hash.startsWith("#view/") && !import.meta.env?.VITEST) preloadNoteEditorWhenIdle();
 
-// The activity bar's Notes: the sidebar's list of the workspace's notes, canvases and pages.
-contributeActivityItem("org.key.notes", { id: "notes", title: "Notes", icon: "note", order: 500, when: "workspace.open" }, {
-  current: (cx) => cx.section === "note" || cx.section === "canvas",
-  run: (cx) => cx.revealSidebar("workspace"),
-});
+// The activity bar's Notes is the library's Pages (renderer/plugins/library.tsx), shown as Notes
+// while this plugin is on, so the sidebar's canvases and pages keep their shortcut without it.
