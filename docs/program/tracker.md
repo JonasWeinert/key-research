@@ -491,6 +491,8 @@ Open:
 
 ## Decisions on record
 
+- 2026-12-01: Settings › Layout stays its own page, not folded into Appearance.
+
 - **Plugin architecture:** see memory `plugin-architecture-decisions` and `docs/architecture/plugins.md` §13.
   - Sandboxed third-party plugins: WASM in any language, a JS worker for UI, webviews.
   - UI is declared but flexible. Themes are tokens, named slots and local or bundled fonts.
