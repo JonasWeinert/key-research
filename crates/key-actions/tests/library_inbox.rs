@@ -28,6 +28,7 @@ fn inbox_find_and_lookup_actions_prepare_exact_existing_commands() {
         ("library.inbox.markRead", "inbox_mark_read", json!({})),
         ("library.inbox.counts", "inbox_counts", json!({"since":1764500000000_i64})),
         ("library.inbox.counts", "inbox_counts", json!({})),
+        ("library.inbox.purge", "inbox_purge", json!({})),
         // Search everywhere: each caller's exact shape, with null, false and omitted fields.
         ("library.find", "store_find", json!({"text":"sleep","kinds":null,"titlesOnly":false,"limit":null,"filters":[],"phase":"titles"})),
         ("library.find", "store_find", json!({"text":"sleep","kinds":["note"],"titlesOnly":true,"limit":4,"filters":[]})),
@@ -60,6 +61,7 @@ fn inbox_find_and_lookup_actions_reject_open_inputs() {
         ("library.inbox.added", json!({"id":"i1"})),
         ("library.inbox.markRead", json!({"view":"unread"})),
         ("library.inbox.counts", json!({"since":"today"})),
+        ("library.inbox.purge", json!({"days":1})),
         ("library.find", json!({"text":"x","query":"x"})),
         ("library.find", json!({"text":"x","limit":-1})),
         ("library.find", json!({"text":"x","$supersede":"find"})),

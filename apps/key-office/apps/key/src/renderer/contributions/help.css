@@ -1,0 +1,108 @@
+/* A help topic's sheet (contributions/help.tsx): its summary, the plugin's explanation and
+   links to read on. */
+.key-global-drawer.key-global-sheet:has(.kx-help-topic) {
+  --kx-modal-width: 520px;
+}
+.kx-help-topic .key-property-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kx-space-4);
+  padding: 0 var(--kx-space-6) var(--kx-space-5);
+  overflow-y: auto;
+}
+.kx-help-topic-summary {
+  margin: 0;
+  font-size: var(--kx-font-size-body);
+  line-height: 1.45;
+  color: var(--kx-text);
+  text-wrap: pretty;
+}
+.kx-help-topic-explain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kx-space-2);
+  padding: var(--kx-space-3) var(--kx-space-4);
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line);
+}
+.kx-help-topic-explain h3,
+.kx-help-topic h4 {
+  margin: 0;
+  font-size: var(--kx-font-size-caption);
+  font-weight: var(--kx-weight-semibold);
+  color: var(--kx-text-2);
+}
+.kx-help-topic-explain p,
+.kx-help-topic-explain ol {
+  margin: 0;
+  font-size: var(--kx-font-size-small);
+  line-height: 1.45;
+  color: var(--kx-text);
+  text-wrap: pretty;
+}
+.kx-help-topic-explain ol {
+  display: grid;
+  gap: var(--kx-space-1);
+  padding-left: var(--kx-space-5);
+}
+.kx-help-topic-privacy {
+  display: flex;
+  gap: var(--kx-space-1_5);
+  align-items: baseline;
+  color: var(--kx-text-2);
+}
+.kx-help-topic-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kx-space-1_5);
+}
+.kx-help-topic-links ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--kx-radius-lg);
+  background: var(--kx-bg-raised);
+  box-shadow: inset 0 0 0 0.5px var(--kx-line);
+  overflow: hidden;
+}
+.kx-help-topic-links li + li {
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-help-topic-link {
+  display: flex;
+  align-items: center;
+  gap: var(--kx-space-2);
+  width: 100%;
+  min-height: var(--kx-row-h);
+  padding: 0 var(--kx-space-3);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--kx-font-size-body);
+  color: var(--kx-accent-text);
+  text-align: left;
+  cursor: default;
+}
+.kx-help-topic-link span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-help-topic-link small {
+  font-size: var(--kx-font-size-caption);
+  color: var(--kx-text-3);
+}
+.kx-help-topic-link svg {
+  flex: none;
+  color: var(--kx-text-3);
+}
+.kx-help-topic-link:hover {
+  background: var(--kx-fill);
+}
+.kx-help-topic-link:focus-visible {
+  outline: 3px solid var(--kx-accent-soft);
+  outline-offset: -3px;
+}

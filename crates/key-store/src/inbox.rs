@@ -337,15 +337,20 @@ impl Store {
         rows.collect::<std::result::Result<_, _>>().map_err(e)
     }
 
-    /// A sender stops: it goes, with the items only it brought, but those saved or added.
+    /// A sender stops: it goes, with the items only it brought, but those saved (also when
+    /// dismissed later), saved by the user from elsewhere, or added. Items it never brought are
+    /// not touched.
     pub fn remove_inbox_sender(&self, id: &str) -> Result<()> {
         let db = self.inbox_db()?;
         let tx = db.unchecked_transaction().map_err(e)?;
+        tx.execute_batch("CREATE TEMP TABLE IF NOT EXISTS inbox_stopping (item_id TEXT PRIMARY KEY); DELETE FROM inbox_stopping;").map_err(e)?;
+        tx.execute("INSERT OR IGNORE INTO inbox_stopping(item_id) SELECT item_id FROM inbox_item_senders WHERE sender_id = ?1", [id]).map_err(e)?;
         tx.execute("DELETE FROM inbox_item_senders WHERE sender_id = ?1", [id]).map_err(e)?;
         tx.execute("DELETE FROM inbox_senders WHERE id = ?1", [id]).map_err(e)?;
-        let orphan = "SELECT id FROM inbox_items WHERE saved = 0 AND source_id IS NULL AND NOT EXISTS (SELECT 1 FROM inbox_item_senders x WHERE x.item_id = inbox_items.id)";
+        let orphan = "SELECT id FROM inbox_items WHERE id IN (SELECT item_id FROM inbox_stopping) AND saved = 0 AND origin IS NULL AND source_id IS NULL AND NOT EXISTS (SELECT 1 FROM inbox_item_senders x WHERE x.item_id = inbox_items.id)";
         tx.execute(&format!("DELETE FROM inbox_item_keys WHERE item_id IN ({orphan})"), []).map_err(e)?;
         tx.execute(&format!("DELETE FROM inbox_items WHERE id IN ({orphan})"), []).map_err(e)?;
+        tx.execute("DELETE FROM inbox_stopping", []).map_err(e)?;
         tx.commit().map_err(e)
     }
 
@@ -524,8 +529,10 @@ impl Store {
                 changed += tx.execute("UPDATE inbox_items SET saved = ?2 WHERE id = ?1 AND saved <> ?2", params![id, saved as i64]).map_err(e)?;
             }
             match dismissed {
-                // Dismissing reads it too.
-                Some(true) => changed += tx.execute("UPDATE inbox_items SET dismissed_at = ?2, read = 1, saved = 0 WHERE id = ?1 AND dismissed_at IS NULL", params![id, now]).map_err(e)?,
+                // Dismissing reads it too. A saved item stays marked saved (the views and counts
+                // leave dismissed items out), so undoing the dismissal brings it back saved and
+                // neither an unfollow nor the purge removes what the user saved.
+                Some(true) => changed += tx.execute("UPDATE inbox_items SET dismissed_at = ?2, read = 1 WHERE id = ?1 AND dismissed_at IS NULL", params![id, now]).map_err(e)?,
                 Some(false) => changed += tx.execute("UPDATE inbox_items SET dismissed_at = NULL WHERE id = ?1", [id]).map_err(e)?,
                 None => {}
             }
@@ -569,8 +576,9 @@ impl Store {
         Ok(clean)
     }
 
-    /// Removes old items by the retention policy; saved and added items stay. Their keys stay
-    /// seen, so the feed does not bring them back.
+    /// Removes old items by the retention policy; saved items (dismissed or not), works the user
+    /// saved from elsewhere and added items stay. Their keys stay seen, so the feed does not
+    /// bring them back.
     pub fn purge_inbox_items(&self, now: i64) -> Result<usize> {
         let r = self.inbox_retention()?;
         let day = 86_400_000i64;
@@ -588,7 +596,7 @@ impl Store {
             }
             Ok(())
         };
-        take("SELECT id FROM inbox_items WHERE dismissed_at IS NOT NULL AND dismissed_at < ?1", r.dismissed_days)?;
+        take("SELECT id FROM inbox_items WHERE dismissed_at IS NOT NULL AND saved = 0 AND dismissed_at < ?1", r.dismissed_days)?;
         take("SELECT id FROM inbox_items WHERE dismissed_at IS NULL AND saved = 0 AND source_id IS NULL AND read = 0 AND found_at < ?1", r.unread_days)?;
         take("SELECT id FROM inbox_items WHERE dismissed_at IS NULL AND saved = 0 AND source_id IS NULL AND read = 1 AND found_at < ?1", r.read_days)?;
         for id in &doomed {
@@ -897,6 +905,10 @@ mod tests {
         assert_eq!(store.purge_inbox_items(later).unwrap(), 2, "the dismissed one and the read one; the saved one stays");
         assert_eq!(store.deliver_to_inbox(&s, &works).unwrap().len(), 0);
         assert_eq!(view("all"), 1);
+        // Saved, then dismissed: the purge leaves it.
+        store.set_inbox_items(&ids[1..2], None, None, Some(true)).unwrap();
+        assert_eq!(store.purge_inbox_items(later + 30 * 86_400_000).unwrap(), 0);
+        assert_eq!(view("dismissed"), 1);
     }
 
     #[test]

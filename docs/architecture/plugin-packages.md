@@ -35,7 +35,7 @@ host ledger's build script (`key-scheduler/build.rs`), the renderer
 | `contributes.actions[].target` | `"main"` for an action the package's `main/plugin.ts` runs (work only the app can do, such as asking the AI service); the kernel routes it to main, main checks its closed parameters against the manifest and lists it in its catalogue (§5). Default: the desktop host |
 | `owns.actions` | `["<namespace>.*"]`, so the kernel refuses them by name while the plugin is off |
 | `owns.crates` | the package's crates |
-| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions. Needs the `background` permission |
+| `scheduling.jobs` | anything that ran on a timer: `{id, action, everySecs, class}` running one of its own actions (first-party plugins may name an action they own in Key's catalogue, `owns.actions`). Needs the `background` permission. Sub-minute cadences are kept (main asks the ledger again when the next job is due). A job's action may answer `{ nextRunInMs }` to set its own pace for the next run (1 s to a week); the activity monitor shows each job's cadence, last run and next run |
 | `permissions` | what it asks for, each with a reason (`background` for jobs) |
 
 ## 3. Rust

@@ -247,6 +247,13 @@
           "type": "null"
         }
       }
+    ],
+    "keybindings": [
+      {
+        "action": "new-canvas",
+        "mac": "cmd+alt+c",
+        "other": "ctrl+alt+c"
+      }
     ]
   },
   "owns": {

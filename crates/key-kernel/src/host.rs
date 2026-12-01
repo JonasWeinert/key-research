@@ -67,6 +67,9 @@ struct JobDone {
     job: String,
     #[serde(default = "yes")]
     ok: bool,
+    /// The job's own pace: run next this many ms from now.
+    #[serde(default, rename = "nextInMs")]
+    next_in_ms: Option<u64>,
 }
 fn yes() -> bool {
     true
@@ -500,11 +503,14 @@ impl Host {
             "plugins.data" => json!({"declarations": k.data_declarations()}),
             "scheduler.jobs.due" => {
                 let tick = k.tick();
-                json!({"jobs": tick.jobs})
+                // When to ask again, as a wait from now: the next job's run, so sub-minute
+                // cadences and a job's own pace are kept without polling every second.
+                let now = crate::now_ms();
+                json!({"jobs": tick.jobs, "nextInMs": k.next_job_at().map(|at| at.saturating_sub(now))})
             }
             "scheduler.jobs.done" => {
                 let d: JobDone = args(a)?;
-                k.job_done(&d.plugin, &d.job, d.ok)?;
+                k.job_done(&d.plugin, &d.job, d.ok, d.next_in_ms)?;
                 json!({})
             }
             "plugins.enable" => json!({"enabled": k.enable(&args::<Id>(a)?.id)?}),
