@@ -150,7 +150,25 @@
           if (r.right - edge <= far + 0.5 || clippedInside(c)) continue;
           if (r.width && r.right - edge > far + 0.5) (far = r.right - edge), (culprit = c);
         }
-        out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish, culprit: culprit ? `${describe(culprit).path ?? describe(culprit)} (${Math.round(culprit.getBoundingClientRect().width)}px)` : null });
+        // Nothing unclipped sticks out: list what does (clipped or not) for whoever reads the
+        // finding, then name the widest child.
+        const texts = [];
+        if (!culprit) {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const r = range.getBoundingClientRect();
+            if (r.width && r.right > edge + 1) texts.push(`text "${n.textContent.trim().slice(0, 40)}" in ${describe(n.parentElement).path} +${Math.round(r.right - edge)}`);
+          }
+        }
+        const beyond = culprit ? [] : [...texts, ...[...el.querySelectorAll("*")].map((c) => [c, c.getBoundingClientRect()]).filter(([, r]) => r.width && r.right > edge + 1).sort((a, b) => b[1].right - a[1].right).slice(0, 5).map(([c, r]) => `${describe(c).path} +${Math.round(r.right - edge)} ${getComputedStyle(c).position}`)];
+        if (!culprit) {
+          const kids = [...el.children].filter((c) => c.getBoundingClientRect().width);
+          const widest = kids.sort((a, b) => b.scrollWidth + b.getBoundingClientRect().left - (a.scrollWidth + a.getBoundingClientRect().left))[0];
+          if (widest) culprit = widest;
+        }
+        out.hScroll.push({ el: describe(el), by: el.scrollWidth - el.clientWidth, intended: !!tableish, beyond, scrollLeft: Math.round(el.scrollLeft), left: culprit ? [] : [...el.querySelectorAll('*')].map((c) => [c, c.getBoundingClientRect()]).filter(([, r]) => r.width && r.left < el.getBoundingClientRect().left - 1).sort((a, b) => a[1].left - b[1].left).slice(0, 4).map(([c, r]) => `${describe(c).path} ${Math.round(r.left - el.getBoundingClientRect().left)} w${Math.round(r.width)}`), culprit: culprit ? `${describe(culprit).path ?? describe(culprit)} (${Math.round(culprit.getBoundingClientRect().width)}px)` : null });
       }
       // Content running out of a visible-overflow box into a neighbour, or a clipped box with no
       // ellipsis: text cut mid-glyph.
