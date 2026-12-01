@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 // Compile the same pure implementation in this independent office workspace. This avoids
 // pulling the library store/CSL engine into the Office host or maintaining another parser.
-#[path = "../../../key-cite/src/links.rs"]
+#[path = "../../../../plugins/org.key.citations/crates/key-cite/src/links.rs"]
 #[allow(dead_code)]
 mod public_links;
 

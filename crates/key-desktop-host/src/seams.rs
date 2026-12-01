@@ -204,21 +204,13 @@ pub fn literature_runs(plugins: Arc<std::sync::OnceLock<std::sync::Weak<key_plug
     })
 }
 
-pub fn bibtex_records() -> Service {
+/// `bibtex.records`: a bibliography file's records, read by org.key.citations' formats
+/// (key-biblio) through the host's bridge; refused, with the reason, while Citations is off.
+pub fn bibtex_records(packages: super::citations::Packages) -> Service {
     Arc::new(move |method: &str, args: &Json| match method {
         "read" => {
             let content = text(args, "content")?;
-            let file_name = args["fileName"].as_str();
-            let Some(format) = key_biblio::detect(content, file_name) else { return Ok(json!({ "format": null })) };
-            if format == key_biblio::Format::Medline {
-                let (records, _) = key_biblio::medline::parse(content.trim_start_matches('\u{feff}'), &|_, _| {});
-                let sources: Vec<_> = records.into_iter().map(|r| r.source).collect();
-                return Ok(json!({ "format": format.label(), "medline": true, "records": sources, "warnings": [] }));
-            }
-            let parsed = key_biblio::parse(content, format, &|_, _| {})?;
-            let warnings: Vec<String> = parsed.warnings.iter().map(|w| format!("Line {}: {}", w.line, w.message)).collect();
-            let sources: Vec<_> = parsed.records.into_iter().map(|r| r.source).collect();
-            Ok(json!({ "format": format.label(), "medline": false, "records": sources, "warnings": warnings }))
+            super::citations::read_records(&packages, content, args["fileName"].as_str()).map_err(ServiceError::from)
         }
         other => Err(missing("bibtex.records", other)),
     })
@@ -267,6 +259,20 @@ pub fn library_databases(databases: super::user_database::Lifecycle, store: key_
 
 /// `scheduler.jobs`: a plugin's long job (an analysis run) holds a background slot of the
 /// scheduler's ledger from `begin` (which waits for it) to `finish`.
+/// `workspace.settings`: what org.key.citations reads of the settings: this workspace's own
+/// citation style and locale (`citation`: `{ style, locale }`, null where it follows the app)
+/// and the app's settings file (`app`, read each time so a change applies at once).
+pub fn workspace_settings(store: key_store::Store) -> Service {
+    Arc::new(move |method: &str, _args: &Json| match method {
+        "citation" => {
+            let (style, locale) = super::workspace_settings::citation_override(&store);
+            Ok(json!({ "style": style, "locale": locale }))
+        }
+        "app" => Ok(super::workspace_settings::app_file()),
+        other => Err(missing("workspace.settings", other)),
+    })
+}
+
 pub fn scheduler_jobs() -> Service {
     Arc::new(move |method: &str, args: &Json| -> Result<Json, ServiceError> {
         match method {

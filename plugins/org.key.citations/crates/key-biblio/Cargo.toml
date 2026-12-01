@@ -1,0 +1,25 @@
+[package]
+name = "key-biblio"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Bibliographic import and export for the Key library: BibTeX, BibLaTeX, RIS, CSL-JSON, CSV and EndNote XML"
+publish = false
+
+# org.key.citations' formats (docs/architecture/plugin-packages.md), a crate of the package.
+[workspace]
+
+[dependencies]
+key-store = { path = "../../../../crates/key-store" }
+key-cite = { path = "../key-cite" }
+rusqlite = { version = "0.40.2", features = ["bundled"] }
+sha2 = "0.10.9"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+unicode-normalization = "0.1.25"
+
+[dev-dependencies]
+tempfile = "3.24.0"
+
+[patch.crates-io]
+hayagriva = { path = "../../../../vendor/hayagriva" }

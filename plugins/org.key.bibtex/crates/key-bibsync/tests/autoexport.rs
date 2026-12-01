@@ -5,7 +5,7 @@ use key_biblio::{Format, parse};
 use key_store::Store;
 use serde_json::json;
 
-const RIS: &str = include_str!("../../../../../crates/key-biblio/tests/fixtures/sample.ris");
+const RIS: &str = include_str!("../../../../org.key.citations/crates/key-biblio/tests/fixtures/sample.ris");
 
 fn store() -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();

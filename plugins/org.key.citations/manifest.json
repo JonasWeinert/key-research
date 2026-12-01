@@ -1,0 +1,1197 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.citations",
+  "name": "Citations",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Formats citations and bibliographies in any CSL style, keeps citation keys and public citation links, and imports and exports bibliographies.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-citations"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "library.cite.render",
+        "title": "Render citations",
+        "description": "Render citations (each a list of items with locators and options) and a bibliography in a style and locale (default the workspace's, then the app's, then APA). ids alone renders their bibliography; sources and cslItems add works outside the library. links adds each citation's public link (hrefs) for this workspace.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "bibliography": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "citations": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "cslItems": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "links": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "locale": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sources": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "style": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.attribution",
+        "title": "Attribute a quotation",
+        "description": "Where a quotation from an explicit source is from in the chosen style: the source and an optional page (1-based text) or label.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locale": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "page": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "html": {
+              "type": "string"
+            },
+            "rtf": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.resolve",
+        "title": "Resolve a citation link",
+        "description": "What an explicit public citation link (key://cite/… or its web address) points at from this workspace: the source here, or the work to offer adding, with its anchor.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "url"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.links",
+        "title": "Public citation links",
+        "description": "The public link of each citation (a list of items) from this workspace; cslItems describe works the library lacks.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "citations": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "cslItems": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "citations"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.cite.items",
+        "title": "CSL items",
+        "description": "Explicit sources as CSL-JSON items.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.cite.styles",
+        "title": "List citation styles",
+        "description": "The installed citation styles and locales, the styles folder, the style and locale in use and the shipped data's state.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.installStyle",
+        "title": "Install a citation style",
+        "description": "Install a citation style from its CSL file contents (xml) or a style id or styles-repository address (url, fetched); a dependent style's parent comes along.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "xml": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.removeStyle",
+        "title": "Remove a citation style",
+        "description": "Remove an explicit installed citation style.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "removed": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.check",
+        "title": "Check citations",
+        "description": "Check a note's or document's citations (and its reference list, bibliographyIds) in the chosen style: missing details, missing sources and other issues.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "bibliographyIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "citations": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "locale": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "style": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.cite.citedIn",
+        "title": "Where a source is cited",
+        "description": "The notes and canvases that cite, quote or mention an explicit source, and how often.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibliography.preview",
+        "title": "Preview a bibliography import",
+        "description": "Read a bibliography file (path) or pasted text (with an optional file name hinting its format, or an explicit format) and show what importing it would add, update or skip. Nothing is stored.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "fileName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibliography.import",
+        "title": "Import a bibliography",
+        "description": "Import a bibliography file (path) or pasted text with options (duplicates, collection, attachments). Journaled as one import that can be undone; progress is readable while it runs.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "fileName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibliography.progress",
+        "title": "Read import progress",
+        "description": "The running bibliography import's stage and counts, or null.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "library.bibliography.history",
+        "title": "List bibliography imports",
+        "description": "List the workspace's earlier bibliography imports.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.bibliography.undo",
+        "title": "Undo a bibliography import",
+        "description": "Take back an explicit earlier bibliography import.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibliography.export",
+        "title": "Export a bibliography",
+        "description": "Export a selection, a collection or the library (scope) in a format (bibtex, biblatex, ris, csl-json …) with options, as text or written to an explicit path.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": "string"
+            },
+            "options": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scope": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "format"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.bibliography.copy",
+        "title": "Copy references",
+        "description": "Explicit library sources (ids), or works outside the library in a source's shape (sources), as text in a quick-copy format (sources wins when both are given): bibtex, biblatex, ris, csl-json, pandoc, latex or keys.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": "string"
+            },
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "sources": {
+              "items": {
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "format"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "library.bibliography.upsert",
+        "title": "Update a .bib file's entries",
+        "description": "The text of an explicit existing .bib file with the entries of another explicit .bib file added or replaced, everything else kept. Nothing is written.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "existingPath": {
+              "type": "string"
+            },
+            "incomingPath": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "existingPath",
+            "incomingPath"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.citationKey.get",
+        "title": "Read a citation key",
+        "description": "An explicit source's citation key and whether it is pinned.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.citationKey.sources",
+        "title": "Find sources by citation key",
+        "description": "The library source holding each explicit citation key (case-insensitive), in the order asked, or null for a key no live source holds; at most 5000 keys.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "keys": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 5000,
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "keys"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "library.citationKey.set",
+        "title": "Set a citation key",
+        "description": "Give an explicit source a citation key, pinned (default) so the pattern no longer changes it.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "pinned": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "key"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.citationKey.pin",
+        "title": "Pin a citation key",
+        "description": "Pin or unpin an explicit source's citation key.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "pinned"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.citationKey.regenerate",
+        "title": "Regenerate citation keys",
+        "description": "Make explicit sources' citation keys again from the pattern.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      },
+      {
+        "name": "library.citationKey.pattern",
+        "title": "Read the citation key pattern",
+        "description": "The workspace's citation key pattern and the default one.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.citationKey.setPattern",
+        "title": "Set the citation key pattern",
+        "description": "Save the workspace's citation key pattern and, with regenerate, make unpinned keys again. Returns the pattern, how many keys changed and the default.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "regenerate": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "pattern"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "library.citationKey.preview",
+        "title": "Preview a key pattern",
+        "description": "Example keys an explicit pattern makes for the library's sources.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "pattern"
+          ],
+          "type": "object"
+        },
+        "result": {}
+      }
+    ],
+    "keybindings": [
+      {
+        "action": "copy-citation",
+        "mac": "cmd+shift+c",
+        "other": "ctrl+shift+c"
+      },
+      {
+        "action": "copy-in-text",
+        "mac": "cmd+shift+a",
+        "other": "ctrl+shift+a"
+      }
+    ],
+    "help": [
+      {
+        "id": "citations",
+        "title": "Citations",
+        "summary": "Citation styles, copying references and in-text citations, citation keys, importing and exporting bibliographies, and what happens to citations when Citations is off.",
+        "explain": "citations.what",
+        "keywords": "citations cite reference bibliography style csl apa citation key bibtex ris export import",
+        "order": 10
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      {
+        "command": "store_cite_render",
+        "class": "interactive"
+      },
+      {
+        "command": "store_cite_attribution"
+      },
+      {
+        "command": "store_cite_resolve",
+        "class": "interactive"
+      },
+      {
+        "command": "store_cite_links",
+        "class": "interactive"
+      },
+      {
+        "command": "store_cite_items",
+        "class": "interactive"
+      },
+      {
+        "command": "store_cite_styles"
+      },
+      {
+        "command": "store_cite_style_install"
+      },
+      {
+        "command": "store_cite_style_remove"
+      },
+      {
+        "command": "store_cite_check",
+        "slow": true
+      },
+      {
+        "command": "store_cited_in"
+      },
+      {
+        "command": "store_cite_reference_markdown"
+      },
+      {
+        "command": "store_cite_link_items"
+      },
+      {
+        "command": "store_biblio_preview"
+      },
+      {
+        "command": "store_biblio_import",
+        "slow": true
+      },
+      {
+        "command": "store_biblio_progress",
+        "class": "background"
+      },
+      {
+        "command": "store_biblio_history"
+      },
+      {
+        "command": "store_biblio_undo"
+      },
+      {
+        "command": "store_biblio_export",
+        "slow": true
+      },
+      {
+        "command": "store_biblio_copy",
+        "class": "interactive"
+      },
+      {
+        "command": "store_biblio_upsert",
+        "class": "interactive"
+      },
+      {
+        "command": "store_biblio_read_csl"
+      },
+      {
+        "command": "store_biblio_read_records"
+      },
+      {
+        "command": "store_citation_key"
+      },
+      {
+        "command": "store_citation_key_sources"
+      },
+      {
+        "command": "store_citation_key_set",
+        "class": "interactive",
+        "changesSources": true
+      },
+      {
+        "command": "store_citation_key_pin",
+        "class": "interactive"
+      },
+      {
+        "command": "store_citation_key_regenerate"
+      },
+      {
+        "command": "store_citation_key_pattern"
+      },
+      {
+        "command": "store_citation_key_preview"
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "library.cite.*",
+      "library.bibliography.*",
+      "library.citationKey.*"
+    ],
+    "commands": [
+      "copy-citation",
+      "copy-in-text"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/renderer/citation-specimen.css",
+      "apps/key-office/apps/key/src/renderer/citation-specimen.html",
+      "apps/key-office/apps/key/src/renderer/citation-specimen.tsx"
+    ],
+    "crates": [
+      "key-cite",
+      "key-biblio",
+      "key-citations"
+    ]
+  }
+}
