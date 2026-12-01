@@ -1028,6 +1028,8 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
   // Canvases (org.key.canvas, through its seam), listed under the notes and opened as tabs;
   // none while the plugin is off.
   const canvasSeam = useSeam<CanvasItems>(CANVAS_ITEMS);
+  // Linking a folder is org.key.files' (the sidebar's linked folders answer the menu's event).
+  const filesOn = !!useSeam<FilesItems>(FILES_ITEMS);
   const [canvases, setCanvases] = useState<{ id: string; title: string; updatedAt?: number }[]>([]);
   useEffect(() => {
     if (!workspaceId || !canvasSeam) return setCanvases([]);
@@ -1151,15 +1153,17 @@ export function WorkspaceSidebar({ cx }: { cx: SidebarContext }) {
                   New {label.toLowerCase()}
                 </button>
               ))}
-              <button
-                onClick={() => {
-                  setCreateMenu(false);
-                  window.dispatchEvent(new Event("key:link-folder"));
-                }}
-              >
-                <Icon name="link" />
-                Link a folder…
-              </button>
+              {filesOn && (
+                <button
+                  onClick={() => {
+                    setCreateMenu(false);
+                    window.dispatchEvent(new Event("key:link-folder"));
+                  }}
+                >
+                  <Icon name="link" />
+                  Link a folder…
+                </button>
+              )}
               <hr />
               <button
                 onClick={() => {
