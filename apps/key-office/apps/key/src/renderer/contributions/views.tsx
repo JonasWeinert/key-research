@@ -2,9 +2,12 @@
 // content section it draws (`id`) and the item kinds it opens; first-party views are native
 // components. WorkspaceContent draws a tab's content through ContributedView, so a content
 // type is added by contributing it, not by another branch in the tab's switch.
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { View } from "@key/plugin-api";
+import { Icon, type IconName } from "../icons";
 import type { Invoke, WorkspaceSummary } from "../library-api";
+import { isPluginEnabled, kernelPlugins } from "./lifecycle";
+import { pluginManifests } from "./plugin-manifests";
 import { ContributionPoint, useContributionPoint, type PluginId } from "./registry";
 
 export interface ViewContext<Spec = Record<string, unknown>> {
@@ -52,12 +55,47 @@ const viewFor = (section: string, spec: unknown) => views.all().find((v) => (v.n
 /** Whether a content section is drawn by a contributed view. */
 export const isContributedView = (section: string) => views.all().some((v) => (v.native.section ?? v.data.id) === section);
 
+/** The switched-off plugin whose view would draw this section, if one would. */
+export function offViewFor(section: string, spec: unknown) {
+  return views.registered().find((v) => !isPluginEnabled(v.owner) && (v.native.section ?? v.data.id) === section && (v.native.accepts?.(spec as never) ?? true));
+}
+
+/** A tab whose plugin is turned off: it keeps its place and title, says so, and offers to turn
+ *  the plugin on (the kernel's `kernel.plugins.setEnabled`), which brings the content back. */
+export function PluginOffView({ pluginId, icon }: { pluginId: string; icon?: string }) {
+  const name = pluginManifests.find((m) => m.id === pluginId)?.name ?? pluginId;
+  const [error, setError] = useState("");
+  const turnOn = () => {
+    setError("");
+    kernelPlugins.setEnabled({ pluginId, enabled: true }).catch((e: unknown) => setError(String(e instanceof Error ? e.message : e)));
+  };
+  return (
+    <div className="kx-empty-state kx-plugin-off" data-plugin-off={pluginId} role="status">
+      <span className="kx-empty-state-icon" aria-hidden="true">
+        <Icon name={(icon ?? "gear") as IconName} size={22} />
+      </span>
+      <h2>{name} is turned off</h2>
+      <p>This tab comes back as it was when {name} is on again. Nothing in it was removed.</p>
+      <div className="kx-empty-state-actions">
+        <button type="button" className="kx-button-primary" onClick={turnOn}>
+          Turn on {name}
+        </button>
+      </div>
+      {error && <p className="kx-inline-error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 /** The tab content a contributed view draws for this section, if one does. Without a workspace
- *  only views that need none draw. */
+ *  only views that need none draw. A tab of a turned-off plugin draws PluginOffView. */
 export function ContributedView({ section, cx }: { section: string; cx: Omit<ViewContext, "workspaceId"> & { workspaceId?: string } }) {
   useContributionPoint(views);
   const view = viewFor(section, cx.spec);
-  if (!view || (!cx.workspaceId && !view.native.workspaceless)) return null;
+  if (!view) {
+    const off = offViewFor(section, cx.spec);
+    return off ? <PluginOffView pluginId={off.owner} icon={off.data.icon} /> : null;
+  }
+  if (!cx.workspaceId && !view.native.workspaceless) return null;
   return <Fragment>{view.native.render(cx as ViewContext<never>)}</Fragment>;
 }
 
