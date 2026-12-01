@@ -49,13 +49,15 @@ pub fn convert(t: &v1::Tool) -> Tool {
                 label: d.name.clone(),
                 algorithm: "none".into(),
                 applicability: d.applicability,
-                items: d.questions.iter().map(|q| Item { id: item(&d.id, &q.id), label: q.text.clone(), wording: None, answers: q.options.clone(), ask: None, critical: false }).collect(),
+                items: d.questions.iter().map(|q| Item { id: item(&d.id, &q.id), label: q.text.clone(), wording: None, answers: q.options.clone(), ask: None, critical: false, ..Default::default() }).collect(),
+                intro: Vec::new(),
             })
             .collect(),
         overall: "worst".into(),
         scored: false,
         items_pending: None,
         draft: false,
+        ..Default::default()
     }
 }
 

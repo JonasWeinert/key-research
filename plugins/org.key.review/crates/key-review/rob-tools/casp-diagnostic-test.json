@@ -1,0 +1,234 @@
+{
+  "id": "casp-diagnostic-test",
+  "name": "CASP: diagnostic test studies",
+  "title": "CASP Checklist: For diagnostic test studies",
+  "version": "2024",
+  "design": "diagnostic test studies",
+  "level": "study",
+  "url": "https://casp-uk.net/casp-tools-checklists/diagnostic-study-checklist/",
+  "citation": {
+    "token": "[@casp-diagnostic-test-2024]",
+    "reference": "Critical Appraisal Skills Programme (2024). CASP Checklist: For diagnostic test studies. [online] Available at: https://casp-uk.net/casp-tools-checklists/diagnostic-study-checklist/.",
+    "csl": {
+      "type": "webpage",
+      "title": "CASP Checklist: For diagnostic test studies",
+      "author": [
+        {
+          "family": "Critical Appraisal Skills Programme"
+        }
+      ],
+      "publisher": "CASP UK",
+      "issued": {
+        "date-parts": [
+          [
+            2024
+          ]
+        ]
+      },
+      "URL": "https://casp-uk.net/casp-tools-checklists/diagnostic-study-checklist/"
+    }
+  },
+  "licence": {
+    "name": "CC BY-NC-SA 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "source": "https://casp-uk.net/casp-checklists/CASP-checklist-diagnostic-test-2024.docx",
+    "checked": "2026-12-01",
+    "wording": "verbatim",
+    "attribution": "©CASP this work is licensed under the Creative Commons Attribution – Non-Commercial- Share A like. To view a copy of this licence, visit https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "answers": {
+    "YNCT": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "CT",
+        "label": "Can’t Tell"
+      }
+    ]
+  },
+  "levels": [],
+  "domains": [
+    {
+      "id": "a",
+      "short": "A",
+      "label": "Section A: Are the results of the study valid?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "1",
+          "label": "Did the study address a clearly formulated research question?",
+          "wording": "Did the study address a clearly formulated research question?",
+          "answers": "YNCT",
+          "number": "1.",
+          "hints": [
+            "CONSIDER:",
+            "A question should include information about",
+            "the population",
+            "the test",
+            "the setting",
+            "the outcomes"
+          ]
+        },
+        {
+          "id": "2",
+          "label": "Was there a comparison with an appropriate reference standard?",
+          "wording": "Was there a comparison with an appropriate reference standard?",
+          "answers": "YNCT",
+          "number": "2.",
+          "hints": [
+            "CONSIDER:",
+            "Is this reference test(s) the best available indicator in the circumstances"
+          ]
+        },
+        {
+          "id": "3",
+          "label": "Did all patients get the diagnostic test and reference standard?",
+          "wording": "Did all patients get the diagnostic test and reference standard?",
+          "answers": "YNCT",
+          "number": "3.",
+          "hints": [
+            "CONSIDER:",
+            "were both received regardless of the results of the test of interest",
+            "Check the 2x2 table (verification bias)"
+          ]
+        },
+        {
+          "id": "4",
+          "label": "Could the results of the test have been influenced by the results of the reference standard?",
+          "wording": "Could the results of the test have been influenced by the results of the reference standard?",
+          "answers": "YNCT",
+          "number": "4.",
+          "hints": [
+            "CONSIDER:",
+            "was there blinding",
+            "were the tests performed independently",
+            "could there have been review bias"
+          ]
+        },
+        {
+          "id": "5",
+          "label": "Is the disease status of the tested population clearly described?",
+          "wording": "Is the disease status of the tested population clearly described?",
+          "answers": "YNCT",
+          "number": "5.",
+          "hints": [
+            "CONSIDER:",
+            "presenting symptoms",
+            "disease stage of severity",
+            "co-morbidity",
+            "differential diagnoses (spectrum bias)"
+          ]
+        },
+        {
+          "id": "6",
+          "label": "Were the methods for performing the test described in sufficient detail?",
+          "wording": "Were the methods for performing the test described in sufficient detail?",
+          "answers": "YNCT",
+          "number": "6.",
+          "hints": [
+            "CONSIDER:",
+            "Was a protocol followed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "short": "B",
+      "label": "Section B: What are the results?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "7",
+          "label": "What are the results?",
+          "wording": "What are the results?",
+          "answers": "YNCT",
+          "number": "7.",
+          "hints": [
+            "CONSIDER:",
+            "are the sensitivity and specificity and/or likelihood ratios presented",
+            "are the results presented in such a way that we can work them out"
+          ]
+        },
+        {
+          "id": "8",
+          "label": "How sure are we about the results? Consequences and cost of alternatives performed?",
+          "wording": "How sure are we about the results? Consequences and cost of alternatives performed?",
+          "answers": "YNCT",
+          "number": "8.",
+          "hints": [
+            "CONSIDER:",
+            "could they have occurred by chance",
+            "are there confidence limits",
+            "what are they"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "short": "C",
+      "label": "Section C: Will the results help locally?",
+      "algorithm": "none",
+      "applicability": false,
+      "items": [
+        {
+          "id": "9",
+          "label": "Can the results be applied to your patients/the population of interest?",
+          "wording": "Can the results be applied to your patients/the population of interest?",
+          "answers": "YNCT",
+          "number": "9.",
+          "hints": [
+            "CONSIDER:",
+            "Do you think your patients/population are so different from those in the study that the results cannot be applied, such as age, sex, ethnicity and spectrum bias."
+          ]
+        },
+        {
+          "id": "10",
+          "label": "Can the test be applied to your patient or population of interest?",
+          "wording": "Can the test be applied to your patient or population of interest?",
+          "answers": "YNCT",
+          "number": "10.",
+          "hints": [
+            "CONSIDER:",
+            "resources and opportunity costs",
+            "level and availability of expertise required to interpret the tests",
+            "current practice and availability of services"
+          ]
+        },
+        {
+          "id": "11",
+          "label": "Were all outcomes important to the individual or population considered?",
+          "wording": "Were all outcomes important to the individual or population considered?",
+          "answers": "YNCT",
+          "number": "11.",
+          "hints": [
+            "CONSIDER:",
+            "will the knowledge of the test result improve patient wellbeing",
+            "will the knowledge of the test result lead to a change in patient management",
+            "What would be the impact of using this test on your patients/population?"
+          ]
+        }
+      ]
+    }
+  ],
+  "overall": "none",
+  "scored": false,
+  "instructions": [
+    "During critical appraisal, never make assumptions about what the researchers have done. If it is not possible to tell, use the “Can’t tell” response box. If you can’t tell, at best it means the researchers have not been explicit or transparent, but at worst it could mean the researchers have not undertaken a particular task or process. Once you’ve finished the critical appraisal, if there are a large number of “Can’t tell” responses, consider whether the findings of the study are trustworthy and interpret the results with caution."
+  ],
+  "summary": [
+    "APPRAISAL SUMMARY: List key points from your critical appraisal that need to be considered when assessing the validity of the results and their usefulness in decision-making.",
+    "Positive/Methodologically sound",
+    "Negative/Relatively poor methodology",
+    "Unknowns"
+  ]
+}

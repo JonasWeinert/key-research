@@ -29,7 +29,7 @@ pub fn known_domain(name: &str) -> bool {
 }
 
 pub fn known_overall(name: &str) -> bool {
-    matches!(name, "worst" | "rob2.overall" | "amstar2.overall" | "nos.stars")
+    matches!(name, "none" | "worst" | "rob2.overall" | "amstar2.overall" | "nos.stars")
 }
 
 fn a<'x>(answers: &'x Answers, id: &str) -> Option<&'x str> {
@@ -233,6 +233,8 @@ pub fn overall(tool: &super::Tool, domains: &[Option<String>], items: &Answers) 
     match tool.overall.as_str() {
         "amstar2.overall" => amstar2(tool, items),
         "nos.stars" => Suggestion { level: None, why: format!("{} of 9 stars", stars(items)) },
+        // A checklist appraised item by item (CASP) suggests no overall level.
+        "none" => open("Appraised question by question"),
         rule => {
             if domains.iter().any(Option::is_none) {
                 return open("Judge every domain first");
