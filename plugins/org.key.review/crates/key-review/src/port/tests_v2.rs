@@ -85,6 +85,12 @@ fn ported_screening_lands_in_the_records_database() {
     run("review_undo", json!({ "person": "ann" }));
     assert_eq!(run("review_prisma", json!({}))["pending"], 2);
     assert_eq!(run("review_rob_migrate", json!({}))["migrated"], 0);
+    // A list without a query (or a null one) reads every record.
+    for query in [json!(null), json!({})] {
+        let mut args = json!({ "person": "ann" });
+        if !query.is_object() { args["query"] = query; }
+        assert!(run("review_records_list", args).to_string().contains("Stretching at work"));
+    }
 }
 
 #[test]

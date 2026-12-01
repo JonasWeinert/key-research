@@ -54,9 +54,9 @@ pub fn classic_command(command: &str) -> Option<String> {
 pub fn classic_args(args: &Json) -> Json {
     let mut out = args.clone();
     let Some(m) = out.as_object_mut() else { return out };
-    // A list's query may be sent as null: the engine reads its defaults.
-    if m.get("query").is_some_and(Json::is_null) {
-        m.remove("query");
+    // A list's query may be absent or null: the engine reads an empty one (its defaults).
+    if m.get("query").is_none_or(Json::is_null) {
+        m.insert("query".into(), json!({}));
     }
     for (from, to) in [("rowId", "recordId"), ("rowIds", "recordIds")] {
         if let Some(v) = m.get(from).cloned() {
