@@ -51,7 +51,7 @@
   width: auto;
   min-width: 0;
 }
-.kx-picker-tabs.key-segmented {
+:is(.kx-picker-tabs.key-segmented, .kx-picker-tabs > .key-segmented) {
   flex: 0 0 max(148px, calc(20% - 10px));
   align-self: center;
 }

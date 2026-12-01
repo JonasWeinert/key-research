@@ -65,7 +65,7 @@
 }
 /* Several works: chips in one row that scrolls inside the card, faded at a clipped edge. */
 /* The works switch is the shared SegmentedTabs; here it takes the header's free width. */
-.pdfjs-cite-chips.key-segmented {
+:is(.pdfjs-cite-chips.key-segmented, .pdfjs-cite-chips > .key-segmented) {
   flex: 1;
   --key-segmented-min: 56px;
 }

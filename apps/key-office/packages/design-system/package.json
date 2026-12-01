@@ -9,7 +9,8 @@
     "./styles.css": "./src/styles.css",
     "./fonts.css": "./src/fonts.css",
     "./anchored": "./src/anchored.ts",
-    "./truncation": "./src/truncation.ts"
+    "./truncation": "./src/truncation.ts",
+    "./overflow": "./src/overflow.tsx"
   },
   "peerDependencies": {
     "react": "^19.0.0",
