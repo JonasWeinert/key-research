@@ -180,7 +180,21 @@
       return false;
     };
     const controls = all.filter((el) => el.matches(INTERACTIVE) && inRoot(el));
-    const rects = controls.map((el) => el.getBoundingClientRect());
+    // What is drawn of a control: its box cut by every ancestor that clips (a card scrolled
+    // under a list's edge is hidden there, not painted over the button below the list).
+    const drawn = (el) => {
+      const r = el.getBoundingClientRect();
+      let { left, top, right, bottom } = r;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+        const c = n.getBoundingClientRect();
+        if (s.overflowX !== "visible") (left = Math.max(left, c.left)), (right = Math.min(right, c.right));
+        if (s.overflowY !== "visible") (top = Math.max(top, c.top)), (bottom = Math.min(bottom, c.bottom));
+      }
+      return { left, top, right: Math.max(left, right), bottom: Math.max(top, bottom) };
+    };
+    const rects = controls.map(drawn);
     for (let i = 0; i < controls.length && i < 600; i++) {
       for (let j = i + 1; j < controls.length && j < 600; j++) {
         const a = controls[i], b = controls[j];

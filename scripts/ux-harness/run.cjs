@@ -163,7 +163,10 @@ async function overlayPass(ctx, s, view, config, shots) {
       await el.click({ timeout: 2500 }).catch(() => {});
       await wait(450);
       const menusAfter = await ctx.app.evaluate(() => globalThis.__keyTest?.menus?.length ?? 0).catch(() => 0);
-      let found = await probe(page, "measureOverlay", null, anchor).catch(() => []);
+      // The click may scroll the trigger into view (a column header in a sideways table): measure
+      // against where the trigger is now.
+      const anchorNow = (await el.evaluate((e) => e.getBoundingClientRect().toJSON()).catch(() => null)) ?? anchor;
+      let found = await probe(page, "measureOverlay", null, anchorNow).catch(() => []);
       // Overlays of a native view are often drawn by the shell (over the view's frozen frame).
       if (!found.length && page !== ctx.shell) found = (await probe(ctx.shell, "measureOverlay", null, null).catch(() => [])).map((f) => ({ ...f, inShellFromNative: true }));
       const rec = { surface: s.id, config, trigger: t.label, haspopup: t.haspopup, anchor, nativeMenu: menusAfter > menusBefore ? await ctx.app.evaluate(() => globalThis.__keyTest.menus.at(-1).labels.slice(0, 12)) : null, overlays: found };
@@ -189,7 +192,7 @@ async function overlayPass(ctx, s, view, config, shots) {
           const f2 = await probe(page, "floating").catch(() => []);
           const o = found[0];
           const same = f2.find((x) => x.path === o.path);
-          rec.onScroll = !same ? "closed" : a2 && Math.abs(same.rect.y - o.rect.y - (a2.y - anchor.y)) <= 2 ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchor.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
+          rec.onScroll = !same ? "closed" : a2 && Math.abs(same.rect.y - o.rect.y - (a2.y - anchorNow.y)) <= 2 ? "follows" : `stays (anchor moved ${Math.round(a2.y - anchorNow.y)}px, overlay moved ${same.rect.y - o.rect.y}px)`;
           await el.evaluate((e) => {
             for (let n = e.parentElement; n; n = n.parentElement) {
               const s = getComputedStyle(n);
