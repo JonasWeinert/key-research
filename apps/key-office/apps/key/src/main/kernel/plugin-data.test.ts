@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginDataLifecycle } from "./plugin-data";
+import { PluginDataLifecycle, jobPollMs } from "./plugin-data";
 import type { ActionCatalogueService } from "../actions";
 import type { KernelClient } from "./client";
 
@@ -39,5 +39,15 @@ describe("plugin data lifecycle", () => {
     await lifecycle.runJobs();
     expect(kernel.jobDone).toHaveBeenLastCalledWith("org.key.feeds", "refresh", true);
     expect(kernel.jobDone).toHaveBeenCalledWith("org.key.kernel", "pluginDataSweep", false);
+  });
+});
+
+describe("the due-jobs poll", () => {
+  it("asks every minute, or at test mode's cadence only in test mode", () => {
+    expect(jobPollMs({})).toBe(60_000);
+    expect(jobPollMs({ KEY_SCHEDULER_TEST_CADENCE_MS: "1500" })).toBe(60_000);
+    expect(jobPollMs({ KEY_TEST_MODE: "1", KEY_SCHEDULER_TEST_CADENCE_MS: "1500" })).toBe(1_500);
+    expect(jobPollMs({ KEY_TEST_MODE: "1", KEY_SCHEDULER_TEST_CADENCE_MS: "soon" })).toBe(60_000);
+    expect(jobPollMs({ KEY_TEST_MODE: "1", KEY_SCHEDULER_TEST_CADENCE_MS: "10" })).toBe(100);
   });
 });

@@ -308,6 +308,36 @@ fn jobs_wake_never_early_prefer_idle_and_sleep_again() {
 }
 
 #[test]
+fn test_cadence_runs_jobs_soon_and_without_the_grace() {
+    let mut s = ledger(4, 1, &[]);
+    let mut fill = plugin("fill", 10);
+    fill.request.jobs = vec![ScheduledJob { id: "auto".into(), action: "fill.driver.auto".into(), every_secs: 45, class: Class::Background, when: None }];
+    s.register(fill, 0);
+    let mut feeds = plugin("feeds", 10);
+    feeds.request.jobs = vec![job(60)];
+    s.register(feeds, 0);
+    // Without it: a busy user's jobs wait their period and the grace (at least a minute).
+    assert!(s.tick(2_000).jobs.is_empty());
+    assert_eq!(s.test_cadence(), None);
+    s.set_test_cadence(Some(1_500));
+    assert!(s.tick(1_499).jobs.is_empty(), "never early, even at test cadence");
+    let mut woken: Vec<_> = s.tick(1_500).jobs.into_iter().map(|w| w.action).collect();
+    woken.sort();
+    assert_eq!(woken, ["feeds.refreshAll", "fill.driver.auto"], "both fall due at the cadence and run at once, user busy");
+    s.job_done("fill", "auto", true, 2_000).unwrap();
+    assert!(s.tick(3_499).jobs.iter().all(|w| w.plugin != "fill"));
+    assert_eq!(s.tick(3_500).jobs.len(), 1, "again a cadence after it ran");
+    // A cadence longer than a job's own period never makes it later; nothing below 100 ms.
+    s.set_test_cadence(Some(10 * 60 * MIN));
+    s.job_done("feeds", "poll", true, 4_000).unwrap();
+    assert!(s.tick(4_000 + 60_000).jobs.iter().any(|w| w.plugin == "feeds"));
+    s.set_test_cadence(Some(1));
+    assert_eq!(s.test_cadence(), Some(100));
+    s.set_test_cadence(None);
+    assert_eq!(s.test_cadence(), None);
+}
+
+#[test]
 fn budgets_are_booked_per_plugin_over_the_minute_and_hour() {
     let mut s = ledger(4, 1, &[("a", 10), ("b", 10)]);
     s.record_call("a", Trigger::Action("a.x".into()), Usage { cpu_ms: 30, wall_ms: 40, net_bytes: 1_000, tokens: 500 }, true, 0).unwrap();

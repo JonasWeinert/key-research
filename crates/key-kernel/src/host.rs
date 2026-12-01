@@ -458,6 +458,16 @@ struct OsCopy {
     extension: String,
 }
 
+/// The scheduler's test cadence (`KEY_SCHEDULER_TEST_CADENCE_MS`, in ms), taken only in test
+/// mode (`KEY_KERNEL_OS=fake`, which main sets for `KEY_TEST_MODE=1`): anywhere else it is
+/// ignored, so no setting can make a person's jobs run more often than their manifests say.
+pub fn test_cadence(os: Option<&str>, cadence: Option<&str>) -> Option<u64> {
+    if os != Some("fake") {
+        return None;
+    }
+    cadence?.trim().parse::<u64>().ok().filter(|ms| *ms > 0)
+}
+
 impl Host {
     /// A host over `kernel` with the process's native platform (the fake one when
     /// `KEY_KERNEL_OS=fake`). Copies a crashed run left behind are swept.
@@ -470,6 +480,8 @@ impl Host {
         if cfg!(target_os = "macos") && std::env::var("KEY_SCHEDULER_SIGNALS").map_or(true, |v| v != "off") {
             kernel.permits.signals = Some(Box::new(key_scheduler::signals::SystemSignals));
         }
+        // Smoke runs ask for a shorter job cadence; only test mode gets it.
+        kernel.scheduler.set_test_cadence(test_cadence(std::env::var("KEY_KERNEL_OS").ok().as_deref(), std::env::var("KEY_SCHEDULER_TEST_CADENCE_MS").ok().as_deref()));
         Host { kernel, secrets, native }
     }
 

@@ -46,7 +46,7 @@ const ABSTRACTS = {
   const app = await electron.launch({
     executablePath: process.env.KEY_ELECTRON_EXECUTABLE,
     args: process.env.KEY_ELECTRON_EXECUTABLE ? [] : [path.resolve(__dirname, "..")],
-    env: { ...process.env, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces"), KEY_FILL_AUTO_MS: "1500", KEY_FILL_SETTLE_MS: "0" },
+    env: { ...process.env, KEY_SKIP_ONBOARDING: "1", KEY_OPENALEX_ENABLED: "0", KEY_USER_DATA: path.join(temp, "profile"), KEY_WORKSPACE_PARENT: path.join(temp, "workspaces"), KEY_SCHEDULER_TEST_CADENCE_MS: "1500", KEY_FILL_SETTLE_MS: "0" },
   });
   const report = {};
   const page = await app.firstWindow();
