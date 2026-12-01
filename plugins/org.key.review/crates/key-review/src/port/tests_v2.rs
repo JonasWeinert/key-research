@@ -128,3 +128,12 @@ fn inbox_works_are_sent_to_a_review() {
     let spec = review.run("review_get", &json!({ "reviewId": id })).unwrap();
     assert_eq!(spec["searches"][0]["group"], "other", "{spec}");
 }
+
+/// The shell restores a saved review tab by asking `review_get` with `{id}` (main/index.ts
+/// ENTITY_COMMAND): the review answers, so the tab comes back.
+#[test]
+fn a_saved_review_tab_is_found_by_its_id() {
+    let (_dir, review, id, _) = fixture();
+    assert_eq!(review.run("review_get", &json!({ "id": id })).unwrap()["id"], json!(id));
+    assert_eq!(review.run("review_get", &json!({ "reviewId": id })).unwrap()["id"], json!(id));
+}

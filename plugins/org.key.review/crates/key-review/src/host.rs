@@ -264,7 +264,11 @@ impl Review {
                 self.specs().save(&spec)?;
                 json!(spec)
             }
-            "review_get" => json!(self.spec(a)?),
+            // The shell's restore of a saved review tab asks by `id` (main's ENTITY_COMMAND).
+            "review_get" => json!(match a.get("reviewId").or_else(|| a.get("id")).and_then(Json::as_str) {
+                Some(id) => self.specs().get(id)?,
+                None => self.spec(a)?,
+            }),
             "review_update" => {
                 let id: String = arg(a, "reviewId")?;
                 let (spec, _) = self.specs().update(&id, |s| {
