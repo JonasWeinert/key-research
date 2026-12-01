@@ -6,6 +6,8 @@ import { RecordPage, RecordsPage } from "../RecordPage";
 import { createTableDatabase } from "../database-record-model";
 import { shellUi } from "../actions-shell";
 import type { ContentSpec } from "../WorkspaceContent";
+import { provideSeam } from "../contributions/seams";
+import { lazyComponent } from "../lazy";
 
 const OWNER = "org.key.databases";
 const isSourceRecord = (spec: ContentSpec) => !!spec.record?.properties.sourceType && !(spec.record.kind === "database" && spec.record.properties.table === true);
@@ -24,3 +26,12 @@ contributeMenu<PaletteContext>(OWNER, { action: "database.new", menu: "palette",
     await shellUi.openContent({ section: "record", workspaceId, projectId, record });
   },
 });
+
+// What databases lend other plugins' UI (contributions/seams.ts): a database's page, to embed
+// (a systematic review shows its extraction forms with it).
+const UserDatabasePage = lazyComponent(() => import("../UserDatabasePage").then((m) => m.default));
+/** `org.key.databases.page`: a database's own page, embedded in another plugin's view. */
+export interface DatabasePages {
+  UserDatabasePage: typeof UserDatabasePage;
+}
+provideSeam<DatabasePages>(OWNER, "org.key.databases.page", { UserDatabasePage });
