@@ -6,8 +6,22 @@
   font-size: var(--kx-font-size-small);
   line-height: 1.45;
 }
+/* "Plugins | Activity": a segmented control sized to its labels (never a full-width track),
+   centred over the page like a macOS settings pane's switcher; past the width it overflows. */
 .kx-plugins-tabs {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
   margin: 0 0 var(--kx-space-4);
+}
+.kx-plugins-tabs > .kui-otabs,
+.kx-plugins-tabs .kui-otabs > .key-segmented {
+  flex: 0 1 auto;
+}
+.kx-plugins-tabs .key-segmented-track > [role="tab"] {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0 var(--kx-space-4, 16px);
 }
 .kx-plugins-failure {
   margin: 0 0 var(--kx-space-3);

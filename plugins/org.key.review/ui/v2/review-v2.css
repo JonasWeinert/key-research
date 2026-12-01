@@ -1569,6 +1569,25 @@ button.kx-review-stat:hover {
   .kx-review-stage-pop {
     display: block;
   }
+  /* Stage and view share the bar: both shrink and truncate rather than overlap. */
+  .kx-review-stage-pop {
+    flex: 0 1 auto;
+    min-width: 56px;
+  }
+  .kx-review-stage-pop > button {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .kx-review-stage-views {
+    flex: 0 1 auto;
+    min-width: 72px;
+    margin-left: var(--kx-space-2);
+  }
+  .kx-review-stage-views .kx-review-select {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 @container review (max-width: 640px) {
   .kx-review-narrow-only {
