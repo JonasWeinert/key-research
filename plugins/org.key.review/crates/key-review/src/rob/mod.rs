@@ -3,6 +3,7 @@
 //! what reports cite. `label` is always Key's own short label; `wording` is the official text,
 //! present only where the licence allows Key to ship it and once vendored (rob-tools/wording).
 pub mod algorithms;
+pub mod classic;
 pub mod db;
 pub mod report;
 

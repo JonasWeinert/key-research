@@ -472,3 +472,90 @@ fn different_criteria_are_not_a_conflict() {
     // PRISMA reports the criterion highest in the list.
     assert_eq!(reviews.prisma(&id).unwrap().main.excluded_reasons[0].name, "Wrong population");
 }
+
+/// Extraction answers live in each form's extraction database (form_db.rs), not the journal:
+/// v1's extraction flow with every write read back from the databases (no state kept between
+/// writes); the final answers' typed cells and sub-rows, the blind person cells, and an agreed
+/// answer typed into the database itself.
+#[test]
+fn extraction_round_trips_through_its_databases() {
+    use key_store::databases::mask_person_cells;
+    crate::port::store::REPROJECT.with(|r| r.set(true));
+    extraction_and_meta_analysis_from_extracted_outcomes();
+    let (reviews, id, a, b, c) = setup();
+    let mut p = reviews.read(&id, |s, _| Ok(s.protocol.clone())).unwrap();
+    p.rules.ta.reviewers = 1;
+    p.rules.extractors = 2;
+    p.rules.blind = true;
+    reviews.save_protocol(&id, p, "", &a, false, &NoLibrary).unwrap();
+    import_ris(&reviews, &id, &a);
+    let r = ids(&reviews, &id)[0].clone();
+    reviews.decide(&id, &[r.clone()], Stage::Ta, Choice::Include, vec![], "", "", vec![], &a).unwrap();
+    reviews.decide(&id, &[r.clone()], Stage::Ft, Choice::Include, vec![], "", "", vec![], &a).unwrap();
+    let form = "f-characteristics";
+    let pos = json!({ "hash": "h1", "page": 2, "rects": [[1, 2, 3, 4]], "text": "UK" });
+    reviews.extract(&id, &r, form, "country", json!("UK"), "in the UK", Some(3), None, Some(pos.clone()), false, false, &a).unwrap();
+    reviews.extract(&id, &r, form, "country", json!("United Kingdom"), "", None, None, None, false, false, &b).unwrap();
+    reviews.extract(&id, &r, form, "n_total", json!("120"), "", None, None, None, false, false, &a).unwrap();
+    reviews.extract(&id, &r, form, "design", json!("Cohort"), "", None, None, None, false, false, &a).unwrap();
+    let arms = json!([{ "arm": "Walking", "n": 60 }, { "arm": "Control", "n": 60 }]);
+    reviews.extract(&id, &r, form, "arms", arms.clone(), "", None, None, None, false, false, &a).unwrap();
+    reviews.ai_extract(&id, &r, form, &[crate::port::ai::Suggested { field: "setting".into(), value: json!("Community"), quote: "community centres".into(), page: Some(1) }], "model-x").unwrap();
+    reviews.complete_form(&id, &r, form, &a).unwrap();
+    // Blind: Ben sees his own answer and that someone else answered; the arbiter sees both.
+    let view = reviews.extraction_view(&id, &r, &b).unwrap();
+    assert_eq!(view["values"]["f-characteristics/country"]["mine"]["value"], "United Kingdom");
+    assert_eq!(view["values"]["f-characteristics/country"]["othersCount"], 1);
+    let view = reviews.extraction_view(&id, &r, "nobody").unwrap();
+    assert!(view["values"]["f-characteristics/country"]["others"].as_array().unwrap().is_empty());
+    assert_eq!(reviews.extraction_view(&id, &r, &a).unwrap()["values"]["f-characteristics/country"]["mine"]["sourcePos"], pos);
+    // The arbiter agrees the country.
+    reviews.extract(&id, &r, form, "country", json!("UK"), "in the UK", Some(3), None, None, false, true, &c).unwrap();
+    // A changed value reopens Ana's form.
+    reviews.extract(&id, &r, form, "n_total", json!(121), "", None, None, None, false, false, &a).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(view["formState"][form]["completed"], false);
+    assert_eq!(view["values"]["f-characteristics/country"]["final"]["value"], "UK");
+    assert_eq!(view["values"]["f-characteristics/setting"]["suggestion"]["value"], "Community");
+    reviews.complete_form(&id, &r, form, &a).unwrap();
+    // Where it lives: the form's database, nothing in the journal.
+    let dbs = reviews.databases();
+    let store = dbs.store();
+    let spec = crate::spec::Specs(store).get(&id).unwrap();
+    let db = spec.databases.forms[form].clone();
+    assert!(spec.databases.extraction.contains(&db));
+    let (journal, _) = crate::port::journal::read(store, &id).unwrap();
+    assert!(journal.iter().all(|e| !e.kind.starts_with("extract.")), "{:?}", journal.iter().map(|e| &e.kind).collect::<Vec<_>>());
+    let schema = dbs.schema(&db).unwrap();
+    let rows = dbs.rows(&db).unwrap();
+    let study = rows.iter().find(|x| x.parent_id.is_none() && x.cells["record"] == json!(r)).unwrap();
+    assert_eq!(study.cells["country"], "UK");
+    assert_eq!(study.cells["n_total"].as_f64(), Some(121.0));
+    assert_eq!(study.cells["design"], "Cohort");
+    assert!(study.cells.get("setting").is_none_or(Json::is_null), "AI suggestions are not answers");
+    let subs: Vec<_> = rows.iter().filter(|x| x.parent_id.as_deref() == Some(study.id.as_str())).collect();
+    assert_eq!(subs.len(), 2);
+    assert!(subs.iter().any(|x| x.cells["arms.arm"] == "Walking" && x.cells["arms.n"].as_f64() == Some(60.0)));
+    let mut masked = study.cells.clone();
+    mask_person_cells(&schema, &mut masked, &b);
+    assert_eq!(masked["country.by"]["b"], "United Kingdom");
+    assert!(masked["country.by"].get(&a).is_none());
+    let mut lead = study.cells.clone();
+    mask_person_cells(&schema, &mut lead, &a);
+    assert_eq!(lead["country.by"]["b"], "United Kingdom");
+    // Every answer is in the audited columns' history, with the AI call it came from.
+    let events = reviews.events(&id).unwrap();
+    let ai = events.iter().find(|e| e.kind == "extract.value" && e.actor == "ai").unwrap();
+    assert_eq!(ai.payload["model"], "model-x");
+    assert_eq!(events.iter().filter(|e| e.kind == "extract.value" && e.payload["fieldId"] == "n_total").count(), 2);
+    // An agreed answer typed into the database itself is that person's final answer.
+    dbs.apply(&db, &[crate::dbs::set(&study.id, "n_total", json!(118))], Some(&c)).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(view["values"]["f-characteristics/n_total"]["final"]["value"].as_f64(), Some(118.0));
+    assert_eq!(view["values"]["f-characteristics/n_total"]["final"]["reviewer"], json!(c));
+    // A later write keeps it (it is written to the agreed answers' column).
+    reviews.extract(&id, &r, form, "funding", json!("Public"), "", None, None, None, false, false, &a).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(view["values"]["f-characteristics/n_total"]["final"]["value"].as_f64(), Some(118.0));
+    crate::port::store::REPROJECT.with(|r| r.set(false));
+}

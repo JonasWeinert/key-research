@@ -68,7 +68,10 @@ pub fn setup(dbs: &dyn Databases, spec: &mut ReviewSpec, tool: &Tool) -> Result<
     }
     let id = dbs.create(&format!("{} · {}", spec.title, tool.name), &schema(tool))?;
     spec.databases.rob.insert(tool.id.clone(), id.clone());
-    ensure_reference(dbs.store(), tool)?;
+    // A review's own tool cites nothing.
+    if !tool.citation.token.is_empty() {
+        ensure_reference(dbs.store(), tool)?;
+    }
     Ok(id)
 }
 

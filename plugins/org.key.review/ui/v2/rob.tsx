@@ -32,7 +32,7 @@ export function RobPanel(cx: ReviewContext) {
 }
 
 function ToolChooser({ cx, onDone, canCancel }: { cx: ReviewContext; onDone: (toolId?: string) => void; canCancel: boolean }) {
-  const tools = useLoad(() => cx.calls.robTools(), [cx.calls]);
+  const tools = useLoad(() => cx.calls.robTools(cx.spec.id), [cx.calls, cx.spec.id]);
   const [busy, setBusy] = useState<string>();
   const used = new Set(Object.keys(cx.spec.databases.rob));
   return (
@@ -45,7 +45,7 @@ function ToolChooser({ cx, onDone, canCancel }: { cx: ReviewContext; onDone: (to
           {(tools.value ?? []).map((t) => (
             <ListRow
               key={t.id}
-              detail={<span className="kx-truncate">{[t.design, t.version, t.licence?.name, t.itemsPending ? "labels only for now" : null].filter(Boolean).join(" · ")}</span>}
+              detail={<span className="kx-truncate">{[t.custom ? "Saved in this review" : null, t.design, t.version, t.licence?.name, t.itemsPending ? "labels only for now" : null].filter(Boolean).join(" · ")}</span>}
               trailing={
                 used.has(t.id) ? (
                   <Capsule tone="green">In use</Capsule>
@@ -80,7 +80,7 @@ function ToolChooser({ cx, onDone, canCancel }: { cx: ReviewContext; onDone: (to
 
 function Assessments({ cx, toolId, toolIds, onTool, onAdd }: { cx: ReviewContext; toolId: string; toolIds: string[]; onTool: (id: string) => void; onAdd: () => void }) {
   const { calls, spec } = cx;
-  const tool = useLoad(() => calls.robTool(toolId), [calls, toolId]);
+  const tool = useLoad(() => calls.robTool(toolId, spec.id), [calls, toolId, spec.id]);
   const list = useLoad(() => calls.robAssessments(spec.id, toolId), [calls, spec.id, toolId]);
   const [rowId, setRowId] = useState<string>();
   const [report, setReport] = useState(false);

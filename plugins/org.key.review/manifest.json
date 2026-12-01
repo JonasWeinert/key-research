@@ -1029,7 +1029,7 @@
       {
         "name": "review.rob.tools",
         "title": "Risk-of-bias tools",
-        "description": "The shipped risk-of-bias and appraisal tools with their citation and licence.",
+        "description": "The shipped risk-of-bias and appraisal tools with their citation and licence; with a review, also the tools saved in it.",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -1040,6 +1040,10 @@
                 "const": "all"
               },
               "pattern": "\\S",
+              "type": "string"
+            },
+            "reviewId": {
+              "description": "A review: its own tools (saved in the assessor model) are included",
               "type": "string"
             }
           },
@@ -1053,7 +1057,7 @@
       {
         "name": "review.rob.tool",
         "title": "A risk-of-bias tool",
-        "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence.",
+        "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence. With a review, also its own saved tools.",
         "mutates": false,
         "params": {
           "additionalProperties": false,
@@ -1067,6 +1071,10 @@
               "type": "string"
             },
             "toolId": {
+              "type": "string"
+            },
+            "reviewId": {
+              "description": "A review: its own tools (saved in the assessor model) are included",
               "type": "string"
             }
           },

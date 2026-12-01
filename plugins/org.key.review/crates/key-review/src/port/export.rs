@@ -22,7 +22,7 @@ fn csv_line(cells: &[String]) -> String {
     line
 }
 
-fn value_text(v: &Json) -> String {
+pub(crate) fn value_text(v: &Json) -> String {
     match v {
         Json::Null => String::new(),
         Json::String(s) => s.clone(),

@@ -162,9 +162,9 @@ impl Review {
                 }
             }
             "rob" => {
-                let tool = rob::tool(output["toolId"].as_str().ok_or("Name the tool")?)?;
+                let tool = rob::classic::review_tool(spec, output["toolId"].as_str().ok_or("Name the tool")?)?;
                 let assessments = self.assessments(spec, &tool)?;
-                payload.citations = vec![tool.citation.key().to_string()];
+                payload.citations = Some(tool.citation.key().to_string()).filter(|k| !k.is_empty()).into_iter().collect();
                 match output["as"].as_str().unwrap_or("traffic") {
                     "report" => {
                         let r = rob::report::report(&tool, &assessments, output["detail"].as_bool().unwrap_or(false));
@@ -224,7 +224,7 @@ impl Review {
 
     fn snippet(&self, spec: &ReviewSpec, section: &str) -> Result<snippets::Snippet, String> {
         let counts = prisma::counts(self.dbs.as_ref(), spec)?;
-        let tools: Vec<rob::Tool> = spec.databases.rob.keys().filter_map(|id| rob::tool(id).ok()).collect();
+        let tools: Vec<rob::Tool> = spec.databases.rob.keys().filter_map(|id| rob::classic::review_tool(spec, id).ok()).collect();
         let mut with = Vec::new();
         for t in &tools {
             with.push((t, self.assessments(spec, t)?));
@@ -410,32 +410,43 @@ impl Review {
                 let (_, input) = self.analysis(&self.spec(a)?, a)?;
                 json!(input)
             }
-            "review_rob_tools" => json!(rob::tools().iter().map(|t| json!({ "id": t.id, "name": t.name, "title": t.title, "version": t.version, "design": t.design, "licence": t.licence, "citation": t.citation, "url": t.url, "itemsPending": t.items_pending })).collect::<Vec<_>>()),
-            "review_rob_tool" => json!(rob::tool(&arg::<String>(a, "toolId")?)?),
+            "review_rob_tools" => {
+                // With a review: its own tools (saved in the assessor model) after the shipped ones.
+                let mut tools: Vec<(rob::Tool, bool)> = rob::tools().into_iter().map(|t| (t, false)).collect();
+                if let Some(review) = arg::<Option<String>>(a, "reviewId")? {
+                    let spec = self.specs().get(&review)?;
+                    tools.extend(rob::classic::custom_tools(&spec).values().map(|t| (rob::classic::convert(t), true)));
+                }
+                json!(tools.iter().map(|(t, custom)| json!({ "id": t.id, "name": t.name, "title": t.title, "version": t.version, "design": t.design, "licence": t.licence, "citation": t.citation, "url": t.url, "itemsPending": t.items_pending, "custom": custom })).collect::<Vec<_>>())
+            }
+            "review_rob_tool" => match arg::<Option<String>>(a, "reviewId")? {
+                Some(review) => json!(rob::classic::review_tool(&self.specs().get(&review)?, &arg::<String>(a, "toolId")?)?),
+                None => json!(rob::tool(&arg::<String>(a, "toolId")?)?),
+            },
             "review_rob_setup" => {
                 let id: String = arg(a, "reviewId")?;
-                let tool = rob::tool(&arg::<String>(a, "toolId")?)?;
+                let tool = rob::classic::review_tool(&self.specs().get(&id)?, &arg::<String>(a, "toolId")?)?;
                 let (spec, db) = self.specs().update(&id, |s| rob::db::setup(dbs, s, &tool))?;
                 let added = extraction::include(dbs, &spec)?;
                 json!({ "databaseId": db, "added": added })
             }
             "review_rob_answer" => {
                 let spec = self.spec(a)?;
-                let tool = rob::tool(&arg::<String>(a, "toolId")?)?;
+                let tool = rob::classic::review_tool(&spec, &arg::<String>(a, "toolId")?)?;
                 json!(rob::db::answer(dbs, &spec, &tool, &arg::<String>(a, "rowId")?, &arg::<String>(a, "item")?, arg::<Option<String>>(a, "value")?.as_deref(), &arg::<String>(a, "person")?)?)
             }
             "review_rob_judge" => {
                 let spec = self.spec(a)?;
-                let tool = rob::tool(&arg::<String>(a, "toolId")?)?;
+                let tool = rob::classic::review_tool(&spec, &arg::<String>(a, "toolId")?)?;
                 json!(rob::db::judge(dbs, &spec, &tool, &arg::<String>(a, "rowId")?, &arg::<String>(a, "domain")?, arg::<Option<String>>(a, "level")?.as_deref(), arg::<Option<String>>(a, "reason")?.as_deref(), arg::<Option<String>>(a, "support")?.as_deref(), &arg::<String>(a, "person")?)?)
             }
             "review_rob_assessments" => {
                 let spec = self.spec(a)?;
-                json!(self.assessments(&spec, &rob::tool(&arg::<String>(a, "toolId")?)?)?)
+                json!(self.assessments(&spec, &rob::classic::review_tool(&spec, &arg::<String>(a, "toolId")?)?)?)
             }
             "review_rob_report" => {
                 let spec = self.spec(a)?;
-                let tool = rob::tool(&arg::<String>(a, "toolId")?)?;
+                let tool = rob::classic::review_tool(&spec, &arg::<String>(a, "toolId")?)?;
                 json!(rob::report::report(&tool, &self.assessments(&spec, &tool)?, arg::<Option<bool>>(a, "detail")?.unwrap_or(true)))
             }
             "review_runtime_detect" => json!(runtime::detect(RunnerKind::parse(&arg::<String>(a, "runner")?)?)),

@@ -108,3 +108,23 @@ fn a_folded_duplicate_unfolds() {
     assert!(review.run("review_duplicates_unfold", &json!({ "reviewId": id, "rowId": dup })).unwrap_err().contains("not folded"));
     assert_eq!(review.run("review_prisma", &json!({ "reviewId": id })).unwrap()["duplicates"], 0);
 }
+
+/// "Send to review…" from the Inbox: works not in the library become records (PRISMA's other
+/// methods), through the typed action the Inbox's selection runs.
+#[test]
+fn inbox_works_are_sent_to_a_review() {
+    let (dir, review, id, records) = fixture();
+    let store = key_store::Store::open(dir.path()).unwrap();
+    let feed = key_store::new_id();
+    store.register_inbox_sender(&key_store::inbox::Sender { id: feed.clone(), plugin: "org.key.feeds".into(), kind: "rss".into(), title: "Journal of Movement".into() }).unwrap();
+    let delivered = store
+        .deliver_to_inbox(&feed, &[json!({ "title": "Cycling to school and fitness", "year": 2021, "authors": ["Dev Haas"], "type": "article", "doi": "10.9999/cycle.4" }), json!({ "title": "Yoga for back pain", "year": 2018, "authors": ["Eli Moreau"], "type": "article" })])
+        .unwrap();
+    assert_eq!(delivered.len(), 2);
+    let out = review.run("review_records_import_inbox", &json!({ "reviewId": id, "person": "ann", "ids": delivered })).unwrap();
+    assert_eq!(out["report"]["added"], 2, "{out}");
+    let rows = crate::dbs::Databases::rows(&crate::dbs::StoreDatabases(store), &records).unwrap();
+    assert!(rows.iter().any(|r| r.cells["title"] == "Cycling to school and fitness"));
+    let spec = review.run("review_get", &json!({ "reviewId": id })).unwrap();
+    assert_eq!(spec["searches"][0]["group"], "other", "{spec}");
+}

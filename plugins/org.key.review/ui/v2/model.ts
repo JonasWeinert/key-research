@@ -40,7 +40,7 @@ export type ReviewSpec = {
   title: string;
   createdAt: number;
   archived?: boolean;
-  databases: { records: string; extraction: string[]; rob: Record<string, string>; /** GRADE ratings, once an outcome is rated. */ grade?: string };
+  databases: { records: string; extraction: string[]; rob: Record<string, string>; /** GRADE ratings, once an outcome is rated. */ grade?: string; /** The protocol's extraction forms (form id → database; each also in `extraction`). */ forms?: Record<string, string> };
   team: Person[];
   protocol: Protocol;
   searches: Search[];
@@ -98,7 +98,7 @@ export type RobTool = {
   itemsPending: string | null;
   draft: boolean;
 };
-export type RobToolSummary = Pick<RobTool, "id" | "name" | "title" | "version" | "design" | "licence" | "citation" | "url" | "itemsPending"> & { draft?: boolean };
+export type RobToolSummary = Pick<RobTool, "id" | "name" | "title" | "version" | "design" | "licence" | "citation" | "url" | "itemsPending"> & { draft?: boolean; custom?: boolean };
 export type DomainState = { id: string; label: string; suggested: string | null; why: string; judgement: string | null; reason: string | null; support: string | null; stars: number | null; open: string[] };
 export type Assessment = { rowId: string; study: string; source: string | null; answers: Record<string, string>; domains: DomainState[]; overall: DomainState };
 
@@ -175,8 +175,12 @@ export function reviewCalls(workspaceId: string) {
     conflicts: (reviewId: string, person: string) => v2.conflicts(reviewId, person) as Promise<Row[]>,
     importRun: (reviewId: string, runId: string, label?: string) => v2.importRun(reviewId, runId, label) as Promise<ImportReport>,
     addFromLibrary: (reviewId: string, sourceIds: string[], label?: string) => v2.addFromLibrary(reviewId, sourceIds, label) as Promise<ImportReport>,
-    robTools: () => v2.robTools() as Promise<RobToolSummary[]>,
-    robTool: (toolId: string) => v2.robTool(toolId) as Promise<RobTool>,
+    /** Inbox works (not in the library) as records, under PRISMA's other methods. */
+    importInbox: (reviewId: string, person: string, itemIds: string[]) =>
+      (v2.recordsImportInbox(reviewId, person, { ids: itemIds }) as Promise<{ report: { added: number; duplicates: number } }>).then(({ report }) => ({ search: "", found: itemIds.length, added: report.added, duplicates: report.duplicates, inLibrary: 0 }) as ImportReport),
+    /** The shipped tools and the review's own (saved under Assessors and tools). */
+    robTools: (reviewId?: string) => v2.robTools(reviewId) as Promise<RobToolSummary[]>,
+    robTool: (toolId: string, reviewId?: string) => v2.robTool(toolId, reviewId) as Promise<RobTool>,
     robSetup: (reviewId: string, toolId: string) => v2.robSetup(reviewId, toolId) as Promise<{ databaseId: string; added: number }>,
     robAssessments: (reviewId: string, toolId: string) => v2.robAssessments(reviewId, toolId) as Promise<Assessment[]>,
     robAnswer: (...a: Parameters<typeof v2.robAnswer>) => v2.robAnswer(...a) as Promise<Assessment>,

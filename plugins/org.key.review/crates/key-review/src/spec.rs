@@ -46,6 +46,13 @@ pub struct Extra {
     pub analyses: Vec<Json>,
     /// Old exclusion reason ids and the criteria they became.
     pub aliases: BTreeMap<String, String>,
+    /// Risk-of-bias tools saved or deleted in this review (the assessor model's custom tools):
+    /// each save as it was made (`port::rob_db`), so every version stays readable.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rob_tools: Vec<Json>,
+    /// The assessor model's set-up (assessors, blinding, default tool), each change as made.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rob_setup: Vec<Json>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -57,6 +64,10 @@ pub struct ReviewDatabases {
     /// GRADE ratings of outcomes (port/grade_db.rs); empty until an outcome is rated.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub grade: String,
+    /// The protocol's extraction forms (form id → database id; port/form_db.rs). Each is also
+    /// in `extraction`. Made when a form gets its first answer.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub forms: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

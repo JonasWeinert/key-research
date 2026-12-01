@@ -253,7 +253,7 @@ impl Inner {
         let (_, journal) = journal::read(store, id)?;
         let mut stamp = serde_json::to_string(&spec).map_err(e)?;
         stamp.push_str(&format!("|{}|{journal}", revision(&spec.databases.records)));
-        for db in spec.databases.extraction.iter().chain(std::iter::once(&spec.databases.grade)).filter(|d| !d.is_empty()) {
+        for db in spec.databases.extraction.iter().chain(spec.databases.rob.values()).chain(std::iter::once(&spec.databases.grade)).filter(|d| !d.is_empty()) {
             stamp.push_str(&format!("|{}", revision(db)));
         }
         Ok((stamp, spec))
@@ -274,9 +274,39 @@ impl Inner {
                 let grade_history = store.database_cell_history(&spec.databases.grade, None, None)?;
                 events.extend(super::grade_db::project(id, &grade_rows, &grade_history, &version));
             }
+            // Extraction answers and the assessor model's risk of bias (form_db.rs, rob_db.rs).
+            events.extend(super::rob_db::project_spec(&spec));
+            events.extend(super::rob_db::project_plans(id, &history));
+            events.extend(bridge::project_record_logs(id, &history));
+            let mut held = Vec::new();
+            for (form, db) in &spec.databases.forms {
+                let h = store.database_cell_history(db, None, None)?;
+                events.extend(super::form_db::project(id, &h));
+                held.push((true, form.clone(), db.clone(), h));
+            }
+            for (key, db) in &spec.databases.rob {
+                let h = store.database_cell_history(db, None, None)?;
+                let mine = super::rob_db::project(id, &h);
+                if !mine.is_empty() || crate::rob::classic::classic(&spec, key).is_some() {
+                    events.extend(mine);
+                    held.push((false, key.clone(), db.clone(), h));
+                }
+            }
             let mut seen = std::collections::HashSet::new();
             events.retain(|e| seen.insert(e.id.clone()));
-            let state = State::replay(id, events.iter());
+            let mut state = State::replay(id, events.iter());
+            // Typed cells changed in the databases themselves read as agreed answers.
+            let mut edits = Vec::new();
+            for (form, key, db, h) in &held {
+                let schema = self.dbs.schema(db)?;
+                let rows = self.dbs.rows(db)?;
+                edits.extend(if *form { super::form_db::edits(&state, key, &schema, &rows, h) } else { super::rob_db::edits(&state, key, &schema, &rows, h) });
+            }
+            edits.retain(|e| seen.insert(e.id.clone()));
+            if !edits.is_empty() {
+                events.extend(edits);
+                state = State::replay(id, events.iter());
+            }
             self.load_rows(id, &events)?;
             self.states.insert(id.to_string(), (stamp, state));
         }

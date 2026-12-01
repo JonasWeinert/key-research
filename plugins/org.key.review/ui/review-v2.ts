@@ -56,8 +56,9 @@ export function reviewV2(workspaceId: string) {
     detectRuntime: (runner: Runner) => call("review.runtime.detect", { runner }),
     prepareRuntime: (reviewId: string, analysisId: string, runner: Runner, confirm?: boolean) => call("review.runtime.prepare", { reviewId, analysisId, runner, confirm }),
     grade: (reviewId: string, analysisId: string, rating?: Record<string, unknown>, runner?: Runner, highRiskWeight?: number) => call("review.grade", { reviewId, analysisId, rating, runner, highRiskWeight }),
-    robTools: () => call("review.rob.tools"),
-    robTool: (toolId: string) => call("review.rob.tool", { toolId }),
+    /** The shipped tools; with a review, also the tools saved in it (`custom: true`). */
+    robTools: (reviewId?: string) => call("review.rob.tools", reviewId ? { reviewId } : {}),
+    robTool: (toolId: string, reviewId?: string) => call("review.rob.tool", reviewId ? { toolId, reviewId } : { toolId }),
     robSetup: (reviewId: string, toolId: string) => call("review.rob.setup", { reviewId, toolId }),
     robAnswer: (reviewId: string, toolId: string, rowId: string, person: string, item: string, value: string | null) => call("review.rob.answer", { reviewId, toolId, rowId, person, item, value }),
     robJudge: (reviewId: string, toolId: string, rowId: string, person: string, domain: string, level: string | null, reason?: string, support?: string) => call("review.rob.judge", { reviewId, toolId, rowId, person, domain, level, reason, support }),

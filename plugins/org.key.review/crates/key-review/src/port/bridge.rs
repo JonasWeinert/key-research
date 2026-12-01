@@ -6,8 +6,10 @@
 //!   the review's journal → the events whose replay is the review's state;
 //! - `mirror`: a state after new events → the spec's and the records database's cells that
 //!   carry it (only what changed is written). Records come in with `records.add`, whose
-//!   metadata the state does not hold; facts that have no column (citation rounds, the AI log,
-//!   checklist notes, link operations …) are kept in the journal (journal.rs).
+//!   metadata the state does not hold. Extraction answers are in the forms' databases
+//!   (form_db.rs), GRADE in its database (grade_db.rs), the assessor model's risk of bias in the
+//!   risk-of-bias databases (rob_db.rs), per-record logs in audited records columns
+//!   (`RECORD_LOGS`); review-level facts with no row are kept in the journal (journal.rs).
 //!
 //! `project(mirror(state))` replays to the same state: tests::bridge_round_trips.
 use super::derive::{AiSuggestion, Assignment, FileRef, Pilot, RecState, State, Status};
@@ -584,7 +586,8 @@ pub fn project(spec: &ReviewSpec, rows: &[SnapshotRow], history: &[CellHistoryEn
             let status = match status { "found" => "retrieved", "requested" => "sought", s => s };
             out.push(event(review, "tier:3".to_string(), at, "", "fulltext.set", Some(id), &version, json!({ "status": status })));
         }
-        if let Some(ai) = json_cell(c, "ai").as_object() {
+        // The AI log column keeps each suggestion whole (with its call); older rows only the cell.
+        if let Some(ai) = json_cell(c, "ai").as_object().filter(|_| c.get("aiLog").is_none_or(Json::is_null)) {
             for (stage, s) in ai {
                 if let Ok(mut s) = serde_json::from_value::<AiSuggestion>(s.clone()) {
                     let when = s.at;
@@ -628,6 +631,22 @@ pub fn project(spec: &ReviewSpec, rows: &[SnapshotRow], history: &[CellHistoryEn
         }
         let v = detail["version"].as_str().unwrap_or(&version).to_string();
         // The decision's own time (a review file's decisions are written in one go).
+        let at = detail["at"].as_i64().filter(|a| *a > 0).unwrap_or(h.at);
+        out.push(event(review, event_id, at, person, "decision", Some(&h.row_id), &v, strip_nulls(payload)));
+    }
+    // A decision with the same value as the reviewer's last (a new reason, Other text or note)
+    // leaves the decision cell as it was, so only its detail is in history.
+    for h in history {
+        let Some(stage) = [Stage::Ta, Stage::Ft].into_iter().find(|s| phase_column(*s).1 == h.column_id) else { continue };
+        let Some(person) = h.person.as_deref() else { continue };
+        let Some(detail) = history_json(&h.after) else { continue };
+        let Some(event_id) = detail["event"].as_str().map(str::to_string) else { continue };
+        let Some(value) = detail.get("value").and_then(|v| serde_json::from_value::<Choice>(v.clone()).ok()) else { continue };
+        if !seen.insert(event_id.clone()) {
+            continue;
+        }
+        let payload = json!({ "stage": stage, "value": value, "reasons": detail["reasons"], "other": detail["other"], "note": detail["note"], "evidence": detail["evidence"], "auto": detail["auto"] });
+        let v = detail["version"].as_str().unwrap_or(&version).to_string();
         let at = detail["at"].as_i64().filter(|a| *a > 0).unwrap_or(h.at);
         out.push(event(review, event_id, at, person, "decision", Some(&h.row_id), &v, strip_nulls(payload)));
     }
@@ -755,12 +774,64 @@ pub const MIRRORED: &[&str] = &[
     "record.remove", "record.origin", "record.edit", "record.enrich", "study.link", "search.set", "search.ran", "analysis.set",
     // In the review's GRADE database (grade_db.rs).
     "grade.set", "grade.order",
+    // In the forms' extraction databases (form_db.rs).
+    "extract.value", "extract.final", "extract.complete",
+    // In the risk-of-bias databases, the records database and the spec (rob_db.rs).
+    "rob.tool", "rob.setup", "rob.study", "rob.answer", "rob.evidence", "rob.complete", "rob.final",
+    // In the records database's audited log columns (`RECORD_LOGS`).
+    "decision.retract", "contact.log", "link.field", "link.reject", "link.op", "highlight.set",
 ];
 
-/// Whether an event must also stay in the journal: retractions (their targets may be
-/// history), and kinds that only the journal holds.
+/// Facts about one record kept in its row: each kind's events in an audited column whose
+/// history is every event, projected back whole (the cell shows the latest).
+pub const RECORD_LOGS: &[(&str, &str)] = &[
+    ("decision.retract", "retractions"),
+    ("contact.log", "contacts"),
+    ("link.field", "libraryLink"),
+    ("link.reject", "libraryLink"),
+    ("link.op", "libraryLink"),
+    ("highlight.set", "highlights"),
+    ("ai.suggest", "aiLog"),
+];
+
+/// Writes the record logs' events to their rows; answers those with no row to hold them.
+fn record_logs(dbs: &dyn Databases, records: &str, events: &[Event]) -> Result<Vec<Event>, String> {
+    let mut unplaced = Vec::new();
+    let mut w = super::form_db::Writer::default();
+    let mut rows: HashMap<String, SnapshotRow> = HashMap::new();
+    for e in events {
+        let Some((_, col)) = RECORD_LOGS.iter().find(|(k, _)| *k == e.kind) else { continue };
+        let Some(id) = e.record_id.clone() else {
+            unplaced.push(e.clone());
+            continue;
+        };
+        if !rows.contains_key(&id) {
+            match dbs.row(records, &id) {
+                Ok(r) => {
+                    rows.insert(id.clone(), super::form_db::snapshot(&r.id, None, None, r.cells, r.rank));
+                }
+                Err(_) => {
+                    unplaced.push(e.clone());
+                    continue;
+                }
+            }
+        }
+        w.put(&rows[&id], col, None, e);
+    }
+    if !w.ops.is_empty() {
+        dbs.apply(records, &w.ops, None)?;
+    }
+    Ok(unplaced)
+}
+
+/// The record logs' events in the records database's history.
+pub fn project_record_logs(review: &str, history: &[CellHistoryEntry]) -> Vec<Event> {
+    super::form_db::events_in(review, history, |c| RECORD_LOGS.iter().any(|(_, col)| *col == c))
+}
+
+/// Whether an event stays in the journal: kinds that only the journal holds.
 pub fn journaled(kind: &str) -> bool {
-    kind == "decision.retract" || !MIRRORED.contains(&kind)
+    !MIRRORED.contains(&kind)
 }
 
 /// Applies events to v2: the records they add, the cells and spec they change.
@@ -887,7 +958,13 @@ pub fn apply(dbs: &dyn Databases, spec: &mut ReviewSpec, state: &State, events: 
     if events.iter().any(|e| e.kind.starts_with("grade.")) {
         super::grade_db::mirror(dbs, spec, state)?;
     }
-    Ok(events.iter().filter(|e| journaled(&e.kind)).cloned().collect())
+    // Events with no database to hold them (a form or tool the review never had) stay in the
+    // journal.
+    let mut unplaced = record_logs(dbs, &records, events)?;
+    unplaced.extend(super::form_db::mirror(dbs, spec, state, events)?);
+    unplaced.extend(super::rob_db::mirror(dbs, spec, state, events)?);
+    let unplaced: HashSet<String> = unplaced.into_iter().map(|e| e.id).collect();
+    Ok(events.iter().filter(|e| journaled(&e.kind) || unplaced.contains(&e.id)).cloned().collect())
 }
 
 /// Folders and files used by the ported features (unchanged): the review's own full texts.

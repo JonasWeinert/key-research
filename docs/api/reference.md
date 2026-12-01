@@ -379,8 +379,8 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `review.runtime.detect` | `review_runtime_detect` | desktop | read | Which R or Python Key would use, its version and the packages it has. |
 | `review.runtime.prepare` | `review_runtime_prepare` | desktop | write | Without confirm: the plan (what would be installed, into the project only). With confirm: run it as a job. |
 | `review.grade` | `review_grade` | desktop | read | Suggested GRADE ratings from an analysis and, given a rating, the certainty of evidence. |
-| `review.rob.tools` | `review_rob_tools` | desktop | read | The shipped risk-of-bias and appraisal tools with their citation and licence. |
-| `review.rob.tool` | `review_rob_tool` | desktop | read | A tool's package: domains, items, answer options, levels, algorithms, citation and licence. |
+| `review.rob.tools` | `review_rob_tools` | desktop | read | The shipped risk-of-bias and appraisal tools with their citation and licence; with a review, also the tools saved in it. |
+| `review.rob.tool` | `review_rob_tool` | desktop | read | A tool's package: domains, items, answer options, levels, algorithms, citation and licence. With a review, also its own saved tools. |
 | `review.rob.setup` | `review_rob_setup` | desktop | write | Create the tool's database for the review, add the included studies and the tool's reference to the library. |
 | `review.rob.answer` | `review_rob_answer` | desktop | write | Answer one signalling question; the domain and overall suggestions follow. |
 | `review.rob.judge` | `review_rob_judge` | desktop | write | A domain's or the overall judgement; differing from the algorithm's suggestion needs a reason. |

@@ -1,7 +1,10 @@
-//! A review's journal: the facts that have no column or spec field (citation-searching rounds,
-//! the AI-use log and audits, conduct dismissals, extraction pilots and contacts, checklist
-//! notes, registration, PRISMA-S details, link operations, highlights, retractions), one K2
-//! plugin-data record per review in the `journal` collection, appended in order.
+//! A review's journal: the review-level facts that have no row and so no column: citation-
+//! searching rounds, the AI-use log and audits, conduct dismissals and retraction checks,
+//! extraction pilots and piloted forms, protocol registration, checklist notes, PRISMA-S details
+//! (sources, peer review, prior searches); plus, as a fallback, events no database can hold (an
+//! answer to a form or tool the review never had, a kind from a newer Key). One K2 plugin-data
+//! record per review in the `journal` collection, appended in order. Everything about a record,
+//! an answer or an assessment is in the review's databases (bridge.rs, form_db.rs, rob_db.rs).
 use super::events::Event;
 use crate::spec::PLUGIN;
 use key_store::Store;

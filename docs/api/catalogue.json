@@ -21685,7 +21685,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "The shipped risk-of-bias and appraisal tools with their citation and licence.",
+      "description": "The shipped risk-of-bias and appraisal tools with their citation and licence; with a review, also the tools saved in it.",
       "destructive": false,
       "kinds": [
         "library"
@@ -21702,6 +21702,10 @@
             },
             "pattern": "\\S",
             "type": "string"
+          },
+          "reviewId": {
+            "description": "A review: its own tools (saved in the assessor model) are included",
+            "type": "string"
           }
         },
         "required": [
@@ -21717,7 +21721,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence.",
+      "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence. With a review, also its own saved tools.",
       "destructive": false,
       "kinds": [
         "library"
@@ -21727,15 +21731,19 @@
       "params": {
         "additionalProperties": false,
         "properties": {
-          "toolId": {
-            "type": "string"
-          },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope",
             "not": {
               "const": "all"
             },
             "pattern": "\\S",
+            "type": "string"
+          },
+          "toolId": {
+            "type": "string"
+          },
+          "reviewId": {
+            "description": "A review: its own tools (saved in the assessor model) are included",
             "type": "string"
           }
         },

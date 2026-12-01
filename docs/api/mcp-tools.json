@@ -33182,10 +33182,14 @@
     {
       "name": "review_rob_tools",
       "title": "Risk-of-bias tools",
-      "description": "The shipped risk-of-bias and appraisal tools with their citation and licence.",
+      "description": "The shipped risk-of-bias and appraisal tools with their citation and licence; with a review, also the tools saved in it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "reviewId": {
+            "description": "A review: its own tools (saved in the assessor model) are included",
+            "type": "string"
+          },
           "workspaceId": {
             "description": "The explicit workspace id; never the aggregate all scope. Optional over MCP: Key fills in the workspace this connection serves. If given, it must name that workspace.",
             "not": {
@@ -33243,10 +33247,14 @@
     {
       "name": "review_rob_tool",
       "title": "A risk-of-bias tool",
-      "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence.",
+      "description": "A tool's package: domains, items, answer options, levels, algorithms, citation and licence. With a review, also its own saved tools.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "reviewId": {
+            "description": "A review: its own tools (saved in the assessor model) are included",
+            "type": "string"
+          },
           "toolId": {
             "type": "string"
           },

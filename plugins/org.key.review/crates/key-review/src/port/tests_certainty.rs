@@ -501,3 +501,74 @@ fn grade_round_trips_through_its_database() {
     grade_suggestions_rating_and_summary_of_findings();
     crate::port::store::REPROJECT.with(|r| r.set(false));
 }
+
+/// The assessor model's risk of bias lives in the review's risk-of-bias databases, the records
+/// database and the spec (rob_db.rs), not the journal: v1's whole flow (custom tools, set-up,
+/// study plans, two blind assessors, quotes, completion, consensus, migration from forms) with
+/// every write read back from storage; then what the databases hold.
+#[test]
+fn rob_round_trips_through_its_databases() {
+    use key_store::databases::mask_person_cells;
+    crate::port::store::REPROJECT.with(|r| r.set(true));
+    custom_tools_are_checked_and_versioned();
+    dual_assessment_is_blind_then_conflicts_then_consensus();
+    form_answers_migrate_once();
+    let (reviews, id, a, ids) = setup(&[(5., 50., 10., 50.), (8., 60., 12., 60.)]);
+    let s = &ids[0];
+    assess(&reviews, &id, s, &a, "low");
+    reviews.rob_complete(&id, s, RESULT, true, &a).unwrap();
+    let ev = Evidence { domain: "f1".into(), text: "Sealed envelopes".into(), page: 1, ..Default::default() };
+    reviews.rob_evidence(&id, s, RESULT, ev, false, &a).unwrap();
+    assess(&reviews, &id, s, "b", "low");
+    reviews.rob_answer(&id, s, RESULT, "f1", None, "high", "Envelopes not opaque", "", "b").unwrap();
+    reviews.rob_answer(&id, s, RESULT, "overall", None, "high", "", "", "b").unwrap();
+    reviews.rob_complete(&id, s, RESULT, true, "b").unwrap();
+    reviews.rob_final(&id, s, RESULT, "f1", "some", "Agreed at the meeting", "c").unwrap();
+    let mut custom = rob::blank_tool();
+    custom.id = "custom-2".into();
+    reviews.rob_tool_save(&id, custom, &a).unwrap();
+    reviews.rob_study_plan(&id, &ids[1], rob::StudyPlan { tool: "custom-2".into(), results: None }, &a).unwrap();
+    reviews.rob_answer(&id, &ids[1], "", "d1", Some("q1"), "yes", "", "", &a).unwrap();
+    reviews.rob_setup(&id, rob::Setup { assessors: Some(2), blind: Some(true), tool: "fixture".into() }, &a).unwrap();
+    // Read back from storage alone.
+    let view = reviews.rob_assessment(&id, s, RESULT, &a).unwrap();
+    assert_eq!(view["finals"]["f1"]["value"], "some");
+    assert_eq!(view["mine"]["evidence"][0]["text"], "Sealed envelopes");
+    assert_eq!(view["mine"]["complete"], true);
+    assert_eq!(reviews.rob_assessment(&id, &ids[1], "", &a).unwrap()["tool"]["id"], "custom-2");
+    let tools = reviews.rob_tools(&id).unwrap();
+    assert!(tools["tools"].as_array().unwrap().iter().any(|t| t["id"] == "custom-2"));
+    // Where it lives.
+    let dbs = reviews.databases();
+    let store = dbs.store();
+    let spec = crate::spec::Specs(store).get(&id).unwrap();
+    let (journal, _) = crate::port::journal::read(store, &id).unwrap();
+    assert!(journal.iter().all(|e| !e.kind.starts_with("rob.")), "{:?}", journal.iter().map(|e| &e.kind).collect::<Vec<_>>());
+    assert!(spec.extra.rob_tools.len() >= 2 && !spec.extra.rob_setup.is_empty());
+    let db = spec.databases.rob["fixture"].clone();
+    let schema = dbs.schema(&db).unwrap();
+    let rows = dbs.rows(&db).unwrap();
+    let study = rows.iter().find(|r| r.parent_id.is_none() && r.cells["record"] == json!(s)).unwrap();
+    let result = rows.iter().find(|r| r.parent_id.as_deref() == Some(study.id.as_str())).unwrap();
+    assert_eq!(result.cells["result"], RESULT);
+    assert_eq!(result.cells["f1.judgement"], "some");
+    assert_eq!(result.cells["f1.support"], "Agreed at the meeting");
+    assert_eq!(result.cells["f2.judgement"], "low");
+    assert_eq!(result.cells["q.f1.q1.by"]["b"], "a");
+    let mut masked = result.cells.clone();
+    mask_person_cells(&schema, &mut masked, "b");
+    assert_eq!(masked["f1.by"]["b"], "high");
+    assert!(masked["f1.by"].get(&a).is_none());
+    assert!(dbs.rows(&spec.databases.records).unwrap().iter().any(|r| r.cells.get("robPlan").is_some_and(|p| p.as_str().is_some_and(|p| p.contains("custom-2")))));
+    // The custom tool is a package of the review: listed and set up like the shipped ones.
+    let pkg = crate::rob::classic::review_tool(&spec, "custom-2").unwrap();
+    assert_eq!(pkg.domains[0].items[0].id, "d1.q1");
+    assert!(spec.databases.rob.contains_key("custom-2"));
+    // A consensus judgement made in the database itself (review.rob.judge) is that person's.
+    dbs.apply(&db, &[crate::dbs::set(&result.id, "f2.judgement", json!("high")), crate::dbs::set(&result.id, "f2.reason", json!("Deviations found later"))], Some("c")).unwrap();
+    let view = reviews.rob_assessment(&id, s, RESULT, &a).unwrap();
+    assert_eq!(view["finals"]["f2"]["value"], "high");
+    assert_eq!(view["finals"]["f2"]["support"], "Deviations found later");
+    assert_eq!(view["agreed"]["f2"], "high");
+    crate::port::store::REPROJECT.with(|r| r.set(false));
+}

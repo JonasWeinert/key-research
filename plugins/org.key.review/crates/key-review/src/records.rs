@@ -138,6 +138,16 @@ pub fn schema(spec: &ReviewSpec) -> Schema {
         column("fulltextStatus", "Full-text status", "text", json!({ "audit": true })),
         column("fulltextReason", "Not retrieved because", "text", json!({})),
         column("ai", "AI suggestions", "text", json!({ "json": true })),
+        // The study's risk-of-bias plan (tool, results), each change as made (port/rob_db.rs).
+        column("robPlan", "Risk-of-bias plan", "text", json!({ "json": true, "audit": true })),
+        // Facts about the record kept as logs (port/bridge.rs RECORD_LOGS): taken-back
+        // decisions, contacts with its authors, its library link's choices and operations, the
+        // highlights on its review-only full text. Each change is in the column's history.
+        column("retractions", "Decisions taken back", "text", json!({ "json": true, "audit": true })),
+        column("contacts", "Author contacts", "text", json!({ "json": true, "audit": true })),
+        column("libraryLink", "Library link", "text", json!({ "json": true, "audit": true })),
+        column("highlights", "Highlights", "text", json!({ "json": true, "audit": true })),
+        column("aiLog", "AI suggestions as made", "text", json!({ "json": true, "audit": true })),
     ];
     let shown = |ids: &[&str]| Json::Array(ids.iter().map(|id| json!({ "id": id, "width": if *id == "title" { 320 } else { 140 }, "hidden": false, "pinned": *id == "title" })).collect());
     let views = vec![
