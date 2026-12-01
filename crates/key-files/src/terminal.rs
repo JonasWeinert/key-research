@@ -243,6 +243,11 @@ impl Terminals {
         drop(session);
         Ok(())
     }
+    /// Ends every session (their owner went away): each child and its jobs are killed.
+    pub fn close_all(&self) {
+        let sessions = self.sessions.lock().map(|mut s| std::mem::take(&mut *s)).unwrap_or_default();
+        drop(sessions);
+    }
 }
 #[cfg(test)]
 mod tests {

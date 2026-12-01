@@ -2543,6 +2543,7 @@ dependencies = [
  "key-fill",
  "key-index",
  "key-library",
+ "key-linked-files",
  "key-media",
  "key-models",
  "key-pdf-core",
@@ -2669,6 +2670,17 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+]
+
+[[package]]
+name = "key-linked-files"
+version = "0.1.0"
+dependencies = [
+ "key-files",
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

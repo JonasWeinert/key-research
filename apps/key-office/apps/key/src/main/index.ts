@@ -41,7 +41,6 @@ import { DEFAULT_SPELLING } from "../shared/spelling";
 import { NATIVE_ACCELERATORS } from "../shared/command-keys";
 import { downloadPdf } from "./download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
-import { LinkedFolders } from "./linked-folders";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
@@ -366,7 +365,6 @@ bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
 let slideShows: SlideShows;
-let linkedFolders: LinkedFolders;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
@@ -4034,8 +4032,8 @@ else
       const notifyCommand = commandNotifications({ bus, followSharedFiles });
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
-        // Commands that change which folders are watched have main's watcher follow too.
-        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
+        // Commands that change which folders are watched have org.key.files' watcher follow too.
+        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); appPlugins.commandCompleted(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
         // Main's own workspace actions, and packages' main-side actions (their main/plugin.ts).
@@ -4057,7 +4055,12 @@ else
       });
       documents = new DocumentFiles({
         host: officeHost,
-        documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
+        // The library's Documents folder; org.key.files' watcher follows it while it is on.
+        documentsFolder: async (workspaceId) => {
+          const folder = await registry.invoke<{ path: string }>("store_documents_folder", {}, workspaceId);
+          appPlugins.commandCompleted("store_documents_folder", {}, folder, workspaceId);
+          return folder.path;
+        },
         fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
         // A library source's file (opened from the library, a link or Finder) is that source.
         sourceOf: async (workspaceId, path) => {
@@ -4282,7 +4285,6 @@ else
       const openAttempts = () => [...views.values()].flatMap((v) => (v.pdfFor && v.findPdf ? [v.pdfFor] : []));
       setInterval(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
       setTimeout(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
-      linkedFolders = new LinkedFolders((c, a, w) => registry.invoke(c, a, w), () => liveShells().map((w) => w.workspaceId), (v) => emit("linked-folders-changed", v));
       webSources = new WebSources(
         (c, a, w) => registry.invoke(c, a, w),
         (id) => {
@@ -4481,6 +4483,7 @@ else
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
         invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
+        shownWorkspaces: () => liveShells().map((shell) => shell.workspaceId),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
@@ -4525,7 +4528,6 @@ else
             emit("library-changed");
             return result;
           }
-          if (linkedFolders.handles(command)) return linkedFolders.handle(command, args, targetWorkspace, (from ?? focusedShell()).window);
           if (webSearch.handles(command)) return webSearch.handle(command, args, targetWorkspace);
           if (keyedServices?.handles(command)) return keyedServices.handle(command, args);
           if (FIND_PDF_PAGE_COMMANDS.has(command)) return findPdfPageCommand(command, args, targetWorkspace);

@@ -283,9 +283,15 @@ pub fn scheduler_jobs() -> Service {
 }
 
 pub fn indexer(indexer: key_index::Indexer) -> Service {
-    Arc::new(move |method: &str, _args: &Json| match method {
+    Arc::new(move |method: &str, args: &Json| match method {
         "wake" => {
             indexer.wake();
+            Ok(Json::Null)
+        }
+        // What the person opened is indexed first (`keys`: `file:<id>`, `source:<id>`).
+        "prioritize" => {
+            let keys: Vec<String> = serde_json::from_value(args["keys"].clone()).map_err(|e| ServiceError::from(e.to_string()))?;
+            indexer.prioritize(&keys, key_index::Priority::Opened);
             Ok(Json::Null)
         }
         other => Err(ServiceError::from(format!("library.indexer has no method {other}"))),

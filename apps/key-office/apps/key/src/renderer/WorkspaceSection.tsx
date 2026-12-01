@@ -2,7 +2,6 @@ import { shellUi } from "./actions-shell";
 import { libraryAction } from "./actions-library";
 import { useNavigation } from "./commands/useNavigation";
 import { sendNavigationKey } from "./commands/navigation";
-import LinkedFolders from "./LinkedFolders";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu } from "./DatabaseView";
 import { Icon, type IconName } from "./icons";
@@ -10,7 +9,7 @@ import { openItemAt, toast } from "./item-actions";
 import { EmptyState } from "./explain";
 import { itemAttrs, itemMenuEntries, selectItems, showMenu, type MenuEntry } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
-import { linkedFile, openLinkedFile, type LinkedFile } from "./linked-files";
+import type { FilesItems, LinkedFile } from "../../../../../../plugins/org.key.files/ui/api";
 import { notesChanged, noteTitle } from "./note-events";
 import { useDismiss, within } from "@key-reader/ui/dismiss";
 import { describeCount, sendToNote } from "./item-actions";
@@ -19,7 +18,7 @@ import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/ap
 import { hasItemDrag, readItemDrag, setItemDrag } from "./item-links";
 import { sidebarClick } from "./sidebar-intent";
 import type { SidebarContext } from "./contributions/sidebar";
-import { isPresentationFile } from "./office/open";
+import { isPresentationFile, openDocumentFile } from "./office/open";
 import RenameField from "./RenameField";
 import { addDocuments, dragDocumentKind, dragHasFiles, dragPassedOn, dropFiles, onDragEnded, type FileTarget } from "./workspace-files";
 import { SHORTCUTS, clickSelection, isLinkedKey, nameProblem, rangeOf, treeCommand, typeAhead, type LinkedRows, type TreeHost } from "./tree-keys";
@@ -78,6 +77,8 @@ const indent = (depth: number) => `min(${2 + depth * 12}px, 40%)`;
 const TYPE_AHEAD_MS = 900;
 /** Canvases are org.key.canvas's, reached through its seam (absent while it is off). */
 const CANVAS_ITEMS = "org.key.canvas.items";
+/** Linked folders and their files (org.key.files): the sidebar lists them while it is on. */
+const FILES_ITEMS = "org.key.files.items";
 const canvasItems = () => seam<CanvasItems>(CANVAS_ITEMS);
 const isFileKey = (key: string) => key.startsWith("file:");
 const fileEntry = (file: Pick<LinkedFile, "id" | "name">): WorkspaceEntry => ({
@@ -161,6 +162,7 @@ export default function WorkspaceSection({
   const rootPassed = useMemo(() => dragPassedOn(() => setFileDrop((at) => (at === "@root" ? undefined : at))), []);
   /** Documents filed into folders here: their linked files, by id (null: gone). */
   const [files, setFiles] = useState<Map<string, LinkedFile | null>>(new Map());
+  const linkedFolders = useSeam<FilesItems>(FILES_ITEMS);
 
   useEffect(() => {
     try {
@@ -210,7 +212,8 @@ export default function WorkspaceSection({
   const readFiles = useCallback(
     (ids: string[]) => {
       if (!workspaceId || !ids.length) return;
-      void Promise.all(ids.map((id) => linkedFile(workspaceId, id).catch(() => null))).then((found) =>
+      // Filed documents are the library's (`library.document.get`), there whether or not Files is on.
+      void Promise.all(ids.map((id) => libraryAction("library.document.get", { workspaceId, id }).catch(() => null))).then((found) =>
         setFiles((now) => {
           const next = new Map(now);
           ids.forEach((id, i) => next.set(id, found[i] && !found[i]!.missing ? found[i] : null));
@@ -432,7 +435,12 @@ export default function WorkspaceSection({
 
   const openEntry = (entry: WorkspaceEntry, how: { keepFocus?: boolean; beside?: boolean; focusContent?: boolean } = {}) => {
     if (how.beside) openItemAt({ kind: entry.kind, id: entry.id }, "split", entry.title, workspaceId, invoke);
-    else if (entry.kind === "file" && workspaceId) void openLinkedFile(invoke, workspaceId, entry.id, entry.title);
+    else if (entry.kind === "file" && workspaceId) {
+      // A filed document opens through Files, or straight in its editor while Files is off.
+      const linked = seam<FilesItems>(FILES_ITEMS), path = files.get(entry.id)?.absPath;
+      if (linked) void linked.open(invoke, workspaceId, entry.id, entry.title);
+      else if (path) void openDocumentFile(path, workspaceId);
+    }
     else onOpen(entry);
     if (how.focusContent) setTimeout(() => void shellUi.focus("content"), 60);
     else if (how.keepFocus) keepFocus(entry.key);
@@ -942,7 +950,7 @@ export default function WorkspaceSection({
         onDrop={(e) => void rootDrop.onDrop(e)}
       >
         {top.map((key) => row(key, 0))}
-        {view.filter === "all" && <LinkedFolders invoke={invoke} workspaceId={workspaceId} tree={host} />}
+        {view.filter === "all" && linkedFolders && <linkedFolders.LinkedFolders invoke={invoke} workspaceId={workspaceId} tree={host} />}
         {workspaceId && !entries.length && (
           <EmptyState help="empty.notes-list" icon="note" compact className="kx-notes-empty" action={{ label: "New note", icon: "plus", onClick: () => void onNewNote() }} />
         )}

@@ -45,6 +45,11 @@ export interface MainPluginContext {
     fact: EventBus["fact"];
   };
   onOfficeHostStart(listener: () => void): () => void;
+  /** A workspace host command finished (a typed action's step, or one main ran itself), with its
+   *  arguments and result: org.key.files' watcher follows the folders a command changed. */
+  onCommand(listener: (command: string, args: Record<string, unknown>, result: unknown, workspaceId: string) => void): () => void;
+  /** The workspaces shown in windows now (their linked folders are watched). */
+  shownWorkspaces(): string[];
   /** A renderer page in a window of its own (index.html#<hash>) with the shell's preload. */
   openPage(hash: string, options: PageWindowOptions): BrowserWindow;
   /** Seams a plugin defines under its own id (plugins.md §2.3): the provider registers the
@@ -67,7 +72,7 @@ export interface MainPluginContext {
  *  unless the action declares none (an app-wide job's). */
 export type MainActionHandler = (params: Record<string, unknown>, options?: ActionTransportOptions) => Promise<unknown>;
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
-type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions";
+type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "onCommand" | "provide" | "service" | "events" | "hostPrelude" | "actions";
 export interface MainPluginHandle { stop(): Promise<void> }
 export interface MainPlugin {
   id: string;
@@ -119,6 +124,7 @@ export function checkSchema(schema: Record<string, any>, value: unknown, path = 
 export class MainPlugins {
   private changes = new Set<(workspaceId: string, name: string) => void>();
   private starts = new Set<() => void>();
+  private commands = new Set<(command: string, args: Record<string, unknown>, result: unknown, workspaceId: string) => void>();
   private seams = new Map<string, { owner: string; service: object }>();
   private preludes = new Set<() => HostRequest>();
   private handlers = new Map<string, { owner: string; run: MainActionHandler }>();
@@ -130,6 +136,8 @@ export class MainPlugins {
   /** Without a bus (tests), changes fan out from here. */
   workspaceChanged(workspaceId: string, name: string): void { for (const listener of this.changes) listener(workspaceId, name); }
   officeHostStarted(): void { for (const listener of this.starts) listener(); }
+  /** A host command finished: the active plugins that listen hear it. */
+  commandCompleted(command: string, args: Record<string, unknown>, result: unknown, workspaceId: string): void { for (const listener of this.commands) listener(command, args, result, workspaceId); }
   /** What the active plugins ask a starting workspace host to run first. */
   preludeRequests(): HostRequest[] { return [...this.preludes].map((request) => request()); }
   private context?: (id: string) => Omit<MainPluginContext, KernelSupplied>;
@@ -171,6 +179,7 @@ export class MainPlugins {
           fact: (name, workspaceId, change, data) => this.bus ? this.bus.fact(name, workspaceId, change, data) : change && this.workspaceChanged(workspaceId, change),
         },
         onOfficeHostStart: (listener) => { this.starts.add(listener); const off = () => { this.starts.delete(listener); }; owned.push(off); return off; },
+        onCommand: (listener) => { this.commands.add(listener); const off = () => { this.commands.delete(listener); }; owned.push(off); return off; },
         provide: (seam, service) => {
           if (!seam.startsWith(`${plugin.id}.`)) throw new Error(`${plugin.id} can only provide seams under its own id`);
           if (this.seams.has(seam)) throw new Error(`${seam} already has a provider`);

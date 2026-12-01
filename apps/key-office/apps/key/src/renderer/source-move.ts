@@ -105,7 +105,7 @@ export function cleanCandidate(candidate: SourceCandidate): SourceCandidate {
 }
 
 /** Moves a work to the library or the Inbox; see the top of this file. */
-/** `org.key.files.sourceMove`: the source move, for other plugins (a database search's records). */
+/** `org.key.library.sourceMove`: the source move, for other plugins (a database search's records). */
 export interface SourceMover {
   moveSource: typeof moveSource;
 }

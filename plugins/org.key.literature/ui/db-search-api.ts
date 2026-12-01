@@ -450,10 +450,10 @@ export function recordCandidate(r: DbRecord): SourceCandidate {
 
 /** Saves records to the Inbox through the source move, each with where it came from: the
  *  whole record is kept with the Inbox item, and a work the library has is filled in instead. */
-// The source move (org.key.files.sourceMove) and the Inbox collection (org.key.library.works),
+// The source move (org.key.library.sourceMove) and the Inbox collection (org.key.library.works),
 // lent by their plugins.
 const moveSource: SourceMover["moveSource"] = (...args) => {
-  const files = seam<SourceMover>("org.key.files.sourceMove");
+  const files = seam<SourceMover>("org.key.library.sourceMove");
   return files ? files.moveSource(...args) : Promise.reject(Error("Saving works needs the Files plugin, which is turned off"));
 };
 const inboxCollection: LibraryWorks["inboxCollection"] = (...args) => {
