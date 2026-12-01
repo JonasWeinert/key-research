@@ -213,6 +213,9 @@ export interface ActionContribution {
   destructive?: boolean;
   /** Only the person, in Key's own windows, may run it; refused for API, CLI, agent and plugin callers. */
   personOnly?: boolean;
+  /** Narrower, implying `personOnly`: only from a workspace shell window (Key's Settings), not a
+   *  view, a page window or main. */
+  shellOnly?: boolean;
   params: JsonSchema;
   result: JsonSchema;
   when?: When | null;
@@ -659,10 +662,13 @@ export interface ScheduledJob {
   /** While the person uses the Mac a due job waits: by default half its period, at least a
    *  minute; `period` one period (a job under a minute that keeps its pace); `none` not at all
    *  (first party: syncs that ran on timers). */
-  grace?: "default" | "period" | "none";
+  grace?: JobGrace;
   /** In each running workspace (default), or once for the app. */
-  scope?: "workspace" | "app";
+  scope?: JobScope;
 }
+
+export type JobGrace = "default" | "period" | "none";
+export type JobScope = "workspace" | "app";
 
 // UI kit -----------------------------------------------------------------------------------
 

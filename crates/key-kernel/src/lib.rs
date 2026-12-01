@@ -27,7 +27,7 @@ pub use audit::{Activity, Audit, AuditEntry};
 pub use bus::{Bus, Draft, Fact, Filter};
 pub use hooks::{HookResult, Hooks, LocalListener, Outcome};
 pub use caller::{Caller, Grant, pattern_matches};
-pub use policy::{Asker, Call, CallFacts, Decision, DocumentFacts, Verdict, WindowFacts};
+pub use policy::{Asker, Call, CallFacts, Decision, DocumentFacts, Origin, Verdict, WindowFacts};
 pub use register::{Register, Route, SpecFacts};
 pub use registry::{Effect, LoadIssue, PluginInfo, PluginState, Registry};
 pub use permissions::{ClientInfo, ClientKind, PluginGrant, Permissions};
@@ -744,6 +744,10 @@ impl Kernel {
         {
             let name = self.registry.manifest(owner).map_or(owner.to_string(), |m| m.name.clone());
             return refuse(403, "plugin_disabled", format!("{name} is turned off. Turn it on in Settings › Plugins to use {action}."));
+        }
+        // Shell-only actions (`shellOnly`): the person, in a workspace shell, and nobody else.
+        if facts.is_some_and(|f| f.shell_only) && !(matches!(call.caller, Caller::Ui { .. }) && call.facts.origin == Some(policy::Origin::Shell)) {
+            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key's Settings"));
         }
         if call.caller.is_person() {
             return Verdict::Allow;

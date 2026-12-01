@@ -5,6 +5,7 @@ import { LocalApiRuntime } from "./runtime";
 import { apiSettingsActions } from "./settings";
 import { ApiSessionHost } from "./sessions";
 import { API_SESSIONS_SEAM } from "./api-sessions";
+import { kernel } from "../../../apps/key-office/apps/key/src/main/kernel/client";
 
 const plugin: MainPlugin = {
   id: "org.key.api",
@@ -16,6 +17,12 @@ const plugin: MainPlugin = {
       publish,
       // Revocations reach this runtime's streams as the live event `client.revoked` on the bus.
       onRevoked: (listener) => context.events.on((event) => listener((event.payload as { id: string }).id), (event) => event.name === "client.revoked" && typeof (event.payload as { id?: unknown } | undefined)?.id === "string"),
+      // The catalogue changes when a plugin turns on or off (the kernel) or the Office host starts.
+      onCatalogueChange: (listener) => {
+        const offPlugins = kernel().onEvent((name) => { if (name === "plugin.stateChanged") listener(); });
+        const offOffice = context.onOfficeHostStart(listener);
+        return () => { offPlugins(); offOffice(); };
+      },
       directory: context.directory, catalogue: context.catalogue, workspaceExists: context.workspaceExists,
       officeOwner: context.officeDocumentOwner, officeInfo: context.officeDocumentInfo,
       version: context.appVersion, workspaces: () => context.workspaces(), ask: (workspaceId, prompt) => context.ask(workspaceId, prompt),

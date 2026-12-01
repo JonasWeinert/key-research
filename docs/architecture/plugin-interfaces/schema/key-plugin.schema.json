@@ -970,6 +970,10 @@
           "type": "boolean",
           "description": "Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,\nagent and plugin callers and leaves it out of their catalogues (an agent never answers\nits own approvals)."
         },
+        "shellOnly": {
+          "type": "boolean",
+          "description": "Narrower than `person_only`, which it implies: only from a workspace shell window (where\nKey's Settings live), not from a view, a page window or main. For what must stay the\nperson's own act in Settings: minting API tokens, the API listener, the shell's PATH."
+        },
         "params": {
           "description": "JSON Schema, `type: object`, closed."
         },

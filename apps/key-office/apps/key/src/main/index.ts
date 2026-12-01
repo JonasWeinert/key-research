@@ -4428,7 +4428,9 @@ else
         if (!record && workspaceId && registry.isHidden(workspaceId)) throw Error("Workspace is not registered");
         requireWorkspaceActionOwner(action, !!shellBySender(sender));
         return window.window.id;
-      });
+        // Where in the window: its workspace shell (Settings live there), or anything else (a
+        // view, a plugin's page window). The kernel runs `shellOnly` actions for the shell only.
+      }, (sender) => (shellBySender(sender) && !pageWindows.get(sender) ? "shell" : "view"));
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
