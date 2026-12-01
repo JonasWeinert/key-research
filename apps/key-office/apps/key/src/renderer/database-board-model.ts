@@ -5,7 +5,11 @@ export interface BoardGroup { key: string; label: string; value: unknown; count:
 /** The fields a board card shows until the view names its own: the first three visible
  *  columns after the title, skipping the group column (every card in a column shares it). */
 export function boardDefaultProperties(columns: DatabaseColumn[], titleColumn: string | undefined, groupColumn: string | undefined, hidden: string[] = []): string[] {
-  return columns.filter(column => column.id !== titleColumn && column.type !== "title" && column.id !== groupColumn && !hidden.includes(column.id)).slice(0, 3).map(column => column.id);
+  // Option (status) and date fields say the most on a card, so they come first; then the rest,
+  // each group in column order.
+  const rank = (column: DatabaseColumn) => (column.type === "select" || column.type === "multiSelect" || column.type === "status" ? 0 : column.type === "date" ? 1 : 2);
+  const shown = columns.filter(column => column.id !== titleColumn && column.type !== "title" && column.id !== groupColumn && !hidden.includes(column.id));
+  return shown.map((column, index) => ({ column, index })).sort((a, b) => rank(a.column) - rank(b.column) || a.index - b.index).slice(0, 3).map(({ column }) => column.id);
 }
 /** Groups are supplied by the host. Select options and checkbox values also get empty columns. */
 export function boardGroups(column: DatabaseColumn, groups: { key: string; value: unknown; count: number }[], refs: ResolvedDatabaseRef[] = []): BoardGroup[] {
