@@ -7,7 +7,7 @@ import { cancelFindPdfs, useFindPdfRun } from "./find-pdf";
 import { openFile } from "./office/open";
 import { prepareReferences, preparedReferences } from "./cite";
 import { CreatorLink, TagLink, VenueLink } from "./entity-ui";
-import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
+import { ChipRow, OverflowItem, OverflowTabs, OverflowToolbar } from "@key/design-system/overflow";
 import { itemAttrs, selectItems } from "./item-ui";
 import { SectionHeader, useCollapsedGroups } from "./search-sections";
 import { GROUPS, type SearchGroup } from "./unified-search";
@@ -253,27 +253,6 @@ export default function ReferenceLibrary({
     handle.addEventListener("pointercancel", end);
   };
   const searchInput = useRef<HTMLTextAreaElement>(null);
-  // The header's views, view controls and facets read as one block: the controls sit beside
-  // the views while both fit on a line, and beside the facets on the next line otherwise.
-  const filterBar = useRef<HTMLDivElement>(null);
-  const [stacked, setStacked] = useState(false);
-  useLayoutEffect(() => {
-    const bar = filterBar.current;
-    if (!bar) return;
-    const measure = () => {
-      const tabs = bar.querySelector<HTMLElement>(".kx-scope-tabs .key-segmented-track");
-      const controls = bar.querySelector<HTMLElement>(".kx-controls-end");
-      if (!tabs || !controls) return setStacked(false);
-      const style = getComputedStyle(bar);
-      const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      setStacked(tabs.scrollWidth + 12 + controls.offsetWidth > room);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    for (const el of bar.querySelectorAll(".kx-controls-end, .kx-scope-tabs .key-segmented-track > [role=tab]")) observer.observe(el);
-    return () => observer.disconnect();
-  });
   const request = useRef(0);
   const loadingMore = useRef(false);
 
@@ -815,7 +794,8 @@ export default function ReferenceLibrary({
             </div>
             <h1>{title}</h1>
           </div>
-          <div className="kx-page-actions">
+          <OverflowToolbar label="Library actions" className="kx-page-actions">
+            <OverflowItem id="search" priority={0} grow minWidth={120} label="Search" className="kx-search-item">
             <SearchField
               invoke={invoke}
               workspaceId={workspaceId}
@@ -842,7 +822,11 @@ export default function ReferenceLibrary({
                 document.querySelector<HTMLElement>(search ? ".kx-results" : ".kx-list")?.focus();
               }}
             />
+            </OverflowItem>
+            <OverflowItem id="media" priority={2} collapse="icon" label="Add web or media…" icon={<Icon name="globe" size={13} />}>
             <MediaImport workspaceId={workspaceId} collectionId={collectionId} onAdded={source=>{void load(0);onOpen(source);}} />
+            </OverflowItem>
+            <OverflowItem id="add" priority={0} label="Add">
             <AddMenu
               onAdd={() => setAdding("")}
               onFiles={() =>
@@ -860,69 +844,79 @@ export default function ReferenceLibrary({
               onZotero={() => window.dispatchEvent(new CustomEvent("key:open-zotero"))}
               onExport={() => openBibExport({ workspaceId, collectionId, ids: selected.size ? [...selected] : undefined })}
             />
-          </div>
+            </OverflowItem>
+          </OverflowToolbar>
         </header>
 
-        <div className="kx-filter-bar" ref={filterBar} data-searching={!!search} data-stacked={stacked || undefined}>
-          <SegmentedTabs
-            className="kx-scope-tabs"
-            label="Library views"
-            value={scope}
-            onChange={setScope}
-            tabs={SCOPES.flatMap(([value, label]) => {
-              const count =
-                value === "all" ? counts?.all : value === "trashed" ? counts?.trashed : value === "starred" ? counts?.starred : value === "unfiled" ? counts?.unfiled : value === "retracted" ? counts?.retracted : value === "toread" ? counts?.toRead : value === "recent" ? counts?.recent : value === "duplicates" ? duplicateCount : counts?.attention;
-              if (value !== "all" && value !== "trashed" && !count && scope !== value) return [];
-              return [{ id: value, label, badge: count ? count.toLocaleString() : undefined }];
-            })}
-          />
-          <span className="kx-filter-break" aria-hidden="true" />
-          {!search && scope !== "duplicates" && (
-            <div className="kx-controls-end">
-              <DatabaseToolbar
-                state={{ ...viewState, sorts }}
-                onChange={setViewState}
-                columns={columns}
-                sortFields={[...SOURCE_SORTS, ...definitions.map<[string, string]>((d) => [`property:${d.name}`, d.name])]}
-                groupFields={groupFields}
-                columnFooter={
-                  <button onClick={() => setSheet({ mode: "new", targets: [] })}>
-                    <Icon name="plus" size={13} /> New property…
-                  </button>
-                }
-              />
-            </div>
-          )}
-        {(facets.kinds.length > 1 || facets.tags.length > 0) && (
-          // Only the Tags chip: it sits in the filter line, between the tabs and the view controls.
-          <div className="kx-facet-bar" data-compact={facets.kinds.length > 1 ? undefined : ""}>
-            {facets.kinds.length > 1 &&
-              facets.kinds.map((k) => (
-                <button key={k.value} className="kx-facet" aria-pressed={kind === k.value} onClick={() => setKind(kind === k.value ? undefined : k.value)}>
-                  <Icon name={KIND_ICON[k.value] ?? "doc"} size={12} />
-                  {KIND_LABEL[k.value] ?? k.value}
-                  <span>{k.count.toLocaleString()}</span>
-                </button>
-              ))}
-            {/* Full text to read, whatever its kind: a PDF or a saved web page (or both). */}
-            {facets.kinds.length > 1 && (
-              <button
-                className="kx-facet"
-                aria-pressed={filters.some((f) => f.field === "hasFullText" && !f.negate)}
-                title="Sources with a PDF or a saved web page to read"
-                onClick={() =>
-                  setFilters((current) =>
-                    current.some((f) => f.field === "hasFullText") ? current.filter((f) => f.field !== "hasFullText") : [...current, { field: "hasFullText", value: "true", label: "Full text", scope: "" }],
-                  )
-                }
-              >
-                <Icon name="readingMode" size={12} />
-                Full text
-              </button>
+        <div className="kx-filter-bar" data-searching={!!search}>
+          <div className="kx-filter-line">
+            <OverflowTabs
+              className="kx-scope-tabs"
+              label="Library views"
+              value={scope}
+              onChange={setScope}
+              tabs={SCOPES.flatMap(([value, label]) => {
+                const count =
+                  value === "all" ? counts?.all : value === "trashed" ? counts?.trashed : value === "starred" ? counts?.starred : value === "unfiled" ? counts?.unfiled : value === "retracted" ? counts?.retracted : value === "toread" ? counts?.toRead : value === "recent" ? counts?.recent : value === "duplicates" ? duplicateCount : counts?.attention;
+                if (value !== "all" && value !== "trashed" && !count && scope !== value) return [];
+                return [{ id: value, label, badge: count ? count.toLocaleString() : undefined }];
+              })}
+            />
+            {!search && scope !== "duplicates" && (
+              <div className="kx-controls-end">
+                <DatabaseToolbar
+                  state={{ ...viewState, sorts }}
+                  onChange={setViewState}
+                  columns={columns}
+                  sortFields={[...SOURCE_SORTS, ...definitions.map<[string, string]>((d) => [`property:${d.name}`, d.name])]}
+                  groupFields={groupFields}
+                  columnFooter={
+                    <button onClick={() => setSheet({ mode: "new", targets: [] })}>
+                      <Icon name="plus" size={13} /> New property…
+                    </button>
+                  }
+                />
+              </div>
             )}
-            {facets.tags.length > 0 && <TagPicker tags={facets.tags} value={tag} onChange={setTag} onManage={() => setTagManager(true)} />}
           </div>
-        )}
+          {facets.kinds.length > 1 ? (
+            // One line of kind chips: those that do not fit go into "+N", a narrow pane gets one
+            // Filters pop-up; the Tags chip always stays beside them.
+            <ChipRow
+              className="kx-facet-bar"
+              label="Kinds"
+              buttonIcon={<Icon name="filter" size={12} />}
+              chips={[
+                ...facets.kinds.map((k) => ({
+                  id: k.value,
+                  label: KIND_LABEL[k.value] ?? k.value,
+                  icon: <Icon name={KIND_ICON[k.value] ?? "doc"} size={12} />,
+                  count: k.count.toLocaleString(),
+                  pressed: kind === k.value,
+                  onToggle: () => setKind(kind === k.value ? undefined : k.value),
+                })),
+                // Full text to read, whatever its kind: a PDF or a saved web page (or both).
+                {
+                  id: "fulltext",
+                  label: "Full text",
+                  title: "Sources with a PDF or a saved web page to read",
+                  icon: <Icon name="readingMode" size={12} />,
+                  pressed: filters.some((f) => f.field === "hasFullText" && !f.negate),
+                  onToggle: () =>
+                    setFilters((current) =>
+                      current.some((f) => f.field === "hasFullText") ? current.filter((f) => f.field !== "hasFullText") : [...current, { field: "hasFullText", value: "true", label: "Full text", scope: "" }],
+                    ),
+                },
+              ]}
+              extra={facets.tags.length > 0 && <TagPicker tags={facets.tags} value={tag} onChange={setTag} onManage={() => setTagManager(true)} />}
+            />
+          ) : (
+            facets.tags.length > 0 && (
+              <div className="kx-facet-bar">
+                <TagPicker tags={facets.tags} value={tag} onChange={setTag} onManage={() => setTagManager(true)} />
+              </div>
+            )
+          )}
         </div>
         <ModelProgressCard progress={model} compact />
         <ActivityBanner status={status} minimum={12} onPause={pauseIndexing} />

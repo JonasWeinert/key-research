@@ -54,10 +54,32 @@
   justify-content: flex-end;
   min-width: 0;
 }
-/* Buttons beside the search field never wrap their label; the search field gives way instead. */
-.kx-library .kx-page-actions > :not(.kx-search) {
-  flex: none;
+/* Buttons beside the search field never wrap their label; the search field gives way first,
+   then "Add web or media…" drops its label and then goes into the More menu (OverflowToolbar). */
+.kx-library .kx-page-actions {
+  gap: 8px;
+}
+.kx-library .kx-page-actions .kx-page-action {
   white-space: nowrap;
+}
+.kx-library .kx-page-actions > .kx-search-item {
+  flex: 0 1 340px;
+}
+.kx-library .kx-page-actions > .kx-search-item > .kx-search {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.kx-library .kx-page-actions > .kx-search-item:has(.kx-search[data-tokens="true"], .kx-search-input:not([data-empty])),
+.kx-library[data-stacked="true"] .kx-page-actions > .kx-search-item {
+  flex: 1 1 auto;
+}
+/* A narrow field keeps its magnifier and filter button: the ⌘F hint goes first. */
+[data-pane-tier="narrow"] .kx-library .kx-search kbd {
+  display: none;
+}
+[data-pane-tier="narrow"] .kx-library .kx-search-field {
+  padding-right: 28px;
 }
 /* The title keeps its place and Add its line while the search field grows downwards. */
 .kx-library .kx-page-head {
@@ -156,60 +178,48 @@
   border-top: 1px solid var(--kx-line);
 }
 
-/* Scope, sort and facet bars: one block under the title. The views keep the width their tabs
-   need (never stretched); the view controls sit at the end of their line, and when the two
-   do not fit together (`data-stacked`, measured in ReferenceLibrary) the controls move down
-   beside the facets instead of taking a line of their own. Only a pane too narrow for every
-   tab scrolls the tab bar (labels are never cut). */
+/* Scope, sort and facet bars: one block under the title. The first line holds the views and
+   the view controls, the second the kind chips. Neither ever wraps: views that do not fit go
+   into a "N more" pop-up, the controls drop their labels and then go into More, and the chips
+   into "+N" or a single Filters pop-up (OverflowTabs, OverflowToolbar, ChipRow). */
 .kx-filter-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 20px 8px;
   box-shadow: inset 0 -1px 0 var(--kx-line);
 }
-.kx-library .kx-filter-bar > .kx-scope-tabs {
-  order: 1;
-  flex: 0 1 auto;
-  max-width: 100%;
+.kx-filter-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
-.kx-library .kx-filter-bar > .kx-scope-tabs .key-segmented-track > [role="tab"] {
+.kx-library .kx-filter-line > .kx-scope-tabs {
+  flex: 0 1 auto;
+  min-width: 96px;
+}
+.kx-library .kx-scope-tabs .key-segmented-track > [role="tab"] {
   flex: 0 0 auto;
   min-width: 0;
   padding: 0 12px;
 }
-.kx-filter-bar > .kx-controls-end {
-  order: 2;
+.kx-filter-line > .kx-controls-end {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  min-width: 64px;
   margin-left: auto;
 }
-.kx-filter-break {
-  display: none;
-  order: 3;
-  flex: 0 0 100%;
-  height: 0;
+.kx-filter-line > .kx-controls-end > .kx-view-controls {
+  flex: 1 1 auto;
+  justify-content: flex-end;
 }
 .kx-filter-bar > .kx-facet-bar {
-  order: 4;
-  flex: 1 1 100%;
-  margin-top: 8px;
-}
-/* Only the Tags chip: in the filter line, not a line of its own. */
-.kx-filter-bar:not([data-stacked]) > .kx-facet-bar[data-compact] {
-  order: 1;
-  flex: 0 1 auto;
-  margin-top: 0;
-}
-.kx-filter-bar[data-stacked] > .kx-filter-break {
-  display: block;
-}
-.kx-filter-bar[data-stacked] > .kx-facet-bar {
-  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-}
-.kx-filter-bar[data-stacked] > .kx-controls-end {
-  order: 5;
-  margin-top: 8px;
 }
 .kx-library .kx-control {
   position: relative;
@@ -2478,4 +2488,48 @@
 }
 .kx-file-card > .kx-file-name {
   padding-right: 92px;
+}
+
+/* A narrow pane (under 520px, the shared tier): one column. The title takes the row's full
+   width on its first line; the details share the second line with the counts, status and
+   star, which keep their own size (P0-3). */
+[data-pane-tier="narrow"] .kx-library .kx-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: var(--kx-space-2);
+  row-gap: 2px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row > :first-child {
+  grid-row: 1 / 3;
+  align-self: start;
+  margin-top: 1px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text {
+  display: contents;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text > strong {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-text > span {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-end {
+  grid-column: 3;
+  grid-row: 2;
+  gap: 4px;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-badge {
+  min-width: 0;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row-status:empty {
+  display: none;
+}
+[data-pane-tier="narrow"] .kx-library .kx-row:not(:hover, [aria-selected="true"]) .kx-row-star:not([data-on="true"]) {
+  display: none;
 }

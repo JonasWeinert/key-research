@@ -10,6 +10,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { useTokenPx } from "./theme/token-px";
 import {
   forwardRef,
@@ -115,19 +116,39 @@ export function DatabaseToolbar<T>({
   /** What the rows can be grouped by; no Group menu without. */
   groupFields?: [string, string][];
 }) {
+  const shownLayouts = LAYOUTS.filter(([id]) => layouts.includes(id));
+  // One line at any pane width: labels go first, then Columns, Group and Sort move into the
+  // More menu; the layout switch is the last to go, and lists its choices there.
   return (
-    <>
-      {groupFields && state.layout !== "grid" && <DatabaseGroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />}
-      <DatabaseSortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
-      {state.layout === "table" && <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />}
-      <div className="kx-segmented" role="group" aria-label="Layout">
-        {LAYOUTS.filter(([id]) => layouts.includes(id)).map(([id, label, icon]) => (
-          <Button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
-            <Icon name={icon} size={15} />
-          </Button>
-        ))}
-      </div>
-    </>
+    <OverflowToolbar label="View options" className="kx-view-controls">
+      {groupFields && state.layout !== "grid" && (
+        <OverflowItem id="group" priority={3} collapse="icon" label="Group…" icon={<Icon name="layers" size={13} />}>
+          <DatabaseGroupMenu group={state.group} fields={groupFields} onChange={(group) => onChange({ group })} />
+        </OverflowItem>
+      )}
+      <OverflowItem id="sort" priority={2} collapse="icon" label="Sort…" icon={<Icon name="sort" size={13} />}>
+        <DatabaseSortMenu sorts={state.sorts} fields={sortFields} onChange={(sorts) => onChange({ sorts })} />
+      </OverflowItem>
+      {state.layout === "table" && (
+        <OverflowItem id="columns" priority={4} collapse="icon" label="Columns…" icon={<Icon name="columns" size={13} />}>
+          <DatabaseColumnMenu columns={columns} settings={state} onChange={onChange} footer={columnFooter} />
+        </OverflowItem>
+      )}
+      <OverflowItem
+        id="layout"
+        priority={1}
+        label="View as"
+        menu={shownLayouts.map(([id, label, icon]) => ({ id: `layout-${id}`, label, icon: <Icon name={icon} size={13} />, checked: state.layout === id, onSelect: () => onChange({ layout: id }), section: "View as" }))}
+      >
+        <div className="kx-segmented" role="group" aria-label="Layout">
+          {shownLayouts.map(([id, label, icon]) => (
+            <Button key={id} aria-pressed={state.layout === id} aria-label={label} title={label} onClick={() => onChange({ layout: id })}>
+              <Icon name={icon} size={15} />
+            </Button>
+          ))}
+        </div>
+      </OverflowItem>
+    </OverflowToolbar>
   );
 }
 
@@ -176,7 +197,7 @@ export function DatabaseGroupMenu({ group, fields, onChange }: { group?: string;
       summary={
         <>
           <Icon name="layers" size={14} />
-          <span>{current ? current[1] : "Group"}</span>
+          <span data-ovf-label>{current ? current[1] : "Group"}</span>
         </>
       }
     >
@@ -208,8 +229,8 @@ export function DatabaseSortMenu({ sorts, fields, onChange, allowEmpty = false }
       summary={
         <>
           <Icon name="sort" size={14} />
-          <span>{sorts.length ? label(sorts[0].field) : "Sort"}</span>
-          {sorts.length > 1 && <span className="kx-count">+{sorts.length - 1}</span>}
+          <span data-ovf-label>{sorts.length ? label(sorts[0].field) : "Sort"}</span>
+          {sorts.length > 1 && <span className="kx-count" data-ovf-label>+{sorts.length - 1}</span>}
         </>
       }
     >
@@ -288,7 +309,7 @@ export function DatabaseColumnMenu<T>({
       summary={
         <>
           <Icon name="columns" size={14} />
-          Columns
+          <span data-ovf-label>Columns</span>
           {indicateChanges && changed > 0 && <span className="kx-count">{changed}</span>}
         </>
       }
