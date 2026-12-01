@@ -84,6 +84,11 @@ function SettingsWeb({ host }: Props) {
 function SettingsSearch({ host }: Props) {
   return <AppSettings host={host} initial="search" />;
 }
+/** The same page with AI providers turned off: no models group; PDF analysis and indexing stay. */
+function SettingsSearchAiOff({ host }: Props) {
+  turnOff("org.key.ai");
+  return <AppSettings host={host} initial="search" />;
+}
 /** Settings › Library access: an institution chosen, one browser connected, a proxy from Zotero. */
 function SettingsAccess({ host }: Props) {
   return <AppSettings host={host} initial="access" extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
@@ -142,6 +147,7 @@ export const actionSpecimenBuilders = {
   "settings-ai": SettingsAi,
   "settings-web": SettingsWeb,
   "settings-search": SettingsSearch,
+  "settings-search-ai-off": SettingsSearchAiOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 
