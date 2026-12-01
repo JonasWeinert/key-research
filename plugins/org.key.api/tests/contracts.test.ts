@@ -58,7 +58,9 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
     const dir = await mkdtemp(join(tmpdir(), "key-api-contract-files-")), path = join(dir, "input.docx"); fixtureDirectory = dir; await writeFile(path, "No engine may open this fixture");
     const cases = new Map(catalogue.actions.map(spec => [spec.name, { $b2_unknown: true, ...minimum(spec.params) as object, ...(spec.params.properties && Object.hasOwn(spec.params.properties as object, "workspaceId") ? { workspaceId: "w1" } : {}), ...(Object.hasOwn((spec.params.properties ?? {}) as object, "path") && (spec.params.required as string[] | undefined)?.includes("path") ? { path } : {}) }]));
     const rustNames = catalogue.actions.filter(spec => spec.target !== "renderer" && !spec.name.startsWith("ui.") && !["office.citation.cite", "office.citation.refresh"].includes(spec.name));
-    const rust = JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))], { input: JSON.stringify(rustNames.map(spec => ({ name: officeHost(spec.name), target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
+    // Built once per run by vitest's global setup (KEY_CONTRACT_FIXTURE); run alone, the script builds it.
+    const rustFixture: [string, string[]] = process.env.KEY_CONTRACT_FIXTURE ? [process.env.KEY_CONTRACT_FIXTURE, []] : [process.execPath, [fileURLToPath(new URL("apps/key-office/scripts/api-contract-fixture.mjs", root))]];
+    const rust = JSON.parse(execFileSync(rustFixture[0], rustFixture[1], { input: JSON.stringify(rustNames.map(spec => ({ name: officeHost(spec.name), target: spec.target, params: cases.get(spec.name) }))), encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }));
     const desktop: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "desktop") }, main: ActionCatalogue = { version: 1, actions: catalogue.actions.filter(spec => spec.target === "main" && !/^(ui|os)\./.test(spec.name) && !PACKAGE_MAIN_ACTIONS.has(spec.name)) };
     const mutate = vi.fn(() => { throw Error("Closed input attempted a mutation"); });
     const transport = async (command: string, args: any): Promise<any> => {
@@ -104,7 +106,7 @@ describe("exhaustive REST / SDK MCP catalogue contract", () => {
       await Promise.all(Array.from({ length: CONTRACT_LANES }, async () => { for (let spec = queue.shift(); spec; spec = queue.shift()) await check(spec); }));
       expect(mutate).not.toHaveBeenCalled(); expect(windows.activate).not.toHaveBeenCalled(); expect(windows.close).not.toHaveBeenCalled();
     } finally { await stdio.close(); await proxy.close(); input.destroy(); output.destroy(); await sdk.close(); await rm(dir, { recursive: true, force: true }); }
-  }, 120_000); // About 15 s once the Rust fixture is built in the checkout's target (scripts/api-contract-fixture.mjs).
+  }, 120_000); // About 15 s: the Rust fixture is built before any test runs (test-global.ts).
   it("accepts deprecated names on invoke, never lists them, and refuses out-of-scope calls identically over HTTP and MCP", async () => {
     const token = `key_${"b".repeat(43)}`, client = { id: "client", name: "Scoped", createdAt: "", grant: grant({ readOnly: true, preapprovedDestructive: false, actionNames: ["library.*", "note.*", "ui.context"], os: [] }) };
     const f = fixture(); const actions = new ExternalActions({ catalogue: f.service, credentials: { current: async () => client } });
