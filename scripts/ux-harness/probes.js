@@ -109,13 +109,17 @@
   const lines = (el) => {
     const kids = [...el.children].filter(visible);
     if (kids.length < 2) return 1;
-    const tops = [];
+    // A child on a new line sits wholly below another; a short action beside a two-line title
+    // block (top-aligned) shares its line.
+    const rows = [];
     for (const k of kids) {
       const r = k.getBoundingClientRect();
       const mid = r.top + r.height / 2;
-      if (!tops.some((t) => Math.abs(t - mid) < Math.max(6, r.height / 2))) tops.push(mid);
+      const row = rows.find((t) => Math.abs(t.mid - mid) < Math.max(6, r.height / 2) || (r.top < t.bottom - 2 && r.bottom > t.top + 2));
+      if (row) (row.top = Math.min(row.top, r.top)), (row.bottom = Math.max(row.bottom, r.bottom));
+      else rows.push({ mid, top: r.top, bottom: r.bottom });
     }
-    return tops.length;
+    return rows.length;
   };
 
   function layout(rootSel) {
