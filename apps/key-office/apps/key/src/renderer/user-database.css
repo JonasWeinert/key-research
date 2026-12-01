@@ -752,3 +752,9 @@
 .key-db-board-column > .key-db-board-add { flex: none; }
 /* Dense: board cards tighten with the rows (virtualised cards measure themselves). */
 :root[data-kx-mode="dense"] .key-ui-root .key-db-board-card.kui-button[data-size] { padding: 6px 8px; gap: 2px; }
+
+/* Database views keep their natural widths: equal-width tabs across a wide page read as a
+   stretched control. */
+.key-db-view-tabs .kui-otabs > .key-segmented {
+  flex: 0 1 auto;
+}
