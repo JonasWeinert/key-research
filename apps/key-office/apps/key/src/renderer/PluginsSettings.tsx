@@ -172,11 +172,12 @@ function PluginRow({ plugin, onOpen, onToggle, note }: { plugin: PluginManifest;
           <span>{plugin.name}</span>
           <small>{note ?? (needed.length && enabled ? `${plugin.description} ${list(needed.map(nameOf))} ${needed.length > 1 ? "need" : "needs"} it.` : plugin.description)}</small>
         </span>
-        <Icon name="chevronRight" size={10} className="kx-plugins-chevron" />
       </button>
+      {/* The value first, then the chevron (as macOS lists do); the whole row opens the page. */}
       <div className="kx-settings-control">
         <PluginSwitch plugin={plugin} onToggle={onToggle} />
       </div>
+      <Icon name="chevronRight" size={10} className="kx-plugins-chevron" aria-hidden="true" />
     </div>
   );
 }
