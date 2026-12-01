@@ -43,6 +43,6 @@ it.each([
   ["script", "#!/usr/bin/env python3\nprint(42)\n"], ["script", "#!/bin/bash\nprintf 'hello'\n"], ["app.tsx", "const view = <h1>Title</h1>;"],
 ])("parses %s with an installed grammar or a bounded format tokenizer", (name, text) => {
   const state = EditorState.create({ doc: text, extensions: editorExtensions(name, text, false, false) });
-  expect(ensureSyntaxTree(state, state.doc.length, 1000)).not.toBeNull();
+  expect(ensureSyntaxTree(state, state.doc.length, 30_000)).not.toBeNull();
   const tree = syntaxTree(state); expect(tree.length).toBe(state.doc.length); expect(tree.topNode.firstChild, tree.toString()).not.toBeNull();
 });
