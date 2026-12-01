@@ -1980,6 +1980,55 @@ html:not(.kx-vibrancy) .key-sidebar-slot {
     gap: 8px;
   }
 }
+/* A narrow pane (the 20 % split): one column of compact tiles, the activity banner stacks its
+   button under the text, and nothing is wider than the pane. */
+@container (max-width: 520px) {
+  .kx-home-inner {
+    padding: 24px 16px 40px;
+  }
+  .kx-home-hero h1 {
+    font-size: var(--kx-font-size-title1, 22px);
+  }
+  .kx-home-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .kx-home-actions button {
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .kx-home-actions strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .kx-home .kx-activity-banner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 12px;
+    min-width: 0;
+    padding: 12px;
+  }
+  .kx-home .kx-activity-banner-text strong {
+    display: block;
+  }
+  .kx-home .kx-activity-banner-text strong span {
+    margin-left: 6px;
+  }
+  .kx-home .kx-activity-pause {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .kx-home .kx-section-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .kx-home .kx-cover-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr));
+    gap: 20px 12px;
+  }
+}
 
 /* Shared status dot */
 .kx-status-dot {
