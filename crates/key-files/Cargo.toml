@@ -3,7 +3,7 @@ name = "key-files"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Headless connected-folder file editing and execution operations"
+description = "The kernel files service: confined connected-file reads and saves, and the raw PTY"
 
 [workspace]
 

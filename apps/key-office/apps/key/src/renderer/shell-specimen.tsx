@@ -55,6 +55,8 @@ export const shellSpecimens = {
   // A linked folder open in the sidebar and its text file in a file tab (org.key.files' gate), on
   // the package's specimen fixture (plugins/org.key.files/specimen/shell.ts).
   "shell-files": shell("file", packageShellContent("file")),
+  // The same file at 800 px: its actions leave the row for the More menu instead of overlapping.
+  "shell-files-800": shell("file", packageShellContent("file")),
   // The activity bar in a note's tab: the library's Pages shows as Notes, and as Pages with notes off.
   "shell-activity-bar": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} /> },
   "shell-activity-bar-notes-off": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} notesOff /> },

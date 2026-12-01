@@ -13,6 +13,7 @@ import { fileCommands } from "./commands";
 import { registerSurfaceCommands } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
 import { openFolderTerminal } from "./folder-terminal";
 import OpenIn from "./OpenIn";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import MarkdownFileEditor from "./MarkdownFileEditor";
 import ConnectedTextFile from "./ConnectedTextFile";
 import "./linked-folders.css";
@@ -79,18 +80,37 @@ export default function LinkedFileView({ invoke, workspaceId, fileId }: { invoke
             {folderName || "Linked folder"}
             {dir && <strong>/ {dir}</strong>}
           </span>
-          <span className="kx-spacer" />
-          {!file.missing && <button data-command-id="files.terminal" className="kx-icon-button" onClick={() => void commands.find(c => c.id === "files.terminal")?.run()} title="Open terminal here">Terminal</button>}
-          {!file.missing && <OpenIn path={file.absPath} />}
-          <span className="kx-note-saved" aria-live="polite">
-            {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
-          </span>
-          <button className="kx-icon-button" title="Open in default app" aria-label="Open in default app" onClick={() => void commands.find(c => c.id === "files.openDefault")?.run()}>
-            <Icon name="external" size={14} />
-          </button>
-          <button className="kx-icon-button" title="Reveal in Finder" aria-label="Reveal in Finder" onClick={() => void commands.find(c => c.id === "files.reveal")?.run()}>
-            <Icon name="folder" size={14} />
-          </button>
+          {/* The file's actions: on a narrow page the size line, then Terminal's label, then Open
+              in leave the row for the More menu, so nothing is drawn over anything else. */}
+          <OverflowToolbar label="File actions" className="kx-linked-file-tools">
+            {!file.missing && (
+              <OverflowItem id="terminal" priority={2} collapse="icon" label="Open terminal here" icon={<Icon name="display" size={13} />}>
+                <button data-command-id="files.terminal" className="kx-linked-file-tool" onClick={() => void commands.find(c => c.id === "files.terminal")?.run()} title="Open terminal here">
+                  <Icon name="display" size={13} /> <span data-ovf-label>Terminal</span>
+                </button>
+              </OverflowItem>
+            )}
+            {!file.missing && (
+              <OverflowItem id="open-in" priority={3} label="Open in…">
+                <OpenIn path={file.absPath} />
+              </OverflowItem>
+            )}
+            <OverflowItem id="size" priority={4} label="Size" menu={[]}>
+              <span className="kx-note-saved" aria-live="polite">
+                {[formatSize(file.size), file.indexed ? "Searchable" : ""].filter(Boolean).join(" · ")}
+              </span>
+            </OverflowItem>
+            <OverflowItem id="open" priority={0} label="Open in default app" icon={<Icon name="external" size={13} />}>
+              <button className="kx-icon-button" title="Open in default app" aria-label="Open in default app" onClick={() => void commands.find(c => c.id === "files.openDefault")?.run()}>
+                <Icon name="external" size={14} />
+              </button>
+            </OverflowItem>
+            <OverflowItem id="reveal" priority={0} label="Reveal in Finder" icon={<Icon name="folder" size={13} />}>
+              <button className="kx-icon-button" title="Reveal in Finder" aria-label="Reveal in Finder" onClick={() => void commands.find(c => c.id === "files.reveal")?.run()}>
+                <Icon name="folder" size={14} />
+              </button>
+            </OverflowItem>
+          </OverflowToolbar>
         </header>
         <h1 className="kx-linked-file-title">{file.name}</h1>
         {file.missing && <p className="kx-linked-file-banner">This file is not in its folder any more, or the folder is offline. Links to it come back when it does.</p>}

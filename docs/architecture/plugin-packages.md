@@ -684,8 +684,11 @@ and terminal tabs, the text and code editor (CodeMirror, `editor-config`), the t
 runs, Open in, the sidebar's linked folders, a linked file's page and `linked-files` (`ui/`); the
 watcher (`main/watcher.ts`, started and stopped by `main/plugin.ts`); the files specimen
 (`specimen/`, built by `apps/key/files-specimen.vite.config.ts`) and `specimen/shell.ts` for the
-`shell-files` shell specimen; their tests. `key-files` stays the kernel's (file storage,
-confinement and the PTY itself), as the layer map has it; it gained `Terminals::close_all`.
+`shell-files` shell specimen; their tests. Following the rule that native OS interfaces are the
+kernel's and the features using them plugins (lead, follow-up): `key-files` keeps storage,
+confinement and the raw PTY (`pty::Pty`: spawn in a folder, write, resize, bounded read, exit, kill
+on drop); the terminal registry (owners, ids, limits, polling: `terminals.rs`), run plans
+(`runner.rs`) and run environments (`environments.rs`) are the package's.
 
 The data is the library's shared rows in key-store (`linked.rs`): search, links, backlinks,
 duplicates and documents read them, so they stay there and the plugin answers the commands over
@@ -694,12 +697,13 @@ Documents folder, a new `store_document_get` (`library.document.get`: a filed do
 linked file's id, for the sidebar's filed documents and `[[` links to them) and
 `store_document_listed` (main's workspace drop lists a copied document without the plugin). The
 plugin reaches the indexer through `library.indexer` (`wake`, and a new `prioritize`) and a linked
-PDF's source through `library.files` (`importFile`). Its commands schedule themselves
-(`scheduling.commands`); `priority.rs` no longer names them. Main's half follows the folders a
+PDF's source through `library.files` (`importFile`). All 23 of its commands schedule themselves
+(`scheduling.commands`); `priority.rs` and `scheduler_host.rs` no longer name them, and the
+library's file names, mirror and project-folder scans are declared in its own manifest the same way. Main's half follows the folders a
 command changed through a new `MainPluginContext.onCommand` (the actions' completion hook and the
 Documents folder call `MainPlugins.commandCompleted`) and watches `shownWorkspaces()` (new).
 
-What the old manifest owned but is the library's moved there (`org.key.library`, lead to confirm):
+What the old manifest owned but is the library's moved there (`org.key.library`, confirmed by the lead):
 file names and the readable mirror (Settings › Files, "Rename file…"), the Markdown export and its
 status item, the window's file drop, the tracked-file sheet, `actions-files.ts`, `source-move` and
 `source-move-look`, and their actions (`library.fileNames.*`, `.fileMirror.*`, `.entries.*`,
