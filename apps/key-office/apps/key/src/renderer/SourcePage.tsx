@@ -33,7 +33,7 @@ import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api
 import { setItemDrag } from "./item-links";
 import { itemAttrs } from "./item-ui";
 import { readAppearance } from "./page-appearance";
-import { SavePageOffer, saveSourceWebPage } from "./source-web-page";
+import type { WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
 import { FullTextList, KeptPageOffer, ReviewLinks, useFullTexts } from "./source-full-texts";
 import { toast } from "./item-actions";
 import { EXTENSION_HINT, browseForPdf, extensionAction, findPdf as findPdfFor, findPdfMessage, findingPdfLabel, needsExtension, useAccessBrowser, useFindPdfRun, type FindPdfResult } from "./find-pdf";
@@ -133,6 +133,9 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   // Filled cells' marks, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
   const CitationKeyRow = useSeam<CitationKeysSeam>("org.key.citations.keys")?.CitationKeyRow;
+  // A saved web page's reader and keeping a reference's page (org.key.web): while web is off a
+  // saved page is a plain source, opened as its file.
+  const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
   const [updating, setUpdating] = useState<false | "lookup" | "conflicts">(false);
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
@@ -440,7 +443,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
     setError("");
     setSavingPage(true);
     try {
-      const next = await saveSourceWebPage(invoke, workspaceId, sourceId, reader);
+      if (!webReader) return;
+      const next = await webReader.saveSourceWebPage(invoke, workspaceId, sourceId, reader);
       setPdfMissing(false);
       setSource(next);
       side?.onChanged(next);
@@ -493,9 +497,11 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const managed = !!source.filePath && MANAGED_FILE.test(source.filePath);
   const isPdf = !!source.filePath && source.kind === "pdf";
   const isSavedPage = !!source.filePath && source.kind === "web";
+  /** A saved page read in its reader (org.key.web is on). */
+  const readable = isSavedPage && !!webReader;
   // A saved page is full text too; a PDF may still come for it (it then becomes primary).
   const hasPdf = isPdf || fullTexts.some((f) => f.kind === "pdf");
-  const readPage = (annotationId?: string) => void import("./web-page-open").then(({ openWebPage }) => openWebPage(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId }));
+  const readPage = (annotationId?: string) => void webReader?.openWebPage(workspaceId, sourceId, annotationId ? { annotationId } : undefined, source.title, docked ? {} : { placement: "split", fromViewId: viewId });
   const pageNote = page?.body ?? "";
   /** The PDF on its own: jumps to it when it is already open anywhere. */
   const openReaderTab = () =>
@@ -520,7 +526,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const reindex = () => void libraryAction("search.index.control", { action: "reindex", ids: [sourceId], workspaceId }).then(() => void loadSource());
   /** The file card opens the file in its reader: the PDF (beside this page, or its tab when docked
    *  beside it already), the saved web page, or any other file in its own app. */
-  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : isSavedPage ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
+  const openFile = !source.filePath ? undefined : isPdf ? (docked ? openReaderTab : openReader) : readable ? () => readPage() : () => void openFileInKey(source.filePath!, workspaceId);
 
   // Everything between the title and the highlights folds under "Details" (see ItemPage).
   const details = (
@@ -643,8 +649,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                     role: "button",
                     tabIndex: 0,
                     "data-openable": true,
-                    title: isPdf ? "Read the PDF" : isSavedPage ? "Read the saved page" : "Open the file",
-                    "aria-label": isPdf ? "Read the PDF" : isSavedPage ? "Read the saved page" : "Open the file",
+                    title: isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
+                    "aria-label": isPdf ? "Read the PDF" : readable ? "Read the saved page" : "Open the file",
                     onClick: (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, a") && openFile(),
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
@@ -707,7 +713,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                 )}
                 {openFile && (
                   <span className="kx-file-card-open" aria-hidden="true">
-                    {isPdf || isSavedPage ? "Read" : "Open"}
+                    {isPdf || readable ? "Read" : "Open"}
                     <Icon name="chevronRight" size={11} />
                   </span>
                 )}
@@ -789,7 +795,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               <Icon name="book" size={13} />
               <span className="kx-page-action-label">Read</span>
             </button>
-          ) : isSavedPage ? (
+          ) : readable ? (
             <button className="kx-page-action" onClick={() => readPage()} title="Read the saved page beside this one" aria-label="Read">
               <Icon name="book" size={13} />
               <span className="kx-page-action-label">Read</span>
@@ -936,8 +942,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           </div>
         )}
         {!source.filePath && <KeptPageOffer invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onSaved={() => void loadSource()} onKept={setKeptPage} />}
-        {(savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
-          <SavePageOffer busy={savingPage} invoke={invoke} onSave={(reader) => void saveWebPage(reader)} />
+        {webReader && (savingPage || (pdfMissing && !keptPage && !source.filePath && (source.doi || source.url))) && (
+          <webReader.SavePageOffer busy={savingPage} invoke={invoke} workspaceId={workspaceId} onSave={(reader) => void saveWebPage(reader)} />
         )}
 
         {highlights.length > 0 && (
@@ -969,7 +975,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
                           <Icon name="book" size={11} /> Show in PDF
                         </button>
                       )}
-                      {isSavedPage && (
+                      {readable && (
                         <button onClick={() => readPage(h.id)}>
                           <Icon name="globe" size={11} /> Show on page
                         </button>

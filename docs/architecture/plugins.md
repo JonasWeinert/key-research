@@ -95,7 +95,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
 | Files and terminal UI | `renderer/files/`, `LinkedFolders.tsx`, `LinkedFileView.tsx` | core | `org.key.files` |
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
-| Web reader and web search † | `WebPageReader.tsx`, `web-search.ts`, `WebResults.tsx` | core | `org.key.web` |
+| Web reader and web search † | `plugins/org.key.web` (package: `ui/`, `main/`; the web search engine stays in the host) | core | `org.key.web` |
 | Library (lists, inbox, tags, collections, duplicates, entities, relation map) | `ReferenceLibrary.tsx`, `LibraryTable.tsx`, `InboxPage.tsx`, `Tag*.tsx`, `DuplicatesView.tsx`, `EntityPage.tsx`, `RelationMap.tsx`, `WorkspaceContent.tsx` | app | `org.key.library` |
 | Reading list | `plugins/org.key.reading` (package: `crates/key-reading`, `main/`, `ui/`); its shared rows in `key-store/src/reading.rs` | app | `org.key.reading` (provides `org.key.reading.status`, `.events`, `.list`) |
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |

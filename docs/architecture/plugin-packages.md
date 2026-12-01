@@ -586,3 +586,84 @@ list no notes (their places in folders are kept: `keepDormant`, `sidebar-tree.ts
 no note, links to notes describe them as turned off, review's Insert sheet has no Note target,
 quick capture keeps typed text and says Notes is off. Notes stay, with their links, mentions and
 citations, and are still found by search.
+
+## 22. org.key.web
+
+A core package, switchable as §20 sets out. Moved: web search's renderer half (`web-search.ts`, `WebResults`,
+`WebPreview`, `WebAddButton`, `web-engines`), the saved page's reader (`WebPageReader`,
+`WebReaderPanel`, `web-reader-references`, `web-anchors`, `web-highlight-markers`,
+`web-page-open`), keeping a reference's web page (`source-web-page`), a browser tab's bar
+(`BrowserBar`, `WebSaveButton`) and a web PDF's control (`WebPdfControl`), Key Settings › Web &
+browser (`WebSearchSettings`, `BrowserSettings`, a contributed page right after Privacy &
+network), the shapes the host answers with (`shared/web-search.ts` is `ui/web-hits.ts`,
+`shared/web-filters.ts` is `ui/web-filters.ts`), the reader specimen (`specimen/`) and their tests.
+
+- **Actions.** Twelve person-only `web.*` actions (`"target": "main"`): `web.providers`,
+  `.search`, `.searchCancel`, `.merge`, `.filters` and the reader's `web.page.html`, `.page.fetch`,
+  `web.reflow.document`, `.resource`, `.locate`, `.project` and `web.references.detect`. The
+  package's `main/plugin.ts` runs each as the host command it was (`WEB_COMMANDS`; a merge goes in
+  the binary frame, `MainPluginContext.invoke` takes `{ binary }`). The renderer calls them from
+  `ui/actions.ts`; it makes no raw `web_*`, `saved_page_*` or `store_web_*` call for the area. They
+  are person-only because they were never in the public catalogue (`docs/api` is unchanged).
+- **Stayed in the host and main.** The Rust (`crates/key-desktop-host/src/web_search`: providers,
+  filters, merging, caching, the keyed fallback; `web_reflow_commands.rs`) stays the host's: it is
+  also Find PDF, identifier lookups and the `web.openalex` and `web.identifiers` seams feeds and
+  review use while web is off. Main's `main/web-search/` (Find PDF through the person's browser,
+  adding works) and `main/web-sources.ts` (saving a browser tab's page) stay main's, still owned
+  by org.key.web through `owns.paths`; `web_find_pdf*`, `web_add_to_library`,
+  `web_add_identifiers` and `web_read_identifiers` are the library's and Find PDF's.
+- **Seams it provides.** `org.key.web.search` (`ui/api.ts`: the hooks and parts the search page
+  and the search picker draw web search with) and `org.key.web.reader` (open a saved page or a
+  search hit in it, the Save web page offer, a web PDF's control), beside `org.key.web.browserBar`.
+  A consumer that calls the seam's hooks draws its body again when the seam comes or goes
+  (`key={webUi ? "web" : "local"}`), so its hooks stay the same while it is shown.
+- **Seams it uses** (added, additively, by their providers): `org.key.pdf.reading` (reading mode,
+  its popovers and preference), `org.key.pdf.find` (`findPdfAfterAdd`), `org.key.library.works`
+  (Add to Inbox, library matches, a reader's cited works, adding a cited work),
+  `org.key.library.annotations` (a highlight's text and uses), `org.key.citations.copy`
+  (references and quotes to the clipboard, a cited work's card), `org.key.notes.editing`
+  (`openNoteAt`), `org.key.search.text` (lit-up words, a reader's analysis) and
+  `org.key.files.sourceMove` (`addWorkToLibrary`, `webLookEntry`), all through `ui/deps.tsx`,
+  where each part draws or does nothing while its provider is off. The reader specimen loads the
+  shell's plugin index for them.
+- **Turned off.** Its actions are refused (`plugin_disabled`), main's handlers go; the search page
+  has no Web pill and searches the workspace (the search picker no Online tab or "Search online"
+  row), the reader's tab and panel, a browser tab's bar and Key Settings › Web & browser leave. A
+  saved web page stays in the library as a plain source: its page offers no Read or Show on page
+  and opens as its file; notes open it as a source; Find PDF still offers to save a page through
+  the host's own copy. Turning it on brings all of it back. Tests: `tests/disable.test.tsx` (4) and
+  `crates/key-kernel/tests/web_package.rs` (2).
+
+## 23. org.key.ai
+
+A core package, switchable as §20 sets out. Moved: main's AI service (`main/ai/client.ts`,
+`providers.ts`, `service.ts` are `main/`, its tests `tests/client.test.ts`), Key Settings › AI
+assistant (`AiSetup`, a contributed page after Services & API keys), the on-device models' group
+(`models-ui`), download card and sidebar line (`model-progress`), and their help texts
+(`ui/help.ts`). Onboarding's model choice keeps its own small stylesheet (`onboarding-models.css`).
+
+- **Actions.** Seventeen person-only `ai.*` actions (`"target": "main"`): `ai.status`,
+  `.estimateCost`, `.describeFormula`, `.suggestTagMerges`; the provider settings `ai.providers`,
+  `.choose`, `.setKey`, `.removeKey`, `.setBaseUrl`, `.setModel`, `.test`, `.models`,
+  `.openKeyPage`, which are also `shellOnly` (Key Settings, never a view); and the on-device
+  models' `ai.localModels.list`, `.download`, `.remove`, `.import`, which run the host's
+  `store_model*` commands. `main/plugin.ts` maps each to what answered the raw command before
+  (`AI_COMMANDS`, `MODEL_COMMANDS`); the renderer calls them from `ui/actions.ts`.
+- **Keys.** They stay in the kernel's sealed secret store. Main lends the plugin
+  `org.key.shell.ai`: the settings file where it always was (`<userData>/ai-settings.json`, so
+  nothing is lost), the store limited to `ai:<provider>` names (anything else throws), the
+  browser and the status bar. The renderer sees whether a key is set and its last four characters.
+- **Seams it provides.** `org.key.ai.completion` (main: `ask`, `status`, `ready`, `cost`), now
+  provided by the plugin itself, so it leaves with it; `org.key.ai.assist` (renderer: status,
+  costs, a drafted formula, tag merges) for databases' formula builder and fill's sheet and cells;
+  `org.key.ai.models` (`LocalModels` for Settings › Search & indexing, `ModelDownloadCard` for Home
+  and the library), types in `ui/api.ts`.
+- **Stayed.** `crates/key-models` and the host's `models_commands.rs`: search and PDF analysis link
+  the model store to find and load their models and start their own downloads (see the tracker).
+  The model card's styles are the shell's (`native.css`), as before.
+- **Turned off.** Its actions are refused and main's handlers and `org.key.ai.completion` go;
+  Settings › AI assistant, the models group, the model card and sidebar line leave; a formula has
+  no "Describe it in words"; fill's sheet says AI providers is turned off for AI recipes (rule
+  recipes run), its driver and the review's AI actions answer the same, and the review draws no AI
+  buttons. Keys and `ai-settings.json` stay. On again, all of it returns. Tests:
+  `tests/disable.test.tsx` (4) and `crates/key-kernel/tests/ai_package.rs` (2).
