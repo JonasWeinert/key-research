@@ -1152,7 +1152,8 @@ function ResearchRows({ source, graph, onEnrich }: { source: Source; graph?: Sou
             </span>
           )),
         )}
-      {row(
+      {/* With Metadata off and nothing found, there is nothing to say or offer here. */}
+      {(onEnrich || looking || source.openalexId || provenance || status === "not_found" || status === "failed") && row(
         "OpenAlex",
         <span className="kx-enrich-line">
           {looking ? (

@@ -117,6 +117,12 @@ function MetadataUpdate({ host }: Props) {
 function SourceRetracted({ host }: Props) {
   return <div className="b1-specimen-source"><SourcePage invoke={host.invoke} workspaceId={specimenWorkspace} sourceId={specimenRetractedId} side={{ onClose: noop, onOpenPage: noop, onChanged: noop, onAgentFill: noop }} /></div>;
 }
+/** The same page while org.key.metadata is off: what was found stays (the notice, the fields),
+ *  nothing that asks OpenAlex or Crossref is offered. */
+function SourceMetadataOff({ host }: Props) {
+  turnOff("org.key.metadata");
+  return <SourceRetracted host={host} />;
+}
 function AppMenu({ host }: Props) {
   return <><LibraryList host={host} /><button className="b1-specimen-menu-trigger kx-button" onClick={event => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -147,6 +153,7 @@ export const actionSpecimenBuilders = {
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
   "metadata-update": MetadataUpdate,
   "source-retracted": SourceRetracted,
+  "source-metadata-off": SourceMetadataOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

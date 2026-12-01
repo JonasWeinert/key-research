@@ -20,5 +20,6 @@
   "workspace-settings-citations": { "selector": ".kx-settings", "text": "Auto-export", "steps": [{ "settle": 300 }] },
   "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
   "metadata-update": { "selector": "aside[role=dialog]", "text": "Journal of Sleep and Learning", "steps": [{ "settle": 300 }] },
-  "source-retracted": { "selector": ".kx-retracted", "text": "Retraction notice" }
+  "source-retracted": { "selector": ".kx-retracted", "text": "Retraction notice" },
+  "source-metadata-off": { "selector": ".kx-retracted", "text": "Retraction notice", "steps": [{ "settle": 300 }] }
 }
