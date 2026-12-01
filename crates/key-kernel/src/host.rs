@@ -426,6 +426,9 @@ struct SchedulerAction {
     name: String,
     #[serde(default = "empty")]
     params: Value,
+    /// Who asked (main passes it on): `scheduler.job.run` runs the calling plugin's own job.
+    #[serde(default)]
+    caller: Option<Caller>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -694,6 +697,13 @@ impl Host {
                     "scheduler.plugin.unload" => k.control(control("unload")?)?,
                     "scheduler.limits.set" => k.control(control("limits")?)?,
                     "scheduler.resident.set" => k.control(control("resident")?)?,
+                    "scheduler.job.run" => {
+                        let Some(Caller::Plugin { plugin_id }) = &r.caller else {
+                            return Err("invalid_params: Only a plugin runs its own jobs".into());
+                        };
+                        let job = r.params.get("job").and_then(Value::as_str).unwrap_or_default().to_string();
+                        return Ok(json!({"queued": k.run_job_now(plugin_id, &job)?}));
+                    }
                     "scheduler.residency.set" => {
                         let target = r.params.get("databaseId").or_else(|| r.params.get("target")).and_then(Value::as_str).unwrap_or_default().to_string();
                         let state = r.params.get("state").and_then(Value::as_str).unwrap_or("putAway").to_string();

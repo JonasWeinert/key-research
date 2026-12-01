@@ -40,11 +40,11 @@ it("hides its tile and settings while it is off, keeps the other managers, and b
   expect(surfaces()).toEqual({ add: ["endnote"], settings: true });
 });
 
-it("stops main's sync timer with the plugin and starts it again", async () => {
+it("runs its sync as the scheduler's job, asks for a run when a window gets focus, and stops with the plugin", async () => {
   vi.useFakeTimers();
   const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
   const { default: plugin } = await import("../main/plugin");
-  const replyAs = vi.fn(async () => ({ ok: true, result: { ran: false } }));
+  const replyAs = vi.fn(async (_caller: unknown, name: string) => ({ ok: true, result: name === "scheduler.job.run" ? { queued: true } : { ran: false } }));
   // One workspace has synced before: its host keeps the sync's state.
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");
@@ -55,19 +55,35 @@ it("stops main's sync timer with the plugin and starts it again", async () => {
   const broadcast = vi.fn(async () => undefined);
   const plugins = new MainPlugins([plugin]);
   await plugins.activate(() => ({ catalogue: { replyAs }, workspaceFolders: async () => [{ id: "w1", root }], broadcast }) as never);
-
-  await vi.advanceTimersByTimeAsync(30_000);
-  expect(replyAs).toHaveBeenCalledWith({ kind: "plugin", pluginId: ID }, "library.endnote.sync", expect.objectContaining({ workspaceId: "w1" }), { background: true });
+  const syncs = () => replyAs.mock.calls.filter((c) => c[1] === "library.endnote.sync");
+  const asks = () => replyAs.mock.calls.filter((c) => c[1] === "scheduler.job.run");
+  // No timer of its own: the scheduler's job runs it (manifest `sync`, every 30 s, no grace).
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(syncs()).toHaveLength(0);
+  expect(await plugins.runAction("library.endnote.syncAll", {})).toEqual({ synced: 0 });
+  expect(syncs()[0]).toEqual([{ kind: "plugin", pluginId: ID }, "library.endnote.sync", expect.objectContaining({ workspaceId: "w1" }), { background: true }]);
+  // A window gets focus: within five seconds of the last run nothing is asked; after, the
+  // scheduler is asked to run the job now, as the plugin.
+  const focus = electron.app.on.mock.calls.findLast((c) => c[0] === "browser-window-focus")![1] as () => void;
+  focus();
+  expect(asks()).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(5_000);
+  focus();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asks()).toEqual([[{ kind: "plugin", pluginId: ID }, "scheduler.job.run", { job: "sync" }, { background: true }]]);
+  // Without the scheduler (the kernel is restarting), focus still syncs, here.
+  replyAs.mockImplementationOnce(async () => { throw new Error("kernel down"); });
+  await vi.advanceTimersByTimeAsync(5_000);
+  const before = syncs().length;
+  focus();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(syncs().length).toBe(before + 1);
   await plugins.stateChanged({ id: ID, state: "disabled" });
-  expect(electron.app.off).toHaveBeenCalledWith("browser-window-focus", expect.any(Function));
+  expect(electron.app.off).toHaveBeenCalledWith("browser-window-focus", focus);
   expect(plugins.running).toBe(false);
-
-  replyAs.mockClear();
-  await vi.advanceTimersByTimeAsync(30_000 * 4);
-  expect(replyAs).not.toHaveBeenCalled();
+  await expect(plugins.runAction("library.endnote.syncAll", {})).rejects.toThrow(/not running/);
   await plugins.stateChanged({ id: ID, state: "enabled" });
-  await vi.advanceTimersByTimeAsync(30_000);
-  expect(replyAs).toHaveBeenCalled();
+  expect(await plugins.runAction("library.endnote.syncAll", {})).toEqual({ synced: 0 });
   await plugins.stop();
   vi.useRealTimers();
 });

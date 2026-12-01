@@ -2,6 +2,7 @@
 //! shown view or a due job; idle unload (the most recently used stay warm); resident slots the
 //! user grants; scheduled jobs woken at a good time; pause and resume.
 use crate::{Class, Error, Ms, Pressure, ScheduledJob, Scheduler, pattern_matches};
+use key_plugin_api::{JobGrace, JobScope};
 use serde::{Deserialize, Serialize};
 
 /// Why a plugin was loaded (the monitor's "last activation reason").
@@ -53,6 +54,8 @@ pub(crate) struct JobState {
     /// When the job itself asked to run next (an adaptive pace), instead of a period after its
     /// last run.
     pub next_at: Option<Ms>,
+    /// Its plugin asked to run it now (`run_now`): it runs at the next tick, whatever its grace.
+    pub requested: bool,
 }
 
 /// The shortest and longest wait a job may ask for after a run (`job_done_next`).
@@ -61,7 +64,7 @@ pub const JOB_NEXT_MAX: Ms = 7 * 24 * 3_600_000;
 
 impl JobState {
     pub fn new(job: ScheduledJob, now: Ms) -> Self {
-        Self { job, last_run: None, since: now, running: false, next_at: None }
+        Self { job, last_run: None, since: now, running: false, next_at: None, requested: false }
     }
     /// When it is due: the time it asked for, else a period after its last run; test mode's
     /// shorter cadence caps either.
@@ -72,20 +75,30 @@ impl JobState {
         test_cadence.map_or(due, |c| due.min(last + c))
     }
 
-    /// When the ledger will wake it, as things stand: at once while the user is away (or in
-    /// test mode), else after its grace. None while it runs or while pressure holds jobs back.
+    /// When the ledger will wake it, as things stand: at once when its plugin asked for it or
+    /// when it has no grace, at once while the user is away (or in test mode), else after its
+    /// grace. None while it runs or while pressure holds jobs back.
     pub(crate) fn next_run(&self, signals: &crate::Signals, test_cadence: Option<Ms>) -> Option<Ms> {
-        if self.running || signals.pressure() == Pressure::Critical {
+        if self.running {
             return None;
         }
         let due = self.due_at(test_cadence);
+        if self.requested {
+            return Some(0);
+        }
+        if self.job.grace == JobGrace::None {
+            return Some(due);
+        }
+        if signals.pressure() == Pressure::Critical {
+            return None;
+        }
         if test_cadence.is_some() || signals.borrowing() {
             return Some(due);
         }
         if signals.pressure() != Pressure::None {
             return None;
         }
-        Some(due + job_grace(self.job.every_secs, signals.on_power && !signals.low_power_mode))
+        Some(due + job_grace_for(self.job.every_secs, self.job.grace, signals.on_power && !signals.low_power_mode))
     }
 }
 
@@ -97,6 +110,8 @@ pub struct JobWake {
     pub job: String,
     pub action: String,
     pub class: Class,
+    /// In each running workspace, or once for the app.
+    pub scope: JobScope,
 }
 
 /// What a tick asks of the process: plugins to unload, jobs to run, work to yield.
@@ -108,11 +123,20 @@ pub struct Tick {
 }
 
 /// How long a due job may wait for the user to step away before it runs anyway: half its
-/// period, at least a minute (or its period, for a job that runs more often than that), at
-/// most six hours. On battery it waits four times as long.
+/// period, at least a minute, at most six hours. On battery it waits four times as long.
 pub fn job_grace(every_secs: u32, on_power: bool) -> Ms {
+    job_grace_for(every_secs, JobGrace::Default, on_power)
+}
+
+/// A job's grace by its manifest's `grace`: the default above; one period (a job under a
+/// minute that opted in to keep its pace); or none (it runs when due, as a timer did).
+pub fn job_grace_for(every_secs: u32, grace: JobGrace, on_power: bool) -> Ms {
     let period = u64::from(every_secs) * 1000;
-    let base = (period / 2).clamp(period.min(60_000), 6 * 3_600_000);
+    let base = match grace {
+        JobGrace::Default => (period / 2).clamp(60_000, 6 * 3_600_000),
+        JobGrace::Period => period.min(6 * 3_600_000),
+        JobGrace::None => return 0,
+    };
     if on_power { base } else { base * 4 }
 }
 
@@ -229,6 +253,7 @@ impl Scheduler {
         let account = self.account_mut(plugin)?;
         if let Some(state) = account.jobs.iter_mut().find(|j| j.job.id == job) {
             state.running = false;
+            state.requested = false;
             state.last_run = Some(now);
             state.next_at = next_in.map(|ms| now + ms.clamp(JOB_NEXT_MIN, JOB_NEXT_MAX));
         }
@@ -237,6 +262,20 @@ impl Scheduler {
             account.totals.errors += 1;
         }
         Ok(())
+    }
+
+    /// The plugin asks to run its job `job` now (a window got focus, say): it runs at the next
+    /// tick, whatever its grace or the Mac's state; not while the person paused the plugin.
+    /// Answers whether it was queued: not while it runs already (that run covers it).
+    pub fn run_now(&mut self, plugin: &str, job: &str) -> Result<bool, Error> {
+        let account = self.account_mut(plugin)?;
+        let paused = account.user_paused;
+        let state = account.jobs.iter_mut().find(|j| j.job.id == job).ok_or(Error::NoSuchJob)?;
+        if state.running || paused {
+            return Ok(false);
+        }
+        state.requested = true;
+        Ok(true)
     }
 
     /// When the next job would be woken, as things stand (never before `now`): what a caller
@@ -266,17 +305,12 @@ impl Scheduler {
                 continue;
             }
             for state in account.jobs.iter_mut() {
-                if state.running || now < state.due_at(test_cadence) {
-                    continue;
-                }
-                let waited = now - state.due_at(test_cadence);
-                let shed = signals.pressure() != Pressure::None;
-                let ready = test_cadence.is_some() || signals.borrowing() || (!shed && waited >= job_grace(state.job.every_secs, signals.on_power && !signals.low_power_mode));
-                if signals.pressure() == Pressure::Critical || !ready {
+                if !state.next_run(&signals, test_cadence).is_some_and(|at| now >= at) {
                     continue;
                 }
                 state.running = true;
-                wakes.push(JobWake { plugin: account.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class });
+                state.requested = false;
+                wakes.push(JobWake { plugin: account.registration.plugin.clone(), job: state.job.id.clone(), action: state.job.action.clone(), class: state.job.class, scope: state.job.scope });
             }
         }
         for wake in &wakes {

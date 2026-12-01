@@ -67,6 +67,48 @@ pub struct ScheduledJob {
     /// Extra conditions, e.g. `power.onBattery == false && network.online`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<When>,
+    /// How long a due job waits for the person to step away before it runs anyway.
+    #[serde(default, skip_serializing_if = "JobGrace::is_default")]
+    pub grace: JobGrace,
+    /// Where it runs: in each running workspace (default), or once for the app (main-side
+    /// actions that look after every workspace themselves).
+    #[serde(default, skip_serializing_if = "JobScope::is_default")]
+    pub scope: JobScope,
+}
+
+/// A due job's wait while the person is using the Mac.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum JobGrace {
+    /// Half its period, at least a minute, at most six hours (four times as long on battery).
+    #[default]
+    Default,
+    /// One period (four on battery), for a job that runs more often than once a minute and
+    /// should keep near its pace.
+    Period,
+    /// None: it runs as soon as it is due, like a timer, whatever the person or the Mac is
+    /// doing (only a pause the person sets holds it). For quick syncs that ran on timers.
+    None,
+}
+
+impl JobGrace {
+    fn is_default(&self) -> bool {
+        *self == JobGrace::Default
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum JobScope {
+    #[default]
+    Workspace,
+    App,
+}
+
+impl JobScope {
+    fn is_default(&self) -> bool {
+        *self == JobScope::Workspace
+    }
 }
 
 fn idle() -> Class {

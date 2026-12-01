@@ -642,6 +642,12 @@ export interface ScheduledJob {
   everySecs: number;
   class?: Class;
   when?: When | null;
+  /** While the person uses the Mac a due job waits: by default half its period, at least a
+   *  minute; `period` one period (a job under a minute that keeps its pace); `none` not at all
+   *  (first party: syncs that ran on timers). */
+  grace?: "default" | "period" | "none";
+  /** In each running workspace (default), or once for the app. */
+  scope?: "workspace" | "app";
 }
 
 // UI kit -----------------------------------------------------------------------------------
