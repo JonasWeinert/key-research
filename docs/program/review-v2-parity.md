@@ -264,10 +264,19 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 | `scripts/smoke-review*.cjs` (8) | v1; redo with the UI |
 | `docs/review-design.md`, `docs/review-sync.md` | superseded by review-v2.md and this map |
 
-## 7. Still to do on the engine side (this branch)
-- Move the journal-held data above into databases (extraction answers, v1-model RoB, GRADE).
-- CASP wording from the official checklists (pdftotext or the Word forms), verbatim, with licence
-  metadata, downloads gitignored.
-- Known limits: a single row opened with blind entries masked (`review.record` masks through the
-  engine; the database's own row read still needs `mask_person_cells` in the row path); formula
-  columns feeding analyses; R and Python runs on the scheduler ledger (kernel jobs and permits).
+## 7. Known limits (closed on this branch)
+| Limit | Now | Tests |
+|---|---|---|
+| A single row opened showed every blind entry | `database.row` takes `viewer`; blind person cells are masked as in windows (others counted; revealed to leads and arbiters); without a viewer every blind entry is hidden | `tests/host.rs` (row read as ann, lead, nobody) |
+| Formula columns could not feed analyses (rows were read unresolved and formula windows refused) | the review reads its databases through formula windows, so a formula column (a log odds ratio from four cells …) maps to an analysis role like any number | `extraction::formula_tests` |
+| R and Python runs were not on the scheduler ledger | each analysis job holds a background slot from start to finish through the host's `scheduler.jobs` seam (`scheduler_host::begin_job/finish_job`: the kernel's permits under Key, the local ledger on its own), booked to org.key.review | `analysis::runtime::ledger_tests`, `scheduler_host::tests::a_job_holds_a_slot_until_it_finishes` |
+
+## 8. Still to do on the engine side (this branch)
+- Move the journal-held data above into databases (extraction answers of v1 forms, the v1-model
+  RoB answers, GRADE ratings) and offer custom RoB tools in `review.rob.tools`/`.setup`.
+- CASP wording: there is no CASP package yet and no PDF text extractor on this Mac (pdftotext is
+  not installed; no permissive JS PDF library is in node_modules). Needs: the user's approval to
+  download CASP's official checklists (PDF or Word forms) into the gitignored
+  `rob-tools/downloads/casp-*`, then `rob-wording.mjs` gains PDF reading (key-pdfium's text, or
+  the Word forms through the existing .docx path) and CASP packages with licence metadata
+  (CC BY-NC-SA 4.0, verbatim).
