@@ -40,7 +40,7 @@ export type ReviewSpec = {
   title: string;
   createdAt: number;
   archived?: boolean;
-  databases: { records: string; extraction: string[]; rob: Record<string, string> };
+  databases: { records: string; extraction: string[]; rob: Record<string, string>; /** GRADE ratings, once an outcome is rated. */ grade?: string };
   team: Person[];
   protocol: Protocol;
   searches: Search[];

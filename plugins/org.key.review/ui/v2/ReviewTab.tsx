@@ -143,7 +143,7 @@ export function ReviewTab({ invoke, workspaceId, reviewId, viewId, active, calls
   const { reload } = review;
   useEffect(() => {
     if (!spec) return;
-    const ids = new Set([spec.databases.records, ...spec.databases.extraction, ...Object.values(spec.databases.rob)]);
+    const ids = new Set([spec.databases.records, ...spec.databases.extraction, ...Object.values(spec.databases.rob), ...(spec.databases.grade ? [spec.databases.grade] : [])]);
     const offs = [
       bridge().on?.("database-changed", (v) => {
         const e = v as { workspaceId?: string; databaseId?: string } | undefined;
@@ -380,7 +380,7 @@ export function DeleteReviewSheet({ spec, calls, viewId, workspaceId, onClose }:
                 .remove(spec.id)
                 .then(async () => {
                   if (also) {
-                    const ids = [spec.databases.records, ...spec.databases.extraction, ...Object.values(spec.databases.rob)];
+                    const ids = [spec.databases.records, ...spec.databases.extraction, ...Object.values(spec.databases.rob), ...(spec.databases.grade ? [spec.databases.grade] : [])];
                     await Promise.all(ids.map((databaseId) => bridge().action("database.delete", { workspaceId, databaseId }).catch(() => {})));
                   }
                   onClose();
@@ -397,7 +397,7 @@ export function DeleteReviewSheet({ spec, calls, viewId, workspaceId, onClose }:
       <p className="kx-review-prose">The review’s protocol, team, searches, analyses and outputs are deleted. Its databases (records, extraction and risk of bias) are your data and stay in the library unless you delete them too.</p>
       <label className="kx-review-check">
         <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
-        <span>Also delete its {1 + spec.databases.extraction.length + Object.keys(spec.databases.rob).length} databases</span>
+        <span>Also delete its {1 + spec.databases.extraction.length + Object.keys(spec.databases.rob).length + (spec.databases.grade ? 1 : 0)} databases</span>
       </label>
       {error && <p className="kx-review-field-error">{error}</p>}
     </Sheet>
