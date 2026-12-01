@@ -193,7 +193,10 @@
     const heading = el('h2', 'section-title', 'Save to'); heading.id = 'save-to-title'; destination.append(heading);
     // Library or reading list: the reading list is the library's "To read", so a collection still applies.
     const choiceNow = state.captureChoice ?? {};
-    if (draft.readingList === undefined && choiceNow.readingList) draft.readingList = true;
+    // Key's reading list turned off (its plugin): saved to the library, no choice offered.
+    const listOn = !state.readingListOff;
+    if (!listOn) delete draft.readingList;
+    else if (draft.readingList === undefined && choiceNow.readingList) draft.readingList = true;
     const where = el('div', 'segmented save-mode'); where.setAttribute('role', 'radiogroup'); where.setAttribute('aria-label', 'Save to');
     for (const [key, label] of [[false, 'Library'], [true, 'Reading list']]) {
       const option = el('button', 'segment', label); option.type = 'button'; option.setAttribute('role', 'radio'); option.dataset.readingList = String(key);
@@ -202,7 +205,7 @@
     }
     where.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const next = where.querySelector(`[data-reading-list="${String(!draft.readingList)}"]`); next.click(); next.focus(); });
     const drawMode = () => { for (const o of where.children) { const on = o.dataset.readingList === String(!!draft.readingList); o.setAttribute('aria-checked', String(on)); o.tabIndex = on ? 0 : -1; } };
-    drawMode(); const headRow = el('div', 'save-to-head'); heading.replaceWith(headRow); headRow.append(heading, where);
+    drawMode(); const headRow = el('div', 'save-to-head'); heading.replaceWith(headRow); headRow.append(heading); if (listOn) headRow.append(where);
     const picker = el('div', 'collection-picker');
     const current = el('button', 'collection-current'); current.type = 'button'; current.setAttribute('aria-expanded', 'false'); current.setAttribute('aria-controls', 'collection-list');
     const drawCurrent = () => {

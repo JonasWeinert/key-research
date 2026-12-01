@@ -1,41 +1,4 @@
-/* Reading status control and related sources (reading-ui.tsx). */
-
-.kx-reading-status {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border: 0.5px solid var(--kx-line-strong);
-  border-radius: var(--kx-radius-lg);
-  background: transparent;
-  color: var(--kx-text-2);
-  font: var(--kx-font-size-small) var(--kx-font);
-  white-space: nowrap;
-}
-.kx-reading-status:hover {
-  background: var(--kx-fill);
-}
-.kx-reading-status[data-status="reading"] {
-  color: var(--kx-accent);
-}
-.kx-reading-status[data-status="read"] {
-  color: var(--kx-green);
-}
-.kx-reading-status[data-compact] {
-  width: 22px;
-  padding: 0;
-  justify-content: center;
-  border-color: transparent;
-}
-.kx-reading-status[data-compact][data-status="unread"] {
-  color: var(--kx-text-3);
-}
-.kx-reading-summary {
-  color: var(--kx-text-3);
-  font-size: var(--kx-font-size-small);
-}
+/* A source page's related sources (related-sources.tsx). */
 
 .kx-related {
   margin-top: 28px;

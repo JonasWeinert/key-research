@@ -194,6 +194,12 @@ impl Plugins {
         self.entries.iter().any(|e| e.plugin.answers(command) && self.is_enabled(e.plugin.id))
     }
 
+    /// Whether a package answers a host command, on or off (an off one refuses it): the host
+    /// sends it to the packages rather than to an area that shares its name's family.
+    pub fn claims(&self, command: &str) -> bool {
+        self.entries.iter().any(|e| e.plugin.answers(command))
+    }
+
     /// Whether a running instance has work in flight.
     pub fn busy(&self) -> bool {
         self.entries.iter().any(|e| e.instance.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|i| i.busy()))
@@ -367,6 +373,8 @@ mod tests {
         plugins.set_disabled(&["org.key.echo".into()]);
         assert_eq!(plugins.dispatch("echo_say", &json!({})), Some(Err("Echo is turned off in Settings › Plugins".into())));
         assert!(matches!(plugins.prepare("echo.say", json!({ "workspaceId": "w1", "words": "hi" })), Some(Err(_))));
+        // Off, it still claims its commands (they are refused, not sent elsewhere).
+        assert!(plugins.claims("echo_say") && !plugins.answers("echo_say") && !plugins.claims("other_x"));
         plugins.set_disabled(&[]);
         assert_eq!(plugins.dispatch("echo_say", &json!({ "words": "again" })), Some(Ok(json!({ "said": "again" }))));
         assert_eq!(plugins.dispatch("other_x", &json!({})), None);

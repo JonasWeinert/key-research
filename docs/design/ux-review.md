@@ -126,8 +126,12 @@ surfaces. Harness counts before and after batch B are in the tracker's batch B r
 | P1-23 | Fixed (B) | The title column is pinned by default and draws an edge while the table scrolls under it |
 | P2-1, P2-2, P2-3, P2-4 (chevron order) | Fixed (A, B) | S4, S6 |
 | P2-9, P2-13, P2-14 | Fixed (B) | S7 |
-| P2-10 | Open | Board cards still show only the title |
-| P2-4 (full-width pill segmented control), P2-5 – P2-8, P2-11, P2-12, P2-15 – P2-18 | Open | Not in batch B's scope |
+| P2-10 | Fixed (B leftovers) | Cards show their fields under a two-line title (one line in Dense): option values as pills on one line, every other value named ("Sample size 20"), empty ones take no room. A view that never chose its fields shows the first three visible columns after the title (not the group column); the layout sheet shows them ticked |
+| P2-4 (full-width pill segmented control) | Fixed (B leftovers) | Settings › Plugins "Plugins / Activity" is an `OverflowTabs` sized to its labels, centred over the page |
+| S6 leftovers | Fixed (B leftovers) | "Add from library" (picker and "how much" steps) and "Auto-add rules" use `SheetHeader`/`SheetFooter` with one primary; the picker hands Cancel and Add to the sheet's footer and its key hints to the footer's leading edge |
+| Home at a 207px pane | Fixed (B leftovers) | One column of compact tiles, the activity banner stacks its button under the text, the section head wraps. The literature database page no longer scrolls sideways at 207px in the harness (nothing to fix) |
+| Review narrow panes | Fixed (B leftovers) | Reader record header tools and the records bulk bar are `OverflowToolbar`s; stage and view controls shrink instead of overlapping; suggested criteria are a `ChipRow`. "Explain", "Columns" and "Stage" opening nothing did not reproduce at 20/33/50/w1440 in any preset: harness pairing, not the UI |
+| P2-5 – P2-8, P2-11, P2-12, P2-15 – P2-18 | Open | Not in batch B's scope |
 
 ## Systemic causes
 

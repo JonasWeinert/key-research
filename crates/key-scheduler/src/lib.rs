@@ -25,7 +25,7 @@ pub mod tasks;
 pub mod usage;
 
 pub use activity::{Activity, ActivityRow};
-pub use key_plugin_api::{Class, JobGrace, JobScope, Layer, Resident, ScheduledJob, SchedulerRequest};
+pub use key_plugin_api::{Class, CommandScheduling, JobGrace, JobScope, Layer, Resident, ScheduledJob, SchedulerRequest};
 pub use lifecycle::{JobWake, Residency, ResidentBudget, Tick, Trigger};
 pub use signals::{Memory, Pressure, SignalSource, Signals, Thermal};
 pub use tasks::{Kind, TaskId};
@@ -60,7 +60,7 @@ impl Registration {
             plugin: plugin.into(),
             name: name.into(),
             layer,
-            request: SchedulerRequest { share, idle_unload_secs: 60, resident: None, memory_mb: None, jobs: Vec::new() },
+            request: SchedulerRequest { share, idle_unload_secs: 60, resident: None, memory_mb: None, jobs: Vec::new(), commands: Vec::new() },
             actions: Vec::new(),
             events: Vec::new(),
             sandboxed: matches!(layer, Layer::User),

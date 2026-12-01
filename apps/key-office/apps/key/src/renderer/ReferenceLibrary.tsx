@@ -63,7 +63,12 @@ import { isBibliographyPath, openBibExport, openBibImport } from "./BiblioSheets
 import { AddSheet } from "./AddSheet";
 import { readablePaths } from "./file-names";
 import { EmptyState as Guide } from "./explain";
+<<<<<<< HEAD
 import { Passthrough, seam, useSeam } from "./contributions/seams";
+=======
+import { Passthrough, useSeam } from "./contributions/seams";
+import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
+>>>>>>> main
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { registerSelectionAction } from "./selection-actions";
 import { clickSelection, moveSelection, type ListSelection } from "./list-selection";
@@ -80,8 +85,7 @@ const SCOPES: [string, string][] = [
   ["unfiled", "Unfiled"],
   ["attention", "Needs attention"],
   ["retracted", "Retracted"],
-  ["toread", "To read"],
-  ["recent", "Recently read"],
+  // The reading list's views (org.key.reading) go here while it is on.
   ["duplicates", "Duplicates"],
   ["trashed", "Trash"],
 ];
@@ -143,6 +147,16 @@ export default function ReferenceLibrary({
   const [inspector, setInspector] = useState<Source>();
   // Filled cells' marks in the list, while org.key.fill is on.
   const FillCellsProvider = useSeam<FillUi>("org.key.fill.ui")?.CellsProvider ?? Passthrough;
+  // The views the reading list adds (To read, Recently read), after Retracted; none while it is off.
+  const readingViews = useSeam<ReadingUi>("org.key.reading.status")?.views;
+  const scopes = useMemo(() => {
+    const at = SCOPES.findIndex(([value]) => value === "duplicates");
+    return readingViews?.length ? [...SCOPES.slice(0, at), ...readingViews, ...SCOPES.slice(at)] : SCOPES;
+  }, [readingViews]);
+  // A reading view open when the reading list is turned off: back to All.
+  useEffect(() => {
+    if (!readingViews && (scope === "toread" || scope === "recent")) setScope("all");
+  }, [readingViews, scope]);
   const [search, setSearch] = useState<SearchState>();
   const [dropping, setDropping] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: () => void }>();
@@ -857,7 +871,7 @@ export default function ReferenceLibrary({
               label="Library views"
               value={scope}
               onChange={setScope}
-              tabs={SCOPES.flatMap(([value, label]) => {
+              tabs={scopes.flatMap(([value, label]) => {
                 const count =
                   value === "all" ? counts?.all : value === "trashed" ? counts?.trashed : value === "starred" ? counts?.starred : value === "unfiled" ? counts?.unfiled : value === "retracted" ? counts?.retracted : value === "toread" ? counts?.toRead : value === "recent" ? counts?.recent : value === "duplicates" ? duplicateCount : counts?.attention;
                 if (value !== "all" && value !== "trashed" && !count && scope !== value) return [];

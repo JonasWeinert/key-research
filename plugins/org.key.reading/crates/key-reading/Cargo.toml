@@ -1,0 +1,23 @@
+[package]
+name = "key-reading"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.reading: reading status from the readers, the reading list and its actions"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+key-store = { path = "../../../../crates/key-store" }
+rusqlite = { version = "0.40.2", features = ["bundled", "functions", "hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+tempfile = "3"

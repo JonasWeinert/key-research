@@ -58,7 +58,7 @@
     const status = ft ? ({ waiting: 'Saving…', looking: 'Finding PDF…', downloading: 'Downloading PDF…', saving: 'Saving full text…', pdf: 'PDF saved', page: 'Page saved instead', failed: 'Full text not saved' })[ft.state]
       : tr ? ({ waiting: 'Saving…', looking: 'Reading captions…', saving: 'Saving transcript…', saved: 'Transcript saved', none: 'No captions', failed: 'Transcript not saved' })[tr.state] : undefined;
     const tone = busy ? 'busy' : ft?.state === 'pdf' || tr?.state === 'saved' || (id && !capture) ? 'done' : ft?.state === 'page' || ft?.state === 'failed' || tr?.state === 'failed' ? 'attention' : undefined;
-    return { actions: busy ? actions.filter(a => a.op === 'open') : actions, status, tone, busy, readingList: !id && state.category !== 'editors' };
+    return { actions: busy ? actions.filter(a => a.op === 'open') : actions, status, tone, busy, readingList: !id && state.category !== 'editors' && !state.readingListOff };
   };
 
   K.createPill = function ({ doc, send, storage = {} }) {

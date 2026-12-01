@@ -26,7 +26,8 @@ import { WorkReferences } from "./work-references";
 import NoteEditor from "./note-editor";
 import { noteSources } from "./note-sources";
 import LinkedFrom from "./LinkedFrom";
-import { ReadingStatusControl, RelatedSources, readingSummary, useReading } from "./reading-ui";
+import { RelatedSources } from "./related-sources";
+import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import { Passthrough, useSeam } from "./contributions/seams";
 import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
 import { setItemDrag } from "./item-links";
@@ -136,7 +137,8 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [abstractOpen, setAbstractOpen] = useState(false);
   /** People, journal, topics, citations: the metadata graph around the source. */
   const [graph, setGraph] = useState<SourceGraph>();
-  const reading = useReading(invoke, workspaceId, sourceId);
+  // The reading list's status and summary (org.key.reading; none while it is off).
+  const reading = useSeam<ReadingUi>("org.key.reading.status");
   const [sheet, setSheet] = useState<PropertySheetState>();
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
@@ -367,7 +369,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
   const [offerExtension, setOfferExtension] = useState(false);
   // The publisher's page the search ended on: opened when the person asks, not by itself.
   const [landingPage, setLandingPage] = useState("");
-  const accessBrowser = useAccessBrowser();
+  const accessBrowser = useAccessBrowser(workspaceId);
   // A run over many sources is at this one now: its bar shows the search like its own.
   const inRun = useFindPdfRun()?.current === sourceId;
   // The reader asked to open this source and Key is looking for its PDF (main: key:reader-open-source):
@@ -795,7 +797,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
               </button>
             )
           )}
-          <ReadingStatusControl invoke={invoke} workspaceId={workspaceId} ids={[sourceId]} status={reading?.status} manual={reading?.manual} />
+          {reading && <reading.SourceStatus invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />}
           <button className="kx-icon-button" data-active={source.starred} aria-pressed={source.starred} title={source.starred ? "Unstar" : "Star"} onClick={() => void save({ starred: !source.starred })}>
             <Icon name="star" size={14} filled={!!source.starred} />
           </button>
@@ -867,7 +869,7 @@ export default function SourcePage({ invoke, workspaceId, sourceId, viewId, side
           <VersionsLine invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />
           <ConflictsLine invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} onReview={() => setUpdating("conflicts")} />
           <ReviewLinks invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />
-          {readingSummary(reading) && <p className="kx-reading-summary">{`${reading ? (reading.status === "read" ? "Read" : reading.status === "reading" ? "In progress" : "Unread") : ""} · ${readingSummary(reading)}`}</p>}
+          {reading && <reading.SourceSummary invoke={invoke} workspaceId={workspaceId} sourceId={sourceId} />}
           {updating && (
             <MetadataUpdateSheet
               invoke={invoke}

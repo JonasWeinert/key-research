@@ -5,6 +5,7 @@ import { SheetFooter, SheetHeader } from "./sheet";
 import "./database-sheets.css";
 import { toast } from "./item-actions";
 import type { DatabaseColumn } from "./database-client";
+import { boardDefaultProperties } from "./database-board-model";
 
 type Layout = "table" | "list" | "gallery" | "board" | "calendar" | "timeline";
 
@@ -19,8 +20,10 @@ export function DatabaseLayoutSheet({ view, columns, titleColumn, onSave, onClos
     view.options && typeof view.options === "object" && !Array.isArray(view.options) ? view.options as Record<string, unknown> : {},
   );
   const current = options[layout] && typeof options[layout] === "object" && !Array.isArray(options[layout]) ? options[layout] as Record<string, unknown> : {};
-  const properties = Array.isArray(current.properties) ? current.properties.filter((id): id is string => typeof id === "string") : [];
-  const update = (patch: Record<string, unknown>) => setOptions(previous => ({ ...previous, [layout]: { ...(layout === "gallery" ? { properties: [], size: "medium" } : layout === "board" ? { groupColumn: "", hiddenGroups: [], collapsedGroups: [], properties: [] } : layout === "calendar" ? { dateColumn: "", mode: "month" } : layout === "timeline" ? { startColumn: "", zoom: "week", properties: [] } : { properties: [] }), ...current, ...patch } }));
+  // A board that never chose its fields shows the default ones; the sheet shows them ticked.
+  const boardDefaults = () => boardDefaultProperties(columns, titleColumn, typeof current.groupColumn === "string" ? current.groupColumn : undefined, Array.isArray(view.hiddenColumns) ? view.hiddenColumns as string[] : []);
+  const properties = Array.isArray(current.properties) ? current.properties.filter((id): id is string => typeof id === "string") : layout === "board" ? boardDefaults() : [];
+  const update = (patch: Record<string, unknown>) => setOptions(previous => ({ ...previous, [layout]: { ...(layout === "gallery" ? { properties: [], size: "medium" } : layout === "board" ? { groupColumn: "", hiddenGroups: [], collapsedGroups: [], properties } : layout === "calendar" ? { dateColumn: "", mode: "month" } : layout === "timeline" ? { startColumn: "", zoom: "week", properties: [] } : { properties: [] }), ...current, ...patch } }));
   return <GlobalDrawer presentation="sheet" label="View layout" onClose={onClose}>
     <form className="key-property-editor key-db-sheet" onSubmit={event => {
       event.preventDefault();
