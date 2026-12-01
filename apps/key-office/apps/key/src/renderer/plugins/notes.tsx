@@ -11,6 +11,7 @@ import { provideSeam } from "../contributions/seams";
 import NoteEditor, { itemHref, markdownToPlainText } from "../note-editor";
 import { noteSources } from "../note-sources";
 import { editorTargets, onEditorTargets } from "../note-editor/targets";
+import { openNoteAt } from "../note-reveal";
 
 // The note editor is large: it loads with the first note.
 const NotePage = lazyComponent(() => import("../NotePage").then((m) => m.default));
@@ -39,8 +40,10 @@ export interface NotesEditing {
   /** The window's editable notes (most recently focused first), to insert into at their cursor. */
   editorTargets: typeof editorTargets;
   onEditorTargets: typeof onEditorTargets;
+  /** Opens a note at a passage (where a highlight is used). */
+  openNoteAt: typeof openNoteAt;
 }
-provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets });
+provideSeam<NotesEditing>("org.key.notes", "org.key.notes.editing", { NoteEditor, itemHref, markdownToPlainText, noteSources, editorTargets, onEditorTargets, openNoteAt });
 
 // The activity bar's Notes: the sidebar's list of the workspace's notes, canvases and pages.
 contributeActivityItem("org.key.notes", { id: "notes", title: "Notes", icon: "note", order: 500, when: "workspace.open" }, {

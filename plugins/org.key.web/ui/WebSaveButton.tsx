@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Icon } from "./icons";
-import { bridge } from "./library-api";
-import { shellContext, toast } from "./item-actions";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { openWebPage } from "./web-page-open";
 import "./web-page.css";
-import "./web-reader-panel.css";
-import { couldNot } from "../shared/plain-error";
+import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
+import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-error";
 
 /** The browser bar's "Save to library": saves the page offline as a source; on a page that
  * is saved already it says so, and opens the saved copy. */

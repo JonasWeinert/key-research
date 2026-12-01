@@ -2,7 +2,7 @@
 // (source-move.ts): a web result goes in whole (abstract, link, identifiers, PDF address) and
 // fills in a source the library has rather than adding it twice; a linked file becomes a source
 // with that file. The Inbox shows its own actions for its works.
-import type { WebHit } from "../shared/web-search";
+import type { WebHit } from "../../../../../../plugins/org.key.web/ui/web-hits";
 import { shellContext, toast } from "./item-actions";
 import { registerLookActions, type LookEntry } from "./quick-look-model";
 import { addWorkToLibrary, moveSource, type MoveResult } from "./source-move";

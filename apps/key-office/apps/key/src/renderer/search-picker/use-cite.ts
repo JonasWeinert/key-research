@@ -5,8 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Invoke } from "../library-api";
 import type { CiteItem } from "../cite";
-import type { WebHit, WebSearchState } from "../web-search";
-import { errorText } from "../web-search";
+import type { WebHit, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
+import { plainError as errorText } from "../../shared/plain-error";
 import { toast } from "../item-actions";
 import { cslWork, describeWorks, openWorkIds, previewCitation, recentWorkIds, recentlyAdded, rememberCited, workOf, type CitedWork } from "../cite-finder/library";
 import { cleanItem, locatorText, type CiteQuery } from "../cite-finder/query";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import "./web-pdf-control.css";
 
 /** What the reader learns about a PDF from the web (main's reader-ready). */

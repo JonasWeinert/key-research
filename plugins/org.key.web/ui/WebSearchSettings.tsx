@@ -2,12 +2,13 @@
 // off; and the general web search engines (Tavily, Firecrawl …), each turned on by the user,
 // in an order they drag, with what happens when one fails or runs out of credits. Engines'
 // keys live under Services & API keys; queries go only to the engines turned on here.
+import { webAction } from "./actions";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import type { WebProviderInfo } from "../shared/web-search";
-import type { WebFilterKey } from "../shared/web-filters";
-import { Icon } from "./icons";
-import { bridge, type AppSettings, type Invoke } from "./library-api";
-import { Group, Row } from "./Settings";
+import type { WebProviderInfo } from "./web-hits";
+import type { WebFilterKey } from "./web-filters";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { bridge, type AppSettings, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
 import { FILTER_NAME } from "./WebResults";
 import "./web-engines.css";
 
@@ -16,14 +17,14 @@ const DEFAULT_ENGINES: Engines = { order: [], fallback: "next", scholarly: false
 /** The filters that tell engines apart (the others are checked on every result). */
 const ENGINE_FILTERS: WebFilterKey[] = ["year", "site", "language"];
 
-export default function WebSearchSettings({ invoke, settings, onSettings, onOpenServices }: { invoke: Invoke; settings: AppSettings; onSettings: (patch: Partial<AppSettings>) => void; onOpenServices?: () => void }) {
+export default function WebSearchSettings({ invoke, workspaceId, settings, onSettings, onOpenServices }: { invoke: Invoke; workspaceId?: string; settings: AppSettings; onSettings: (patch: Partial<AppSettings>) => void; onOpenServices?: () => void }) {
   const [providers, setProviders] = useState<WebProviderInfo[]>([]);
   const entries = settings.webProviders ?? {};
   const reload = useCallback(() => {
-    void invoke<WebProviderInfo[]>("web_providers", {})
+    void webAction<WebProviderInfo[]>("web.providers", workspaceId)
       .then(setProviders)
       .catch(() => setProviders([]));
-  }, [invoke]);
+  }, [workspaceId]);
   // Read again once the hosts have new settings or keys (a key added under Services & API keys).
   useEffect(() => {
     reload();

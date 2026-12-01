@@ -28,13 +28,9 @@ import type { Found } from "../unified-search";
 import type { Command } from "../Palette";
 import { fuzzyScore } from "../note-editor/fuzzy";
 import { copyCitation as copyItemCitation, openItemAt, shellContext } from "../item-actions";
-import { openWebSearchHit } from "../web-page-open";
 import { followQuickLook, lookEntry, quickLookEntry, toggleQuickLookEntry, type LookAction, type LookEntry } from "../item-ui";
 import { webLookEntry } from "../source-move-look";
-import { useWebSearch, openWebLink } from "../web-search";
-import { useWebAdd } from "../WebAddButton";
-import { copyCitation as copyWebCitation } from "../WebResults";
-import { EnginePicker } from "../web-engines";
+import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../../../../../plugins/org.key.web/ui/api";
 import { useSeam } from "../contributions/seams";
 import type { LiteratureEntry } from "../../../../../../../plugins/org.key.literature/ui/api";
 import { locatorText, parseCiteQuery, LOCATOR_LABELS, type LocatorLabel } from "../cite-finder/query";
@@ -188,8 +184,21 @@ function Pills({ label, pills }: { label: string; pills: Pill[] }) {
   );
 }
 
+/** No Online tab while org.key.web is off. */
+const NO_WEB_ADD = { adding: {}, add: async () => {}, openSource: () => {} } as unknown as RowContext["adder"];
+const NO_WEB_SEARCH = { hits: [], providers: [], infos: [], inLibrary: {}, possible: {}, none: true, online: true, filtered: false } as unknown as WebSearchState;
+
+/** Web search is org.key.web's (`org.key.web.search`): the picker is drawn again when it is turned
+ *  on or off, so the hooks it lends are called the same way while the picker is open. */
 export function SearchPicker(props: SearchPickerProps) {
-  const { invoke, workspaceId, mode, commands = [], commandsFirst, onClose, onExpand } = props;
+  const webUi = useSeam<WebSearchSeam>("org.key.web.search");
+  return <SearchPickerBody key={webUi ? "web" : "local"} {...props} webUi={webUi} />;
+}
+
+function SearchPickerBody(props: SearchPickerProps & { webUi: WebSearchSeam | undefined }) {
+  const { invoke, workspaceId, mode, commands = [], commandsFirst, onClose, onExpand, webUi } = props;
+  // A saved web page's reader, for its passages (org.key.web.reader); else its source page.
+  const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
   // Database search (org.key.literature), while it is on.
   const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
   const citing = mode === "cite";
@@ -198,7 +207,8 @@ export function SearchPicker(props: SearchPickerProps) {
   const [text, setText] = useState(citing ? (options?.query ?? "") : "");
   const [filters, setFilters] = useState<SearchFilter[]>(props.start?.filters ?? []);
   const [kinds, setKinds] = useState<FindKind[]>(citing ? ["source"] : (props.start?.kinds ?? []));
-  const [tab, setTabState] = useState<PickerTab>(() => readTab(mode, workspaceId));
+  const [chosenTab, setTabState] = useState<PickerTab>(() => readTab(mode, workspaceId));
+  const tab: PickerTab = webUi ? chosenTab : "library";
   const setTab = (next: PickerTab) => {
     setTabState(next);
     try {
@@ -232,9 +242,9 @@ export function SearchPicker(props: SearchPickerProps) {
   const result = useFind(!citing || searching ? invoke : undefined, workspaceId, findState, citing ? 16 : 12);
   const online = tab === "online";
   const webQuery = citing ? [parsed.text, parsed.year].filter(Boolean).join(" ") : text;
-  const web = useWebSearch(invoke, workspaceId, webQuery, online, citing ? NO_TOKENS : filters);
+  const web = webUi ? webUi.useWebSearch(invoke, workspaceId, webQuery, online, citing ? NO_TOKENS : filters) : NO_WEB_SEARCH;
   const collectionId = filters.find((f) => f.field === "collection")?.value;
-  const adder = useWebAdd(web, invoke, workspaceId, collectionId);
+  const adder = webUi ? webUi.useWebAdd(web, invoke, workspaceId, collectionId) : NO_WEB_ADD;
   const cite = useCite(invoke, workspaceId, citing ? options : undefined);
   const terms = filterTerms(filters);
   const pattern = useMemo(() => queryPattern(citing ? parsed.text : text, terms), [citing, parsed.text, text, terms]);
@@ -285,7 +295,7 @@ export function SearchPicker(props: SearchPickerProps) {
         rows.push({ type: "work", key: `lib:${f.id}`, id: f.id, title: f.anchor ? "" : f.title, byline: f.byline });
       }
       out.push({ id: "library", label: "In your library", icon: "books", rows, note: result.found.pending ? "Searching…" : !rows.length ? `Nothing in your library matches “${webQuery || text.trim()}”` : undefined });
-      if (webQuery.trim()) out.push({ id: "go-online", label: "Online", icon: "globe", rows: [{ type: "go-online", key: "go-online" }] });
+      if (webUi && webQuery.trim()) out.push({ id: "go-online", label: "Online", icon: "globe", rows: [{ type: "go-online", key: "go-online" }] });
       return out;
     }
     const scored = q
@@ -318,7 +328,7 @@ export function SearchPicker(props: SearchPickerProps) {
           .map((group) => ({ type: "item", key: group.key, group })),
       });
     }
-    if (q) out.push({ id: "go-online", label: "Online", icon: "globe", rows: [{ type: "go-online", key: "go-online" }] });
+    if (webUi && q) out.push({ id: "go-online", label: "Online", icon: "globe", rows: [{ type: "go-online", key: "go-online" }] });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, citing, searching, result, commands, q, empty, webQuery, web.hits, web.providers, web.none, web.online, web.filtered, engine, commandsFirst, options?.cited, cite.openIds, cite.recent]);
@@ -380,7 +390,7 @@ export function SearchPicker(props: SearchPickerProps) {
   const openFound = (found: Found, beside: boolean) => {
     remember(workspaceId, text, found);
     onClose();
-    if (found.kind === "source" && found.sourceKind === "web" && (found.passageText || found.snippet)) return void openWebSearchHit(workspaceId, found, beside ? { placement: "split", fromViewId: shellContext().viewId } : {});
+    if (found.kind === "source" && found.sourceKind === "web" && (found.passageText || found.snippet)) return void webReader?.openWebSearchHit(workspaceId, found, beside ? { placement: "split", fromViewId: shellContext().viewId } : {});
     openItemAt(found, beside ? "split" : "tab", found.title, workspaceId, invoke);
   };
   /** Cite mode: a work joins the citation with the page the query (or its highlight) names. */
@@ -420,7 +430,7 @@ export function SearchPicker(props: SearchPickerProps) {
     }
     if (row.type === "web") {
       const link = webLink(row.hit);
-      return link ? openWebLink(link) : primary(row);
+      return link ? webUi?.openWebLink(link) : primary(row);
     }
     primary(row, { beside: true });
   };
@@ -438,7 +448,7 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   const copyRow = (row: Row | undefined) => {
     if (row?.type === "item") return void copyItemCitation(invoke, workspaceId, [row.group.item]);
-    if (row?.type === "web") return void copyWebCitation(row.hit);
+    if (row?.type === "web") return void webUi?.copyCitation(row.hit);
     if (row?.type === "work" && !row.id.startsWith("doc:")) return void copyItemCitation(invoke, workspaceId, [{ kind: "source", id: row.id }]);
   };
   const openDetail = (row: Row | undefined) => {
@@ -475,7 +485,7 @@ export function SearchPicker(props: SearchPickerProps) {
   }, [sliding]);
 
   const handlers: RowHandlers = { onActive: setActive, onPrimary: primary, onSecondary: secondary, onDetail: openDetail, onCopyCitation: copyRow, onToggle: toggle };
-  const ctx: RowContext = { mode, narrow, pattern, query: webQuery.trim() || text.trim(), web, adder, works: cite.works, counts: cite.counts, chosen: cite.has, adding: cite.adding, editing, locator: parsed.locator };
+  const ctx: RowContext = { mode, narrow, pattern, query: webQuery.trim() || text.trim(), web, adder, webUi, works: cite.works, counts: cite.counts, chosen: cite.has, adding: cite.adding, editing, locator: parsed.locator };
 
   // ── Pills ──────────────────────────────────────────────────────────────────
 
@@ -533,7 +543,7 @@ export function SearchPicker(props: SearchPickerProps) {
     }
     if (e.key === "ArrowDown" && n) return setActive((i) => (i + 1) % n), true;
     if (e.key === "ArrowUp" && n) return setActive((i) => (i - 1 + n) % n), true;
-    if (e.key === "Tab") return setTab(online ? "library" : "online"), true;
+    if (e.key === "Tab" && webUi) return setTab(online ? "library" : "online"), true;
     if (e.metaKey && /^[1-9]$/.test(e.key)) {
       pills[Number(e.key) - 1]?.onClick({ metaKey: false, shiftKey: false });
       return true;
@@ -624,7 +634,7 @@ export function SearchPicker(props: SearchPickerProps) {
               panelId={() => "kx-picker-results"}
               tabs={[
                 { id: "library", label: "Library", title: "Your library (⇥)" },
-                { id: "online", label: "Online", title: "Scholarly catalogues and web engines (⇥)" },
+                ...(webUi ? [{ id: "online" as const, label: "Online", title: "Scholarly catalogues and web engines (⇥)" }] : []),
               ]}
             />
           }
@@ -647,7 +657,7 @@ export function SearchPicker(props: SearchPickerProps) {
       )}
       <div className="kx-spot-chips kx-picker-pills">
         <Pills label={online ? "Engines" : "Show"} pills={pills} />
-        {online && <EnginePicker web={web} />}
+        {online && webUi && <webUi.EnginePicker web={web} />}
         <span className="kx-spacer" />
         {online && literature && (
           <button type="button" className="kx-picker-databases" title="Search PubMed, Scopus, OpenAlex and other databases with these words, in the Database search tab" onMouseDown={(e) => e.preventDefault()} onClick={() => (onClose(), literature.openDatabaseSearch(workspaceId, webQuery.trim()))}>

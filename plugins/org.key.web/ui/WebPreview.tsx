@@ -1,14 +1,14 @@
 // A web result in full, beside the search results: what the providers know about the work,
 // its links, and "Add to library". Opening its page in the browser is a button of its own.
 import { SidePanel } from "@key-reader/ui/SidePanel";
-import type { WebHit } from "../shared/web-search";
-import { Icon } from "./icons";
-import { itemTypeLabel } from "./library-api";
-import { Highlight } from "./search-highlight";
+import type { WebHit } from "./web-hits";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { itemTypeLabel } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { Highlight } from "./deps";
 import { WebAddButton, type WebAdd } from "./WebAddButton";
 import { copyCitation, webLink } from "./WebResults";
 import { openWebLink, type WebSearchState } from "./web-search";
-import { webWorkType } from "../shared/web-filters";
+import { webWorkType } from "./web-filters";
 
 const OA: Record<string, string> = { gold: "Gold", green: "Green", hybrid: "Hybrid", bronze: "Bronze", diamond: "Diamond" };
 

@@ -2,20 +2,21 @@
 // (key-store `web_references.rs`, `store_web_references_detect`) and keeps it as the library
 // keeps a PDF's analysis (looking each one up as it does a PDF's). Links in the page that point into the list show the same
 // citation card as the PDF reader on hover; a click pins it, Details grows it in place.
-import { shellUi } from "./actions-shell";
+import { webAction } from "./actions";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CitationCardBody } from "@key-reader/pdfjs/CitationCard";
 import type { ScholarlyMetadata, ScientificCitation, ScientificReference } from "@key-reader/engines/types";
 import type { ScholarlyEntry } from "@key-reader/pdfjs/scholarly-metadata";
-import type { AnalysisReport } from "./reader-analysis";
-import { working } from "./reader-analysis";
-import type { Invoke, Source } from "./library-api";
-import { bridge } from "./library-api";
+import type { AnalysisReport } from "../../../apps/key-office/apps/key/src/renderer/reader-analysis";
+import { working } from "./deps";
+import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { webPageEvent, WEB_ANALYSIS_EVENT, WEB_REANALYZE_EVENT, WEB_REFERENCE_EVENT } from "./web-page-open";
-import { readerLibraryWorks } from "./reader-library-works";
-import { addFromSource } from "./add-from-source";
-import { FloatingWorkCard } from "./floating-work-card";
-import "./web-reader-panel.css";
+import { useReaderLibraryWorks } from "./deps";
+import { addFromSource } from "./deps";
+import { FloatingWorkCard } from "./deps";
+import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
 
 /** The host's reading of a page: its reference list and the in-text links to it. */
 export interface WebReferenceScan {
@@ -81,9 +82,10 @@ export function useWebReferences({
   const [report, refresh] = useWebAnalysis(invoke, workspaceId, sourceId);
   // A cited work's card: In library (or possibly), else Add to library through the collection
   // chooser, beside this page in its collections by default.
+  const readerLibraryWorks = useReaderLibraryWorks();
   const libraryWorks = useMemo(
     () =>
-      readerLibraryWorks({
+      readerLibraryWorks?.({
         invoke: <T,>(command: string, args?: Record<string, unknown>) => invoke<T>(command, args, workspaceId),
         workspaceId,
         open: (id) => void shellUi.openSource({ workspaceId, sourceId: id }),
@@ -91,7 +93,7 @@ export function useWebReferences({
         addFrom: (work) => addFromSource(invoke, { workspaceId, sourceId }, work),
         origin: async () => ({ sourceId, kind: "page" }),
       }),
-    [invoke, workspaceId, sourceId],
+    [invoke, workspaceId, sourceId, readerLibraryWorks],
   );
   // The host reads the saved page once the report is in; a page saved before references were
   // read (or read with another method) is stored now, and again when asked to re-analyse.
@@ -101,7 +103,7 @@ export function useWebReferences({
     async (save: boolean) => {
       if (source?.kind !== "web") return;
       try {
-        const answer = await invoke<{ scan: WebReferenceScan }>("store_web_references_detect", { id: sourceId, store: save }, workspaceId);
+        const answer = await webAction<{ scan: WebReferenceScan }>("web.references.detect", workspaceId, { id: sourceId, store: save });
         setScan(answer.scan);
       } catch {
         setScan({ references: [], citations: [], method: "none" });

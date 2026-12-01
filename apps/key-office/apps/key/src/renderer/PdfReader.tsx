@@ -10,6 +10,7 @@ import { readerNavigation } from "./commands/reader-navigation";
 import { installVim } from "./commands/navigation";
 import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSeam } from "./contributions/seams";
 import PdfJsBenchmarkApp, {
   type PdfJsViewState,
   type PdfReaderChromeState,
@@ -28,7 +29,7 @@ import { PdfRail } from "./PdfRail";
 import { AnalysisStatus, working, type AnalysisReport } from "./reader-analysis";
 import { writeQuoteClipboard } from "./quote-clipboard";
 import { useFloatingChrome } from "./reader-chrome";
-import { WebPdfControl, type WebPdfInfo } from "./WebPdfControl";
+import type { WebPdfInfo, WebReaderSeam } from "../../../../../../plugins/org.key.web/ui/api";
 import { readerLibraryWorks } from "./reader-library-works";
 import { ReferenceAside } from "./ReferenceAside";
 import { highlightUsage } from "./highlight-usage";
@@ -710,7 +711,7 @@ export default function PdfReader() {
             </div>
           )}
         </div>
-        <WebPdfControl info={document.initial.web} />
+        <WebPdfControlSlot info={document.initial.web} />
         {notice && (
           <div className="key-pdf-notice" role="alert">
             {notice}
@@ -810,4 +811,10 @@ export default function PdfReader() {
       </section>
     </main>
   );
+}
+
+/** A PDF opened from the web: where it came from and Add to library (org.key.web), while web is on. */
+function WebPdfControlSlot({ info }: { info?: WebPdfInfo }) {
+  const WebPdfControl = useSeam<WebReaderSeam>("org.key.web.reader")?.WebPdfControl;
+  return WebPdfControl ? <WebPdfControl info={info} /> : null;
 }

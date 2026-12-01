@@ -1,22 +1,22 @@
 // The Web pill and its results on the search page: works found by the web providers,
 // merged, each with who found it, whether it is free to read, and "Add to library". A click
 // shows the work in the preview beside the results (WebPreview); its page opens only when asked.
-import type { WebFilterKey } from "../shared/web-filters";
-import { shortAuthors, snippetOf, type WebHit } from "../shared/web-search";
-import type { CitableSource } from "./citation";
-import { bibliography, rtfDocument, writeRichClipboard } from "./cite";
-import { Icon, type IconName } from "./icons";
-import { shellContext, toast } from "./item-actions";
-import { toggleQuickLookEntry } from "./item-ui";
-import { webLookEntry } from "./source-move-look";
-import { Highlight } from "./search-highlight";
+import type { WebFilterKey } from "./web-filters";
+import { shortAuthors, snippetOf, type WebHit } from "./web-hits";
+import type { CitableSource } from "../../../apps/key-office/apps/key/src/renderer/citation";
+import { bibliography, rtfDocument, writeRichClipboard } from "./deps";
+import { Icon, type IconName } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { toggleQuickLookEntry } from "../../../apps/key-office/apps/key/src/renderer/item-ui";
+import { webLookEntry } from "./deps";
+import { Highlight } from "./deps";
 import { WebAddButton, type WebAdd } from "./WebAddButton";
 import { openWebLink, type WebSearchState } from "./web-search";
 import { EnginePicker } from "./web-engines";
 import "./web-search.css";
-import { useSeam } from "./contributions/seams";
-import type { FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
-import { couldNot } from "../shared/plain-error";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { FeedsFollow } from "../../org.key.feeds/ui/api";
+import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-error";
 
 export function WebPill({ pressed, onClick }: { pressed: boolean; onClick: (e: React.MouseEvent) => void }) {
   return (

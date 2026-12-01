@@ -1,12 +1,13 @@
+import type { FindPdfBannerState } from "../../../apps/key-office/apps/key/src/renderer/FindPdfBanner";
 import type { CSSProperties } from "react";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { WebSaveButton } from "./WebSaveButton";
-import { WEB_BAR_HEIGHT } from "../shared/browser-layout";
+import { WEB_BAR_HEIGHT } from "../../../apps/key-office/apps/key/src/shared/browser-layout";
 import "./browser.css";
-import { FirstUseTip } from "./explain";
-import { hintText } from "./help-content";
-import { AddToInboxButton } from "./inbox-save";
-import { shellContext } from "./item-actions";
+import { FirstUseTip } from "../../../apps/key-office/apps/key/src/renderer/explain";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
+import { AddToInboxButton } from "./deps";
+import { shellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 
 /** What a browser tab's bar shows (main's view summary). */
 export interface WebBarState {
@@ -28,7 +29,7 @@ export interface WebBarState {
     offer?: { name: string; host: string };
   };
   /** Find PDF opened this tab on a publisher's page: the banner below the bar (FindPdfBanner). */
-  findPdf?: import("./FindPdfBanner").FindPdfBannerState;
+  findPdf?: FindPdfBannerState;
   /** Passkey sign-ins (main/browser/sign-in.ts): the card over the page (SignInCard), a page
    * waiting for one, a sign-in page (the sign-in window is at hand), a sign-in handed to
    * another browser, or one just brought back. */

@@ -58,7 +58,7 @@ export interface MainPluginContext {
   broadcast(command: string, args: Record<string, unknown>): Promise<void>;
   /** Runs one of the plugin's own host commands in one workspace's host (its main-side actions'
    *  steps there). */
-  invoke<T = unknown>(workspaceId: string, command: string, args: Record<string, unknown>): Promise<T>;
+  invoke<T = unknown>(workspaceId: string, command: string, args: Record<string, unknown>, options?: { binary?: Uint8Array }): Promise<T>;
   /** Runs the plugin's own `target: "main"` manifest actions (plugin-packages.md §5): the kernel
    *  decides each call, its closed parameters are checked here, then the handler runs. */
   actions(handlers: Record<string, MainActionHandler>): () => void;

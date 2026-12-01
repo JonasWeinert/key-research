@@ -1,13 +1,14 @@
 // The search page's web results: each provider asked on its own (the library host's web_search),
 // merged as they arrive, checked against the library, and added to it on request.
 // Nothing here touches the network unless the Web pill is on.
-import { matchLibrary } from "./library-match";
+import { webAction } from "./actions";
+import { matchLibrary } from "./deps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FilterToken, WebFilterKey, WebFilters } from "../shared/web-filters";
-import type { WebHit, WebPage, WebProviderInfo, WebResult } from "../shared/web-search";
-import { bridge, type Invoke } from "./library-api";
-import { plainError } from "../shared/plain-error";
-import { shellUi } from "./actions-shell";
+import type { FilterToken, WebFilterKey, WebFilters } from "./web-filters";
+import type { WebHit, WebPage, WebProviderInfo, WebResult } from "./web-hits";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { plainError } from "../../../apps/key-office/apps/key/src/shared/plain-error";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 
 /** Every web link the search page opens goes through here (an in-app browser can take them over). */
 export function openWebLink(url: string) {
@@ -72,9 +73,9 @@ export function useWebSearch(invoke: Invoke, workspaceId: string, query: string,
   }, []);
 
   const cancelAll = useCallback(() => {
-    for (const requestId of requests.current) void invoke("web_search_cancel", { requestId }).catch(() => {});
+    for (const requestId of requests.current) void webAction("web.searchCancel", workspaceId, { requestId }).catch(() => {});
     requests.current.clear();
-  }, [invoke]);
+  }, [workspaceId]);
 
   /** One page from one provider; stale answers (an older query) are dropped. */
   const fetchPage = useCallback(
@@ -87,7 +88,7 @@ export function useWebSearch(invoke: Invoke, workspaceId: string, query: string,
       };
       try {
         const picked = info.kind === "chain" ? engineRef.current : undefined;
-        const page = await invoke<WebPage>("web_search", { provider: info.id, query: text, limit: PAGE, cursor, requestId, filters, ...(picked ? { engine: picked } : {}) });
+        const page = await webAction<WebPage>("web.search", workspaceId, { provider: info.id, query: text, limit: PAGE, cursor, requestId, filters, ...(picked ? { engine: picked } : {}) });
         apply((p) => ({
           ...p,
           status: "done",
@@ -116,10 +117,10 @@ export function useWebSearch(invoke: Invoke, workspaceId: string, query: string,
   useEffect(() => bridge().on("web-providers-changed", () => setProvidersTick((n) => n + 1)), []);
   useEffect(() => {
     if (!active) return;
-    void invoke<WebProviderInfo[]>("web_providers", {})
+    void webAction<WebProviderInfo[]>("web.providers", workspaceId)
       .then(setInfos)
       .catch(() => setInfos([]));
-  }, [active, invoke, providersTick]);
+  }, [active, workspaceId, providersTick]);
   // Engines are asked only through the "web" chain (one at a time, in the user's order).
   const enabled = useMemo(() => (infos ?? []).filter((p) => p.enabled && p.kind !== "engine"), [infos]);
   const enabledKey = enabled.map((p) => p.id).join();
@@ -134,7 +135,7 @@ export function useWebSearch(invoke: Invoke, workspaceId: string, query: string,
     if (!active || !infos) return;
     if (!tokens.length) return setAnswer({ asked: askedKey, filters: {}, keys: {} });
     let live = true;
-    void invoke<{ filters: WebFilters; keys: (WebFilterKey | null)[] }>("web_filters", { tokens })
+    void webAction<{ filters: WebFilters; keys: (WebFilterKey | null)[] }>("web.filters", workspaceId, { tokens })
       .then((r) => live && setAnswer({ asked: askedKey, filters: r.filters, keys: Object.fromEntries(tokens.map((t, i) => [signature(t), r.keys[i] ?? null])) }))
       .catch(() => live && setAnswer({ asked: askedKey, filters: {}, keys: {} }));
     return () => {
@@ -214,7 +215,7 @@ export function useWebSearch(invoke: Invoke, workspaceId: string, query: string,
     const lists = providers.filter((p) => p.results.length).map((p) => ({ provider: p.info.id, results: p.results }));
     if (!lists.length) return setHits([]);
     let live = true;
-    void invoke<WebHit[]>("web_merge", { lists })
+    void webAction<WebHit[]>("web.merge", workspaceId, { lists })
       .then((merged) => live && setHits(merged))
       .catch(() => {});
     return () => {

@@ -1,21 +1,21 @@
 // The panel beside a saved web page in its tab, as the PDF reader's (ReaderPanel): the
 // source's details and note, the page's highlights, and the references read from it.
-import { shellUi } from "./actions-shell";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { useEffect, useState, type ReactElement } from "react";
 import { SidePanel } from "@key-reader/ui/SidePanel";
 import { ReferenceList } from "@key-reader/pdfjs/ReferenceList";
-import { Icon } from "./icons";
-import { bridge, type Invoke } from "./library-api";
-import { AnalysisStatus } from "./reader-analysis";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { bridge, type Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { AnalysisStatus } from "./deps";
 import { PAGE_RGB, type WebAnnotation } from "./WebPageReader";
-import { AnnotationText } from "./annotation-text";
+import { AnnotationText } from "./deps";
 import { focusWebPage, toggleWebPanel, webPageEvent, webPanelStatusItems, WEB_REANALYZE_EVENT, WEB_REFERENCE_EVENT } from "./web-page-open";
-import { useStatusItems } from "./status-bar";
+import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
 import { useWebAnalysis } from "./web-reader-references";
-import "./reader-panel.css";
+import "../../../apps/key-office/apps/key/src/renderer/reader-panel.css";
 import "./web-page.css";
-import "./web-reader-panel.css";
-import { EmptyState } from "./explain";
+import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
+import { EmptyState } from "../../../apps/key-office/apps/key/src/renderer/explain";
 
 export type WebPanelTab = "details" | "highlights" | "references";
 

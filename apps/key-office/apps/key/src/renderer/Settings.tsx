@@ -13,8 +13,6 @@ import "./entity.css";
 import "./settings.css";
 import { ModelsGroup, type ModelsListing } from "./models-ui";
 import { useLibraryStatus } from "./index-activity";
-import WebSearchSettings from "./WebSearchSettings";
-import BrowserSettings from "./BrowserSettings";
 import ServiceKeys from "./ServiceKeys";
 import { useSeam } from "./contributions/seams";
 import type { LiteratureSettings } from "../../../../../../plugins/org.key.literature/ui/api";
@@ -241,7 +239,7 @@ export default function Settings({
       elsewhere={{ label: "Workspace Settings", sections: settingsSections("workspace"), open: (id) => openWorkspaceSettings(id as never) }}
       onClose={onClose}
     >
-      {contributedSettingsPage("app", section)?.({ workspaces, workspaceId: host })}
+      {contributedSettingsPage("app", section)?.({ workspaces, workspaceId: host, invoke, info, settings, onSettings, onSection })}
       {section === "keyboard" && <KeyboardSettings keyboard={settings.keyboard} onChange={(keyboard) => onSettings({ keyboard })} />}
       {section === "general" && <General settings={settings} onSettings={onSettings} onShowWelcome={onShowWelcome} onClose={onClose} />}
       {section === "workspaces" && <Workspaces invoke={invoke} workspaces={workspaces} onOpenLibrary={onOpenLibrary} onChanged={onWorkspacesChanged} />}
@@ -249,12 +247,6 @@ export default function Settings({
       {section === "spelling" && <SpellingSettings />}
       {section === "search" && <SearchSettings invoke={invoke} workspaceId={host} info={info} settings={settings} onSettings={onSettings} />}
       {section === "privacy" && <PrivacySettings settings={settings} onSettings={onSettings} />}
-      {section === "web" && (
-        <>
-          <WebSearchSettings invoke={invoke} settings={settings} onSettings={onSettings} onOpenServices={() => onSection("services")} />
-          <BrowserSettings settings={settings} onSettings={onSettings} />
-        </>
-      )}
       {section === "access" && (
         <>
           <InstitutionalAccess settings={settings} onSettings={onSettings} workspaceId={host} />

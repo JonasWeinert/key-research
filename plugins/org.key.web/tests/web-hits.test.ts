@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortAuthors } from "./web-search";
+import { shortAuthors } from "../ui/web-hits";
 
 describe("shortAuthors", () => {
   it("names one or two authors and shortens more", () => {

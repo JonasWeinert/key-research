@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { useDismiss } from "@key-reader/ui/dismiss";
 import { useAnchoredOverlay } from "@key/design-system/anchored";
-import { Icon } from "./icons";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { CHAIN_ID, type WebSearchState } from "./web-search";
 import "./web-engines.css";
 

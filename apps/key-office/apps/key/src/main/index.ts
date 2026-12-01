@@ -4471,7 +4471,7 @@ else
           return window;
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
-        invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
+        invoke: (workspaceId, command, args, options) => registry.invoke(command, args, workspaceId, options),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });

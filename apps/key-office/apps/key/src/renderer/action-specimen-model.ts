@@ -181,6 +181,8 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
         "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "review.links.suggestionsForSource": "review_link_suggestions_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
         // Settings › Services: database search's connectors (org.key.literature).
         "literature.connector.status": "db_connectors_status",
+        // Key Settings › Web & browser (org.key.web).
+        "web.providers": "web_providers",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
@@ -300,11 +302,11 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   };
   const shellCommands: Record<string, unknown> = {
     store_match_identifiers: [],
-    // The Web pill: what the catalogues found for "sleep memory", merged.
-    web_search: { results: specimenWebResults, total: 2 },
-    web_merge: specimenWebResults.map((result, rank) => ({ ...result, key: `doi:${result.doi}`, foundBy: [result.provider], rank })),
     store_parse_query: [],
   };
+  // The Web pill (org.key.web): what the catalogues found for "sleep memory", merged.
+  shellActions["web.search"] = { results: specimenWebResults, total: 2 };
+  shellActions["web.merge"] = specimenWebResults.map((result, rank) => ({ ...result, key: `doi:${result.doi}`, foundBy: [result.provider], rank }));
   // Web results: none followed, none saved to the Inbox.
   shellActions["feeds.subscription.find"] = null;
   shellActions["library.inbox.state"] = specimenWebResults.map(() => ({ state: "none" }));

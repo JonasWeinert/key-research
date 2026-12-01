@@ -4,7 +4,7 @@ import { chromeStyle, contributeHost } from "../contributions/hosts";
 import { SignInCard } from "../SignInCard";
 import { shellUi } from "../actions-shell";
 import { FIND_PDF_BANNER_HEIGHT, WEB_BAR_HEIGHT } from "../../shared/browser-layout";
-import type { WebBarState } from "../BrowserBar";
+import type { WebBarState } from "../../../../../../../plugins/org.key.web/ui/BrowserBar";
 
 contributeHost("org.key.access", { id: "sign-in-card", slot: "web.chrome", order: 30 }, {
   render: ({ viewId, web, rect, task }) => {

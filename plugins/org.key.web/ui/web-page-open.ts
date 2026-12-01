@@ -1,8 +1,8 @@
 // Opening a saved web page in its reader (WebPageReader), optionally at a highlight or a
 // quoted passage. The reader is a view of this window's renderer, so where to go is handed
 // over here: kept until the reader takes it, and announced to one already open.
-import { shellUi } from "./actions-shell";
-import { bridge } from "./library-api";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 
 export interface WebFocus {
   sourceId: string;

@@ -7,7 +7,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("../SourcePage", async () => ({ default: (await import("./views-stub")).stub("SourcePage") }));
-vi.mock("../WebPageReader", async () => ({ WebPageReader: (await import("./views-stub")).stub("WebPageReader") }));
+vi.mock("../../../../../../../plugins/org.key.web/ui/WebPageReader", async () => ({ WebPageReader: (await import("./views-stub")).stub("WebPageReader") }));
 vi.mock("../../../../../../../plugins/org.key.canvas/ui/CanvasPage", async () => ({ default: (await import("./views-stub")).stub("CanvasPage") }));
 vi.mock("../HighlightsPage", async () => ({ default: (await import("./views-stub")).stub("HighlightsPage") }));
 vi.mock("../InboxPage", async () => ({ default: (await import("./views-stub")).stub("InboxPage") }));

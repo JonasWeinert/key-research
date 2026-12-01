@@ -56,6 +56,8 @@ export interface SettingsPageContext {
   /** Edits another workspace's settings. */
   onWorkspace?: (workspaceId: string) => void;
   onWorkspacesChanged?: () => void;
+  /** Opens another page of the same window (a link to Services & API keys). */
+  onSection?: (section: string) => void;
 }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
@@ -84,7 +86,6 @@ page("org.key.citations", "app", 1, { id: "citations", label: "Citations", icon:
 page("org.key.shell", "app", 1, { id: "spelling", label: "Spelling & AutoCorrect", icon: "typography", keywords: "spell checker spelling check as you type grammar proofing dictionary custom dictionary add to dictionary ignore all autocorrect auto correct text replacements language languages browser chromium macos system" });
 page("org.key.search", "app", 1, { id: "search", label: "Search & indexing", icon: "search", keywords: "model models embedding download hugging face layout analysis pdf model folder" });
 page("org.key.metadata", "app", 2, { id: "privacy", label: "Privacy & network", icon: "lock", keywords: "privacy network leaves mac openalex crossref automatic lookups metadata default contact email" });
-page("org.key.web", "app", 2, { id: "web", label: "Web & browser", icon: "globe", keywords: "web search providers semantic scholar crossref browsing data cookies sign-in passkey" });
 page("org.key.access", "app", 2, { id: "access", label: "Library access", icon: "institution", keywords: "institution university library access proxy ezproxy openathens full text browser extension chrome firefox edge connect find pdf publisher elsevier pause interval" });
 page("org.key.shell", "app", 2, { id: "services", label: "Services & API keys", icon: "key", keywords: "api key keychain serpapi openalex google scholar usage integrations" });
 page("org.key.ai", "app", 2, { id: "ai", label: "AI assistant", icon: "sparkle", keywords: "provider openai ollama lm studio endpoint model" });
@@ -97,7 +98,8 @@ page("org.key.search", "workspace", 1, { id: "indexing", label: "Indexing & look
 page("org.key.citations", "workspace", 2, { id: "citations", label: "Citations & export", icon: "upload", keywords: "citation style override bibtex biblatex ris csl json csv citekey citation keys pattern auto-export overleaf latex pandoc" });
 page("org.key.library", "workspace", 2, { id: "markdown", label: "Markdown export", icon: "fileMarkdown", keywords: "obsidian logseq vault highlights annotations notes template front matter yaml sync pandoc" });
 page("org.key.files", "workspace", 2, { id: "files", label: "Files", icon: "doc", keywords: "file names rename rules template mirror folder hard links finder devonthink ipad drag" });
-// Packages add their own pages (plugins/<id>/ui): org.key.feeds's "Feeds & alerts".
+// Packages add their own pages (plugins/<id>/ui): org.key.feeds's "Feeds & alerts", org.key.web's
+// "Web & browser" (after Privacy & network).
 
 /** A settings window's sidebar, in groups, from its page contributions. */
 export function settingsGroups<Id extends string>(window: SettingsPageBinding["window"]): SectionInfo<Id>[][] {

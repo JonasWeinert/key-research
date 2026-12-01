@@ -108,6 +108,10 @@ export function cleanCandidate(candidate: SourceCandidate): SourceCandidate {
 /** `org.key.files.sourceMove`: the source move, for other plugins (a database search's records). */
 export interface SourceMover {
   moveSource: typeof moveSource;
+  /** A work found online (a web result) into the library, as the source move. */
+  addWorkToLibrary: typeof addWorkToLibrary;
+  /** How a web result looks as a source (its link, the look entry for previews). */
+  webLookEntry: typeof import("./source-move-look").webLookEntry;
 }
 
 export async function moveSource(workspaceId: string, candidate: SourceCandidate, origin: SourceOrigin, options: MoveOptions = {}): Promise<MoveResult> {

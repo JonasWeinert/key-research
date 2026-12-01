@@ -12,7 +12,8 @@ import { FileRenameHost } from "../file-names";
 import { dropFiles, windowDropKind } from "../workspace-files";
 import type { ContentSpec } from "../WorkspaceContent";
 import { provideSeam } from "../contributions/seams";
-import { moveSource, type SourceMover } from "../source-move";
+import { addWorkToLibrary, moveSource, type SourceMover } from "../source-move";
+import { webLookEntry } from "../source-move-look";
 
 const OWNER = "org.key.files";
 const TerminalPane = lazyComponent(() => import("../files/TerminalPane").then((m) => m.default));
@@ -43,4 +44,4 @@ contributeWindowDrop(OWNER, { id: "files", order: 100 }, {
   drop: ({ invoke, workspaceId }, data, { alwaysAsk }) => void dropFiles(invoke, workspaceId, data, {}, { alwaysAsk }),
 });
 // The source move for works found elsewhere (database search's records).
-provideSeam<SourceMover>(OWNER, "org.key.files.sourceMove", { moveSource });
+provideSeam<SourceMover>(OWNER, "org.key.files.sourceMove", { moveSource, addWorkToLibrary, webLookEntry });

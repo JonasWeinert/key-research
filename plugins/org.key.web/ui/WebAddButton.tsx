@@ -2,14 +2,14 @@
 // place owns adding (and the open-access PDF that follows), so a shared "add from source"
 // chooser can take this over without touching the rows.
 import { useCallback, useState } from "react";
-import type { WebHit } from "../shared/web-search";
-import { Icon } from "./icons";
-import { openItemAt, shellContext, toast } from "./item-actions";
-import { AddToInboxButton } from "./inbox-save";
-import type { Invoke, Source } from "./library-api";
+import type { WebHit } from "./web-hits";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { openItemAt, shellContext, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
+import { AddToInboxButton } from "./deps";
+import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
 import { errorText, type WebSearchState } from "./web-search";
-import { findPdfAfterAdd } from "./find-pdf";
-import { addWorkToLibrary } from "./source-move";
+import { findPdfAfterAdd } from "./deps";
+import { addWorkToLibrary } from "./deps";
 
 export type Adding = "adding" | "pdf";
 

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Icon, type IconName } from "./icons";
 import { Explain } from "./explain";
-import type { WebBarState, WebPageOp } from "./BrowserBar";
+import type { WebBarState, WebPageOp } from "../../../../../../plugins/org.key.web/ui/BrowserBar";
 import "./sign-in-card.css";
 
 type Card = NonNullable<NonNullable<WebBarState["signin"]>["card"]>;

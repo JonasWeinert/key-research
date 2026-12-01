@@ -1,9 +1,12 @@
 import { createRoot } from "react-dom/client";
-import { WebPageReader, type WebAnnotation } from "./WebPageReader";
-import type { Invoke } from "./library-api";
-import "./native.css";
-import "./reference-library.css";
+import { WebPageReader, type WebAnnotation } from "../ui/WebPageReader";
+import type { Invoke } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import "../../../apps/key-office/apps/key/src/renderer/native.css";
+import "../../../apps/key-office/apps/key/src/renderer/reference-library.css";
 import "./web-specimen.css";
+// As the shell does: every plugin's renderer half, so the reader draws its seams' parts (reading
+// mode, highlights' text, citations) as in the app.
+import "../../../apps/key-office/apps/key/src/renderer/plugin-index";
 const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = theme;
 const title = "Evidence survives the journey", paragraphs = ["A saved web page remains readable offline. Its source metadata, highlights and comments stay together.", "The selected evidence can be linked from a note and returned to in its original context.", "Annotations use text quotes and positions so a highlight can find its place again when formatting changes."];
@@ -23,8 +26,10 @@ const invoke: Invoke = async <T,>(command: string) => {
 Object.assign(window, { key: { actionWindowId: () => 1, action: async <T,>(name: string, params: Record<string, unknown>) => {
   if (name === "ui.overlay.open") return { frames: [] } as T;
   if (name === "ui.overlay.close" || name === "ui.pane.setTitle") return null as T;
-  if(name !== "link.highlightUses" || params.workspaceId !== "specimen") throw Error(`Unexpected web specimen action: ${name}`);
+  // The reader's own actions (org.key.web) and the highlights' uses, as the host answers them.
+  const command = ({ "link.highlightUses": "store_highlight_uses", "web.page.html": "saved_page_html", "web.references.detect": "store_web_references_detect" } as Record<string, string>)[name];
+  if (!command || params.workspaceId !== "specimen") throw Error(`Unexpected web specimen action: ${name}`);
   const { workspaceId, ...args } = params;
-  return invoke<T>("store_highlight_uses", args, workspaceId as string);
+  return invoke<T>(command, args, workspaceId as string);
 }, on: () => () => {}, appSettings: async () => ({ settings: { theme, keyboard: { keymap: {}, vim: false }, readingMode: { web: false, pdf: false } } }), tabAction: async () => ({}) } });
 createRoot(document.getElementById("root")!).render(<main className="web-specimen"><WebPageReader invoke={invoke} workspaceId="specimen" sourceId="web" panelTab="highlights" /></main>);

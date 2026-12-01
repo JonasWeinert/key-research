@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { describeRange, locate, rangeFor, textIndex, unwrap, wrapRange } from "./web-anchors";
+import { describeRange, locate, rangeFor, textIndex, unwrap, wrapRange } from "../ui/web-anchors";
 
 const page = (html: string) => {
   document.body.innerHTML = html;

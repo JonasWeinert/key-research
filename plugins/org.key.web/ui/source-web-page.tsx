@@ -3,26 +3,27 @@
 // it offline (as "Save to library" does) and makes it that source's file. When that fails, or
 // when the user picks one, a page reader turned on under Web search engines (Firecrawl, Jina)
 // reads the page instead (the host's web_read_page).
+import { webAction } from "./actions";
 import { useEffect, useState } from "react";
-import type { WebProviderInfo } from "../shared/web-search";
-import { Icon } from "./icons";
-import type { Invoke, Source } from "./library-api";
-import { libraryChanged } from "./library-nav";
-import "./web-reader-panel.css";
+import type { WebProviderInfo } from "./web-hits";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import type { Invoke, Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { libraryChanged } from "../../../apps/key-office/apps/key/src/renderer/library-nav";
+import "../../../apps/key-office/apps/key/src/renderer/web-reader-panel.css";
 
 export async function saveSourceWebPage(invoke: Invoke, workspaceId: string, sourceId: string, reader?: string) {
-  const next = await invoke<Source>("saved_page_fetch", { id: sourceId, ...(reader ? { reader } : {}) }, workspaceId);
+  const next = await webAction<Source>("web.page.fetch", workspaceId, { id: sourceId, reader });
   libraryChanged();
   return next;
 }
 
 /** The page readers that are on (Firecrawl, Jina …), in the user's order. */
-function useReaders(invoke?: Invoke) {
+function useReaders(invoke?: Invoke, workspaceId?: string) {
   const [readers, setReaders] = useState<WebProviderInfo[]>([]);
   useEffect(() => {
     if (!invoke) return;
     let live = true;
-    void invoke<WebProviderInfo[]>("web_providers", {})
+    void webAction<WebProviderInfo[]>("web.providers", workspaceId)
       .then((all) => {
         const order = all.find((p) => p.kind === "chain")?.chain?.on ?? [];
         live && setReaders(order.map((id) => all.find((p) => p.id === id)).filter((p): p is WebProviderInfo => !!p?.engine?.reader));
@@ -31,13 +32,13 @@ function useReaders(invoke?: Invoke) {
     return () => {
       live = false;
     };
-  }, [invoke]);
+  }, [invoke, workspaceId]);
   return readers;
 }
 
 /** Offered under "No open-access PDF was found": save the web page instead. */
-export function SavePageOffer({ busy, onSave, invoke }: { busy: boolean; onSave: (reader?: string) => void; invoke?: Invoke }) {
-  const readers = useReaders(invoke);
+export function SavePageOffer({ busy, onSave, invoke, workspaceId }: { busy: boolean; onSave: (reader?: string) => void; invoke?: Invoke; workspaceId?: string }) {
+  const readers = useReaders(invoke, workspaceId);
   return (
     <p className="kx-save-page-offer" role="status">
       <Icon name="globe" size={13} />

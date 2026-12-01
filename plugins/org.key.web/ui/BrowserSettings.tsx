@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Group, Row } from "./Settings";
-import type { AppSettings } from "./library-api";
-import { hintText } from "./help-content";
+import { Group, Row } from "../../../apps/key-office/apps/key/src/renderer/Settings";
+import type { AppSettings } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { hintText } from "../../../apps/key-office/apps/key/src/renderer/help-content";
 
 interface SignInInfo {
   defaultBrowser: string;

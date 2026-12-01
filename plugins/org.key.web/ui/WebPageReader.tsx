@@ -1,35 +1,37 @@
 import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
-import { shellUi } from "./actions-shell";
-import { useNavigation } from "./commands/useNavigation";
-import { readerNavigation } from "./commands/reader-navigation";
-import { installVim, registerNavigation } from "./commands/navigation";
-import { useKeyboardPreferences } from "./commands/useKeyboardPreferences";
+import { webAction } from "./actions";
+import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
+import { useNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/useNavigation";
+import { readerNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/reader-navigation";
+import { installVim, registerNavigation } from "../../../apps/key-office/apps/key/src/renderer/commands/navigation";
+import { useKeyboardPreferences } from "../../../apps/key-office/apps/key/src/renderer/commands/useKeyboardPreferences";
 // A saved web page, read offline and annotated like a PDF. The page is shown in a sandboxed
 // frame that runs no scripts (none are kept, and the frame may not run any) and makes no
 // requests (its Content-Security-Policy allows only inlined data). The reader reaches into
 // the frame's document to select, highlight and scroll; highlights are the library's
 // annotations, anchored by text quote and position (web-anchors.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "./icons";
-import { iconUrl } from "./source-icon";
-import { bridge, type Invoke, type Source } from "./library-api";
-import { openItemAt, toast } from "./item-actions";
+import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
+import { iconUrl } from "../../../apps/key-office/apps/key/src/renderer/source-icon";
+import { bridge, type Invoke, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
+import { openItemAt, toast } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { describeRange, locate, offsetOf, rangeFor, textIndex, unwrap, wrapRange, type WebAnchor } from "./web-anchors";
 import { takeWebFocus, webPanelStatusItems, WEB_FOCUS_EVENT, type WebFocus } from "./web-page-open";
 import { SelectionMenu } from "@key-reader/ui/SelectionMenu";
-import ReadingMode, { ContentsPopover, TypographyPopover, useTypography, type ReadingModeHandle, type ReadingModeState, type ReadingReply, type ReadingSelection, type ReaderSelectionAction, type Stretch, type WebReadingBackend } from "./ReadingMode";
-import { opensInReadingMode, rememberReadingMode } from "./reading-preference";
-import { writeQuoteClipboard } from "./quote-clipboard";
-import { quoteAttribution } from "./cite";
-import { AnnotationText } from "./annotation-text";
+import type { ReadingModeHandle, ReadingModeState, ReadingReply, ReadingSelection, ReaderSelectionAction, Stretch, Typography, WebReadingBackend } from "../../../apps/key-office/apps/key/src/renderer/ReadingMode";
+import type { PdfReading } from "../../../apps/key-office/apps/key/src/renderer/plugins/pdf";
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import { writeQuoteClipboard } from "./deps";
+import { quoteAttribution } from "./deps";
+import { AnnotationText } from "./deps";
 import { drawHighlightMarkers, inFrameView } from "./web-highlight-markers";
-import { highlightUsage } from "./highlight-usage";
-import { openNoteAt } from "./note-reveal";
+import { highlightUsage } from "./deps";
+import { openNoteAt } from "./deps";
 import { HighlightInfo } from "@key-reader/pdfjs/HighlightInfo";
-import { useStatusItems } from "./status-bar";
+import { useStatusItems } from "../../../apps/key-office/apps/key/src/renderer/status-bar";
 import { useWebReferences } from "./web-reader-references";
 import "./web-page.css";
-import { couldNot } from "../shared/plain-error";
+import { couldNot } from "../../../apps/key-office/apps/key/src/shared/plain-error";
 
 export const HIGHLIGHT_COLORS = ["orange", "green", "blue", "pink", "purple"] as const;
 type Color = (typeof HIGHLIGHT_COLORS)[number];
@@ -146,14 +148,7 @@ function looksBlank(d: Document) {
   return hidden(d.documentElement) || hidden(d.body) || d.body.innerText.trim().length < 40;
 }
 
-export function WebPageReader({
-  invoke,
-  workspaceId,
-  sourceId,
-  viewId,
-  panelTab,
-  selectionActions,
-}: {
+interface WebPageReaderProps {
   invoke: Invoke;
   workspaceId: string;
   sourceId: string;
@@ -162,7 +157,27 @@ export function WebPageReader({
   panelTab?: PanelTab;
   /** Actions the host adds to the selection menu, after Cite (ReadingMode.tsx ReaderSelectionAction). */
   selectionActions?: ReaderSelectionAction[];
-}) {
+}
+
+/** No reading mode while org.key.pdf (which draws it) is off. */
+const NO_TYPOGRAPHY: [Typography, (next: Typography) => void] = [undefined as unknown as Typography, () => {}];
+
+/** A saved web page. Reading mode is org.key.pdf's (`org.key.pdf.reading`): the reader is drawn
+ *  again when it is turned on or off, so its hooks stay the same while it is shown. */
+export function WebPageReader(props: WebPageReaderProps) {
+  const pdf = useSeam<PdfReading>("org.key.pdf.reading");
+  return <WebPageReaderBody key={pdf ? "reading" : "plain"} {...props} pdf={pdf} />;
+}
+
+function WebPageReaderBody({
+  invoke,
+  workspaceId,
+  sourceId,
+  viewId,
+  panelTab,
+  selectionActions,
+  pdf,
+}: WebPageReaderProps & { pdf: PdfReading | undefined }) {
   const [source, setSource] = useState<Source | null>(null);
   const [page, setPage] = useState<{ html: string; info: { url?: string; capturedAt?: string } } | null>(null);
   const [error, setError] = useState("");
@@ -186,7 +201,7 @@ export function WebPageReader({
   const readingRef = useRef<ReadingModeHandle>(null);
   const [reading, setReading] = useState<{ offset: number } | null>(null);
   const [readingState, setReadingState] = useState<ReadingModeState>();
-  const [typography, setTypography] = useTypography();
+  const [typography, setTypography] = pdf ? pdf.useTypography() : NO_TYPOGRAPHY;
   const [popover, setPopover] = useState<{ kind: "type" | "contents"; anchor: HTMLElement }>();
   const [notice, setNotice] = useState("");
   const [preference, setPreference] = useState<boolean>();
@@ -198,7 +213,7 @@ export function WebPageReader({
   const pictures = useRef(new Map<number, Promise<string>>());
   useEffect(() => {
     pictures.current = new Map();
-    void opensInReadingMode("web").then((on) => {
+    void (pdf ? pdf.opensInReadingMode("web") : Promise.resolve(false)).then((on) => {
       setPreference(on);
       if (on) setReading((r) => r ?? { offset: 0 });
     });
@@ -213,7 +228,7 @@ export function WebPageReader({
     setError("");
     void Promise.all([
       invoke<Source | null>("store_source", { id: sourceId }, workspaceId),
-      invoke<{ html: string }>("saved_page_html", { id: sourceId }, workspaceId),
+      webAction<{ html: string }>("web.page.html", workspaceId, { id: sourceId }),
     ])
       .then(([s, file]) => {
         if (!live) return;
@@ -566,14 +581,14 @@ export function WebPageReader({
   const backend = useMemo<WebReadingBackend>(
     () => ({
       load: (first) =>
-        invoke<ReadingReply>("store_web_reflow_document", { id: sourceId, ...(first ? { offset: startRef.current } : {}) }, workspaceId).then((reply) => {
+        webAction<ReadingReply>("web.reflow.document", workspaceId, { id: sourceId, ...(first ? { offset: startRef.current } : {}) }).then((reply) => {
           hostText.current = reply.text;
           return reply;
         }),
       resource: (n) => {
         let found = pictures.current.get(n);
         if (!found) {
-          found = invoke<{ src: string }>("store_web_reflow_resource", { id: sourceId, resource: n }, workspaceId).then((r) => r.src);
+          found = webAction<{ src: string }>("web.reflow.resource", workspaceId, { id: sourceId, resource: n }).then((r) => r.src);
           pictures.current.set(n, found);
         }
         return found;
@@ -585,11 +600,13 @@ export function WebPageReader({
         // The host's text must be the reader's, or no place it gives is certain.
         const mine = fingerprint(index.text);
         if (!hostText.current || hostText.current.length !== mine.length || hostText.current.hash !== mine.hash) return null;
-        const found = await invoke<{ certain: boolean; start?: number; end?: number; exact?: string; prefix?: string; suffix?: string }>(
-          "store_web_reflow_locate",
-          { id: sourceId, item: selection.item, part: selection.part, start: selection.start, end: selection.end },
-          workspaceId,
-        );
+        const found = await webAction<{ certain: boolean; start?: number; end?: number; exact?: string; prefix?: string; suffix?: string }>("web.reflow.locate", workspaceId, {
+          id: sourceId,
+          item: selection.item,
+          part: selection.part,
+          start: selection.start,
+          end: selection.end,
+        });
         if (!found.certain || found.start == null || found.end == null || !found.exact || index.text.slice(found.start, found.end) !== found.exact) return null;
         const now = new Date().toISOString();
         const anchor: WebAnchor = {
@@ -655,10 +672,11 @@ export function WebPageReader({
   );
   // The user switching views: remembered for saved pages (Key Settings › General › Reading).
   const toggleReading = useCallback(() => {
-    void rememberReadingMode("web", !reading);
+    if (!pdf) return;
+    void pdf?.rememberReadingMode("web", !reading);
     if (reading) exitReading();
     else enterReading();
-  }, [reading, enterReading, exitReading]);
+  }, [reading, enterReading, exitReading, pdf]);
 
   // A passage asked for while reading (a search hit, a highlight in the panel): shown in the
   // text once it is there; text reading mode leaves out is shown on the saved page instead.
@@ -677,7 +695,7 @@ export function WebPageReader({
     }
     if (!at) return void toast("That passage is not on the saved page");
     const range = at;
-    void invoke<Stretch[][]>("store_web_reflow_project", { id: sourceId, ranges: [range] }, workspaceId)
+    void webAction<Stretch[][]>("web.reflow.project", workspaceId, { id: sourceId, ranges: [range] })
       .then(([stretches]) => {
         if (stretches?.length && readingRef.current?.showPassage(stretches, focus.keep)) return;
         exitReading(null);
@@ -829,11 +847,11 @@ export function WebPageReader({
               </button>
             </OverflowItem>
           )}
-          <OverflowItem id="reading" priority={2} label={reading ? "Back to the saved page" : "Reading mode"} icon={<Icon name="readingMode" size={13} />}>
+          {pdf && <OverflowItem id="reading" priority={2} label={reading ? "Back to the saved page" : "Reading mode"} icon={<Icon name="readingMode" size={13} />}>
             <button type="button" className="kx-icon-button" aria-label="Reading mode" title={reading ? "Back to the saved page (⇧⌘R)" : "Reading mode: the article as text (⇧⌘R)"} aria-pressed={!!reading} onClick={toggleReading}>
               <Icon name="readingMode" size={14} />
             </button>
-          </OverflowItem>
+          </OverflowItem>}
           <OverflowItem id="find" priority={0} label="Find">
             <button
               type="button"
@@ -883,8 +901,8 @@ export function WebPageReader({
             />
           )}
         </div>
-        {reading && (
-          <ReadingMode
+        {reading && pdf && (
+          <pdf.ReadingMode
             ref={readingRef}
             web={backend}
             selectionActions={selectionActions}
@@ -900,9 +918,9 @@ export function WebPageReader({
             }}
           />
         )}
-        {reading && popover?.kind === "type" && <TypographyPopover original="web page" anchor={popover.anchor} value={typography} onChange={setTypography} onClose={() => setPopover(undefined)} />}
-        {reading && popover?.kind === "contents" && (
-          <ContentsPopover original="web page" anchor={popover.anchor} entries={readingState?.outline ?? []} onPick={(item) => readingRef.current?.scrollToItem(item)} onClose={() => setPopover(undefined)} />
+        {reading && pdf && popover?.kind === "type" && <pdf.TypographyPopover original="web page" anchor={popover.anchor} value={typography} onChange={setTypography} onClose={() => setPopover(undefined)} />}
+        {reading && pdf && popover?.kind === "contents" && (
+          <pdf.ContentsPopover original="web page" anchor={popover.anchor} entries={readingState?.outline ?? []} onPick={(item) => readingRef.current?.scrollToItem(item)} onClose={() => setPopover(undefined)} />
         )}
         {finding && (
           <form
