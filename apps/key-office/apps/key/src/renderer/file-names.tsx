@@ -3,7 +3,8 @@
 // library's selection), and readable names for files dragged out of the app.
 import { openWorkspaceSettings } from "./settings-catalog";
 import { libraryAction } from "./actions-library";
-import { linkedFolders } from "./linked-files";
+import { seam } from "./contributions/seams";
+import type { FilesItems } from "../../../../../../plugins/org.key.files/ui/api";
 import { Button } from "@key/design-system";
 import { useEffect, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
@@ -131,7 +132,8 @@ export function FileSettings({ invoke, workspaceId }: { invoke: Invoke; workspac
   useEffect(() => {
     if (!workspaceId) return;
     void libraryAction("library.fileNames.rules", { workspaceId }).then((r) => r as { rules: NamingRules; default: NamingRules }).then((r) => (setRules(r.rules), setFallback(r.default)));
-    void linkedFolders(workspaceId).then(setFolders).catch(() => {});
+    // Linked folders whose files may be renamed too (org.key.files; none while it is off).
+    void seam<FilesItems>("org.key.files.items")?.folders(workspaceId).then(setFolders).catch(() => {});
     void libraryAction("library.fileMirror.get", { workspaceId }).then((r) => setMirror(r as typeof mirror)).catch(() => {});
   }, [workspaceId]);
   // Live examples from the library as the rules change; saved once they are valid.

@@ -687,6 +687,40 @@ editor, note page, source page with its notes, the whole-window shells) against 
 | Main's temporary-PDF carry-over and quick capture call `store_note_save` directly (main's own host calls); with notes off the carry-over skips notes (they stay in the scratch workspace) and quick capture keeps the text and says Notes is off | accept |
 | A note's page with databases switched off draws again (its property definitions come from that seam's hook); with the library off it shows no properties | note |
 
+## Phase 2b: org.key.files (core)
+
+Done: Files and terminal is the core package `plugins/org.key.files`
+(docs/architecture/plugin-packages.md §24). Rust: `crates/key-linked-files` answers the eleven
+`file_*` and twelve `store_linked_*` commands (from the host's `file_commands.rs`, `file_run.rs`,
+`file_terminal.rs` and `linked_folders.rs`, same names) as 23 typed actions (the manifest's,
+removed from key-actions and its fixture) and holds the PTYs and run environments; documents'
+commands stay the library's in the host, plus `store_document_get` / `library.document.get` and
+`store_document_listed` (new). UI, main watcher, specimen and tests moved; seams
+`org.key.files.items` (provided), `org.key.office.documents` and `org.key.library.files` (new,
+provided by their areas). Off: actions and commands refused, terminals ended, watcher stopped,
+linked folders, "Link a folder…", file items and the seam gone, open file and terminal tabs drawn
+turned off, filed documents still open; on again, folders resynced and watched.
+
+Tests: `key-linked-files` 3 action, 2 lifecycle; host `tests/host.rs` 2 (moved) and the host's
+files, folders, documents and priority tests (28 passed); key-actions all green with the fixture
+regenerated; vitest: the package's 15 files (`disable.test.tsx` 5, `watcher.test.ts` 3,
+`linked-folders.test.tsx` 2 and `open-in.test.tsx` moved out of shell tests) and the touched shell,
+notes, web, literature and api tests. Pixels: new shell specimen `shell-files` (a linked folder open
+in the sidebar, its text file in a tab) committed first (eef91e79) and captured as the baseline
+with `shell-home`, `shell-library` and the files specimen (32 PNGs, light and dark); after the move
+and the main merges, 0 changed pixels. Settings › Plugins now shows Files and terminal's switch (on
+purpose; not captured). Layer baseline: 341 → 323 before the main merge (39 files entries gone),
+and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.files).
+
+| Item | Status |
+|---|---|
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | lead to confirm |
+| `key-files` stays kernel (layer map: file storage and handles) though run and terminal code is only files'; moving `run.rs`, `environments.rs` and `terminal.rs` into the package would leave the kernel crate as storage only | lead to decide |
+| `scheduler_host.rs` still books `file_` and `store_linked_` to org.key.files (and `store_file_` to it, though file names are the library's now) | later |
+| The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
+| Pre-existing: on a narrow file page the "Terminal" button is clipped under "Open in…" (shell-files baseline shows it); left as it was for the zero-pixel move | UX follow-up |
+| Linked folders have no Help topic (other packages added one) | later |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

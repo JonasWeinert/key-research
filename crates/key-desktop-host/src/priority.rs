@@ -34,7 +34,6 @@ fn package_class(class: key_scheduler::Class) -> Class {
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
     "store_biblio_upsert",
-    "file_text_save", "file_terminal_input", "file_terminal_resize", "file_terminal_close",
     "store_database_cell_refs", "store_database_create", "store_database_open", "store_database_row", "store_database_resolve", "store_database_rank_between", "store_database_operators", "store_database_formula_check", "store_database_formula_preview", "store_database_rollup_fields",
     "store_database_apply", "store_database_delete", "store_database_residency", "store_database_row_ids",
     "store_item_view", "store_database_add_choices", "store_database_add_matching", "store_database_auto_add_rules", "store_database_remove_auto_add",
@@ -93,12 +92,12 @@ const INTERACTIVE: &[&str] = &[
 
 /// Polls behind what is on screen (the status bar, progress): after the user's own work, but
 /// not starved by bulk work, or progress would look frozen.
-const VISIBLE: &[&str] = &["file_terminal_poll", "store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot", "store_formula_status"];
+const VISIBLE: &[&str] = &["store_status", "store_reflow_regions", "store_zotero_progress", "store_endnote_progress", "pdfjs_companion_snapshot", "store_formula_status"];
 
 /// Nobody waits on these: timers, syncs, bulk imports and maintenance.
 const BACKGROUND: &[&str] = &[
     "store_zotero_sync", "store_zotero_status", "store_zotero_plugin_status", "store_zotero_plugin_sync", "store_endnote_sync", "store_bib_sync",
-    "store_linked_sync", "store_index_priority", "store_linked_priority", "store_enrich_options", "store_duplicates_summary", "store_key_usage",
+    "store_index_priority", "store_enrich_options", "store_duplicates_summary", "store_key_usage",
     "store_import_zotero", "store_biblio_progress", "store_md_export_status", "store_autoexport_run", "store_file_mirror_run", "store_md_export_run",
     "store_retractions_seen", "web_key_usage", "web_options", "db_options", "feeds_refresh", "inbox_counts", "feeds_environment", "feeds_retention", "feeds_purge", "inbox_purge",
     "workspace_scan_linked_folder", "pdfjs_companion_list", "host_can_suspend", "store_fill_run_next", "store_fill_run_answer", "store_fill_auto_candidates",

@@ -93,7 +93,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Search and indexing | `key-index`, `key-semantic-search`, `key-embed`, `key-processing`, `SearchPage.tsx`, `unified-search.ts` | core | `org.key.search` |
 | Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
-| Files and terminal UI | `renderer/files/`, `LinkedFolders.tsx`, `LinkedFileView.tsx` | core | `org.key.files` |
+| Files and terminal UI | `plugins/org.key.files` (package: `crates/key-linked-files`, `main/`, `ui/`); its shared rows in `key-store/src/linked.rs` | core | `org.key.files` (provides `org.key.files.items`) |
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
 | Web reader and web search † | `plugins/org.key.web` (package: `ui/`, `main/`; the web search engine stays in the host) | core | `org.key.web` |
 | Library (lists, inbox, tags, collections, duplicates, entities, relation map) | `ReferenceLibrary.tsx`, `LibraryTable.tsx`, `InboxPage.tsx`, `Tag*.tsx`, `DuplicatesView.tsx`, `EntityPage.tsx`, `RelationMap.tsx`, `WorkspaceContent.tsx` | app | `org.key.library` |

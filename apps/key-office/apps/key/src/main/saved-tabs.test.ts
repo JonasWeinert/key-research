@@ -27,6 +27,14 @@ describe("savedTabItem", () => {
     expect(await savedTabItem(async () => ({}), { section: "canvas", workspaceId: "w1" })).toBe("gone");
   });
 
+  it("keeps a linked file's and a terminal's tab while Files and terminal is off", async () => {
+    const run = vi.fn((name: string) => refused(name));
+    expect(await savedTabItem(run, { section: "file", workspaceId: "w1", fileId: "f1" })).toBe("off");
+    expect(run.mock.calls).toEqual([["library.file.get", { workspaceId: "w1", id: "f1" }]]);
+    expect(await savedTabItem(run, { section: "terminal", workspaceId: "w1" })).toBe("unchecked");
+    expect(await savedTabItem(async () => null, { section: "file", workspaceId: "w1", fileId: "f1" })).toBe("gone");
+  });
+
   it("leaves sections without a read to their own checks (a review, a database search)", async () => {
     const run = vi.fn();
     expect(await savedTabItem(run, { section: "review", workspaceId: "w1" })).toBe("unchecked");

@@ -52,6 +52,9 @@ export const shellSpecimens = {
   "shell-zotero-sheet": shell("sources"),
   // The library's To read and Recently read views, with queued and read sources (org.key.reading's gate).
   "shell-library-reading": { ...shell("sources"), counts: { toRead: 2, recent: 1 } },
+  // A linked folder open in the sidebar and its text file in a file tab (org.key.files' gate), on
+  // the package's specimen fixture (plugins/org.key.files/specimen/shell.ts).
+  "shell-files": shell("file", packageShellContent("file")),
   // The activity bar in a note's tab: the library's Pages shows as Notes, and as Pages with notes off.
   "shell-activity-bar": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} /> },
   "shell-activity-bar-notes-off": { ...shell("note"), render: () => <ActivitySpecimen invoke={hostInvoke()} notesOff /> },
