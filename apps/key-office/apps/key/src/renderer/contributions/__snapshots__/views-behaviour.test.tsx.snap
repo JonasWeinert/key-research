@@ -27,7 +27,9 @@ exports[`mounts each content section's page with its props 1`] = `
   "person": [
     "EntityPage {"workspaceId":"w1","kind":"person","id":"p1","viewId":"view"}",
   ],
-  "review": [],
+  "review": [
+    "ReviewTab {"workspaceId":"w1","reviewId":"r1","viewId":"view","active":true}",
+  ],
   "search": [
     "SearchPage {"workspaceId":"w1","active":true,"viewId":"view"}",
   ],

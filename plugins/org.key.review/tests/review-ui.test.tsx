@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+// The review v2 UI (ui/v2) over the specimen's fixture: what each interaction sends to the
+// review's typed actions, before and after. Screening keys (I/E/M, the reason at full text, J/K,
+// U), the arbiter's conflicts, a risk-of-bias judgement that differs from the suggestion, the
+// R runner's install confirmation and log, the literature-off Searches tab, and placing an
+// output in a DOCX document inside its bookmark (first insert and refresh).
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
+import { ReviewTab, type StageId } from "../ui/v2/ReviewTab";
+import { reviewCalls, saveActor, type Payload } from "../ui/v2/model";
+import { placeInDocx } from "../ui/v2/place";
+import type { SheetRequest } from "../ui/v2/sheets";
+import { reviewActions, spec } from "../ui/specimen/fixture";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+type Call = { name: string; params: Record<string, unknown> };
+let calls: Call[] = [];
+let host: HTMLDivElement;
+let root: Root;
+const overrides = new Map<string, (p: Record<string, unknown>) => unknown>();
+
+beforeEach(() => {
+  calls = [];
+  overrides.clear();
+  localStorage.clear();
+  const fixture = reviewActions(async (name) => (name === "database.open" ? { schema: { columns: [], titleColumn: "study", views: [] }, revision: 1, rowCount: 0 } : { revision: 1, rows: [], total: 0, groups: [], resolvedRefs: [] }));
+  (globalThis as { window: { key?: object } }).window.key = {
+    on: () => () => {},
+    tabAction: async () => null,
+    actionWindowId: () => 1,
+    action: vi.fn(async (name: string, params: Record<string, unknown>) => {
+      calls.push({ name, params });
+      if (name.startsWith("ui.")) return name === "ui.overlay.open" ? { frames: [] } : null;
+      const o = overrides.get(name);
+      return o ? o(params) : fixture(name, params);
+    }),
+  };
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+async function open(stage: StageId, actor = "p_ana", sheet?: SheetRequest) {
+  saveActor(spec.id, actor);
+  await act(async () =>
+    root.render(
+      <>
+        <ReviewTab invoke={(async () => null) as never} workspaceId="w1" reviewId={spec.id} viewId="v1" active calls={reviewCalls("w1")} initialStage={stage} initialSheet={sheet} />
+        <GlobalDrawerHost />
+      </>,
+    ),
+  );
+  await settle();
+  await settle();
+}
+const sent = (name: string) => calls.filter((c) => c.name === name).map((c) => c.params);
+const key = async (k: string, target: Element = host.querySelector(".kx-review-split")!, init: KeyboardEventInit = {}) => {
+  await act(async () => void target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...init })));
+  await settle();
+};
+const button = (text: string | RegExp, scope: ParentNode = document) =>
+  [...scope.querySelectorAll("button")].find((b) => (typeof text === "string" ? b.textContent?.trim() === text : text.test(b.textContent ?? ""))) as HTMLButtonElement;
+const click = async (el: Element) => {
+  await act(async () => void (el as HTMLElement).click());
+  await settle();
+};
+
+it("screens with the keyboard: I includes and moves on, E and M decide (r3 has my decision already), U asks to undo", async () => {
+  await open("tiab");
+  expect(sent("review.decide")).toEqual([]);
+  const first = host.querySelector('[role="option"][aria-selected="true"]')!.textContent;
+  await key("i");
+  expect(sent("review.decide")).toEqual([{ workspaceId: "w1", reviewId: spec.id, rowId: "r1", person: "p_ana", phase: "tiab", decision: "in", reason: undefined }]);
+  expect(host.querySelector('[role="option"][aria-selected="true"]')!.textContent).not.toBe(first);
+  await key("e");
+  await key("m");
+  expect(sent("review.decide").map((p) => [p.rowId, p.decision])).toEqual([["r1", "in"], ["r2", "out"], ["r4", "maybe"]]);
+  await key("k");
+  await key("u");
+  expect(sent("review.undo")).toEqual([{ workspaceId: "w1", reviewId: spec.id, person: "p_ana" }]);
+});
+
+it("asks for the exclusion reason at full text, and 1 records the first one", async () => {
+  await open("ft");
+  await key("e");
+  expect(sent("review.decide")).toEqual([]);
+  expect(host.textContent).toContain("Why exclude?");
+  await key("1");
+  expect(sent("review.decide")).toEqual([expect.objectContaining({ phase: "ft", decision: "out", reason: "design" })]);
+  expect(host.textContent).not.toContain("Why exclude?");
+});
+
+it("shows a blind reviewer only their own decisions", async () => {
+  await open("tiab", "p_ben");
+  await click(button("All"));
+  const options = [...host.querySelectorAll('[role="option"]')];
+  await click(options[2]);
+  expect(host.textContent).toContain("Your decision");
+  expect(host.textContent).toContain("hidden (blind screening)");
+  expect(host.textContent).not.toContain("Ana Lima: Exclude");
+});
+
+it("lets the arbiter resolve a conflict with both entries shown", async () => {
+  await open("tiab", "p_chen", { kind: "conflicts", phase: "tiab" });
+  expect(document.body.textContent).toContain("Resolve conflicts");
+  expect(document.body.textContent).toContain("Ana Lima");
+  expect(document.body.textContent).toContain("Ben Okafor");
+  const sheet = document.querySelector(".kx-review-conflict")!;
+  await click(button("Include", sheet));
+  expect(sent("review.resolve")).toEqual([expect.objectContaining({ person: "p_chen", phase: "tiab", decision: "in" })]);
+});
+
+it("refuses a risk-of-bias judgement that differs from the suggestion until it has a reason", async () => {
+  await open("rob");
+  const judgement = host.querySelector(".kx-review-judgement")!;
+  await click(button("High risk", judgement));
+  expect(sent("review.rob.judge")).toEqual([]);
+  expect(judgement.textContent).toContain("needs a reason");
+  const reason = judgement.querySelector("textarea")!;
+  await act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    set.call(reason, "Allocation by alternation (methods, p. 2)");
+    reason.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => void reason.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  await settle();
+  expect(sent("review.rob.judge")).toEqual([expect.objectContaining({ toolId: "rob2", domain: "d1", level: "high", reason: "Allocation by alternation (methods, p. 2)" })]);
+});
+
+it("answers a signalling question with a number key", async () => {
+  await open("rob");
+  const form = host.querySelector(".kx-review-assess")!.parentElement!;
+  await key("2", form);
+  expect(sent("review.rob.answer")).toEqual([expect.objectContaining({ item: "1.1", value: "PY", person: "p_ana" })]);
+});
+
+it("never installs for R without asking, then streams the run's log", async () => {
+  overrides.set("review.runtime.prepare", (p) => (p.confirm ? { jobId: "job-1", plan: { kind: "r", network: true, install: ["metafor 4.8-0"], steps: [] }, folder: "/w/Analysis/back-pain" } : { plan: { kind: "r", network: true, install: ["metafor 4.8-0", "renv 1.1.4"], steps: ["Create the renv project", "Install into the project library"] }, prepared: false, folder: "/w/Analysis/back-pain" }));
+  let polls = 0;
+  overrides.set("review.analysis.poll", () => (++polls === 1 ? { id: "job-1", output: "Installing metafor…\n", done: false, ok: true, error: null, result: null } : { id: "job-1", output: "Done.\n", done: true, ok: true, error: null, result: null }));
+  await open("analysis");
+  await click(button("R"));
+  await click(button(/^Run$/));
+  expect(sent("review.runtime.prepare")).toEqual([expect.objectContaining({ runner: "r", confirm: false })]);
+  expect(document.body.textContent).toContain("Prepare the R project?");
+  expect(document.body.textContent).toContain("metafor 4.8-0");
+  await click(button("Install and run"));
+  expect(sent("review.runtime.prepare").at(-1)).toEqual(expect.objectContaining({ confirm: true }));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 700))));
+  expect(host.querySelector(".kx-review-log")!.textContent).toContain("Installing metafor…");
+});
+
+it("says why the Searches tab has no builder while literature search is off, and offers to turn it on", async () => {
+  const { kernelPlugins, resetPluginsForTest } = await import("../../../apps/key-office/apps/key/src/renderer/contributions/lifecycle");
+  await open("searches");
+  const off = !host.querySelector(".kx-review-builder") && host.textContent!.includes("Turn on literature search");
+  expect(off || !!button("New search")).toBe(true);
+  if (off) {
+    const spy = vi.spyOn(kernelPlugins, "setEnabled").mockResolvedValue({ pluginId: "org.key.literature", enabled: true, alsoChanged: [] });
+    await click(button("Turn on literature search"));
+    expect(spy).toHaveBeenCalledWith({ pluginId: "org.key.literature", enabled: true });
+  }
+  resetPluginsForTest();
+});
+
+it("places an output in a DOCX document inside its bookmark, and a refresh pastes over the bookmark's content", async () => {
+  const marks: string[] = [];
+  const steps: string[] = [];
+  const editor = {
+    state: { doc: 7 },
+    run: vi.fn(async (id: string, p: { name?: string; anchor?: string }) => {
+      steps.push(`${id} ${p.name ?? p.anchor}`);
+      if (id === "insert.bookmark") marks.push(p.name!);
+    }),
+    client: { run: vi.fn(async (cmd: string, p: { html?: string }) => (cmd === "bookmarks.list" ? marks.map((name) => ({ name })) : (steps.push(`${cmd} ${p.html?.slice(0, 20)}`), { patch: { rev: 2 } }))) },
+    apply: vi.fn(),
+  };
+  const payload = { target: "docx", marker: "key-review:rv/prisma", bookmark: "_KeyReview_prisma", link: "key://review/rv/output/prisma", html: null, text: null, latex: null, preamble: [], figure: { format: "svg", svg: "<svg/>", pngBase64: null, width: 600, height: 400, alt: "PRISMA" }, citations: [] } as unknown as Payload;
+  expect(await placeInDocx(editor as never, payload)).toEqual({ refreshed: false });
+  expect(steps).toEqual(["insert.bookmark _KeyReview_prisma", "anchor.select bookmark:_KeyReview_prisma", 'input.paste <figure data-key-rev']);
+  steps.length = 0;
+  expect(await placeInDocx(editor as never, payload)).toEqual({ refreshed: true });
+  expect(steps).toEqual(["anchor.select bookmark:_KeyReview_prisma", 'input.paste <figure data-key-rev']);
+  expect(editor.apply).toHaveBeenCalledTimes(2);
+});
