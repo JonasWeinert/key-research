@@ -9,6 +9,7 @@ input!(Pause, pause, "scheduler_pause", { pub plugin: String, });
 input!(Resume, resume, "scheduler_resume", { pub plugin: String, });
 input!(Unload, unload, "scheduler_unload", { pub plugin: String, });
 input!(LimitsSet, limits, "scheduler_limits", { pub plugin: String, pub call_ms: u32, pub memory_mb: u32, });
+input!(JobRun, job_run, "scheduler_job_run", { pub job: String, });
 input!(ResidentSet, resident, "scheduler_resident", { pub plugin: String, pub granted: bool, pub budget: Option<Budget>, });
 
 #[derive(Debug, serde::Deserialize)]
@@ -123,6 +124,19 @@ pub(crate) fn definitions() -> Vec<Definition> {
             ),
             command: "scheduler_resident",
             prepare: resident,
+        },
+        Definition {
+            spec: spec(
+                "scheduler.job.run",
+                "Run one of your scheduled jobs now",
+                "A plugin asks the scheduler to run one of its own manifest jobs (by its id) at the next tick, whatever its grace, for example when a window gets focus. Not while the job runs already or while the person paused the plugin. Only a plugin may ask, and only for its own jobs. Returns whether it was queued.",
+                true,
+                json!({"job":{"type":"string","pattern":"\\S"}}),
+                &["job"],
+                json!({"type":"object","properties":{"queued":{"type":"boolean"}},"required":["queued"]}),
+            ),
+            command: "scheduler_job_run",
+            prepare: job_run,
         },
     ]
 }

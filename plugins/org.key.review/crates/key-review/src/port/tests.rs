@@ -580,5 +580,38 @@ fn extraction_round_trips_through_its_databases() {
     let history = store.database_cell_history(&db, None, None).unwrap();
     let projected = crate::port::form_db::project(&id, &history);
     assert!(projected.iter().any(|e| e.kind == "extract.final" && e.payload["fieldId"] == "arms" && e.actor == c));
+    // A sub-row added in the database is that person's agreed table too (the row's arrival is in
+    // the history), and so is one deleted there.
+    let arms_now = |view: &Json| -> Vec<String> { view["values"]["f-characteristics/arms"]["final"]["value"].as_array().unwrap().iter().map(|x| x["arm"].as_str().unwrap_or("").to_string()).collect() };
+    let mut last = crate::dbs::last_rank(&dbs.rows(&db).unwrap());
+    let rank = crate::dbs::next_rank(&mut last).unwrap();
+    let mut cells = serde_json::Map::new();
+    cells.insert("study".into(), json!("Waitlist"));
+    cells.insert("table".into(), json!("arms"));
+    cells.insert("arms.arm".into(), json!("Waitlist"));
+    cells.insert("arms.n".into(), json!(30));
+    dbs.apply(&db, &[key_store::databases::DatabaseOp::AddRow { row_id: Some("added-arm".into()), rank, subject: None, cells, body: String::new(), parent_id: Some(study.id.clone()) }], Some(&b)).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(arms_now(&view), ["Walking", "Control", "Waitlist"]);
+    assert_eq!(view["values"]["f-characteristics/arms"]["final"]["reviewer"], json!(b));
+    let walking = dbs.rows(&db).unwrap().into_iter().find(|x| x.parent_id.as_deref() == Some(study.id.as_str()) && x.cells["arms.arm"] == "Walking").unwrap();
+    dbs.apply(&db, &[key_store::databases::DatabaseOp::DeleteRow { row_id: walking.id.clone() }], Some(&c)).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(arms_now(&view), ["Control", "Waitlist"]);
+    assert_eq!(view["values"]["f-characteristics/arms"]["final"]["reviewer"], json!(c));
+    // It round-trips: kept after a later write, written to the agreed answers' column, and the
+    // sub-rows stay as the person left them.
+    reviews.extract(&id, &r, form, "funding", json!("Industry"), "", None, None, None, false, false, &a).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(arms_now(&view), ["Control", "Waitlist"]);
+    let history = store.database_cell_history(&db, None, None).unwrap();
+    let finals: Vec<_> = crate::port::form_db::project(&id, &history).into_iter().filter(|e| e.kind == "extract.final" && e.payload["fieldId"] == "arms").collect();
+    // The cell edit, written by the write after it; then the table as the add and the delete
+    // left it (both came before the next write, so the newest answer is written, once).
+    assert_eq!(finals.len(), 2, "{finals:?}");
+    assert_eq!(finals.last().unwrap().actor, c);
+    let mut subs_now: Vec<String> = dbs.rows(&db).unwrap().into_iter().filter(|x| x.parent_id.as_deref() == Some(study.id.as_str())).map(|x| x.cells["arms.arm"].as_str().unwrap_or("").to_string()).collect();
+    subs_now.sort();
+    assert_eq!(subs_now, ["Control", "Waitlist"]);
     crate::port::store::REPROJECT.with(|r| r.set(false));
 }

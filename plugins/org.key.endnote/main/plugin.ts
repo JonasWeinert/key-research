@@ -1,15 +1,17 @@
 // org.key.endnote in main, started and stopped by the kernel with the plugin (main/app-plugins.ts).
 // EndNote sync: EndNote has no API, so a workspace follows a library by re-reading its
-// database file. This only keeps the timer: every 30 seconds, and when a window gets focus,
-// each workspace that has imported from EndNote is asked to sync, through the plugin's typed action. Its host answers at once
-// unless sync is on and the library's file changed (key-endnote `sync`), and does the merge.
+// database file. Each workspace that has imported from EndNote is asked to sync, through the
+// plugin's typed action; its host answers at once unless sync is on and the library's file
+// changed (key-endnote `sync`), and does the merge. When: the scheduler's `sync` job (manifest:
+// every 30 seconds, no grace, as the timer was) runs `library.endnote.syncAll`, and when a window
+// gets focus the plugin asks the scheduler to run it now (`scheduler.job.run`).
 import { app } from "electron";
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import { unwrapActionReply } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-const EVERY = 30_000;
+const ID = "org.key.endnote";
 
 type Workspace = { id: string; root: string };
 export interface EndnoteSyncDeps {
@@ -18,14 +20,17 @@ export interface EndnoteSyncDeps {
   /** Every known workspace (never created here). */
   workspaces: () => Promise<Workspace[]>;
   changed: () => void;
+  /** Asks the scheduler to run the `sync` job now. */
+  runJobNow: () => Promise<unknown>;
 }
 
 export function startEndnoteSync(deps: EndnoteSyncDeps) {
-  let running: Promise<void> | undefined;
+  let running: Promise<number> | undefined;
   let lastRun = 0;
 
   const run = async (force: boolean) => {
     lastRun = Date.now();
+    let synced = 0;
     try {
       // Only workspaces that imported from EndNote once (their host keeps endnote-sync.sqlite) are asked.
       const workspaces = (await deps.workspaces()).filter((w) => existsSync(join(w.root, ".key", "endnote-sync.sqlite")));
@@ -34,14 +39,19 @@ export function startEndnoteSync(deps: EndnoteSyncDeps) {
           console.warn(`EndNote sync (${workspace.root}):`, e);
           return null;
         })) as { ran?: boolean } | null;
-        if (result?.ran) deps.changed();
+        if (result?.ran) {
+          synced++;
+          deps.changed();
+        }
       }
     } catch (e) {
-      // The hosts did not answer (one is restarting): the next tick asks again.
+      // The hosts did not answer (one is restarting): the next run asks again.
       console.warn("EndNote sync:", e);
     }
+    return synced;
   };
-  const tick = (force = false): Promise<void> => {
+  /** One run at a time: asked during one, it is that run. */
+  const tick = (force = false): Promise<number> => {
     running ??= run(force).finally(() => {
       running = undefined;
     });
@@ -54,31 +64,38 @@ export function startEndnoteSync(deps: EndnoteSyncDeps) {
   };
 
   const focused = () => {
-    if (Date.now() - lastRun >= 5_000) void tick();
+    // As the timer did: not within five seconds of the last run. The scheduler runs it now
+    // (not while it runs, nor while the person paused the plugin).
+    if (Date.now() - lastRun >= 5_000) void deps.runJobNow().catch(() => tick());
   };
   app.on("browser-window-focus", focused);
-  const timer = setInterval(() => void tick(), EVERY);
   return {
+    /** The `sync` job's run (`library.endnote.syncAll`). */
+    job: async () => ({ synced: await tick() }),
     wake,
-    /** Ends the timer; a sync in flight finishes. */
+    /** Ends the focus listener; a sync in flight finishes. */
     stop() {
-      clearInterval(timer);
       app.off("browser-window-focus", focused);
     },
   };
 }
 
 const plugin: MainPlugin = {
-  id: "org.key.endnote",
+  id: ID,
   async activate(context) {
+    const reply = async (action: string, params: Record<string, unknown>, background: boolean) =>
+      unwrapActionReply(await context.catalogue.replyAs({ kind: "plugin", pluginId: ID }, action, params, { background }));
     const sync = startEndnoteSync({
-      run: async (action, params, background) => unwrapActionReply(await context.catalogue.replyAs({ kind: "plugin", pluginId: "org.key.endnote" }, action, params, { background })),
+      run: reply,
       workspaces: () => context.workspaceFolders(),
       changed: () => context.events.emit("library-changed"),
+      runJobNow: () => reply("scheduler.job.run", { job: "sync" }, true),
     });
+    const off = context.actions({ "library.endnote.syncAll": () => sync.job() });
     return {
       async stop() {
         sync.stop();
+        off();
       },
     };
   },

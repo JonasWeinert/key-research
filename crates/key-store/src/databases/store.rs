@@ -201,7 +201,13 @@ fn record_history(db: &rusqlite::Connection, database_id: &str, row_id: &str, co
     Ok(())
 }
 
-/// One audited cell change (`db_cell_history`).
+/// The history's column for rows coming and going: in a database with audited columns, a row
+/// added or deleted is recorded under this column id (no column has it), with
+/// `{"parent", "cells"}` after it was added or before it was deleted, so an audit trail (and a
+/// review's consensus from sub-rows) sees rows as well as cells.
+pub const ROW_HISTORY: &str = "$row";
+
+/// One audited cell change (`db_cell_history`), or a row added or deleted (`ROW_HISTORY`).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CellHistoryEntry {
@@ -726,6 +732,7 @@ impl Store {
             let mut changed = std::collections::BTreeSet::new();
             let mut removed = std::collections::BTreeSet::new();
             let mut touched = false;
+            let rows_audited = schema.columns.iter().any(audited);
             let now = now_ms();
             let mut pending_two_way: Vec<(String, (String, String), Vec<ItemRef>, Vec<ItemRef>)> = Vec::new();
             let mut also_changed: Vec<(String, i64)> = Vec::new();
@@ -785,6 +792,9 @@ impl Store {
                             }
                         }
                         db.execute("INSERT INTO db_rows(id,database_id,rank,subject_kind,subject_id,cells,body,created_at,updated_at,parent_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8,?9)", params![id,database_id,rank,subject.as_ref().map(|s| &s.kind),subject.as_ref().map(|s| &s.id),Json::Object(clean.clone()).to_string(),body,now,parent_id]).map_err(e)?;
+                        if rows_audited {
+                            record_history(db, database_id, &id, ROW_HISTORY, None, actor, None, Some(&serde_json::json!({"parent": parent_id, "cells": clean})), now)?;
+                        }
                         super::relations::sync_row(db, database_id, &id, &schema, subject.as_ref(), &clean)?;
                         db.execute("UPDATE links SET broken_at=NULL WHERE to_kind='record' AND to_id=?1 AND to_anchor=?2", params![database_id,format!("row:{id}")]).map_err(e)?;
                         removed.remove(&id);
@@ -808,6 +818,9 @@ impl Store {
                         let ids = subtree_ids(db, database_id, row_id)?;
                         for id in &ids {
                             let row = read_row_in(db, database_id, id)?;
+                            if rows_audited {
+                                record_history(db, database_id, id, ROW_HISTORY, None, actor, Some(&serde_json::json!({"parent": row.parent_id, "cells": row.cells})), None, now)?;
+                            }
                             for col in schema.columns.iter() {
                                 if let Some(partner) = two_way_partner(col) {
                                     let refs = refs_of(row.cells.get(&col.id));

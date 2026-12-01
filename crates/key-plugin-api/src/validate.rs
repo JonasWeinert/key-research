@@ -553,6 +553,13 @@ impl Manifest {
                     );
                 }
                 c.when(format!("scheduling.jobs[{i}].when"), &job.when);
+                // A job that ignores the person and the Mac is Key's own (its former timers).
+                if job.grace == crate::JobGrace::None && !c.first_party() {
+                    c.fail(format!("scheduling.jobs[{i}].grace"), "only first-party jobs run without a grace");
+                }
+                if job.every_secs == 0 {
+                    c.fail(format!("scheduling.jobs[{i}].everySecs"), "a job runs at most once a second");
+                }
             }
         }
         if c.issues.is_empty() {

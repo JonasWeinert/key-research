@@ -15,6 +15,14 @@
     "kind": "rust",
     "crate": "key-bibsync"
   },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "background"
+      },
+      "reason": "Keeps your linked .bib files and libraries in step, every 15 seconds while Key is open."
+    }
+  ],
   "contributes": {
     "actions": [
       {
@@ -322,6 +330,44 @@
         "result": {
           "type": "object"
         }
+      },
+      {
+        "name": "library.bibFile.syncAll",
+        "title": "Sync every workspace with its linked .bib files",
+        "description": "Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "synced": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "synced"
+          ]
+        }
+      }
+    ]
+  },
+  "scheduling": {
+    "share": 10,
+    "idleUnloadSecs": 60,
+    "jobs": [
+      {
+        "id": "sync",
+        "action": "library.bibFile.syncAll",
+        "everySecs": 15,
+        "class": "background",
+        "grace": "none",
+        "scope": "app"
       }
     ]
   },

@@ -15723,6 +15723,52 @@
       "contexts": [
         "workspace"
       ],
+      "description": "A plugin asks the scheduler to run one of its own manifest jobs (by its id) at the next tick, whatever its grace, for example when a window gets focus. Not while the job runs already or while the person paused the plugin. Only a plugin may ask, and only for its own jobs. Returns whether it was queued.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "scheduler.job.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "job"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Run one of your scheduled jobs now"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
       "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.",
       "kinds": [
         "library"
@@ -47799,6 +47845,68 @@
       "title": "Set workspace appearance"
     },
     {
+      "name": "library.bibFile.syncAll",
+      "title": "Sync every workspace with its linked .bib files",
+      "description": "Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.endnote.syncAll",
+      "title": "Sync every workspace with its EndNote library",
+      "description": "Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
       "name": "fill.driver.start",
       "title": "Start fill run",
       "description": "Create a run in the named workspace and start main's existing background driver. Uses configured provider/model credentials for AI recipes, or the local rule path for rule recipes; returns the stored summary before completion.",
@@ -48434,6 +48542,72 @@
         "type": "object"
       },
       "result": {},
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.pluginSyncAll",
+      "title": "Sync every Zotero workspace through Key Sync",
+      "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextRunInMs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.databaseSyncAll",
+      "title": "Sync every workspace with Zotero's database",
+      "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
       "destructive": false,
       "kinds": [
         "library"

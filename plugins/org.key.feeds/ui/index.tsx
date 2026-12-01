@@ -3,8 +3,6 @@
 // bar's new-items item, the workspace settings page, and the seams other plugins draw from
 // (following, and feeds in the Inbox). The Inbox itself, with its sidebar row, is the
 // library's. Switched off, every one of them goes at once and comes back when it is switched on.
-// Its explanations, in the shell's help registry (the help point).
-import "./help";
 import { createElement } from "react";
 import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";

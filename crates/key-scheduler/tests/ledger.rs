@@ -1,5 +1,5 @@
 use key_scheduler::{
-    Class, Error, Kind, Layer, Limits, Memory, Policy, Registration, Residency, Resident, ResidentBudget, ScheduledJob, Scheduler, Signals, Thermal, Trigger, Usage,
+    Class, JobGrace, JobScope, Error, Kind, Layer, Limits, Memory, Policy, Registration, Residency, Resident, ResidentBudget, ScheduledJob, Scheduler, Signals, Thermal, Trigger, Usage,
     activity::State, live::Live, signals::FakeSignals,
 };
 use std::sync::Arc;
@@ -261,7 +261,7 @@ fn resident_slots_need_a_request_and_the_users_grant_and_pause_under_pressure() 
 }
 
 fn job(every_secs: u32) -> ScheduledJob {
-    ScheduledJob { id: "poll".into(), action: "feeds.refreshAll".into(), every_secs, class: Class::Idle, when: None }
+    ScheduledJob { id: "poll".into(), action: "feeds.refreshAll".into(), every_secs, class: Class::Idle, when: None, grace: Default::default(), scope: Default::default() }
 }
 
 #[test]
@@ -311,7 +311,7 @@ fn jobs_wake_never_early_prefer_idle_and_sleep_again() {
 fn test_cadence_runs_jobs_soon_and_without_the_grace() {
     let mut s = ledger(4, 1, &[]);
     let mut fill = plugin("fill", 10);
-    fill.request.jobs = vec![ScheduledJob { id: "auto".into(), action: "fill.driver.auto".into(), every_secs: 45, class: Class::Background, when: None }];
+    fill.request.jobs = vec![ScheduledJob { id: "auto".into(), action: "fill.driver.auto".into(), every_secs: 45, class: Class::Background, when: None, grace: Default::default(), scope: Default::default() }];
     s.register(fill, 0);
     let mut feeds = plugin("feeds", 10);
     feeds.request.jobs = vec![job(60)];
@@ -341,15 +341,20 @@ fn test_cadence_runs_jobs_soon_and_without_the_grace() {
 fn sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next() {
     let mut s = ledger(4, 1, &[]);
     let mut bib = plugin("bibtex", 10);
-    bib.request.jobs = vec![ScheduledJob { id: "sync".into(), action: "library.bibFile.sync".into(), every_secs: 15, class: Class::Background, when: None }];
+    bib.request.jobs = vec![ScheduledJob { id: "sync".into(), action: "library.bibFile.sync".into(), every_secs: 15, class: Class::Background, when: None, grace: JobGrace::Period, scope: Default::default() }];
     s.register(bib, 0);
     let mut feeds = plugin("feeds", 10);
     feeds.request.jobs = vec![job(3_600)];
     s.register(feeds, 0);
-    // A busy user: a 15 s job waits its period and a grace of one period, not a minute.
-    assert_eq!(key_scheduler::lifecycle::job_grace(15, true), 15_000);
-    assert_eq!(key_scheduler::lifecycle::job_grace(15, false), 60_000);
-    assert_eq!(key_scheduler::lifecycle::job_grace(3_600, true), 30 * MIN, "longer jobs keep their grace");
+    // A busy user: a 15 s job that opted in waits its period and a grace of one period.
+    use key_scheduler::lifecycle::{job_grace, job_grace_for};
+    assert_eq!(job_grace_for(15, JobGrace::Period, true), 15_000);
+    assert_eq!(job_grace_for(15, JobGrace::Period, false), 60_000);
+    assert_eq!(job_grace_for(15, JobGrace::None, false), 0);
+    // Every other job keeps the minute's grace: those at a minute or slower, and those under a
+    // minute that did not opt in (fill's 45 s job).
+    assert_eq!((job_grace(15, true), job_grace(45, true), job_grace(60, true)), (MIN, MIN, MIN));
+    assert_eq!(job_grace(3_600, true), 30 * MIN, "longer jobs keep their grace");
     assert_eq!(s.next_job_at(0), Some(30_000), "the soonest wake: the 15 s job after its grace");
     assert!(s.tick(29_999).jobs.is_empty());
     assert_eq!(s.tick(30_000).jobs.iter().map(|w| w.plugin.as_str()).collect::<Vec<_>>(), ["bibtex"]);
@@ -384,6 +389,46 @@ fn sub_minute_jobs_keep_their_cadence_and_the_ledger_says_when_each_runs_next() 
     // Under critical pressure nothing is due.
     s.set_signals(Signals { thermal: Thermal::Critical, ..idle_on_power() });
     assert_eq!(s.next_job_at(200_000), None);
+}
+
+#[test]
+fn timer_jobs_run_when_due_and_a_plugin_may_ask_to_run_its_job_now() {
+    let mut s = ledger(4, 1, &[]);
+    let mut endnote = plugin("endnote", 10);
+    endnote.request.jobs = vec![ScheduledJob { id: "sync".into(), action: "library.endnote.syncDue".into(), every_secs: 30, class: Class::Background, when: None, grace: JobGrace::None, scope: JobScope::App }];
+    s.register(endnote, 0);
+    // No grace: due at 30 s, run then, even while the user is busy and the Mac is hot.
+    s.set_signals(Signals { thermal: Thermal::Critical, ..Signals::default() });
+    assert!(s.tick(29_999).jobs.is_empty());
+    let wake = s.tick(30_000).jobs;
+    assert_eq!((wake.len(), wake[0].scope), (1, JobScope::App));
+    // Asked again while it runs: that run covers it.
+    assert_eq!(s.run_now("endnote", "sync"), Ok(false));
+    s.job_done("endnote", "sync", true, 31_000).unwrap();
+    // A window gets focus: the plugin asks, and it runs at the next tick, long before it is due.
+    assert_eq!(s.run_now("endnote", "sync"), Ok(true));
+    assert_eq!(s.next_job_at(32_000), Some(32_000));
+    assert_eq!(s.tick(32_000).jobs.len(), 1);
+    assert!(s.tick(32_001).jobs.is_empty(), "once");
+    s.job_done("endnote", "sync", true, 33_000).unwrap();
+    assert!(s.tick(33_000 + 29_999).jobs.is_empty(), "its period counts from that run");
+    assert_eq!(s.tick(63_000).jobs.len(), 1);
+    s.job_done("endnote", "sync", true, 63_500).unwrap();
+    // A default-grace job asked for runs at once too, whatever its grace.
+    let mut fill = plugin("fill", 10);
+    fill.request.jobs = vec![ScheduledJob { id: "auto".into(), action: "fill.driver.auto".into(), every_secs: 45, class: Class::Background, when: None, grace: Default::default(), scope: Default::default() }];
+    s.register(fill, 63_500);
+    s.set_signals(Signals::default());
+    assert!(s.tick(63_500 + 45_000).jobs.iter().all(|w| w.plugin != "fill"), "a busy user: 45 s waits its minute's grace");
+    assert_eq!(s.run_now("fill", "auto"), Ok(true));
+    assert!(s.tick(63_500 + 45_001).jobs.iter().any(|w| w.plugin == "fill"));
+    // Paused by the person: neither its timer nor a request runs it.
+    s.pause("endnote").unwrap();
+    assert_eq!(s.run_now("endnote", "sync"), Ok(false));
+    assert!(s.tick(10 * MIN).jobs.iter().all(|w| w.plugin != "endnote"));
+    // Only its own jobs, by id.
+    assert!(s.run_now("endnote", "nope").is_err());
+    assert!(s.run_now("nobody", "sync").is_err());
 }
 
 #[test]

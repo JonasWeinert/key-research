@@ -2390,18 +2390,25 @@ async function importLibraryProxies({ zotero = true, connector = true, dataDir, 
   return { found: found.map((f) => ({ label: f.label, count: f.proxies.length })), ...merged, data: proxyService.snapshot() };
 }
 /** While Zotero sync is on, asks the Zotero workspace to sync; its host only reads
- *  zotero.sqlite again when the file changed. Nothing runs before a first import. */
+ *  zotero.sqlite again when the file changed. Nothing runs before a first import. When: the
+ *  org.key.zotero package's `database` job (every 30 seconds, as the timer was) runs it through
+ *  `org.key.zotero.database`, and turning sync on or the Zotero sheet runs it at once.
+ *  Answers how many workspaces synced. */
 let zoteroSyncing = false;
 /** One of org.key.zotero's actions, run as the plugin: the kernel refuses it while Zotero is off. */
 const zoteroAction = (name: string, params: Record<string, unknown>, background = false) =>
   actionCatalogue.replyAs({ kind: "plugin", pluginId: "org.key.zotero" }, name, params, { background }).then(unwrapActionReply);
-async function syncZotero(force = false) {
-  if (zoteroSyncing || !appSettings?.get().zoteroSync || !appPlugins.isActive("org.key.zotero")) return;
+async function syncZotero(force = false): Promise<number> {
+  if (zoteroSyncing || !appSettings?.get().zoteroSync || !appPlugins.isActive("org.key.zotero")) return 0;
   zoteroSyncing = true;
+  let synced = 0;
   try {
     for (const workspace of await zoteroLinkedWorkspaces()) {
       const result: any = await zoteroAction("library.zotero.sync", { workspaceId: workspace.id, force }, !force).catch((e) => console.warn("Zotero sync:", e));
-      if (result?.ran) emit("library-changed");
+      if (result?.ran) {
+        synced++;
+        emit("library-changed");
+      }
     }
     // Proxies added in Zotero (or its Connector) follow, now and then.
     if (proxyService?.data.prefs.followZotero && Date.now() - proxiesImportedAt > 60 * 60_000) void importLibraryProxies().catch(() => undefined);
@@ -2410,6 +2417,7 @@ async function syncZotero(force = false) {
   } finally {
     zoteroSyncing = false;
   }
+  return synced;
 }
 /** Quick capture (⌃⌥Space from anywhere): a small window for a thought or a link. */
 let captureWindow: BrowserWindow | undefined;
@@ -3927,6 +3935,8 @@ else
         onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
           if (schedulerBridge?.kernelEvent(name, result)) return;
+          // A plugin asked to run its job now (a window got focus): the due jobs run at once.
+          if (name === "scheduler.jobs.wake") { pluginData?.wake(); return; }
           themes.kernelEvent(name);
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }
@@ -4795,9 +4805,10 @@ else
         shell(event.sender.id);
         await syncZotero(true);
       });
-      setInterval(() => void syncZotero(), 30_000);
-      // The Key Sync plugin's timer, EndNote's and the .bib links' are their packages' main halves
-      // (plugins/org.key.{zotero,endnote,bibtex}/main/plugin.ts), started with appPlugins.
+      // Zotero's database sync runs as org.key.zotero's `database` job (the scheduler's), which
+      // reaches it here; the Key Sync plugin's, EndNote's and the .bib links' syncs are their
+      // packages' jobs too (plugins/org.key.{zotero,endnote,bibtex}/main/plugin.ts).
+      appPlugins.provideHost("org.key.zotero.database", { sync: (force: boolean) => syncZotero(force) });
       registerAddFromSource({
         shellFor: (sender) => {
           const record = bound(sender);

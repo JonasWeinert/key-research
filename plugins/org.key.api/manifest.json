@@ -33,5 +33,23 @@
   ],
   "owns": {
     "actions": []
+  },
+  "contributes": {
+    "help": [
+      {
+        "id": "local-api",
+        "title": "The local API and MCP",
+        "summary": "How apps, agents and MCP clients on this Mac reach your library: each with its own token and a grant you choose, and revoked at any time.",
+        "explain": "local-api.what",
+        "keywords": "api mcp token client agent rest",
+        "order": 10,
+        "links": [
+          {
+            "label": "Model Context Protocol",
+            "url": "https://modelcontextprotocol.io"
+          }
+        ]
+      }
+    ]
   }
 }

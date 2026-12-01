@@ -470,6 +470,32 @@ fn the_library_purges_its_inbox_as_a_daily_job() {
     assert_eq!(code(&k.decide(c).verdict), "scope_denied");
 }
 
+/// A plugin asks to run its own job now: decided for any plugin (only its own jobs are named),
+/// queued in the ledger and main told to run due jobs at once.
+#[test]
+fn a_plugin_may_ask_to_run_its_own_job_now() {
+    let syncer = user("org.example.sync", json!({
+        "permissions": [{"permission": {"kind": "background"}, "reason": "Syncs."}],
+        "contributes": {"actions": [{"name": "org.example.sync.run", "title": "Sync", "description": "Syncs.", "mutates": true, "params": {"type": "object"}, "result": {"type": "object"}}]},
+        "scheduling": {"jobs": [{"id": "sync", "action": "org.example.sync.run", "everySecs": 3600}]}
+    }));
+    let mut k = kernel(vec![syncer]);
+    k.enable("org.example.sync").unwrap();
+    let caller = Caller::Plugin { plugin_id: "org.example.sync".into() };
+    let c = call(caller.clone(), "scheduler.job.run", json!({"job": "sync"}));
+    assert_eq!(code(&k.decide(c).verdict), "allow");
+    let _ = k.take_events();
+    assert_eq!(k.run_job_now("org.example.sync", "sync"), Ok(true));
+    assert!(k.take_events().iter().any(|e| e.name == "scheduler.jobs.wake"));
+    let wakes = k.tick().jobs;
+    assert!(wakes.iter().any(|w| w.plugin == "org.example.sync" && w.job == "sync"), "runs at once, long before its hour");
+    // Running: asked again, nothing more is queued. Another plugin's job is not its to name.
+    assert_eq!(k.run_job_now("org.example.sync", "sync"), Ok(false));
+    assert!(k.run_job_now("org.example.sync", "other").is_err());
+    k.disable("org.example.sync").unwrap();
+    assert!(k.run_job_now("org.example.sync", "sync").is_err(), "off: no runs");
+}
+
 #[test]
 fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     let mut k = kernel(vec![reader()]);

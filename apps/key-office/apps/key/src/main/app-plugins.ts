@@ -63,7 +63,8 @@ export interface MainPluginContext {
    *  decides each call, its closed parameters are checked here, then the handler runs. */
   actions(handlers: Record<string, MainActionHandler>): () => void;
 }
-/** A package's main-side action: parameters checked against its manifest, workspaceId included. */
+/** A package's main-side action: parameters checked against its manifest, workspaceId included
+ *  unless the action declares none (an app-wide job's). */
 export type MainActionHandler = (params: Record<string, unknown>, options?: ActionTransportOptions) => Promise<unknown>;
 export interface PageWindowOptions { title: string; width: number; height: number; minWidth: number; minHeight: number }
 type KernelSupplied = "onWorkspaceChange" | "onOfficeHostStart" | "provide" | "service" | "events" | "hostPrelude" | "actions";
@@ -225,7 +226,9 @@ export class MainPlugins {
     if (!spec) throw new ActionRunError({ action: name, code: "unknown_action", message: "No such action" });
     const invalid = checkSchema(spec.params, params);
     if (invalid) throw new ActionRunError({ action: name, code: "invalid_params", message: invalid });
-    if (typeof params.workspaceId !== "string" || !params.workspaceId.trim() || params.workspaceId === "all") throw new ActionRunError({ action: name, code: "invalid_params", message: "workspaceId must name one workspace" });
+    // An app-wide action (a scheduled job with app scope) names no workspace; any other names one.
+    const app = !((spec.params as { required?: string[] }).required ?? []).includes("workspaceId") && !("workspaceId" in ((spec.params as { properties?: object }).properties ?? {}));
+    if (!app && (typeof params.workspaceId !== "string" || !params.workspaceId.trim() || params.workspaceId === "all")) throw new ActionRunError({ action: name, code: "invalid_params", message: "workspaceId must name one workspace" });
     const handler = this.handlers.get(name);
     if (!handler) throw new ActionRunError({ action: name, code: "target_unavailable", message: "Its plugin is not running" });
     return handler.run(params, options);

@@ -6,6 +6,8 @@
 //   upgrade and sweep, and plugins' manifest jobs); this runs each in every running workspace,
 //   as main for the kernel's and as the plugin for a plugin's, then reports it done. A job's
 //   action may answer `{ nextRunInMs }` to set its own pace (the soonest across workspaces).
+//   A job with app scope runs once (no workspace), beside the rest. A plugin's request to run a
+//   job now (`scheduler.job.run`) reaches main as `scheduler.jobs.wake` and runs at once (`wake`).
 //   Main asks again when the ledger says the next job is due (so jobs that run more often than
 //   once a minute keep their cadence), and at least every minute (signals change).
 import type { HostRequest } from "../rust-bridge";
@@ -43,6 +45,8 @@ export class PluginDataLifecycle {
   private declarations: PluginDataDeclaration[] = [];
   private timer?: ReturnType<typeof setTimeout>;
   private polling = false;
+  private busy?: Promise<number>;
+  private again = false;
   /** How long after the last ask the ledger said the next job is due (null: none can run). */
   private nextInMs: number | null = null;
   constructor(private readonly deps: PluginDataDeps) {}
@@ -74,8 +78,17 @@ export class PluginDataLifecycle {
     if (!actions) return 0;
     const { jobs, nextInMs } = await this.deps.kernel().jobsDue().catch(() => ({ jobs: [] as DueJob[], nextInMs: null }));
     this.nextInMs = nextInMs;
-    for (const job of jobs) {
-      const caller: Caller = job.plugin === KERNEL ? { kind: "main" } : { kind: "plugin", pluginId: job.plugin };
+    const callerOf = (job: DueJob): Caller => (job.plugin === KERNEL ? { kind: "main" } : { kind: "plugin", pluginId: job.plugin });
+    // An app job (a sync that looks after every workspace itself) runs once, beside the others:
+    // a long sync holds up no other job. When it is done the ledger is asked again.
+    for (const job of jobs.filter((j) => j.scope === "app")) {
+      void actions.runAs(callerOf(job), job.action, {}, { background: true, priority: "idle" }).then(
+        (result) => [true, askedPace(result)] as const,
+        () => [false, undefined] as const,
+      ).then(([ok, pace]) => this.deps.kernel().jobDone(job.plugin, job.job, ok, pace).catch(() => undefined)).finally(() => this.wake());
+    }
+    for (const job of jobs.filter((j) => j.scope !== "app")) {
+      const caller = callerOf(job);
       let ok = true;
       let pace: number | undefined;
       for (const workspaceId of this.deps.running()) {
@@ -88,6 +101,28 @@ export class PluginDataLifecycle {
     // The jobs that ran are counted from now: ask again shortly to learn their next run.
     if (jobs.length) this.nextInMs = 0;
     return jobs.length;
+  }
+
+  /** Asks the ledger for due jobs now (a plugin asked to run one, or an app job ended); once
+   *  more after the round in progress, if one is. */
+  wake(): void {
+    if (!this.polling) return;
+    if (this.busy) {
+      this.again = true;
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.cycle();
+  }
+
+  private cycle(): void {
+    this.busy = this.runJobs().catch(() => 0).finally(() => {
+      this.busy = undefined;
+      if (this.again) {
+        this.again = false;
+        this.cycle();
+      } else this.schedule(this.nextPoll());
+    });
   }
 
   /** When the poll asks the ledger next, in ms (the last answer, bounded by `jobPollMs`). */
@@ -108,14 +143,14 @@ export class PluginDataLifecycle {
     void this.refresh().then(() => this.declareAll(), () => undefined);
     if (this.polling) return;
     this.polling = true;
-    this.schedule(jobPollMs());
+    // The first ask comes soon: the ledger then says when the next job is due.
+    this.schedule(Math.min(1_000, jobPollMs()));
   }
 
   private schedule(wait: number): void {
     if (!this.polling) return;
-    this.timer = setTimeout(() => {
-      void this.runJobs().catch(() => 0).then(() => this.schedule(this.nextPoll()));
-    }, wait);
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.cycle(), wait);
     this.timer.unref?.();
   }
 

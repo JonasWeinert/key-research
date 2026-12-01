@@ -121,6 +121,17 @@ fn help_topics_and_keybindings_are_checked() {
 
 #[test]
 fn jobs_run_actions_the_plugin_contributes_or_first_party_owns() {
+    // A job that ignores the person and the Mac is Key's own; a period's grace anyone may ask for.
+    let mut value = example("replications");
+    value["scheduling"]["jobs"][0]["grace"] = json!("none");
+    value["scheduling"]["jobs"][0]["everySecs"] = json!(0);
+    let found = issues(value.clone());
+    assert!(found.iter().any(|i| i.contains("only first-party jobs run without a grace")), "{found:#?}");
+    assert!(found.iter().any(|i| i.contains("at most once a second")), "{found:#?}");
+    value["scheduling"]["jobs"][0]["grace"] = json!("period");
+    value["scheduling"]["jobs"][0]["everySecs"] = json!(20);
+    value["scheduling"]["jobs"][0]["scope"] = json!("app");
+    assert_eq!(issues(value), Vec::<String>::new());
     let mut value = example("replications");
     value["scheduling"]["jobs"][0]["action"] = json!("library.inbox.purge");
     assert!(issues(value.clone()).iter().any(|i| i.contains("jobs run the plugin's own actions")));
