@@ -21,14 +21,14 @@ mod tests {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
         call(&runtime, &host, "db_saved_save", json!({"name": "Sleep and memory", "connectors": ["pubmed"], "query": {"concepts": [{"terms": [{"text": "sleep"}]}]}})).unwrap();
         assert_eq!(call(&runtime, &host, "db_saved_list", json!({})).unwrap()[0]["name"], "Sleep and memory");
-        assert_eq!(call(&runtime, &host, "review_db_runs", json!({"limit": 5})).unwrap(), json!([]), "review lists runs through the plugin");
+        assert_eq!(call(&runtime, &host, "review_search_runs", json!({"limit": 5})).unwrap(), json!([]), "review lists runs through the plugin");
         // Cancelling is answered at once, outside the queue.
         assert_eq!(host.immediate("db_search_cancel", &json!({"runId": "none"})).unwrap().map(|o| matches!(o, Output::Json(Json::Bool(true)))), Ok(true));
 
         host.plugins().set_disabled(&["org.key.literature".into()]);
         let off = "Literature databases is turned off in Settings › Plugins".to_string();
         assert_eq!(call(&runtime, &host, "db_saved_list", json!({})), Err(off.clone()));
-        assert_eq!(call(&runtime, &host, "review_db_runs", json!({"limit": 5})), Err(off));
+        assert_eq!(call(&runtime, &host, "review_search_runs", json!({"limit": 5})), Err(off));
         assert!(call(&runtime, &host, "store_sources", json!({"limit": 1})).is_ok(), "the library keeps working");
 
         host.plugins().set_disabled(&[]);
