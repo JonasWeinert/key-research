@@ -216,7 +216,7 @@ fn windows_files_and_office_documents_stay_inside_the_grant() {
     grant.workspace_ids = Some(vec!["w1".into()]);
     grant.file_roots = vec![root.to_string_lossy().into()];
     let mut c = api(grant.clone(), "ui.tab.activate", json!({"windowId": 1, "tabId": "t"}));
-    c.facts = CallFacts { window: Some(WindowFacts { window_id: 1, workspace_id: "w1".into(), view_workspace_ids: vec![Some("w1".into()), Some("w2".into())] }), document: None };
+    c.facts = CallFacts { window: Some(WindowFacts { window_id: 1, workspace_id: "w1".into(), view_workspace_ids: vec![Some("w1".into()), Some("w2".into())] }), ..CallFacts::default() };
     assert!(matches!(k.decide(c).verdict, Verdict::Refuse { ref message, .. } if message == "Window is outside this client's workspace grant"));
     assert_eq!(code(&k.decide(api(grant.clone(), "os.file.reveal", json!({"windowId": 1, "path": root.join("in.docx")}))).verdict), "allow");
     assert_eq!(code(&k.decide(api(grant.clone(), "os.file.reveal", json!({"windowId": 1, "path": "/etc/hosts"}))).verdict), "scope_denied");

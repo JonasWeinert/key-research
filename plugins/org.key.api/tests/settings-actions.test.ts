@@ -1,10 +1,13 @@
-// Settings › Local API and › Command Line are person-only package actions (manifest `personOnly`):
-// they run from Key's own windows, and the local API, MCP, the CLI and agents can neither see nor
-// run them (the kernel decides; crates/key-kernel/tests/settings_actions.rs covers every caller).
-// No preload bridge names either plugin any more.
+// Settings › Local API and › Command Line are shell-only package actions (manifest `shellOnly`,
+// which implies `personOnly`): they run from a workspace shell window, where Settings live, and
+// not from a view in it, a plugin's page window or main; the local API, MCP, the CLI and agents
+// can neither see nor run them (the kernel decides; crates/key-kernel/tests/settings_actions.rs
+// covers every caller). No preload bridge names either plugin any more.
 import { readFileSync } from "node:fs";
+import type { IpcMain } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { ActionCatalogueService, type ActionHosts } from "../../../apps/key-office/apps/key/src/main/actions";
+import { registerActionIpc } from "../../../apps/key-office/apps/key/src/main/actions-ipc";
 import { MainPlugins, PACKAGE_MAIN_ACTIONS, PACKAGE_MAIN_SPECS, type MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
 import type { ActionCatalogue } from "../../../apps/key-office/apps/key/src/shared/actions";
 import { ExternalActions } from "../main/dispatch";
@@ -58,12 +61,18 @@ describe("the Settings pages' person-only actions", () => {
     }
   });
 
-  it("run from Key's own window", async () => {
+  it("run from a workspace shell, and not from a view in it or from main", async () => {
     const { plugins, service } = await setup();
+    // The renderer's action IPC as index.ts registers it: sender 7 is a window's shell, 8 a view.
+    const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+    registerActionIpc({ handle: (name: string, handler: (...args: unknown[]) => Promise<unknown>) => { handlers.set(name, handler); } } as unknown as Pick<IpcMain, "handle">, service, () => 1, (sender) => (sender === 7 ? "shell" : "view"));
+    const params = (name: string) => ({ workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });
+    const from = (sender: number, name: string) => handlers.get("key:action")!({ sender: { id: sender } }, name, params(name));
     try {
       for (const name of SETTINGS) {
-        const reply = await service.replyAs({ kind: "ui", windowId: 1 }, name, { workspaceId: "w1", ...(name.endsWith(".add") || name.endsWith(".remove") ? { dir: "/usr/local/bin" } : {}), ...(name === "api.configure" ? { enabled: true, port: 47616 } : {}), ...(name === "api.clients.issue" ? { name: "Agent", grant: grant() } : {}), ...(name === "api.clients.revoke" || name === "api.sessions.stop" ? { id: "c" } : {}), ...(name === "api.clients.activity" ? { clientId: "c" } : {}) });
-        expect(reply, name).toMatchObject({ ok: true, result: { ran: name } });
+        expect(await from(7, name), name).toMatchObject({ ok: true, result: { ran: name } });
+        expect(await from(8, name), name).toMatchObject({ ok: false, error: { code: "scope_denied" } });
+        expect(await service.reply(name, params(name)), `${name} for main`).toMatchObject({ ok: false, error: { code: "scope_denied" } });
       }
       // Main's own listing for the person's window shows them.
       const listed = (await service.listFor({ kind: "ui", windowId: 1 }, "w1")).actions.map((a) => a.name);

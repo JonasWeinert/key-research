@@ -43,6 +43,7 @@
         "description": "Settings › Command Line: the bundled key tool, where it can be linked, and whether those folders are on the PATH.",
         "mutates": false,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -66,6 +67,7 @@
         "description": "Settings › Command Line: link the bundled key tool into a folder.",
         "mutates": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",
@@ -94,6 +96,7 @@
         "mutates": true,
         "destructive": true,
         "personOnly": true,
+        "shellOnly": true,
         "target": "main",
         "params": {
           "type": "object",

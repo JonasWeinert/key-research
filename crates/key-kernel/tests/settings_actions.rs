@@ -1,7 +1,8 @@
-//! Settings › Local API and › Command Line are person-only actions (`personOnly` in
-//! plugins/org.key.api and org.key.cli): only the person, in Key's own windows, runs them. API
-//! and CLI clients, agent sessions and plugins are refused (`scope_denied`) and never see them
-//! listed, so no caller can mint a token, change the listener or write to the shell's PATH.
+//! Settings › Local API and › Command Line are shell-only actions (`shellOnly`, which implies
+//! `personOnly`, in plugins/org.key.api and org.key.cli): only the person, in a workspace shell
+//! window where Settings live, runs them; not a view, another window or main. API and CLI
+//! clients, agent sessions and plugins are refused (`scope_denied`) and never see them listed,
+//! so no caller can mint a token, change the listener or write to the shell's PATH.
 use key_kernel::policy::{Call, Verdict};
 use key_kernel::{Audit, Caller, ClientKind, Grant, Kernel, Registry, Route, SpecFacts};
 use serde_json::{Value, json};
@@ -38,8 +39,10 @@ fn grant() -> Grant {
     }
 }
 
-fn decide(k: &mut Kernel, caller: &Caller, action: &str, params: Value) -> (Option<Route>, String, u16) {
-    let mut call: Call = serde_json::from_value(json!({"caller": caller, "action": action, "params": params})).unwrap();
+/// A decision for a caller; `origin` is where in a Key window a `ui` call came from.
+fn decide_from(k: &mut Kernel, caller: &Caller, origin: Option<&str>, action: &str, params: Value) -> (Option<Route>, String, u16) {
+    let facts = origin.map_or(json!({}), |o| json!({"origin": o}));
+    let mut call: Call = serde_json::from_value(json!({"caller": caller, "action": action, "params": params, "facts": facts})).unwrap();
     if matches!(caller, Caller::Api { .. } | Caller::Cli { .. }) {
         call.grant = Some(grant());
     }
@@ -49,6 +52,12 @@ fn decide(k: &mut Kernel, caller: &Caller, action: &str, params: Value) -> (Opti
         Verdict::Confirm { .. } => (d.route, "confirm".into(), 0),
         Verdict::Allow => (d.route, "allow".into(), 200),
     }
+}
+
+/// The person in a workspace shell for `ui`, as Key's Settings call; anyone else as they are.
+fn decide(k: &mut Kernel, caller: &Caller, action: &str, params: Value) -> (Option<Route>, String, u16) {
+    let origin = matches!(caller, Caller::Ui { .. }).then_some("shell");
+    decide_from(k, caller, origin, action, params)
 }
 
 fn params(action: &str) -> Value {
@@ -62,7 +71,7 @@ fn params(action: &str) -> Value {
     }
 }
 
-/// Every caller but the person (Key's windows, and main acting for them).
+/// Every caller but the person.
 fn others(k: &mut Kernel) -> Vec<Caller> {
     let (api, _) = k.issue_client("api", grant(), ClientKind::Api).unwrap();
     let (cli, _) = k.issue_client("cli", grant(), ClientKind::Cli).unwrap();
@@ -79,10 +88,9 @@ fn others(k: &mut Kernel) -> Vec<Caller> {
 #[test]
 fn only_the_person_runs_the_settings_actions() {
     let mut k = kernel();
-    for person in [Caller::Ui { window_id: 1 }, Caller::Main] {
-        for action in SETTINGS {
-            assert_eq!(decide(&mut k, &person, action, params(action)), (Some(Route::Main), "allow".into(), 200), "{action} for {person}");
-        }
+    let ui = Caller::Ui { window_id: 1 };
+    for action in SETTINGS {
+        assert_eq!(decide(&mut k, &ui, action, params(action)), (Some(Route::Main), "allow".into(), 200), "{action} from a workspace shell");
     }
     for caller in others(&mut k) {
         for action in SETTINGS {
@@ -94,6 +102,25 @@ fn only_the_person_runs_the_settings_actions() {
             assert_eq!(decide(&mut k, &caller, "library.summary.get", json!({"workspaceId": "w1"})).1, "allow", "{caller}");
         }
     }
+}
+
+#[test]
+fn only_a_workspace_shell_runs_them_not_a_view_another_window_or_main() {
+    let mut k = kernel();
+    let ui = Caller::Ui { window_id: 1 };
+    for action in SETTINGS {
+        for (caller, origin) in [(&ui, Some("view")), (&ui, None), (&Caller::Main, None), (&Caller::Main, Some("shell"))] {
+            let (_, code, status) = decide_from(&mut k, caller, origin, action, params(action));
+            assert_eq!((code.as_str(), status), ("scope_denied", 403), "{action} for {caller} from {origin:?}");
+        }
+    }
+    // A person-only action that is not shell-only still runs from a view and for main.
+    for (caller, origin) in [(&ui, Some("view")), (&Caller::Main, None)] {
+        assert_eq!(decide_from(&mut k, caller, origin, "browserBridge.status", json!({"workspaceId": "w1"})).1, "allow", "{caller}");
+    }
+    // An unknown origin is refused by the call's parsing, not taken for the shell.
+    let bad: Result<Call, _> = serde_json::from_value(json!({"caller": ui, "action": "api.status", "params": {"workspaceId": "w1"}, "facts": {"origin": "settings"}}));
+    assert!(bad.is_err());
 }
 
 #[test]

@@ -144,6 +144,11 @@ pub struct ActionContribution {
     /// its own approvals).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub person_only: bool,
+    /// Narrower than `person_only`, which it implies: only from a workspace shell window (where
+    /// Key's Settings live), not from a view, a page window or main. For what must stay the
+    /// person's own act in Settings: minting API tokens, the API listener, the shell's PATH.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shell_only: bool,
     /// JSON Schema, `type: object`, closed.
     pub params: Value,
     pub result: Value,
