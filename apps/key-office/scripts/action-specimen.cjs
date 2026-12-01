@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./specimen-harness.cjs');
 const cases = { ...require('../apps/key/src/renderer/action-specimen-cases.json'), ...require('../apps/key/src/renderer/shell-specimen-cases.json') };
+// KEY_ACTION_SPECIMEN_SKIP: surfaces to leave out (comma-separated), e.g. ones broken by another area.
+for (const name of (process.env.KEY_ACTION_SPECIMEN_SKIP ?? '').split(',').filter(Boolean)) delete cases[name];
 
 async function main() {
   const browser = await launchBrowser();

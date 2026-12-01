@@ -216,7 +216,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   // What the shell asks for besides the views' own data: lists that are empty in this library.
   const shellActions: Record<string, unknown> = {
     "library.project.list": [], "library.record.list": [], "note.list": [specimenNote], "library.canvas.list": [{ id: "specimen-canvas", title: "Research map", updatedAt: specimenTime }],
-    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
+    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "review.list": [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
     "library.export.markdown.status": null, "fill.driver.active": [],
     "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
     "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },
