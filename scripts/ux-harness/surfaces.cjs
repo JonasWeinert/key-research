@@ -75,7 +75,12 @@ const SURFACES = [
     },
   })),
   { id: "canvas", open: (ctx, ids) => (ids.canvas ? open({ section: "canvas", canvasId: ids.canvas })(ctx) : null) },
-  { id: "review", open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review })(ctx) : null) },
+  { id: "review", open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review, stage: "overview:main" })(ctx) : null) },
+  // The review's stages and the full tool panels each keeps (plugins/org.key.review/ui/v2).
+  ...[["tiab", "main"], ["tiab", "reader"], ["ft", "reader"], ["records", "sources"], ["searches", "chase"], ["overview", "checklist"], ["overview", "report"], ["overview", "conduct"], ["overview", "setup"], ["extract", "tools"], ["analysis", "synthesis"], ["certainty", "outcomes"]].map(([stage, view]) => ({
+    id: `review-${stage}-${view}`,
+    open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review, stage: `${stage}:${view}` })(ctx) : null),
+  })),
   { id: "search", open: async (ctx) => {
       const v = await open({ section: "search" })(ctx);
       const input = ctx.shell.locator(`[data-content-view="${v.viewId}"] input`).first();
