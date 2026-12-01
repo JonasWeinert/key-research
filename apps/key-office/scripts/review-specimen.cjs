@@ -33,6 +33,19 @@ const CASES = [
   { id: "rob", stage: "rob" },
   { id: "analysis", stage: "analysis" },
   { id: "certainty", stage: "certainty" },
+  // The full tool panels each stage keeps (ui/v2/classic.tsx), on the engine's recorded answers.
+  { id: "view-checklist", stage: "overview", view: "checklist" },
+  { id: "view-search-report", stage: "overview", view: "report" },
+  { id: "view-conduct", stage: "overview", view: "conduct" },
+  { id: "view-setup", stage: "overview", view: "setup" },
+  { id: "view-chase", stage: "searches", view: "chase" },
+  { id: "view-sources", stage: "records", view: "sources" },
+  { id: "view-reader", stage: "tiab", view: "reader" },
+  { id: "view-ft-reader", stage: "ft", view: "reader" },
+  { id: "view-extract-tools", stage: "extract", view: "tools" },
+  { id: "view-synthesis", stage: "analysis", view: "synthesis" },
+  { id: "view-outcomes", stage: "certainty", view: "outcomes" },
+  { id: "sheet-migrate", stage: "overview", sheet: "migrate" },
   { id: "sheet-protocol", stage: "overview", sheet: "protocol" },
   { id: "sheet-settings", stage: "overview", sheet: "settings" },
   { id: "sheet-import", stage: "records", sheet: "import" },
@@ -113,7 +126,7 @@ async function main() {
       for (const mode of modes)
         for (const theme of themes)
           for (const width of c.entry ? [0] : widths) {
-            const qs = new URLSearchParams({ theme, mode, ...(width ? { width: String(width) } : {}), ...(c.stage ? { stage: c.stage } : {}), ...(c.sheet ? { sheet: c.sheet } : {}), ...(c.output ? { output: c.output } : {}), ...(c.actor ? { actor: c.actor } : {}), ...(c.entry ? { entry: c.entry } : {}) });
+            const qs = new URLSearchParams({ theme, mode, ...(width ? { width: String(width) } : {}), ...(c.stage ? { stage: c.stage } : {}), ...(c.sheet ? { sheet: c.sheet } : {}), ...(c.view ? { view: c.view } : {}), ...(c.output ? { output: c.output } : {}), ...(c.actor ? { actor: c.actor } : {}), ...(c.entry ? { entry: c.entry } : {}) });
             await page.setViewportSize({ width: width ? 1440 : 1440, height: HEIGHT });
             await page.goto(`https://specimen.test/index.html?${qs}`);
             if (extra) await page.addStyleTag({ content: extra });

@@ -6,6 +6,7 @@
 import rob2 from "../crates/key-review/rob-tools/rob2.json";
 import rob2Wording from "../crates/key-review/rob-tools/wording/rob2.json";
 import { ActionRunError } from "../../../apps/key-office/apps/key/src/shared/actions";
+import engine from "./engine.json";
 import type { Assessment, HistoryEntry, Prisma, ReviewSpec, Row, RobTool } from "../ui/v2/model";
 
 const figures = import.meta.glob("./figures/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -281,10 +282,15 @@ export function reviewActions(databases: (name: string, params: Record<string, u
         return p.databaseId === RECORDS ? rows.find((r) => r.id === p.rowId) : databases(name, p);
       case "database.resolve":
         return (p.refs as { id: string }[]).map((r) => ({ kind: "database", id: r.id, title: r.id === EXTRACTION ? "Study characteristics and outcomes" : r.id, exists: true }));
-      default:
+      default: {
+        // The ported engine's answers, recorded from a real review (scripts/ux-harness/seed.cjs
+        // with UX_REVIEW_DUMP): what the full tool panels draw.
+        const command = `review_${name.slice("review.".length).replace(/\./g, "_").replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`;
+        if (name.startsWith("review.") && Object.hasOwn(engine, command)) return structuredClone((engine as Record<string, unknown>)[command]);
         if (name.startsWith("database.") || name === "library.item.view") return databases(name, p);
         if (name === "library.source.list") return { items: rows.slice(24, 34).map((r) => ({ id: `src-${r.id}`, title: r.cells.title, year: r.cells.year })), total: 10 };
         throw new ActionRunError({ action: name, code: "unknown_action", message: `unknown action ${name}` });
+      }
     }
   };
 }

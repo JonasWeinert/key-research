@@ -19,6 +19,7 @@ export default defineConfig({
       "@key/pptx-ui": resolve(__dirname, "../../packages/pptx-ui/src"),
       "@tauri-apps/api/core": resolve(__dirname, "src/renderer/tauri-shim.ts"),
       "@tauri-apps/api/event": resolve(__dirname, "src/renderer/events-shim.ts"),
+      "pdfjs-dist": resolve(__dirname, "node_modules/pdfjs-dist"),
       react: resolve(__dirname, "../../node_modules/react"),
       "react-dom": resolve(__dirname, "../../node_modules/react-dom"),
     },

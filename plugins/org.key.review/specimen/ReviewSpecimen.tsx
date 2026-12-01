@@ -3,7 +3,8 @@
 // &width=<px>&actor=<personId>&entry=sidebar|send|new|links.
 import { createRoot } from "react-dom/client";
 import { ReviewTab, type StageId } from "../ui/v2/ReviewTab";
-import { ReviewSheetsHost, ReviewsRow, ReviewLinks, newReview, sendToReview, SendRunToReview } from "../ui/v2/entry";
+import { ReviewSheetsHost, ReviewsRow, newReview, sendToReview, SendRunToReview } from "../ui/v2/entry";
+import { ReviewLinks } from "../ui/review-source-links";
 import { saveActor, reviewCalls } from "../ui/v2/model";
 import type { SheetRequest } from "../ui/v2/sheets";
 import { GlobalDrawerHost } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
@@ -54,7 +55,7 @@ function Entry() {
         <ReviewsRow workspaceId="specimen" currentId={spec.id} />
       </aside>
       <section style={{ padding: 24 }}>
-        <ReviewLinks workspaceId="specimen" sourceId="src-24" />
+        <ReviewLinks invoke={invoke} workspaceId="specimen" sourceId="src-24" />
         <SendRunToReview workspaceId="specimen" runId="run-1" label="MEDLINE (PubMed)" />
       </section>
       <ReviewSheetsHost />
@@ -67,7 +68,7 @@ function Specimen() {
   return (
     <main className="key-shell key-ui-root" style={{ height: "100vh", display: "flex" }}>
       <div className="key-content-pane" style={{ width: width || "100%", height: "100%", borderRight: width ? "0.5px solid var(--kx-line-strong)" : undefined, flex: "none" }}>
-        <ReviewTab invoke={invoke} workspaceId="specimen" reviewId={spec.id} viewId="view-1" active calls={reviewCalls("specimen")} initialStage={(q.get("stage") as StageId) ?? "overview"} initialSheet={sheet} />
+        <ReviewTab invoke={invoke} workspaceId="specimen" reviewId={spec.id} viewId="view-1" active calls={reviewCalls("specimen")} initialStage={(q.get("stage") as StageId) ?? "overview"} initialView={q.get("view") ?? undefined} initialSheet={sheet} />
       </div>
       {width ? <div style={{ flex: 1, background: "var(--kx-bg-sunken)" }} /> : null}
     </main>
