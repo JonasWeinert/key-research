@@ -32,6 +32,9 @@ test('the pill offers what fits: add and read PDF, open when in the library, a v
   const busy = K.pillModel({ show: true, category: 'academic', pdf: true, capture: { sourceId: 's', fullText: { state: 'downloading' } } });
   assert.deepEqual([busy.actions.map(a => a.label), busy.status, busy.tone], [['In your library — Open'], 'Downloading PDF…', 'busy']);
   assert.equal(K.pillModel({ show: true, category: 'academic', capture: { sourceId: 's', fullText: { state: 'page' } } }).status, 'Page saved instead');
+  // "Add to reading list" only while Key's reading list (its plugin) is on.
+  assert.equal(K.pillModel({ show: true, category: 'academic' }).readingList, true);
+  assert.equal(K.pillModel({ show: true, category: 'academic', readingListOff: true }).readingList, false);
 });
 
 function page() {
@@ -114,7 +117,8 @@ test('the worker shows the pill only where the settings allow, and sends a page 
   // A video is known by its address: shown without sending the page.
   d = decide();
   assert.deepEqual(plain(await d.ask('https://www.youtube.com/watch?v=x')), { show: true, category: 'video', pdf: false });
-  assert.equal(d.requests.filter(([u]) => !u.includes('/next')).length, 0);
+  // Only Key's /info is asked (whether its reading list is on), which carries nothing of the page.
+  assert.equal(d.requests.filter(([u]) => !u.includes('/next') && !u.endsWith('/info')).length, 0);
   // Blocked, switched off, an editor, or not paired: nothing.
   d = decide({ settings: { pill: { block: ['nature.com'] } } });
   assert.equal((await d.ask('https://www.nature.com/articles/x', article)).reason, 'settings'); assert.equal(d.requests.filter(([u]) => !u.includes('/next')).length, 0);

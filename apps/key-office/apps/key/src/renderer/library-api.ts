@@ -41,7 +41,7 @@ export interface Source extends CitableSource {
   language?: string;
   rights?: string;
   extra?: string;
-  /** unread | reading | read (none is unread); see reading-ui.tsx. */
+  /** unread | reading | read (none is unread); the reading list's (plugins/org.key.reading). */
   readState?: string;
   lastOpenedAt?: number;
   lastReadAt?: number;

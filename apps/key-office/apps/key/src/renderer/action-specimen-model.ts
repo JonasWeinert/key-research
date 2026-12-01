@@ -27,6 +27,12 @@ export const specimenCanvas: CanvasDoc = {
   edges: [{ id: "supports", from: { node: "question" }, to: { node: "evidence" }, label: "Evidence", color: "ink" }],
 };
 export const specimenSettings: AppSettings = { theme: "light", onboarded: true, layoutModel: true, zoteroSync: false, openalex: true, openalexMailto: "", openalexApiKey: "", webProviders: {}, addFromSource: "ask", keyboard: { keymap: {}, vim: false } };
+/** Settings › Library access (org.key.access's actions): one browser connected, Zotero's proxy found. */
+const specimenAccess: Record<string, unknown> = {
+  "access.status.get": { listening: true, available: true, browsers: [{ id: "chrome", name: "Google Chrome", connected: true, version: "1.4.0" }], installed: [{ id: "chrome", name: "Google Chrome" }, { id: "firefox", name: "Firefox" }] },
+  "access.platform.list": { platforms: [{ id: "elsevier", name: "Elsevier" }, { id: "springer", name: "Springer Nature" }, { id: "wiley", name: "Wiley" }] },
+  "access.proxy.list": { proxies: [{ name: "LSE Library", hosts: ["sciencedirect.example", "wiley.example"], enabled: true }] },
+};
 export const specimenInfo: AppInfo = { version: "0.1.0", electron: "43.3.0", platform: "darwin", userData: "/fixture/Key", workspaceParent: "/fixture/Workspaces", modelDir: "/fixture/Models", zoteroDir: "", zoteroFound: false, notices: null };
 
 // A valid, original, one-page PDF. The real PDF.js reader asks our host for byte ranges.
@@ -41,13 +47,13 @@ export function specimenPdf(): Uint8Array {
 }
 
 /** `sources` replaces the fixture library (the site icon specimen shows its own). */
-export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
+export function createActionSpecimenHost(options: { sources?: Source[]; counts?: Record<string, number> } = {}) {
   const sources = structuredClone(options.sources ?? specimenSources), note = structuredClone(specimenNote);
   const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
   const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
   const unexpected: string[] = [];
   const pdf = specimenPdf();
-  const counts = { all: sources.length, trashed: 0, starred: 1, unfiled: 1, ready: 1, indexing: 0, attention: 0 };
+  const counts = { all: sources.length, trashed: 0, starred: 1, unfiled: 1, ready: 1, indexing: 0, attention: 0, ...options.counts };
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
     calls.push({ command, args, workspaceId });
@@ -82,7 +88,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "db_connectors_status": result = { sequence: 0, origin: "baseline", updatesConfigured: true, connectors: 26, lastCheckAt: Date.parse("2026-11-29T09:00:00Z"), lastResult: "current" }; break;
       case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
       case "source_conflicts": result = { id: args?.id, title: sources[0].title, via: null, changes: [] }; break;
-      case "find_pdf_page": result = null; break;
+      case "find_pdf_page": case "saved_page_find": result = null; break;
       case "store_filter_fields": case "store_suggest": case "store_versions": case "store_full_texts": result = []; break;
       case "library_annotations": result = args?.hash === sources[0].id ? specimenHighlights : []; break;
       case "store_index_priority": result = true; break;
@@ -137,6 +143,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
+      if (Object.hasOwn(specimenAccess, name) && params.workspaceId === specimenWorkspace) return structuredClone(specimenAccess[name]) as T;
       if (name === "ui.overlay.close" || name === "ui.pane.setTitle" || name === "ui.pane.state" || name === "ui.pane.saved") return null as T;
       // No passages wait for a source's note in the specimen.
       if (name === "ui.note.takeAppends") return { appends: [] } as T;
@@ -204,8 +211,8 @@ const packageShellSpecimens = Object.values(import.meta.glob<{ shellSpecimen: Pa
 /** The content a package gives its section's shell specimen tab, if any. */
 export const packageShellContent = (section: string) => packageShellSpecimens.find((p) => p.section === section)?.content;
 
-export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
-  const base = createActionSpecimenHost();
+export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}, counts?: Record<string, number>) {
+  const base = createActionSpecimenHost({ counts });
   const packageActions = packageShellSpecimens.find((p) => p.section === section)?.actions();
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
@@ -268,7 +275,6 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     tabs: async () => structuredClone(tabs),
     // Pressing a row (window chrome follows the press); a selected source asks about its PDF.
     tabAction: async (name: string) => (name === "chrome-pressed" ? null : base.key.tabAction(name)),
-    access: async () => null,
     findPdfState: async () => ({ busy: false }),
     appSettings: async () => ({ settings: { ...structuredClone(specimenSettings), ...settings }, info: specimenInfo }),
     statusItems: async () => ({}),

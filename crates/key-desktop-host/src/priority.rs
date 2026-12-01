@@ -5,7 +5,31 @@
 // background work does not pause for a five-second web search) and the Electron bridge keeps
 // them from filling its in-flight slots. The bridge reads this table (`host_priority_table`)
 // and may pass a class per request in the `x-key-class` header (a user gesture, a timer).
+// Plugin packages schedule their own crate's commands in their manifests
+// (`scheduling.commands`); the tables below name none of those.
 pub use key_store::priority::Class;
+use std::sync::OnceLock;
+
+/// The host commands packages schedule themselves (manifest `scheduling.commands`).
+fn package_commands() -> &'static [(String, key_scheduler::CommandScheduling)] {
+    static COMMANDS: OnceLock<Vec<(String, key_scheduler::CommandScheduling)>> = OnceLock::new();
+    COMMANDS.get_or_init(key_scheduler::first_party::commands)
+}
+
+/// A package's facts for one of its commands, with the plugin that declares them.
+pub fn package_command(command: &str) -> Option<&'static (String, key_scheduler::CommandScheduling)> {
+    package_commands().iter().find(|(_, c)| c.command == command)
+}
+
+fn package_class(class: key_scheduler::Class) -> Class {
+    match class {
+        key_scheduler::Class::Interactive => Class::Interactive,
+        key_scheduler::Class::Foreground => Class::Foreground,
+        key_scheduler::Class::Visible => Class::Visible,
+        key_scheduler::Class::Background => Class::Background,
+        key_scheduler::Class::Idle => Class::Idle,
+    }
+}
 
 /// The user's own edits and the reads behind a click or keystroke.
 const INTERACTIVE: &[&str] = &[
@@ -19,8 +43,8 @@ const INTERACTIVE: &[&str] = &[
     "store_membership", "store_note_save", "store_note_meta", "store_note_delete", "store_canvas_save", "store_canvas_create", "store_canvas_delete", "store_ui_get",
     "store_ui_set", "store_undo", "store_redo", "store_add_work", "store_add_published", "store_match_identifiers", "store_source", "store_sources",
     "store_search", "store_suggest", "store_find", "store_parse_query", "store_filter_fields", "store_facets", "store_tag_index", "store_collections", "store_notes",
-    "store_note", "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses", "store_set_reading_status",
-    "store_reading_event", "store_enrich", "store_media_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
+    "store_note", "store_canvas", "store_canvases", "store_links", "store_link_targets", "store_highlight_uses",
+    "store_enrich", "store_media_save", "store_merge_sources", "store_merge_exact", "store_mark_distinct", "store_journal",
     "store_citation_key_set", "store_citation_key_pin", "store_biblio_copy", "store_cite_render", "store_cite_items", "store_cite_links", "store_cite_resolve", "store_retraction_dismiss",
     "store_rename_property_option", "store_property_options", "store_page_chunk", "store_link_related", "store_index_control", "library_annotations",
     "library_apply_annotations", "library_save_annotations", "library_import_annotations", "library_source_info", "library_source_range",
@@ -86,7 +110,7 @@ const BACKGROUND: &[&str] = &[
 const FOREGROUND: &[&str] = &["store_database_window", "store_database_row_position", "store_database_suggestions"];
 
 /// Network or long work: never interactive, and bounded in flight by the bridge.
-const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_media_import_file", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_access_", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture", "store_media_transcript_attach",
+const SLOW_PREFIXES: &[&str] = &["web_clip_", "store_source_import_url", "store_web_clip_import", "store_web_meta_", "store_media_import_file", "db_estimate", "db_connectors_check", "store_model_download", "store_model_import", "web_search", "web_lookup", "web_find_pdf", "web_add_identifiers", "web_merge", "feeds_", "inbox_items", "inbox_added", "store_zotero_", "store_cite_check", "store_biblio_import", "store_biblio_export", "store_md_export_", "store_autoexport_", "store_file_mirror", "store_file_rename_apply", "store_openalex_", "store_refresh_metadata", "store_retraction_check", "store_reanalyze", "store_web_page_find", "store_web_references_detect", "scholarly_", "global_search", "semantic_library", "preprocess_", "begin_pdfjs_companion", "disposable_", "workspace_scan_linked_folder", "library_import_file", "store_import_files", "store_import_zotero", "store_tag_suggestions", "store_tag_plan", "store_duplicates", "store_find_duplicates_for", "store_merge_suggestions", "benchmark_", "web_read_page", "review_import", "review_link_library", "review_db_runs", "review_search_runs", "store_structure_hint", "web_landing_page", "store_full_text_add", "store_full_text_primary", "store_full_text_capture", "store_media_transcript_attach",
     // std-B: importing a citation-searching round; the retraction check of included studies.
     "review_chase_import", "review_conduct_retractions",
     // std-D: the replication bundle, the advanced synthesis and moving a review in.
@@ -97,7 +121,7 @@ const QUICK: &[&str] = &["feeds_subscriptions", "feeds_from_library", "feeds_arx
 
 pub fn is_slow(command: &str) -> bool {
     let command = crate::backend::inbox_commands::canonical(command);
-    !QUICK.contains(&command) && SLOW_PREFIXES.iter().any(|p| command.starts_with(p))
+    !QUICK.contains(&command) && (SLOW_PREFIXES.iter().any(|p| command.starts_with(p)) || package_command(command).is_some_and(|(_, c)| c.slow))
 }
 
 /// The command's own class.
@@ -110,6 +134,8 @@ pub fn class_of(command: &str) -> Class {
         Class::Visible
     } else if BACKGROUND.contains(&command) {
         Class::Background
+    } else if let Some((_, facts)) = package_command(command) {
+        package_class(facts.class)
     } else {
         Class::Foreground
     }
@@ -122,14 +148,14 @@ pub fn class_of(command: &str) -> Class {
 /// `library-changed` event (events.rs).
 const SOURCE_EDITS: &[&str] = &[
     "store_update", "store_edit", "store_trash", "store_delete", "store_bulk_tag", "store_tag_apply", "store_tag_apply_many", "store_retag", "store_undo",
-    "store_redo", "store_merge_sources", "store_merge_exact", "store_citation_key_set", "store_set_reading_status", "store_membership",
+    "store_redo", "store_merge_sources", "store_merge_exact", "store_citation_key_set", "store_membership",
     "source_ingest", "source_conflicts_resolve",
     "library_update_metadata", "library_set_labels", "library_set_property",
     "store_fill_cell_use_answer", "store_fill_cell_keep", "store_fill_review", "store_fill_run_undo",
 ];
 
 pub fn changes_sources(command: &str) -> bool {
-    SOURCE_EDITS.contains(&command)
+    SOURCE_EDITS.contains(&command) || package_command(command).is_some_and(|(_, c)| c.changes_sources)
 }
 
 pub fn resolve(command: &str, hint: Option<&str>) -> Class {
@@ -152,10 +178,18 @@ pub fn table() -> serde_json::Value {
     for command in BACKGROUND {
         classes.insert((*command).into(), Class::Background.name().into());
     }
+    // A package's commands by their exact names (slow ones as one-name prefixes).
+    let mut slow: Vec<&str> = SLOW_PREFIXES.to_vec();
+    for (_, facts) in package_commands() {
+        classes.insert(facts.command.clone(), package_class(facts.class).name().into());
+        if facts.slow {
+            slow.push(&facts.command);
+        }
+    }
     serde_json::json!({
         "default": Class::Foreground.name(),
         "classes": classes,
-        "slowPrefixes": SLOW_PREFIXES,
+        "slowPrefixes": slow,
         "quick": QUICK,
         "actionRoutes": key_actions::desktop_routes(),
     })
@@ -202,7 +236,12 @@ mod tests {
         assert_eq!(resolve("store_sources", Some("nonsense")), Class::Interactive);
         assert_eq!(resolve("db_estimate", Some("interactive")), Class::Foreground);
         assert!(is_slow("db_connectors_check") && !is_slow("db_estimate_cancel") && !is_slow("db_results"));
+        // Packages' commands keep their classes from their manifests (`scheduling.commands`).
         assert!(is_slow("web_access_institutions") && is_slow("web_access_routes") && is_slow("web_access_platforms"));
+        assert_eq!((resolve("web_access_routes", None), resolve("web_access_routes", Some("interactive"))), (Class::Foreground, Class::Foreground));
+        assert_eq!((resolve("store_set_reading_status", None), resolve("store_reading_event", None), resolve("store_reading", None)), (Class::Interactive, Class::Interactive, Class::Foreground));
+        assert!(!is_slow("store_reading") && !is_slow("store_reading_event") && !is_slow("store_set_reading_status"));
+        assert!(changes_sources("store_set_reading_status") && !changes_sources("store_reading_event") && !changes_sources("web_access_routes"));
         assert!(is_slow("web_find_pdf") && !is_slow("inbox_mark_read") && !is_slow("store_source"));
         // The Inbox's commands kept their classes when they left feeds' names, and the old
         // names still run as them.
@@ -223,6 +262,22 @@ mod tests {
         assert!(is_slow("review_import_file") && !is_slow("review_record"));
         // Settings read the mirror's state at once; turning it on syncs.
         assert!(!is_slow("store_file_mirror_config") && is_slow("store_file_mirror") && is_slow("store_file_mirror_run"));
+    }
+
+    #[test]
+    fn packages_schedule_their_own_commands_and_the_tables_name_none() {
+        let table = table();
+        let classes = &table["classes"];
+        assert_eq!((classes["store_set_reading_status"].as_str(), classes["store_reading_event"].as_str(), classes["store_reading"].as_str()), (Some("interactive"), Some("interactive"), Some("foreground")));
+        let slow: Vec<&str> = table["slowPrefixes"].as_array().unwrap().iter().filter_map(|p| p.as_str()).collect();
+        for command in ["web_access_institutions", "web_access_routes", "web_access_platforms"] {
+            assert_eq!(classes[command], "foreground", "{command}");
+            assert!(slow.contains(&command), "{command}");
+        }
+        for (_, facts) in package_commands() {
+            let named = INTERACTIVE.iter().chain(VISIBLE).chain(BACKGROUND).chain(FOREGROUND).chain(SLOW_PREFIXES).chain(QUICK).chain(SOURCE_EDITS);
+            assert!(!named.into_iter().any(|c| facts.command.starts_with(c)), "{} is the package's", facts.command);
+        }
     }
 
     #[test]

@@ -104,11 +104,12 @@ const surname = (creator: Creator) => creator.family || creator.literal?.split(/
 const CHROME_INSET = 30;
 
 /** "Mark as read" in the toolbar: read by hand, or back to following the reading (the host
- * moves a source to read on its own at the last page; see key-store reading.rs). */
+ * moves a source to read on its own at the last page). The reading list's actions
+ * (org.key.reading): while it is off they are refused and the button is not shown. */
 function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string }) {
   const [reading, setReading] = useState<{ status: string; manual: boolean }>();
   const typed = typedWorkspace(workspaceId);
-  const load = useCallback(() => void (typed ? libraryAction("library.reading.get", { workspaceId: typed, id: hash }).then(setReading).catch(() => {}) : undefined), [hash, typed]);
+  const load = useCallback(() => void (typed ? appBridge().action<{ status: string; manual: boolean }>("library.reading.get", { workspaceId: typed, id: hash }).then(setReading).catch(() => setReading(undefined)) : undefined), [hash, typed]);
   useEffect(() => {
     load();
     const timer = setInterval(load, 15_000);
@@ -124,7 +125,7 @@ function ReadButton({ hash, workspaceId }: { hash: string; workspaceId?: string 
       title={read ? (reading.manual ? "Marked as read. Click to follow your reading again." : "Read to the end. Click to mark it unread.") : reading.status === "reading" ? "In progress. Click to mark as read." : "Unread. Click to mark as read."}
       onClick={() => {
         const status = read ? (reading.manual ? null : "unread") : "read";
-        void libraryAction("library.reading.set", { workspaceId: typed, ids: [hash], status })
+        void appBridge().action("library.reading.set", { workspaceId: typed, ids: [hash], status })
           .then(load)
           .catch(() => {});
       }}

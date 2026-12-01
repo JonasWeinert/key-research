@@ -1,6 +1,6 @@
 //! First-party plugins, registered from their manifests (`plugins/first-party`): id, name,
 //! layer, the actions they own (calling one activates them) and their scheduler request.
-use crate::{Layer, Registration, SchedulerRequest};
+use crate::{CommandScheduling, Layer, Registration, SchedulerRequest};
 
 include!(concat!(env!("OUT_DIR"), "/manifests.rs"));
 
@@ -24,6 +24,21 @@ fn parse(text: &str) -> Option<Registration> {
     Some(registration)
 }
 
+/// The host commands first-party packages schedule themselves (manifest `scheduling.commands`),
+/// each with its plugin: the desktop host's priority table and booking read these instead of
+/// naming a package's commands.
+pub fn commands() -> Vec<(String, CommandScheduling)> {
+    MANIFESTS
+        .iter()
+        .filter_map(|text| serde_json::from_str::<serde_json::Value>(text).ok())
+        .flat_map(|manifest| {
+            let plugin = manifest["id"].as_str().unwrap_or_default().to_string();
+            let commands: Vec<CommandScheduling> = serde_json::from_value(manifest["scheduling"]["commands"].clone()).unwrap_or_default();
+            commands.into_iter().map(move |c| (plugin.clone(), c))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -35,5 +50,15 @@ mod tests {
         let pdf = all.iter().find(|r| r.plugin == "org.key.pdf").unwrap();
         assert_eq!(pdf.request.share, 100, "first-party core plugins have share 100");
         assert!(all.iter().all(|r| !r.sandboxed));
+    }
+
+    #[test]
+    fn reads_the_host_commands_packages_schedule() {
+        let commands = super::commands();
+        let of = |name: &str| commands.iter().find(|(_, c)| c.command == name).cloned();
+        let (plugin, routes) = of("web_access_routes").unwrap();
+        assert_eq!((plugin.as_str(), routes.class, routes.slow), ("org.key.access", crate::Class::Foreground, true));
+        let (plugin, status) = of("store_set_reading_status").unwrap();
+        assert_eq!((plugin.as_str(), status.class, status.slow, status.changes_sources), ("org.key.reading", crate::Class::Interactive, false, true));
     }
 }

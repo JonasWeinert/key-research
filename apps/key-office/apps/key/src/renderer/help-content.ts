@@ -593,7 +593,6 @@ export const HELP = {
     ],
     { privacy: "Only the work’s DOI or title is sent." },
   ),
-  "reading.status": hint("Unread, in progress or read: Key moves it along as you read, unless you set it yourself."),
 
   // ── Tags, relation map ──────────────────────────────────────────────────────────────
   "tags.suggestions": explain(

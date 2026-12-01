@@ -478,6 +478,99 @@ hour apart differ only there).
 | MCP `tools/call` without a `workspaceId` listed the caller's whole catalogue on every call to see whether the action takes one: `ExternalActions.listCached` keeps it per client and workspace while the grant is the same, dropped when a plugin turns on or off, the Office host starts or a client is revoked (`LocalApiRuntime` `onCatalogueChange`). `tools/list` still lists afresh. Test: `tests/mcp-cache.test.ts` (3) | done |
 | `@key/plugin-api` lacked `JobGrace` and `JobScope`, which the Rust schema has (the shape check failed on main); added | done |
 
+## Phase 2b: org.key.access (wave/p-access)
+
+Done: institutional access is the package `plugins/org.key.access`. Rust: `crates/key-access`
+answers `web_access_institutions`, `web_access_routes` and `web_access_platforms` (the names main
+used) as the typed actions `access.institution.list`, `access.route.list` and
+`access.platform.list`, asking the host's new seam `metadata.scholarAccess` (seams.rs: the host's
+`web_search/access.rs` over key-scholar-access, web search's client and cache); the host no
+longer routes `web_access_*` through web search. Main: `main/plugin.ts` holds `AccessRoute`
+(moved with its test), provides `org.key.access.route` (available, fetch, forget, message) and
+runs seven main actions (`access.status.get`, `access.browser.connect`/`disconnect`/`show`,
+`access.publisher.retry`, `access.proxy.list`/`import`), which replace the `key:access` IPC and
+preload's `access`; the browser shell lends it `org.key.browser.access`. Find PDF (a source's and,
+through `org.key.web.findPdf`, a review record's) asks the route by name and goes without it while
+access is off. UI: Settings › Library access (typed actions only), the passkey sign-in card and
+the "needs you in your browser" notice (moved out of App.tsx) are contributions. Tests:
+`key-access` lifecycle (2: kernel routes and refuses all ten actions while off, restored; host
+answers through the seam, refuses while off, asks nothing, restored), the host's `access` tests
+(8 seam-function tests, 1 package test `plugins/org.key.access/tests/host.rs`),
+`tests/disable.test.tsx` (4: surfaces hidden and restored with Settings' order kept, the page
+uses typed actions only, main's actions and route stop, Find PDF degrades and comes back),
+`tests/access-route.test.ts` (moved), `browser-route.test.ts` (+1: access off). Pixels: new
+specimens `settings-access` and `web-signin-card`; zero changed pixels on 22 shots (both themes:
+the two new ones, app settings pages, shell home and library, library list, source inspector,
+Workspace Settings › Zotero) against the baseline at 06d2f357. Layer baseline 367 → 361.
+
+| Item | Status |
+|---|---|
+| The routing half of `key-scholar-access` (routes, institution search, publishers' platforms, sign-in hosts and endpoints, pace, a DOI's first hop, `data/`, the routing tests) moved into `crates/key-access` (lead's decision); `key-scholar-access` keeps `direct_pdf` and `safe_url` for Find PDF. `metadata.scholarAccess` now lends only `send` (the three services through web search's bounded client, memory cache and `KEY_WEB_*` mocks) and `directPdf`; the host's eight access tests run the plugin over that seam (`tests/host.rs`, +1 seam test) | done |
+| `source-full-texts.tsx` was listed as access's but is the library's (a source's PDFs and saved pages, the kept publisher's page): now owned by `org.key.library` | done |
+| `shared/access.ts` (the `access` app setting and its sanitizer) is now the settings storage's (`org.key.kernel`), as app-settings validates every setting; it holds no secret | done |
+| `key:proxies` IPC is gone: `get`, `prefs`, `save`, `remove`, `network` and `import` are `access.proxy.list`, `.prefs.set`, `.save`, `.remove`, `.network` and `.import` (`target: main`, the last four person-only), run through `org.key.browser.access` (extended: `setProxyPrefs`, `saveProxy`, `removeProxy`, `proxyNetwork`); the preload's `proxies` bridge is removed and the smokes call the actions. The IPC's unused `import` options (`zotero`, `connector`, `dataDir`) were not carried: no caller passed them, and a path from an action caller is not wanted. Tests: `disable.test.tsx` +1 (all six run through the seam, closed params, refused while off, back on), `lifecycle.rs` (eight main actions refused while off; +1 person-only test) | done |
+| The BrowserBridge and pairing page are main's `org.key.browser-bridge` package now (merged from main), reached by name through `org.key.browser-bridge.connection` and its `browserBridge.*` actions; Key's own browser and the proxies stay the shell's (`main/browser`), lent through `org.key.browser.access` (`main/browser/access-seam.ts`); the bridge's other uses (clips, cite, outbox) are not access's | done |
+| With access off, Key's own off-screen browser no longer tries the publisher's page before Find PDF gives up (that try was part of the access route) | accept |
+| The action specimen's shell surfaces `shell-review*` time out on base 558e30d8 (review v2's `review.list` was unmocked; mocked now, the review screens still time out): not access's, left for the review owners | open |
+| `priority.rs`, `scheduler_host.rs` and main's `SLOW_FALLBACK` no longer name `web_access_`: the manifest's new `scheduling.commands` (key-plugin-api `CommandScheduling`, first party only) says the three commands are slow at foreground; the host's table, booking and the bridge's fallback read it (same classes, slow lane and owner as before; tests in `priority.rs`, `scheduler_host.rs`, `first_party.rs`, `actions-priority.test.ts`, the contract test). The host's dispatch no longer names them either (`Plugins::claims`) | done |
+| Merged main's browser bridge package: the route fetches through `org.key.browser-bridge.connection` by name; connect, disconnect and show are the bridge's person-only `browserBridge.pair`/`.unpair`/`.show` (access's own `access.browser.*` went, as duplicates); `access.status.get` carries main's `bridge` flag; `org.key.browser.access` moved to `main/browser/access-seam.ts` without the bridge's members (adds `routing`, false in test runs); main's `access-pace.ts` moved into the package (`main/access-pace.ts`, `tests/access-pace.test.ts`). Help topic `library-access` (`ui/help.ts`, `access.what`) | done |
+
+Round two (same branch, after merging main three times): the routing half of `key-scholar-access`
+moved into `crates/key-access`, the scheduling facts of both packages' commands moved into their
+manifests (`scheduling.commands`), the `key:proxies` IPC became `access.proxy.*` actions, and both
+packages have Help topics. Checks at 8c0ff781: key-access 2 unit, 3 lifecycle, 33 routing;
+key-reading 7; key-scholar-access 2; key-store `reading` 7; key-actions, key-kernel, key-plugin,
+key-scheduler, key-plugin-api all green; the host 260 (1 ignored); vitest 1647 passed, 1 failed
+(`plugins/org.key.agent/tests/main-host.test.ts`, the known agent-host binary test, was
+`src/main/agent/host.test.ts`), 36 skipped; the extension 176 passed, 27 skipped; typecheck,
+`check:ownership`, `check:theme-colors`, `plugins:packages`, the API reference (708 actions and
+tools) and `npm run build -w @key/electron`. Layer baseline 348 (main's merges brought it from 353;
+nothing added). Pixels: `settings-access`, `web-signin-card`, `shell-library-reading`,
+`source-inspector`, `library-list`, `shell-library-selected`, both themes: 0 changed pixels on 12
+shots, `target/access-base` (before task 4, UI identical to the post-merge commit 43b3e51c) vs
+`target/access-after`.
+
+## Phase 2b: org.key.reading (wave/p-reading)
+
+Done: the reading list is the package `plugins/org.key.reading`. Rust: `crates/key-reading`
+answers `store_reading`, `store_reading_event` and `store_set_reading_status` (the names the
+renderer and main used, through `register!`) as `library.reading.get`, `.event` and `.set` (now
+the manifest's, schemas unchanged, removed from key-actions with their tests), and holds the
+reader-driven status machine (from key-store's `reading_event`, writing through `plugin_store`,
+new `resolve_source`). The shared rows (`sources.read_state`, `source_reading`, `Store::reading`,
+`set_reading_status`) stay in key-store behind its reading seam: the library's lists, filters,
+sorting, formulas and the Inbox use them. Related sources (`library.relation.*`) are the
+library's (`related-sources.tsx`, split from `reading-ui.tsx`). Main: `main/plugin.ts` provides
+`org.key.reading.events` (reader page reports, `reading-events.ts` moved) and
+`org.key.reading.list` (the extension's saves), running the plugin's actions as the plugin. UI:
+the seam `org.key.reading.status` (status control, a source's status and summary, the library's
+To read and Recently read views), drawn by the source page, the selection panel, the Status
+column (text while off) and the library's view tabs. Extension: Key's `/info` says
+`readingList`; while off the save panel has no Library | Reading list choice and the pill no
+"Add to reading list", and a save asking for the list goes to the library only. Tests:
+`key-reading` 1 unit, 2 action, 2 reader, 2 lifecycle (kernel refuses the three actions while
+off and allows the library's; host stops, refuses, keeps the state dormant and the To read scope
+working, restores); `tests/disable.test.tsx` (3: seam and views gone and back, Status column as
+text, main's seams stop and the extension saves to the library only), `tests/views.test.tsx`
+(2, one moved from actions-hygiene-views), `tests/reading-events.test.ts` (moved),
+`sources.test.ts` (+1 off case), the extension's `pill.test.mjs` (+1). Pixels: new specimen
+`shell-library-reading` (To read and Recently read counted) and panel state
+`save-reading-list-off`; 287 of 290 shots unchanged against the baseline at 93d65cf7 (13 action
+and shell surfaces in both themes, 249 extension panel shots, pill): `shell-library-reading-dark`
+differs by 6 px of max delta 2 in the search field's shortcut badge (antialiasing), the pill's
+`article-fulltext` shots differ between two captures of the base itself (live pages).
+`target/reading-base` vs `target/reading-after`. Layer baseline 361 → 353.
+
+| Item | Status |
+|---|---|
+| The library's Inbox puts what it adds on the reading list through key-store's shared rows (`add_inbox_items`, host `inbox_added`), also while the reading list is off: invisible then (no To read view), and queued when it is back. Lead's decision: keep (the data stays dormant) | decided |
+| No sidebar row or palette command for the reading list exists on main (it is the library's To read and Recently read views); nothing to move | done (checked) |
+| The PDF reader's "Mark as read" toolbar button stays in `PdfReader.tsx` (the reader page loads no plugin index); it calls the plugin's actions by name and hides while they are refused | accept |
+| `priority.rs` and `scheduler_host.rs` no longer name `store_reading`, `store_reading_event` or `store_set_reading_status`: the manifest's `scheduling.commands` gives them (foreground; interactive; interactive and changes sources), as before | done |
+| The shell's `ContextMenu` moved from `DatabaseView.tsx` to `context-menu.tsx` (re-exported) so packages can use it without a databases edge | done |
+| Merged main's browser bridge package: the extension's "Reading list" choice reaches `org.key.reading.list` from the bridge's `main/plugin.ts` by name (type-only import). Help topic `reading-list` (`ui/help.ts`, `reading.what`; the `reading.status` hint moved from the shell's registry). No reading action is person-only (all are library work any caller may do) | done |
+| Fixed on the way: Find PDF's browser line asked the removed preload `access` (the access move missed it): it reads `access.status.get` now; the literature package's host test called `review_db_runs`, which review v2 renamed `review_search_runs` | done |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

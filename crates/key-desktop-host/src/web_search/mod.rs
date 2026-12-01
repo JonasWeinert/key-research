@@ -769,8 +769,6 @@ pub fn dispatch(web: &WebSearch, library: &dyn Library, command: &str, args: &Js
         "web_read_identifiers" => arg::<String>(args, "text").and_then(|text| json_output(key_store::smart_query::read_identifiers(&text))),
         // What was asked with the user's keys since the last read (Settings shows the usage).
         "web_key_usage" => json_output(web.take_usage()),
-        // Signed-in routes to an article through the reader's institution (access.rs).
-        _ if command.starts_with("web_access_") => return access::dispatch(web, command, args),
         _ => return None,
     };
     Some(result)

@@ -14,7 +14,7 @@ import { specimenSources } from "./action-specimen-model";
 import type { Invoke } from "./library-api";
 import type { ActionTransportOptions } from "../shared/actions";
 import { planChange } from "./tag-plan";
-import { ReadingStatusControl, RelatedSources, useReading } from "./reading-ui";
+import { RelatedSources } from "./related-sources";
 import { libraryChanged } from "./library-nav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -70,7 +70,7 @@ function host(extra: Record<string, unknown | ((args: Record<string, unknown>) =
       "metadata.retraction.list": "store_retractions", "metadata.retraction.dismiss": "store_retraction_dismiss", "metadata.retraction.check": "store_retraction_check",
       "library.tag.list": "store_tag_index", "library.tag.suggest": "store_tag_suggestions", "library.tag.apply": "store_tag_apply_many",
       "library.tag.plan": "store_tag_plan",
-      "library.reading.get": "store_reading", "library.reading.set": "store_set_reading_status", "library.relation.list": "store_related", "library.relation.link": "store_link_related", "library.source.list": "store_sources",
+      "library.relation.list": "store_related", "library.relation.link": "store_link_related", "library.source.list": "store_sources",
     };
     if (!routes[name]) throw Error(`Unexpected action ${name}`);
     expect(params.workspaceId).toBe(workspaceId);
@@ -217,17 +217,6 @@ it("requests tag plans through the catalogue with an explicit workspace", async 
   const plan = { type: "color" as const, tags: ["ml"], color: null };
   expect(await planChange(fixture.invoke, workspaceId, plan)).toEqual(change);
   expect(fixture.actions).toEqual([{ name: "library.tag.plan", params: { workspaceId, plan }, options: undefined }]);
-});
-
-it("keeps named-source reading status menus and explicit automatic reset", async () => {
-  const fixture = host({ store_reading: { status: "reading", manual: false, pagesRead: 1 }, store_set_reading_status: { affected: 1, entry } });
-  function Reading() { const state = useReading(fixture.invoke, workspaceId, "a"); return <ReadingStatusControl invoke={fixture.invoke} workspaceId={workspaceId} ids={["a"]} status={state?.status} manual={state?.manual} />; }
-  await render(<Reading />); await click("Reading status: In progress");
-  fixture.replies.store_reading = { status: "read", manual: true, pagesRead: 1 };
-  await click("Read");
-  expect(fixture.calls.find(c => c.command === "store_set_reading_status")).toEqual({ command: "store_set_reading_status", args: { ids: ["a"], status: "read" }, workspace: workspaceId });
-  await click("Reading status: Read"); await click("Follow my reading");
-  expect(fixture.calls.filter(c => c.command === "store_set_reading_status").at(-1)?.args).toEqual({ ids: ["a"], status: null });
 });
 
 it("keeps related-source unlinking and keyboard picker exclusion and identity", async () => {

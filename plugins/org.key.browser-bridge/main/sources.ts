@@ -13,6 +13,8 @@ export function browserExtensionApi(o: {
   invoke: Invoke; action: RunAction; workspace(requested?: string): { id: string; name: string };
   changed(): void;
   workspaces?(): { id: string; name: string }[];
+  /** The reading list (org.key.reading's main seam `org.key.reading.list`), none while it is off. */
+  readingList?(): { add(workspaceId: string, ids: string[]): Promise<void> } | undefined;
   /** The active plugin theme's colours (main/themes.ts). */
   theme?(): Promise<{ id: string; colors: Partial<Record<"light" | "dark", Record<string, string>>> } | undefined>;
 }): ExtensionApi {
@@ -27,11 +29,14 @@ export function browserExtensionApi(o: {
       const workspace = o.workspace(clip.workspaceId), dir = await mkdtemp(join(tmpdir(), "key-browser-save-"));
       try {
         const htmlPath = join(dir, "Captured.html"); await writeFile(htmlPath, clip.html, "utf8");
-        // The reading list is the library's "To read": a source whose reading status the person set to unread.
-        const { readingList, ...draft } = clip.draft;
+        // The reading list is the library's "To read" (org.key.reading). While it is off the page
+        // is saved to the library only, and the answer says it is not on the reading list.
+        const { readingList: wanted, ...draft } = clip.draft;
+        const list = wanted ? o.readingList?.() : undefined;
+        const readingList = !!list;
         const result = await o.action<{ id: string; source?: Source }>("library.web.save", { workspaceId: workspace.id, htmlPath, url: clip.url, kind: clip.kind, draft, icons: clip.icons ?? [] });
         if (!result.id) throw Error("Key did not return a saved source");
-        if (readingList) await o.action("library.reading.set", { workspaceId: workspace.id, ids: [result.id], status: "unread" });
+        if (list) await list.add(workspace.id, [result.id]);
         const source = result.source ?? await o.action<Source>("library.source.get", { workspaceId: workspace.id, id: result.id });
         await selection(source, clip, workspace.id);
         o.changed(); return { ...result, workspace, ...(readingList ? { readingList: true } : {}) };
@@ -54,12 +59,14 @@ export function browserExtensionApi(o: {
     async info() {
       let workspace;
       const theme = await o.theme?.().catch(() => undefined);
-      try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false, ...(theme ? { theme } : {}) }; }
+      // Whether the reading list is on: the add-on offers "Reading list" only then.
+      const readingList = !!o.readingList?.();
+      try { workspace = o.workspace(); } catch { return { canClip: false, canCite: false, readingList, ...(theme ? { theme } : {}) }; }
       const [canClip, canCite] = await Promise.all([
         o.invoke("store_web_meta_extract", { html: "", url: "https://example.invalid/" }, workspace.id).then(() => true, () => false),
         o.invoke("store_cite_links", { citations: [], workspaceId: workspace.id }, workspace.id).then(() => true, () => false),
       ]);
-      return { workspace, canClip, canCite, ...(theme ? { theme } : {}) };
+      return { workspace, canClip, canCite, readingList, ...(theme ? { theme } : {}) };
     },
     async clip(clip) {
       const w = o.workspace(clip.workspaceId);

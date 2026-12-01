@@ -1,0 +1,23 @@
+[package]
+name = "key-access"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "org.key.access: full text through the person's institution (library proxies, publishers' sign-in addresses, institution search, publishers' pace)"
+publish = false
+
+# A plugin package's crate (docs/architecture/plugin-packages.md); hosts link it through
+# their generated registration list.
+[workspace]
+
+[dependencies]
+key-plugin = { path = "../../../../crates/key-plugin" }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1"
+url = "2.5.8"
+
+[dev-dependencies]
+# The disable test runs the real kernel over the real manifests (tests/lifecycle.rs).
+key-kernel = { path = "../../../../crates/key-kernel" }
+key-store = { path = "../../../../crates/key-store" }
+tempfile = "3"

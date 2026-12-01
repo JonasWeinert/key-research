@@ -695,7 +695,7 @@ function optimise(file) {
       await open(`http://login.ezproxy.northbridge.example/login?qurl=${encodeURIComponent(`http://${demo.ARTICLE_HOST}/`)}`);
       await until(async () => (await activeView())?.web?.proxy?.offer, "the offer to remember the proxy");
       await shell.getByRole("button", { name: "Remember" }).click();
-      await until(async () => (await shell.evaluate(() => window.key.proxies("get"))).proxies[0], "the remembered proxy");
+      await until(async () => (await shell.evaluate((workspaceId) => window.key.action("access.proxy.list", { workspaceId }), ws.id)).proxies[0], "the remembered proxy");
       await closeAll();
       await open(`http://${demo.ARTICLE_HOST}/articles/91`);
       // The mock journal lets anyone in, so Key loads it directly and offers the proxy instead.

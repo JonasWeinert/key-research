@@ -40,24 +40,24 @@ export const EXTENSION_HINT = "With Key’s browser extension, PDFs are fetched 
 export const extensionAction = { label: "Set up…", run: () => openKeySettings("access") };
 
 /** The browser Find PDF goes through when the open-access chain has no copy (its name), if one
- * with Key's extension is connected. */
-export function useAccessBrowser() {
+ * with Key's extension is connected: org.key.access's status action, none while it is off. */
+export function useAccessBrowser(workspaceId: string) {
   const [browser, setBrowser] = useState<string>();
   useEffect(() => {
-    const api = bridge() as unknown as { access?(action: string): Promise<{ available?: boolean; browsers?: { name: string; connected: boolean }[] }>; on(event: string, cb: () => void): () => void };
+    const api = bridge();
     let live = true;
     const read = () =>
       void api
-        .access?.("status")
+        .action<{ available?: boolean; browsers?: { name: string; connected: boolean }[] }>("access.status.get", { workspaceId })
         .then((status) => live && setBrowser(status?.available ? status.browsers?.find((b) => b.connected)?.name : undefined))
-        .catch(() => undefined);
+        .catch(() => live && setBrowser(undefined));
     read();
     const off = api.on("access-changed", read);
     return () => {
       live = false;
       off();
     };
-  }, []);
+  }, [workspaceId]);
   return browser;
 }
 /** What Find PDF is doing, for the line shown while it runs. */

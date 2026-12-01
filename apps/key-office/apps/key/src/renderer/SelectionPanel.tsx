@@ -15,7 +15,7 @@ import { Icon } from "./icons";
 import { ITEM_TYPES, type Collection, type Facet, type Invoke, type Source } from "./library-api";
 import type { PropertyDefinition } from "./PropertySheets";
 import { stepJournal, type BatchEdit } from "./library-hygiene";
-import { ReadingStatusControl, type ReadingStatus } from "./reading-ui";
+import type { ReadingStatus, ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import { libraryChanged, onLibraryChanged } from "./library-nav";
 import { findPdfs, useFindPdfRun, cancelFindPdfs, wantsPdf } from "./find-pdf";
 import { FindPdfResultsList } from "./find-pdf-results";
@@ -25,6 +25,7 @@ import { selectionActionsFor, useSelectionActions, type SelectionGroup } from ".
 import { ActionButton, selectionActionButtons, SelectionCharts, SelectionFacts, SelectionFrame, errorText, plural, useNotice, useOverview, type Count, type Fact, type OverviewYears } from "./selection-frame";
 import { InboxSelection, type InboxSelectionProps } from "./selection-inbox";
 import { libraryAction } from "./actions-library";
+import { useSeam } from "./contributions/seams";
 
 interface Shared {
   mixed: boolean;
@@ -184,6 +185,8 @@ function LibrarySelection({
   const names = useMemo(() => new Map(collections.map((c) => [c.id, c.name])), [collections]);
   const field = (name: string): Shared => overview?.fields[name] ?? { mixed: false, value: null, filled: 0 };
   const allStarred = !!overview && overview.starred === total;
+  // The reading status control is the reading list's (org.key.reading; none while it is off).
+  const reading = useSeam<ReadingUi>("org.key.reading.status");
   const status: ReadingStatus | undefined = overview ? (overview.unread === total ? "unread" : overview.reading === total ? "reading" : overview.read === total ? "read" : undefined) : undefined;
   const editable = definitions.filter((d) => d.type === "text" || d.type === "number" || d.type === "select" || d.type === "boolean");
   // Sources Find PDFs works on: no file, or a saved web page without its PDF yet.
@@ -235,7 +238,7 @@ function LibrarySelection({
         !trashed &&
         overview && (
           <>
-            <ReadingStatusControl invoke={invoke} workspaceId={workspaceId} ids={ids} status={status} mixed={!status} />
+            {reading && <reading.StatusControl invoke={invoke} workspaceId={workspaceId} ids={ids} status={status} mixed={!status} />}
             <button
               className="kx-icon-button"
               data-active={allStarred}
