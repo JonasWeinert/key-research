@@ -3564,9 +3564,10 @@ impl Host {
             headers,
             body: &body,
         };
-        // A note's image arrives as bytes (pasted or dropped) rather than JSON. A media
-        // source's state (`{id, media}`, captions imported in its reader) is key-store's.
-        if command == "store_media_save" && args.get("media").is_none() {
+        // A note's image arrives as bytes (pasted or dropped) rather than JSON and is kept by
+        // the library's store for the notes (`media/<sha256>.<ext>`), whether Media is on or
+        // off. A media source's state (`store_media_save` with `media`) is org.key.media's.
+        if command == "store_note_image_save" {
             return self.library.save_media(args, binary, &self.root);
         }
         if command == "file_text_save" && !binary.is_empty() {

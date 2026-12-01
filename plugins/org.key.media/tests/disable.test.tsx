@@ -2,8 +2,8 @@
 // Turning org.key.media off and on (docs/architecture/plugin-packages.md, "Disabling"), in the
 // renderer: the `org.key.media.sources` seam goes at once, so an image's or video's source page
 // shows the source plainly with "Open with Media" (which turns Media back on), the library's
-// toolbar offers no "Add web or media…", and a link to a time or region opens the plain source
-// without asking Media; the rest keeps working (the library's own seams), and turning it on
+// add-by-address sheet speaks of web pages only (it still adds them), and a link to a time or
+// region opens the plain source without asking Media; the rest keeps working (the library's own seams), and turning it on
 // brings all of it back without a reload. The kernel's and the host's halves are tested in
 // crates/key-media/tests/lifecycle.rs.
 import React, { act } from "react";
@@ -38,7 +38,7 @@ const sources = () => seam<MediaSources>("org.key.media.sources");
 it("loads from the package through the shell's plugin index", async () => {
   const { pluginModules } = await import("../../../apps/key-office/apps/key/src/renderer/plugin-index");
   expect(Object.keys(pluginModules).some((file) => file.endsWith("plugins/org.key.media/ui/index.tsx"))).toBe(true);
-  expect(sources()).toMatchObject({ Reader: expect.any(Function), Import: expect.any(Function) });
+  expect(sources()).toMatchObject({ Reader: expect.any(Function), address: { label: "Add web or media…" } });
 });
 
 it("hides the seam while it is off, leaves the library's, and brings it back", async () => {

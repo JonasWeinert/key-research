@@ -13,9 +13,9 @@ it("routes dropped and pasted video URLs through Rust import and retains the col
     expect(added[0]).toMatchObject({ id: "s", detail: "video" });
     const source = readFileSync("src/renderer/SourcePage.tsx", "utf8");
     expect(source).toContain('source.kind === "image" || source.kind === "video"');
-    // The reader and "Add web or media…" are Media's, through its seam (plugins/org.key.media).
+    // The reader is Media's, through its seam (plugins/org.key.media); adding by address is the library's.
     expect(source).toContain("<media.Reader");
     const library = readFileSync("src/renderer/ReferenceLibrary.tsx", "utf8");
     expect(library).toContain("onPaste=");
-    expect(library).toContain("<media.Import");
+    expect(library).toContain("<AddAddress");
 });

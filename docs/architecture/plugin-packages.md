@@ -513,7 +513,7 @@ Moved: the media commands (`store_media_get`, `_save` with `media`, `_annotation
 reading (`captions.rs`, from key-store: WebVTT, SRT, YouTube json3/srv3/XML, TED, segments); its
 eight `library.media.*` actions (now the manifest's; schemas unchanged, removed from key-actions);
 the reader (image viewer, video player and their keys as surface commands, transcript,
-annotations, captions import), "Add web or media…" and the media open/focus helpers (`ui/`,
+annotations, captions import) and the media open/focus helpers (`ui/`,
 typed calls in `ui/actions.ts`); the specimen (`specimen/`, built by
 `apps/key/media-specimen.vite.config.ts`); their tests.
 
@@ -522,17 +522,24 @@ a source's media state in its properties, annotations in the shared `annotations
 caption and annotation text in the search `chunks`, anchors (`anchors.rs`, used by links) and the
 `Cue` shape. `Store::attach_transcript` now takes cues the plugin read. Adding an address
 (`library.source.importUrl`, the extension's and drop/paste video saves) and web clips stay the
-library's and web's (`media_commands.rs` keeps them); a video's captions found on its page are
-read through the plugin (`Library::read_captions`, `Plugins` bound after start) and skipped while
-it is off. A note's pasted image (`store_media_save` without `media`) stays the host's (notes).
+library's and web's (`media_commands.rs` keeps them), and so is the library toolbar's
+add-by-address sheet (`renderer/AddAddress.tsx`); a video's captions found on its page are read
+through the plugin (`Library::read_captions`, `Plugins` bound after start) and skipped while it is
+off. A note's pasted image is the notes' own host command, `store_note_image_save` (it was
+`store_media_save` without `media`), kept by the library's store whether Media is on or off. The
+eight media commands schedule themselves (`scheduling.commands`: `store_media_save` interactive,
+`store_media_import_file` and `store_media_transcript_attach` slow); the host's tables no longer
+name them.
 
-Seam: `org.key.media.sources` (`ui/api.ts`: `Reader`, `Import`, `open`, `focus`). The source page
-draws the reader for images and video, the library toolbar "Add web or media…", and search hits,
+Seam: `org.key.media.sources` (`ui/api.ts`: `Reader`, `address`, `open`, `focus`). The source page
+draws the reader for images and video, the add-by-address sheet takes Media's wording for images
+and video ("Add web or media…"; "Add web page…" while it is off, still adding any address), and search hits,
 item links and note links open a time or region through it. Turned off: actions and commands are
 refused, the seam goes, image and video sources open as plain sources whose page shows "Media is
-turned off" with **Open with Media** (turns it on), the toolbar has no "Add web or media…", links
-open the plain source, the extension's transcript capture is refused (`library.media.attachTranscript`),
-and a saved video gets no captions; transcripts and annotations stay searchable and dormant. On
+turned off" with **Open with Media** (turns it on), the toolbar offers "Add web page…", links
+open the plain source, and a saved video gets no captions. The extension's transcript capture is
+refused (`library.media.attachTranscript`): the bridge answers `code: "media_off"` and the panel
+shows "Media is turned off in Key" with a hint and Retry (`capture-jobs.js`, state `off`); transcripts and annotations stay searchable and dormant. On
 again, all of it returns. Core plugins that are packages have a switch in Settings › Plugins
 (`isSwitchable`: app plugins, and core plugins under `plugins/<id>/`); core areas not moved yet
 stay always on. The kernel already let core plugins be disabled (only kernel and shell are always on).

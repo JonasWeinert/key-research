@@ -58,6 +58,10 @@ test('transcript lines say which track was saved, that there are no captions, or
   assert.deepEqual([f.row('transcript').tone, f.row('transcript').status, f.row('transcript').detail, f.row('transcript').action], ['quiet', 'No captions for this video', 'Nothing was attached', '']);
   f.list.update({ capture: cap(undefined, { state: 'failed', detail: 'YouTube did not hand over this video’s captions.' }) });
   assert.deepEqual([f.row('transcript').status, f.row('transcript').action], ['Transcript not saved', 'Retry']);
+  // Key's Media plugin is off: the panel says so with a hint instead of a bare failure.
+  f.list.update({ capture: cap(undefined, { state: 'off' }) });
+  assert.deepEqual([f.row('transcript').tone, f.row('transcript').status, f.row('transcript').detail, f.row('transcript').action], ['attention', 'Media is turned off in Key', 'The video was saved. Turn on Media in Key’s Settings › Plugins, then retry.', 'Retry']);
+  assert.equal(K.captureRecord({ id: 'c', tabId: 1, url: 'https://v.test', sourceId: 's', transcript: { state: 'off' } }).transcript.state, 'off');
 });
 test('captures are bounded and per-site choices default on, with the reading list off', () => {
   const record = K.captureRecord({ id: 'c', tabId: 2, url: 'https://p.test', sourceId: 's', fullText: { state: 'downloading', bytes: -1, total: 10, host: 'h'.repeat(500), extra: 1 }, transcript: { state: 'bogus' }, token: 'x' });
