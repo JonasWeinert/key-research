@@ -504,3 +504,35 @@ with their explanations in `ui/help.ts`; the `reading.status` hint left the shel
 their host commands' classes, slow lane, source-change refresh and booking in their manifests
 (`scheduling.commands`, §2). The extension's "Reading list" choice reaches `org.key.reading.list`
 from the browser bridge's `main/plugin.ts` (§17) by name.
+
+## 20. org.key.media (the first core package)
+
+Moved: the media commands (`store_media_get`, `_save` with `media`, `_annotations`,
+`_captions_parse`, `_transcript_attach`, `_anchor_parse`, `_link`, `_import_file`) from the host's
+`media_commands.rs` into `crates/key-media` (`register!`, same names), with caption format
+reading (`captions.rs`, from key-store: WebVTT, SRT, YouTube json3/srv3/XML, TED, segments); its
+eight `library.media.*` actions (now the manifest's; schemas unchanged, removed from key-actions);
+the reader (image viewer, video player and their keys as surface commands, transcript,
+annotations, captions import), "Add web or media…" and the media open/focus helpers (`ui/`,
+typed calls in `ui/actions.ts`); the specimen (`specimen/`, built by
+`apps/key/media-specimen.vite.config.ts`); their tests.
+
+The data is the library's and stays in key-store behind its media seam (`key_store::media`):
+a source's media state in its properties, annotations in the shared `annotations` table,
+caption and annotation text in the search `chunks`, anchors (`anchors.rs`, used by links) and the
+`Cue` shape. `Store::attach_transcript` now takes cues the plugin read. Adding an address
+(`library.source.importUrl`, the extension's and drop/paste video saves) and web clips stay the
+library's and web's (`media_commands.rs` keeps them); a video's captions found on its page are
+read through the plugin (`Library::read_captions`, `Plugins` bound after start) and skipped while
+it is off. A note's pasted image (`store_media_save` without `media`) stays the host's (notes).
+
+Seam: `org.key.media.sources` (`ui/api.ts`: `Reader`, `Import`, `open`, `focus`). The source page
+draws the reader for images and video, the library toolbar "Add web or media…", and search hits,
+item links and note links open a time or region through it. Turned off: actions and commands are
+refused, the seam goes, image and video sources open as plain sources whose page shows "Media is
+turned off" with **Open with Media** (turns it on), the toolbar has no "Add web or media…", links
+open the plain source, the extension's transcript capture is refused (`library.media.attachTranscript`),
+and a saved video gets no captions; transcripts and annotations stay searchable and dormant. On
+again, all of it returns. Core plugins that are packages have a switch in Settings › Plugins
+(`isSwitchable`: app plugins, and core plugins under `plugins/<id>/`); core areas not moved yet
+stay always on. The kernel already let core plugins be disabled (only kernel and shell are always on).

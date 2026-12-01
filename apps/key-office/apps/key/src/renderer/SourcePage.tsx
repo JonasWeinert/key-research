@@ -91,7 +91,7 @@ const MANAGED_FILE = /\/\.key\/files\/[0-9a-f]{64}\./;
 
 /** In place of an image's or video's reader while Media is off: the source stays, as a plain
  *  source; "Open with Media" turns Media on and the reader comes back with its annotations. */
-function MediaOff({ kind }: { kind: string }) {
+export function MediaOff({ kind }: { kind: string }) {
   const [error, setError] = useState("");
   const turnOn = () => {
     setError("");
