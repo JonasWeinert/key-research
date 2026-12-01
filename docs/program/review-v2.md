@@ -402,8 +402,8 @@ the protocol document generator are not rebuilt in phase 2 (tracked).
 ## 8. Decisions for the user
 
 1. Decided: the official documents were downloaded once (gitignored `rob-tools/downloads/`);
-   RoB 2, ROBINS-I, ROBINS-E, ROBINS-I V2 and AMSTAR 2 wording is loaded (VERSIONS.md). CASP is
-   still to do (its checklists are PDFs; the extractor reads DOCX and HTML).
+   RoB 2, ROBINS-I, ROBINS-E, ROBINS-I V2 and AMSTAR 2 wording is loaded (VERSIONS.md). CASP's
+   11 checklists are built verbatim from its Word forms (`scripts/casp-packages.mjs`).
 2. Decided: ROBINS-I 2016 is the default; V2 (draft, 2025-11-20) is a separate tool labelled draft.
 3. Decided: QUADAS-3 ships domain labels and its citation only.
 4. Python engine: decided, PyMARE (MIT) with its built-in REML.

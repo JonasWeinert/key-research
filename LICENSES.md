@@ -159,6 +159,7 @@ assessor answers with the official tool open. Licences as checked on 2026-11-27:
 | Newcastle–Ottawa Scale | Ottawa Hospital Research Institute | none stated for the scale; site "All rights reserved" | https://www.ohri.ca/en/who-we-are/core-facilities-and-platforms/ottawa-methods-centre/newcastle-ottawa-scale | structure only |
 | QUADAS-2 | University of Bristol | none stated for the tool; site "All rights reserved"; listed as superseded by QUADAS-3 | https://www.bristol.ac.uk/population-health-sciences/projects/quadas/history/quadas-2/ | structure only |
 | JBI critical appraisal checklists | JBI | none stated on the tools page | https://jbi.global/critical-appraisal-tools | not shipped (a checklist has no structure apart from its items) |
+| CASP checklists (11: RCT, cohort, case control, cross-sectional, qualitative, diagnostic test, clinical prediction rule, economic evaluation, systematic reviews and both systematic reviews with meta-analysis) | Critical Appraisal Skills Programme (CASP UK) | CC BY-NC-SA 4.0, stated in each form ("©CASP this work is licensed under the Creative Commons Attribution – Non-Commercial- Share A like") | https://casp-uk.net/casp-tools-checklists/ (forms downloaded 2026-12-01) | full wording verbatim (questions, hints, answer options, instructions), with CASP's attribution and citation; the packages (`rob-tools/casp-*.json`) are themselves CC BY-NC-SA 4.0 and record their source in `rob-tools/wording/VERSIONS.md` |
 | Key basic checklist | Key | MIT (written for Key, not derived from an instrument) | — | full, with its own questions |
 
 A reviewer or institution that holds the rights to a fuller version imports it as a tool
@@ -166,6 +167,10 @@ definition (JSON) into their own review; it is stored in that review, not in Key
 
 ## What is not MIT, and why
 
+- **CASP checklists** (`plugins/org.key.review/crates/key-review/rob-tools/casp-*.json`): CC BY-NC-SA 4.0
+  text by the Critical Appraisal Skills Programme, shipped verbatim as separate data files with
+  CASP's attribution; the share-alike and non-commercial terms apply to these files (Key is
+  non-commercial), not to Key's program code.
 - **CSL styles and locales**: CC BY-SA 3.0 data, credited per file, shipped as separate data
   files and not compiled in; the share-alike term applies to these files (and changes to them),
   not to Key's program code.

@@ -286,10 +286,8 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 | R and Python runs were not on the scheduler ledger | each analysis job holds a background slot from start to finish through the host's `scheduler.jobs` seam (`scheduler_host::begin_job/finish_job`: the kernel's permits under Key, the local ledger on its own), booked to org.key.review | `analysis::runtime::ledger_tests`, `scheduler_host::tests::a_job_holds_a_slot_until_it_finishes` |
 
 ## 8. Still to do on the engine side (this branch)
-- CASP wording (the coordinator relayed the user's yes to downloading; a download needs the
-  user's own approval in this agent's session, so it is not done): there is no CASP package yet and no PDF text extractor on this Mac (pdftotext is
-  not installed; no permissive JS PDF library is in node_modules). Needs: the user's approval to
-  download CASP's official checklists (PDF or Word forms) into the gitignored
-  `rob-tools/downloads/casp-*`, then `rob-wording.mjs` gains PDF reading (key-pdfium's text, or
-  the Word forms through the existing .docx path) and CASP packages with licence metadata
-  (CC BY-NC-SA 4.0, verbatim).
+Nothing. CASP's 11 checklists ship as risk-of-bias packages built verbatim from CASP's official
+Word forms (`plugins/org.key.review/scripts/casp-packages.mjs`, sources and hashes in
+`rob-tools/wording/VERSIONS.md` and `casp-sources.json`, CC BY-NC-SA 4.0 with CASP's attribution
+and citation): `rob::tests::casp_checklists_ship_their_wording_with_licence_and_citation`,
+`plugins/org.key.review/tests/casp-packages.test.ts`.
