@@ -2471,6 +2471,8 @@ async function saveCapture(text: string) {
     );
   } else {
     const [first, ...rest] = value.split("\n");
+    // Text becomes a note (org.key.notes): while it is off the capture keeps the text and says so.
+    if (nativePlugins && !nativePlugins.isOn("org.key.notes")) throw Error("Notes is turned off in Settings › Plugins. Turn it on to keep this as a note.");
     await registry.invoke("store_note_save", { id: null, sourceId: null, title: first.slice(0, 200), body: rest.join("\n").trim() }, workspaceId);
   }
   emit("library-changed");

@@ -1,0 +1,362 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.notes",
+  "name": "Notes",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The notes editor and its pages.",
+  "license": "LicenseRef-Key",
+  "layer": "core",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-notes"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "note.list",
+        "title": "List notes",
+        "description": "List notes for a source; omitted or null sourceId lists standalone notes.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "items": {
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "sourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "sourceId",
+              "title",
+              "body",
+              "createdAt",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      {
+        "name": "note.get",
+        "title": "Get note",
+        "description": "Read an existing note by id; null when absent.",
+        "mutates": false,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "sourceId",
+            "title",
+            "body",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      {
+        "name": "note.save",
+        "title": "Save note",
+        "description": "Create or update a note through the existing host save and indexing operation; preserve its body exactly.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "body"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "sourceId",
+            "title",
+            "body",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "note.metadata",
+        "title": "Update note metadata",
+        "description": "Merge fields, properties and appearance through the existing note metadata operation; null removes a key and body text is untouched.",
+        "mutates": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "patch": {
+              "type": "object"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id",
+            "patch"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "properties": {
+            "body": {
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "sourceId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "sourceId",
+            "title",
+            "body",
+            "createdAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "note.delete",
+        "title": "Delete note",
+        "description": "Delete a note through the existing undoable library operation.",
+        "mutates": true,
+        "destructive": true,
+        "params": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "workspaceId": {
+              "description": "The explicit workspace id; never the aggregate all scope",
+              "not": {
+                "const": "all"
+              },
+              "pattern": "\\S",
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "id"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "type": "null"
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "action": "new-note",
+        "mac": "cmd+alt+n",
+        "other": "ctrl+alt+n"
+      }
+    ],
+    "help": [
+      {
+        "id": "notes",
+        "title": "Notes",
+        "summary": "Writing notes and pages in Markdown, citing and linking as you write, and what happens to them when Notes is off.",
+        "explain": "notes.what",
+        "keywords": "notes note markdown write cite link mention page blocks",
+        "order": 10
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "note.*"
+    ],
+    "commands": [
+      "new-note",
+      "note.*"
+    ],
+    "paths": [
+      "apps/key-office/apps/key/src/renderer/heading-anchors.ts",
+      "apps/key-office/apps/key/src/renderer/note-citations.tsx",
+      "apps/key-office/apps/key/src/renderer/note-reveal.ts",
+      "apps/key-office/apps/key/src/renderer/note-sources.ts"
+    ],
+    "crates": [
+      "key-notes"
+    ]
+  }
+}

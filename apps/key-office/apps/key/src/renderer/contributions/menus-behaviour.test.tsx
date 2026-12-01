@@ -11,7 +11,7 @@ import { ItemLayer, itemMenuEntries, selectItems, type MenuEntry } from "../item
 import { setShellContext } from "../item-actions";
 import { entityChoices } from "../entity-ui";
 import * as selection from "../selection-actions";
-import type { ItemLink } from "../note-editor";
+import type { ItemLink } from "../item-link";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const before = !!process.env.B1_BEFORE;

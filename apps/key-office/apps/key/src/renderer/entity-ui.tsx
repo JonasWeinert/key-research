@@ -11,7 +11,7 @@ import { FilterLink, FilterLinks, showInLibrary, sourceFilter } from "./filter-l
 import { Icon, type IconName } from "./icons";
 import { openItemAt, shellContext } from "./item-actions";
 import { creatorName, type PersonPageData, type TagPageData, type TopicPageData, type VenuePageData } from "./library-api";
-import { itemHref } from "./note-editor";
+import { itemHref } from "./item-link";
 import { itemMenuSubset } from "./item-menu";
 import type { MenuEntry } from "./contributions/menus";
 import type { SearchFilter } from "./search-field";

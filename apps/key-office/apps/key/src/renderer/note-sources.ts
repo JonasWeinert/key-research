@@ -8,7 +8,7 @@ import { noteCitationFinder } from "./cite-finder/lazy";
 import { openFile } from "./office/open";
 import { retractionOf } from "./library-hygiene";
 import { bridge, shortCreators, type Invoke, type Source, type SourcePage } from "./library-api";
-import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "./note-editor";
+import type { ItemLink, NoteCheckIssue, NoteCiteRequest, NoteCiteResult, NoteMediaHost, SourceRef } from "../../../../../../plugins/org.key.notes/ui/note-editor";
 import type { Found } from "./unified-search";
 import { noteHeadings, splitHeadingQuery } from "./heading-anchors";
 

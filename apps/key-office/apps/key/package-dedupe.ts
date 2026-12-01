@@ -12,6 +12,9 @@ export const DEDUPE = [
   "@codemirror/legacy-modes", "@lezer/common", "@lezer/highlight",
   // org.key.api's MCP server and org.key.agent's tool tests.
   "@modelcontextprotocol/sdk",
+  // org.key.notes's editor (ui/note-editor).
+  "@tiptap/core", "@tiptap/pm", "@tiptap/react", "@tiptap/starter-kit", "@tiptap/suggestion", "@tiptap/markdown", "@tiptap/extensions",
+  "@tiptap/extension-code-block", "@tiptap/extension-image", "@tiptap/extension-list", "@tiptap/extension-table",
 ];
 
 /** The same packages as aliases, for a build whose root is inside a plugin package (its

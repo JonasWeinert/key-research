@@ -9,7 +9,7 @@ import { highlightPage, openItemAt, type Highlight } from "./item-actions";
 import { setItemDrag } from "./item-links";
 import { itemAttrs, selectItems } from "./item-ui";
 import { bridge, type Invoke, type Source, type SourcePage } from "./library-api";
-import type { DraggedItem } from "./note-editor";
+import type { DraggedItem } from "./item-link";
 import { currentTheme, highlightColor } from "./content-colors";
 import "./highlights-page.css";
 import { EmptyState as Guide } from "./explain";

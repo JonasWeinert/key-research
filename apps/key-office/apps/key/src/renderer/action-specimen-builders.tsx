@@ -4,7 +4,7 @@ import ReferenceLibrary from "./ReferenceLibrary";
 import SourcePage, { MediaOff as MediaOffNotice } from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
-import NoteEditor from "./note-editor/NoteEditor";
+import { PlainMarkdown, useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
 import { WebChrome } from "./contributions/hosts";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
@@ -36,7 +36,9 @@ function SourceInspector({ host }: Props) {
 function PdfToolbar() { return <PdfReader />; }
 function NotesEditor() {
   const [body, setBody] = useState(specimenNote.body);
-  return <div className="b1-specimen-note"><NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} /></div>;
+  // org.key.notes's editor, through its seam (loaded with the plugins by shell-specimen's plugin index).
+  const notes = useNotesEditing();
+  return <div className="b1-specimen-note">{notes && <notes.NoteEditor value={body} onChange={setBody} searchSources={async () => specimenSources.map(sourceRef)} resolveSource={async id => specimenSources.find(source => source.id === id) && sourceRef(specimenSources.find(source => source.id === id)!)} onOpenSource={noop} />}</div>;
 }
 // The canvas is org.key.canvas's view (loaded with the plugins by shell-specimen's plugin index).
 /** A canvas tab while org.key.canvas is turned off: the turned-off tab, offering to turn it on. */
@@ -53,6 +55,20 @@ function MediaOff() {
 function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
 }
+/** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
+/** Markdown shown as a note (a Markdown file, a database row's body) while org.key.notes is
+ *  turned off: its Markdown, editable and unchanged (note-editing.tsx). */
+function MarkdownNotesOff() {
+  turnOff("org.key.notes");
+  const [text, setText] = useState(specimenNote.body);
+  return <div className="b1-specimen-note"><PlainMarkdown value={text} onChange={setText} className="kx-note-page-editor" /></div>;
+}
+/** A note tab while org.key.notes is turned off: the turned-off tab, offering to turn it on. */
+function NotePageOff({ host }: Props) {
+  turnOff("org.key.notes");
+  return <NotePageView host={host} />;
+}
+function NotePageView({ host }: Props) { return <ContributedView section="note" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-note-view", spec: { noteId: specimenNote.id }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function AppSettings({ host, initial = "general", extra }: Props & { initial?: SettingsSection; extra?: Partial<SettingsValue> }) {
   const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, ...extra, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
@@ -127,6 +143,9 @@ export const actionSpecimenBuilders = {
   "media-off": MediaOff,
   "workspace-settings-citations": WorkspaceSettingsCitations,
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
+  "note-page": NotePageView,
+  "note-off": NotePageOff,
+  "markdown-notes-off": MarkdownNotesOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

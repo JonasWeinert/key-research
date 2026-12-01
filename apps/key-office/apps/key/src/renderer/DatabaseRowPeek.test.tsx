@@ -2,7 +2,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DatabaseRowPeek } from "./DatabaseRowPeek";
 import type { DatabaseClient } from "./database-client";
 import type { Invoke } from "./library-api";
@@ -11,6 +11,11 @@ function windowRow(row: { databaseId: string; body: string; [key: string]: unkno
 vi.mock("./GlobalDrawer", () => ({ GlobalDrawer: ({ children, presentation }: { children: ReactNode; presentation: string }) => <div data-presentation={presentation}>{children}</div> }));
 vi.mock("./note-sources", () => ({ noteSources: () => ({ searchSources: async () => [], resolveSource: async () => undefined, onOpenSource: () => {}, searchItems: async () => [], onOpenItem: () => {} }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// The body is drawn by org.key.notes's editor, through its seam, as in the app.
+beforeAll(async () => {
+  await import("../../../../../../plugins/org.key.notes/ui/index");
+  await (await import("../../../../../../plugins/org.key.notes/ui/note-editor")).loadNoteEditor();
+});
 const host = document.createElement("div"); document.body.appendChild(host); const root = createRoot(host);
 afterEach(async () => { await act(async () => root.render(null)); });
 it("shows the resolved parent row as a breadcrumb", async () => {

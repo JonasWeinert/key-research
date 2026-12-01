@@ -9,13 +9,18 @@ const bridge = () => (window as unknown as { key: { captureSave(text: string): P
 export default function QuickCapture() {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
+  // Why the last save did not go through (notes turned off); the text stays to try again.
+  const [problem, setProblem] = useState("");
   const link = /^https?:\/\/\S+$/i.test(text.trim());
   const save = () => {
     if (!text.trim() || saving) return;
     setSaving(true);
     void bridge()
       .captureSave(text)
-      .catch(() => setSaving(false));
+      .catch((e) => {
+        setSaving(false);
+        setProblem(String(e?.message ?? e).replace(/^.*?Error: /, ""));
+      });
   };
   return (
     <main className="kx-capture">
@@ -28,7 +33,10 @@ export default function QuickCapture() {
         value={text}
         placeholder="Capture a thought, or paste a link…"
         aria-label="Capture"
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setProblem("");
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape") window.close();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -38,7 +46,7 @@ export default function QuickCapture() {
         }}
       />
       <footer>
-        <span>The first line is the note's title</span>
+        <span role={problem ? "alert" : undefined}>{problem || "The first line is the note's title"}</span>
         <button disabled={!text.trim() || saving} onClick={save}>
           Save <kbd>⌘↩</kbd>
         </button>

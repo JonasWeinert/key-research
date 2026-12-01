@@ -1,11 +1,13 @@
-// Preserve linked Markdown's existing citation-aware formatted editor as an optional view.
+// Preserve linked Markdown's existing citation-aware formatted editor as an optional view: the
+// notes' editor (org.key.notes, through its seam), or the Markdown itself while notes is off.
 import { useMemo } from "react";
-import NoteEditor from "../note-editor";
-import { noteSources } from "../note-sources";
+import { PlainMarkdown, useNotesEditing } from "../note-editing";
 import type { Invoke } from "../library-api";
 export default function MarkdownFileEditor({ invoke, workspaceId, text, readOnly, onChange }: { invoke: Invoke; workspaceId: string; text: string; readOnly: boolean; onChange(text: string): void }) {
-  const sources = useMemo(() => noteSources(invoke, workspaceId), [invoke, workspaceId]);
-  return <NoteEditor value={text} onChange={onChange} readOnly={readOnly}
+  const notes = useNotesEditing();
+  const sources = useMemo(() => notes?.noteSources(invoke, workspaceId), [notes, invoke, workspaceId]);
+  if (!notes || !sources) return <PlainMarkdown value={text} onChange={onChange} readOnly={readOnly} className="kx-note-page-editor" />;
+  return <notes.NoteEditor value={text} onChange={onChange} readOnly={readOnly}
     searchSources={sources.searchSources} resolveSource={sources.resolveSource} citationFinder={sources.citationFinder}
     onOpenSource={sources.onOpenSource} searchItems={sources.searchItems} searchItemsMore={sources.searchItemsMore}
     citeLabel={sources.citeLabel} formatCitations={sources.formatCitations} renderCitations={sources.renderCitations}

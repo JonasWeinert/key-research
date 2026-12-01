@@ -5,7 +5,7 @@ import { shellUi } from "./actions-shell";
 import { isDocumentFile, openDocumentFile } from "./office/open";
 import type { ItemInfo } from "./item-actions";
 import { bridge, type Invoke } from "./library-api";
-import type { ItemLink } from "./note-editor";
+import type { ItemLink } from "./item-link";
 import { noteSources } from "./note-sources";
 import "./actions-files";
 import { libraryAction } from "./actions-library";
