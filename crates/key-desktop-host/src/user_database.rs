@@ -413,7 +413,7 @@ impl Lifecycle {
             let (next, timeout) = self
                 .0
                 .changed
-                .wait_timeout(cache, Duration::from_secs(5))
+                .wait_timeout(cache, Duration::from_secs(30))
                 .unwrap();
             assert!(!timeout.timed_out(), "orphan sweep did not finish");
             cache = next;
