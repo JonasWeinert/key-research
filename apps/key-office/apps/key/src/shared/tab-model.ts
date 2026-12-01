@@ -300,19 +300,43 @@ export interface LaidOutSash extends Rect {
   index: number;
 }
 
+/** Fractions (summing to 1) with none under `min`: the ones below are raised to it and the
+ *  difference comes from the others in proportion to what they have above `min`. */
+export function fitShares(fractions: number[], min: number): number[] {
+  if (!fractions.length) return fractions;
+  const fixed = new Set<number>();
+  let out = [...fractions];
+  for (let pass = 0; pass < fractions.length; pass++) {
+    const low = out.map((f, i) => (f < min - 1e-9 ? i : -1)).filter((i) => i >= 0 && !fixed.has(i));
+    if (!low.length) break;
+    for (const i of low) fixed.add(i);
+    const need = [...fixed].reduce((s, i) => s + min, 0);
+    const free = out.map((f, i) => (fixed.has(i) ? 0 : f));
+    const freeTotal = free.reduce((s, f) => s + f, 0);
+    const room = 1 - need;
+    out = out.map((f, i) => (fixed.has(i) ? min : freeTotal > 0 ? (f / freeTotal) * room : room / Math.max(1, fractions.length - fixed.size)));
+  }
+  return out;
+}
+
 /** Pixel rectangles for every group (strip included) and the sashes between them. Main
  * (native views) and the renderer (strips, DOM panes, sashes) share this, so they never disagree. */
 export function layoutGroups(groups: Pick<TabGroup, "id" | "size">[], rect: Rect, gap = GROUP_GAP) {
   const n = groups.length;
   const usable = Math.max(0, rect.width - Math.max(0, n - 1) * 2 * gap);
   const total = groups.reduce((sum, g) => sum + (g.size > 0 ? g.size : 0), 0) || 1;
+  // No pane narrower than MIN_GROUP_WIDTH (the narrowest width every view is built for), or
+  // a fair share when the window cannot give each that much: whatever the stored shares say
+  // (a split action, a smaller window, a wider sidebar). The shares are kept; only the layout
+  // gives way, so the pane returns to its share when there is room again.
+  const shares = fitShares(groups.map((g) => (g.size > 0 ? g.size : 0) / total), Math.min(MIN_GROUP_WIDTH, usable / Math.max(1, n)) / Math.max(1, usable));
   const laidOut: LaidOutGroup[] = [],
     sashes: LaidOutSash[] = [];
   let share = 0,
     previous = 0;
   groups.forEach((g, i) => {
-    share += g.size > 0 ? g.size : 0;
-    const edge = i === n - 1 ? usable : Math.round((usable * share) / total);
+    share += shares[i];
+    const edge = i === n - 1 ? usable : Math.round(usable * share);
     const x = rect.x + previous + i * 2 * gap;
     const width = Math.max(0, edge - previous);
     laidOut.push({ id: g.id, x, y: rect.y, width, height: rect.height });
