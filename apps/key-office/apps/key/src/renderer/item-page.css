@@ -81,9 +81,12 @@
 .kx-item-page[data-narrow="true"] .kx-page-icon {
   font-size: 42px; /* ui-standards: allow page icon glyph */
 }
+/* "Add icon" and "Add cover" wrap rather than push a narrow page sideways. */
 .kx-page-heading-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
   margin: 0 0 4px -8px;
   opacity: 0;
   transition: opacity 140ms var(--kx-ease);
