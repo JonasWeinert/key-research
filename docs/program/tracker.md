@@ -721,6 +721,42 @@ and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.
 | Pre-existing: on a narrow file page the "Terminal" button is clipped under "Open in…" (shell-files baseline shows it); left as it was for the zero-pixel move | UX follow-up |
 | Linked folders have no Help topic (other packages added one) | later |
 
+## Phase 2b: org.key.metadata (core)
+
+Moved (docs/architecture/plugin-packages.md §25): `plugins/org.key.metadata` with
+`crates/key-metadata` (the host's `openalex.rs` as `lookups.rs`, the metadata half of `hygiene.rs`
+as `retractions.rs`, `site_icons.rs` as `icons.rs`, `key-scholar-access` as `pdf.rs`/`urls.rs`; that
+crate is gone), its twelve `metadata.*` actions in the manifest (removed from key-actions; the
+desktop fixture regenerated) plus `metadata.cited.fill` and `metadata.work.get` (the renderer's last
+raw `store_openalex_cited`/`store_openalex_work` calls), `scheduling.commands` for its fifteen
+commands (gone from `priority.rs` and `scheduler_host.rs`), the seam `org.key.metadata.lookups`
+(`ui/`), main's half re-sending the lookups' options on enable (`main/plugin.ts`), a Help topic
+(`metadata`, `ui/help.ts`). The host reaches it through `lookups.rs` (`metadata_*` commands); new
+host seams `library.events` and `web.openalex.request`, `library.indexer.idle`; `metadata.openalex`
+and `metadata.scholarAccess.directPdf` forward to the plugin; Find PDF takes the PDF address through
+`WebSearch::direct_pdf`. Entity pages stay the host's (`entity_commands.rs`). Turned off: actions
+and commands refused, worker and recheck end, no icons fetched, page previews from the page alone,
+no PDF address, the references' resolver answers from its cache only; fields, notices, icons and
+graphs stay. Tests: `key-metadata` 7 unit, 2 action (the cases key-actions' lookups, entities and
+hygiene tests held), 2 lifecycle; host `tests/host.rs` 1 (on, off, on over the real host); access's
+host tests over the plugin's PDF address (+1 off case); `tests/disable.test.tsx` 3; key-actions
+(all), host (all but known), the hygiene and lookup view tests with the seam. Pixels: baseline
+`target/meta-base` at a334eee8 (action and shell specimens, 76 PNGs; `metadata-update` recaptured
+at the base with its final builder, `target/meta-base2`) vs `target/meta-after`: every surface
+identical except `settings-plugins` (Metadata's switch, on purpose); new specimens
+`metadata-update`, `source-retracted`, `source-metadata-off`. Layer baseline 341 → 326 before
+merging main, 231 → 216 after (the fifteen metadata entries; none added).
+
+| Item | Status |
+|---|---|
+| The field review sheet (`MetadataUpdateSheet.tsx`), the notices (`source-notices.tsx`), the references list (`work-references.tsx`) and `library-hygiene.ts` stay the library's (ownership moved from metadata): the sheet is also the source move's conflict review and the notices and references show what was found while Metadata is off. Their lookups go through `org.key.metadata.lookups`. Lead to confirm | decide |
+| key-store's `identify.rs`, `openalex.rs`, `refresh.rs`, `retractions.rs` and `icons.rs` stay key-store's: they hold the library's shared rows (the layer map lists them as Metadata's). Moving their pure parts (title matching, OpenAlex parsing, notice ranking) into the crate needs key-store's own callers (`ingest`, `duplicates`, `normalize`, `web_meta`) to reach them through a seam first | defer |
+| `web_meta` (reading a page's citation tags, JSON-LD, microdata) stays key-store's: saving and clipping use what the page provides while Metadata is off. The `metadata.extractors` chain (WASM extractors) still runs from it | decide |
+| Identifier lookup by DOI, ISBN, arXiv and PMID for adding (`web_add_identifiers`, `web_lookup`, the `web.identifiers` seam) is web search's (`web_search/identifiers.rs`) and stays on while Metadata is off; `library.scholarly.lookup` (owned by Metadata's manifest) is refused, and the add-by-identifier sheet then reports a link it cannot resolve | decide |
+| The references' resolver (`scholarly_resolver.rs`, `scholarly_lookup_resource`) stays in the host (it uses key-library's cache, an app crate a core plugin may not depend on) and asks nothing while Metadata is off | defer |
+| The retraction recheck and the OpenAlex worker stay threads in the plugin's instance (ended on stop) rather than manifest jobs: the worker is a queue woken by imports, the recheck paces itself by what is due | decide |
+| The Update metadata sheet keeps a tall gap under a source with few changes (pre-existing layout, unchanged here) | note |
+
 ## Verify with the user (signed in, real Chrome or real app)
 
 | Item | Status |

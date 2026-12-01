@@ -12,16 +12,32 @@
 //
 // With KEY_OPENALEX_FIXTURES set to a folder of recorded responses (W….json, A….json,
 // S….json and works-batch.json), nothing goes to the network; tests and smokes use it.
-use super::{json_output, library_store::Library};
-use crate::ipc::{Output, arg};
+//
+// Moved from the desktop host's openalex.rs into org.key.metadata. OpenAlex requests go out
+// through web search's client (the host's `web.openalex` seam, `request`); the worker books
+// its lookups on the scheduler's ledger (`scheduler.jobs`) and tells open views the library
+// changed (`library.events`). The worker ends when the plugin is turned off.
+use crate::Seams;
+use key_plugin::arg;
 use key_store::{EnrichJob, Identification, Store, TitleCandidate, TitleContext, accept_title, title_similarity};
 use serde_json::{Value as Json, json};
 use std::{
     path::PathBuf,
-    sync::{Arc, Condvar, Mutex},
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
+
+pub(crate) fn json_output<T: serde::Serialize>(value: T) -> Result<Json, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
+/// The app's options (`store_enrich_options`) outlive an instance: turned off and on again,
+/// the plugin keeps the mailto and key the app sent.
+static APP_OPTIONS: Mutex<Option<Options>> = Mutex::new(None);
 
 const DEFAULT_MAILTO: &str = "key-app@users.noreply.github.com";
 /// Pause between any two requests (OpenAlex allows ten a second; we stay well under).
@@ -85,20 +101,51 @@ impl Fail {
     }
 }
 
+/// The workspace's lookups: the OpenAlex worker and its options.
 #[derive(Clone)]
-pub struct OpenAlex {
+pub struct Lookups {
+    pub store: Store,
+    pub seams: Seams,
     options: Arc<Mutex<Options>>,
     signal: Arc<(Mutex<bool>, Condvar)>,
     focus: Arc<Mutex<Vec<String>>>,
     gate: Arc<Mutex<Option<Arc<dyn Fn() -> bool + Send + Sync>>>>,
+    stopped: Arc<AtomicBool>,
 }
 
-impl OpenAlex {
-    pub fn start(store: Store) -> Self {
-        let worker = Self { options: Arc::new(Mutex::new(Options::from_env())), signal: Default::default(), focus: Default::default(), gate: Default::default() };
+/// This workspace's own lookups choice (Workspace Settings › Library, the host's
+/// `settings.workspace` meta): None follows the app.
+fn own_auto(store: &Store) -> Option<bool> {
+    store.meta("settings.workspace").ok().flatten().and_then(|v| serde_json::from_str::<Json>(&v).ok()).and_then(|v| v["lookups"].as_bool())
+}
+
+impl Lookups {
+    /// Starts the worker; it ends once `stop` is called (the plugin was turned off).
+    pub fn start(store: Store, seams: Seams) -> Self {
+        let mut options = APP_OPTIONS.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(Options::from_env);
+        options.own_auto = own_auto(&store);
+        options.auto = options.own_auto.unwrap_or(options.app_auto);
+        let worker = Self {
+            store: store.clone(),
+            seams,
+            options: Arc::new(Mutex::new(options)),
+            signal: Default::default(),
+            focus: Default::default(),
+            gate: Default::default(),
+            stopped: Default::default(),
+        };
         let run = worker.clone();
         thread::Builder::new().name("key-openalex".into()).spawn(move || run.run(store)).expect("spawn OpenAlex worker");
         worker
+    }
+
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        self.wake();
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
     }
 
     pub fn options(&self) -> Options {
@@ -157,6 +204,9 @@ impl OpenAlex {
         let mut last_backfill: Option<Instant> = None;
         key_store::priority::set_thread_class(key_store::priority::Class::Background);
         loop {
+            if self.stopped() {
+                return;
+            }
             key_store::priority::yield_if_needed();
             let options = self.options();
             let focus = self.focus.lock().map(|f| f.clone()).unwrap_or_default();
@@ -172,9 +222,9 @@ impl OpenAlex {
             };
             match next {
                 Ok(Some(job)) => {
-                    let result = super::scheduler_host::background("org.key.metadata", || enrich(&store, &job, &options));
+                    let result = self.seams.background(|| enrich(&store, &job, &options));
                     // Open library views refresh (throttled) as lookups fill sources in.
-                    crate::events::library_changed();
+                    self.seams.library_changed();
                     if let Err(fail) = result {
                         let (status, retry) = match &fail {
                             Fail::NotFound | Fail::Unlisted { .. } => ("not_found", None),
@@ -230,15 +280,26 @@ fn fetch(path: &str, query: &[(&str, &str)], options: &Options, attempts: usize)
             }
             *last = Some(Instant::now());
         }
-        // The same OpenAlex requests as web search (base URL, polite pool, key, transport).
-        super::web_search::openalex::request(&super::web_search::http::send, path, query, Some(mailto), key, &key_safe_http::CancellationToken::active())
-            .map(|r| key_reference::OpenAlexResponse { status: r.status, retry_after: r.retry_after(), remaining: r.remaining(), body: r.body })
-            .map_err(|e| match e {
-                super::web_search::http::SendError::Failed(message) => format!("OpenAlex: {message}"),
-                other => format!("OpenAlex: {other:?}"),
-            })
+        // The same OpenAlex requests as web search (base URL, polite pool, key, transport),
+        // through the host's `web.openalex` seam.
+        let transport = TRANSPORT.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("OpenAlex: web search is not available")?;
+        let params: Vec<[&str; 2]> = query.iter().map(|(k, v)| [*k, *v]).collect();
+        let answer = transport("request", &json!({ "path": path, "params": params, "mailto": mailto, "key": key })).map_err(|e| format!("OpenAlex: {}", e.message))?;
+        Ok(key_reference::OpenAlexResponse {
+            status: answer["status"].as_u64().unwrap_or(0) as u16,
+            retry_after: answer["retryAfterMs"].as_u64().map(Duration::from_millis),
+            remaining: answer["remaining"].as_u64(),
+            body: answer["body"].as_str().unwrap_or_default().as_bytes().to_vec(),
+        })
     };
     fetch_with(&send, &thread::sleep, path, query, options, attempts)
+}
+
+/// Web search's OpenAlex client (the host's `web.openalex` seam), set when an instance starts.
+static TRANSPORT: Mutex<Option<key_plugin::Service>> = Mutex::new(None);
+
+pub(crate) fn set_transport(service: Option<key_plugin::Service>) {
+    *TRANSPORT.lock().unwrap_or_else(|e| e.into_inner()) = service;
 }
 
 type Request<'a> = dyn Fn(&str, &[(&str, &str)], &str, Option<&str>) -> Result<key_reference::OpenAlexResponse, String> + 'a;
@@ -700,32 +761,21 @@ fn described(store: &Store, ids: &[String], options: &Options) -> Result<Vec<Jso
     Ok(out)
 }
 
-pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<Output, String>> {
-    let store = &library.store;
-    let openalex = &library.openalex;
+/// The plugin's lookup commands (OpenAlex, Crossref, cached metrics, cited works).
+pub fn dispatch(openalex: &Lookups, command: &str, args: &Json) -> Option<Result<Json, String>> {
+    let store = &openalex.store;
+    // The typed metrics actions name their kind by action (key-actions' adapters did this).
+    let kind_args;
+    let (command, args) = match command {
+        "metadata_refresh_source" | "metadata_refresh_person" | "metadata_refresh_venue" => {
+            let mut with = args.clone();
+            with["kind"] = json!(command.trim_start_matches("metadata_refresh_"));
+            kind_args = with;
+            ("store_refresh", &kind_args)
+        }
+        other => (other, args),
+    };
     let result = match command {
-        // The graph around one source, and the pages of a person, venue and topic.
-        "store_source_graph" => arg::<String>(args, "id").and_then(|id| {
-            openalex.focus(&id);
-            json_output(store.source_graph(&id)?)
-        }),
-        "store_person" => arg::<String>(args, "id").and_then(|id| json_output(store.person_page(&id)?)),
-        "store_venue" => arg::<String>(args, "id").and_then(|id| json_output(store.venue_page(&id)?)),
-        "store_topic" => arg::<String>(args, "id").and_then(|id| json_output(store.topic_page(&id)?)),
-        "store_tag" => arg::<String>(args, "id").and_then(|id| json_output(store.tag_page(&id)?)),
-        "store_map_centers" => arg::<String>(args, "text").and_then(|text| json_output(store.find_map_centers(&text, 10)?)),
-        // The relations around any of them (or a tag, collection or source), for the maps.
-        "store_relation_map" => (|| {
-            let limit = arg::<Option<usize>>(args, "limit")?.unwrap_or(8);
-            json_output(store.relation_map(&arg::<String>(args, "kind")?, &arg::<String>(args, "id")?, limit)?)
-        })(),
-        "store_merge_suggestions" => store.merge_suggestions().and_then(json_output),
-        "store_merge_people" => (|| json_output(store.merge_people(&arg::<String>(args, "keep")?, &arg::<String>(args, "other")?)?))(),
-        "store_merge_dismiss" => (|| json_output(store.dismiss_merge(&arg::<String>(args, "personId")?, &arg::<String>(args, "otherId")?)?))(),
-        "store_property_options" => arg::<String>(args, "name").and_then(|name| json_output(store.property_options(&name)?)),
-        "store_rename_property_option" => (|| {
-            json_output(store.rename_property_option(&arg::<String>(args, "name")?, &arg::<String>(args, "from")?, &arg::<String>(args, "to")?)?)
-        })(),
         // "Enrich" on a source or a selection.
         "store_enrich" => arg::<Vec<String>>(args, "ids").and_then(|ids| {
             let count = store.request_enrichment(&ids)?;
@@ -747,6 +797,7 @@ pub fn dispatch(library: &Library, command: &str, args: &Json) -> Option<Result<
                 if let Some(mode) = arg::<Option<String>>(args, "keyMode")? {
                     options.key_always = mode == "always";
                 }
+                *APP_OPTIONS.lock().unwrap_or_else(|e| e.into_inner()) = Some(options.clone());
             }
             openalex.wake();
             let options = openalex.options();
