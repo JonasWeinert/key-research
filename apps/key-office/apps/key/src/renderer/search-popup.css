@@ -70,6 +70,8 @@
   flex: 1 1 52%;
   min-width: 0;
   overflow-y: auto;
+  /* Rows' selection fills bleed a few px past the list's edge: never a sideways scroll. */
+  overflow-x: hidden;
   padding: 6px 2px 8px 0;
   outline: none;
 }
