@@ -27,6 +27,11 @@ export const specimenCanvas: CanvasDoc = {
   edges: [{ id: "supports", from: { node: "question" }, to: { node: "evidence" }, label: "Evidence", color: "ink" }],
 };
 export const specimenSettings: AppSettings = { theme: "light", onboarded: true, layoutModel: true, zoteroSync: false, openalex: true, openalexMailto: "", openalexApiKey: "", webProviders: {}, addFromSource: "ask", keyboard: { keymap: {}, vim: false } };
+const specimenAccess = {
+  status: { listening: true, available: true, browsers: [{ id: "chrome", name: "Google Chrome", connected: true, version: "1.4.0" }], installed: [{ id: "chrome", name: "Google Chrome" }, { id: "firefox", name: "Firefox" }] },
+  platforms: { platforms: [{ id: "elsevier", name: "Elsevier" }, { id: "springer", name: "Springer Nature" }, { id: "wiley", name: "Wiley" }] },
+};
+const specimenProxies = { proxies: [{ name: "LSE Library", hosts: ["sciencedirect.example", "wiley.example"], enabled: true }] };
 export const specimenInfo: AppInfo = { version: "0.1.0", electron: "43.3.0", platform: "darwin", userData: "/fixture/Key", workspaceParent: "/fixture/Workspaces", modelDir: "/fixture/Models", zoteroDir: "", zoteroFound: false, notices: null };
 
 // A valid, original, one-page PDF. The real PDF.js reader asks our host for byte ranges.
@@ -82,7 +87,7 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
       case "db_connectors_status": result = { sequence: 0, origin: "baseline", updatesConfigured: true, connectors: 26, lastCheckAt: Date.parse("2026-11-29T09:00:00Z"), lastResult: "current" }; break;
       case "review_links_for_source": case "review_link_suggestions_for_source": result = []; break;
       case "source_conflicts": result = { id: args?.id, title: sources[0].title, via: null, changes: [] }; break;
-      case "find_pdf_page": result = null; break;
+      case "find_pdf_page": case "saved_page_find": result = null; break;
       case "store_filter_fields": case "store_suggest": case "store_versions": case "store_full_texts": result = []; break;
       case "library_annotations": result = args?.hash === sources[0].id ? specimenHighlights : []; break;
       case "store_index_priority": result = true; break;
@@ -158,6 +163,9 @@ export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
     readerState: () => {},
     nativeEditHistory: () => {},
     actionWindowId: () => 1,
+    // Settings › Library access (org.key.access): one browser connected, Zotero's proxy found.
+    access: async (action: string) => structuredClone(specimenAccess[action as keyof typeof specimenAccess] ?? null),
+    proxies: async (action: string) => (action === "get" ? structuredClone(specimenProxies) : null),
     tabAction: async (action: string) => {
       if (action === "global-overlay-open") return { frames: [] };
       if (["global-overlay-close", "content-title"].includes(action)) return null;
@@ -216,7 +224,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   // What the shell asks for besides the views' own data: lists that are empty in this library.
   const shellActions: Record<string, unknown> = {
     "library.project.list": [], "library.record.list": [], "note.list": [specimenNote], "library.canvas.list": [{ id: "specimen-canvas", title: "Research map", updatedAt: specimenTime }],
-    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
+    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "review.list": [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
     "library.export.markdown.status": null, "fill.driver.active": [],
     "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
     "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },

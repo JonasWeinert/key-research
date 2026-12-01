@@ -10,6 +10,8 @@
   "settings-plugins": { "selector": ".kx-settings", "text": "Command Line" },
   "settings-plugin": { "selector": ".kx-settings", "text": "Adds to Key" },
   "settings-services": { "selector": ".kx-settings", "text": "Database connectors" },
+  "settings-access": { "selector": ".kx-settings", "text": "Connected · extension 1.4.0", "steps": [{ "settle": 300 }] },
+  "web-signin-card": { "selector": ".kx-signin-card", "text": "ScienceDirect" },
   "app-sheet-endnote": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library", "steps": [{ "click": "EndNote", "within": "aside[role=dialog][aria-label=\"Add to library\"]" }, { "settle": 300 }] },
   "app-sheet-bib": { "selector": "aside[role=dialog][aria-label=\"Add to library\"]", "text": "Add to library", "steps": [{ "click": "JabRef / BibDesk", "within": "aside[role=dialog][aria-label=\"Add to library\"]" }, { "settle": 300 }] },
   "workspace-settings-zotero": { "selector": ".kx-settings", "text": "Keep", "steps": [{ "settle": 300 }] },
