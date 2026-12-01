@@ -18,11 +18,12 @@ log any more:
 - **Reading** (`port/store.rs`, `port/bridge.rs::project`): the state is projected from the
   review's spec (protocol and its versions, team, searches, pilots, assignments, saved
   strategies), its records database (metadata, screening cells and the audited cells' history,
-  notes, labels, flags, removal, origin, duplicates, full texts, AI suggestions) and its
-  **journal** (a K2 plugin-data record per review, collection `journal`, for facts with no
-  column: citation rounds, the AI log and audits, conduct dismissals, extraction pilots and
-  contacts, checklist notes, registration, PRISMA-S details, link operations, highlights,
-  retractions, extraction answers, the v1-model risk-of-bias and GRADE answers).
+  notes, labels, flags, removal, origin, duplicates, full texts, AI suggestions, and audited log
+  columns for taken-back decisions, author contacts, library-link choices and operations,
+  highlights and risk-of-bias study plans), the forms' extraction databases, the risk-of-bias
+  databases, the GRADE database, and its **journal** (a K2 plugin-data record per review,
+  collection `journal`, only for review-level facts with no row: see "What stays in the
+  journal" below).
 - **Writing** (`bridge.rs::apply`): new events are applied to the state, and the state's share
   is written back: records (`records.add` rows), the screening cells of the records they touch
   (person cells `tiab`, `ft`, `tiabNote`, `ftNote`, finals, reasons, stage), the spec, and the
@@ -205,12 +206,23 @@ log any more:
 `followSharedFiles` now runs it through the action catalogue (the breakage is fixed). The
 library's ⌘Z hook `library_journal_step` is the plugin's again (link changes undo on both sides).
 
-### Data still kept in the journal rather than in a database (to move)
-| What | Where now | Target |
+### Data moved out of the journal into databases
+| What | Where now | Test |
 |---|---|---|
-| Extraction answers of v1 forms (`extract.value`, `.final`, `.complete`: values, quotes, pages, positions) | journal | the extraction databases (form = schema; per-reviewer entries and evidence as hidden columns) |
-| v1-model risk-of-bias answers (`rob.*`: several assessors and blinding, custom tools, study plans, quotes, completion; actions `review.rob.overview`, `.assessment`, `.classicAnswer`, `.final`, `.classicSetup`, `.classicTools`, `.plots`, `.toolSave`, `.toolDelete`, `.study`, `.evidence`, `.complete`) | journal | v2's RoB databases; custom tools saved there are not yet offered by `review.rob.tools`/`.setup` |
-| GRADE ratings and order | **moved**: the review's GRADE database (`databases.grade`: outcome, key, certainty, rating as audited JSON, position); the rating column's history is the ratings' history | `port::tests_certainty::grade_round_trips_through_its_database` |
+| Extraction answers of v1 forms (`extract.value`, `.final`, `.complete`: values, quotes, pages, positions, AI calls) | an extraction database per form (`databases.forms`, also in `extraction`): a row per study bound to its source; final answers in typed cells (table fields as sub-rows); each reviewer's value (`<field>.by`, blind), the answer as given (`<field>.detail`, audited), the agreed answer (`<field>.final`, audited), `complete` (audited) and `done`. A typed cell edited in the database reads as that person's agreed answer | `port::tests::extraction_round_trips_through_its_databases` |
+| v1-model risk of bias (`rob.*`: several assessors and blinding, custom tools, study plans, quotes, completion, consensus) | each tool's risk-of-bias database (`databases.rob`, key `classic:<id>` where a shipped package has the id): a row per study, a sub-row per result; agreed judgements in `<domain>.judgement` (consensus note in `.support`); each assessor's judgements, answers, quotes and completion in blind person cells; `assessor` and `final` audited. Study plans: the records database's `robPlan`. Saved tools and set-up: `extra.robTools`/`extra.robSetup`. Saved tools are listed by `review.rob.tools` with `reviewId` (`custom: true`), read by `review.rob.tool` with `reviewId`, and set up by `review.rob.setup`. A judgement set in the database (`review.rob.judge`) reads as that person's consensus | `port::tests_certainty::rob_round_trips_through_its_databases` |
+| GRADE ratings and order | the review's GRADE database (`databases.grade`) | `port::tests_certainty::grade_round_trips_through_its_database` |
+| Taken-back decisions, author contacts, library-link choices and operations, highlights, AI screening suggestions with their call (`decision.retract`, `contact.log`, `link.*`, `highlight.set`, `ai.suggest`) | the records database's audited columns `retractions`, `contacts`, `libraryLink`, `highlights`, `aiLog` | the full port suite with `KEY_REVIEW_REPROJECT=1` (`tests_library_sync`, `tests_std_b`, `tests`) |
+
+### What stays in the journal
+Review-level facts with no row, so no column: citation-searching rounds (`chase.round`), the
+AI-use log and audits (`ai.prompt`, `ai.audit`), conduct dismissals and retraction checks
+(`conduct.dismiss`, `conduct.retractions`), extraction pilot rounds and piloted forms
+(`xpilot.set`, `form.piloted`), protocol registration (`protocol.register`), checklist notes
+(`checklist.note`) and PRISMA-S details (`search.source`, `search.peer_review`, `search.prior`).
+Each concerns the review as a whole (or several records and forms at once), so no database row
+holds it. As a fallback the journal also keeps events no database can hold: an answer to a form
+or tool the review never had, and kinds from a newer Key.
 
 ## 2. UI entry points
 
@@ -220,7 +232,7 @@ library's ⌘Z hook `library_journal_step` is the plugin's again (link changes u
 | Sidebar section "Reviews" | **v2** (entry.tsx ReviewsRow) |
 | Hosts `review-sheets` (new review, send to review) | **v2** |
 | Palette "New systematic review…", "Open review file…" | **v2** (Open uses `review.import`) |
-| Selection action "Send to review…" (library, Inbox) | **v2** for the library; **partial** Inbox items are asked to be added to the library first (`review.records.importInbox` exists for the UI to call) |
+| Selection action "Send to review…" (library, Inbox) | **v2** (Inbox works come in as records through `review.records.importInbox`, under other methods; `port::tests_v2::inbox_works_are_sent_to_a_review`) |
 | Seams `org.key.review.source`, `org.key.review.send` | **v2** (ReviewLinks over `review.links.forSource`; SendRunToReview over `review.search.import`) |
 | Review actions menu | **v2** (rename, protocol, settings, import, Covidence/Rayyan preview, exports via `review.export` kinds, studies RIS/BibTeX/CSV, RevMan, bundle, PRISMA checklist sheet, archive, delete with "also delete its databases") |
 | Conflict resolution, record history, note, outputs/insert sheets | **v2** |
@@ -244,7 +256,7 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 |---|---|
 | Reviewers per record per stage, blind, any reviewer resolves, maybe per stage, auto-advance, decision keys | **v2** (protocol and `protocol.settings`; the protocol keeps every key it is given) |
 | Rule suggestions, AI assistance, mirror marks as highlights, keep linked records in step | **v2** in the protocol (`rules`); their UI **port** |
-| RoB: tool, assessors, blinding | tool **v2**; assessors and blinding **port** |
+| RoB: tool, assessors, blinding | **v2** (Risk of bias › Assessors and tools; stored in `extra.robSetup`) |
 
 ## 5. Imports and exports
 | v1 | v2 |
@@ -269,12 +281,11 @@ the suggestion, ⌘↩ and ⌥↓/⌥↑ next and previous study: **v2**. Label 
 |---|---|---|
 | A single row opened showed every blind entry | `database.row` takes `viewer`; blind person cells are masked as in windows (others counted; revealed to leads and arbiters); without a viewer every blind entry is hidden | `tests/host.rs` (row read as ann, lead, nobody) |
 | Formula columns could not feed analyses (rows were read unresolved and formula windows refused) | the review reads its databases through formula windows, so a formula column (a log odds ratio from four cells …) maps to an analysis role like any number | `extraction::formula_tests` |
+| The shared database page opened a single row without a viewer, so on a review's database every blind entry was hidden, the reviewer's own included | `database.row` from the database page passes the person the window acts as in the review the database belongs to (seam `org.key.review.viewer`); other databases are read as before | `plugins/org.key.review/tests/viewer-seam.test.ts` |
+| Read back from storage, a reviewer's second decision with the same value (a new reason, Other text or note) was lost, and the AI-use log lost each suggestion's model and prompt | the decision's detail history projects it; the AI suggestions are kept whole in `aiLog` | the port suite with `KEY_REVIEW_REPROJECT=1` (perf tests aside): `the_criterion_asked_when_excluding_or_maybe_with_other`, `old_reviews_merge_reasons_into_criteria`, `ai_suggestions_are_logged_compared_audited_blind_and_disclosed` |
 | R and Python runs were not on the scheduler ledger | each analysis job holds a background slot from start to finish through the host's `scheduler.jobs` seam (`scheduler_host::begin_job/finish_job`: the kernel's permits under Key, the local ledger on its own), booked to org.key.review | `analysis::runtime::ledger_tests`, `scheduler_host::tests::a_job_holds_a_slot_until_it_finishes` |
 
 ## 8. Still to do on the engine side (this branch)
-- Move the journal-held data above into databases (extraction answers of v1 forms, the v1-model
-  RoB answers with several assessors, custom tools and quotes) and offer custom RoB tools in
-  `review.rob.tools`/`.setup`. GRADE is done.
 - CASP wording (the coordinator relayed the user's yes to downloading; a download needs the
   user's own approval in this agent's session, so it is not done): there is no CASP package yet and no PDF text extractor on this Mac (pdftotext is
   not installed; no permissive JS PDF library is in node_modules). Needs: the user's approval to
