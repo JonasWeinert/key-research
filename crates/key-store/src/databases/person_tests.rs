@@ -41,6 +41,8 @@ fn person_entries_are_written_one_at_a_time_and_audited() {
     let history = store.database_cell_history("db", Some("r1"), None).unwrap();
     let summary: Vec<_> = history.iter().map(|h| (h.column_id.as_str(), h.person.as_deref(), h.actor.as_deref(), h.before.clone(), h.after.clone())).collect();
     assert_eq!(summary, vec![
+        // The row's arrival, then its cells.
+        (ROW_HISTORY, None, None, Json::Null, json!({"parent": null, "cells": {"title": "Trial"}})),
         ("tiab", Some("ann"), Some("ann"), Json::Null, json!("in")),
         ("tiab", Some("bob"), Some("bob"), Json::Null, json!("out")),
         ("final", None, Some("lead"), Json::Null, json!("in")),
@@ -138,4 +140,28 @@ fn a_row_can_be_bound_to_an_item_once() {
     assert!(store.apply_database_ops("db", rev, &ops(json!([{"type":"setSubject","rowId":"r2","subject":{"kind":"source","id":"s1"}}]))).is_err());
     store.apply_database_ops("db", rev, &ops(json!([{"type":"setSubject","rowId":"r1","subject":null}]))).unwrap();
     assert!(store.database_row("db", "r1").unwrap().unwrap().subject.is_none());
+}
+
+#[test]
+fn rows_added_and_deleted_are_in_the_audit_trail_with_their_parent() {
+    let (_root, store) = open();
+    store.create_database("db", &schema()).unwrap();
+    let r = store.apply_database_ops_by("db", 1, &ops(json!([
+        {"type":"addRow","rowId":"r1","rank":"a","cells":{"title":"Study"}},
+        {"type":"addRow","rowId":"c1","rank":"b","cells":{"title":"Arm","year":2001},"parentId":"r1"}
+    ])), Some("ann")).unwrap();
+    store.apply_database_ops_by("db", r.revision, &ops(json!([{"type":"deleteRow","rowId":"r1"}])), Some("bob")).unwrap();
+    let rows: Vec<_> = store.database_cell_history("db", None, Some(ROW_HISTORY)).unwrap().into_iter().map(|h| (h.row_id, h.actor, h.before, h.after)).collect();
+    assert_eq!(rows, vec![
+        ("r1".into(), Some("ann".into()), Json::Null, json!({"parent": null, "cells": {"title": "Study"}})),
+        ("c1".into(), Some("ann".into()), Json::Null, json!({"parent": "r1", "cells": {"title": "Arm", "year": 2001}})),
+        // Deleting the study takes its sub-row with it: both are recorded, children first.
+        ("c1".into(), Some("bob".into()), json!({"parent": "r1", "cells": {"title": "Arm", "year": 2001}}), Json::Null),
+        ("r1".into(), Some("bob".into()), json!({"parent": null, "cells": {"title": "Study"}}), Json::Null),
+    ]);
+    // A database without audited columns keeps no trail of rows either.
+    let plain: Schema = serde_json::from_value(json!({"columns":[{"id":"title","name":"Title","type":"title","config":{}}],"titleColumn":"title","views":[]})).unwrap();
+    store.create_database("plain", &plain).unwrap();
+    store.apply_database_ops("plain", 1, &ops(json!([{"type":"addRow","rowId":"p1","rank":"a","cells":{"title":"One"}}]))).unwrap();
+    assert!(store.database_cell_history("plain", None, None).unwrap().is_empty());
 }

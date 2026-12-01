@@ -8,14 +8,15 @@
 //! The detail, final and complete columns are audited: their history is every answer given,
 //! each kept whole, projected back as the events that gave it, so the state and the audit trail
 //! round-trip (`tests::extraction_round_trips_through_its_databases`). A typed cell changed in
-//! the database itself (not by Key) reads as that person's agreed answer (`edits`).
+//! the database itself (not by Key), or a table's sub-row added or deleted there, reads as that
+//! person's agreed answer (`edits`).
 use super::derive::{Extracted, State};
 use super::events::Event;
 use super::model::{Field, Form};
 use crate::dbs::{self, Databases, column, set};
 use crate::spec::ReviewSpec;
 use key_store::ItemRef;
-use key_store::databases::{CellHistoryEntry, Column, DatabaseOp, Schema, SnapshotRow, column_type, person_entries};
+use key_store::databases::{CellHistoryEntry, Column, DatabaseOp, ROW_HISTORY, Schema, SnapshotRow, column_type, person_entries};
 use serde_json::{Map, Value as Json, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -507,7 +508,7 @@ pub fn edits(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], h
             out.push(Event { id: super::bridge::stable_id(&format!("xe-{}-{}-{}", row.id, col.id, h.seq)), review_id: state.info.id.clone(), at: h.at, actor: if actor.is_empty() { SYSTEM.into() } else { actor }, device: "key".into(), kind: "extract.final".into(), version: state.version.clone(), record_id: Some(record.clone()), payload });
         }
         for f in fields.iter().filter(|f| f.kind == "table") {
-            if let Some(e) = table_edit(state, form, schema, rows, &latest, row, &record, f) {
+            if let Some(e) = table_edit(state, form, schema, rows, &latest, history, row, &record, f) {
                 out.push(e);
             }
         }
@@ -515,18 +516,24 @@ pub fn edits(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], h
     out
 }
 
-/// A table field's sub-rows edited in the database itself: when the latest change to one of
-/// its sub-rows' typed cells is someone's (not Key's) and the sub-rows no longer read as the
-/// agreed table, the whole table as the sub-rows now hold it is that person's agreed answer
-/// (the newest such change names the person).
+/// A table field's sub-rows edited in the database itself: when the latest change to them (a
+/// typed cell of one, or a sub-row added or deleted, `ROW_HISTORY`) is someone's (not Key's)
+/// and the sub-rows no longer read as the agreed table, the whole table as the sub-rows now hold
+/// it is that person's agreed answer (the newest such change names the person).
 #[allow(clippy::too_many_arguments)]
-fn table_edit(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], latest: &HashMap<(&str, &str), &CellHistoryEntry>, row: &SnapshotRow, record: &str, f: &Field) -> Option<Event> {
+fn table_edit(state: &State, form: &str, schema: &Schema, rows: &[SnapshotRow], latest: &HashMap<(&str, &str), &CellHistoryEntry>, history: &[CellHistoryEntry], row: &SnapshotRow, record: &str, f: &Field) -> Option<Event> {
     let cols: Vec<(&Field, &Column)> = f.columns.iter().filter_map(|c| schema.columns.iter().find(|x| x.id == sub_id(&f.id, &c.id)).map(|col| (c, col))).collect();
     let mut subs: Vec<&SnapshotRow> = rows.iter().filter(|r| r.parent_id.as_deref() == Some(row.id.as_str()) && dbs::text(&r.cells, "table") == f.id).collect();
     subs.sort_by(|a, b| a.rank.cmp(&b.rank));
+    // Its sub-rows added or deleted (a deleted one is no longer among the rows).
+    let comings_and_goings = history.iter().filter(|h| h.column_id == ROW_HISTORY && h.person.is_none()).filter(|h| {
+        let v = if h.after.is_null() { &h.before } else { &h.after };
+        v["parent"].as_str() == Some(row.id.as_str()) && v["cells"]["table"].as_str() == Some(f.id.as_str())
+    });
     let newest = subs
         .iter()
         .flat_map(|s| cols.iter().filter_map(|(_, col)| latest.get(&(s.id.as_str(), col.id.as_str())).copied()))
+        .chain(comings_and_goings)
         .max_by_key(|h| (h.at, h.seq))?;
     let actor = newest.actor.clone().unwrap_or_default();
     if actor == SYSTEM {
