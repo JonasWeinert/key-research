@@ -357,3 +357,19 @@ on first use; a library event it must follow while off is recorded by a trigger 
 `useSeam(…)?.X ?? Passthrough`. The driver is the package's main part (`main/driver.ts`) with its
 `fill.driver.*` actions (`"target": "main"`) and automatic recipes as the `auto` job, asking main's
 AI service through `org.key.ai.completion`. Stayed: `fill.property.*` (see the tracker).
+
+## 15. org.key.api and org.key.cli
+
+Moved: main's local API (the listener, REST, the MCP tool export, events, pairing, sessions and the
+Settings IPC) into `plugins/org.key.api/main`, Settings › Local API into its `ui/`, and the
+`org.key.api.sessions` seam's types into `main/api-sessions.ts`; the `key` binary
+(`crates/key-cli`), the install helper and Settings › Command Line into `plugins/org.key.cli`.
+Neither has a host crate: the API runs in main and the CLI is a client of it, so both keep
+`runtime: declarative` and `npm run plugins:packages` links nothing. Caller identity, grants,
+hashed tokens and the audit log stay the kernel's (K9, sealed); the packages own only the surfaces.
+Turned off, the API's listener closes (`key` says Key isn't running), its callers and the CLI's
+are refused with `plugin_disabled`, pairing is refused, the Settings pages and IPC channels go;
+the CLI needs the API, so it goes off with it. A package's npm imports in main resolve through
+the app's `dedupe` (main build and vitest) and tsconfig `paths` (`@modelcontextprotocol/sdk`).
+Stayed: the Settings pages' preload bridges (`localApi`, `cliInstall`), since token, listener and
+PATH changes must stay the person's own (see the tracker).

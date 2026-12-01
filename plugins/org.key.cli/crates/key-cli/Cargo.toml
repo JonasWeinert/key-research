@@ -1,0 +1,27 @@
+[package]
+name = "key-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Key's command-line tool, `key`, over the local API"
+
+# Its own workspace, like key-actions: a small binary with few dependencies.
+[workspace]
+
+[[bin]]
+name = "key"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+libc = "0.2"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = { version = "3", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+# tests/lifecycle.rs: turning org.key.api and org.key.cli off and on in the real kernel.
+key-kernel = { path = "../../../../crates/key-kernel" }

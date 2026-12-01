@@ -1,5 +1,5 @@
 import { kernel } from "./kernel/client";
-import { packageDesktopSpecs } from "./api/testing";
+import { packageDesktopSpecs } from "../../../../../../plugins/org.key.api/main/testing";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ACTION_ALIASES, ActionCatalogueService, mergeCatalogues, resolveActionAlias, type ActionHosts } from "./actions";

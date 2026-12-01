@@ -32,11 +32,11 @@ execFileSync(
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
 );
 
-// The `key` command-line tool (crates/key-cli, its own workspace): Key.app ships it as
+// The `key` command-line tool (plugins/org.key.cli/crates/key-cli, its own workspace): Key.app ships it as
 // Resources/bin/key, and Settings › Command Line links it onto the shell's PATH.
 execFileSync(
   "cargo",
-  ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-cli/Cargo.toml"],
+  ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.cli/crates/key-cli/Cargo.toml"],
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
 );
 

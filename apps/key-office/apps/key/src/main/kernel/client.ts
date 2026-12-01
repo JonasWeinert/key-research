@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { RustHost, type HostRequest } from "../rust-bridge";
-import type { ApiClient, ApiGrant } from "../../shared/local-api";
+import type { ApiClient, ApiGrant } from "../../../../../../../plugins/org.key.api/ui/api";
 import {
   KERNEL_UNAVAILABLE, type AgentSessionInfo, type AuditEntry, type Caller, type CallerActivity, type KernelCall, type KernelDecision, type KernelEffect,
   type OsMail, type OsPrepared, type PluginGrant, type PluginInfo, type PluginWorkspaces, type SecretInfo, type SecretsStatus, type SpecFacts, type Verdict, type WindowFacts,
