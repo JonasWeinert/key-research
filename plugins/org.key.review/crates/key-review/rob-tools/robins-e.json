@@ -74,6 +74,44 @@
         "id": "NI",
         "label": "No information"
       }
+    ],
+    "ynsw": [
+      {
+        "id": "Y",
+        "label": "Yes"
+      },
+      {
+        "id": "PY",
+        "label": "Probably yes"
+      },
+      {
+        "id": "SY",
+        "label": "Strong yes"
+      },
+      {
+        "id": "WY",
+        "label": "Weak yes"
+      },
+      {
+        "id": "WN",
+        "label": "Weak no"
+      },
+      {
+        "id": "SN",
+        "label": "Strong no"
+      },
+      {
+        "id": "PN",
+        "label": "Probably no"
+      },
+      {
+        "id": "N",
+        "label": "No"
+      },
+      {
+        "id": "NI",
+        "label": "No information"
+      }
     ]
   },
   "levels": [
@@ -102,56 +140,559 @@
       "symbol": "!"
     }
   ],
-  "itemsPending": "The signalling questions arrive with the vendored official template (rob-tools/wording, plugins/org.key.review/scripts/rob-wording.mjs); until then each domain is judged directly.",
   "domains": [
     {
       "id": "d1",
       "short": "D1",
       "label": "Bias due to confounding",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "1a.1",
+          "label": "Signalling question 1.1 (variant a)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "1a.2",
+          "label": "Signalling question 1.2 (variant a)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "1a.1",
+            "in": [
+              "Y",
+              "PY",
+              "WN"
+            ]
+          }
+        },
+        {
+          "id": "1a.3",
+          "label": "Signalling question 1.3 (variant a)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "1a.1",
+            "in": [
+              "Y",
+              "PY",
+              "WN"
+            ]
+          }
+        },
+        {
+          "id": "1a.4",
+          "label": "Signalling question 1.4 (variant a)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "1b.1",
+          "label": "Signalling question 1.1 (variant b)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "1b.2",
+          "label": "Signalling question 1.2 (variant b)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "1b.1",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "1b.3",
+          "label": "Signalling question 1.3 (variant b)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "1b.2",
+            "in": [
+              "Y",
+              "PY",
+              "WN"
+            ]
+          }
+        },
+        {
+          "id": "1b.4",
+          "label": "Signalling question 1.4 (variant b)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "1b.1",
+            "in": [
+              "N",
+              "PN",
+              "NI"
+            ]
+          }
+        },
+        {
+          "id": "1b.5",
+          "label": "Signalling question 1.5 (variant b)",
+          "answers": "ynsw"
+        }
+      ]
     },
     {
       "id": "d2",
       "short": "D2",
       "label": "Bias arising from measurement of the exposure",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "2a.1",
+          "label": "Signalling question 2.1 (variant a)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2a.2",
+          "label": "Signalling question 2.2 (variant a)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2a.3",
+          "label": "Signalling question 2.3 (variant a)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "2a.2",
+            "in": [
+              "SY",
+              "WY"
+            ]
+          }
+        },
+        {
+          "id": "2a.4",
+          "label": "Signalling question 2.4 (variant a)",
+          "answers": "ynsw",
+          "ask": {
+            "all": [
+              {
+                "item": "2a.2",
+                "in": [
+                  "SY",
+                  "WY"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "2b.1",
+          "label": "Signalling question 2.1 (variant b)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2b.2",
+          "label": "Signalling question 2.2 (variant b)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2b.3",
+          "label": "Signalling question 2.3 (variant b)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "2b.2",
+            "in": [
+              "SY",
+              "WY"
+            ]
+          }
+        },
+        {
+          "id": "2b.4",
+          "label": "Signalling question 2.4 (variant b)",
+          "answers": "ynsw",
+          "ask": {
+            "all": [
+              {
+                "item": "2b.2",
+                "in": [
+                  "SY",
+                  "WY"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "2c.1",
+          "label": "Signalling question 2.1 (variant c)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2c.2",
+          "label": "Signalling question 2.2 (variant c)",
+          "answers": "ynsw"
+        },
+        {
+          "id": "2c.3",
+          "label": "Signalling question 2.3 (variant c)",
+          "answers": "ynsw",
+          "ask": {
+            "item": "2c.2",
+            "in": [
+              "SY",
+              "WY"
+            ]
+          }
+        },
+        {
+          "id": "2c.4",
+          "label": "Signalling question 2.4 (variant c)",
+          "answers": "ynsw",
+          "ask": {
+            "all": [
+              {
+                "item": "2c.2",
+                "in": [
+                  "SY",
+                  "WY"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "d3",
       "short": "D3",
       "label": "Bias in selection of participants into the study (or into the analysis)",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "3.1",
+          "label": "Signalling question 3.1",
+          "answers": "ynsw"
+        },
+        {
+          "id": "3.2",
+          "label": "Signalling question 3.2",
+          "answers": "ynsw",
+          "ask": {
+            "item": "3.1",
+            "in": [
+              "N",
+              "PN"
+            ]
+          }
+        },
+        {
+          "id": "3.3",
+          "label": "Signalling question 3.3",
+          "answers": "ynsw"
+        },
+        {
+          "id": "3.4",
+          "label": "Signalling question 3.4",
+          "answers": "ynsw",
+          "ask": {
+            "item": "3.3",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "3.5",
+          "label": "Signalling question 3.5",
+          "answers": "ynsw",
+          "ask": {
+            "item": "3.4",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "3.6",
+          "label": "Signalling question 3.6",
+          "answers": "ynsw",
+          "ask": {
+            "any": [
+              {
+                "item": "3.2",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              },
+              {
+                "item": "3.5",
+                "in": [
+                  "Y",
+                  "PY"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "3.7",
+          "label": "Signalling question 3.7",
+          "answers": "ynsw",
+          "ask": {
+            "any": [
+              {
+                "item": "3.2",
+                "in": [
+                  "N",
+                  "PN"
+                ]
+              },
+              {
+                "item": "3.5",
+                "in": [
+                  "Y",
+                  "PY"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "d4",
       "short": "D4",
       "label": "Bias due to post-exposure interventions",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "4.1",
+          "label": "Signalling question 4.1",
+          "answers": "ynsw"
+        },
+        {
+          "id": "4.2",
+          "label": "Signalling question 4.2",
+          "answers": "ynsw",
+          "ask": {
+            "item": "4.1",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "d5",
       "short": "D5",
       "label": "Bias due to missing data",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "5.1",
+          "label": "Signalling question 5.1",
+          "answers": "ynsw"
+        },
+        {
+          "id": "5.2",
+          "label": "Signalling question 5.2",
+          "answers": "ynsw"
+        },
+        {
+          "id": "5.3",
+          "label": "Signalling question 5.3",
+          "answers": "ynsw"
+        },
+        {
+          "id": "5.4",
+          "label": "Signalling question 5.4",
+          "answers": "ynsw",
+          "ask": {
+            "any": [
+              {
+                "item": "5.1",
+                "in": [
+                  "N",
+                  "PN",
+                  "NI"
+                ]
+              },
+              {
+                "item": "5.2",
+                "in": [
+                  "N",
+                  "PN",
+                  "NI"
+                ]
+              },
+              {
+                "item": "5.3",
+                "in": [
+                  "N",
+                  "PN",
+                  "NI"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "5.5",
+          "label": "Signalling question 5.5",
+          "answers": "ynsw"
+        },
+        {
+          "id": "5.6",
+          "label": "Signalling question 5.6",
+          "answers": "ynsw",
+          "ask": {
+            "item": "5.5",
+            "in": [
+              "N",
+              "PN"
+            ]
+          }
+        },
+        {
+          "id": "5.7",
+          "label": "Signalling question 5.7",
+          "answers": "ynsw",
+          "ask": {
+            "item": "5.4",
+            "in": [
+              "N",
+              "PN"
+            ]
+          }
+        },
+        {
+          "id": "5.8",
+          "label": "Signalling question 5.8",
+          "answers": "ynsw",
+          "ask": {
+            "item": "5.7",
+            "in": [
+              "Y",
+              "PY"
+            ]
+          }
+        },
+        {
+          "id": "5.9",
+          "label": "Signalling question 5.9",
+          "answers": "ynsw",
+          "ask": {
+            "item": "5.7",
+            "in": [
+              "N",
+              "PN"
+            ]
+          }
+        },
+        {
+          "id": "5.10",
+          "label": "Signalling question 5.10",
+          "answers": "ynsw",
+          "ask": {
+            "any": [
+              {
+                "item": "5.1",
+                "in": [
+                  "PN",
+                  "N",
+                  "NI"
+                ]
+              },
+              {
+                "item": "5.2",
+                "in": [
+                  "PN",
+                  "N",
+                  "NI"
+                ]
+              },
+              {
+                "item": "5.3",
+                "in": [
+                  "PN",
+                  "N",
+                  "NI"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "d6",
       "short": "D6",
       "label": "Bias arising from measurement of the outcome",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "6.1",
+          "label": "Signalling question 6.1",
+          "answers": "ynsw"
+        },
+        {
+          "id": "6.2",
+          "label": "Signalling question 6.2",
+          "answers": "ynsw"
+        },
+        {
+          "id": "6.3",
+          "label": "Signalling question 6.3",
+          "answers": "ynsw",
+          "ask": {
+            "item": "6.2",
+            "in": [
+              "Y",
+              "PY",
+              "NI"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "d7",
       "short": "D7",
       "label": "Bias in selection of the reported result",
       "algorithm": "none",
-      "items": []
+      "items": [
+        {
+          "id": "7.1",
+          "label": "Signalling question 7.1",
+          "answers": "ynsw"
+        },
+        {
+          "id": "7.2",
+          "label": "Signalling question 7.2",
+          "answers": "ynsw",
+          "ask": {
+            "item": "7.1",
+            "in": [
+              "N",
+              "PN",
+              "NI"
+            ]
+          }
+        },
+        {
+          "id": "7.3",
+          "label": "Signalling question 7.3",
+          "answers": "ynsw"
+        },
+        {
+          "id": "7.4",
+          "label": "Signalling question 7.4",
+          "answers": "ynsw"
+        },
+        {
+          "id": "7.5",
+          "label": "Signalling question 7.5",
+          "answers": "ynsw"
+        }
+      ]
     }
   ],
   "overall": "worst"

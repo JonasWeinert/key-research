@@ -125,13 +125,17 @@ pub struct Tool {
     /// Scored tools (Newcastle–Ottawa) count stars instead of judging levels.
     pub scored: bool,
     pub items_pending: Option<String>,
+    /// A draft version the developers expect to refine (offered as an option, labelled so).
+    pub draft: bool,
 }
 
 const PACKAGES: &[&str] = &[
     include_str!("../../rob-tools/rob2.json"),
     include_str!("../../rob-tools/robins-i.json"),
+    include_str!("../../rob-tools/robins-i-v2.json"),
     include_str!("../../rob-tools/robins-e.json"),
     include_str!("../../rob-tools/quadas2.json"),
+    include_str!("../../rob-tools/quadas3.json"),
     include_str!("../../rob-tools/nos-cohort.json"),
     include_str!("../../rob-tools/nos-case-control.json"),
     include_str!("../../rob-tools/amstar2.json"),
@@ -139,7 +143,7 @@ const PACKAGES: &[&str] = &[
 
 /// Official wording files, by tool id (item id → text), vendored by
 /// plugins/org.key.review/scripts/rob-wording.mjs where the licence allows.
-const WORDING: &[(&str, &str)] = &[];
+const WORDING: &[(&str, &str)] = &[("rob2", include_str!("../../rob-tools/wording/rob2.json")), ("amstar2", include_str!("../../rob-tools/wording/amstar2.json")), ("robins-i", include_str!("../../rob-tools/wording/robins-i.json")), ("robins-e", include_str!("../../rob-tools/wording/robins-e.json")), ("robins-i-v2", include_str!("../../rob-tools/wording/robins-i-v2.json"))];
 
 fn wording(tool: &str) -> Option<BTreeMap<String, String>> {
     let text = WORDING.iter().find(|(id, _)| *id == tool)?.1;
@@ -236,7 +240,15 @@ mod tests {
     #[test]
     fn every_package_is_valid_and_cites_its_tool() {
         let tools = tools();
-        assert_eq!(tools.len(), 7);
+        assert_eq!(tools.len(), 9);
+        // Licensed verbatim wording is loaded from the official documents, unmodified.
+        for id in ["rob2", "amstar2", "robins-i", "robins-e", "robins-i-v2"] {
+            let t = tool(id).unwrap();
+            assert!(t.domains.iter().flat_map(|d| &d.items).all(|i| i.wording.is_some()), "{id}");
+        }
+        assert_eq!(tool("rob2").unwrap().item("1.1").unwrap().1.wording.as_deref(), Some("Was the allocation sequence random?"));
+        assert_eq!(tool("robins-i").unwrap().domains.iter().map(|d| d.items.len()).collect::<Vec<_>>(), vec![8, 5, 3, 6, 5, 4, 3]);
+        assert!(tool("robins-i-v2").unwrap().title.contains("DRAFT"));
         for t in &tools {
             assert!(t.citation.token.starts_with("[@") && t.citation.reference.contains(&t.citation.csl["title"].as_str().unwrap_or("").chars().take(20).collect::<String>()), "{}", t.id);
             assert!(t.licence.source.starts_with("https://"), "{}", t.id);

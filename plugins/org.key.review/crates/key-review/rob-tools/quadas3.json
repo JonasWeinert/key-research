@@ -1,0 +1,109 @@
+{
+  "id": "quadas3",
+  "name": "QUADAS-3",
+  "title": "Quality assessment of diagnostic test accuracy studies, version 3",
+  "version": "1.2 (2026)",
+  "design": "Diagnostic accuracy studies",
+  "level": "study",
+  "url": "https://www.bristol.ac.uk/population-health-sciences/projects/quadas/quadas-3/quadas-3-tool/",
+  "citation": {
+    "token": "[@whiting2026quadas3]",
+    "reference": "Whiting PF, Tomlinson E, Rutjes AWS, et al. QUADAS-3: A revised tool for the quality assessment of diagnostic test accuracy studies. Ann Intern Med. 2026;179(4):548–555. doi:10.7326/ANNALS-25-02104",
+    "csl": {
+      "id": "whiting2026quadas3",
+      "type": "article-journal",
+      "title": "QUADAS-3: A revised tool for the quality assessment of diagnostic test accuracy studies",
+      "author": [
+        {
+          "family": "Whiting",
+          "given": "Penny F."
+        },
+        {
+          "family": "Tomlinson",
+          "given": "Eve"
+        },
+        {
+          "family": "Rutjes",
+          "given": "Anne W. S."
+        }
+      ],
+      "container-title": "Annals of Internal Medicine",
+      "volume": "179",
+      "issue": "4",
+      "page": "548-555",
+      "issued": {
+        "date-parts": [
+          [
+            2026
+          ]
+        ]
+      },
+      "DOI": "10.7326/ANNALS-25-02104"
+    }
+  },
+  "licence": {
+    "name": "Not stated",
+    "url": "https://www.bristol.ac.uk/population-health-sciences/projects/quadas/quadas-3/quadas-3-tool/",
+    "source": "https://www.bristol.ac.uk/population-health-sciences/projects/quadas/quadas-3/quadas-3-tool/",
+    "checked": "2026-11-30",
+    "wording": "labels",
+    "attribution": "QUADAS-3 © the QUADAS-3 group, University of Bristol (no licence stated). Key ships only domain labels and the citation; use the official tool for its signalling questions."
+  },
+  "answers": {},
+  "levels": [
+    {
+      "id": "low",
+      "label": "Low risk",
+      "tone": "green",
+      "symbol": "+"
+    },
+    {
+      "id": "unclear",
+      "label": "Unclear risk",
+      "tone": "amber",
+      "symbol": "?"
+    },
+    {
+      "id": "high",
+      "label": "High risk",
+      "tone": "red",
+      "symbol": "×"
+    }
+  ],
+  "applicability": true,
+  "domains": [
+    {
+      "id": "d1",
+      "short": "D1",
+      "label": "Participants",
+      "algorithm": "none",
+      "applicability": true,
+      "items": []
+    },
+    {
+      "id": "d2",
+      "short": "D2",
+      "label": "Index test",
+      "algorithm": "none",
+      "applicability": true,
+      "items": []
+    },
+    {
+      "id": "d3",
+      "short": "D3",
+      "label": "Target condition",
+      "algorithm": "none",
+      "applicability": true,
+      "items": []
+    },
+    {
+      "id": "d4",
+      "short": "D4",
+      "label": "Analysis",
+      "algorithm": "none",
+      "applicability": false,
+      "items": []
+    }
+  ],
+  "overall": "worst"
+}

@@ -119,7 +119,11 @@ mod tests {
         assert!(r.markdown.contains("CC BY-NC-ND 4.0"));
         assert!(r.markdown.contains("| Aronson 1948 | Some concerns | Not judged"));
         assert!(r.markdown.contains("the algorithm suggested Low risk; reason: Sequence generation"));
-        assert!(r.markdown.contains("Key's short labels"));
+        assert!(r.markdown.contains("quoted from the official tool, unmodified"));
+        assert!(r.markdown.contains("- 1.1 Was the allocation sequence random?: Yes"));
+        // A labels-only tool says so.
+        let q = tool("quadas2").unwrap();
+        assert!(report(&q, &[], false).markdown.contains("Key's short labels"));
         assert!(r.html.contains("<table>") && r.html.contains("data-key-review=\"rob-report\""));
     }
 }

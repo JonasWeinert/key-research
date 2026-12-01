@@ -11,7 +11,7 @@
 // whitespace aside. Every item of the package must be found, or nothing is written.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,15 +31,16 @@ if (file.endsWith('.docx')) {
   const xml = execFileSync('unzip', ['-p', file, 'word/document.xml'], { maxBuffer: 64 << 20 }).toString('utf8');
   text = xml.split(/<\/w:p>/).map((p) => decode(p.replace(/<w:tab\/>/g, ' ').replace(/<[^>]+>/g, ''))).join('\n');
 } else if (/\.html?$/.test(file)) {
-  text = decode(bytes.toString('utf8').replace(/<(br|\/p|\/li|\/tr|\/td|\/th|\/div)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ''));
+  text = decode(bytes.toString('utf8').replace(/\s+/g, ' ').replace(/<br[^>]*>/gi, ' ').replace(/<(\/p|\/li|\/tr|\/td|\/th|\/div)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ''));
 } else {
   text = bytes.toString('utf8');
 }
 const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const recordOnly = process.argv.includes('--record-only');
 const items = pkg.domains.flatMap((d) => d.items.map((i) => i.id));
-const wording = {};
-for (const id of items) {
-  const pattern = id.includes('.') ? new RegExp(`^${id.replace('.', '\\.')}\\s+(.+)$`) : new RegExp(`^${id}\\.\\s+(.+)$`);
+const wording = recordOnly ? JSON.parse(readFileSync(join(crate, 'rob-tools/wording', `${tool}.json`), 'utf8')) : {};
+for (const id of recordOnly ? [] : items) {
+  const pattern = id.includes('.') ? new RegExp(`^${id.replace('.', '\\.')}\\.?\\s+(.+)$`) : new RegExp(`^${id}\\.\\s+(.+)$`);
   const line = lines.find((l) => pattern.test(l));
   if (line) wording[id] = line.match(pattern)[1];
 }
@@ -49,9 +50,11 @@ if (missing.length) {
   process.exit(1);
 }
 const out = join(crate, 'rob-tools/wording', `${tool}.json`);
-writeFileSync(out, JSON.stringify(wording, null, 2) + '\n');
+if (!recordOnly) writeFileSync(out, JSON.stringify(wording, null, 2) + '\n');
 const hash = createHash('sha256').update(bytes).digest('hex');
-appendFileSync(join(crate, 'rob-tools/wording/VERSIONS.md'), `| ${pkg.name} | ${pkg.licence.name} | ${basename(file)} (${pkg.url}) | ${version} | ${new Date().toISOString().slice(0, 10)} | \`${hash}\` |\n`);
+const versions = join(crate, 'rob-tools/wording/VERSIONS.md');
+const kept = readFileSync(versions, 'utf8').split('\n').filter((l) => !l.startsWith(`| ${pkg.name} |`)).join('\n').replace(/\n*$/, '\n');
+writeFileSync(versions, kept + `| ${pkg.name} | ${pkg.licence.name} | ${basename(file)} (${pkg.url}) | ${version} | ${new Date().toISOString().slice(0, 10)} | \`${hash}\` |\n`);
 const mod = join(crate, 'src/rob/mod.rs');
 const source = readFileSync(mod, 'utf8');
 const entry = `("${tool}", include_str!("../../rob-tools/wording/${tool}.json"))`;
