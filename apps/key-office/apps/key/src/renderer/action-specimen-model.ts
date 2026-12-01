@@ -47,13 +47,13 @@ export function specimenPdf(): Uint8Array {
 }
 
 /** `sources` replaces the fixture library (the site icon specimen shows its own). */
-export function createActionSpecimenHost(options: { sources?: Source[] } = {}) {
+export function createActionSpecimenHost(options: { sources?: Source[]; counts?: Record<string, number> } = {}) {
   const sources = structuredClone(options.sources ?? specimenSources), note = structuredClone(specimenNote);
   const actionCalls: { name: string; params: Record<string, unknown>; options?: ActionTransportOptions }[] = [];
   const calls: { command: string; args?: Record<string, unknown>; workspaceId?: string }[] = [];
   const unexpected: string[] = [];
   const pdf = specimenPdf();
-  const counts = { all: sources.length, trashed: 0, starred: 1, unfiled: 1, ready: 1, indexing: 0, attention: 0 };
+  const counts = { all: sources.length, trashed: 0, starred: 1, unfiled: 1, ready: 1, indexing: 0, attention: 0, ...options.counts };
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   const invoke: Invoke = async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string) => {
     calls.push({ command, args, workspaceId });
@@ -204,8 +204,8 @@ const specimenReviewEntry = {
   archived: false, records: 5, included: 0, taDone: 2, taEligible: 5, ftDone: 0, ftEligible: 1,
 };
 
-export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
-  const base = createActionSpecimenHost();
+export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}, counts?: Record<string, number>) {
+  const base = createActionSpecimenHost({ counts });
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
   const content = { section, workspaceId: specimenWorkspace, ...extra };

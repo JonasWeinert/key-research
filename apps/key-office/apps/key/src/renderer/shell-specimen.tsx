@@ -12,6 +12,8 @@ interface ShellSpecimen {
   section: string;
   content?: Record<string, unknown>;
   settings?: Partial<AppSettings>;
+  /** The library's view counts besides the fixture's (a view with none is not shown). */
+  counts?: Record<string, number>;
   render: () => ReactNode;
 }
 const shell = (section: string, content?: Record<string, unknown>, settings?: Partial<AppSettings>): ShellSpecimen => ({ section, content, settings, render: () => <App /> });
@@ -40,4 +42,6 @@ export const shellSpecimens = {
   "shell-review-screening": shell("review", { entityId: "rv-1", title: "Movement and health" }),
   // The Zotero sheet over the library (org.key.zotero's gate).
   "shell-zotero-sheet": shell("sources"),
+  // The library's To read and Recently read views, with queued and read sources (org.key.reading's gate).
+  "shell-library-reading": { ...shell("sources"), counts: { toRead: 2, recent: 1 } },
 } satisfies Record<string, ShellSpecimen>;
