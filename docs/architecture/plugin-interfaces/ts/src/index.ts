@@ -211,6 +211,8 @@ export interface ActionContribution {
   description: string;
   mutates: boolean;
   destructive?: boolean;
+  /** Only the person, in Key's own windows, may run it; refused for API, CLI, agent and plugin callers. */
+  personOnly?: boolean;
   params: JsonSchema;
   result: JsonSchema;
   when?: When | null;

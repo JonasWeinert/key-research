@@ -56,6 +56,9 @@ pub struct Facts {
     pub mutates: bool,
     #[serde(default)]
     pub destructive: bool,
+    /// Only the person may run it (a manifest's `personOnly`); never reported by main.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub person_only: bool,
 }
 
 /// Facts main reports for an action the TypeScript owners define (UI, Office), with its
@@ -93,7 +96,7 @@ impl Register {
     pub fn new() -> Self {
         let mut facts = BTreeMap::new();
         for spec in desktop_catalogue().actions.into_iter().chain(main_catalogue().actions) {
-            facts.insert(spec.name.clone(), Facts { mutates: spec.mutates, destructive: spec.destructive || is_destructive(&spec.name) });
+            facts.insert(spec.name.clone(), Facts { mutates: spec.mutates, destructive: spec.destructive || is_destructive(&spec.name), person_only: false });
         }
         let main_names = main_catalogue().actions.into_iter().map(|s| s.name).collect();
         Register { declared: Vec::new(), owners: Vec::new(), facts, main_names, native: Default::default() }
@@ -111,7 +114,7 @@ impl Register {
     /// Actions its main part runs (`target: main`) route to main.
     pub(crate) fn declare_native(&mut self, actions: &[key_plugin_api::ActionContribution]) {
         for action in actions {
-            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive });
+            self.facts.insert(action.name.clone(), Facts { mutates: action.mutates, destructive: action.destructive, person_only: action.person_only });
             if action.target == Some(key_plugin_api::ActionTarget::Main) {
                 if !self.main_names.contains(&action.name) {
                     self.main_names.push(action.name.clone());
@@ -136,7 +139,7 @@ impl Register {
     pub fn sync(&mut self, specs: &[SpecFacts]) {
         for spec in specs {
             let name = resolve_alias(&spec.name);
-            self.facts.entry(name.to_string()).or_insert(Facts { mutates: spec.mutates, destructive: spec.destructive });
+            self.facts.entry(name.to_string()).or_insert(Facts { mutates: spec.mutates, destructive: spec.destructive, person_only: false });
         }
     }
 
@@ -145,7 +148,7 @@ impl Register {
     /// writes count as mutating.
     pub fn facts(&self, name: &str, reported: Option<&SpecFacts>) -> Option<Facts> {
         let known = self.facts.get(name).cloned();
-        let reported = reported.map(|s| Facts { mutates: s.mutates, destructive: s.destructive });
+        let reported = reported.map(|s| Facts { mutates: s.mutates, destructive: s.destructive, person_only: false });
         let mut facts = known.or(reported)?;
         facts.destructive |= is_destructive(name);
         facts.mutates |= MUTATING_OVERRIDES.contains(&name) || facts.destructive;

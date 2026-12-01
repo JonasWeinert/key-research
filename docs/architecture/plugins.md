@@ -82,7 +82,8 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Component kit, tokens | `packages/design-system`, `renderer/native.css` [UIS] | shell | — |
 | Settings window, onboarding, launcher, status bar, Quick Look | `Settings.tsx`, `Onboarding.tsx`, `launcher/`, `status-bar.tsx`, `quick-look.tsx` | shell | — |
 | Share popover | `renderer/share/` | shell | owns the `share.targets` seam; the share sheet itself is `os.share` |
-| Browser add-on shell and protocol | `main/browser-bridge/`, `extensions/key-browser` | shell [U] | — |
+| Browser add-on shell | `extensions/key-browser` (declarative contributions only, no remote code) | shell [U] | — |
+| Browser bridge (the paired local connection and its protocol, the review outbox it carries) | `plugins/org.key.browser-bridge` | app (lead, phase 2b) | `org.key.browser-bridge` |
 | Spelling † | `main/spelling.ts`, `renderer/spelling/` | shell | text service |
 | PDF | `key-pdf-*`, `key-pdfium`, `PdfReader.tsx`, `reader-*`, `find-pdf*` | core | `org.key.pdf` |
 | Citation rendering | `key-cite`, `key-biblio`, `citation-*.tsx`, `cite-finder/`, `BiblioSheets.tsx` | core | `org.key.citations` |
@@ -100,7 +101,7 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |
 | Systematic review | `key-review`, `renderer/review/` | app | `org.key.review` |
 | Canvas | `plugins/org.key.canvas` (package: `crates/key-canvas`, `ui/`), `store_canvas*` | app | `org.key.canvas` |
-| key-agent | wave/c-key-agent [C] | app | `org.key.agent` |
+| key-agent | `plugins/org.key.agent` (`crates/key-agent-core`, its own `key-agent-host` process) [C] | app | `org.key.agent` |
 | Local API and MCP | wave/b2-api [B2] | app | `org.key.api` |
 | CLI | B3 | app | `org.key.cli` |
 | Zotero sync | `key-zotero`, `ZoteroSyncSettings.tsx`, `zotero-*.ts` | app | `org.key.zotero` |

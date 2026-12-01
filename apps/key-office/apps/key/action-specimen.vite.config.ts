@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
+import { DEDUPE } from "./package-dedupe";
 
 // Static, mocked-host entry only. This config has no development server.
 export default defineConfig({
@@ -8,7 +9,7 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   resolve: {
-    dedupe: ["react", "react-dom", "pdfjs-dist", "@tanstack/react-virtual", "@key/design-system"],
+    dedupe: DEDUPE,
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),

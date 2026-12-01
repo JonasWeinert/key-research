@@ -1,0 +1,141 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.browser-bridge",
+  "name": "Browser bridge",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "The local, paired connection the Key browser extension uses to save pages, cite while you write, fetch PDFs through your library and take outputs into your documents.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "declarative"
+  },
+  "permissions": [
+    {
+      "permission": {
+        "kind": "actions",
+        "patterns": [
+          "*"
+        ]
+      },
+      "reason": "The paired extension saves pages and PDFs to your library, finds and cites sources and reads your documents' citations through Key's actions."
+    }
+  ],
+  "contributes": {
+    "actions": [
+      {
+        "name": "browserBridge.status",
+        "title": "Browser bridge status",
+        "description": "Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.pair",
+        "title": "Connect browser",
+        "description": "Open Key's pairing page in a browser: it walks through installing the extension and connects it.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "browser": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "browser"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.show",
+        "title": "Show waiting tab",
+        "description": "Bring the tab a PDF fetch waits in (a sign-in, a check) and its browser to the front.",
+        "mutates": false,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "jobId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "jobId"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      },
+      {
+        "name": "browserBridge.unpair",
+        "title": "Disconnect browser",
+        "description": "Forget a paired browser; its extension must be connected again.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "browser": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "workspaceId",
+            "browser"
+          ]
+        },
+        "result": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "browserBridge.*"
+    ]
+  }
+}

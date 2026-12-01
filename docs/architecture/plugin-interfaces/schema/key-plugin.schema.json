@@ -966,6 +966,10 @@
           "description": "Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.",
           "default": false
         },
+        "personOnly": {
+          "type": "boolean",
+          "description": "Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,\nagent and plugin callers and leaves it out of their catalogues (an agent never answers\nits own approvals)."
+        },
         "params": {
           "description": "JSON Schema, `type: object`, closed."
         },

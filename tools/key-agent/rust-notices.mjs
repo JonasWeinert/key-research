@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const allowed = new Set(["MIT", "MIT OR Apache-2.0", "Unlicense OR MIT", "(MIT OR Apache-2.0) AND Unicode-3.0"]);
 export function rustNotices() {
-  const metadata = JSON.parse(execFileSync("cargo", ["metadata", "--offline", "--locked", "--format-version", "1", "--manifest-path", join(ROOT,"crates/key-agent-core/Cargo.toml")], { encoding: "utf8" }));
+  const metadata = JSON.parse(execFileSync("cargo", ["metadata", "--offline", "--locked", "--format-version", "1", "--manifest-path", join(ROOT,"plugins/org.key.agent/crates/key-agent-core/Cargo.toml")], { encoding: "utf8" }));
   const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
   const seen = new Set([metadata.resolve.root]), queue = [...seen];
   while (queue.length) for (const dep of nodes.get(queue.pop()).deps) {
@@ -25,7 +25,7 @@ export function rustNotices() {
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const {text, packages} = rustNotices(); const output = join(ROOT,"crates/key-agent-core/THIRD-PARTY-NOTICES.txt");
+    const {text, packages} = rustNotices(); const output = join(ROOT,"plugins/org.key.agent/crates/key-agent-core/THIRD-PARTY-NOTICES.txt");
     if (process.argv.includes("--check")) {
       if (!existsSync(output) || readFileSync(output,"utf8") !== text) throw new Error("Rust agent notices are stale");
     } else writeFileSync(output,text);
