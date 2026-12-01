@@ -215,3 +215,21 @@ pub fn library_databases(databases: super::user_database::Lifecycle, store: key_
         other => Err(missing("library.databases", other)),
     })
 }
+
+/// `scheduler.jobs`: a plugin's long job (an analysis run) holds a background slot of the
+/// scheduler's ledger from `begin` (which waits for it) to `finish`.
+pub fn scheduler_jobs() -> Service {
+    Arc::new(move |method: &str, args: &Json| -> Result<Json, ServiceError> {
+        match method {
+            "begin" => {
+                let plugin = text(args, "plugin")?;
+                Ok(json!({ "ticket": super::scheduler_host::begin_job(plugin) }))
+            }
+            "finish" => {
+                let ticket = args.get("ticket").and_then(Json::as_u64).ok_or_else(|| ServiceError::from("Name the job's ticket".to_string()))?;
+                Ok(json!({ "finished": super::scheduler_host::finish_job(ticket, args.get("ok").and_then(Json::as_bool).unwrap_or(true)) }))
+            }
+            other => Err(missing("scheduler.jobs", other)),
+        }
+    })
+}

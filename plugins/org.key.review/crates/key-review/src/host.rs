@@ -41,7 +41,7 @@ impl Review {
         let root = host.store.root();
         let workspace = if root.file_name().is_some_and(|n| n == ".key") { root.parent().unwrap_or(root) } else { root }.to_path_buf();
         let classic: &'static crate::port::Reviews = Box::leak(Box::new(crate::port::Reviews::over(dbs.clone())?));
-        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())), classic, library: crate::port::host::Library::new(host) }))
+        Ok(Arc::new(Review { dbs, runs: host.service("literature.runs"), workspace, jobs: Jobs::new(Arc::new(LocalProcess::new())).with_ledger(host.service("scheduler.jobs")), classic, library: crate::port::host::Library::new(host) }))
     }
 
     /// For tests and tools: a review engine straight over a store, with its own workspace folder.

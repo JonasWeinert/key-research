@@ -107,11 +107,19 @@ pub struct Jobs {
     process: Arc<dyn Process>,
     jobs: Arc<Mutex<HashMap<String, Arc<Mutex<JobState>>>>>,
     next: Arc<Mutex<u64>>,
+    /// The host's `scheduler.jobs` seam: each job holds a background slot of the kernel's
+    /// ledger from start to finish (booked to org.key.review), waiting for it first.
+    ledger: Option<key_plugin::Service>,
 }
 
 impl Jobs {
     pub fn new(process: Arc<dyn Process>) -> Self {
-        Jobs { process, jobs: Default::default(), next: Default::default() }
+        Jobs { process, jobs: Default::default(), next: Default::default(), ledger: None }
+    }
+
+    pub fn with_ledger(mut self, ledger: Option<key_plugin::Service>) -> Self {
+        self.ledger = ledger;
+        self
     }
 
     /// Starts the steps; when they all succeed, `finish` reads the result (runs) or nothing.
@@ -124,7 +132,10 @@ impl Jobs {
         let state = Arc::new(Mutex::new(JobState::default()));
         self.jobs.lock().map_err(|_| "jobs lock")?.insert(id.clone(), state.clone());
         let process = self.process.clone();
+        let ledger = self.ledger.clone();
         std::thread::spawn(move || {
+            // A slot of the ledger first (the job waits while better work runs).
+            let ticket = ledger.as_ref().and_then(|l| l("begin", &serde_json::json!({ "plugin": "org.key.review" })).ok()).and_then(|t| t["ticket"].as_u64());
             let outcome = (|| -> Result<Option<AnalysisResult>, String> {
                 for step in steps {
                     if state.lock().map(|s| s.cancelled).unwrap_or(true) {
@@ -150,6 +161,9 @@ impl Jobs {
                 }
                 finish()
             })();
+            if let (Some(ledger), Some(ticket)) = (&ledger, ticket) {
+                let _ = ledger("finish", &serde_json::json!({ "ticket": ticket, "ok": outcome.is_ok() }));
+            }
             if let Ok(mut s) = state.lock() {
                 s.done = true;
                 s.current = None;
@@ -251,4 +265,39 @@ pub fn start_run(jobs: &Jobs, project: &Project, input: &AnalysisInput, runtime:
             Ok(Some(result))
         }),
     )
+}
+
+#[cfg(test)]
+mod ledger_tests {
+    use super::*;
+    use crate::analysis::process::{Poll, Process, ProcessRequest};
+
+    struct Done;
+    impl Process for Done {
+        fn start(&self, _: &ProcessRequest) -> Result<String, String> {
+            Ok("p1".into())
+        }
+        fn poll(&self, _: &str) -> Result<Poll, String> {
+            Ok(Poll { output: "ran\n".into(), done: true, exit_code: Some(0) })
+        }
+        fn cancel(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn runs_hold_a_slot_of_the_ledger_from_start_to_finish() {
+        let calls: Arc<Mutex<Vec<(String, serde_json::Value)>>> = Default::default();
+        let seen = calls.clone();
+        let ledger: key_plugin::Service = Arc::new(move |method: &str, args: &serde_json::Value| {
+            seen.lock().unwrap().push((method.to_string(), args.clone()));
+            Ok(if method == "begin" { serde_json::json!({ "ticket": 7 }) } else { serde_json::json!({ "finished": true }) })
+        });
+        let jobs = Jobs::new(Arc::new(Done)).with_ledger(Some(ledger));
+        let step = ProcessRequest { argv: vec!["Rscript".into()], cwd: std::env::temp_dir(), writable: vec![], env: vec![], network: false, log: None };
+        let id = jobs.start(vec![step], Box::new(|| Ok(None))).unwrap();
+        assert!(jobs.wait(&id).unwrap().ok);
+        let calls = calls.lock().unwrap().clone();
+        assert_eq!(calls, vec![("begin".into(), serde_json::json!({ "plugin": "org.key.review" })), ("finish".into(), serde_json::json!({ "ticket": 7, "ok": true }))]);
+    }
 }
