@@ -15437,6 +15437,52 @@
       "contexts": [
         "workspace"
       ],
+      "description": "A plugin asks the scheduler to run one of its own manifest jobs (by its id) at the next tick, whatever its grace, for example when a window gets focus. Not while the job runs already or while the person paused the plugin. Only a plugin may ask, and only for its own jobs. Returns whether it was queued.",
+      "kinds": [
+        "library"
+      ],
+      "mutates": true,
+      "name": "scheduler.job.run",
+      "params": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "workspaceId": {
+            "description": "The explicit workspace id; never the aggregate all scope",
+            "not": {
+              "const": "all"
+            },
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "job"
+        ],
+        "type": "object"
+      },
+      "result": {
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      },
+      "target": "desktop",
+      "title": "Run one of your scheduled jobs now"
+    },
+    {
+      "contexts": [
+        "workspace"
+      ],
       "description": "Record the plugin's data declaration (its manifest's data section: version, item fields, collections, indexes, queryable fields) and build its JSON-path indexes. The kernel calls it when the plugin is enabled; a dormant plugin's data is reattached. Runs as the calling plugin, which the kernel names; it is never a parameter.",
       "kinds": [
         "library"
@@ -48065,7 +48111,7 @@
     {
       "name": "access.status.get",
       "title": "Read institutional access status",
-      "description": "Whether Find PDF can fetch through a browser now, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
+      "description": "Whether Find PDF can fetch through a browser now, whether the browser bridge is on, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
       "mutates": false,
       "params": {
         "type": "object",
@@ -48086,6 +48132,9 @@
             "type": "boolean"
           },
           "available": {
+            "type": "boolean"
+          },
+          "bridge": {
             "type": "boolean"
           },
           "browsers": {
@@ -48109,111 +48158,6 @@
           "available",
           "browsers",
           "installed"
-        ]
-      },
-      "destructive": false,
-      "kinds": [
-        "library"
-      ],
-      "contexts": [
-        "workspace"
-      ],
-      "target": "main"
-    },
-    {
-      "name": "access.browser.connect",
-      "title": "Connect a browser",
-      "description": "Open Key's pairing page in an installed browser: it walks the person through installing the Key extension and connects it.",
-      "mutates": true,
-      "params": {
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string"
-          },
-          "browser": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "browser"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object"
-      },
-      "destructive": false,
-      "kinds": [
-        "library"
-      ],
-      "contexts": [
-        "workspace"
-      ],
-      "target": "main"
-    },
-    {
-      "name": "access.browser.disconnect",
-      "title": "Disconnect a browser",
-      "description": "Forget a browser paired with the Key extension; Find PDF no longer fetches through it.",
-      "mutates": true,
-      "params": {
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string"
-          },
-          "browser": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "browser"
-        ],
-        "additionalProperties": false
-      },
-      "result": {},
-      "destructive": false,
-      "kinds": [
-        "library"
-      ],
-      "contexts": [
-        "workspace"
-      ],
-      "target": "main"
-    },
-    {
-      "name": "access.browser.show",
-      "title": "Show the waiting tab",
-      "description": "Bring forward, in its browser, the tab where a fetch waits for the person (a sign-in, a check, a click through to the PDF).",
-      "mutates": false,
-      "params": {
-        "type": "object",
-        "properties": {
-          "workspaceId": {
-            "type": "string"
-          },
-          "jobId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "workspaceId",
-          "jobId"
-        ],
-        "additionalProperties": false
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "shown": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "shown"
         ]
       },
       "destructive": false,
@@ -48319,6 +48263,853 @@
       },
       "result": {
         "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.providers",
+      "title": "List coding agents",
+      "description": "The coding agents Key found on this Mac (Codex, Claude Code, ACP), with version, path or the problem and a setup guide.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "type": "array"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.threads",
+      "title": "List agent threads",
+      "description": "Every agent thread with its title, provider, status and recency.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "type": "array"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.thread",
+      "title": "Open agent thread",
+      "description": "One thread's session, stored conversation and whether a turn is running.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.create",
+      "title": "Start agent thread",
+      "description": "Start a thread with a coding agent in a folder, with the window's view as context and Key's tools for that workspace.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "claude",
+              "acp"
+            ]
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto",
+              "full"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string"
+              },
+              "view": {
+                "type": "string"
+              },
+              "documentKind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "activeResourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selection": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "workspaceId",
+              "view"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId",
+          "provider",
+          "access",
+          "context"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.send",
+      "title": "Send to agent",
+      "description": "Send a message to a thread; the answer streams as agent events.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "message"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.interrupt",
+      "title": "Stop agent turn",
+      "description": "Stop the turn a thread is running.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.respond",
+      "title": "Answer agent question",
+      "description": "Allow or deny what a thread asks, once or for the rest of the thread, with an optional note.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "once",
+              "thread"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "requestId",
+          "decision"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.rename",
+      "title": "Rename agent thread",
+      "description": "Give a thread a new title.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "title"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.archive",
+      "title": "Archive agent thread",
+      "description": "Archive a thread or bring it back.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "archived"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.delete",
+      "title": "Delete agent thread",
+      "description": "Delete a thread and its stored conversation.",
+      "mutates": true,
+      "destructive": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.configure",
+      "title": "Change agent thread",
+      "description": "Change a thread's model or its permissions.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "auto",
+              "full"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.context",
+      "title": "Tell agent the view",
+      "description": "The window's view or selection changed: the thread's context takes it at this revision.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string"
+              },
+              "view": {
+                "type": "string"
+              },
+              "documentKind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "activeResourceId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "selection": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "workspaceId",
+              "view"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId",
+          "id",
+          "revision",
+          "context"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.openLink",
+      "title": "Open agent link",
+      "description": "Open a link from a thread: key:// links as Key tabs, web and mail links in the browser.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "url"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.installHelp",
+      "title": "Open agent setup guide",
+      "description": "Open a coding agent's setup guide in the browser.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "url"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "agent.openWindow",
+      "title": "Open agent window",
+      "description": "Open the agent window on a workspace, at a thread.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "threadId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.bibFile.syncAll",
+      "title": "Sync every workspace with its linked .bib files",
+      "description": "Ask each workspace that linked a BibTeX file to sync both ways (each answers at once unless a file or the library changed). Run by the plugin's scheduled `sync` job every 15 seconds and when a window gets focus. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "browserBridge.status",
+      "title": "Browser bridge status",
+      "description": "Whether Key listens for the extension, the paired browsers (connected, their extension's version, whether they download PDFs themselves) and the browsers on this Mac that could be paired.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "browserBridge.pair",
+      "title": "Connect browser",
+      "description": "Open Key's pairing page in a browser: it walks through installing the extension and connects it.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "browser": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "browser"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "browserBridge.show",
+      "title": "Show waiting tab",
+      "description": "Bring the tab a PDF fetch waits in (a sign-in, a check) and its browser to the front.",
+      "mutates": false,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "jobId"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "browserBridge.unpair",
+      "title": "Disconnect browser",
+      "description": "Forget a paired browser; its extension must be connected again.",
+      "mutates": true,
+      "personOnly": true,
+      "params": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workspaceId": {
+            "type": "string"
+          },
+          "browser": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspaceId",
+          "browser"
+        ]
+      },
+      "result": {
+        "type": "object"
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.endnote.syncAll",
+      "title": "Sync every workspace with its EndNote library",
+      "description": "Ask each workspace that imported from EndNote to sync (each answers at once unless sync is on and the library's file changed). Run by the plugin's scheduled `sync` job every 30 seconds and when a window gets focus. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
       },
       "destructive": false,
       "kinds": [
@@ -48965,6 +49756,72 @@
         "type": "object"
       },
       "result": {},
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.pluginSyncAll",
+      "title": "Sync every Zotero workspace through Key Sync",
+      "description": "Ask each workspace set up to sync with Zotero to sync through the Key Sync plugin; the hosts pace it (steady while Zotero answers, backing off while it is not running). Run by the plugin's scheduled `sync` job and when a window gets focus. Returns how many workspaces synced and, as nextRunInMs, when to ask again.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextRunInMs": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
+      "destructive": false,
+      "kinds": [
+        "library"
+      ],
+      "contexts": [
+        "workspace"
+      ],
+      "target": "main"
+    },
+    {
+      "name": "library.zotero.databaseSyncAll",
+      "title": "Sync every workspace with Zotero's database",
+      "description": "While Zotero sync is on, ask each workspace that follows Zotero's database to sync (each reads zotero.sqlite again only when the file changed). Run by the plugin's scheduled `database` job every 30 seconds. Returns how many workspaces synced.",
+      "mutates": true,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "synced": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "synced"
+        ]
+      },
       "destructive": false,
       "kinds": [
         "library"

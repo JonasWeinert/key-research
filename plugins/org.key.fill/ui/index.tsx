@@ -3,8 +3,6 @@
 // fill (it opens that run's review sheet), and the seam the library draws from: the fill sheet
 // and the marks of filled cells. Switched off, all of it goes at once and comes back when it is
 // switched on.
-// Its explanations, in the shell's help registry (the help point).
-import "./help";
 import { useState } from "react";
 import { contributeStatusItem } from "../../../apps/key-office/apps/key/src/renderer/contributions/status";
 import { provideSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";

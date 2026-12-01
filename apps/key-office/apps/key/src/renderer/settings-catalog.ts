@@ -59,12 +59,11 @@ export interface SettingsPageContext {
 }
 export const settingsPages = new ContributionPoint<SettingsPage, SettingsPageBinding>("settings", (d) => d.id, (d) => Number(d.schema.order ?? 0));
 let order = 0;
-/** Adds a page to a settings window; the returned function takes it away. `after`: the page sits
- *  right after that page of the window (a package's page keeps the place it had before its area
- *  moved), else after the group's pages so far. */
+/** Adds a page to a settings window; the returned function takes it away. */
 export function contributeSettingsPage(owner: PluginId, window: SettingsPageBinding["window"], group: number, info: SectionInfo & { after?: string }, render?: SettingsPageBinding["render"], sections?: boolean) {
-  const after = info.after ? settingsPages.all().find(({ data }) => data.id === `${window}.${info.after}`) : undefined;
-  const at = after ? Number(after.data.schema.order ?? 0) + 0.5 : group * 1000 + order++;
+  // `after`: right after another page of the window (a package loads after the shell's own pages).
+  const before = info.after ? settingsPages.all().find((p) => p.data.id === `${window}.${info.after}`) : undefined;
+  const at = before ? Number(before.data.schema.order ?? 0) + 0.5 : group * 1000 + order++;
   return settingsPages.contribute(owner, { id: `${window}.${info.id}`, title: info.label, icon: info.icon, schema: { type: "object", order: at } }, { window, section: info.id, group, keywords: info.keywords, render, sections });
 }
 /** Sections plugins draw on a page another owns, in `order` (Workspace Settings › Zotero holds

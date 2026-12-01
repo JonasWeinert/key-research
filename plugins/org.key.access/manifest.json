@@ -136,7 +136,7 @@
       {
         "name": "access.status.get",
         "title": "Read institutional access status",
-        "description": "Whether Find PDF can fetch through a browser now, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
+        "description": "Whether Find PDF can fetch through a browser now, whether the browser bridge is on, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
         "mutates": false,
         "target": "main",
         "params": {
@@ -150,57 +150,12 @@
           "properties": {
             "listening": { "type": "boolean" },
             "available": { "type": "boolean" },
+            "bridge": { "type": "boolean" },
             "browsers": { "type": "array", "items": { "type": "object" } },
             "installed": { "type": "array", "items": { "type": "object" } },
             "settings": { "type": "object" }
           },
           "required": ["listening", "available", "browsers", "installed"]
-        }
-      },
-      {
-        "name": "access.browser.connect",
-        "title": "Connect a browser",
-        "description": "Open Key's pairing page in an installed browser: it walks the person through installing the Key extension and connects it.",
-        "mutates": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "properties": { "workspaceId": { "type": "string" }, "browser": { "type": "string" } },
-          "required": ["workspaceId", "browser"],
-          "additionalProperties": false
-        },
-        "result": { "type": "object" }
-      },
-      {
-        "name": "access.browser.disconnect",
-        "title": "Disconnect a browser",
-        "description": "Forget a browser paired with the Key extension; Find PDF no longer fetches through it.",
-        "mutates": true,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "properties": { "workspaceId": { "type": "string" }, "browser": { "type": "string" } },
-          "required": ["workspaceId", "browser"],
-          "additionalProperties": false
-        },
-        "result": {}
-      },
-      {
-        "name": "access.browser.show",
-        "title": "Show the waiting tab",
-        "description": "Bring forward, in its browser, the tab where a fetch waits for the person (a sign-in, a check, a click through to the PDF).",
-        "mutates": false,
-        "target": "main",
-        "params": {
-          "type": "object",
-          "properties": { "workspaceId": { "type": "string" }, "jobId": { "type": "string" } },
-          "required": ["workspaceId", "jobId"],
-          "additionalProperties": false
-        },
-        "result": {
-          "type": "object",
-          "properties": { "shown": { "type": "boolean" } },
-          "required": ["shown"]
         }
       },
       {
@@ -248,6 +203,16 @@
           "additionalProperties": false
         },
         "result": { "type": "object" }
+      }
+    ],
+    "help": [
+      {
+        "id": "library-access",
+        "title": "Library access",
+        "summary": "Getting articles your library pays for: your institution, the Key extension in your browser, and the pause between articles.",
+        "explain": "access.what",
+        "keywords": "institution proxy sign-in openathens ezproxy shibboleth browser extension find pdf",
+        "order": 10
       }
     ]
   },

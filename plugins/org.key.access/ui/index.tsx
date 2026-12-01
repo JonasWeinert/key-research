@@ -48,7 +48,7 @@ function NeedsYou({ workspaceId }: { workspaceId?: string }) {
         const browser = need.browser?.name ?? "your browser";
         const article = need.title ? `“${need.title.length > 60 ? `${need.title.slice(0, 58)}…` : need.title}”` : "this article";
         const what = need.what === "check" ? `${need.host || "The site"} wants to check that you are human` : need.what === "page" ? `${need.host || "The page"} does not show the PDF by itself: open it there` : `Sign in${need.host ? ` at ${need.host}` : ""}`;
-        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (workspaceId ? accessAction("access.browser.show", { workspaceId, jobId: need.jobId }).catch(() => undefined) : undefined) });
+        stayingToast(name, `${what} in ${browser} to get ${article}.`, { label: `Show in ${browser}`, run: () => void (workspaceId ? accessAction("browserBridge.show", { workspaceId, jobId: need.jobId }).catch(() => undefined) : undefined) });
       }),
     [workspaceId],
   );

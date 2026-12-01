@@ -1,14 +1,20 @@
 // org.key.access in main: fetching PDFs through the person's institution (access-route.ts) and
 // the plugin's main-only actions (manifest `"target": "main"`, decided by the kernel): the
-// browsers paired with the Key extension, the waiting tab, publishers to ask again, and the
-// library proxies found in Zotero. The browser shell lends the bridge, Key's own browser, the
-// proxies and the notices (`org.key.browser.access`); the routes are the plugin's own host
-// command (`web_access_routes`). It provides `org.key.access.route` to Find PDF. Started and
-// stopped by the kernel with the plugin (main/app-plugins.ts): off, Find PDF goes without it.
+// status of the route, publishers to ask again, and the library proxies found in Zotero. The
+// person's browsers are the browser bridge's (`org.key.browser-bridge.connection`; connecting,
+// disconnecting and showing a waiting tab are its `browserBridge.*` actions); the browser shell
+// lends Key's own browser, the proxies and the notices (`org.key.browser.access`); the routes are
+// the plugin's own host command (`web_access_routes`). It provides `org.key.access.route` to
+// Find PDF. Started and stopped by the kernel with the plugin (main/app-plugins.ts): off, Find
+// PDF goes without it.
 import type { MainPlugin } from "../../../apps/key-office/apps/key/src/main/app-plugins";
-import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser-bridge/access-seam";
+import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser/access-seam";
+import type { BridgeConnection } from "../../org.key.browser-bridge/main/api";
 import { AccessRoute, browserRouteMessage, type AccessRoutes } from "./access-route";
 import { ACCESS_ROUTE, type AccessRouteSeam } from "./api";
+
+/** The browser bridge's seam (org.key.browser-bridge): asked for by name, none while it is off. */
+const BRIDGE_CONNECTION = "org.key.browser-bridge.connection";
 
 const plugin: MainPlugin = {
   id: "org.key.access",
@@ -18,11 +24,17 @@ const plugin: MainPlugin = {
       if (!seam) throw new Error("The browser is still starting");
       return seam;
     };
+    const connection = () => context.service<BridgeConnection>(BRIDGE_CONNECTION);
     const shell = context.service<BrowserAccessSeam>(BROWSER_ACCESS);
-    const bridge = shell?.bridge();
-    // Not in test runs (no bridge): Find PDF then works as without the extension, as before.
+    // Through the bridge while it is on; off, the route says "not connected" as without the
+    // extension.
+    const bridge: Pick<BridgeConnection, "connected" | "fetchPdf"> = {
+      connected: (preferred) => connection()?.connected(preferred),
+      fetchPdf: (url, options) => connection()?.fetchPdf(url, options) ?? Promise.resolve({ ok: false, reason: "not-connected", detail: "The browser bridge is turned off" }),
+    };
+    // Not in test runs (`routing` false): Find PDF then works as without the extension, as before.
     const route =
-      shell && bridge
+      shell?.routing
         ? new AccessRoute({
             bridge,
             settings: () => shell.settings(),
@@ -41,15 +53,11 @@ const plugin: MainPlugin = {
       } satisfies AccessRouteSeam);
     const off = context.actions({
       "access.status.get": async () => {
-        const status = await browser().status();
-        return { ...status, available: !!route?.available(), settings: browser().settings() };
+        // The browsers are the bridge's; while it is off there are none and `bridge` says so.
+        const bridge = connection();
+        const status = bridge ? await bridge.status() : { listening: false, browsers: [], installed: [] };
+        return { ...status, bridge: !!bridge, available: !!route?.available(), settings: browser().settings() };
       },
-      "access.browser.connect": async (params) => {
-        await browser().pair(String(params.browser));
-        return {};
-      },
-      "access.browser.disconnect": async (params) => browser().unpair(String(params.browser)) ?? null,
-      "access.browser.show": async (params) => browser().show(String(params.jobId)),
       "access.publisher.retry": async () => {
         route?.forget();
         return null;

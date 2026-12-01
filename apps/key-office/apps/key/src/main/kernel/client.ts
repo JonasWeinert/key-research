@@ -41,7 +41,8 @@ export interface KernelClientOptions {
 }
 
 export interface PluginDataDeclaration { plugin: string; data: Record<string, unknown> }
-export interface DueJob { plugin: string; job: string; action: string; class: string }
+/** A job the ledger woke: `scope` app runs once, workspace (the default) in each running workspace. */
+export interface DueJob { plugin: string; job: string; action: string; class: string; scope?: "workspace" | "app" }
 
 export class KernelUnavailableError extends Error {
   readonly code = KERNEL_UNAVAILABLE;
@@ -249,8 +250,9 @@ export class KernelClient {
   };
   /** The one scheduler ledger (crates/key-kernel/src/ledger.rs). */
   readonly scheduler = {
-    /** A `scheduler.*` action (activity, pause, resume, unload, limits, resident slots). */
-    action: <T = unknown>(name: string, params: Record<string, unknown>) => this.invoke<T>("scheduler.action", { name, params }),
+    /** A `scheduler.*` action (activity, pause, resume, unload, limits, resident slots, a
+     *  plugin's own job now); the caller goes with it (`scheduler.job.run` is the caller's). */
+    action: <T = unknown>(name: string, params: Record<string, unknown>, caller?: Caller) => this.invoke<T>("scheduler.action", caller ? { name, params, caller } : { name, params }),
     request: (host: string, ticket: number, plugin: string, kind?: { class?: string; kind?: string }) =>
       this.invoke<{ task: number | null; granted: boolean }>("scheduler.permit.request", { host, ticket, plugin, ...kind }),
     finish: (task: number, usage: unknown, ok: boolean) => this.invoke<void>("scheduler.permit.finish", { task, usage, ok }),

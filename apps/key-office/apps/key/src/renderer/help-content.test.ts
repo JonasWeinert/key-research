@@ -4,12 +4,9 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BUDGET, HELP as SHELL_HELP, allHelp, helpOwner, type HelpEntry } from "./help-content";
-// The packages' own entries (their ui/help.ts, contributed when they load).
-import "../../../../../../plugins/org.key.feeds/ui/help";
-import "../../../../../../plugins/org.key.fill/ui/help";
-import "../../../../../../plugins/org.key.literature/ui/help";
-import "../../../../../../plugins/org.key.zotero/ui/help";
-import "../../../../../../plugins/org.key.review/ui/help-review";
+// The packages' own entries (their ui/help.ts), loaded as the shell loads them.
+import { helpModules } from "./plugin-index";
+import { pluginManifests } from "./contributions/plugin-manifests";
 
 /** Every entry: the shell's and the packages'. */
 const HELP = Object.fromEntries(allHelp()) as Record<string, HelpEntry>;
@@ -67,7 +64,11 @@ describe("help content", () => {
   const refs = referenced();
 
   it("keeps a package's explanations in its package, and the shell's in the shell", () => {
-    expect([helpOwner("review.what"), helpOwner("feeds.what"), helpOwner("dbsearch.concepts"), helpOwner("fill.what"), helpOwner("zotero.plugin")]).toEqual(["org.key.review", "org.key.feeds", "org.key.literature", "org.key.fill", "org.key.zotero"]);
+    expect(Object.keys(helpModules).length).toBeGreaterThanOrEqual(7);
+    expect([helpOwner("review.what"), helpOwner("feeds.what"), helpOwner("dbsearch.concepts"), helpOwner("fill.what"), helpOwner("zotero.plugin"), helpOwner("local-api.what"), helpOwner("cli.what")]).toEqual(["org.key.review", "org.key.feeds", "org.key.literature", "org.key.fill", "org.key.zotero", "org.key.api", "org.key.cli"]);
+    // Every first-party Help topic's explanation is there, as an explanation.
+    const topics = pluginManifests.flatMap((m) => (m.contributes?.help ?? []).map((t) => [m.id, t.explain] as const)).filter(([, e]) => e);
+    expect(topics.filter(([owner, id]) => helpOwner(id!) !== owner || HELP[id!]?.kind !== "explain")).toEqual([]);
     expect(helpOwner("empty.inbox")).toBe("org.key.shell");
     // Only what the shell itself names stays in its registry: no package's ids.
     const sources = Object.keys(SHELL_HELP).filter((id) => /^(review|feeds|dbsearch|fill|zotero)\./.test(id));
@@ -91,7 +92,8 @@ describe("help content", () => {
   });
 
   it("uses every entry somewhere", () => {
-    const used = new Set(refs.map((r) => r.id));
+    // Also the explanations the packages' Help topics show (manifest `contributes.help`).
+    const used = new Set([...refs.map((r) => r.id), ...pluginManifests.flatMap((m) => (m.contributes?.help ?? []).flatMap((t) => (t.explain ? [t.explain] : [])))]);
     // Terms are read by the glossary, services' explainers by a built id.
     const unused = Object.entries(HELP).filter(([id, e]) => e.kind !== "term" && !id.startsWith("settings.services.") && !used.has(id));
     expect(unused.map(([id]) => id)).toEqual([]);

@@ -7,6 +7,7 @@ import App from "./App";
 import type { AppSettings } from "./library-api";
 // As index.tsx: first-party plugins' renderer parts register themselves.
 import "./plugin-index";
+import { packageShellContent } from "./action-specimen-model";
 
 interface ShellSpecimen {
   section: string;
@@ -36,10 +37,11 @@ export const shellSpecimens = {
   "shell-db-search": shell("databases"),
   // Feeds & alerts over the Inbox: what is followed, by kind, and how long items are kept.
   "shell-feeds": shell("inbox"),
-  // A review's overview in screening: its tab, the sidebar's Reviews row and PRISMA (org.key.review's gate).
-  "shell-review": shell("review", { entityId: "rv-1", title: "Movement and health" }),
+  // A review's overview: its tab, the sidebar's Reviews row and PRISMA (org.key.review's gate), on
+  // the package's specimen fixture (plugins/org.key.review/specimen/shell.ts).
+  "shell-review": shell("review", packageShellContent("review")),
   // Its title-and-abstract screening, opened from the overview (the screening keys' screen).
-  "shell-review-screening": shell("review", { entityId: "rv-1", title: "Movement and health" }),
+  "shell-review-screening": shell("review", packageShellContent("review")),
   // The Zotero sheet over the library (org.key.zotero's gate).
   "shell-zotero-sheet": shell("sources"),
   // The library's To read and Recently read views, with queued and read sources (org.key.reading's gate).

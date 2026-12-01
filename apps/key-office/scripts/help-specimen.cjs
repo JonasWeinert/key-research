@@ -6,7 +6,7 @@ const { launchBrowser, serveStatic, shot, blockAppActivation } = require('./spec
 async function main() {
   const browser = await launchBrowser();
   try {
-    for (const theme of ['light', 'dark']) for (const [name, topic] of [['review', 'org.key.review/systematic-reviews'], ['feeds', 'org.key.feeds/feeds']]) {
+    for (const theme of ['light', 'dark']) for (const [name, topic] of [['review', 'org.key.review/systematic-reviews'], ['feeds', 'org.key.feeds/feeds'], ['api', 'org.key.api/local-api'], ['cli', 'org.key.cli/command-line']]) {
       const context = await browser.newContext({ viewport: { width: 1000, height: 820 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: theme, locale: 'en-GB', timezoneId: 'UTC', serviceWorkers: 'block' });
       try {
         const page = await context.newPage(), errors = [];

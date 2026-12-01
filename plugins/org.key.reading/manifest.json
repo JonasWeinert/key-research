@@ -275,6 +275,16 @@
           "type": "object"
         }
       }
+    ],
+    "help": [
+      {
+        "id": "reading-list",
+        "title": "The reading list",
+        "summary": "Unread, in progress and read: how Key follows your reading, and the To read and Recently read views.",
+        "explain": "reading.what",
+        "keywords": "reading list status to read unread read progress",
+        "order": 10
+      }
     ]
   }
 }

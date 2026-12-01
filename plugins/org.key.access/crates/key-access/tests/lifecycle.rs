@@ -29,14 +29,12 @@ fn decide(k: &mut Kernel, action: &str, params: Value) -> (Option<Route>, Option
 }
 
 const HOST_ACTIONS: &[&str] = &["access.institution.list", "access.route.list", "access.platform.list"];
-const MAIN_ACTIONS: &[&str] = &["access.status.get", "access.browser.connect", "access.browser.disconnect", "access.browser.show", "access.publisher.retry", "access.proxy.list", "access.proxy.import"];
+const MAIN_ACTIONS: &[&str] = &["access.status.get", "access.publisher.retry", "access.proxy.list", "access.proxy.import"];
 
 fn params(action: &str) -> Value {
     match action {
         "access.route.list" => json!({"workspaceId": "w1", "url": "https://doi.org/10.1/x"}),
         "access.institution.list" => json!({"workspaceId": "w1", "query": "london"}),
-        "access.browser.connect" | "access.browser.disconnect" => json!({"workspaceId": "w1", "browser": "chrome"}),
-        "access.browser.show" => json!({"workspaceId": "w1", "jobId": "j1"}),
         _ => json!({"workspaceId": "w1"}),
     }
 }

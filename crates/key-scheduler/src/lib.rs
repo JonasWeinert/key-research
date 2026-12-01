@@ -25,7 +25,7 @@ pub mod tasks;
 pub mod usage;
 
 pub use activity::{Activity, ActivityRow};
-pub use key_plugin_api::{Class, Layer, Resident, ScheduledJob, SchedulerRequest};
+pub use key_plugin_api::{Class, JobGrace, JobScope, Layer, Resident, ScheduledJob, SchedulerRequest};
 pub use lifecycle::{JobWake, Residency, ResidentBudget, Tick, Trigger};
 pub use signals::{Memory, Pressure, SignalSource, Signals, Thermal};
 pub use tasks::{Kind, TaskId};
@@ -77,12 +77,15 @@ pub enum Error {
     /// Limits are raised, never set below the defaults.
     BelowDefault,
     UnknownTask,
+    /// The plugin has no job by that id.
+    NoSuchJob,
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Error::UnknownPlugin => "No such plugin",
+            Error::NoSuchJob => "No such job",
             Error::ResidentNotRequested => "This plugin did not ask for a resident slot",
             Error::BelowDefault => "Limits can be raised, not set below Key's defaults",
             Error::UnknownTask => "No such task",

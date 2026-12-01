@@ -32,8 +32,8 @@ function engineArgs(params: Record<string, unknown>) {
 /** Key's PDF finder (main's web search through the browser chain), lent to plugins as a seam. */
 export const FIND_PDF = "org.key.web.findPdf";
 export type FindPdfSeam = { findPdfFor(args: { doi?: string; title?: string; through: "one" | "many" }, workspaceId: string): Promise<{ status: string; path?: string; url?: string }> };
-/** The browser bridge's outbox: blocks the paired extension takes, inserts and acknowledges. */
-export const OUTBOX = "org.key.browser.outbox";
+/** The browser bridge's outbox (org.key.browser-bridge): blocks the paired extension takes, inserts and acknowledges; absent while the bridge is off. */
+export const OUTBOX = "org.key.browser-bridge.outbox";
 export type OutboxSeam = {
   put(item: { block: Record<string, unknown>; target?: Record<string, unknown> }): { id: string; queued: boolean; connected: boolean };
   status(id: string): { id: string; state: "pending" | "inserted" | "failed" | "expired"; detail?: string } | undefined;

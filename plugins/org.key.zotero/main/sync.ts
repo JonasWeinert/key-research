@@ -1,9 +1,11 @@
 // Zotero sync through the Key Sync plugin: asks each workspace set up to sync (the "Zotero"
-// workspace or any other) to sync while Key
-// runs and when a window gets focus. The host plans, merges and paces the sync (key-zotero
-// `plugin::sync` and `next_delay`: steady while Zotero answers, backing off while it is not
-// running or the plugin is missing); this only keeps the timer. Also finds and installs the
-// plugin file Key carries. Started and stopped with org.key.zotero (main/plugin.ts).
+// workspace or any other) to sync while Key runs and when a window gets focus. The host plans,
+// merges and paces the sync (key-zotero `plugin::sync` and `next_delay`: steady while Zotero
+// answers, backing off while it is not running or the plugin is missing). When: the scheduler's
+// `sync` job runs `library.zotero.pluginSyncAll` (no grace, as the timer was) and answers the
+// hosts' pace as its next run (`nextRunInMs`); four seconds after start and when a window gets
+// focus the plugin asks the scheduler to run it now (`scheduler.job.run`). Also finds and
+// installs the plugin file Key carries. Started and stopped with org.key.zotero (main/plugin.ts).
 import { app, type IpcMain } from "electron";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -27,6 +29,8 @@ export interface ZoteroSyncDeps {
   /** Throws unless the IPC sender is a Key window. */
   check: (sender: number) => void;
   ipc: Pick<IpcMain, "handle" | "removeHandler">;
+  /** Asks the scheduler to run the `sync` job now. */
+  runJobNow: () => Promise<unknown>;
 }
 
 /** The bundled Key Sync plugin (.xpi), built on demand in development. */
@@ -48,20 +52,16 @@ export function zoteroPluginFile(): string | null {
 }
 
 export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
+  /** When the job should run next (the hosts' pace), answered to the scheduler. */
   let delay = FIRST;
   let timer: NodeJS.Timeout | undefined;
   let running = false;
+  let synced = 0;
   /** The run going on now: a wake during it runs again after it (a workspace just set up
    * is not left to the next timer). */
   let current: Promise<void> | undefined;
   let lastRun = 0;
 
-  let stopped = false;
-  const schedule = () => {
-    clearTimeout(timer);
-    if (stopped) return;
-    timer = setTimeout(() => void tick(), delay);
-  };
   const tick = (force = false): Promise<void> => {
     if (running) return current ?? Promise.resolve();
     current = run(force);
@@ -70,6 +70,7 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
   const run = async (force: boolean) => {
     running = true;
     lastRun = Date.now();
+    synced = 0;
     try {
       // Only workspaces that synced once (their host keeps zotero-sync.sqlite) are asked.
       const workspaces = (await deps.workspaces()).filter((w) => existsSync(join(w.root, ".key", "zotero-sync.sqlite")));
@@ -85,7 +86,10 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
             console.warn(`Zotero sync (${workspace.root}):`, e);
             return { nextMs: FIRST };
           })) as { ran?: boolean; nextMs?: number } | null;
-          if (result?.ran) deps.changed();
+          if (result?.ran) {
+            synced++;
+            deps.changed();
+          }
           // The soonest any workspace wants to be asked again.
           if (typeof result?.nextMs === "number" && result.nextMs > 0) next = Math.min(next, result.nextMs);
         }
@@ -99,7 +103,6 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
       delay = FIRST;
     } finally {
       running = false;
-      schedule();
     }
   };
   const wake = async () => {
@@ -107,9 +110,11 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
     await tick(true);
   };
 
+  /** Asks the scheduler for a run now; without the scheduler (the kernel is restarting) it runs here. */
+  const askNow = () => void deps.runJobNow().catch(() => tick());
   const focused = () => {
     if (Date.now() - lastRun < 5_000) return;
-    void tick();
+    askNow();
   };
   app.on("browser-window-focus", focused);
   /** The plugin's controls (Settings, the Zotero sheet), for the legacy IPC and ui.zotero.plugin. */
@@ -134,13 +139,18 @@ export function startZoteroPluginSync(deps: ZoteroSyncDeps) {
     deps.check(event.sender.id);
     return plugin(action);
   });
-  timer = setTimeout(() => void tick(), 4_000);
-  /** Ends the timer and the handlers; a run in flight finishes, and schedules nothing more. */
+  // The first run comes four seconds after start, as the timer's did.
+  timer = setTimeout(askNow, 4_000);
+  /** The `sync` job's run (`library.zotero.pluginSyncAll`): its workspaces synced, and when to run next. */
+  const job = async () => {
+    await tick();
+    return { synced, nextRunInMs: delay };
+  };
+  /** Ends the first-run timer and the handlers; a run in flight finishes. */
   const stop = () => {
-    stopped = true;
     clearTimeout(timer);
     app.off("browser-window-focus", focused);
     deps.ipc.removeHandler("key:zotero-plugin");
   };
-  return { wake, plugin, stop };
+  return { job, wake, plugin, stop };
 }

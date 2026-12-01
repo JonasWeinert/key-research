@@ -75,7 +75,7 @@
     "text": "Sleep spindles and overnight memory consolidation",
     "steps": [
       {
-        "click": "Feeds & alerts\u2026"
+        "click": "Feeds & alerts…"
       },
       {
         "wait": ".kx-feeds-row"
@@ -87,14 +87,14 @@
   },
   "shell-review": {
     "selector": "[data-content-view=\"v1\"]",
-    "text": "Example database"
+    "text": "Exercise therapy for chronic low back pain"
   },
   "shell-review-screening": {
     "selector": "[data-content-view=\"v1\"]",
-    "text": "Example database",
+    "text": "Exercise therapy for chronic low back pain",
     "steps": [
       {
-        "click": "Screen titles and abstracts",
+        "click": "Start screening",
         "within": "[data-content-view=\"v1\"]"
       },
       {

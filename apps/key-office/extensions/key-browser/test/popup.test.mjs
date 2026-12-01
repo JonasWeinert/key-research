@@ -9,7 +9,7 @@ test("popup describes PDFs, ordinary pages and privileged browser pages", () => 
   assert.equal(K.pageCapabilities({ url: "https://example.org/p.pdf?token=secret" }).kind, "pdf");
   assert.equal(K.pageCapabilities({ url: "https://example.org/page" }).canClip, true);
   for (const url of ["chrome://extensions", "file:///etc/passwd", "javascript:alert(1)", "about:blank"]) assert.equal(K.pageCapabilities({ url }).canClip, false);
-  assert.equal(K.connectionLabel({ paired: true, connected: false }), "Key is not running");
+  assert.equal(K.connectionLabel({ paired: true, connected: false }), "Key not connected");
 });
 test("page scripts cannot ask for privileged UI state", () => {
   const w = worker();

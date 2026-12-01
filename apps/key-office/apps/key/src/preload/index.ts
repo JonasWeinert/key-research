@@ -1,7 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { actionCaller, rendererActionBridge } from "./actions";
-import { agentApi } from "./agent";
-contextBridge.exposeInMainWorld("keyAgent", agentApi);
 contextBridge.exposeInMainWorld("key", {
   // Automated checks run without first-use tips unless they ask for them (renderer/explain.tsx).
   automation: process.env.KEY_SKIP_ONBOARDING === "1" && process.env.KEY_SHOW_TIPS !== "1",
@@ -207,6 +205,8 @@ contextBridge.exposeInMainWorld("key", {
         "app-notice",
         "proxies-changed",
         "access-changed",
+        // Agent threads (org.key.agent): a thread's events, from main's bus.
+        "agent-event",
         "access-needs-you", "find-pdf-state",
         "embedded-browser",
         "add-from-source",

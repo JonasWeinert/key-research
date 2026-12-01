@@ -111,3 +111,51 @@ it("stops main's half with the plugin: the sync timer, its focus listener, the i
   await plugins.stop();
   vi.useRealTimers();
 });
+
+it("runs its sync as the scheduler's job at the hosts' pace, first four seconds after start and when a window gets focus", async () => {
+  vi.useFakeTimers();
+  const { MainPlugins } = await import("../../../apps/key-office/apps/key/src/main/app-plugins");
+  const { default: zotero } = await import("../main/plugin");
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const root = mkdtempSync(join(tmpdir(), "key-zotero-"));
+  mkdirSync(join(root, ".key"));
+  writeFileSync(join(root, ".key", "zotero-sync.sqlite"), "");
+  const ipc = { handle: vi.fn(), removeHandler: vi.fn() };
+  const replyAs = vi.fn(async (_caller: unknown, name: string, ..._rest: unknown[]) => ({ ok: true, result: name === "scheduler.job.run" ? { queued: true } : { ran: true, nextMs: 45_000 } }));
+  const plugins = new MainPlugins([zotero]);
+  await plugins.activate(() => ({ ipc, catalogue: { replyAs }, workspaceFolders: async () => [{ id: "w1", root }], workspaceParent: () => "/nowhere", requireShell: () => {} }) as never);
+  const asks = () => replyAs.mock.calls.filter((c) => c[1] === "scheduler.job.run");
+  const syncs = () => replyAs.mock.calls.filter((c) => c[1] === "library.zotero.pluginSync");
+  // Four seconds after start the scheduler is asked for the first run (the timer's first tick).
+  await vi.advanceTimersByTimeAsync(3_999);
+  expect(asks()).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(asks()).toEqual([[{ kind: "plugin", pluginId: ZOTERO }, "scheduler.job.run", { job: "sync" }, { background: true }]]);
+  // The job: every set-up workspace syncs, and the hosts' pace is its next run.
+  expect(await plugins.runAction("library.zotero.pluginSyncAll", {})).toEqual({ synced: 1, nextRunInMs: 45_000 });
+  expect(syncs()[0][2]).toEqual({ workspaceId: "w1", force: false, schedule: true });
+  // Focus within five seconds of that run asks nothing; later, a run now.
+  const focus = electron.app.on.mock.calls.findLast((c) => c[0] === "browser-window-focus")![1] as () => void;
+  focus();
+  expect(asks()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(5_000);
+  focus();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asks()).toHaveLength(2);
+  // The `database` job reaches main's follower of Zotero's database (its settings and workspaces).
+  expect(await plugins.runAction("library.zotero.databaseSyncAll", {})).toEqual({ synced: 0 });
+  const database = { sync: vi.fn(async () => 2) };
+  const offDatabase = plugins.provideHost("org.key.zotero.database", database);
+  expect(await plugins.runAction("library.zotero.databaseSyncAll", {})).toEqual({ synced: 2 });
+  expect(database.sync).toHaveBeenCalledWith(false);
+  offDatabase();
+  await plugins.stop();
+  // No workspace set up: it looks again in five minutes.
+  const idle = new MainPlugins([zotero]);
+  await idle.activate(() => ({ ipc, catalogue: { replyAs }, workspaceFolders: async () => [], workspaceParent: () => "/nowhere", requireShell: () => {} }) as never);
+  expect(await idle.runAction("library.zotero.pluginSyncAll", {})).toEqual({ synced: 0, nextRunInMs: 5 * 60_000 });
+  await idle.stop();
+  vi.useRealTimers();
+});

@@ -178,7 +178,7 @@ fn kernel_jobs() -> key_scheduler::Registration {
     let mut r = key_scheduler::Registration::new("org.key.kernel", "Kernel", Layer::Kernel);
     r.request.jobs = KERNEL_JOBS
         .iter()
-        .map(|(id, action, every)| key_plugin_api::ScheduledJob { id: (*id).into(), action: (*action).into(), every_secs: *every, class: key_plugin_api::Class::Idle, when: None })
+        .map(|(id, action, every)| key_plugin_api::ScheduledJob { id: (*id).into(), action: (*action).into(), every_secs: *every, class: key_plugin_api::Class::Idle, when: None, grace: Default::default(), scope: Default::default() })
         .collect();
     r
 }
@@ -234,6 +234,11 @@ impl Kernel {
             kernel.register.declare(&id, &declared_actions(&m));
             if matches!(m.runtime, key_plugin_api::Runtime::Rust { .. }) {
                 kernel.register.declare_native(&m.contributes.actions);
+            } else if m.publisher.id == "org.key" {
+                // A first-party package without a host crate (the browser bridge) runs its typed
+                // actions in its main part.
+                let main: Vec<_> = m.contributes.actions.iter().filter(|a| a.target == Some(key_plugin_api::ActionTarget::Main)).cloned().collect();
+                kernel.register.declare_native(&main);
             }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
@@ -273,6 +278,19 @@ impl Kernel {
     /// `next_in` ms when the job asked for a pace of its own.
     pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, next_in: Option<u64>) -> Result<(), String> {
         self.scheduler.job_done_next(plugin, job, ok, next_in, now_ms()).map_err(|e| e.to_string())
+    }
+
+    /// A plugin asks to run its own job now (a window got focus): queued for the next tick, and
+    /// main is told to ask for due jobs at once. Answers whether it was queued.
+    pub fn run_job_now(&mut self, plugin: &str, job: &str) -> Result<bool, String> {
+        if !self.registry.is_on(plugin) {
+            return Err(format!("{plugin} is turned off"));
+        }
+        let queued = self.scheduler.run_now(plugin, job).map_err(|e| e.to_string())?;
+        if queued {
+            self.events.push(KernelEvent { name: "scheduler.jobs.wake".into(), payload: json!({"plugin": plugin, "job": job}) });
+        }
+        Ok(queued)
     }
 
     /// When main should next ask for due jobs (ms on the kernel's clock), if any job can run.
@@ -730,6 +748,9 @@ impl Kernel {
         if call.caller.is_person() {
             return Verdict::Allow;
         }
+        if facts.is_some_and(|f| f.person_only) {
+            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key"));
+        }
         if let Some(v) = self.caller_plugin_refusal(&call.caller) {
             return v;
         }
@@ -757,6 +778,7 @@ impl Kernel {
             && !self.first_party(plugin_id)
             && owner != Some(plugin_id.as_str())
             && !action.starts_with("plugin.data.")
+            && action != "scheduler.job.run"
             && let Some(ws) = call.workspace_id.as_deref().or_else(|| params.get("workspaceId").and_then(Value::as_str))
             && !self.workspace_grants.allowed(plugin_id, ws)
         {
@@ -774,8 +796,10 @@ impl Kernel {
         }
         // A plugin always runs its own actions, writes included: those its manifest declares and,
         // first party, those it owns in Key's catalogue (its scheduled jobs run as it).
+        // And it may ask to run its own scheduled jobs now (`scheduler.job.run` names only the
+        // caller's jobs).
         if let Caller::Plugin { plugin_id } = &call.caller
-            && owner == Some(plugin_id.as_str())
+            && (owner == Some(plugin_id.as_str()) || action == "scheduler.job.run")
         {
             grant.read_only = false;
             if let Some(names) = grant.action_names.as_mut() {
@@ -872,7 +896,8 @@ impl Kernel {
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                (on && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
+                let person = !facts.person_only || caller.is_person();
+                (on && person && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }

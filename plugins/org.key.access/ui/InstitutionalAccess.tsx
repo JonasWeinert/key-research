@@ -120,7 +120,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
   const connect = (id: string) => {
     if (!id) return;
     setPairing(id);
-    void act(() => accessAction("access.browser.connect", { workspaceId, browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
+    void act(() => accessAction("browserBridge.pair", { workspaceId, browser: id })).finally(() => setTimeout(() => setPairing(""), 6000));
   };
 
   const paired = status?.browsers ?? [];
@@ -205,6 +205,11 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
         </Row>
       </Group>
 
+      {status?.bridge === false ? (
+        <Group title="Key browser extension" footer="Some publishers, Elsevier among them, refuse Key’s own browser. Without the extension, a publisher’s page opens in Key, where only what is freely available or open on your network can be had.">
+          <Row label="The browser bridge is turned off" detail="Turn it on in Settings › Plugins to connect your browser." />
+        </Group>
+      ) : (
       <Group
         title="Key browser extension"
         footer={
@@ -223,7 +228,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
                 Connect again…
               </button>
             )}
-            <button className="kx-settings-button" onClick={() => void act(() => accessAction("access.browser.disconnect", { workspaceId, browser: browser.id }))}>
+            <button className="kx-settings-button" onClick={() => void act(() => accessAction("browserBridge.unpair", { workspaceId, browser: browser.id }))}>
               Disconnect
             </button>
           </Row>
@@ -274,6 +279,7 @@ export function InstitutionalAccess({ workspaceId, settings, onSettings }: { wor
           </Row>
         )}
       </Group>
+      )}
 
       <Group title="Pause between articles" footer="Fetching many articles from one publisher in quick succession can get your library’s access suspended for everyone. Key waits a random time within these limits between two articles from the same publisher, and leaves a publisher alone for a while after it refuses a request.">
         <Row label="Every publisher" detail={`Unless set below. ${seconds(DEFAULT_ACCESS.pace.default)} unless you change it.`}>

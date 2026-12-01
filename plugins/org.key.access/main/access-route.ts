@@ -11,8 +11,8 @@
 // while. Without a connected browser the answer says so ("not-connected": the extension is
 // offered) and the page opens in Key's browser as before.
 import type { AccessSetting } from "../../../apps/key-office/apps/key/src/shared/access";
-import type { BrowserBridge, FetchFailure, PersonNeeded } from "../../../apps/key-office/apps/key/src/main/browser-bridge/bridge";
-import { Pacer } from "../../../apps/key-office/apps/key/src/main/browser-bridge/pace";
+import type { BridgeConnection, FetchFailure, PersonNeeded } from "../../org.key.browser-bridge/main/api";
+import { Pacer } from "./access-pace";
 
 export interface AccessRoutes {
   /** The address the routes lead to (a DOI's first hop, resolved by the host). */
@@ -55,7 +55,7 @@ export class AccessRoute {
 
   constructor(
     private readonly deps: {
-      bridge: Pick<BrowserBridge, "connected" | "fetchPdf">;
+      bridge: Pick<BridgeConnection, "connected" | "fetchPdf">;
       settings(): AccessSetting;
       /** The library host's routing (web_access_routes). */
       routes(args: Record<string, unknown>, workspaceId: string): Promise<AccessRoutes>;

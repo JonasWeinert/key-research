@@ -13,8 +13,9 @@ import { isPluginEnabled, kernelPlugins, resetPluginsForTest } from "../../../ap
 import { hosts } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";
 import { contributedSettingsPage, settingsSections } from "../../../apps/key-office/apps/key/src/renderer/settings-catalog";
 import { specimenSettings } from "../../../apps/key-office/apps/key/src/renderer/action-specimen-model";
-import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser-bridge/access-seam";
+import { BROWSER_ACCESS, type BrowserAccessSeam } from "../../../apps/key-office/apps/key/src/main/browser/access-seam";
 import { ACCESS_ROUTE, type AccessRouteSeam } from "../main/api";
+import type { BridgeConnection } from "../../org.key.browser-bridge/main/api";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const ACCESS = "org.key.access";
@@ -88,12 +89,16 @@ it("stops main's half with the plugin: its actions and route go, Find PDF does w
   const { WebSearch } = await import("../../../apps/key-office/apps/key/src/main/web-search/index");
   const { default: access } = await import("../main/plugin");
   const fetchPdf = vi.fn(async () => ({ ok: true as const, path: "/tmp/job/a.pdf", from: "https://cdn.example/a.pdf" }));
-  const browser: BrowserAccessSeam = {
-    bridge: () => ({ connected: () => ({ id: "chrome", name: "Google Chrome" }) as never, fetchPdf: fetchPdf as never }),
+  // The browser bridge (org.key.browser-bridge), as its seam lends the paired browsers.
+  const connection: BridgeConnection = {
+    connected: () => ({ id: "chrome", name: "Google Chrome" }) as never,
+    fetchPdf: fetchPdf as never,
     status: async () => ({ listening: true, browsers: [], installed: [] }),
-    pair: vi.fn(async () => undefined),
-    show: async () => ({ shown: true }),
-    unpair: () => null,
+    savesPdfs: async () => false,
+    bringForward: async () => true,
+  };
+  const browser: BrowserAccessSeam = {
+    routing: true,
     settings: () => ({ browserRoute: true, pace: { default: [2, 3], publishers: {} } }),
     needsYou: () => {},
     savedProxy: () => undefined,
@@ -104,10 +109,11 @@ it("stops main's half with the plugin: its actions and route go, Find PDF does w
   const invoke = vi.fn(async () => ({ routes: [{ kind: "direct", url: "https://publisher.example/a", label: "The page as it is" }], pace: { min: 0, max: 0 } }));
   const plugins = new MainPlugins([access]);
   plugins.provideHost(BROWSER_ACCESS, browser);
+  plugins.provideHost("org.key.browser-bridge.connection", connection);
   await plugins.activate(() => ({ invoke }) as never);
   const route = () => plugins.service<AccessRouteSeam>(ACCESS_ROUTE);
   expect(route()?.available()).toBe(true);
-  expect(await plugins.runAction("access.status.get", { workspaceId: "w1" })).toMatchObject({ listening: true, available: true, settings: { browserRoute: true } });
+  expect(await plugins.runAction("access.status.get", { workspaceId: "w1" })).toMatchObject({ listening: true, bridge: true, available: true, settings: { browserRoute: true } });
   // Find PDF for a library source: the host's answer is "behind the publisher's page".
   const host = vi.fn(async () => ({ status: "browser", url: "https://doi.org/10.1/x" }));
   const attachPdf = vi.fn(async () => undefined);

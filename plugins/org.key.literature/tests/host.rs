@@ -21,7 +21,7 @@ mod tests {
         let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
         call(&runtime, &host, "db_saved_save", json!({"name": "Sleep and memory", "connectors": ["pubmed"], "query": {"concepts": [{"terms": [{"text": "sleep"}]}]}})).unwrap();
         assert_eq!(call(&runtime, &host, "db_saved_list", json!({})).unwrap()[0]["name"], "Sleep and memory");
-        assert_eq!(call(&runtime, &host, "review_search_runs", json!({"limit": 5})).unwrap(), json!([]), "review lists runs through the plugin");
+        assert_eq!(call(&runtime, &host, "review_search_runs", json!({"limit": 5})).unwrap(), json!([]), "review lists runs through the plugin (review.search.runs)");
         // Cancelling is answered at once, outside the queue.
         assert_eq!(host.immediate("db_search_cancel", &json!({"runId": "none"})).unwrap().map(|o| matches!(o, Output::Json(Json::Bool(true)))), Ok(true));
 
