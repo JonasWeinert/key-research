@@ -7,7 +7,7 @@
     "id": "org.key",
     "name": "Key"
   },
-  "description": "Formats citations and bibliographies in any CSL style, keeps citation keys and public citation links, and imports and exports bibliographies.",
+  "description": "Citation styles, citation keys and bibliography import and export.",
   "license": "LicenseRef-Key",
   "layer": "core",
   "keyApi": "^0.1",
