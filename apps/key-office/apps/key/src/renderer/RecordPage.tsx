@@ -340,7 +340,7 @@ export function RecordPage({ cx }: { cx: ViewContext<ContentSpec> }) {
           }}
           defaultIcon="database"
           bar={<div className="key-record-top">
-            <span>{selectedWorkspace?.name} / {selectedProject?.name || "Pages"} / database</span>
+            <span>{selectedWorkspace?.name} / {selectedProject?.name || "Pages"} / {recordKindLabel("database")}</span>
           </div>}
           title={<Input className="key-record-title" aria-label="Page title" placeholder="Untitled" value={title}
             onChange={(event) => { setTitle(event.target.value); setError(""); setDirty(true); }} />}
@@ -370,7 +370,7 @@ export function RecordPage({ cx }: { cx: ViewContext<ContentSpec> }) {
           <div className="key-record-top">
             <span>
               {selectedWorkspace?.name} / {selectedProject?.name || "Pages"} /{" "}
-              {record.kind}
+              {recordKindLabel(record.kind)}
             </span>
             <Button
               variant="primary"
@@ -579,4 +579,11 @@ export function RecordsPage({ cx }: { cx: ViewContext<ContentSpec> }) {
       />
     </section>
   );
+}
+
+/** A record kind as people read it in the breadcrumb ("database" → "Database", "reading_list" → "Reading list"). */
+export function recordKindLabel(kind: string | undefined): string {
+  const words = (kind ?? "").replace(/[_-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim().toLowerCase();
+  if (!words) return "Page";
+  return words[0].toUpperCase() + words.slice(1);
 }
