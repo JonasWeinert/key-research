@@ -12,7 +12,7 @@ import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
 import type { Permission } from "@key/plugin-api";
 import { ownedSources, pluginManifests, type PluginManifest } from "./contributions/plugin-manifests";
-import { dependenciesOf, dependentsOf, isPluginEnabled, kernelPlugins, pluginsRevision, subscribePlugins, SWITCHABLE_LAYERS } from "./contributions/lifecycle";
+import { dependenciesOf, dependentsOf, isPluginEnabled, isSwitchable, kernelPlugins, pluginsRevision, subscribePlugins } from "./contributions/lifecycle";
 import { menus } from "./contributions/menus";
 import { views } from "./contributions/views";
 import { panels } from "./contributions/panels";
@@ -155,7 +155,7 @@ export default function PluginsSettings() {
 }
 
 function PluginSwitch({ plugin, onToggle }: { plugin: PluginManifest; onToggle: (on: boolean) => void }) {
-  if (!SWITCHABLE_LAYERS.includes(plugin.layer)) return <span className="kx-plugins-state">On</span>;
+  if (!isSwitchable(plugin)) return <span className="kx-plugins-state">On</span>;
   return <input type="checkbox" className="kx-switch" aria-label={`${plugin.name} on`} checked={isPluginEnabled(plugin.id)} onChange={(e) => onToggle(e.target.checked)} />;
 }
 
@@ -194,7 +194,7 @@ function PluginDetail({ plugin, onBack, onToggle, note, failure }: { plugin: Plu
     [owns.crates?.length ?? 0, "Rust crate", "Rust crates"],
   ];
   const added = contributions(plugin.id);
-  const switchable = SWITCHABLE_LAYERS.includes(plugin.layer);
+  const switchable = isSwitchable(plugin);
   const state: ReactNode = !switchable
     ? "Always on while core plugins cannot be switched off."
     : enabled
