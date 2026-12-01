@@ -147,8 +147,10 @@ function SendSheet({ workspaceId, sourceIds, itemIds, onClose }: { workspaceId: 
   const [error, setError] = useState("");
   const count = sourceIds.length || itemIds?.length || 0;
   const send = async (spec: ReviewSpec) => {
-    if (!sourceIds.length && itemIds?.length) throw Error("Add these Inbox works to your library first, then send them to the review.");
-    const report = await calls.addFromLibrary(spec.id, sourceIds, "Library");
+    // Inbox works need not be in the library: they come in as records of their own.
+    const person = actorFor(spec)?.id;
+    if (!sourceIds.length && itemIds?.length && !person) throw Error("Add yourself to the review's team first.");
+    const report = !sourceIds.length && itemIds?.length ? await calls.importInbox(spec.id, person!, itemIds) : await calls.addFromLibrary(spec.id, sourceIds, "Library");
     toast(`${importText(report)} in ${spec.title}`);
   };
   if (creating || (reviews.value && !reviews.value.length)) return <NewReviewSheet workspaceId={workspaceId} then={send} onClose={onClose} />;

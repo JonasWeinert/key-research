@@ -36,3 +36,16 @@ it("covers every review action with its closed envelope", async () => {
   expect(new Set(sent)).toEqual(new Set(catalogue.map((spec) => spec.name)));
   expect(catalogue.every((spec) => spec.name.startsWith("review."))).toBe(true);
 });
+
+it("sends Inbox works to a review as records of their own (no library copy first)", async () => {
+  const { reviewCalls } = await import("../ui/v2/model");
+  const action = vi.fn(async (name: string, params: Record<string, unknown>) => {
+    expect(name).toBe("review.records.importInbox");
+    expect(params).toMatchObject({ workspaceId: "w1", reviewId: "rv_1", person: "ann", ids: ["i1", "i2"] });
+    return { report: { batchId: "b1", added: 2, duplicates: 0 } };
+  });
+  (globalThis as { window?: unknown }).window = { key: { action } };
+  const report = await reviewCalls("w1").importInbox("rv_1", "ann", ["i1", "i2"]);
+  expect(report).toMatchObject({ added: 2, duplicates: 0, found: 2 });
+  expect(action).toHaveBeenCalledTimes(1);
+});
