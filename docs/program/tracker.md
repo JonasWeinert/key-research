@@ -370,6 +370,8 @@ input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
 
 ## Known bugs and gaps (not yet assigned)
 
+- Flaky under extreme load (load average 50+ with many agents): `editor-config.test.ts`'s TypeScript folding case sometimes still returns null after a full parse; the other main failures in the post-layout run were 5 s timeouts that pass with more time. Re-check when the machine is idle.
+
 - Review's Searches tab shows nothing while literature is off; it should say why and offer to turn literature on (fold into the review v2 UI pass). `literature.query.import` keeps its name.
 
 - Decisions (lead, UX batch A): accept the two harness rule changes (measure a field's drawn wrapper; a title-plus-subtitle block header is not a wrapping toolbar). The S1 counts rose only because the S8 fix made the narrow database table visible; it goes to batch B.
