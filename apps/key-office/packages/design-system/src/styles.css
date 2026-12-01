@@ -764,6 +764,7 @@
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
+.kui-chip[hidden],
 .kui-chip[data-ovf-hidden],
 .kui-chiprow:not([data-as-button]) > .kui-chip-button,
 .kui-chiprow[data-as-button] > [data-chip],
