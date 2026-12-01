@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
+import { DEDUPE } from "./package-dedupe";
 export default defineConfig({
   // As in the renderer build: the reader's shared UI (ui/dismiss …) with one React.
   resolve: {
-    dedupe: ["react", "react-dom", "@tanstack/react-virtual", "@key/design-system"],
+    dedupe: DEDUPE,
     alias: {
       "@key-reader": resolve(__dirname, "../../../key/src"),
       "@key/docx-ui": resolve(__dirname, "../../packages/docx-ui/src"),

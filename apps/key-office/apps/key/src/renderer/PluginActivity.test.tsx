@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import PluginActivity, { mergeActivity } from "./PluginActivity";
+import PluginActivity, { jobNext, mergeActivity } from "./PluginActivity";
 import type { ActivityRow, SchedulerActivity, SchedulerBridge, SchedulerHostActivity } from "../shared/scheduler";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;
@@ -65,4 +65,23 @@ it("sorts, flags over-budget plugins, pauses and raises limits through the sched
   // An installed plugin can be uninstalled.
   await act(async () => (host.querySelectorAll("tbody tr")[0] as HTMLElement).click());
   expect(button("Uninstall…").disabled).toBe(false);
+});
+
+it("shows each scheduled job's cadence, last run and next run", async () => {
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  const now = 1_000_000;
+  const jobs = [
+    { id: "sync", everySecs: 15, lastRun: now - 4_000, running: false, dueAt: now + 11_000, nextRun: now + 11_000 },
+    { id: "poll", everySecs: 3_600, lastRun: null, running: true, dueAt: now, nextRun: null },
+  ];
+  const rows = [row("org.key.bibtex", "BibTeX files", { jobs })];
+  const api: SchedulerBridge = { activity: vi.fn(async () => [{ workspaceId: "w", activity: { ...activity(rows), now } }]), control: vi.fn(async () => []) };
+  await act(async () => root.render(<PluginActivity api={api} interval={60_000} />));
+  await act(async () => (host.querySelector("tbody tr") as HTMLElement).click());
+  const lines = [...host.querySelectorAll(".kx-activity-jobs li")].map((li) => [...li.querySelectorAll("span")].map((s) => s.textContent));
+  expect(lines).toEqual([["sync", "Every 15 s", "Ran 4 s ago", "Next in 11 s"], ["poll", "Every 1 h", "Not run yet", "Running now"]]);
+  const r = rows[0];
+  expect(jobNext({ ...jobs[0], nextRun: now }, r, now, "none")).toBe("Due now");
+  expect(jobNext({ ...jobs[0], nextRun: null }, r, now, "critical")).toBe("Waits until the Mac is under less pressure");
+  expect(jobNext(jobs[0], { ...r, pausedBy: "user" }, now, "none")).toBe("Paused");
 });

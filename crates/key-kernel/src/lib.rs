@@ -234,6 +234,11 @@ impl Kernel {
             kernel.register.declare(&id, &declared_actions(&m));
             if matches!(m.runtime, key_plugin_api::Runtime::Rust { .. }) {
                 kernel.register.declare_native(&m.contributes.actions);
+            } else if m.publisher.id == "org.key" {
+                // A first-party package without a host crate (the browser bridge) runs its typed
+                // actions in its main part.
+                let main: Vec<_> = m.contributes.actions.iter().filter(|a| a.target == Some(key_plugin_api::ActionTarget::Main)).cloned().collect();
+                kernel.register.declare_native(&main);
             }
             if kernel.wanted(&id) && kernel.registry.requires(&id).iter().all(|d| kernel.registry.is_on(d)) {
                 let _ = kernel.turn_on(&id);
@@ -269,9 +274,15 @@ impl Kernel {
             .collect()
     }
 
-    /// A due job ran (main reports it): the ledger waits a full period for the next run.
-    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool) -> Result<(), String> {
-        self.scheduler.job_done(plugin, job, ok, now_ms()).map_err(|e| e.to_string())
+    /// A due job ran (main reports it): the ledger waits a full period for the next run, or
+    /// `next_in` ms when the job asked for a pace of its own.
+    pub fn job_done(&mut self, plugin: &str, job: &str, ok: bool, next_in: Option<u64>) -> Result<(), String> {
+        self.scheduler.job_done_next(plugin, job, ok, next_in, now_ms()).map_err(|e| e.to_string())
+    }
+
+    /// When main should next ask for due jobs (ms on the kernel's clock), if any job can run.
+    pub fn next_job_at(&self) -> Option<u64> {
+        self.scheduler.next_job_at(now_ms())
     }
 
     fn wanted(&self, id: &str) -> bool {
@@ -724,6 +735,9 @@ impl Kernel {
         if call.caller.is_person() {
             return Verdict::Allow;
         }
+        if facts.is_some_and(|f| f.person_only) {
+            return refuse(403, "scope_denied", format!("Only you can run {action}, in Key"));
+        }
         if let Some(v) = self.caller_plugin_refusal(&call.caller) {
             return v;
         }
@@ -765,6 +779,16 @@ impl Kernel {
             self.workspace_grants.set(plugin_id, if all { None } else { Some(ws) }, true);
             self.audit.append("grant", &call.caller.to_string(), plugin_id, Some(ws), if all { "allWorkspaces" } else { "workspace" }, None);
             grant.workspace_ids = self.workspace_grants.workspace_ids(plugin_id);
+        }
+        // A plugin always runs its own actions, writes included: those its manifest declares and,
+        // first party, those it owns in Key's catalogue (its scheduled jobs run as it).
+        if let Caller::Plugin { plugin_id } = &call.caller
+            && owner == Some(plugin_id.as_str())
+        {
+            grant.read_only = false;
+            if let Some(names) = grant.action_names.as_mut() {
+                names.push(action.to_string());
+            }
         }
         policy::decide_granted(call, &grant, action, params, facts, route)
     }
@@ -856,7 +880,8 @@ impl Kernel {
             .filter_map(|s| {
                 let facts = self.register.facts(&s.name, Some(s)).unwrap_or_default();
                 let on = self.register.owner(&s.name).is_none_or(|o| self.registry.is_on(o));
-                (on && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
+                let person = !facts.person_only || caller.is_person();
+                (on && person && policy::grant_refusal(&grant, &s.name, &facts).is_none() && self.plugin_action_refusal(caller, &s.name).is_none()).then(|| (s.name.clone(), facts.mutates))
             })
             .collect())
     }

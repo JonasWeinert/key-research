@@ -76,6 +76,9 @@ pub fn dispatch(store: &Store, command: &str, args: &Json) -> Option<Result<Outp
         })(),
         "inbox_mark_read" => query().and_then(|q| json_output(store.mark_inbox_read(&q)?)),
         "inbox_counts" => arg::<Option<i64>>(args, "since").and_then(|since| json_output(store.inbox_counts(since)?)),
+        // The library's own daily job (manifest `inboxPurge`): old items go by the retention,
+        // whether or not feeds is on; saved and added items stay.
+        "inbox_purge" => store.purge_inbox_items(key_store::now_ms()).and_then(json_output),
         _ => return None,
     };
     Some(result)

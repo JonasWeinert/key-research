@@ -3,6 +3,8 @@
 // opens (from the bar, the Add sheet or the library's Add menu, over any tab), the Add sheet's
 // Zotero tile, its section of Workspace Settings › Zotero, and the marks the library draws
 // through the `org.key.zotero.marks` seam. Switched off, all of it goes at once.
+// Its explanations, in the shell's help registry (the help point).
+import "./help";
 import { createElement, useEffect, useState } from "react";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { contributeHost, type AppHostContext } from "../../../apps/key-office/apps/key/src/renderer/contributions/hosts";

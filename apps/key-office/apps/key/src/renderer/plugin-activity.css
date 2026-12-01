@@ -325,3 +325,53 @@ tr[aria-selected="true"] .kx-activity-flag {
   flex-direction: column;
   align-items: stretch;
 }
+
+/* The selected plugin's scheduled jobs: cadence, last run and next run. */
+.kx-activity-jobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kx-space-1);
+  padding-top: var(--kx-space-3);
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-activity-jobs strong {
+  font-size: var(--kx-font-size-body);
+  font-weight: var(--kx-weight-regular);
+  color: var(--kx-text);
+}
+.kx-activity-jobs ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* ui-standards: allow list row base rule, a four-column fact line */
+.kx-activity-jobs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--kx-space-2);
+  align-items: center;
+  min-height: var(--kx-row-h-compact);
+  font-size: var(--kx-font-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--kx-text-2);
+}
+.kx-activity-jobs li + li {
+  border-top: 0.5px solid var(--kx-line);
+}
+.kx-activity-jobs li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kx-activity-job-name {
+  font-family: var(--kx-font-mono);
+  color: var(--kx-text);
+}
+.kx-activity-job-next {
+  text-align: right;
+}
+.kx-activity-job-next.is-running {
+  color: var(--kx-accent-text);
+}

@@ -32,11 +32,11 @@ execFileSync(
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
 );
 
-// The `key` command-line tool (crates/key-cli, its own workspace): Key.app ships it as
+// The `key` command-line tool (plugins/org.key.cli/crates/key-cli, its own workspace): Key.app ships it as
 // Resources/bin/key, and Settings › Command Line links it onto the shell's PATH.
 execFileSync(
   "cargo",
-  ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-cli/Cargo.toml"],
+  ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.cli/crates/key-cli/Cargo.toml"],
   { cwd: root, stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" } },
 );
 
@@ -78,7 +78,7 @@ if (!missing.length) {
 
 // The agent (docs/program/c-key-agent.md): key-agent-core's state host beside the other hosts,
 // and the headless provider runtime bundled from the vendored fork (vendor/key-agent).
-execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "crates/key-agent-core/Cargo.toml"], {
+execFileSync("cargo", ["build", ...(release ? ["--release"] : []), "--manifest-path", "plugins/org.key.agent/crates/key-agent-core/Cargo.toml"], {
   cwd: root,
   stdio: "inherit",
   env: { ...process.env, CARGO_TARGET_DIR: "apps/key/src-tauri/target" },

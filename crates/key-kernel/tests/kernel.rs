@@ -450,6 +450,26 @@ fn plugin_data_runs_as_its_plugin_and_crossing_plugins_needs_the_permission() {
     assert_eq!(code(&k.decide(plugin("org.example.reader", "plugin.data.field.get", field)).verdict), "plugin_disabled");
 }
 
+/// The library purges the Inbox itself, daily, on the ledger (not only feeds' poll), and the
+/// library may run its purge action as its job's caller.
+#[test]
+fn the_library_purges_its_inbox_as_a_daily_job() {
+    let mut k = kernel(vec![]);
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let library = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.library").expect("the library's ledger account");
+    let job = library["jobs"].as_array().unwrap().iter().find(|j| j["id"] == "inboxPurge").expect("its purge job");
+    assert_eq!(job["everySecs"], 86_400);
+    assert_eq!(k.register.owner("library.inbox.purge"), Some("org.key.library"));
+    let mut c = call(Caller::Plugin { plugin_id: "org.key.library".into() }, "library.inbox.purge", json!({"workspaceId": "w1"}));
+    c.workspace_id = Some("w1".into());
+    let verdict = k.decide(c).verdict;
+    assert_eq!(code(&verdict), "allow", "{verdict:?}");
+    // Writes of its own are its own: another plugin's purge stays refused.
+    let mut c = call(Caller::Plugin { plugin_id: "org.key.notes".into() }, "library.inbox.purge", json!({"workspaceId": "w1"}));
+    c.workspace_id = Some("w1".into());
+    assert_eq!(code(&k.decide(c).verdict), "scope_denied");
+}
+
 #[test]
 fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     let mut k = kernel(vec![reader()]);
@@ -462,7 +482,15 @@ fn the_kernel_declares_plugin_data_and_schedules_its_idle_jobs() {
     let kernel_row = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.kernel").expect("the kernel's ledger account");
     let jobs: Vec<&str> = kernel_row["jobs"].as_array().unwrap().iter().filter_map(|j| j["action"].as_str().or(j["id"].as_str())).collect();
     assert_eq!(jobs.len(), key_kernel::KERNEL_JOBS.len(), "{kernel_row}");
-    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true).is_ok());
+    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true, None).is_ok());
+    assert!(k.next_job_at().is_some(), "main is told when to ask again");
+    // A job's own pace: the sweep asks to run again in a minute, sooner than its day.
+    assert!(k.job_done("org.key.kernel", "pluginDataSweep", true, Some(60_000)).is_ok());
+    let activity = serde_json::to_value(k.scheduler.activity(0)).unwrap();
+    let kernel_row = activity["rows"].as_array().unwrap().iter().find(|r| r["plugin"] == "org.key.kernel").unwrap();
+    let sweep = kernel_row["jobs"].as_array().unwrap().iter().find(|j| j["id"] == "pluginDataSweep").unwrap();
+    assert_eq!(sweep["dueAt"].as_u64().unwrap() - sweep["lastRun"].as_u64().unwrap(), 60_000, "{sweep}");
+    assert!(sweep.get("nextRun").is_some());
     // The kernel never goes idle in the registry, whatever the ledger says.
     let _ = k.tick();
     assert_ne!(k.registry.state("org.key.kernel"), Some(PluginState::Idle));

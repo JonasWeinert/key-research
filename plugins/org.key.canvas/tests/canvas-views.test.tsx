@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Item 15: canvas surfaces (its page, Home, the sidebar, previews and Send to, through the
-// org.key.canvas.items seam) and source details on the typed catalogue. The same fake host answers
+// org.key.canvas.items seam) on the typed catalogue (a search hit's source details moved to the
+// app's SearchSourceMetadata.test.tsx). The same fake host answers
 // both paths; with B1_LEGACY unset the migrated legacy commands are rejected, so a passing run
 // cannot hide a legacy fallback. B1_LEGACY=1 runs the same interactions on the legacy path.
 import React, { act } from "react";
@@ -15,7 +16,6 @@ import { sendToCanvas } from "../ui/canvases";
 import "../../../apps/key-office/apps/key/src/renderer/plugin-index";
 import HomeView from "../../../apps/key-office/apps/key/src/renderer/HomeView";
 import WorkspaceSection, { type WorkspaceEntry } from "../../../apps/key-office/apps/key/src/renderer/WorkspaceSection";
-import SearchSourceMetadata from "../../../apps/key-office/apps/key/src/renderer/SearchSourceMetadata";
 import { describeItem, forgetItems, setShellContext } from "../../../apps/key-office/apps/key/src/renderer/item-actions";
 import { commandRegistry } from "../../../apps/key-office/apps/key/src/renderer/commands/registry";
 import { activeSurface } from "../../../apps/key-office/apps/key/src/renderer/commands/surface-commands";
@@ -200,14 +200,6 @@ it("item previews and Send to canvas read and save the explicit canvas, with an 
     ["store_canvas", ws], ["store_canvas", ws], ["store_canvas", ws], ["store_canvas_save", ws], ["store_canvas", ws], ["store_canvas_save", ws],
   ]);
   await expect(sendToCanvas(ws, "gone", [])).rejects.toThrow("This canvas no longer exists");
-});
-
-it("a search hit's details read the source's tags, collections and properties by hash", async () => {
-  const fixture = host({ semantic_library_page: { documents: [{ documentHash: "h1", title: "Hit", authors: [], year: 2020 }] }, library_metadata_details: { tags: ["sleep"], collections: ["Reading"], properties: { Status: "Read" } } });
-  await act(async () => root.render(<SearchSourceMetadata workspaceId={ws} hit={{ documentHash: "h1", workspaceId: "other" } as never} onClose={() => {}} onEdit={() => {}} />));
-  await flush();
-  expect(fixture.of("library_metadata_details")).toEqual([{ args: { hash: "h1" }, workspace: "other" }]);
-  expect(fixture.of("semantic_library_page")).toEqual([{ args: { documentHashes: ["h1"], offset: 0, limit: 1 }, workspace: "other" }]);
 });
 
 it("the focused canvas's keyboard actions are commands the palette and remapped keys run", async () => {

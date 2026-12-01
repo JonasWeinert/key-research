@@ -3,6 +3,8 @@
 // built on Key's databases; its UI (ui/v2/) is the review's tab, the sidebar's Reviews row, its
 // sheets, palette rows, "Send to review…" for selections and database search runs, and the
 // source page's review links. Its typed calls are the `org.key.review.v2` seam.
+// Its explanations, in the shell's help registry (the help point).
+import "./help-review";
 import { lazyComponent } from "../../../apps/key-office/apps/key/src/renderer/lazy";
 import { contributeView } from "../../../apps/key-office/apps/key/src/renderer/contributions/views";
 import { contributeSidebarSection } from "../../../apps/key-office/apps/key/src/renderer/contributions/sidebar";

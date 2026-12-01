@@ -257,7 +257,7 @@ export default function Settings({
       )}
       {section === "access" && (
         <>
-          <InstitutionalAccess settings={settings} onSettings={onSettings} />
+          <InstitutionalAccess settings={settings} onSettings={onSettings} workspaceId={host} />
         </>
       )}
       {section === "services" && (

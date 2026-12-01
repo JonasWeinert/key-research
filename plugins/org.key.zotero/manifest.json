@@ -628,6 +628,24 @@
         },
         "result": {}
       }
+    ],
+    "help": [
+      {
+        "id": "zotero",
+        "title": "Zotero: import or keep in sync",
+        "summary": "Importing your Zotero library once, or keeping Key following it as it changes, and what Key may send back.",
+        "explain": "zotero.import-vs-sync",
+        "keywords": "zotero sync import",
+        "order": 10
+      },
+      {
+        "id": "key-sync",
+        "title": "The Key Sync plugin for Zotero",
+        "summary": "The small Zotero 7 add-on that tells Key when your Zotero library changes.",
+        "explain": "zotero.plugin",
+        "keywords": "zotero plugin add-on",
+        "order": 20
+      }
     ]
   },
   "owns": {

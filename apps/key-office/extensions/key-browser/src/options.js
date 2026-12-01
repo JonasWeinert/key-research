@@ -17,7 +17,7 @@
   }
 
   // Connection
-  const [label, tone, detail] = !state.paired ? ['Not paired', 'attention', 'Not connected to Key yet.'] : state.connected ? ['Connected', 'connected', `Connected to Key${state.workspace?.name ? `, library ${state.workspace.name}` : ''}.`] : ['Offline', 'offline', 'Paired. Key isn’t running right now.'];
+  const [label, tone, detail] = !state.paired ? ['Not paired', 'attention', 'Not connected to Key yet.'] : state.connected ? ['Connected', 'connected', `Connected to Key${state.workspace?.name ? `, library ${state.workspace.name}` : ''}.`] : ['Offline', 'offline', 'Paired. Key isn’t running, or its browser bridge is turned off.'];
   $('connection-label').textContent = label; $('connection').dataset.state = tone; $('pair-detail').textContent = detail;
   $('pair-steps-row').hidden = !!state.paired; $('disconnect').hidden = !state.paired;
   $('disconnect').onclick = async () => {

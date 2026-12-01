@@ -1,5 +1,5 @@
 // Types and helpers for the workspace library (`store_*` host commands).
-import type { LocalApiSettingsBridge } from "../shared/local-api";
+import type { LocalApiSettingsBridge } from "../../../../../../plugins/org.key.api/ui/api";
 import type { CitableSource, Creator } from "./citation";
 import type { IconName } from "./icons";
 import type { ActionCatalogue } from "../shared/actions";

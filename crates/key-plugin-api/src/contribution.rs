@@ -54,6 +54,44 @@ pub struct Contributions {
     /// What the plugin mounts at the app level, outside any one view (the shell's `hosts` point).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hosts: Vec<HostContribution>,
+    /// Help topics: shown in the Help menu and the command palette while the plugin is on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub help: Vec<HelpTopic>,
+}
+
+/// A help topic (the `help` point): the Help menu and the command palette list it by its title;
+/// choosing it shows its summary and links in a sheet. A first-party plugin may also name one of
+/// the explanations its UI contributes (`explain`), shown in full in the sheet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HelpTopic {
+    /// `[a-z0-9-]`, 1 to 32 characters, unique within the plugin.
+    pub id: String,
+    /// The menu item and palette row, 1 to 48 characters.
+    pub title: String,
+    /// What the topic is about, in one or two sentences (at most 280 characters).
+    pub summary: String,
+    /// Where to read on: `https` links, opened in the browser.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<HelpLink>,
+    /// Extra words the palette matches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keywords: Option<String>,
+    /// First-party: the id of an explanation the plugin's UI contributes, shown in the sheet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explain: Option<String>,
+    /// Its place among the topics (lower first).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<i32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HelpLink {
+    /// 1 to 60 characters.
+    pub label: String,
+    /// An `https` address.
+    pub url: String,
 }
 
 /// The places the shell offers for `hosts` contributions.
@@ -101,6 +139,11 @@ pub struct ActionContribution {
     /// Deletes or sends something that cannot be taken back; B2 maps it to `destructiveHint`.
     #[serde(default)]
     pub destructive: bool,
+    /// Only the person, in Key's own windows, may run it: the kernel refuses it for API, CLI,
+    /// agent and plugin callers and leaves it out of their catalogues (an agent never answers
+    /// its own approvals).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub person_only: bool,
     /// JSON Schema, `type: object`, closed.
     pub params: Value,
     pub result: Value,
