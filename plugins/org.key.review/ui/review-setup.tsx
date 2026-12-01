@@ -3,6 +3,7 @@
 // under the current version they save as they are made; after, saving makes a new version with
 // a note and can flag the decisions the change affects for re-screening.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChipRow } from "@key/design-system/overflow";
 import { Explain, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { downloadText } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
@@ -676,27 +677,29 @@ function CriteriaSection({ draft, change, api, summary }: DraftProps) {
                 ))}
               </ul>
             )}
-            <div className="kx-rv-chips" aria-label={`Suggested criteria: ${ELEMENT_LABEL[element] ?? element}`}>
-              {chips.map((s) => (
-                <button key={s.id} type="button" className="kx-rv-chip" title={`Include if: ${s.label}${s.guidance ? ` — ${s.guidance}` : ""}`} onClick={() => add(s)}>
+            {/* One line: suggestions that do not fit are under "+N" (or one Suggestions pop-up
+                in a narrow pane); "Own criterion" always shows. */}
+            <ChipRow
+              className="kx-rv-suggest"
+              label={`Suggested criteria: ${ELEMENT_LABEL[element] ?? element}`}
+              buttonLabel="Suggestions"
+              buttonBelow={240}
+              buttonIcon={<Icon name="plus" size={10} />}
+              chips={[
+                ...chips.map((s) => ({ id: s.id, label: reasonText(s), icon: <Icon name="plus" size={10} />, title: `Include if: ${s.label}${s.guidance ? ` — ${s.guidance}` : ""}`, onToggle: () => add(s) })),
+                ...(element === "other"
+                  ? (summary.otherReasons ?? [])
+                      .filter((o) => !draft.criteria.some((c) => reasonText(c).toLowerCase() === o.text.toLowerCase()))
+                      .map((o) => ({ id: `other:${o.text}`, label: o.text, count: `Other ×${o.count}`, icon: <Icon name="plus" size={10} />, title: `Written under Other ${o.count} times while screening: make it a criterion`, onToggle: () => add({ id: "", element, label: `Not: ${o.text}`, reason: o.text, guidance: "", stages: ["ta", "ft"], link: null }) }))
+                  : []),
+              ]}
+              extra={
+                <button type="button" className="kui-chip kx-rv-own-criterion" data-blank onClick={() => add({ id: "", element, label: "", reason: "", guidance: "", stages: ["ta", "ft"], link: null })}>
                   <Icon name="plus" size={10} />
-                  {reasonText(s)}
+                  Own criterion
                 </button>
-              ))}
-              {element === "other" &&
-                (summary.otherReasons ?? [])
-                  .filter((o) => !draft.criteria.some((c) => reasonText(c).toLowerCase() === o.text.toLowerCase()))
-                  .map((o) => (
-                    <button key={o.text} type="button" className="kx-rv-chip" data-from-other title={`Written under Other ${o.count} times while screening: make it a criterion`} onClick={() => add({ id: "", element, label: `Not: ${o.text}`, reason: o.text, guidance: "", stages: ["ta", "ft"], link: null })}>
-                      <Icon name="plus" size={10} />
-                      {o.text} <small>· Other ×{o.count}</small>
-                    </button>
-                  ))}
-              <button type="button" className="kx-rv-chip" data-blank onClick={() => add({ id: "", element, label: "", reason: "", guidance: "", stages: ["ta", "ft"], link: null })}>
-                <Icon name="plus" size={10} />
-                Own criterion
-              </button>
-            </div>
+              }
+            />
           </div>
         );
       })}

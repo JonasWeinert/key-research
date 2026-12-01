@@ -12,6 +12,7 @@
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { reviewAction } from "./review-actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { GlobalDialog } from "../../../apps/key-office/apps/key/src/renderer/GlobalDrawer";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -229,52 +230,77 @@ export function RecordsTable(props: StageProps) {
           </select>
           <span className="kx-rv-muted">{plural(total, "record")}</span>
         </div>
-        <div className="kx-rv-bulk" role="toolbar" aria-label={selected.size ? "Selected records" : "Records"}>
-          {selected.size ? (
-            <>
+        {/* One line at every width: what does not fit goes into More (nothing is dropped). */}
+        {selected.size ? (
+          <OverflowToolbar key="selected" label="Selected records" className="kx-rv-bulk">
+            <OverflowItem id="count" priority={0} label="Selected">
               <strong>{selected.size.toLocaleString()} selected</strong>
+            </OverflowItem>
+            <OverflowItem id="complete" priority={3} collapse="icon" label="Complete metadata…">
               <Btn small icon="sparkle" onClick={() => setCompleting(ids)} title="Look each up by DOI, PMID or title and compare field by field">
-                Complete metadata…
+                <span data-ovf-label>Complete metadata…</span>
               </Btn>
+            </OverflowItem>
+            <OverflowItem id="origin" priority={3} collapse="icon" label="Came from…">
               <Btn small icon="pen" onClick={() => setOrigin(ids)}>
-                Came from…
+                <span data-ovf-label>Came from…</span>
               </Btn>
+            </OverflowItem>
+            <OverflowItem id="label" priority={2} label="Label selected">
               <MenuButton
                 label="Label selected"
                 icon="tag"
                 items={[...new Set([...summary.protocol.labels, ...summary.labelsInUse])].map((l) => ({ label: l, run: () => void api.labels(ids, [l], [], viewer).then(() => (onChanged(), restart())) }))}
               />
+            </OverflowItem>
+            <OverflowItem id="restore" priority={4} label="Restore">
               <Btn small onClick={() => void api.removeRecords(ids, false, "", viewer).then(() => (notify("Restored", "ok"), onChanged(), restart()))}>Restore</Btn>
+            </OverflowItem>
+            <OverflowItem id="remove" priority={2} collapse="icon" label="Remove…">
               <Btn small danger icon="trash" onClick={() => setRemoving(ids)}>
-                Remove…
+                <span data-ovf-label>Remove…</span>
               </Btn>
+            </OverflowItem>
+            <OverflowItem id="clear" priority={1} label="Clear selection">
               <Btn small quiet onClick={() => setSelected(new Set())}>
                 Clear
               </Btn>
-            </>
-          ) : (
-            <>
+            </OverflowItem>
+          </OverflowToolbar>
+        ) : (
+          <OverflowToolbar key="records" label="Records" className="kx-rv-bulk">
+            <OverflowItem id="add" priority={1} collapse="icon" label="Add a record">
               <Btn small icon="plus" onClick={() => setAdding(true)}>
-                Add a record
+                <span data-ovf-label>Add a record</span>
               </Btn>
-              {summary.missingAbstracts > 0 && (
+            </OverflowItem>
+            {summary.missingAbstracts > 0 && (
+              <OverflowItem id="abstracts" priority={2} label={`Find ${plural(summary.missingAbstracts, "missing abstract")}`}>
                 <Btn small primary disabled={filling} onClick={fill} title="From each record's duplicates in other imports first, then the same work in your library; then, if you agree, online lookups. Every value notes where it came from.">
                   {filling ? "Looking…" : `Find ${plural(summary.missingAbstracts, "missing abstract")}`}
                 </Btn>
-              )}
+              </OverflowItem>
+            )}
+            <OverflowItem id="complete" priority={3} collapse="icon" label="Complete metadata…">
               <Btn small icon="sparkle" onClick={() => void allIds().then(setCompleting)} title="Look up every record shown and compare field by field">
-                Complete metadata…
+                <span data-ovf-label>Complete metadata…</span>
               </Btn>
-              <PossibleChip count={possible} onClick={() => setMatching(true)} />
-              <span className="kx-rv-spacer" />
+            </OverflowItem>
+            {possible > 0 && (
+              <OverflowItem id="possible" priority={2} label="Possible library matches">
+                <PossibleChip count={possible} onClick={() => setMatching(true)} />
+              </OverflowItem>
+            )}
+            <span className="kx-rv-spacer" />
+            <OverflowItem id="columns" priority={0} label="Columns">
               <MenuButton
                 label="Columns"
                 icon="columns"
                 items={COLUMNS.map(([id, label]) => ({ label: `${cols.includes(id) ? "✓ " : ""}${label}`, run: () => setCols(cols.includes(id) ? cols.filter((c) => c !== id) : COLUMNS.map(([c]) => c).filter((c) => c === id || cols.includes(c))) }))}
               />
-            </>
-          )}
-        </div>
+            </OverflowItem>
+          </OverflowToolbar>
+        )}
         <div className="kx-rv-table-head" style={{ gridTemplateColumns: grid }} role="row">
           <input
             type="checkbox"
