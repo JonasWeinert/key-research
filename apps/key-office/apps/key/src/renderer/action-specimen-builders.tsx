@@ -5,6 +5,7 @@ import SourcePage from "./SourcePage";
 import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import { useNotesEditing } from "./note-editing";
+import MarkdownFileEditor from "./files/MarkdownFileEditor";
 import { ContributedView } from "./contributions/views";
 import { WebChrome } from "./contributions/hosts";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
@@ -51,6 +52,12 @@ function turnOff(pluginId: string) {
   if (isPluginEnabled(pluginId)) void kernelPlugins.setEnabled({ pluginId, enabled: false });
 }
 /** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
+/** A Markdown file while org.key.notes is turned off: its Markdown, editable and unchanged. */
+function MarkdownNotesOff({ host }: Props) {
+  turnOff("org.key.notes");
+  const [text, setText] = useState(specimenNote.body);
+  return <div className="b1-specimen-note"><MarkdownFileEditor invoke={host.invoke} workspaceId={specimenWorkspace} text={text} readOnly={false} onChange={setText} /></div>;
+}
 /** A note tab while org.key.notes is turned off: the turned-off tab, offering to turn it on. */
 function NotePageOff({ host }: Props) {
   turnOff("org.key.notes");
@@ -132,6 +139,7 @@ export const actionSpecimenBuilders = {
   "workspace-settings-citations-off": WorkspaceSettingsCitationsOff,
   "note-page": NotePageView,
   "note-off": NotePageOff,
+  "markdown-notes-off": MarkdownNotesOff,
 } satisfies Record<keyof typeof cases, ComponentType<Props>>;
 export type ActionSpecimenSurface = keyof typeof actionSpecimenBuilders;
 

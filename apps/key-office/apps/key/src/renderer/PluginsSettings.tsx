@@ -133,14 +133,14 @@ export default function PluginsSettings() {
         page.native.render({ workspaces: [] })
       ) : (
         <>
-          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. App plugins can be switched off: what they add leaves Key until you switch them on again.</p>
+          <p className="kx-plugins-intro">Plugins add Key's views, sidebar rows, status items and settings. Plugins with a switch can be turned off: what they add leaves Key until you switch them on again, and what you made with them stays.</p>
           {kernelDown && <p className="kx-plugins-failure" role="alert">Key's kernel is not running, so plugins cannot be switched until it restarts.</p>}
           {failure && <p className="kx-plugins-failure" role="alert">{failure}</p>}
           {(["core", "app", "user"] as const).map((layer) => {
             const group = pluginManifests.filter((m) => m.layer === layer);
             if (!group.length) return null;
             return (
-              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. They always run for now." : undefined}>
+              <Group key={layer} title={layer === "core" ? "Core" : layer === "app" ? "App" : "Installed"} footer={layer === "core" ? "Core plugins are what Key's own views are made of. Those without a switch always run for now." : undefined}>
                 {group.map((m) => (
                   <PluginRow key={m.id} plugin={m} onOpen={() => setSelected(m.id)} onToggle={(on) => toggle(m, on)} note={note?.id === m.id ? note.text : undefined} />
                 ))}

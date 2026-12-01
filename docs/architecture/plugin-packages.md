@@ -504,3 +504,48 @@ with their explanations in `ui/help.ts`; the `reading.status` hint left the shel
 their host commands' classes, slow lane, source-change refresh and booking in their manifests
 (`scheduling.commands`, §2). The extension's "Reading list" choice reaches `org.key.reading.list`
 from the browser bridge's `main/plugin.ts` (§17) by name.
+
+## 20. org.key.notes, the first core package
+
+Moved: the notes' host commands (`store_notes`, `store_note`, `store_note_save`, `store_note_meta`,
+`store_note_delete`, now `crates/key-notes` through `register!`) and their five `note.*` actions
+(now the manifest's, removed from key-actions with their tests; `note.delete` destructive; the
+deprecated `library.note.*` names still alias them). A save indexes the note at once, with the
+links its `[[` mentions and citations make, through the host's `library.indexer` seam
+(`indexNote`, new). The `notes` table stays key-store's (search, links, smart queries, databases
+and the link picker read it), like canvases. UI: the note editor (`ui/note-editor/`), the note tab
+(`NotePage`), its library panel (`NoteLibrary`), the palette's New note and its ⌘⌥N (manifest
+`contributes.keybindings`), the activity bar's Notes, a Help topic (`ui/help.ts`) and the editor's
+idle preload; their tests (`tests/`).
+
+Core plugins can be switched off once they are packages: Settings › Plugins gives a core plugin a
+switch when it has a package folder (`canSwitch`, `contributions/lifecycle.ts`); core areas not
+moved yet stay always on. The kernel already allowed it (only the kernel and shell are always on).
+
+Seams. Notes provides `org.key.notes.editing` (`ui/api.ts`: the editor, its preload, what an editor
+reads in a workspace (`noteSources`), the window's editable notes for review v2's note and HTML
+inserts, and the shell's item links and plain text for older consumers). The shell's views that
+show Markdown as notes do take the editor through it (`renderer/note-editing.tsx`): a source's
+notes (hidden while off), a database row's body and a Markdown file (their Markdown in a plain
+editor while off, saved unchanged), previews and embeds (plain text while off); the canvas's note
+cards (plain text while off) too. It consumes `org.key.search.find` (the library panel and the @
+menu's sections; without it no panel and plain section headers), `org.key.library.page` (a note
+page's properties), `org.key.databases.properties` (definitions and the property sheet) and
+`org.key.citations.works` (citation card details), all new and additive in those areas' renderer
+plugins.
+
+The shell's now: item links and drags (`renderer/item-link.ts`, from the editor's `types.ts`,
+re-exported there), embeds' renderer point (`item-embeds.ts`), Markdown to plain text
+(`markdown-plain-text.ts`), fuzzy matching (`fuzzy.ts`), the notes-changed events
+(`note-events.ts`), the quote clipboard format (`quote-clipboard.ts`, the citations' before; the
+PDF and web readers write it) and the citation link model every writing surface shares
+(`office-kit/src/citations/model.ts` and `surface.ts`, ownership only). The `key-media://`
+protocol (`main/note-media.ts`) is main's: it serves site icons, theme fonts and every view's
+media. Notes has no main half.
+
+Turned off: the note tab reads "Notes is turned off" with Turn on Notes, its actions and commands
+are refused, Home, entity pages, the sidebar's Workspace list and its menus offer no New note and
+list no notes (their places in folders are kept: `keepDormant`, `sidebar-tree.ts`), Send to offers
+no note, links to notes describe them as turned off, review's Insert sheet has no Note target,
+quick capture keeps typed text and says Notes is off. Notes stay, with their links, mentions and
+citations, and are still found by search.

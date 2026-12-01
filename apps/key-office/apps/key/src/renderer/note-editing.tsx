@@ -39,6 +39,8 @@ export function PlainMarkdown({ value, onChange, readOnly, placeholder, classNam
   useEffect(() => () => clearTimeout(timer.current), []);
   if (readOnly || !onChange) return <p className={`kx-note-plain ${className ?? ""}`}>{markdownToPlainText(value)}</p>;
   return (
+    <div className="kx-note-plain-wrap">
+      <p className="kx-note-plain-hint">Notes is turned off in Settings › Plugins, so this shows its Markdown.</p>
     <textarea
       className={`kx-note-plain kx-note-plain-source ${className ?? ""}`}
       aria-label="Markdown"
@@ -53,5 +55,6 @@ export function PlainMarkdown({ value, onChange, readOnly, placeholder, classNam
       }}
       onBlur={(e) => flush(e.target.value)}
     />
+    </div>
   );
 }

@@ -329,6 +329,16 @@
         "mac": "cmd+alt+n",
         "other": "ctrl+alt+n"
       }
+    ],
+    "help": [
+      {
+        "id": "notes",
+        "title": "Notes",
+        "summary": "Writing notes and pages in Markdown, citing and linking as you write, and what happens to them when Notes is off.",
+        "explain": "notes.what",
+        "keywords": "notes note markdown write cite link mention page blocks",
+        "order": 10
+      }
     ]
   },
   "owns": {
