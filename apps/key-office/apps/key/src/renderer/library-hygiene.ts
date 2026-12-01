@@ -1,9 +1,12 @@
-// Types and small helpers for the library's hygiene commands (key-store journal.rs,
-// duplicates.rs, refresh.rs and retractions.rs through the host's hygiene.rs): undo and
-// redo, batch edits, duplicates and merging, metadata updates and retraction notices.
+// Types and small helpers for the library's hygiene (key-store journal.rs, duplicates.rs,
+// refresh.rs and retractions.rs): undo and redo, batch edits, duplicates and merging, and the
+// field changes and retraction flags lookups store on sources. The lookups, updates and
+// retraction checks themselves are org.key.metadata's (the seam `org.key.metadata.lookups`).
 import { useEffect, useState } from "react";
 import type { Invoke, Source } from "./library-api";
 import { libraryAction } from "./actions-library";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 export interface JournalEntry {
   seq: number;
@@ -131,11 +134,14 @@ export function valueText(value: unknown): string {
   return String(value);
 }
 
-/** Duplicate and retraction counts for the status bar, polled gently while the library shows. */
+/** Duplicate and retraction counts for the status bar, polled gently while the library shows
+ *  (retraction counts only while org.key.metadata is on). */
 export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean, refreshKey: unknown) {
   const [duplicates, setDuplicates] = useState<{ count: number; exactGroups?: number; exactRemovable?: number }>();
   const [retractions, setRetractions] = useState<RetractionSummary>();
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   useEffect(() => {
+    if (!lookups) setRetractions(undefined);
     if (!active) return;
     let live = true;
     let soon: ReturnType<typeof setTimeout> | undefined;
@@ -148,7 +154,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
           if (d.pending) soon = setTimeout(load, 3000);
         })
         .catch(() => {});
-      void libraryAction("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
+      void lookups?.action("metadata.retraction.list", { workspaceId }).then((r) => live && setRetractions(r)).catch(() => {});
     };
     load();
     const timer = setInterval(load, 20_000);
@@ -157,6 +163,7 @@ export function useHygiene(invoke: Invoke, workspaceId: string, active: boolean,
       clearInterval(timer);
       clearTimeout(soon);
     };
-  }, [invoke, workspaceId, active, refreshKey]);
-  return { duplicates, retractions, reload: () => void libraryAction("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {}) };
+  }, [invoke, workspaceId, active, refreshKey, lookups]);
+  const reload = () => void lookups?.action("metadata.retraction.list", { workspaceId }).then(setRetractions).catch(() => {});
+  return { duplicates, retractions, reload, markSeen: () => void lookups?.action("metadata.retraction.markSeen", { workspaceId }).then(reload) };
 }

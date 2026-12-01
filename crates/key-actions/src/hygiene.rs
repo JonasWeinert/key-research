@@ -35,23 +35,6 @@ pub struct MergeRequest {
     #[serde(default)]
     fields: Map<String, Value>,
 }
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[allow(dead_code)]
-pub struct MetadataChange {
-    id: String,
-    fields: Map<String, Value>,
-}
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[allow(dead_code)]
-pub struct Published {
-    doi: String,
-    title: Option<String>,
-    venue: Option<String>,
-    year: Option<i64>,
-    source_id: Option<String>,
-}
 input!(SourceEdit, source_edit, "store_edit", { ids: Vec<String>, edit: BatchEdit, label: Option<String>, });
 input!(Duplicates, duplicates, "store_duplicates", { with_sources: Option<bool>, });
 input!(
@@ -66,18 +49,6 @@ input!(MergeExact, merge_exact, "store_merge_exact", {});
 input!(Distinct, distinct, "store_mark_distinct", { ids: Vec<String>, });
 input!(LinkVersions, link_versions, "store_link_versions", { ids: Vec<String>, linked: Option<bool>, });
 input!(Versions, versions, "store_versions", { id: String, });
-input!(MetadataPreview, metadata_preview, "store_refresh_metadata", { ids: Vec<String>, });
-input!(MetadataApply, metadata_apply, "store_apply_metadata", { items: Vec<MetadataChange>, });
-input!(AddPublished, add_published, "store_add_published", { id: String, published: Published, });
-input!(Retractions, retractions, "store_retractions", {});
-input!(
-    RetractionsSeen,
-    retractions_seen,
-    "store_retractions_seen",
-    {}
-);
-input!(RetractionDismiss, retraction_dismiss, "store_retraction_dismiss", { ids: Vec<String>, dismissed: Option<bool>, });
-input!(RetractionCheck, retraction_check, "store_retraction_check", { ids: Option<Vec<String>>, });
 
 pub(crate) fn object(properties: Value, required: &[&str]) -> Value {
     json!({"type":"object","properties":properties,"required":required,"additionalProperties":false})
@@ -103,13 +74,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
         json!({"keep":string,"others":ids,"fields":map}),
         &["keep", "others"],
     );
-    let published = object(
-        json!({"doi":string,"title":nullable_string,"venue":nullable_string,
-        "year":{"type":["integer","null"]},"sourceId":nullable_string}),
-        &["doi"],
-    );
-    let changes =
-        json!({"type":"array","items":object(json!({"id":string,"fields":map}), &["id","fields"])});
     // Each route is still a specific function, never an arbitrary-command escape hatch.
     macro_rules! action {
         ($name:literal, $title:literal, $description:literal, $mutates:expr, $props:expr, $required:expr, $result:expr, $command:literal, $run:ident) => {
@@ -227,83 +191,6 @@ pub(crate) fn definitions() -> Vec<Definition> {
             json!({"type":"array","items":crate::library::source_result()}),
             "store_versions",
             versions
-        ),
-        action!(
-            "metadata.preview",
-            "Preview metadata updates",
-            "Look up metadata and return per-field proposals without applying them; existing host limits apply (first 100 sources).",
-            false,
-            json!({"ids":ids}),
-            &["ids"],
-            json!({"type":"array","items":map}),
-            "store_refresh_metadata",
-            metadata_preview
-        ),
-        action!(
-            "metadata.apply",
-            "Apply metadata updates",
-            "Apply only the caller's explicit chosen metadata fields through the existing undoable refresh operation.",
-            true,
-            json!({"items":changes}),
-            &["items"],
-            operation(),
-            "store_apply_metadata",
-            metadata_apply
-        ),
-        action!(
-            "metadata.published.add",
-            "Add published version",
-            "Add or link the explicit published version through existing metadata, version-link and journal paths.",
-            true,
-            json!({"id":string,"published":published}),
-            &["id", "published"],
-            json!({"type":"object","properties":{"id":string,"entry":{"type":["object","null"]}},"required":["id","entry"]}),
-            "store_add_published",
-            add_published
-        ),
-        action!(
-            "metadata.retraction.list",
-            "List retraction notices",
-            "Read the workspace's existing flagged, unseen and checked counts and notice items.",
-            false,
-            json!({}),
-            &[],
-            map.clone(),
-            "store_retractions",
-            retractions
-        ),
-        action!(
-            "metadata.retraction.markSeen",
-            "Mark retraction notices seen",
-            "Mark the workspace's current notices seen through the existing store operation.",
-            true,
-            json!({}),
-            &[],
-            json!({"type":"boolean","const":true}),
-            "store_retractions_seen",
-            retractions_seen
-        ),
-        action!(
-            "metadata.retraction.dismiss",
-            "Dismiss retraction notices",
-            "Dismiss notices for explicit sources; dismissed defaults to true, false restores them.",
-            true,
-            json!({"ids":ids,"dismissed":boolean}),
-            &["ids"],
-            json!({"type":"integer","minimum":0}),
-            "store_retraction_dismiss",
-            retraction_dismiss
-        ),
-        action!(
-            "metadata.retraction.check",
-            "Check for retractions",
-            "Check explicit sources now; omitted or null ids checks the existing due queue (up to 50). An empty list checks none.",
-            true,
-            json!({"ids":{"type":["array","null"],"items":{"type":"string"}}}),
-            &[],
-            json!({"type":"object","properties":{"checked":{"type":"integer"},"flagged":{"type":"integer"}},"required":["checked","flagged"]}),
-            "store_retraction_check",
-            retraction_check
         ),
     ]
 }

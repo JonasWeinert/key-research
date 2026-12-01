@@ -35,6 +35,7 @@ import RelationMap from "./RelationMap";
 import "./entity.css";
 import { useSeam } from "./contributions/seams";
 import type { FeedKind, FeedsFollow } from "../../../../../../plugins/org.key.feeds/ui/api";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
 
 type Data = PersonPageData | VenuePageData | TopicPageData | TagPageData;
 
@@ -80,6 +81,8 @@ function Linked({ kind, items }: { kind: EntityKind; items: NamedCount[] }) {
 
 export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { invoke: Invoke; workspaceId: string; kind: EntityKind; id: string; viewId?: string }) {
   const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
+  // Fresh counts and citations by year are org.key.metadata's; stored counts show either way.
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   const [data, setData] = useState<Data | null>();
   const [sources, setSources] = useState<Source[]>([]);
   const [total, setTotal] = useState(0);
@@ -107,8 +110,8 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
   useEffect(() => {
     void load().then(() => {
       // Cached counts that are old are fetched again (the host decides, and respects Settings).
-      if (kind === "person" || kind === "venue")
-        void (libraryAction(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id }) as Promise<(Data & { refreshing?: boolean }) | null>)
+      if (lookups && (kind === "person" || kind === "venue"))
+        void (lookups.action(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id }) as Promise<(Data & { refreshing?: boolean }) | null>)
           .then((page) => {
             if (!page) return;
             setData(page);
@@ -118,7 +121,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
           .catch(() => {});
     });
     return bridge().on("library-changed", () => void load());
-  }, [load, invoke, workspaceId, kind, id]);
+  }, [load, invoke, workspaceId, kind, id, lookups]);
   const name = !data
     ? ""
     : kind === "person"
@@ -137,8 +140,8 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
   if (!data) return <div className="kx-entity-page" aria-busy="true" />;
 
   const refresh = () =>
-    void (libraryAction(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id, force: true }) as Promise<Data & { refreshing?: boolean }>)
-      .then((page) => {
+    void (lookups?.action(kind === "person" ? "metadata.person.refresh" : "metadata.venue.refresh", { workspaceId, id, force: true }) as Promise<Data & { refreshing?: boolean }> | undefined)
+      ?.then((page) => {
         setData(page);
         if (page.refreshing) setTimeout(() => void load(), 2500);
       })
@@ -150,8 +153,9 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
     openItemAt({ kind: "note", id: note.id }, "tab", note.title);
   };
   const askOpenAlex = () => {
+    if (!lookups) return;
     setExtra("loading");
-    void libraryAction("metadata.citationsByYear.get", { workspaceId, kind: kind as "person" | "venue", id })
+    void lookups.action("metadata.citationsByYear.get", { workspaceId, kind: kind as "person" | "venue", id })
       .then(setExtra)
       .catch((e) => setExtra(String(e).replace(/^Error: /, "")));
   };
@@ -185,7 +189,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
             <div className="kx-menu-popover" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
               <button onClick={() => void newNote()}>New note about {kind === "person" ? "them" : "it"}</button>
               <button onClick={() => void copyItemLink([{ item: { kind, id }, title: name }])}>Copy link</button>
-              {inOpenAlex && <button onClick={refresh}>Refresh from OpenAlex</button>}
+              {inOpenAlex && lookups && <button onClick={refresh}>Refresh from OpenAlex</button>}
               {kind === "tag" && <button onClick={() => openTagManager(workspaceId, name)}>Organise tags…</button>}
             </div>
           </details>
@@ -243,7 +247,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
       </section>
       <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind, id }} />
 
-      {inOpenAlex && (
+      {inOpenAlex && lookups && (
         <section className="kx-page-section" aria-label="Citations by year">
           {extra === undefined || typeof extra === "string" ? (
             <button className="kx-page-action" onClick={askOpenAlex}>

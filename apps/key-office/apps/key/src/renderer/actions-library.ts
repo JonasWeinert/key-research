@@ -59,9 +59,6 @@ export interface LibraryActionContract {
   "library.venue.get": [Id, import("./library-api").VenuePageData | null];
   "library.topic.get": [Id, import("./library-api").TopicPageData | null];
   "library.tag.get": [Id, import("./library-api").TagPageData | null];
-  "metadata.person.refresh": [Id & { force?: boolean | null }, (import("./library-api").PersonPageData & { refreshing: boolean }) | null];
-  "metadata.venue.refresh": [Id & { force?: boolean | null }, (import("./library-api").VenuePageData & { refreshing: boolean }) | null];
-  "metadata.citationsByYear.get": [{ kind: "person" | "venue" | "source"; id: string }, import("./library-api").OpenAlexExtra];
   "library.person.merge.suggestions": [Empty, import("./library-api").MergeSuggestion[]];
   "library.person.merge": [{ keep: string; other: string }, import("./library-api").Person];
   "library.person.merge.dismiss": [{ personId: string; otherId: string }, null];
@@ -126,8 +123,6 @@ export interface LibraryActionContract {
   "fill.cell.keep": [FillCellId, { entry: JournalEntry | null }];
   "fill.againIds": [{ recipeId: string; ids?: string[] | null; includeEdited?: boolean | null }, string[]];
   "library.source.graph": [Id, SourceGraph];
-  "metadata.enrich": [Ids, number];
-  "metadata.metrics.get": [Id & { force?: boolean | null }, (Source & { refreshing?: boolean }) | null];
   "database.formula.catalog": [Empty, import("./FormulaBuilder").Catalog];
   "database.formula.status": [Empty, { updating: boolean }];
   "database.formula.evaluate": [{ formula: string; id?: string | null; properties?: Record<string, unknown> | null }, import("./formula").FormulaResult];
@@ -161,13 +156,6 @@ export interface LibraryActionContract {
   "library.merge.exact": [Empty, Operation];
   "library.version.link": [Ids & { linked?: boolean | null }, Operation];
   "library.version.list": [Id, Source[]];
-  "metadata.preview": [Ids, RefreshProposal[]];
-  "metadata.apply": [{ items: { id: string; fields: Record<string, unknown> }[] }, Operation];
-  "metadata.published.add": [Id & { published: Published }, { id: string; entry: JournalEntry | null }];
-  "metadata.retraction.list": [Empty, RetractionSummary];
-  "metadata.retraction.markSeen": [Empty, boolean];
-  "metadata.retraction.dismiss": [Ids & { dismissed?: boolean | null }, number];
-  "metadata.retraction.check": [{ ids?: string[] | null }, { checked: number; flagged: number }];
   "library.tag.list": [Empty, TagIndex];
   "library.tag.suggest": [{ dismissed?: string[] | null; maxThemes?: number | null }, Suggestion[]];
   "library.tag.previewConversion": [{ tags: string[] }, { name: string; values: Record<string, string> }];

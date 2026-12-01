@@ -1,4 +1,3 @@
-import { libraryAction } from "./actions-library";
 // "Update metadata…": what OpenAlex (or Crossref) says now about one or many sources, as
 // old → new per field with a checkbox each. Fields the user edited by hand are listed but
 // not ticked. Nothing changes until Apply, which is one journaled operation (⌘Z undoes).
@@ -6,6 +5,10 @@ import { libraryAction } from "./actions-library";
 // With `conflicts`, the sheet shows instead the values other places gave when the source was
 // added again (the source move keeps them rather than writing over the library's): the ticked
 // ones are taken as the user's own, the others set aside.
+//
+// The sheet is the library's field review; the lookups behind "Update metadata…" are
+// org.key.metadata's (the seam `org.key.metadata.lookups`), so that mode opens only while it is on
+// and the conflicts mode works either way.
 import { useEffect, useMemo, useState } from "react";
 import { GlobalDrawer } from "./GlobalDrawer";
 import { Icon } from "./icons";
@@ -15,6 +18,10 @@ import { valueText, type RefreshProposal } from "./library-hygiene";
 import "./hygiene.css";
 import { Explain } from "./explain";
 import { resolveConflicts, sourceConflicts } from "./source-move";
+import { useSeam } from "./contributions/seams";
+import type { MetadataLookups } from "../../../../../../plugins/org.key.metadata/ui/api";
+
+const TURNED_OFF = "Metadata is turned off in Settings › Plugins";
 
 const clip = (text: string, max = 160) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -38,11 +45,14 @@ export default function MetadataUpdateSheet({
   const [linked, setLinked] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
   useEffect(() => {
     let live = true;
     const load = conflicts
       ? Promise.all(ids.map((id) => sourceConflicts(workspaceId, id) as Promise<unknown> as Promise<RefreshProposal>))
-      : libraryAction("metadata.preview", { ids, workspaceId });
+      : lookups
+        ? lookups.action("metadata.preview", { ids, workspaceId })
+        : Promise.reject(new Error(TURNED_OFF));
     void load
       .then((list) => {
         if (!live) return;
@@ -53,7 +63,7 @@ export default function MetadataUpdateSheet({
     return () => {
       live = false;
     };
-  }, [invoke, workspaceId, ids, conflicts]);
+  }, [invoke, workspaceId, ids, conflicts, lookups]);
   const changed = useMemo(() => (proposals ?? []).filter((p) => p.changes.length || p.published), [proposals]);
   const current = (proposals ?? []).filter((p) => !p.error && !p.changes.length && !p.published).length;
   const failed = (proposals ?? []).filter((p) => p.error);
@@ -76,7 +86,8 @@ export default function MetadataUpdateSheet({
       const items = proposals
         .map((p) => ({ id: p.id, fields: Object.fromEntries(p.changes.filter((c) => picked[`${p.id}:${c.field}`]).map((c) => [c.field, c.new])) }))
         .filter((i) => Object.keys(i.fields).length);
-      const op = await libraryAction("metadata.apply", { items, workspaceId });
+      if (!lookups) throw new Error(TURNED_OFF);
+      const op = await lookups.action("metadata.apply", { items, workspaceId });
       libraryChanged();
       onDone(op.entry?.label ?? "Nothing changed");
     } catch (e) {
@@ -86,8 +97,8 @@ export default function MetadataUpdateSheet({
     }
   };
   const linkPublished = async (p: RefreshProposal) => {
-    if (!p.published) return;
-    const result = await libraryAction("metadata.published.add", { id: p.id, published: p.published, workspaceId });
+    if (!p.published || !lookups) return;
+    const result = await lookups.action("metadata.published.add", { id: p.id, published: p.published, workspaceId });
     setLinked({ ...linked, [p.id]: result.id });
     libraryChanged();
   };

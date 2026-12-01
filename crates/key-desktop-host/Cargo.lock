@@ -2544,6 +2544,7 @@ dependencies = [
  "key-index",
  "key-library",
  "key-media",
+ "key-metadata",
  "key-models",
  "key-pdf-core",
  "key-pdf-runtime",
@@ -2555,7 +2556,6 @@ dependencies = [
  "key-review",
  "key-safe-http",
  "key-scheduler",
- "key-scholar-access",
  "key-semantic-search",
  "key-store",
  "key-zotero",
@@ -2682,6 +2682,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-metadata"
+version = "0.1.0"
+dependencies = [
+ "key-favicons",
+ "key-plugin",
+ "key-reference",
+ "key-safe-http",
+ "key-store",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "key-models"
 version = "0.1.0"
 dependencies = [
@@ -2797,13 +2811,6 @@ dependencies = [
  "key-plugin-api",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "key-scholar-access"
-version = "0.1.0"
-dependencies = [
- "url",
 ]
 
 [[package]]

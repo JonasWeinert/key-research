@@ -16,6 +16,7 @@ key-feeds = { path = "../../plugins/org.key.feeds/crates/key-feeds" }
 key-fill = { path = "../../plugins/org.key.fill/crates/key-fill" }
 key-connectors = { path = "../../plugins/org.key.literature/crates/key-connectors" }
 key-media = { path = "../../plugins/org.key.media/crates/key-media" }
+key-metadata = { path = "../../plugins/org.key.metadata/crates/key-metadata" }
 key-reading = { path = "../../plugins/org.key.reading/crates/key-reading" }
 key-review = { path = "../../plugins/org.key.review/crates/key-review" }
 key-zotero = { path = "../../plugins/org.key.zotero/crates/key-zotero" }
@@ -34,7 +35,6 @@ sha2 = "0.10"
 url = "2"
 unicode-normalization = "0.1"
 key-safe-http = { path = "../key-safe-http" }
-key-scholar-access = { path = "../key-scholar-access" }
 regex = "1"
 key-processing = { path = "../key-processing" }
 key-library = { path = "../key-library" }
