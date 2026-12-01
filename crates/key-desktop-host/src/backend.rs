@@ -3202,6 +3202,7 @@ impl Host {
             .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
             .provide("library.indexer", seams::indexer(library.indexer.clone(), library.store.clone()))
             .provide("metadata.openalex", seams::metadata_openalex(library.clone()))
+            .provide("metadata.scholarAccess", seams::scholar_access(web.clone()))
             .provide("literature.runs", seams::literature_runs(runs_from.clone()))
             .provide("bibtex.records", seams::bibtex_records())
             .provide("scheduler.jobs", seams::scheduler_jobs())
@@ -3575,7 +3576,8 @@ impl Host {
         if command == "web_clip_preview" {
             return tokio::task::block_in_place(|| browser_preview::preview(&self.library.store, &self.web, args).and_then(json_output));
         }
-        if command.starts_with("web_") {
+        // A package's `web_*` commands (org.key.access's) are its own, answered below.
+        if command.starts_with("web_") && !self.plugins.claims(command) {
             let library = web_search::StoreLibrary { library: &self.library, root: &self.root };
             // Large arguments (every page of a merge) arrive as JSON in the binary frame.
             let large = (!binary.is_empty()).then(|| serde_json::from_slice::<serde_json::Value>(binary)).transpose().map_err(|e| e.to_string())?;

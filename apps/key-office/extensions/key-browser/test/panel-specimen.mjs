@@ -91,6 +91,8 @@ const scenarios = {
   'save-progress-pdf': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'pdf', host: 'nature.com', bytes: 3355443 } }), steps: [['press', 'Meta+Enter']] },
   'save-progress-fallback': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'page', reason: 'sign-in', mode: 'page' } }), steps: [['press', 'Meta+Enter']] },
   'save-progress-failed': { preview: preview(), draft: { collectionId: 'c1' }, save: captured({ fullText: { state: 'failed', reason: 'timeout', detail: 'Key no longer has this page. Open it in the browser, then retry.' } }), steps: [['press', 'Meta+Enter']] },
+  // Key's reading list turned off (org.key.reading): saved to the library, no Library | Reading list choice.
+  'save-reading-list-off': { preview: preview(), captureChoice: { fullText: true, readingList: true }, panelState: { readingListOff: true } },
   'save-progress-reading-list': { preview: preview(), captureChoice: { fullText: true, readingList: true }, save: captured({ fullText: { state: 'pdf', host: 'nature.com' } }, { readingList: true }), steps: [['press', 'Meta+Enter']] },
   'save-transcript-reading': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'looking' }), steps: [['press', 'Meta+Enter']] },
   'save-transcript-saved': { tab: youtubeTab, preview: preview(video, { hints: [] }), save: videoSaved({ state: 'saved', cues: 129, language: 'en', label: 'English', provider: 'youtube' }), steps: [['press', 'Meta+Enter']] },
@@ -136,7 +138,7 @@ function mock({ scenario, theme, data }) {
   const tab = s.tab ?? (s.view && s.view !== 'save' ? data.docs : nature);
   const answers = {
     state: () => s.connection === 'hang' ? hang() : { ...(s.connection ?? connected), settings: { theme } },
-    panelState: () => s.connection === 'hang' ? hang() : { view: s.view ?? 'save', tab, editor: s.editor, documentSettings: {}, draft: s.draft, captureChoice: { fullText: true, transcript: true, readingList: false, ...(s.captureChoice ?? {}) }, captures: [] },
+    panelState: () => s.connection === 'hang' ? hang() : { view: s.view ?? 'save', tab, editor: s.editor, documentSettings: {}, draft: s.draft, captureChoice: { fullText: true, transcript: true, readingList: false, ...(s.captureChoice ?? {}) }, captures: [], ...(s.panelState ?? {}) },
     rememberCapture: () => ({ ok: true }), attachFullText: () => s.attach ?? hang(),
     targets: () => targets,
     preview: () => s.previewError ? { ok: false, error: s.previewError } : s.preview === 'hang' ? hang() : s.preview,

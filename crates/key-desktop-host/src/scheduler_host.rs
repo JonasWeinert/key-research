@@ -51,11 +51,15 @@ impl IntoStore for Class {
     }
 }
 
-/// The plugin a host command belongs to, by command family (plugins.md §1's layer map).
-/// Kernel commands (status, undo, settings, power, workspace identity) are not booked.
+/// The plugin a host command belongs to: the package that schedules it in its manifest
+/// (`scheduling.commands`), else its command family (plugins.md §1's layer map). Kernel commands
+/// (status, undo, settings, power, workspace identity) are not booked.
 pub fn plugin_for_command(command: &str) -> Option<&'static str> {
     // The Inbox's old `feeds_*` item commands are the library's.
     let command = crate::backend::inbox_commands::canonical(command);
+    if let Some((plugin, _)) = crate::priority::package_command(command) {
+        return Some(plugin.as_str());
+    }
     const FAMILIES: &[(&str, &str)] = &[
         ("store_database_", "org.key.databases"),
         ("store_formula_", "org.key.databases"),
@@ -101,11 +105,8 @@ pub fn plugin_for_command(command: &str) -> Option<&'static str> {
         ("library_import_annotations", "org.key.pdf"),
         ("store_reflow", "org.key.pdf"),
         ("store_web_reflow", "org.key.web"),
-        ("web_access_", "org.key.access"),
         ("web_", "org.key.web"),
         ("db_", "org.key.literature"),
-        ("store_reading", "org.key.reading"),
-        ("store_set_reading_status", "org.key.reading"),
         ("store_", "org.key.library"),
         ("library_", "org.key.library"),
         ("source_", "org.key.library"),
@@ -397,13 +398,17 @@ mod tests {
         assert_eq!(plugin_for_command("store_fill_run_answer"), Some("org.key.fill"));
         assert_eq!(plugin_for_command("store_openalex_refresh"), Some("org.key.metadata"));
         assert_eq!(plugin_for_command("store_index_control"), Some("org.key.search"));
+        // A package's own commands, by its manifest (`scheduling.commands`).
         assert_eq!(plugin_for_command("web_access_routes"), Some("org.key.access"));
+        for command in ["store_reading", "store_reading_event", "store_set_reading_status"] {
+            assert_eq!(plugin_for_command(command), Some("org.key.reading"), "{command}");
+        }
         assert_eq!(plugin_for_command("store_sources"), Some("org.key.library"));
         assert_eq!(plugin_for_command("store_status"), None, "kernel work is not a plugin's");
         assert_eq!(plugin_for_command("scheduler_activity"), None);
         // Every family names a registered first-party plugin.
         let known: Vec<String> = key_scheduler::first_party::registrations().into_iter().map(|r| r.plugin).collect();
-        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_x", "store_index_x", "store_cite_x", "store_canvas", "store_note", "store_media_x", "file_x", "native_x", "store_web_reflow", "web_access_x", "web_x", "db_x", "store_reading", "store_x"] {
+        for command in ["store_database_x", "store_fill_x", "feeds_x", "review_x", "store_zotero_x", "store_endnote_x", "store_bib_sync", "store_openalex_x", "store_index_x", "store_cite_x", "store_canvas", "store_note", "store_media_x", "file_x", "native_x", "store_web_reflow", "web_x", "db_x", "store_x"] {
             let plugin = plugin_for_command(command).unwrap();
             assert!(known.iter().any(|k| k == plugin), "{command} -> {plugin}");
         }

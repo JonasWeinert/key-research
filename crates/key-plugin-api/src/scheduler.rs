@@ -37,6 +37,32 @@ pub struct SchedulerRequest {
     pub memory_mb: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<ScheduledJob>,
+    /// First party only: how the desktop host schedules the host commands its crate answers
+    /// (`key_plugin::register!`'s `commands`), so the host's tables need not name them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<CommandScheduling>,
+}
+
+/// One host command of a first-party package's crate, as the desktop host's scheduling sees it
+/// (its priority table, the Electron bridge's slow lane and the ledger's booking).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CommandScheduling {
+    /// The command's exact name.
+    pub command: String,
+    /// The class it runs at unless its caller asks for another (default foreground).
+    #[serde(default = "foreground")]
+    pub class: Class,
+    /// Waits on the network or runs long: never interactive, and bounded in flight by the bridge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub slow: bool,
+    /// Changes sources' details: open views of them refresh after it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub changes_sources: bool,
+}
+
+fn foreground() -> Class {
+    Class::Foreground
 }
 
 fn default_share() -> u8 {

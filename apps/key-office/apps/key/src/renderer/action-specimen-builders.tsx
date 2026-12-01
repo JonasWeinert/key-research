@@ -6,6 +6,7 @@ import Inspector from "./Inspector";
 import PdfReader from "./PdfReader";
 import { useNotesEditing } from "./note-editing";
 import { ContributedView } from "./contributions/views";
+import { WebChrome } from "./contributions/hosts";
 import { isPluginEnabled, kernelPlugins } from "./contributions/lifecycle";
 import Settings, { type SettingsSection } from "./Settings";
 import WorkspaceSettings from "./WorkspaceSettings";
@@ -52,8 +53,8 @@ function turnOff(pluginId: string) {
 /** A note in its own tab: org.key.notes's view, with its page header, properties and editor. */
 function NotePageView({ host }: Props) { return <ContributedView section="note" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-note-view", spec: { noteId: specimenNote.id }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
 function Canvas({ host }: Props) { return <ContributedView section="canvas" cx={{ invoke: host.invoke, workspaceId: specimenWorkspace, viewId: "specimen-canvas-view", spec: { canvasId: "specimen-canvas" }, visible: true, active: true, suspended: false, workspaces: [], refreshKey: 0, task: () => {}, onSave: () => {} }} />; }
-function AppSettings({ host, initial = "general" }: Props & { initial?: SettingsSection }) {
-  const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
+function AppSettings({ host, initial = "general", extra }: Props & { initial?: SettingsSection; extra?: Partial<SettingsValue> }) {
+  const [settings, setSettings] = useState<SettingsValue>({ ...specimenSettings, ...extra, theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light" });
   const [section, setSection] = useState<SettingsSection>(initial);
   return <><Settings section={section} onSection={setSection} invoke={host.invoke} workspaceId={specimenWorkspace} workspaces={[{ id: specimenWorkspace, name: "Research", root: "/fixture/Research" }]} settings={settings} info={specimenInfo} onSettings={patch => setSettings(previous => ({ ...previous, ...patch }))} onClose={noop} onShowWelcome={noop} onOpenLibrary={noop} onWorkspacesChanged={noop} /><GlobalDrawerHost /></>;
 }
@@ -69,6 +70,15 @@ function SettingsPlugin({ host }: Props) {
 /** Settings › Services & API keys, with the database connectors' group. */
 function SettingsServices({ host }: Props) {
   return <AppSettings host={host} initial="services" />;
+}
+/** Settings › Library access: an institution chosen, one browser connected, a proxy from Zotero. */
+function SettingsAccess({ host }: Props) {
+  return <AppSettings host={host} initial="access" extra={{ access: { institution: { entityId: "https://idp.lse.example/idp", name: "London School of Economics", domain: "lse.example" }, browserRoute: true, pace: { default: [2, 3], publishers: { elsevier: [5, 7] } } } }} />;
+}
+/** A browser tab whose sign-in needs a passkey: the card over its page (org.key.access). */
+function WebSigninCard() {
+  const web = { host: "www.sciencedirect.example", url: "https://www.sciencedirect.example/science/article/pii/S0001", loading: false, canGoBack: true, canGoForward: false, signin: { card: { stage: "offer", site: "ScienceDirect", way: "window", browser: "Google Chrome", host: "idp.lse.example" } } };
+  return <div className="b1-specimen-web"><WebChrome cx={{ viewId: "specimen-web", web, rect: { left: 0, top: 0, width: 960, height: 720 }, task: noop, history: async () => null }} /></div>;
 }
 function AppSheet({ host }: Props) {
   return <><AddSheet invoke={host.invoke} workspaceId={specimenWorkspace} collectionId="reading" collectionName="Reading" onClose={noop} onAdded={noop} onChanged={noop} onBlank={noop} /><GlobalDrawerHost /></>;
@@ -107,6 +117,8 @@ export const actionSpecimenBuilders = {
   "settings-plugins": SettingsPlugins,
   "settings-plugin": SettingsPlugin,
   "settings-services": SettingsServices,
+  "settings-access": SettingsAccess,
+  "web-signin-card": WebSigninCard,
   "app-sheet-endnote": AppSheet,
   "app-sheet-bib": AppSheet,
   "workspace-settings-zotero": WorkspaceSettingsZotero,

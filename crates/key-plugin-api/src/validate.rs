@@ -561,6 +561,15 @@ impl Manifest {
                     c.fail(format!("scheduling.jobs[{i}].everySecs"), "a job runs at most once a second");
                 }
             }
+            // The desktop host's command lanes are Key's own: only first-party crates answer commands.
+            if !s.commands.is_empty() && !c.first_party() {
+                c.fail("scheduling.commands", "only first-party packages schedule host commands");
+            }
+            for (i, command) in s.commands.iter().enumerate() {
+                if command.command.is_empty() || !command.command.chars().all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_') {
+                    c.fail(format!("scheduling.commands[{i}].command"), "a host command's exact name");
+                }
+            }
         }
         if c.issues.is_empty() {
             Ok(())

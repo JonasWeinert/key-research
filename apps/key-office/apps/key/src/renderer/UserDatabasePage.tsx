@@ -888,7 +888,7 @@ export default function UserDatabasePage(
         </ContextMenu>
       )}
       {total !== undefined && client && savedView?.layout === "board" && <DatabaseBoard client={client} invoke={invoke} workspaceId={workspaceId} spec={spec} nested={!!spec.nested} focused={focused} on={on}
-        options={{ groupColumn: layoutOptions?.board?.groupColumn ?? "", hiddenGroups: layoutOptions?.board?.hiddenGroups ?? [], collapsedGroups: layoutOptions?.board?.collapsedGroups ?? [], properties: layoutOptions?.board?.properties ?? [] }}
+        options={{ groupColumn: layoutOptions?.board?.groupColumn ?? "", hiddenGroups: layoutOptions?.board?.hiddenGroups ?? [], collapsedGroups: layoutOptions?.board?.collapsedGroups ?? [], properties: layoutOptions?.board?.properties }}
         onOptions={board => saveView({ ...savedView, options: { ...(savedView.options as object ?? {}), board } })}
         onConfigure={() => setLayoutView(savedView)}
         onOpen={row => { void commands.rowPosition(client.databaseId, row.id, spec).then(index => setPeek({ id: row.id, index: index ?? 0 })).catch(() => reportError()); }} onError={() => reportError()} />}

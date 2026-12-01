@@ -28,7 +28,7 @@ export async function createTargetRow(workspaceId: string, databaseId: string, t
 
 /** A relation cell's editor: the link picker over Key's search, limited to the column's
  *  kinds or target database, with long relations paged in on request. */
-export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove, refs = [], allowAnchors = true, commitOnTab = true, disabled = false, cell, commitLabel }: {
+export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onSave, onCancel, onMove, refs = [], allowAnchors = true, commitOnTab = true, disabled = false, cell, commitLabel, footer, commitRef }: {
   cell?: { databaseId: string; rowId: string };
   column: DatabaseColumn; value: unknown; invoke: Invoke; workspaceId: string;
   onSave: (value: DatabaseRef[]) => void; onCancel: () => void; onMove: (shift: boolean) => void;
@@ -37,6 +37,7 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
   commitOnTab?: boolean;
   disabled?: boolean;
   commitLabel?: string;
+  footer?: boolean; commitRef?: { current: (() => void) | null };
 }) {
   const original = useRef(relationItems(value));
   const [loaded, setLoaded] = useState<DatabaseRef[]>(() => relationItems(value));
@@ -88,7 +89,7 @@ export function DatabaseRelationEditor({ column, value, invoke, workspaceId, onS
   };
   return <div className="key-db-cell-editor key-db-relation-editor">
     <LinkPicker invoke={invoke} workspaceId={workspaceId} label={`Find items for ${column.name}`} kinds={config.kinds} targetDatabase={config.targetDatabase}
-      allowAnchors={allowAnchors} selected={loaded} labels={labels} more={more} onLoadMore={cell ? () => void loadMore() : undefined} busy={busy || disabled} commitLabel={commitLabel}
+      allowAnchors={allowAnchors} selected={loaded} labels={labels} more={more} onLoadMore={cell ? () => void loadMore() : undefined} busy={busy || disabled} commitLabel={commitLabel} footer={footer} commitRef={commitRef}
       onCreate={config.targetDatabase ? { label: text => `New row “${text}”`, run: text => createTargetRow(workspaceId, config.targetDatabase!, text).catch(() => { toast("Could not create the row. Try again."); return undefined; }) } : undefined}
       onCancel={onCancel} onCommit={(chosen, how) => void commit(chosen, how.move)} />
   </div>;

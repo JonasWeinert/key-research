@@ -6,7 +6,7 @@
 // items leave at once. Another plugin can contribute a page beside the list (the activity
 // monitor, K3) as a settings page in the `plugins` window.
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { SegmentedTabs } from "@key-reader/ui/SegmentedTabs";
+import { OverflowTabs } from "@key/design-system/overflow";
 import { Icon, isIconName, type IconName } from "./icons";
 import { Group, Row } from "./Settings";
 import { settingsPages } from "./settings-catalog";
@@ -126,7 +126,7 @@ export default function PluginsSettings() {
     <>
       {extra.length > 0 && (
         <div className="kx-plugins-tabs">
-          <SegmentedTabs label="Plugins" size="small" value={tab} onChange={(id) => setTab(String(id))} tabs={[{ id: "plugins", label: "Plugins" }, ...extra.map((c) => ({ id: c.native.section, label: c.data.title }))]} />
+          <OverflowTabs label="Plugins" size="small" value={tab} onChange={(id) => setTab(String(id))} tabs={[{ id: "plugins", label: "Plugins" }, ...extra.map((c) => ({ id: c.native.section, label: c.data.title }))]} />
         </div>
       )}
       {page?.native.render ? (

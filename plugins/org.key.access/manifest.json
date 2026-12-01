@@ -1,0 +1,357 @@
+{
+  "manifestVersion": 1,
+  "id": "org.key.access",
+  "name": "Institutional access",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.key",
+    "name": "Key"
+  },
+  "description": "Full text through your library.",
+  "license": "LicenseRef-Key",
+  "layer": "app",
+  "keyApi": "^0.1",
+  "runtime": {
+    "kind": "rust",
+    "crate": "key-access"
+  },
+  "contributes": {
+    "actions": [
+      {
+        "name": "access.institution.list",
+        "title": "Find institutions",
+        "description": "Find institutions by name for their sign-in (SeamlessAccess); fewer than three letters find none.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "query": { "type": ["string", "null"] },
+            "locale": { "type": ["string", "null"] }
+          },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "institutions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entityId": { "type": "string" },
+                  "name": { "type": "string" },
+                  "domain": { "type": ["string", "null"] },
+                  "logo": { "type": ["string", "null"] }
+                },
+                "required": ["entityId", "name"]
+              }
+            }
+          },
+          "required": ["institutions"]
+        }
+      },
+      {
+        "name": "access.route.list",
+        "title": "Route an article through the institution",
+        "description": "The ordered ways to an article's address through the institution: its library proxy, the publisher's institutional sign-in, then the page as it is; with the publisher and the pause to keep between two fetches from it.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "url": { "type": "string" },
+            "institution": {
+              "type": ["object", "null"],
+              "properties": {
+                "entityId": { "type": "string" },
+                "name": { "type": "string" },
+                "domain": { "type": ["string", "null"] }
+              },
+              "required": ["entityId", "name"]
+            },
+            "proxy": { "type": ["object", "null"] },
+            "pace": { "type": ["object", "null"] }
+          },
+          "required": ["workspaceId", "url"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "target": { "type": ["string", "null"] },
+            "platform": { "type": ["object", "null"] },
+            "pdf": { "type": ["string", "null"] },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["proxy", "saml", "direct"] },
+                  "url": { "type": "string" },
+                  "label": { "type": "string" }
+                },
+                "required": ["kind", "url", "label"]
+              }
+            },
+            "pace": {
+              "type": "object",
+              "properties": { "min": { "type": "number" }, "max": { "type": "number" } },
+              "required": ["min", "max"]
+            }
+          },
+          "required": ["routes", "pace"]
+        }
+      },
+      {
+        "name": "access.platform.list",
+        "title": "List publisher platforms",
+        "description": "The publisher platforms Key knows, the default pauses between fetches and per publisher, and the institutional sign-in hosts a library proxy must never be applied to.",
+        "mutates": false,
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "platforms": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+                "required": ["id", "name"]
+              }
+            },
+            "pace": { "type": "object" },
+            "signInHosts": { "type": "array", "items": { "type": "string" } },
+            "signInEndpoints": { "type": "array" }
+          },
+          "required": ["platforms", "pace"]
+        }
+      },
+      {
+        "name": "access.status.get",
+        "title": "Read institutional access status",
+        "description": "Whether Find PDF can fetch through a browser now, whether the browser bridge is on, the browsers paired with the Key extension (connected or not, and whether one saves PDFs to Downloads), the supported browsers installed, and the saved access settings.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "listening": { "type": "boolean" },
+            "available": { "type": "boolean" },
+            "bridge": { "type": "boolean" },
+            "browsers": { "type": "array", "items": { "type": "object" } },
+            "installed": { "type": "array", "items": { "type": "object" } },
+            "settings": { "type": "object" }
+          },
+          "required": ["listening", "available", "browsers", "installed"]
+        }
+      },
+      {
+        "name": "access.publisher.retry",
+        "title": "Ask publishers again",
+        "description": "Forget which publishers are left alone after a refusal or an unanswered sign-in, so the next Find PDF asks them again.",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": { "type": "null" }
+      },
+      {
+        "name": "access.proxy.list",
+        "title": "List library proxies",
+        "description": "The person's own library proxies (found in Zotero and its browser connector), used first for the sites they cover.",
+        "mutates": false,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": { "proxies": { "type": "array", "items": { "type": "object" } } },
+          "required": ["proxies"]
+        }
+      },
+      {
+        "name": "access.proxy.prefs.set",
+        "title": "Change library proxy settings",
+        "description": "Change how Key's browser uses the person's library proxies: when (only where this network needs them, always or never), whether a page that asks for a sign-in reloads through one, whether proxies are noticed while browsing, the sites never sent through one, and whether Zotero's proxies are brought in again as it syncs.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "prefs": {
+              "type": "object",
+              "properties": {
+                "transparent": { "type": "boolean" },
+                "mode": { "type": "string", "enum": ["auto", "always", "never"] },
+                "autoReload": { "type": "boolean" },
+                "autoRecognize": { "type": "boolean" },
+                "excluded": { "type": "array", "items": { "type": "string" } },
+                "followZotero": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": ["workspaceId", "prefs"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "prefs": { "type": "object" },
+            "proxies": { "type": "array", "items": { "type": "object" } },
+            "networks": { "type": "array", "items": { "type": "object" } },
+            "network": { "type": ["object", "null"] }
+          },
+          "required": ["prefs", "proxies", "networks"]
+        }
+      },
+      {
+        "name": "access.proxy.save",
+        "title": "Save a library proxy",
+        "description": "Add a library proxy by its address scheme (EZproxy, OpenAthens or a link resolver), or change one the person has (its sites, when it is used, the campus domains where it is not).",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "proxy": { "type": "object" }
+          },
+          "required": ["workspaceId", "proxy"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "prefs": { "type": "object" },
+            "proxies": { "type": "array", "items": { "type": "object" } },
+            "networks": { "type": "array", "items": { "type": "object" } },
+            "network": { "type": ["object", "null"] }
+          },
+          "required": ["prefs", "proxies", "networks"]
+        }
+      },
+      {
+        "name": "access.proxy.remove",
+        "title": "Remove a library proxy",
+        "description": "Forget one of the person's library proxies; its sites load directly again.",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "id": { "type": "string" }
+          },
+          "required": ["workspaceId", "id"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "prefs": { "type": "object" },
+            "proxies": { "type": "array", "items": { "type": "object" } },
+            "networks": { "type": "array", "items": { "type": "object" } },
+            "network": { "type": ["object", "null"] }
+          },
+          "required": ["prefs", "proxies", "networks"]
+        }
+      },
+      {
+        "name": "access.proxy.network",
+        "title": "Change what a network learned about proxies",
+        "description": "Forget a network Key's browser learned about, or choose for one of its proxies or sites whether it loads directly or through the proxy there (no choice forgets what it learned).",
+        "mutates": true,
+        "personOnly": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": {
+            "workspaceId": { "type": "string" },
+            "op": { "type": "string", "enum": ["forget", "choose", "choose-site"] },
+            "id": { "type": "string" },
+            "proxyId": { "type": ["string", "null"] },
+            "host": { "type": ["string", "null"] },
+            "access": { "type": ["string", "null"], "enum": ["direct", "proxy", null] }
+          },
+          "required": ["workspaceId", "op", "id"],
+          "additionalProperties": false
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "prefs": { "type": "object" },
+            "proxies": { "type": "array", "items": { "type": "object" } },
+            "networks": { "type": "array", "items": { "type": "object" } },
+            "network": { "type": ["object", "null"] }
+          },
+          "required": ["prefs", "proxies", "networks"]
+        }
+      },
+      {
+        "name": "access.proxy.import",
+        "title": "Import library proxies from Zotero",
+        "description": "Look in Zotero and its browser connector for library proxies again and keep what is new (read only on Zotero's side).",
+        "mutates": true,
+        "target": "main",
+        "params": {
+          "type": "object",
+          "properties": { "workspaceId": { "type": "string" }, "follow": { "type": ["boolean", "null"] } },
+          "required": ["workspaceId"],
+          "additionalProperties": false
+        },
+        "result": { "type": "object" }
+      }
+    ],
+    "help": [
+      {
+        "id": "library-access",
+        "title": "Library access",
+        "summary": "Getting articles your library pays for: your institution, the Key extension in your browser, and the pause between articles.",
+        "explain": "access.what",
+        "keywords": "institution proxy sign-in openathens ezproxy shibboleth browser extension find pdf",
+        "order": 10
+      }
+    ]
+  },
+  "scheduling": {
+    "commands": [
+      { "command": "web_access_institutions", "slow": true },
+      { "command": "web_access_routes", "slow": true },
+      { "command": "web_access_platforms", "slow": true }
+    ]
+  },
+  "owns": {
+    "actions": [
+      "access.*"
+    ],
+    "crates": [
+      "key-access"
+    ]
+  }
+}

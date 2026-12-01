@@ -12,6 +12,7 @@
 import { shellUi } from "../../../apps/key-office/apps/key/src/renderer/actions-shell";
 import { libraryAction } from "../../../apps/key-office/apps/key/src/renderer/actions-library";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OverflowItem, OverflowToolbar } from "@key/design-system/overflow";
 import { EmptyState, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { Icon } from "../../../apps/key-office/apps/key/src/renderer/icons";
 import { bridge, type Source } from "../../../apps/key-office/apps/key/src/renderer/library-api";
@@ -961,31 +962,49 @@ function CompactHeader(props: StageProps & { stage: Stage; view: RecordView; rel
   const m = view.meta;
   const kw = summary.protocol.keywords;
   const [abstract, setAbstract] = useState(false);
+  // The tools give way to a More menu in a narrow pane; the header never wraps.
   return (
-    <header className="kx-rv-compact">
-      <div className="kx-rv-compact-main">
-        <h2 className="kx-rv-record-title" title={m.title}>
-          <Highlighted text={m.title || "Untitled"} include={kw.include} exclude={kw.exclude} />
-        </h2>
-        <p className="kx-rv-compact-sub">
-          {[m.authors.slice(0, 3).join("; ") + (m.authors.length > 3 ? " et al." : ""), m.journal, m.year].filter(Boolean).join(" · ")}
-          {view.batch && <span className="kx-rv-muted"> · {view.batch.name}</span>}
-        </p>
-        <Ids view={view} stage={stage} />
-      </div>
-      <div className="kx-rv-compact-tools">
+    <>
+      <header className="kx-rv-compact">
+        <div className="kx-rv-compact-main">
+          <h2 className="kx-rv-record-title" title={m.title}>
+            <Highlighted text={m.title || "Untitled"} include={kw.include} exclude={kw.exclude} />
+          </h2>
+          <p className="kx-rv-compact-sub">
+            {[m.authors.slice(0, 3).join("; ") + (m.authors.length > 3 ? " et al." : ""), m.journal, m.year].filter(Boolean).join(" · ")}
+            {view.batch && <span className="kx-rv-muted"> · {view.batch.name}</span>}
+          </p>
+          <Ids view={view} stage={stage} />
+        </div>
+        <OverflowToolbar label="Record tools" className="kx-rv-compact-tools">
+          {view.sourceId && (
+            <OverflowItem id="library" priority={2} label="In your library">
+              <Suspense fallback={null}>
+                <LibraryLink {...props} view={view} reload={props.reload} />
+              </Suspense>
+            </OverflowItem>
+          )}
+          {m.abstractText && (
+            <OverflowItem id="abstract" priority={1} label={abstract ? "Hide abstract" : "Abstract"}>
+              <Btn small quiet aria-expanded={abstract} onClick={() => setAbstract(!abstract)}>
+                Abstract
+              </Btn>
+            </OverflowItem>
+          )}
+          {view.hasFullText && (
+            <OverflowItem id="fulltext" priority={0} label="Full text actions">
+              <FullTextMenu {...props} />
+            </OverflowItem>
+          )}
+        </OverflowToolbar>
+      </header>
+      {!view.sourceId && (
         <Suspense fallback={null}>
           <LibraryLink {...props} view={view} reload={props.reload} />
         </Suspense>
-        {m.abstractText && (
-          <Btn small quiet aria-expanded={abstract} onClick={() => setAbstract(!abstract)}>
-            Abstract
-          </Btn>
-        )}
-        {view.hasFullText && <FullTextMenu {...props} />}
-      </div>
+      )}
       {abstract && <p className="kx-rv-compact-abstract">{m.abstractText}</p>}
-    </header>
+    </>
   );
 }
 

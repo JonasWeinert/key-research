@@ -51,11 +51,19 @@
 // `scheduler.usage`: the kernel's ledger, booking what a plugin's work used
 // (record {plugin, tokens} → null).
 //
+// `metadata.scholarAccess`: what institutional access (org.key.access, which routes an article
+// through the reader's institution itself) asks of the host:
+//   send {service: seamlessAccess|wugen|doiHandle, base, path, query: [[k, v]…], body?} →
+//     {status, body}: one request through web search's bounded client and its memory cache,
+//     the service redirectable to a local mock (KEY_WEB_SEAMLESSACCESS_URL, KEY_WEB_WUGEN_URL,
+//     KEY_WEB_DOI_URL; web_search/access.rs)
+//   directPdf {url} → the address of the article's PDF where its page's address gives it, or
+//     null (key-scholar-access, which Find PDF's open-access chain uses too)
+//
 // `bibtex.records`: records files read by key-biblio:
 //   read {content, fileName?} → {format (null when unknown), medline, records: [source input], warnings}
 use super::library_store::Library;
 use super::web_search::{self, StoreLibrary, WebSearch, filters::WebFilters, identifiers, library::Asked, openalex, types::WebResult};
-use crate::ipc::Output;
 use std::path::PathBuf;
 use key_plugin::{Service, ServiceError};
 use key_safe_http::CancellationToken;
@@ -138,6 +146,30 @@ pub fn metadata_openalex(library: Arc<Library>) -> Service {
             Ok(serde_json::to_value(notice).unwrap_or(Json::Null))
         }
         other => Err(missing("metadata.openalex", other)),
+    })
+}
+
+pub fn scholar_access(web: Arc<WebSearch>) -> Service {
+    Arc::new(move |method: &str, args: &Json| match method {
+        "send" => {
+            let query: Vec<(String, String)> = args["query"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_str()?.to_string())))
+                .collect();
+            let asked = web_search::access::Asked {
+                service: text(args, "service")?,
+                base: text(args, "base")?,
+                path: args["path"].as_str().unwrap_or_default(),
+                query: &query,
+                body: args["body"].as_str().map(str::as_bytes),
+            };
+            let (status, body) = web_search::access::send(&web, &asked)?;
+            Ok(json!({ "status": status, "body": String::from_utf8_lossy(&body) }))
+        }
+        "directPdf" => Ok(json!(key_scholar_access::direct_pdf(text(args, "url")?))),
+        other => Err(missing("metadata.scholarAccess", other)),
     })
 }
 

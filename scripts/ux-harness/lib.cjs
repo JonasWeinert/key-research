@@ -89,10 +89,20 @@ async function launchApp({ width = 1440, height = 900 } = {}) {
 }
 
 async function setSize(ctx, width, height = 900) {
-  await ctx.app.evaluate(({ BrowserWindow }, [w, h]) => {
-    const win = BrowserWindow.getAllWindows()[0];
-    win.setContentSize(w, h);
-  }, [width, height]);
+  // Right after launch the main process can drop the evaluation ("Resulting promise was garbage
+  // collected"); try again rather than lose the run.
+  for (let i = 0; ; i++) {
+    try {
+      await ctx.app.evaluate(({ BrowserWindow }, [w, h]) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        win.setContentSize(w, h);
+      }, [width, height]);
+      break;
+    } catch (e) {
+      if (i >= 4 || !/garbage collected/.test(String(e))) throw e;
+      await wait(500);
+    }
+  }
   await until(async () => (await ctx.shell.evaluate(([w, h]) => innerWidth === w && innerHeight === h, [width, height])) || null, `window ${width}x${height}`, 8000).catch(() => {});
   await wait(250);
 }

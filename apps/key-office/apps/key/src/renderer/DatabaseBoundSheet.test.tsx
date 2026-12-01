@@ -17,7 +17,7 @@ it("closes immediately and reports a failed bound-row write", async () => {
   const pending = new Promise<void>((_, fail) => { reject = fail; });
   const close = vi.fn(); const save = vi.fn(() => pending); const invoke: Invoke = async <T,>() => null as T;
   await act(async () => root.render(<DatabaseBoundSheet invoke={withDatabaseActions(invoke)} workspaceId="w" onSave={save} onClose={close} />));
-  await act(async () => { host.querySelector("button")!.click(); });
+  await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Choose")!.click(); });
   expect(close).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledWith([{ kind: "source", id: "s" }]);
   await act(async () => { reject(new Error("failed")); });

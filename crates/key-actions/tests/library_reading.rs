@@ -1,3 +1,5 @@
+//! Related sources' actions (reading status moved to org.key.reading's manifest:
+//! plugins/org.key.reading/crates/key-reading/tests/actions.rs).
 use key_actions::{ErrorCode, prepare};
 use serde_json::{Value, json};
 fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
@@ -5,53 +7,8 @@ fn call(name: &str, mut args: Value) -> key_actions::PreparedCall {
     prepare(name, args).unwrap()
 }
 #[test]
-fn reading_and_related_actions_preserve_ids_hashes_and_exact_optional_values() {
+fn related_actions_preserve_ids_and_exact_optional_values() {
     for (name, command, args) in [
-        (
-            "library.reading.get",
-            "store_reading",
-            json!({"id":"hash-or-id"}),
-        ),
-        (
-            "library.reading.event",
-            "store_reading_event",
-            json!({"id":"hash","kind":"open","page":0,"pageCount":3}),
-        ),
-        (
-            "library.reading.event",
-            "store_reading_event",
-            json!({"id":"hash","kind":null,"page":-1,"pageCount":null}),
-        ),
-        (
-            "library.reading.event",
-            "store_reading_event",
-            json!({"id":"hash","kind":"custom"}),
-        ),
-        (
-            "library.reading.set",
-            "store_set_reading_status",
-            json!({"ids":["b","a","b"],"status":"unread"}),
-        ),
-        (
-            "library.reading.set",
-            "store_set_reading_status",
-            json!({"ids":[],"status":"reading"}),
-        ),
-        (
-            "library.reading.set",
-            "store_set_reading_status",
-            json!({"ids":[],"status":"read"}),
-        ),
-        (
-            "library.reading.set",
-            "store_set_reading_status",
-            json!({"ids":["a"],"status":null}),
-        ),
-        (
-            "library.reading.set",
-            "store_set_reading_status",
-            json!({"ids":["a"]}),
-        ),
         ("library.relation.list", "store_related", json!({"id":"a"})),
         (
             "library.relation.link",
@@ -76,17 +33,8 @@ fn reading_and_related_actions_preserve_ids_hashes_and_exact_optional_values() {
     }
 }
 #[test]
-fn reading_and_related_actions_reject_malformed_inputs_before_dispatch() {
+fn related_actions_reject_malformed_inputs_before_dispatch() {
     for (name, args) in [
-        ("library.reading.get", json!({"id":3})),
-        ("library.reading.get", json!({"id":"a","current":true})),
-        ("library.reading.event", json!({"id":"a","page":0.5})),
-        ("library.reading.event", json!({"id":"a","pageCount":"3"})),
-        (
-            "library.reading.set",
-            json!({"ids":["a"],"status":"finished"}),
-        ),
-        ("library.reading.set", json!({"ids":[false]})),
         ("library.relation.link", json!({"a":"a"})),
         ("library.relation.link", json!({"a":"a","b":"b","linked":0})),
     ] {

@@ -10,10 +10,16 @@ import { FormulaValue } from "./formula-display";
 import { indexLabel } from "./SourceInspector";
 import { ZoteroMark, isZoteroSource } from "./zotero-marks";
 import type { Invoke, ZoteroSyncStatus } from "./library-api";
-import { ReadingStatusControl, STATUS_LABEL, statusOf } from "./reading-ui";
+import type { ReadingUi } from "../../../../../../plugins/org.key.reading/ui/api";
 import { useSeam } from "./contributions/seams";
 import type { FillUi } from "../../../../../../plugins/org.key.fill/ui/api";
 import { useThumbnail } from "./thumbnails";
+
+/** A source's reading status as the library stores it (`readState`; none is unread), shown as
+ *  text; the reading list (org.key.reading) makes it a control while it is on. */
+type ReadState = "unread" | "reading" | "read";
+const STATUS_LABEL: Record<ReadState, string> = { unread: "Unread", reading: "In progress", read: "Read" };
+const statusOf = (source: Pick<Source, "readState">): ReadState => (source.readState === "reading" || source.readState === "read" ? source.readState : "unread");
 
 export const SOURCE_SORTS: [string, string][] = [
   ["added", "Date added"],
@@ -69,6 +75,8 @@ export function useSourceColumns({
 }): DatabaseColumn<Source>[] {
   // Handlers change every render; the columns only when what they show changes.
   const latest = useRef({ onCommit, onEditProperty });
+  // The Status column's control is the reading list's (org.key.reading); text while it is off.
+  const Control = useSeam<ReadingUi>("org.key.reading.status")?.StatusControl;
   latest.current = { onCommit, onEditProperty };
   return useMemo(() => {
     const names = new Map(collections.map((c) => [c.id, c.name]));
@@ -113,7 +121,7 @@ export function useSourceColumns({
         hidden: true,
         sortField: "status",
         render: (s) =>
-          reading ? <ReadingStatusControl invoke={reading.invoke} workspaceId={reading.workspaceId} ids={[s.id]} status={statusOf(s)} /> : STATUS_LABEL[statusOf(s)],
+          reading && Control ? <Control invoke={reading.invoke} workspaceId={reading.workspaceId} ids={[s.id]} status={statusOf(s)} /> : STATUS_LABEL[statusOf(s)],
       },
       { id: "lastRead", label: "Last read", width: 100, hidden: true, sortField: "lastRead", render: (s) => <span className="kx-cell-muted">{s.lastReadAt ? relativeDate(s.lastReadAt) : ""}</span> },
     ];
@@ -129,7 +137,7 @@ export function useSourceColumns({
       render: (s) => <PropertyCell definition={d} source={s} onCommit={(value) => latest.current.onCommit(s, d.name, value)} />,
     }));
     return [...builtIn, ...properties];
-  }, [definitions, collections, zotero, reading?.invoke, reading?.workspaceId]);
+  }, [definitions, collections, zotero, reading?.invoke, reading?.workspaceId, Control]);
 }
 
 /** Older libraries remembered their shown properties separately; they become shown columns. */
