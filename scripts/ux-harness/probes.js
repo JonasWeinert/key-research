@@ -159,12 +159,13 @@
       if (!el.matches(INTERACTIVE) && !el.matches("h1,h2,h3,p,span,label")) continue;
       const r = el.getBoundingClientRect();
       if (r.right > rootRect.right + 2 && r.left < rootRect.right && !el.closest("[role=menu], [role=dialog], .kx-menu, [class*=popover]")) {
-        let clippedBy = null;
+        // The tightest clip on the way up (a cell clips its text, the table clips the cell).
+        let cr = null;
         for (let n = el.parentElement; n && n !== root.parentElement; n = n.parentElement) {
-          const o = getComputedStyle(n).overflowX;
-          if (o !== "visible") { clippedBy = n; break; }
+          if (getComputedStyle(n).overflowX === "visible") continue;
+          const r2 = n.getBoundingClientRect();
+          if (!cr || r2.right < cr.right) cr = r2;
         }
-        const cr = clippedBy?.getBoundingClientRect();
         // Clipped by a box that itself ends inside the pane (a row's text, a table that scrolls
         // sideways): not visible past the pane, so not a finding.
         if (!cr || cr.right > rootRect.right + 2) out.outside.push({ ...describe(el), by: Math.round(r.right - rootRect.right) });
