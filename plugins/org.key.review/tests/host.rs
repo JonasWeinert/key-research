@@ -35,6 +35,12 @@ mod tests {
             let ann = legacy("store_database_window", json!({"databaseId": records, "view": {"viewer": "ann"}, "offset": 0, "limit": 10}));
             let cell = ann["rows"].as_array().unwrap().iter().find(|r| r["id"] == row).unwrap()["cells"]["tiab"].clone();
             assert_eq!(cell, json!({"ann":"in","$hidden":1}));
+            // So does the row opened on its own; without a viewer every entry is hidden, and the
+            // lead (the column reveals to leads and arbiters) sees both.
+            let one = |viewer: Value| legacy("store_database_row", json!({"databaseId": records, "rowId": row, "viewer": viewer}))["cells"]["tiab"].clone();
+            assert_eq!(one(json!("ann")), json!({"ann":"in","$hidden":1}));
+            assert_eq!(one(Value::Null), json!({"$hidden":2}));
+            assert_eq!(one(json!("lead")), json!({"ann":"in","bob":"out"}));
             let history = run("review.history", json!({"reviewId":review,"rowId":row}));
             let actors: Vec<&str> = history.as_array().unwrap().iter().map(|h| h["actor"].as_str().unwrap()).collect();
             assert_eq!(actors, ["ann", "bob"]);

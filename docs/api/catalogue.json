@@ -8816,7 +8816,7 @@
       "contexts": [
         "workspace"
       ],
-      "description": "Read an explicit row with its cells, body and parent, or null when there is none.",
+      "description": "Read an explicit row with its cells, body and parent, or null when there is none. Blind person cells show only the viewer's own entry (others counted) unless the column reveals them to the viewer.",
       "kinds": [
         "library"
       ],
@@ -8829,6 +8829,9 @@
             "type": "string"
           },
           "rowId": {
+            "type": "string"
+          },
+          "viewer": {
             "type": "string"
           },
           "workspaceId": {

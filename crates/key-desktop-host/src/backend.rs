@@ -3343,7 +3343,7 @@ impl Host {
                     "store_database_delete" => json_output(self.user_databases.delete(store, library, &arg::<String>(args, "databaseId")?)?),
                     "store_database_row" => {
                         let id: String = arg(args, "databaseId")?;
-                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?)?)
+                        json_output(self.user_databases.row(store, library, &id, &arg::<String>(args, "rowId")?, arg::<Option<String>>(args, "viewer")?.as_deref())?)
                     }
                     _ => unreachable!(),
                 }

@@ -1358,6 +1358,7 @@ impl Lifecycle {
         library: &key_library::Library,
         database_id: &str,
         row_id: &str,
+        viewer: Option<&str>,
     ) -> Result<Option<key_store::databases::DatabaseRow>, String> {
         let _guard = self
             .0
@@ -1396,6 +1397,9 @@ impl Lifecycle {
         } else {
             hydrate_lookups(store, library, &schema, std::slice::from_mut(&mut public))?;
         }
+        // A row opened on its own shows blind person cells as a window does: the viewer's own
+        // entry (everyone's to those the column reveals to), the others counted, never read.
+        key_store::databases::mask_person_cells(&schema, &mut public.cells, viewer.unwrap_or(""));
         row.cells = public.cells;
         Ok(Some(row))
     }
@@ -1863,7 +1867,7 @@ mod tests {
         let sort = ViewSpec { sorts: vec![ViewSort { column: "formula".into(), descending: false }], ..Default::default() };
         let first = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
         assert_eq!(first.rows.iter().map(|row| (row.id.as_str(), row.cells["formula"].clone())).collect::<Vec<_>>(), vec![("b", json!(2022)), ("a", json!(2024))]);
-        assert_eq!(lifecycle.row(&store, &library, &table.id, "a").unwrap().unwrap().cells["formula"], json!(2024));
+        assert_eq!(lifecycle.row(&store, &library, &table.id, "a", None).unwrap().unwrap().cells["formula"], json!(2024));
         store.update_source(&a.id, json!({"year":2010}).as_object().unwrap()).unwrap();
         crate::events::library_changed();
         let updated = lifecycle.window(&store, &library, &table.id, &sort, 0, 2).unwrap();
@@ -3014,7 +3018,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             lifecycle
-                .row(&store, &library, &record.id, &row.id)
+                .row(&store, &library, &record.id, &row.id, None)
                 .unwrap()
                 .unwrap()
                 .body,
@@ -3192,7 +3196,7 @@ mod tests {
         );
         assert_eq!(
             lifecycle
-                .row(&store, &library, &table.id, "r")
+                .row(&store, &library, &table.id, "r", None)
                 .unwrap()
                 .unwrap()
                 .body,
@@ -3514,7 +3518,7 @@ mod tests {
         assert_eq!(result.rows[0].cells["status"], "waiting");
         assert_eq!(result.rows[0].cells["body"], "workspace body");
         let full = lifecycle
-            .row(&store, &library, &table.id, &result.rows[0].id)
+            .row(&store, &library, &table.id, &result.rows[0].id, None)
             .unwrap()
             .unwrap();
         assert_eq!(full.cells["name"], "Alpha");

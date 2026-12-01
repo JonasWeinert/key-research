@@ -156,7 +156,7 @@ An MCP tool is named after its action with each `.` replaced by `_` (`library.so
 | `database.window` | `database_window` | desktop | read | Read rows offset..offset+limit of a database as the view spec filters, sorts, groups, searches and nests them, with group counts and resolved references. group reads that one group's rows instead. |
 | `database.rowIds` | `database_rowIds` | desktop | read | List the ids of rows offset..offset+limit in the view's order, with the database revision. |
 | `database.rowPosition` | `database_rowPosition` | desktop | read | Find an explicit row's zero-based position in the view, or null when the view does not show it. |
-| `database.row` | `database_row` | desktop | read | Read an explicit row with its cells, body and parent, or null when there is none. |
+| `database.row` | `database_row` | desktop | read | Read an explicit row with its cells, body and parent, or null when there is none. Blind person cells show only the viewer's own entry (others counted) unless the column reveals them to the viewer. |
 | `database.cellRefs` | `database_cellRefs` | desktop | read | Read references offset..offset+limit of an explicit row's relation cell, resolved, with the total. |
 | `database.resolve` | `database_resolve` | desktop | read | Resolve explicit item references (kind, id, optional anchor) to their titles, existence and anchor labels, in order. |
 | `database.suggestions` | `database_suggestions` | desktop | read | Read a window of an explicit database's rows whose title matches the search, with its title column. |
