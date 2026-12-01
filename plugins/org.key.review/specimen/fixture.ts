@@ -266,6 +266,8 @@ export function reviewActions(databases: (name: string, params: Record<string, u
         return { suggestions: [{ domain: "inconsistency", down: 1, why: "I² = 64% with τ² = 0.07; the prediction interval crosses no effect." }, { domain: "imprecision", down: 0, why: "2,941 participants; the confidence interval excludes no effect." }], certainty: { level: "moderate", label: "Moderate", start: "high", down: 1, up: 0 } };
       case "review.grade.list":
         return [{ analysisId: "a1", rating: { outcome: "Pain at 12 weeks", design: "randomised", down: { riskOfBias: 1 }, up: {}, reasons: { riskOfBias: "Most weight from trials with some concerns about blinding of participants." } } }];
+      case "review.links.forSource":
+        return [{ reviewId: spec.id, title: spec.title, rowId: "r25", stage: "included", decision: "in" }];
       case "review.output.render":
       case "review.output.insert":
         return out(p.output as Record<string, unknown>);

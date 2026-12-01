@@ -46,10 +46,10 @@ const sheet: SheetRequest | undefined = !sheetKind
 
 function Entry() {
   const which = q.get("entry");
-  if (which === "new") setTimeout(() => newReview("specimen"));
-  if (which === "send") setTimeout(() => sendToReview("specimen", ["src-1", "src-2", "src-3"]));
+  if (which === "new") setTimeout(() => newReview("specimen"), 300);
+  if (which === "send") setTimeout(() => sendToReview("specimen", ["src-1", "src-2", "src-3"]), 300);
   return (
-    <div className="kx-review-specimen-entry">
+    <div className="key-shell key-ui-root" style={{ display: "flex", height: "100vh" }}>
       <aside className="kx-sidebar" style={{ width: 240, padding: 8 }}>
         <ReviewsRow workspaceId="specimen" currentId={spec.id} />
       </aside>
