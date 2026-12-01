@@ -81,6 +81,19 @@ it("draws an open file or terminal tab as turned off, and its content again when
   host.remove();
 });
 
+it("lists its Help topics, with their explanations, only while it is on", async () => {
+  const { helpTopics } = await import("../../../apps/key-office/apps/key/src/renderer/contributions/help");
+  const { helpEntry } = await import("../../../apps/key-office/apps/key/src/renderer/help-content");
+  const ours = () => helpTopics.all().filter((t) => t.owner === FILES).map((t) => t.data.id);
+  expect(ours()).toEqual(["linked-folders", "terminal"]);
+  expect(helpEntry("files.linked")).toMatchObject({ title: "Linked folders" });
+  expect(helpEntry("files.terminal")).toMatchObject({ title: "The terminal" });
+  await kernelPlugins.setEnabled({ pluginId: FILES, enabled: false });
+  expect(ours()).toEqual([]);
+  await kernelPlugins.setEnabled({ pluginId: FILES, enabled: true });
+  expect(ours()).toEqual(["linked-folders", "terminal"]);
+});
+
 it("draws the sidebar's linked folders only while Files is on", async () => {
   const host = document.createElement("div");
   document.body.append(host);

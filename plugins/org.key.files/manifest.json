@@ -1005,6 +1005,24 @@
           "type": "null"
         }
       }
+    ],
+    "help": [
+      {
+        "id": "linked-folders",
+        "title": "Linked folders",
+        "summary": "Folders elsewhere on your Mac in the sidebar: their files edited in place, watched, searchable and linkable.",
+        "explain": "files.linked",
+        "keywords": "linked folders files folder watch track index search editor code text markdown",
+        "order": 10
+      },
+      {
+        "id": "terminal",
+        "title": "The terminal",
+        "summary": "A shell in a linked folder, and running a script with the folder's environments.",
+        "explain": "files.terminal",
+        "keywords": "terminal shell run script python r julia environment venv conda",
+        "order": 20
+      }
     ]
   }
 }
