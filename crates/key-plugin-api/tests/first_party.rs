@@ -4,20 +4,32 @@ use std::path::PathBuf;
 
 #[test]
 fn first_party_manifests_are_valid() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/first-party");
-    let mut ids = Vec::new();
-    for entry in std::fs::read_dir(&dir).unwrap() {
+    let plugins = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    // The areas not moved yet (first-party/<id>.json) and the plugin packages (<id>/manifest.json).
+    let mut files: Vec<(PathBuf, String)> = Vec::new();
+    for entry in std::fs::read_dir(plugins.join("first-party")).unwrap() {
         let path = entry.unwrap().path();
-        if path.extension().is_none_or(|e| e != "json") {
-            continue;
+        if path.extension().is_some_and(|e| e == "json") {
+            let id = path.file_stem().unwrap().to_str().unwrap().to_string();
+            files.push((path, id));
         }
+    }
+    for entry in std::fs::read_dir(&plugins).unwrap() {
+        let dir = entry.unwrap().path();
+        let name = dir.file_name().unwrap().to_str().unwrap().to_string();
+        if name.starts_with("org.key.") && dir.join("manifest.json").is_file() {
+            files.push((dir.join("manifest.json"), name));
+        }
+    }
+    let mut ids = Vec::new();
+    for (path, id) in files {
         let text = std::fs::read_to_string(&path).unwrap();
         let manifest: Manifest =
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         if let Err(issues) = manifest.validate() {
             panic!("{}: {issues:?}", path.display());
         }
-        assert_eq!(path.file_stem().unwrap().to_str().unwrap(), manifest.id);
+        assert_eq!(id, manifest.id);
         assert!(manifest.owns.is_some(), "{} owns nothing", manifest.id);
         ids.push((manifest.id, manifest.layer));
     }
