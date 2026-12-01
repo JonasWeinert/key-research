@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
 import { GlobalDrawerHost } from "./GlobalDrawer";
 import { HelpTopicHost, openHelpTopic } from "./contributions/help";
-import "../../../../../../plugins/org.key.review/ui/help-review";
-import "../../../../../../plugins/org.key.feeds/ui/help";
+// The packages load as the shell loads them, with their explanations and topics.
+import "./plugin-index";
 import "@key/design-system/styles.css";
 import "./chrome-tokens.css";
 import "./native.css";

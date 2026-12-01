@@ -93,7 +93,7 @@ function TopicSheet({ topic, onClose }: { topic: Contributed<HelpTopicData, unde
             </section>
           )}
         </div>
-        <SheetFooter><Button type="button" variant="primary" onClick={onClose}>Done</Button></SheetFooter>
+        <SheetFooter><Button type="button" variant="primary" autoFocus onClick={onClose}>Done</Button></SheetFooter>
       </div>
     </GlobalDrawer>
   );
