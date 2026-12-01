@@ -226,7 +226,7 @@ export class ActionCatalogueService {
       // there, not in a workspace host. A database's residency still runs in its host, which
       // reports it to the kernel.
       if (decision.owner === "org.key.kernel" && name.startsWith("scheduler.") && name !== "scheduler.residency.set") {
-        try { return await this.kernel().scheduler.action<T>(name, params); }
+        try { return await this.kernel().scheduler.action<T>(name, params, caller); }
         catch (error) {
           // The kernel checks the closed input as the host did, and answers its code.
           const coded = /^(invalid_params|unknown_action|not_found): ([\s\S]*)$/.exec(error instanceof Error ? error.message : String(error));

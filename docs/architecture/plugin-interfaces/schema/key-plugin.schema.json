@@ -2815,6 +2815,14 @@
             "null"
           ],
           "description": "Extra conditions, e.g. `power.onBattery == false && network.online`."
+        },
+        "grace": {
+          "$ref": "#/$defs/JobGrace",
+          "description": "How long a due job waits for the person to step away before it runs anyway."
+        },
+        "scope": {
+          "$ref": "#/$defs/JobScope",
+          "description": "Where it runs: in each running workspace (default), or once for the app (main-side\nactions that look after every workspace themselves)."
         }
       },
       "required": [
@@ -2823,6 +2831,33 @@
         "everySecs"
       ],
       "description": "The kernel wakes the plugin to run `action` on this cadence, at `class` or lower."
+    },
+    "JobGrace": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "default",
+          "description": "Half its period, at least a minute, at most six hours (four times as long on battery)."
+        },
+        {
+          "type": "string",
+          "const": "period",
+          "description": "One period (four on battery), for a job that runs more often than once a minute and\nshould keep near its pace."
+        },
+        {
+          "type": "string",
+          "const": "none",
+          "description": "None: it runs as soon as it is due, like a timer, whatever the person or the Mac is\ndoing (only a pause the person sets holds it). For quick syncs that ran on timers."
+        }
+      ],
+      "description": "A due job's wait while the person is using the Mac."
+    },
+    "JobScope": {
+      "type": "string",
+      "enum": [
+        "workspace",
+        "app"
+      ]
     },
     "Distribution": {
       "type": "object",

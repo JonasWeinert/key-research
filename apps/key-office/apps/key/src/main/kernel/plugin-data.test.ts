@@ -42,6 +42,52 @@ describe("plugin data lifecycle", () => {
   });
 });
 
+describe("app jobs and runs asked for now", () => {
+  it("runs an app job once, without a workspace, beside the others, and reports its pace", async () => {
+    const jobs: { plugin: string; job: string; action: string; class: string; scope?: "app" | "workspace" }[] = [
+      { plugin: "org.key.endnote", job: "sync", action: "library.endnote.syncAll", class: "background", scope: "app" },
+      { plugin: "org.key.feeds", job: "poll", action: "feeds.poll", class: "background" },
+    ];
+    const { kernel, runAs, lifecycle } = fixture(jobs as never);
+    let finish!: (value: unknown) => void;
+    runAs.mockImplementation(async (_caller: unknown, name: string) => (name === "library.endnote.syncAll" ? new Promise((r) => { finish = r; }) : {}));
+    expect(await lifecycle.runJobs()).toBe(2);
+    expect(runAs).toHaveBeenCalledWith({ kind: "plugin", pluginId: "org.key.endnote" }, "library.endnote.syncAll", {}, { background: true, priority: "idle" });
+    expect(runAs.mock.calls.filter((c) => c[1] === "library.endnote.syncAll")).toHaveLength(1);
+    // The workspace job ran in both workspaces while the app job still runs.
+    expect(runAs.mock.calls.filter((c) => c[1] === "feeds.poll")).toHaveLength(2);
+    expect(kernel.jobDone).toHaveBeenCalledWith("org.key.feeds", "poll", true, undefined);
+    expect(kernel.jobDone).not.toHaveBeenCalledWith("org.key.endnote", "sync", expect.anything(), expect.anything());
+    finish({ synced: 1, nextRunInMs: 45_000 });
+    await vi.waitFor(() => expect(kernel.jobDone).toHaveBeenCalledWith("org.key.endnote", "sync", true, 45_000));
+  });
+  it("asks the ledger at once when woken, and once more after a round in progress", async () => {
+    vi.useFakeTimers();
+    const { kernel, lifecycle } = fixture([]);
+    lifecycle.start();
+    // The first ask comes within a second of start.
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(kernel.jobsDue).toHaveBeenCalledTimes(1);
+    lifecycle.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kernel.jobsDue).toHaveBeenCalledTimes(2);
+    // Woken twice during a round: one more round after it, not two.
+    let release!: () => void;
+    kernel.jobsDue.mockImplementationOnce(() => new Promise((r) => { release = () => r({ jobs: [], nextInMs: 15_000 }); }));
+    lifecycle.wake();
+    lifecycle.wake();
+    lifecycle.wake();
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kernel.jobsDue).toHaveBeenCalledTimes(4);
+    lifecycle.stop();
+    lifecycle.wake();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(kernel.jobsDue).toHaveBeenCalledTimes(4);
+    vi.useRealTimers();
+  });
+});
+
 describe("the due-jobs poll", () => {
   it("asks again when the ledger says the next job is due, between a second and a minute", async () => {
     expect(nextPollMs(15_000, 60_000)).toBe(15_000);

@@ -3930,6 +3930,8 @@ else
         onUp: () => { notify("info", "Key's kernel restarted. Actions run again."); void bus.flush(); },
         onEvent: (name, result) => {
           if (schedulerBridge?.kernelEvent(name, result)) return;
+          // A plugin asked to run its job now (a window got focus): the due jobs run at once.
+          if (name === "scheduler.jobs.wake") { pluginData?.wake(); return; }
           themes.kernelEvent(name);
           // A revoked API client: a live event, so the local API closes its streams.
           if (name === "client.revoked") { bus.live("client.revoked", result); return; }

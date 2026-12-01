@@ -85,6 +85,17 @@ fn reports_and_controls_reach_the_one_ledger_and_every_host_hears_what_is_held()
     assert_eq!(h.kernel.held_state()["held"], json!(["org.key.metadata"]));
     serve(&mut h, &[("scheduler.action", json!({"name": "scheduler.plugin.resume", "params": {"plugin": "org.key.metadata"}}))]);
     assert_eq!(h.kernel.held_state()["held"], json!([]));
+    // Run a job now: the calling plugin's own (main passes the caller), never anyone else's.
+    let out = serve(&mut h, &[
+        ("scheduler.action", json!({"name": "scheduler.job.run", "params": {"job": "inboxPurge"}, "caller": {"kind": "plugin", "pluginId": "org.key.library"}})),
+        ("scheduler.action", json!({"name": "scheduler.job.run", "params": {"job": "inboxPurge"}})),
+        ("scheduler.action", json!({"name": "scheduler.job.run", "params": {"job": "inboxPurge"}, "caller": {"kind": "plugin", "pluginId": "org.key.notes"}})),
+    ]);
+    let reply = |id: u64| out.iter().find(|f| f["id"] == id).cloned().unwrap();
+    assert_eq!(reply(1)["result"]["queued"], true, "{out:?}");
+    assert!(out.iter().any(|f| f["event"] == "scheduler.jobs.wake"));
+    assert_eq!(reply(2)["ok"], false, "only a plugin asks");
+    assert_eq!(reply(3)["ok"], false, "notes has no such job");
 }
 
 /// Smoke runs' shorter job cadence: taken only in test mode, never from the environment of a
