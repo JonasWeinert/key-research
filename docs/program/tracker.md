@@ -714,12 +714,12 @@ and main's 240 → 231 after it (18 gone, 9 re-labelled; 0 entries name org.key.
 
 | Item | Status |
 |---|---|
-| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | lead to confirm |
-| `key-files` stays kernel (layer map: file storage and handles) though run and terminal code is only files'; moving `run.rs`, `environments.rs` and `terminal.rs` into the package would leave the kernel crate as storage only | lead to decide |
-| `scheduler_host.rs` still books `file_` and `store_linked_` to org.key.files (and `store_file_` to it, though file names are the library's now) | later |
+| What `org.key.files.json` owned but is the library's (file names and mirror, Settings › Files, Rename file…, Markdown export, window drop, tracked-file sheet, `actions-files.ts`, the source move and its actions) moved to `org.key.library`; the seam is `org.key.library.sourceMove` (literature, web). Layer baseline carries those files' existing imports under the library's name | confirmed |
+| `key-files` split (lead: native OS interfaces are the kernel's, features plugins): the kernel keeps storage, confinement and the raw PTY (`pty.rs`, 3 tests); the terminal registry, run plans and environments moved into `key-linked-files` (`terminals.rs`, `runner.rs`, `environments.rs`, their tests, plus close-all) | done |
+| Scheduling: files' manifest declares all 23 of its commands and the library's manifest its `store_file_*` commands and `workspace_scan_linked_folder`, with the classes and slow flags the host's tables gave them; `priority.rs` and `scheduler_host.rs` dropped those entries (tests in both) | done |
 | The terminal view's icon was `terminal`, which is no glyph: a turned-off terminal tab would have thrown; it is `display` now (no surface drew it before) | done |
-| Pre-existing: on a narrow file page the "Terminal" button is clipped under "Open in…" (shell-files baseline shows it); left as it was for the zero-pixel move | UX follow-up |
-| Linked folders have no Help topic (other packages added one) | later |
+| The linked-file page's "Terminal" was a 26 px icon button holding a word, drawn under "Open in…". The page's actions are an `OverflowToolbar` now (Terminal with an icon, collapsing to it, then Open in and the size line leave for More on a narrow page); pixels: only that region of `shell-files` changed (366/371 px, light and dark), new `shell-files-800` | done |
+| Help topics "Linked folders" and "The terminal" (`ui/help.ts`, manifest `contributes.help`); they leave with the plugin (`disable.test.tsx`) | done |
 
 ## Verify with the user (signed in, real Chrome or real app)
 
