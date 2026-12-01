@@ -174,6 +174,8 @@ export const wantsPdf = (s: Pick<Source, "filePath"> & { kind?: string }) => !s.
 /** `org.key.pdf.find`: finding PDFs for sources, for other plugins (a database search's results). */
 export interface PdfFinder {
   findPdfs: typeof findPdfs;
+  /** Find PDF for a source just added (a web result's), as the library does after adding. */
+  findPdfAfterAdd: typeof findPdfAfterAdd;
 }
 
 export async function findPdfs(invoke: Invoke, workspaceId: string, sources: (Pick<Source, "id" | "title" | "filePath"> & { kind?: string })[]) {

@@ -7,14 +7,13 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import * as host from "./test-action-host";
-import { openWebLink } from "./web-search";
+import { openWebLink } from "../../../../../../plugins/org.key.web/ui/web-search";
 import { browseForPdf } from "./find-pdf";
 import { openMediaSource } from "../../../../../../plugins/org.key.media/ui/media-open";
-import { toggleWebPanel } from "./web-page-open";
+import { toggleWebPanel } from "../../../../../../plugins/org.key.web/ui/web-page-open";
 import { openDocumentFile, openFile } from "./office/open";
 import { filePage } from "./office/integration";
 import { addDocuments } from "./workspace-files";
-import OpenIn from "./files/OpenIn";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const strict = host.strictActions;
@@ -112,13 +111,4 @@ it("copies dropped documents into the workspace with the person's tracked-file c
   const result = await addDocuments(ws, ["/in/x.docx", "/in/skip.png"], { folderId: "f1", dir: "sub", label: "Drafts" }, { tracked: "copy", open: false, quiet: true });
   expect(result?.added).toHaveLength(1);
   expect(comparable(sent)).toEqual([["workspace-add-files", { workspaceId: ws, paths: ["/in/x.docx"], folderId: "f1", dir: "sub", tracked: "copy", open: false }]]);
-});
-
-it("lists the applications for a file and opens it in the one chosen", async () => {
-  await act(async () => root.render(<OpenIn path="/w/notes.md" />)); await settle();
-  const select = container.querySelector("select")!;
-  expect([...select.options].map((option) => option.textContent)).toEqual(["Open in…", "Preview (preferred)", "Cursor"]);
-  await act(async () => { select.value = "cursor"; select.dispatchEvent(new Event("change", { bubbles: true })); }); await settle();
-  expect(sent).toEqual([["fileOpenIn", "/w/notes.md"], ["fileOpenIn", "/w/notes.md", "cursor"]]);
-  expect(container.querySelector("[role=alert]")).toBeNull();
 });

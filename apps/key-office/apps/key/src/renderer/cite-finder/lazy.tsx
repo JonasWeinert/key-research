@@ -1,7 +1,7 @@
 // Notes' way to the citation finder: loaded the first time a note asks for it.
 import { lazy, Suspense } from "react";
 import type { Invoke } from "../library-api";
-import type { CitationFinderRequest } from "../note-editor/types";
+import type { CitationFinderRequest } from "../../../../../../../plugins/org.key.notes/ui/note-editor/types";
 
 const Finder = lazy(() => import("./CiteFinder").then((m) => ({ default: m.CiteFinder })));
 

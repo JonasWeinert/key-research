@@ -11,6 +11,7 @@
 // checks it in Rust: required answers, quotes, source positions and cross-field checks, for the
 // fields shown. Keys: Tab moves through fields, ⌥S takes the reader's selection for the focused
 // field, ⌥↓ / ⌥↑ go to the next and previous study.
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, Hint } from "../../../apps/key-office/apps/key/src/renderer/explain";
 import { downloadText } from "../../../apps/key-office/apps/key/src/renderer/shell-kit";
@@ -120,6 +121,8 @@ export function Extraction(props: StageProps) {
 
 function StudyWorkspace(props: StageProps & { study: StudyRow; onSaved: () => void }) {
   const { api, viewer, study, notify, active } = props;
+  // AI suggestions need org.key.ai: while it is off "Suggest with AI" is not drawn.
+  const aiOn = !!useSeam("org.key.ai.assist");
   const recordId = study.id;
   const view = useLoad(() => api.extraction(recordId, viewer), [api, recordId, viewer]);
   const record = useLoad(() => api.record(recordId, "ft", viewer), [api, recordId, viewer]);
@@ -371,7 +374,7 @@ function StudyWorkspace(props: StageProps & { study: StudyRow; onSaved: () => vo
   };
   const forms = (
     <div className="kx-rv-xforms">
-      {props.summary.protocol.rules.aiAssist && (
+      {props.summary.protocol.rules.aiAssist && aiOn && (
         <div className="kx-rv-extract-tools">
           <MenuButton
             label="Suggest values with AI"

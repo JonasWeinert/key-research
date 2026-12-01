@@ -27,7 +27,8 @@ import {
   type TopicPageData,
   type VenuePageData,
 } from "./library-api";
-import { itemHref } from "./note-editor";
+import { itemHref } from "./item-link";
+import { useNotesOn } from "./note-editing";
 import { YearBars } from "./work-references";
 import MergeReview from "./MergeReview";
 import { openTagManager } from "./tag-manager-open";
@@ -83,6 +84,8 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
   const feeds = useSeam<FeedsFollow>("org.key.feeds.follow");
   // Fresh counts and citations by year are org.key.metadata's; stored counts show either way.
   const lookups = useSeam<MetadataLookups>("org.key.metadata.lookups");
+  // New notes about it are org.key.notes's; not offered while it is off.
+  const notesOn = useNotesOn();
   const [data, setData] = useState<Data | null>();
   const [sources, setSources] = useState<Source[]>([]);
   const [total, setTotal] = useState(0);
@@ -187,7 +190,7 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
               <Icon name="more" size={14} />
             </summary>
             <div className="kx-menu-popover" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-              <button onClick={() => void newNote()}>New note about {kind === "person" ? "them" : "it"}</button>
+              {notesOn && <button onClick={() => void newNote()}>New note about {kind === "person" ? "them" : "it"}</button>}
               <button onClick={() => void copyItemLink([{ item: { kind, id }, title: name }])}>Copy link</button>
               {inOpenAlex && lookups && <button onClick={refresh}>Refresh from OpenAlex</button>}
               {kind === "tag" && <button onClick={() => openTagManager(workspaceId, name)}>Organise tags…</button>}
@@ -239,12 +242,14 @@ export default function EntityPage({ invoke, workspaceId, kind, id, viewId }: { 
         </ul>
       </section>
 
-      <section className="kx-page-section" aria-label="Notes">
-        <h3>Notes</h3>
-        <button className="kx-page-action" onClick={() => void newNote()}>
-          <Icon name="plus" size={12} /> New note about {kind === "person" ? "them" : "it"}
-        </button>
-      </section>
+      {notesOn && (
+        <section className="kx-page-section" aria-label="Notes">
+          <h3>Notes</h3>
+          <button className="kx-page-action" onClick={() => void newNote()}>
+            <Icon name="plus" size={12} /> New note about {kind === "person" ? "them" : "it"}
+          </button>
+        </section>
+      )}
       <LinkedFrom invoke={invoke} workspaceId={workspaceId} item={{ kind, id }} />
 
       {inOpenAlex && lookups && (

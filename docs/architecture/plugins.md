@@ -89,13 +89,13 @@ app plugins ──┼─▶ seams + actions ─▶ core plugins ─▶ shell (co
 | Citation rendering | `key-cite`, `key-biblio`, `citation-*.tsx`, `cite-finder/`, `BiblioSheets.tsx` | core | `org.key.citations` |
 | DOCX/PPTX and citation insertion | `crates/key-office`, `packages/office-kit`, `docx-ui`, `pptx-ui`, `renderer/office/`, `main/office-*.ts` | core | `org.key.office` |
 | Databases, properties, formulas | `key-store/src/databases`, `Database*.tsx`, `formula*`, `Property*.tsx` | core | `org.key.databases` |
-| Notes | `renderer/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx` | core | `org.key.notes` |
+| Notes | `plugins/org.key.notes` (package: `crates/key-notes`, `ui/note-editor/`, `NotePage.tsx`, `NoteLibrary.tsx`; `note-sources.ts`, `note-citations.tsx`, `note-reveal.ts` and `heading-anchors.ts` still beside the shell) | core | `org.key.notes` |
 | Search and indexing | `key-index`, `key-semantic-search`, `key-embed`, `key-processing`, `SearchPage.tsx`, `unified-search.ts` | core | `org.key.search` |
 | Metadata | `key-store/src/{identify,openalex,web_meta,retractions}.rs`, `key-scholar-access` (an article's PDF address, `direct_pdf`: Find PDF's and access's), `MetadataUpdateSheet.tsx` | core | `org.key.metadata` |
 | Media | `key-store/src/media`, `Media*.tsx` | core | `org.key.media` |
-| Files and terminal UI | `renderer/files/`, `LinkedFolders.tsx`, `LinkedFileView.tsx` | core | `org.key.files` |
+| Files and terminal UI | `plugins/org.key.files` (package: `crates/key-linked-files`, `main/`, `ui/`); its shared rows in `key-store/src/linked.rs` | core | `org.key.files` (provides `org.key.files.items`) |
 | AI providers † | `main/ai/`, `key-models`, `AiSetup.tsx` | core | `org.key.ai` |
-| Web reader and web search † | `WebPageReader.tsx`, `web-search.ts`, `WebResults.tsx` | core | `org.key.web` |
+| Web reader and web search † | `plugins/org.key.web` (package: `ui/`, `main/`; the web search engine stays in the host) | core | `org.key.web` |
 | Library (lists, inbox, tags, collections, duplicates, entities, relation map) | `ReferenceLibrary.tsx`, `LibraryTable.tsx`, `InboxPage.tsx`, `Tag*.tsx`, `DuplicatesView.tsx`, `EntityPage.tsx`, `RelationMap.tsx`, `WorkspaceContent.tsx` | app | `org.key.library` |
 | Reading list | `plugins/org.key.reading` (package: `crates/key-reading`, `main/`, `ui/`); its shared rows in `key-store/src/reading.rs` | app | `org.key.reading` (provides `org.key.reading.status`, `.events`, `.list`) |
 | RSS | `key-store/src/feeds.rs`, `FeedsManager.tsx`, `feeds-*.tsx` | app | `org.key.feeds` |

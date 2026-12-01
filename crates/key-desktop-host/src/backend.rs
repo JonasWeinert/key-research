@@ -16,12 +16,6 @@ mod library_store;
 /// What org.key.media's host tests reach (plugins/org.key.media/tests/host.rs).
 #[cfg(test)]
 pub(crate) use library_store::read_captions;
-#[path = "file_run.rs"]
-mod file_run;
-#[path = "file_terminal.rs"]
-mod file_terminal;
-#[path = "file_commands.rs"]
-mod file_commands;
 #[path = "linked_folders.rs"]
 mod linked_folders;
 #[path = "cite_commands.rs"]
@@ -3203,7 +3197,7 @@ impl Host {
             .provide("web.identifiers", seams::web_identifiers(web.clone()))
             .provide("library.files", seams::library_files(library.clone(), root.clone()))
             .provide("library.add", seams::library_add(web.clone(), library.clone(), root.clone()))
-            .provide("library.indexer", seams::indexer(library.indexer.clone()))
+            .provide("library.indexer", seams::indexer(library.indexer.clone(), library.store.clone()))
             .provide("metadata.openalex", seams::metadata_openalex(library.openalex.clone()))
             .provide("library.events", seams::library_events())
             .provide("metadata.scholarAccess", seams::scholar_access(web.clone(), library.openalex.clone()))
@@ -3436,9 +3430,6 @@ impl Host {
         if let Some(result) = tokio::task::block_in_place(|| web_reflow_commands::dispatch(&self.library, command, args)) {
             return Some(result);
         }
-        if let Some(result) = tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, args)) {
-            return Some(result);
-        }
         // The source move (source_move.rs) is the library's too.
         if command.starts_with("store_") || command.starts_with("source_") {
             let library = &self.library;
@@ -3509,8 +3500,7 @@ impl Host {
         &self.plugins
     }
     pub fn can_suspend(&self) -> bool {
-        self.library.file_terminals.is_empty()
-            && !self.library.indexer.is_busy()
+        !self.library.indexer.is_busy()
             && !self.plugins.busy()
             && self.imports.is_empty()
             && self
@@ -3577,8 +3567,10 @@ impl Host {
         }
         if command == "file_text_save" && !binary.is_empty() {
             let args = serde_json::from_slice(binary).map_err(|e| e.to_string())?;
-            return tokio::task::block_in_place(|| file_commands::dispatch(&self.library, command, &args))
-                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")));
+            // org.key.files' save, with its text in the binary frame.
+            return tokio::task::block_in_place(|| self.plugins.dispatch(command, &args))
+                .unwrap_or_else(|| Err(format!("Unknown Key command: {command}")))
+                .map(Output::Json);
         }
         if command == "web_clip_save" {
             return tokio::task::block_in_place(|| browser_preview::save(&self.library, &self.web, args).and_then(json_output));

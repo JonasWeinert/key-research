@@ -7,8 +7,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AiService, type AiCompletionSeam } from "../../../apps/key-office/apps/key/src/main/ai/service";
-import { estimateCost } from "../../../apps/key-office/apps/key/src/main/ai/providers";
+import { AiService, type AiCompletionSeam } from "../../org.key.ai/main/service";
+import { estimateCost } from "../../org.key.ai/main/providers";
 import { FillDriver } from "../main/driver";
 
 vi.mock("electron", () => ({ net: { isOnline: () => true }, powerMonitor: { isOnBatteryPower: () => false, on: vi.fn(), off: vi.fn() } }));

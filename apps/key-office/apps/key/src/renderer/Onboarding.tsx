@@ -10,7 +10,7 @@ import { ThemePicker } from "./Settings";
 import { WORKSPACE_COLORS } from "./WorkspaceSwitcher";
 import "./onboarding.css";
 import { Explain } from "./explain";
-import "./models.css";
+import "./onboarding-models.css";
 import { shellUi } from "./actions-shell";
 
 const STEPS = ["welcome", "library", "sources", "appearance"] as const;

@@ -2543,9 +2543,11 @@ dependencies = [
  "key-fill",
  "key-index",
  "key-library",
+ "key-linked-files",
  "key-media",
  "key-metadata",
  "key-models",
+ "key-notes",
  "key-pdf-core",
  "key-pdf-runtime",
  "key-pdfium",
@@ -2672,6 +2674,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "key-linked-files"
+version = "0.1.0"
+dependencies = [
+ "key-files",
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "key-media"
 version = "0.1.0"
 dependencies = [
@@ -2704,6 +2717,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "url",
+]
+
+[[package]]
+name = "key-notes"
+version = "0.1.0"
+dependencies = [
+ "key-plugin",
+ "key-store",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

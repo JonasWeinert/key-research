@@ -26,7 +26,7 @@ import { join, resolve, basename, dirname, extname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { AI_COMPLETION_SEAM, AiService, type AiCompletionSeam } from "./ai/service";
+import type { AiHostSeam } from "../../../../../../plugins/org.key.ai/main/plugin";
 import { secrets as secretStore } from "./services/setup";
 import { KernelClient, hasKernel, kernel, useKernel } from "./kernel/client";
 import { EventBus } from "./kernel/bus";
@@ -41,7 +41,6 @@ import { DEFAULT_SPELLING } from "../shared/spelling";
 import { NATIVE_ACCELERATORS } from "../shared/command-keys";
 import { downloadPdf } from "./download-pdf";
 import { dismissOnBlur, dismissOnMove, relayDismiss } from "./dismiss-relay";
-import { LinkedFolders } from "./linked-folders";
 import { WebSearch } from "./web-search";
 import { publicSettings, type KeyedServices } from "./services";
 import { hostKeyRequests, onWebProvidersChanged, pushHostKeys, startKeyedServices } from "./services/setup";
@@ -366,11 +365,9 @@ bus.on((event) => void refreshReaderTitles(event.workspaceId!), (event) => event
 let documents: DocumentFiles;
 /** Decks being presented (main/slide-show.ts). */
 let slideShows: SlideShows;
-let linkedFolders: LinkedFolders;
 /** The workspaces window (main/launcher.ts); with it on, closing the last workspace window shows it. */
 let launcher: Launcher | undefined;
 const launcherMode = launcherEnabled();
-let ai: AiService;
 let appSettings: AppSettingsStore;
 /** Spelling & AutoCorrect for every editor (main/spelling.ts). */
 let spelling: SpellingService | undefined;
@@ -2471,6 +2468,8 @@ async function saveCapture(text: string) {
     );
   } else {
     const [first, ...rest] = value.split("\n");
+    // Text becomes a note (org.key.notes): while it is off the capture keeps the text and says so.
+    if (nativePlugins && !nativePlugins.isOn("org.key.notes")) throw Error("Notes is turned off in Settings › Plugins. Turn it on to keep this as a note.");
     await registry.invoke("store_note_save", { id: null, sourceId: null, title: first.slice(0, 200), body: rest.join("\n").trim() }, workspaceId);
   }
   emit("library-changed");
@@ -3388,7 +3387,6 @@ async function restoredView(saved: SavedView): Promise<OwnedView | undefined> {
     // off (its read is refused with plugin_disabled) comes back as it was saved; the window draws
     // it as "turned off" with a way to turn the plugin on, and its content returns with it.
     if ((await savedTabItem((name, params) => actionCatalogue.run(name, params), saved)) === "gone") return undefined;
-    if (section === "file" && !(await registry.invoke("store_linked_file", { id: saved.fileId }, workspaceId))) return undefined;
     if (ENTITY_SECTIONS.includes(section) && !(await registry.invoke(ENTITY_COMMAND[section], { id: saved.entityId }, workspaceId))) return undefined;
     const key =
       section === "source"
@@ -4034,8 +4032,8 @@ else
       const notifyCommand = commandNotifications({ bus, followSharedFiles });
       const workspaceActions = new WorkspaceActions({ registry, refreshWorkspaces, launcherChanged: () => launcher?.changed() });
       actionCatalogue = new ActionCatalogueService({
-        // Commands that change which folders are watched have main's watcher follow too.
-        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); await linkedFolders?.afterCommand(dispatch.command, dispatch.args, result, workspaceId); },
+        // Commands that change which folders are watched have org.key.files' watcher follow too.
+        completed: async (dispatch, workspaceId, result) => { await notifyCommand(dispatch.command, dispatch.args, result, workspaceId); appPlugins.commandCompleted(dispatch.command, dispatch.args, result, workspaceId); },
         desktop: (command, args, workspaceId, options) => { const request = fileRequest(command, args, options); return registry.invoke(command, request.args, workspaceId, request.options); },
         office: officeActions,
         // Main's own workspace actions, and packages' main-side actions (their main/plugin.ts).
@@ -4057,7 +4055,12 @@ else
       });
       documents = new DocumentFiles({
         host: officeHost,
-        documentsFolder: async (workspaceId) => ((await linkedFolders.handle("store_documents_folder", {}, workspaceId)) as { path: string }).path,
+        // The library's Documents folder; org.key.files' watcher follows it while it is on.
+        documentsFolder: async (workspaceId) => {
+          const folder = await registry.invoke<{ path: string }>("store_documents_folder", {}, workspaceId);
+          appPlugins.commandCompleted("store_documents_folder", {}, folder, workspaceId);
+          return folder.path;
+        },
         fileId: async (workspaceId, path) => ((await registry.invoke<{ id?: string } | null>("store_document_file", { path }, workspaceId)) ?? undefined)?.id || undefined,
         // A library source's file (opened from the library, a link or Finder) is that source.
         sourceOf: async (workspaceId, path) => {
@@ -4282,7 +4285,6 @@ else
       const openAttempts = () => [...views.values()].flatMap((v) => (v.pdfFor && v.findPdf ? [v.pdfFor] : []));
       setInterval(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 60 * 60_000).unref();
       setTimeout(() => void findPdfPages?.cleanup(undefined, openAttempts()).catch(() => undefined), 20_000);
-      linkedFolders = new LinkedFolders((c, a, w) => registry.invoke(c, a, w), () => liveShells().map((w) => w.workspaceId), (v) => emit("linked-folders-changed", v));
       webSources = new WebSources(
         (c, a, w) => registry.invoke(c, a, w),
         (id) => {
@@ -4334,17 +4336,6 @@ else
         },
       }));
       routeEmbeddedMedia();
-      ai = new AiService({
-        settingsPath: join(app.getPath("userData"), "ai-settings.json"),
-        secrets: secretStore,
-        invoke: (command, args, workspaceId) => registry.invoke(command, args as Record<string, unknown>, workspaceId),
-        emit: (event, value) => {
-          emit(event, value);
-          if (event === "fill-progress" && (value as { run?: { status?: string } })?.run?.status === "done") emit("library-changed");
-        },
-        openExternal: (url) => void systemShell.openExternal(url),
-        notify: (message) => notify("error", message),
-      });
       appSettings = new AppSettingsStore(join(app.getPath("userData"), "app-settings.json"));
       await appSettings.load();
       spelling = new SpellingService({
@@ -4433,8 +4424,28 @@ else
       }, (sender) => (shellBySender(sender) && !pageWindows.get(sender) ? "shell" : "view"));
       registerKernelIpc(ipcMain, kernel, (sender) => void shell(sender));
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
-      // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
-      appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status(), ready: () => ai.ready(), cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut) } satisfies AiCompletionSeam);
+      // What the AI service (org.key.ai's main part) borrows from main: its settings file where it
+      // always was, Key's sealed secret store limited to its own `ai:` names, the browser and the
+      // status bar. Its keys never leave the store.
+      const aiSecret = (name: string) => {
+        if (!name.startsWith("ai:")) throw Error("The AI service keeps only its own keys");
+        return name;
+      };
+      appPlugins.provideHost("org.key.shell.ai", {
+        settingsPath: join(app.getPath("userData"), "ai-settings.json"),
+        secrets: () => {
+          const store = secretStore();
+          return store && {
+            status: () => store.status(),
+            get: (name: string) => store.get(aiSecret(name)),
+            info: (name: string) => store.info(aiSecret(name)),
+            set: (name: string, value: string) => store.set(aiSecret(name), value),
+            delete: (name: string) => store.delete(aiSecret(name)),
+          };
+        },
+        openExternal: (url) => void systemShell.openExternal(url),
+        notify: (message) => notify("error", message),
+      } satisfies AiHostSeam);
       // Key's PDF finder, for packages' main parts (the review's bulk full-text finding).
       appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });
       await appPlugins.activate((id) => ({
@@ -4480,7 +4491,8 @@ else
           return window;
         },
         broadcast: async (command, args) => { await registry.broadcast(command, args); },
-        invoke: (workspaceId, command, args) => registry.invoke(command, args, workspaceId),
+        invoke: (workspaceId, command, args, options) => registry.invoke(command, args, workspaceId, options),
+        shownWorkspaces: () => liveShells().map((shell) => shell.workspaceId),
       }));
       const stopActionReplies = registerRendererActionReplies(ipcMain, rendererActionRouter, sender => shellBySender(sender)?.window.id);
       app.once("will-quit", () => { stopActionReplies(); rendererActionRouter.dispose(); });
@@ -4502,7 +4514,6 @@ else
             shell(event.sender.id);
             return workspaceActions.rename(workspaceId, String(args?.name ?? ""));
           }
-          if (ai.handles(command)) return ai.handle(command, args, targetWorkspace);
           if (command === "library_download_pdf") {
             if (record) throw Error("Download requires the library view");
             const info = await downloadPdf(registry, targetWorkspace, args.url, args.sourceId).catch((error) => libraryDownloadWithBrowser(targetWorkspace, args.url, args.sourceId, error));
@@ -4525,7 +4536,6 @@ else
             emit("library-changed");
             return result;
           }
-          if (linkedFolders.handles(command)) return linkedFolders.handle(command, args, targetWorkspace, (from ?? focusedShell()).window);
           if (webSearch.handles(command)) return webSearch.handle(command, args, targetWorkspace);
           if (keyedServices?.handles(command)) return keyedServices.handle(command, args);
           if (FIND_PDF_PAGE_COMMANDS.has(command)) return findPdfPageCommand(command, args, targetWorkspace);

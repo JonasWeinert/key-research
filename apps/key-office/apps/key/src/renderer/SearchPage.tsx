@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMPTY_FIND, FIND_KINDS, KIND_LABEL, kindOf, onPendingFind, sidebarFilter, takePendingFind, useFind, type FindKind, type FindResult, type FindState } from "./global-search";
 import { Icon } from "./icons";
 import { openItemAt } from "./item-actions";
-import { openWebSearchHit } from "./web-page-open";
 import { bridge, type Invoke } from "./library-api";
 import SearchField from "./search-suggest";
 import { FoundHit, byItem, type ItemGroup } from "./search-results";
@@ -16,10 +15,7 @@ import { SectionHeader, useCollapsedGroups } from "./search-sections";
 import { claimSidebar } from "./sidebar-intent";
 import { GROUPS, GROUP_LABEL, type Found } from "./unified-search";
 import { filterTerms, queryPattern } from "./search-highlight";
-import { useWebSearch, webTokenNote } from "./web-search";
-import { useWebAdd } from "./WebAddButton";
-import WebPreview from "./WebPreview";
-import WebResults, { WebPill } from "./WebResults";
+import type { WebReaderSeam, WebSearchSeam, WebSearchState } from "../../../../../../plugins/org.key.web/ui/api";
 import { useSeam } from "./contributions/seams";
 import type { LiteratureEntry } from "../../../../../../plugins/org.key.literature/ui/api";
 import "./reference-library.css";
@@ -74,24 +70,38 @@ const readWebMode = (workspaceId: string): WebMode => {
   }
 };
 
-export default function SearchPage({ invoke, workspaceId, active, viewId }: { invoke: Invoke; workspaceId: string; active: boolean; viewId?: string }) {
+/** No web results while org.key.web is off: the Web pill and its results are not drawn. */
+const NO_WEB_SEARCH = { hits: [], ready: false } as unknown as WebSearchState;
+
+type SearchPageProps = { invoke: Invoke; workspaceId: string; active: boolean; viewId?: string };
+/** Web search is org.key.web's (`org.key.web.search`): the page is drawn again when it is turned
+ *  on or off, so the hooks it lends are called the same way while the page is shown. */
+export default function SearchPage(props: SearchPageProps) {
+  const webUi = useSeam<WebSearchSeam>("org.key.web.search");
+  return <SearchPageBody key={webUi ? "web" : "local"} {...props} webUi={webUi} />;
+}
+
+function SearchPageBody({ invoke, workspaceId, active, viewId, webUi }: SearchPageProps & { webUi: WebSearchSeam | undefined }) {
   const [state, setState] = useState<FindState>(() => takePendingFind(workspaceId) ?? EMPTY_FIND);
   useEffect(() => onPendingFind(workspaceId, setState), [workspaceId]);
   // Database search (org.key.literature), while it is on.
   const literature = useSeam<LiteratureEntry>("org.key.literature.entry");
   const result = useFind(invoke, workspaceId, state, 40);
   // The Web pill: web results alone, or (⌘-click) beside the workspace's. Off: no network.
-  const [web, setWebState] = useState<WebMode>(() => readWebMode(workspaceId));
+  const [chosen, setWebState] = useState<WebMode>(() => readWebMode(workspaceId));
   useEffect(() => setWebState(readWebMode(workspaceId)), [workspaceId]);
+  const web: WebMode = webUi ? chosen : "off";
+  // A saved web page's reader (org.key.web.reader), for its passages; else its source page.
+  const webReader = useSeam<WebReaderSeam>("org.key.web.reader");
   const setWeb = (next: WebMode) => {
     setWebState(next);
     try {
       localStorage.setItem(WEB_MODE(workspaceId), next);
     } catch {}
   };
-  const webSearch = useWebSearch(invoke, workspaceId, state.text, web !== "off", state.filters);
+  const webSearch = webUi ? webUi.useWebSearch(invoke, workspaceId, state.text, web !== "off", state.filters) : NO_WEB_SEARCH;
   const collectionId = state.filters.find((f) => f.field === "collection")?.value;
-  const adder = useWebAdd(webSearch, invoke, workspaceId, collectionId);
+  const adder = webUi?.useWebAdd(webSearch, invoke, workspaceId, collectionId);
   const [previewKey, setPreviewKey] = useState<string>();
   const previewed = previewKey ? webSearch.hits.find((h) => h.key === previewKey) : undefined;
   const terms = filterTerms(state.filters);
@@ -200,8 +210,8 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
       return;
     }
     // A passage of a saved web page opens its reader there, lit up.
-    if (entry.kind === "source" && entry.sourceKind === "web" && (entry.passageText || entry.snippet)) {
-      void openWebSearchHit(workspaceId, entry, newTab ? {} : { placement: "split", fromViewId: viewId });
+    if (webReader && entry.kind === "source" && entry.sourceKind === "web" && (entry.passageText || entry.snippet)) {
+      void webReader.openWebSearchHit(workspaceId, entry, newTab ? {} : { placement: "split", fromViewId: viewId });
       return;
     }
     openItemAt(entry, newTab ? "tab" : "split", entry.title, workspaceId, invoke);
@@ -236,7 +246,7 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
             setCurrent(0);
             list.current?.focus();
           }}
-          tokenNote={web === "only" && webSearch.ready ? (f) => webTokenNote(f, webSearch) : undefined}
+          tokenNote={webUi && web === "only" && webSearch.ready ? (f) => webUi.webTokenNote(f, webSearch) : undefined}
         />
         <OverflowToolbar label="Search options" className="kx-search-page-bar">
           <OverflowItem id="kinds" priority={0} grow minWidth={110} label="Show">
@@ -250,9 +260,11 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
               }}
             />
           </OverflowItem>
-          <OverflowItem id="web" priority={2} label="Search the web">
-            <WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
-          </OverflowItem>
+          {webUi && (
+            <OverflowItem id="web" priority={2} label="Search the web">
+              <webUi.WebPill pressed={web !== "off"} onClick={(e) => setWeb(e.metaKey || e.shiftKey ? (web === "off" ? "with" : "off") : web === "only" ? "off" : "only")} />
+            </OverflowItem>
+          )}
           {literature && (
             <OverflowItem id="databases" priority={3} label="Search literature databases">
               <literature.DatabasesPill onClick={() => literature.openDatabaseSearch(workspaceId, state.text)} />
@@ -327,8 +339,8 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
             </section>
           ))
         )}
-        {web !== "off" && (
-          <WebResults
+        {webUi && adder && web !== "off" && (
+          <webUi.WebResults
             web={webSearch}
             adder={adder}
             query={state.text}
@@ -342,7 +354,7 @@ export default function SearchPage({ invoke, workspaceId, active, viewId }: { in
         )}
       </div>
       </div>
-      {previewed && <WebPreview hit={previewed} web={webSearch} adder={adder} pattern={pattern} onClose={() => setPreviewKey(undefined)} />}
+      {webUi && adder && previewed && <webUi.WebPreview hit={previewed} web={webSearch} adder={adder} pattern={pattern} onClose={() => setPreviewKey(undefined)} />}
     </section>
   );
 }

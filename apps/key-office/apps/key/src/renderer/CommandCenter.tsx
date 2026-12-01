@@ -20,13 +20,14 @@ import type { KeyboardSettings } from "../shared/keyboard-settings";
 import { openKeySettings } from "./settings-catalog";
 import { copyCitation, copyInTextCitation, copyItemLink, describeCount, openItemAt, sendToNote, toast, type InsertMode } from "./item-actions";
 import { seam } from "./contributions/seams";
+import { isPluginEnabled } from "./contributions/lifecycle";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { onSendTo, quickLook, selectedItems, showInInspector } from "./item-ui";
 import { bridge, type Invoke, type Note } from "./library-api";
 import Palette, { type Command } from "./Palette";
 import SearchPopup from "./SearchPopup";
 import { openSearchTab } from "./global-search";
-import type { DraggedItem } from "./note-editor";
+import type { DraggedItem } from "./item-link";
 import { notesChanged } from "./note-events";
 
 type Open = { mode: "open" } | { mode: "search" } | { mode: "commands" } | { mode: "send"; items: DraggedItem[] };
@@ -164,6 +165,9 @@ export default function CommandCenter({
     const items = open.items;
     // Canvases are org.key.canvas's (its seam): while it is off, Send to offers notes only.
     const canvases = seam<CanvasItems>("org.key.canvas.items");
+    // Notes are org.key.notes's: while it is off, Send to offers canvases only.
+    const notesOn = isPluginEnabled("org.key.notes");
+    const kinds = [...(canvases ? ["canvas" as const] : []), ...(notesOn ? ["note" as const] : [])];
     const created = async (kind: "canvas" | "note") => {
       if (kind === "canvas" && canvases) {
         const canvas = await canvases.create(workspaceId);
@@ -181,11 +185,11 @@ export default function CommandCenter({
         invoke={invoke}
         workspaceId={workspaceId}
         label="Send to"
-        placeholder={`Send ${describeCount(items)} to ${canvases ? "a canvas or note" : "a note"}…`}
-        options={{ kinds: canvases ? ["canvas", "note"] : ["note"], titlesOnly: true, limit: 10 }}
+        placeholder={`Send ${describeCount(items)} to ${canvases && notesOn ? "a canvas or note" : canvases ? "a canvas" : "a note"}…`}
+        options={{ kinds, titlesOnly: true, limit: 10 }}
         commands={[
           ...(canvases ? [{ id: "new-canvas", label: "New canvas with these", icon: "canvas" as const, run: () => void created("canvas").catch((e) => toast(String(e))) }] : []),
-          { id: "new-note", label: "New note with these", icon: "note", run: () => void created("note").catch((e) => toast(String(e))) },
+          ...(notesOn ? [{ id: "new-note", label: "New note with these", icon: "note" as const, run: () => void created("note").catch((e) => toast(String(e))) }] : []),
         ]}
         onPick={(target) => {
           const send = target.kind === "canvas" ? canvases?.send(workspaceId, target.id, items) : sendToNote(invoke, workspaceId, target.id, items, mode);

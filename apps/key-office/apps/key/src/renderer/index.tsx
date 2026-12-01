@@ -8,7 +8,6 @@ import { OverflowTabs, trackPaneTiers } from "@key/design-system/overflow";
 import { provideOverflowTabs } from "@key-reader/ui/SegmentedTabs";
 import App from "./App";
 import { shellUi } from "./actions-shell";
-import { preloadNoteEditorWhenIdle } from "./note-editor";
 import QuickCapture from "./QuickCapture";
 // A deck's slide show and presenter view (main/slide-show.ts): their own small page.
 const SlideShow = lazy(() => import("./show/SlideShow"));
@@ -53,9 +52,6 @@ provideOverflowTabs(OverflowTabs as never);
 // Text cut short by an ellipsis or a line clamp shows all of it in a tooltip.
 showFullTextOnHover();
 (window as unknown as { __keyOpenOverlays?: () => number }).__keyOpenOverlays = openLayers;
-// The note editor is out of the startup bundle; fetch it once the shell has settled so the
-// first note or source page shows its editor at once, without shifting the page.
-if (location.hash !== "#capture" && location.hash !== "#show" && !location.hash.startsWith("#view/")) preloadNoteEditorWhenIdle();
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {location.hash === "#capture" ? (

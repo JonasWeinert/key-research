@@ -37,6 +37,14 @@ type About = { abstract?: string | null; doi?: string | null; title?: string | n
 export interface LibraryWorks {
   SourceListItem: typeof SourceListItem;
   inboxCollection: typeof import("./item-links").inboxCollection;
+  /** Add to Inbox for a work found elsewhere (a web result, a browser page). */
+  AddToInboxButton: typeof import("./inbox-save").AddToInboxButton;
+  /** Which works found elsewhere the library has. */
+  matchLibrary: typeof import("./library-match").matchLibrary;
+  /** A reader's cited works with what the library has of them. */
+  readerLibraryWorks: typeof import("./reader-library-works").readerLibraryWorks;
+  /** Add a work cited in a source, as the library's chooser does. */
+  addFromSource: typeof import("./add-from-source").addFromSource;
 }
 
 export function SourceListItem({

@@ -3,8 +3,8 @@
 // after a restart, rate limits), and starts the runs of recipes kept automatic. The host does the
 // rest (org.key.fill's engine: requests, validation, review). The provider is main's AI service,
 // reached through its seam (`org.key.ai.completion`): keys and settings stay there.
-import type { AiCompletionSeam } from "../../../apps/key-office/apps/key/src/main/ai/service";
-import type { CompletionRequest } from "../../../apps/key-office/apps/key/src/main/ai/client";
+import type { AiCompletionSeam } from "../../org.key.ai/main/service";
+import type { CompletionRequest } from "../../org.key.ai/main/client";
 
 export interface DriverDeps {
   /** One of fill's host commands in a workspace's host. */
@@ -25,6 +25,8 @@ interface ActiveRun {
 }
 
 const NO_PROVIDER = "Choose an AI provider in Key Settings › AI assistant";
+/** While org.key.ai is off its seam is gone: AI recipes wait, rule recipes still run. */
+const AI_OFF = "AI providers is turned off in Key Settings › Plugins";
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Requests at most `limit` at a time, spaced; slower after the provider says so (429). */
@@ -67,7 +69,7 @@ export class FillDriver {
     const ai = this.deps.ai();
     await ai?.ready?.();
     const status = ai?.status();
-    return { ai, status, available: !!ai && !!status?.available, reason: status?.reason ?? NO_PROVIDER };
+    return { ai, status, available: !!ai && !!status?.available, reason: ai ? status?.reason ?? NO_PROVIDER : AI_OFF };
   }
 
   private keyOf(workspaceId: string, runId: string) {

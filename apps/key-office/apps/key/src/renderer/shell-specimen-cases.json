@@ -11,6 +11,17 @@
     "selector": "[data-content-view=\"v1\"]",
     "text": "Click the sidebar to filter"
   },
+  "shell-search-web": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Click the sidebar to filter",
+    "steps": [
+      { "click": "Web", "within": "[data-content-view=\"v1\"]" },
+      { "type": ["[data-content-view=\"v1\"] .kx-search-input", "sleep memory"] },
+      { "waitText": "Sleep and memory consolidation: a review" },
+      { "key": "Escape" },
+      { "settle": 600 }
+    ]
+  },
   "shell-library-hover": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Memory, sleep and learning",
@@ -123,5 +134,24 @@
   "shell-library-reading": {
     "selector": "[data-content-view=\"v1\"]",
     "text": "Recently read"
+  },
+  "shell-files": {
+    "selector": "[data-content-view=\"v1\"]",
+    "text": "Participants: 48 adults",
+    "steps": [
+      {
+        "waitText": "README.md"
+      }
+    ]
+  },
+  "shell-activity-bar": {
+    "selector": ".kx-activity-bar",
+    "text": "",
+    "steps": [{ "wait": ".kx-activity-button[title=\"Notes\"]" }, { "settle": 300 }]
+  },
+  "shell-activity-bar-notes-off": {
+    "selector": ".kx-activity-bar",
+    "text": "",
+    "steps": [{ "wait": "[data-activity-id=\"org.key.library/pages\"][title=\"Pages\"]" }, { "settle": 300 }]
   }
 }

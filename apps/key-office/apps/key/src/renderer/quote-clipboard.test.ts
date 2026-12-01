@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
-import { buildSchemaExtensions, serializeNote } from "./note-editor/schema";
-import { QuotePaste, insertQuote } from "./note-editor/quotePaste";
+import { buildSchemaExtensions, serializeNote } from "../../../../../../plugins/org.key.notes/ui/note-editor/schema";
+import { QuotePaste, insertQuote } from "../../../../../../plugins/org.key.notes/ui/note-editor/quotePaste";
 import {
   QUOTE_MIME,
   authorPhrase,

@@ -59,6 +59,48 @@ export function specimenPdf(): Uint8Array {
   return new TextEncoder().encode(pdf);
 }
 
+/** Key Settings › AI assistant: Anthropic chosen with a key set, two others to choose from. */
+const specimenAiModels = [
+  { id: "claude-haiku-4-5", label: "Claude Haiku", summary: "Fast and inexpensive. Good for most fill recipes.", price: [1, 5] as [number, number], recommended: true },
+  { id: "claude-sonnet-4-5", label: "Claude Sonnet", summary: "More careful with hard extractions; slower and costs more.", price: [3, 15] as [number, number] },
+];
+const specimenAiListing = {
+  current: "anthropic",
+  status: { configured: true, available: true, provider: "anthropic", providerName: "Anthropic (Claude)", model: "claude-haiku-4-5", local: false },
+  storage: { backend: "keychain", locked: false },
+  providers: [
+    { id: "anthropic", name: "Anthropic (Claude)", summary: "Claude models. Careful readers of long papers.", protocol: "anthropic", keyRequired: true, keyUrl: "https://console.anthropic.com/settings/keys", keyUrlLabel: "console.anthropic.com", baseUrl: "https://api.anthropic.com", defaultBaseUrl: "https://api.anthropic.com", model: "claude-haiku-4-5", models: specimenAiModels, key: { set: true, hint: "7f3a" } },
+    { id: "openai", name: "OpenAI", summary: "GPT models. Widely used, quick to set up.", protocol: "openai", keyRequired: true, keyUrl: "https://platform.openai.com/api-keys", keyUrlLabel: "platform.openai.com", baseUrl: "https://api.openai.com/v1", defaultBaseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini", models: [{ id: "gpt-4.1-mini", label: "GPT-4.1 mini", summary: "Fast and inexpensive. Good for most fill recipes.", price: [0.4, 1.6], recommended: true }], key: { set: false } },
+    { id: "ollama", name: "Ollama (on this Mac)", summary: "Models that run on this Mac. Nothing leaves it.", protocol: "openai", local: true, editableUrl: true, keyRequired: false, baseUrl: "http://127.0.0.1:11434/v1", defaultBaseUrl: "http://127.0.0.1:11434/v1", model: "llama3.1", models: [{ id: "llama3.1", label: "Llama 3.1 8B", summary: "Runs locally; nothing leaves this Mac. Slower than cloud models.", price: [0, 0], recommended: true }], key: { set: false } },
+  ],
+};
+/** Key Settings › Web & browser: three catalogues and the web chain with one engine. */
+const specimenWebProviders = [
+  { id: "openalex", label: "OpenAlex", icon: "globe", apiKey: false, enabled: true, lookup: true, filters: ["year", "type", "openAccess"], kind: "catalogue" },
+  { id: "semanticscholar", label: "Semantic Scholar", icon: "sparkle", apiKey: true, keyHelp: "Optional. A key raises the rate limit.", enabled: true, lookup: true, filters: ["year"], kind: "catalogue" },
+  { id: "crossref", label: "Crossref", icon: "link", apiKey: false, enabled: false, lookup: true, filters: ["year", "type"], kind: "catalogue" },
+  { id: "brave", label: "Brave Search", icon: "search", apiKey: true, keyRequired: true, enabled: true, lookup: false, kind: "engine", engine: { service: "brave", hasKey: true, turnedOn: true, scholarly: true, reader: false, needsBaseUrl: false, maxResults: 20, pricingUrl: "https://brave.com/search/api/" } },
+  { id: "web", label: "Web", icon: "globe", apiKey: false, enabled: true, lookup: false, kind: "chain", chain: { order: ["brave"], on: ["brave"], fallback: "next", scholarly: false } },
+];
+/** Two works the catalogues find for "sleep memory". */
+const specimenWebResults = [
+  { provider: "openalex", providerId: "W1", title: "Sleep and memory consolidation: a review", authors: ["Jan Born", "Ines Wilhelm"], year: 2023, venue: "Nature Reviews Neuroscience", abstract: "Sleep supports the consolidation of memories formed during the day. This review brings together findings from behavioural, physiological and imaging studies.", doi: "10.5555/sleep-review", ids: { openalex: "W1" }, citedBy: 412, openAccess: true, type: "journal-article" },
+  { provider: "openalex", providerId: "W2", title: "Spaced practice and overnight retention", authors: ["Priya Shah"], year: 2025, venue: "Journal of Learning", abstract: "Students who spaced their practice remembered more a week later.", doi: "10.5555/spaced-practice", ids: { openalex: "W2" }, citedBy: 18, openAccess: false, type: "journal-article" },
+];
+/** The on-device models: the search model ready, the layout model not downloaded yet. */
+const specimenModel = (id: string, name: string, title: string, purpose: string, size: number, state: string) => ({
+  id, name, title, purpose, repo: `JonasWeinert/key-${id}`, revision: "0000000", cardUrl: `https://huggingface.co/JonasWeinert/key-${id}`, license: "Apache-2.0",
+  licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0", upstream: "https://huggingface.co/", size, state, received: state === "ready" ? size : 0, total: size,
+  error: null, retryAt: null, path: state === "ready" ? `/fixture/Models/${id}` : null, diskBytes: state === "ready" ? size : 0, source: state === "ready" ? "Key's repository (huggingface.co)" : null, fromUpstream: false,
+});
+const specimenModels = {
+  root: "/fixture/Models", autoDownload: true, ownSourcesOnly: false, diskBytes: 309855456,
+  models: [
+    specimenModel("embeddinggemma-2-q8", "Search model", "EmbeddingGemma 2 (GGUF, Q8_0)", "Finds passages by meaning when you search.", 309855456, "ready"),
+    specimenModel("pp-doclayoutv3-fp16", "PDF layout model", "PP-DocLayoutV3 (ONNX, fp16)", "Finds headings, columns, tables, figures and reading order in PDFs.", 65546435, "missing"),
+  ],
+};
+
 /** `sources` replaces the fixture library (the site icon specimen shows its own). */
 export function createActionSpecimenHost(options: { sources?: Source[]; counts?: Record<string, number> } = {}) {
   const sources = structuredClone(options.sources ?? specimenSources), note = structuredClone(specimenNote);
@@ -118,6 +160,11 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         if (args?.hash !== "specimen-pdf" || !Number.isInteger(args.offset) || !Number.isInteger(args.length)) throw Error("Invalid PDF range request");
         result = pdf.slice(Number(args.offset), Number(args.offset) + Number(args.length)).buffer; break;
       }
+      // Key Settings › AI assistant, Web & browser and the on-device models.
+      case "ai_providers": result = specimenAiListing; break;
+      case "ai_models": result = { suggested: specimenAiListing.providers[0].models, live: ["claude-haiku-4-5", "claude-sonnet-4-5", "claude-opus-4-1"] }; break;
+      case "web_providers": result = specimenWebProviders; break;
+      case "store_models": result = specimenModels; break;
       default: unexpected.push(command); throw Error(`Unmocked specimen host command: ${command}`);
     }
     return structuredClone(result) as T;
@@ -154,6 +201,10 @@ export function createActionSpecimenHost(options: { sources?: Source[]; counts?:
         "library.review.linksForSource": "review_links_for_source", "review.links.forSource": "review_links_for_source", "review.links.suggestionsForSource": "review_link_suggestions_for_source", "library.review.linkSuggestionsForSource": "review_link_suggestions_for_source",
         // Settings › Services: database search's connectors (org.key.literature).
         "literature.connector.status": "db_connectors_status",
+        // Key Settings › Web & browser (org.key.web).
+        "web.providers": "web_providers",
+        // Key Settings › AI assistant and the on-device models (org.key.ai).
+        "ai.providers": "ai_providers", "ai.models": "ai_models", "ai.localModels.list": "store_models",
       };
       // The shell's own window chrome: overlays draw no native frames here; titles change nothing.
       if (name === "ui.overlay.open") return { frames: [] } as T;
@@ -274,13 +325,28 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   };
   const shellCommands: Record<string, unknown> = {
     store_match_identifiers: [],
+    store_parse_query: [],
   };
+  // The Web pill (org.key.web): what the catalogues found for "sleep memory", merged.
+  shellActions["web.search"] = { results: specimenWebResults, total: 2 };
+  shellActions["web.merge"] = specimenWebResults.map((result, rank) => ({ ...result, key: `doi:${result.doi}`, foundBy: [result.provider], rank }));
+  // Web results: none followed, none saved to the Inbox.
+  shellActions["feeds.subscription.find"] = null;
+  shellActions["library.inbox.state"] = specimenWebResults.map(() => ({ state: "none" }));
   const action = base.key.action, invoke = base.key.invoke;
+  const pluginsOff = new Set<string>();
   const key = {
     ...base.key,
     invoke: async <T,>(command: string, args?: Record<string, unknown>, workspaceId?: string): Promise<T> =>
       Object.hasOwn(shellCommands, command) ? (structuredClone(shellCommands[command]) as T) : invoke<T>(command, args, workspaceId),
     onActionRequest: () => () => {},
+    // The kernel's plugin switches, in this window only: what a specimen turns off stays off.
+    kernelPlugins: async () => ({ plugins: [...pluginsOff].map((id) => ({ id, state: "disabled" })) }),
+    setKernelPlugin: async (id: string, on: boolean) => {
+      if (on) pluginsOff.delete(id);
+      else pluginsOff.add(id);
+      return on ? { enabled: [id] } : { disabled: [id] };
+    },
     // Database search shows its sample data (db-search-mock.ts), as without the engine.
     dbSearchMock: section === "databases",
     syncCommands: () => {},

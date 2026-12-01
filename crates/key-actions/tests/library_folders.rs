@@ -1,3 +1,5 @@
+// Linked folders and their files (`library.folder.*`, `library.file.*`) are org.key.files'
+// (plugins/org.key.files/crates/key-linked-files/tests/actions.rs).
 mod common;
 use common::{exact, rejected};
 use serde_json::json;
@@ -5,19 +7,7 @@ use serde_json::json;
 #[test]
 fn folder_document_entry_and_move_actions_prepare_exact_existing_commands() {
     exact(&[
-        ("library.folder.list", "store_linked_folders", json!({})),
-        ("library.folder.link", "store_linked_link", json!({"path":"/data"})),
-        ("library.folder.set", "store_linked_set", json!({"id":"d","tracked":false})),
-        ("library.folder.set", "store_linked_set", json!({"id":"d","indexed":true,"tracked":null})),
-        ("library.folder.unlink", "store_linked_unlink", json!({"id":"d"})),
-        ("library.folder.sync", "store_linked_sync", json!({"id":"d","paths":["a.md"]})),
-        ("library.folder.entries", "store_linked_entries", json!({"folderId":"d","dir":""})),
-        ("library.file.get", "store_linked_file", json!({"id":"f"})),
-        ("library.file.at", "store_linked_file_at", json!({"folderId":"d","path":"a/b.md"})),
-        ("library.file.read", "store_linked_read", json!({"id":"f"})),
-        ("library.file.write", "store_linked_write", json!({"id":"f","text":"","expectedMtime":-1})),
-        ("library.file.prioritize", "store_linked_priority", json!({"id":"f"})),
-        ("library.file.openPdf", "store_linked_open_pdf", json!({"id":"f"})),
+        ("library.document.get", "store_document_get", json!({"id":"f"})),
         ("library.document.file", "store_document_file", json!({"path":"/d/x.docx"})),
         ("library.document.moved", "store_document_moved", json!({"from":"/a","to":"/b"})),
         ("library.document.source", "store_document_source", json!({"path":"/d/x.docx"})),
@@ -40,12 +30,6 @@ fn folder_document_entry_and_move_actions_prepare_exact_existing_commands() {
 #[test]
 fn folder_document_entry_and_move_actions_reject_open_inputs() {
     rejected(&[
-        ("library.folder.list", json!({"all":true})),
-        ("library.folder.link", json!({})),
-        ("library.folder.set", json!({"id":"d","tracked":"yes"})),
-        ("library.folder.entries", json!({"dir":"x"})),
-        ("library.file.at", json!({"folderId":"d"})),
-        ("library.file.write", json!({"id":"f","text":"x","expectedMtime":1.5})),
         ("library.source.ingest", json!({"origin":{}})),
         ("library.source.ingest", json!({"candidate":{},"matching":"auto"})),
         ("library.source.resolveConflicts", json!({"id":"s","apply":[]})),

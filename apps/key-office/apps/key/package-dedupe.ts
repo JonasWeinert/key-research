@@ -10,8 +10,14 @@ export const DEDUPE = [
   "@codemirror/lang-css", "@codemirror/lang-html", "@codemirror/lang-javascript", "@codemirror/lang-json", "@codemirror/lang-markdown",
   "@codemirror/lang-python", "@codemirror/lang-sql", "@codemirror/lang-xml", "@codemirror/lang-yaml", "@codemirror/language",
   "@codemirror/legacy-modes", "@lezer/common", "@lezer/highlight",
+  // org.key.files' text and code editor and its terminal.
+  "@codemirror/autocomplete", "@codemirror/commands", "@codemirror/search", "@codemirror/state", "@codemirror/view",
+  "@xterm/xterm", "@xterm/addon-fit", "@xterm/addon-web-links",
   // org.key.api's MCP server and org.key.agent's tool tests.
   "@modelcontextprotocol/sdk",
+  // org.key.notes's editor (ui/note-editor).
+  "@tiptap/core", "@tiptap/pm", "@tiptap/react", "@tiptap/starter-kit", "@tiptap/suggestion", "@tiptap/markdown", "@tiptap/extensions",
+  "@tiptap/extension-code-block", "@tiptap/extension-image", "@tiptap/extension-list", "@tiptap/extension-table",
 ];
 
 /** The same packages as aliases, for a build whose root is inside a plugin package (its

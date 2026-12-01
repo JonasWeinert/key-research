@@ -21,5 +21,12 @@
   "workspace-settings-citations-off": { "selector": ".kx-settings", "text": "Citation keys", "steps": [{ "settle": 300 }] },
   "metadata-update": { "selector": "aside[role=dialog]", "text": "Journal of Sleep and Learning", "steps": [{ "settle": 300 }] },
   "source-retracted": { "selector": ".kx-retracted", "text": "Retraction notice" },
-  "source-metadata-off": { "selector": ".kx-retracted", "text": "Retraction notice", "steps": [{ "settle": 300 }] }
+  "source-metadata-off": { "selector": ".kx-retracted", "text": "Retraction notice", "steps": [{ "settle": 300 }] },
+  "settings-ai": { "selector": ".kx-settings", "text": "Claude Haiku", "steps": [{ "settle": 300 }] },
+  "settings-web": { "selector": ".kx-settings", "text": "Semantic Scholar", "steps": [{ "settle": 300 }] },
+  "settings-search": { "selector": ".kx-settings", "text": "Search model", "steps": [{ "settle": 300 }] },
+  "settings-search-ai-off": { "selector": ".kx-settings", "text": "PDF analysis", "steps": [{ "settle": 300 }] },
+  "note-page": { "selector": ".kx-note-shell", "text": "Compare the methods", "steps": [{ "settle": 300 }] },
+  "note-off": { "selector": "[data-plugin-off]", "text": "Turn on Notes" },
+  "markdown-notes-off": { "selector": ".kx-note-plain-source", "text": "" }
 }

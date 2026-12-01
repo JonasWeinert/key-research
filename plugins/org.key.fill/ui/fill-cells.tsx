@@ -3,6 +3,8 @@
 // popover with "Your value" and "AI answer" side by side, the passages the answer came from,
 // earlier answers, and "Use AI answer again", "Keep mine" and "Fill again" (with the cost
 // first). All of it is worked out in the host (org.key.fill's cells.rs); this only shows it.
+import { useSeam } from "../../../apps/key-office/apps/key/src/renderer/contributions/seams";
+import type { AiAssist } from "../../org.key.ai/ui/api";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "@key-reader/ui/dismiss";
@@ -176,6 +178,8 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
   const [message, setMessage] = useState("");
   const [again, setAgain] = useState<{ ids: string[]; recipe: Recipe; tokens: number; cost?: number; scope: "one" | "all" }>();
   const [busy, setBusy] = useState(false);
+  // An AI recipe's cost, from org.key.ai while it is on (unknown while it is off).
+  const assist = useSeam<AiAssist>("org.key.ai.assist");
   const load = useCallback(() => {
     void libraryAction("fill.cell.get", { workspaceId, id: sourceId, property })
       .then(setCell)
@@ -214,7 +218,7 @@ export function FillCellPopover({ anchor, sourceId, property, onClose }: { ancho
       const ids = scope === "one" ? [sourceId] : await libraryAction("fill.againIds", { workspaceId, recipeId: recipe.id });
       const estimate = await libraryAction("fill.estimate", { workspaceId, recipe, ids, again: true });
       const tokens = estimate.inputTokens + estimate.outputTokens;
-      const cost = recipe.method === "ai" ? await invoke<{ cost?: number }>("ai_estimate_cost", { inputTokens: estimate.inputTokens, outputTokens: estimate.outputTokens }, workspaceId).then((c) => c.cost).catch(() => undefined) : 0;
+      const cost = recipe.method === "ai" ? await assist?.estimateCost(workspaceId, estimate.inputTokens, estimate.outputTokens).then((c) => c.cost).catch(() => undefined) : 0;
       setAgain({ ids, recipe, tokens, cost, scope });
     } catch (e) {
       setMessage(errorText(e));

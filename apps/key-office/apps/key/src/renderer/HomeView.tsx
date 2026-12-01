@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import type { LibrarySource } from "./LibraryHome";
 import { notesChanged } from "./note-events";
 import { useSeam } from "./contributions/seams";
+import { useNotesOn } from "./note-editing";
 import type { CanvasItems } from "../../../../../../plugins/org.key.canvas/ui/api";
 import { ActivityBanner, useLibraryStatus } from "./index-activity";
-import { ModelProgressCard, useModelProgress } from "./model-progress";
+import type { AiModels } from "../../../../../../plugins/org.key.ai/ui/api";
 import { Icon, type IconName } from "./icons";
 import { shortCreators, type Source, type SourcePage } from "./library-api";
 
@@ -120,11 +121,14 @@ export default function HomeView({
       current = false;
     };
   }, [workspace?.id, active, invoke, refreshKey, stamp, revision]);
-  const model = useModelProgress(invoke, workspace?.id, active);
+  // The on-device search model's download, from org.key.ai while it is on.
+  const aiModels = useSeam<AiModels>("org.key.ai.models");
   const total = summary?.total ?? 0,
     searchable = summary?.counts?.searchable ?? recent.filter((d) => d.status === "indexed").length;
   // New canvas is org.key.canvas's (its seam); not offered while it is off.
   const canvases = useSeam<CanvasItems>("org.key.canvas.items");
+  // New note is org.key.notes's; not offered while it is off.
+  const notes = useNotesOn();
   const actions: ({ label: string; hint: string; icon: IconName; tone: string; run: () => void; disabled?: boolean } | false)[] = [
     {
       label: "Import PDFs",
@@ -146,7 +150,7 @@ export default function HomeView({
         openContent({ section: "canvas", workspaceId: workspace.id, canvasId: canvas.id, title: canvas.title });
       },
     },
-    {
+    notes && {
       label: "New note",
       hint: "Capture a quick thought",
       icon: "note",
@@ -215,7 +219,7 @@ export default function HomeView({
             </button>
           ))}
         </div>
-        <ModelProgressCard progress={model} />
+        {aiModels && <aiModels.ModelDownloadCard invoke={invoke} workspaceId={workspace?.id} active={active} />}
         <ActivityBanner status={libraryStatus} onPause={(paused) => workspace && void libraryAction("search.index.control", { workspaceId: workspace.id, action: paused ? "pause" : "resume" })} />
         <div className="kx-section-head">
           <h2>Recently updated</h2>

@@ -102,7 +102,6 @@ pub(crate) fn spec(
 fn definitions() -> Vec<Definition> {
     let mut definitions = crate::library::definitions();
     definitions.extend(crate::mutations::definitions());
-    definitions.extend(crate::notes::definitions());
     definitions.extend(crate::queries::definitions());
     definitions.extend(crate::control::definitions());
     definitions.extend(crate::hygiene::definitions());
@@ -121,7 +120,6 @@ fn definitions() -> Vec<Definition> {
     definitions.extend(crate::documents::definitions());
     definitions.extend(crate::databases::definitions());
     // Item 13: files, terminal, media, import and citations.
-    definitions.extend(crate::files::definitions());
     definitions.extend(crate::folders::definitions());
     definitions.extend(crate::export::definitions());
     definitions.extend(crate::media::definitions());

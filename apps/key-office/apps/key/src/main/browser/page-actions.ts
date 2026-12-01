@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { copyFile, rm, writeFile } from "node:fs/promises";
 import type { WebContents } from "electron";
-import type { WebResult } from "../../shared/web-search";
+import type { WebResult } from "../../../../../../../plugins/org.key.web/ui/web-hits";
 import type { BrowserService } from "./pages";
 import { wasPdfFrame } from "./profile";
 import type { PageScan, ScholarlyArticle } from "./scan";

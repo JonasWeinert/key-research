@@ -32,6 +32,9 @@ export interface ActivityBinding {
   useBadge?(cx: ActivityContext): number;
   /** What the count means, for VoiceOver ("3 unread"). */
   badgeLabel?(count: number): string;
+  /** A title and icon in place of the item's own while something else is on (the library's Pages
+   *  is Notes while org.key.notes is on). The bar and Settings › Layout redraw when plugins switch. */
+  look?(): { title?: string; icon?: string } | undefined;
 }
 
 export type ActivityContributionData = ActivityItem & { order: number };
@@ -45,12 +48,21 @@ export const contributeActivityItem = (owner: PluginId, item: { id: string; titl
 export type ActivityEntry = Contributed<ActivityContributionData, ActivityBinding>;
 /** An entry's id in the person's order and hidden list. */
 export const activityId = (entry: ActivityEntry) => `${entry.owner}/${entry.data.id}`;
+/** The title and icon an entry shows now. */
+export function activityLook(entry: ActivityEntry): { title: string; icon: string } {
+  const look = entry.native.look?.();
+  return { title: look?.title ?? entry.data.title, icon: look?.icon ?? entry.data.icon };
+}
+/** Items that moved to another owner, by their old id: the person's order and hidden choice
+ *  follow them (the activity bar's Notes became the library's Pages). */
+export const RENAMED_ACTIVITY: Readonly<Record<string, string>> = { "org.key.notes/notes": "org.key.library/pages" };
+export const currentActivityId = (id: string) => RENAMED_ACTIVITY[id] ?? id;
 
 /** The items in the person's order (those they never moved keep their place by `order`), and
  *  whether each is hidden. */
 export function arrangeActivity(entries: readonly ActivityEntry[], choice: ActivityChoice = {}): { entry: ActivityEntry; id: string; hidden: boolean }[] {
-  const order = choice.order ?? [];
-  const hidden = new Set(choice.hidden ?? []);
+  const order = (choice.order ?? []).map(currentActivityId);
+  const hidden = new Set((choice.hidden ?? []).map(currentActivityId));
   const rank = (id: string) => {
     const at = order.indexOf(id);
     return at < 0 ? Number.POSITIVE_INFINITY : at;
