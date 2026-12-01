@@ -197,12 +197,20 @@ const specimenReviewEntry = {
   archived: false, records: 5, included: 0, taDone: 2, taEligible: 5, ftDone: 0, ftEligible: 1,
 };
 
+/** Packages' own data for the shell specimens of their section (plugins/<id>/specimen/shell.ts),
+ *  found by glob as the shell finds their ui/, so nothing here names a package. */
+type PackageShellSpecimen = { section: string; content: Record<string, unknown>; actions(): (name: string, params: Record<string, unknown>) => Promise<unknown> | undefined };
+const packageShellSpecimens = Object.values(import.meta.glob<{ shellSpecimen: PackageShellSpecimen }>("../../../../../../plugins/org.key.*/specimen/shell.ts", { eager: true })).map((m) => m.shellSpecimen);
+/** The content a package gives its section's shell specimen tab, if any. */
+export const packageShellContent = (section: string) => packageShellSpecimens.find((p) => p.section === section)?.content;
+
 export function createShellSpecimenHost(section: string, extra: Record<string, unknown> = {}, settings: Partial<AppSettings> = {}) {
   const base = createActionSpecimenHost();
+  const packageActions = packageShellSpecimens.find((p) => p.section === section)?.actions();
   const { unexpected } = base;
   const workspace = { id: specimenWorkspace, name: "Research", root: "/fixture/Research", color: "#5b7cfa" };
   const content = { section, workspaceId: specimenWorkspace, ...extra };
-  const title = { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", databases: "Database search", review: specimenReview.summary.review.name }[section] ?? section;
+  const title = typeof extra.title === "string" ? extra.title : { home: "Home", sources: "Library", search: "Search", inbox: "Inbox", databases: "Database search", review: specimenReview.summary.review.name }[section] ?? section;
   const tabs = {
     workspaceId: specimenWorkspace, windowId: "specimen-window", actionWindowId: 1, windowCount: 1,
     windows: [{ windowId: "specimen-window", workspaceId: specimenWorkspace }],
@@ -216,7 +224,7 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
   // What the shell asks for besides the views' own data: lists that are empty in this library.
   const shellActions: Record<string, unknown> = {
     "library.project.list": [], "library.record.list": [], "note.list": [specimenNote], "library.canvas.list": [{ id: "specimen-canvas", title: "Research map", updatedAt: specimenTime }],
-    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
+    "library.review.list": section === "review" ? [specimenReviewEntry] : [], "review.list": [], "library.folder.list": [], "workspace.uiState.get": null, "library.autoExport.targets": [],
     "library.export.markdown.status": null, "fill.driver.active": [],
     "library.cite.styles": { styles: [{ id: "apa", title: "APA 7th edition" }], locales: [{ code: "en-GB", name: "English (UK)" }], style: "apa", locale: "en-GB" },
     "library.find": { titles: [], text: [], meaning: [], pending: false, semantic: false, counts: {}, all: 0 },
@@ -266,6 +274,8 @@ export function createShellSpecimenHost(section: string, extra: Record<string, u
     statusItems: async () => ({}),
     notices: async () => [],
     action: async <T,>(name: string, params: Record<string, unknown>, options?: ActionTransportOptions): Promise<T> => {
+      const answered = packageActions?.(name, params);
+      if (answered) return (await answered) as T;
       if (Object.hasOwn(shellActions, name)) return structuredClone(shellActions[name]) as T;
       if (name === "library.review.record" && Object.hasOwn(specimenReview.records, String(params.recordId))) return structuredClone(specimenReview.records[String(params.recordId) as keyof typeof specimenReview.records]) as T;
       if (name.startsWith("ui.")) return null as T;

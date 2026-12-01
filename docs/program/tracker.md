@@ -404,6 +404,36 @@ input`, `.kx-db-name`, `.kx-db-year`, settings fields) styles them.
 | A property renamed before fill first runs in a workspace after this update (no trigger yet) is not followed by its cells | accept (edge) |
 | Fill's review and cells show formula values only while databases is on (its `org.key.databases.formula` seam) | accept |
 
+## Phase 2b plugin packages: org.key.agent and org.key.browser-bridge (wave/p-agent-bridge)
+
+Done (docs/architecture/plugin-packages.md §15, §16): the agent is `plugins/org.key.agent`
+(key-agent-core and its `key-agent-host` process, main half, sidebar, window, model picker,
+Settings › Agent, palette and activity entries, tests); its sixteen `agent:*` IPC calls and
+`window.keyAgent` became fifteen typed person-only `agent.*` main actions. The browser bridge is
+`plugins/org.key.browser-bridge` (the paired local listener, the extension's API into Key, browser
+list, PDF-download check, development reload, tests) with the seams
+`org.key.browser-bridge.connection` and `.outbox` (the review's `review.outbox.*` now asks the
+latter) and four person-only `browserBridge.*` actions; the app lends it
+`org.key.shell.browserExtension`. Kernel: manifest actions may be `personOnly` (refused and hidden
+for API, CLI, agent and plugin callers); a first-party package without a host crate gets its
+`target: main` actions routed. A plugin's page window (the agent window) may run actions in the
+workspace its address names, which also makes the agent window's @-mention search work (it was
+refused as an unknown view before). The extension says "Key not connected" when Key or the
+bridge is off.
+
+| Item | Status |
+|---|---|
+| Disable tests: `crates/key-kernel/tests/app_packages.rs` (2: each package refused while off and restored, the other untouched; person-only refused and hidden for API, agent and plugin callers), `plugins/org.key.agent/tests/disable.test.tsx` (4), `plugins/org.key.browser-bridge/tests/disable.test.ts` (3: listener closed and reopened with the same pairings, seams and actions withdrawn, never listens in test runs) | done |
+| Checks: kernel (all suites, incl. app_packages 2), key-plugin-api 45 (schema blessed for `personOnly`), key-agent-core 23+3, key-plugin, key-scheduler; host 256 of 257 (the literature host test fails on `review_db_runs` "Unknown review command" since the review v2 merge, untouched here); key-actions fails only `desktop_catalogue_fixture` on `database.row` (from main, untouched); vitest 1609 of 1611 (`contracts.test.ts` and `plugin-runtime/runtime.test.ts` failed under load and pass alone; `host.test.ts` passes with `key-agent-host` built), extension panel/popup/settings/outbox tests, typecheck, ownership, plugin packages, build. Layer baseline 367 → 362 | done |
+| Pixels (baseline at 382188b3 = base + the review.list mock, `target/bridge-agent-before`; after `target/bridge-agent-after2`): action/shell 56 of 58 identical (`pdf-toolbar` 4 px and `shell-library` 3 px, run-to-run noise), extension panel 244 of 248 identical (the 4 `shell-offline` shots are the intended "Key not connected" copy), agent: the 45 static states identical; the others differ run to run by the same amounts between two captures of the same code (live elapsed times, the running dot's pulse, the setup sheet's fade), so the agent specimen is not deterministic. After merging main (fa64c44a, `target/bridge-agent-merged`): the same, plus `settings-plugin` light and dark showing org.key.cli without its source paths (main's API/CLI move dropped its `owns.paths`), and the two review shells drawn again (v2 overview and title-and-abstract screening) | done |
+| Merge with main (fa64c44a): the agent's session tools and tests take the sessions seam's types from `plugins/org.key.api/main`; one list of package dependencies (`package-dedupe.ts`: `dedupe` for the main, renderer and vitest builds and the specimens, `PACKAGE_ALIASES` for the API and CLI specimens rooted in their packages) replaces main's separate lists; tsconfig `paths` unified | done |
+| The layer map put the add-on protocol in the shell; the lead made the bridge an app plugin (`plugins.md` §1 updated, confirmed). The extension stays the shell's | done |
+| `agent.*` and `browserBridge.*` need a `workspaceId` (main actions are workspace-scoped), though threads and pairings are app-wide: callers pass their window's workspace; Settings uses its host workspace (accepted by the lead) | done |
+| Kernel improvement: app-scoped actions (a manifest fact, e.g. `scope: "app"`) that need no `workspaceId`, so app-wide actions such as `agent.*` and `browserBridge.*` stop naming one; main's `runAction` and `decide_granted` would skip the workspace checks for them | later |
+| The extension cannot tell Key closed from the bridge turned off; its "Key not connected" copy names both | accept |
+| `main-key-tools.test.ts` (was `src/main/agent/key-tools.test.ts`) needs the runtime's pnpm deps; offline pnpm here fails its supply-chain policy check, so it fails in a fresh worktree like `host.test.ts` did (host.test.ts now passes with `key-agent-host` built) | known |
+| `shell-review` and `shell-review-screening` timed out on main since review v2: the review tab is v2's and asked `review.get`, `review.prisma` and `review.list`, which the shell host did not answer, and the cases waited for v1's text. A package now gives its section's shell specimen its own data (`plugins/<id>/specimen/shell.ts`, found by glob; the review's answers from its specimen fixture), and the cases wait for the v2 overview and its Start screening. No skip remains | done |
+
 ## Phase 2b plugin packages: org.key.api and org.key.cli (wave/p-apicli)
 
 Done: the local API and MCP server is the package `plugins/org.key.api` and the command line

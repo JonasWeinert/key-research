@@ -94,12 +94,9 @@ import { SignInService, signInDiagnostics, type SignInOp } from "./browser/sign-
 import { properUrlOf, ProxyService, withLibraryAccess, type ProxyOp } from "./browser/proxy-service";
 import { proxyForHost, toProxy } from "./browser/proxies";
 import { AccessRoute } from "./access-route";
-import { browserExtensionApi } from "./browser-bridge/sources";
 import { BrowserContributions, capabilityPhrase, contributionsApi, type BrowserManifest } from "./plugin-runtime/browser-contributions";
-import { watchExtensionBuild } from "./browser-bridge/reload";
-import { BrowserBridge, type PersonNeeded } from "./browser-bridge/bridge";
-import { activateBrowser, bridgeBrowser, installedBridgeBrowsers, openInBrowser } from "./browser-bridge/browsers";
-import { PDF_SETTING_ADDRESS, downloadsPdfs } from "./browser-bridge/pdf-setting";
+import { BROWSER_EXTENSION_SEAM, type BrowserExtensionHost } from "../shared/browser-extension";
+import type { BridgeConnection, PersonNeeded } from "../../../../../../plugins/org.key.browser-bridge/main/api";
 import { simulateNetwork } from "./browser/network";
 import { importProxies } from "./browser/proxy-import";
 import { WebSources } from "./web-sources";
@@ -1510,8 +1507,10 @@ const hostOfUrl = (url: string) => {
     return "";
   }
 };
-// PDFs through the person's own browser (browser-bridge, access-route).
-let browserBridge: BrowserBridge | undefined;
+/** Plugins' page windows (MainPluginContext.openPage), by their contents' id. */
+const pageWindows = new Map<number, BrowserWindow>();
+// PDFs through the person's own browser (org.key.browser-bridge, access-route).
+const bridgeConnection = () => appPlugins.service<BridgeConnection>("org.key.browser-bridge.connection");
 let accessRoute: AccessRoute | undefined;
 /** A fetch waits for the person in their browser: the system's notification says so (they may
  * be in another app, or in that browser), and a click brings the waiting tab forward. Key's
@@ -1528,9 +1527,7 @@ function accessNotification(need: (PersonNeeded & { title: string }) | { jobId: 
   withdrawAccessNotification(need.jobId);
   const posted = nativeServices()
     .notify({ title: `${need.browser.name} needs you to get a PDF`, body: `${what} to get ${article}. Click to go to the tab.` }, () => {
-      const browser = browserBridge?.show(need.jobId);
-      const app = browser && bridgeBrowser(browser.id);
-      if (app) void activateBrowser(app);
+      void bridgeConnection()?.bringForward(need.jobId);
     })
     .catch(() => undefined);
   accessNotifications.set(need.jobId, posted);
@@ -4177,58 +4174,50 @@ else
       proxyService.onChange(() => emit("proxies-changed"));
       // Zotero's proxies are looked for by themselves, shortly after the start (read only).
       if (!isTestRun()) setTimeout(() => void importLibraryProxies({ follow: true }).catch(() => undefined), 8000);
-      // Institutional access: PDFs fetched through the person's own browser (the Key
-      // extension), routed by the library host. Not in test runs: they must not listen on
-      // the extension's fixed local address.
-      if (!isTestRun()) {
-        browserBridge = await new BrowserBridge({
-          file: join(app.getPath("userData"), "browser-bridge.json"),
-          incoming: join(browserCache(), "from-browser"),
-          extension: { ...browserExtensionApi({
-            workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
-            invoke: (c, a, w) => registry.invoke(c, a, w),
-            action: (name, params) => actionCatalogue.run(name, params),
-            workspace: (requested) => {
-              const id = requested || focusedShell()?.workspaceId || windowState.recent.find(id => knownWorkspaces.some(w => w.id === id)) || knownWorkspaces[0]?.id;
-              const workspace = knownWorkspaces.find(w => w.id === id);
-              if (!workspace) throw Error("Open a workspace in Key first");
-              return workspace;
-            },
-            changed: () => emit("library-changed"),
-            theme: () => themes.extensionTheme(),
-          }), ...contributionsApi(new BrowserContributions({
-            // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
-            manifests: async () => {
-              const on = new Set((await kernelClient!.plugins()).plugins.filter((p) => p.state !== "disabled" && p.state !== "declared").map((p) => p.id));
-              const workers = pluginHost ? pluginHost.runtime.runningIds().map((id) => pluginHost!.runtime.manifest(id) as unknown as BrowserManifest | undefined).filter((m): m is BrowserManifest => !!m) : [];
-              return [...wasmManifests, ...workers].filter((m) => on.has(m.id));
-            },
-            kernel: kernelClient!, gate: runtimeGate,
-            confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
-              type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
-              message: `Allow “${plugin}” on ${new URL(origin).host}?`,
-              detail: `It can ${capabilityPhrase(capabilities)} on this site. Key remembers your answer for this site.`,
-            })).response === 0,
-          })) },
-          developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
-          // The extension's folder for that kind of browser, shown in Finder (until it is in the stores).
-          revealExtension: (kind) => {
-            const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension", kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", kind);
-            if (!existsSync(join(folder, "manifest.json"))) return false;
-            systemShell.showItemInFolder(join(folder, "manifest.json"));
-            return true;
+      // The browser extension's way into Key, lent to the browser bridge (org.key.browser-bridge,
+      // which owns the local connection and starts it). Not in test runs: they must not listen
+      // on the extension's fixed local address.
+      const extensionFolder = (kind: "chrome" | "firefox") => app.isPackaged ? join(process.resourcesPath, "browser-extension", kind) : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist", kind);
+      appPlugins.provideHost(BROWSER_EXTENSION_SEAM, {
+        listen: !isTestRun(),
+        file: join(app.getPath("userData"), "browser-bridge.json"),
+        incoming: join(browserCache(), "from-browser"),
+        developmentReload: !app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1",
+        extensionFolder,
+        reveal: (path) => systemShell.showItemInFolder(path),
+        workspaces: () => knownWorkspaces.map(({ id, name }) => ({ id, name })),
+        invoke: (c, a, w) => registry.invoke(c, a, w),
+        action: (name, params) => actionCatalogue.run(name, params),
+        workspace: (requested) => {
+          const id = requested || focusedShell()?.workspaceId || windowState.recent.find(id => knownWorkspaces.some(w => w.id === id)) || knownWorkspaces[0]?.id;
+          const workspace = knownWorkspaces.find(w => w.id === id);
+          if (!workspace) throw Error("Open a workspace in Key first");
+          return workspace;
+        },
+        changed: () => emit("library-changed"),
+        theme: () => themes.extensionTheme(),
+        ...contributionsApi(new BrowserContributions({
+          // The add-on's plugin contributions (K8): data only, run in Key, granted per site.
+          manifests: async () => {
+            const on = new Set((await kernelClient!.plugins()).plugins.filter((p) => p.state !== "disabled" && p.state !== "declared").map((p) => p.id));
+            const workers = pluginHost ? pluginHost.runtime.runningIds().map((id) => pluginHost!.runtime.manifest(id) as unknown as BrowserManifest | undefined).filter((m): m is BrowserManifest => !!m) : [];
+            return [...wasmManifests, ...workers].filter((m) => on.has(m.id));
           },
-        }).start();
-        if (!app.isPackaged || process.env.KEY_BROWSER_EXTENSION_RELOAD === "1") {
-          const folder = app.isPackaged ? join(process.resourcesPath, "browser-extension/chrome") : join(resolve(app.getAppPath(), "../.."), "extensions/key-browser/dist/chrome");
-          const stopReload = watchExtensionBuild(join(folder, "build.json"), () => browserBridge?.reloadExtensions() ?? 0);
-          app.on("will-quit", stopReload);
-        }
-        browserBridge.onChange(() => emit("access-changed"));
-        app.on("will-quit", () => browserBridge?.stop());
-      }
-      const bridge = browserBridge;
-      if (bridge)
+          kernel: kernelClient!, gate: runtimeGate,
+          confirm: async (plugin, origin, capabilities) => (await dialog.showMessageBox({
+            type: "question", buttons: ["Allow", "Don’t Allow"], defaultId: 0, cancelId: 1,
+            message: `Allow “${plugin}” on ${new URL(origin).host}?`,
+            detail: `It can ${capabilityPhrase(capabilities)} on this site. Key remembers your answer for this site.`,
+          })).response === 0,
+        })) as Pick<BrowserExtensionHost, "contributions" | "contribute">,
+      } satisfies BrowserExtensionHost);
+      // Institutional access: PDFs fetched through the person's own browser (the Key extension),
+      // routed by the library host, through the bridge while it is on.
+      const bridge: Pick<BridgeConnection, "connected" | "fetchPdf"> = {
+        connected: (preferred) => bridgeConnection()?.connected(preferred),
+        fetchPdf: (url, options) => bridgeConnection()?.fetchPdf(url, options) ?? Promise.resolve({ ok: false, reason: "not-connected", detail: "The browser bridge is turned off" }),
+      };
+      if (!isTestRun())
         accessRoute = new AccessRoute({
           bridge,
           settings: () => appSettings.get().access,
@@ -4299,10 +4288,7 @@ else
         emit,
         anyWorkspace: () => focusedShell()?.workspaceId,
         accessRoute: () => accessRoute,
-        savesPdfs: async (name) => {
-          const browser = installedBridgeBrowsers().find((b) => b.name === name);
-          return !!browser && (await downloadsPdfs(browser)) === true;
-        },
+        savesPdfs: async (name) => (await bridgeConnection()?.savesPdfs(name)) === true,
         keepPage: async (workspaceId, sourceId, page, title) => {
           try {
             if (!findPdfPages || !browserService) return false;
@@ -4415,6 +4401,16 @@ else
         return w;
       };
       registerActionIpc(ipcMain, actionCatalogue, (sender, workspaceId, action) => {
+        // A plugin's page window (MainPluginContext.openPage, e.g. the agent window) acts in the
+        // workspace its address names (`#view/<view>/<workspace>/…`), and only there.
+        const page = pageWindows.get(sender);
+        if (page && !page.isDestroyed()) {
+          const [, , named = ""] = new URL(page.webContents.getURL()).hash.slice(1).split("/").map(decodeURIComponent);
+          if (!named || registry.isHidden(named)) throw Error("Workspace is not registered");
+          if (workspaceId && workspaceId !== named) throw Error("Action workspace differs from the window's");
+          requireWorkspaceActionOwner(action, false);
+          return page.id;
+        }
         const record = bound(sender);
         const window = shellBySender(sender) ?? (record ? shellOfView(record.id) : undefined);
         if (!record && !shellBySender(sender)) throw Error("Unknown view");
@@ -4428,13 +4424,8 @@ else
       registerThemeIpc(ipcMain, themes, (sender) => void shell(sender));
       // The AI service as a seam (org.key.ai is not a package yet): plugins ask for it by name.
       appPlugins.provideHost(AI_COMPLETION_SEAM, { ask: (request, signal) => ai.ask(request, signal), status: () => ai.status(), ready: () => ai.ready(), cost: (provider, model, tokensIn, tokensOut) => ai.cost(provider, model, tokensIn, tokensOut) } satisfies AiCompletionSeam);
-      // Key's PDF finder and the browser bridge's outbox, for packages' main parts (the review's
-      // bulk full-text finding and outputs handed to the extension).
+      // Key's PDF finder, for packages' main parts (the review's bulk full-text finding).
       appPlugins.provideHost("org.key.web.findPdf", { findPdfFor: (args: Record<string, unknown>, workspaceId: string) => { if (!webSearchService) throw Error("Web search is not running"); return webSearchService.handle("web_find_pdf_for", args, workspaceId) as Promise<{ status: string; path?: string; url?: string }>; } });
-      appPlugins.provideHost("org.key.browser.outbox", {
-        put: (item: { block: Record<string, unknown>; target?: Record<string, unknown> }) => { if (!browserBridge) throw Error("The browser bridge is not running"); return browserBridge.outboxPut(item); },
-        status: (id: string) => browserBridge?.outboxStatus(id),
-      });
       await appPlugins.activate((id) => ({
         directory: join(app.getPath("userData"), "plugins", id), catalogue: actionCatalogue,
         workspaceExists: async (workspaceId) => (await registry.known()).some((workspace) => workspace.id === workspaceId),
@@ -4469,6 +4460,9 @@ else
         requireShell: (sender) => { if (!shellBySender(sender)) throw Error("Only a workspace shell can do this"); },
         openPage: (hash, options) => {
           const window = new BrowserWindow({ ...options, show: false, titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 14 }, webPreferences: WINDOW_OPTIONS.webPreferences });
+          const contentsId = window.webContents.id;
+          pageWindows.set(contentsId, window);
+          window.once("closed", () => pageWindows.delete(contentsId));
           window.once("ready-to-show", () => window.show());
           if (process.env.ELECTRON_RENDERER_URL) void window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`);
           else void window.loadFile(join(renderer, "index.html"), { hash });
@@ -4780,36 +4774,14 @@ else
         const w = shell(event.sender.id);
         const workspaceId = w.workspaceId;
         if (action === "status") {
-          const status = browserBridge?.status() ?? { listening: false, browsers: [] };
-          const installed = installedBridgeBrowsers();
-          // A browser set to download PDFs also saves what Key fetches through it: said in Settings.
-          const browsers = await Promise.all(
-            status.browsers.map(async (b) => {
-              const known = bridgeBrowser(b.id);
-              const downloads = known ? await downloadsPdfs(known).catch(() => undefined) : undefined;
-              return downloads ? { ...b, downloadsPdfs: true, pdfSetting: PDF_SETTING_ADDRESS[known!.kind] } : b;
-            }),
-          );
-          return { ...status, browsers, available: !!accessRoute?.available(), installed: installed.map((b) => ({ id: b.id, name: b.name })), settings: appSettings.get().access };
+          // The browsers are the bridge's (org.key.browser-bridge); while it is off there are none
+          // and `bridge` says so.
+          const connection = bridgeConnection();
+          const status = connection ? await connection.status() : { listening: false, browsers: [], installed: [] };
+          return { ...status, bridge: !!connection, available: !!accessRoute?.available(), settings: appSettings.get().access };
         }
         if (action === "institutions") return registry.invoke("web_access_institutions", { query: String(payload ?? "").slice(0, 200) }, workspaceId);
         if (action === "platforms") return registry.invoke("web_access_platforms", {}, workspaceId);
-        if (action === "pair") {
-          const browser = bridgeBrowser(String(payload ?? ""));
-          if (!browser) throw Error("Unknown browser");
-          if (!browserBridge?.status().listening) throw Error("Key could not open its local address for the extension. Is another copy of Key running?");
-          // Key's own page in that browser: it walks through installing the extension and connects.
-          await openInBrowser(browser, browserBridge.beginPairing(browser));
-          return {};
-        }
-        if (action === "show") {
-          // The tab that waits for the person, in front, in its browser.
-          const browser = browserBridge?.show(String(payload ?? ""));
-          const app = browser && bridgeBrowser(browser.id);
-          if (app) await activateBrowser(app);
-          return { shown: !!browser };
-        }
-        if (action === "unpair") return browserBridge?.unpair(String(payload ?? ""));
         if (action === "retry") return void accessRoute?.forget();
         throw Error("Unknown access action");
       });
