@@ -557,5 +557,28 @@ fn extraction_round_trips_through_its_databases() {
     reviews.extract(&id, &r, form, "funding", json!("Public"), "", None, None, None, false, false, &a).unwrap();
     let view = reviews.extraction_view(&id, &r, &a).unwrap();
     assert_eq!(view["values"]["f-characteristics/n_total"]["final"]["value"].as_f64(), Some(118.0));
+    // So is an agreed answer typed into a table's sub-row: the table as its sub-rows hold it.
+    let control = subs.iter().find(|x| x.cells["arms.arm"] == "Control").unwrap();
+    dbs.apply(&db, &[crate::dbs::set(&control.id, "arms.n", json!(58))], Some(&c)).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    let agreed = &view["values"]["f-characteristics/arms"]["final"];
+    assert_eq!(agreed["reviewer"], json!(c), "{agreed}");
+    let arms: Vec<(String, f64)> = agreed["value"].as_array().unwrap().iter().map(|x| (x["arm"].as_str().unwrap().to_string(), x["n"].as_f64().unwrap())).collect();
+    assert_eq!(arms, [("Walking".to_string(), 60.0), ("Control".to_string(), 58.0)]);
+    // It round-trips: written to the agreed answers' column, read back from the database's
+    // history after a later write, and the sub-rows keep it.
+    reviews.extract(&id, &r, form, "funding", json!("Mixed"), "", None, None, None, false, false, &a).unwrap();
+    let view = reviews.extraction_view(&id, &r, &a).unwrap();
+    assert_eq!(view["values"]["f-characteristics/arms"]["final"]["value"][1]["n"].as_f64(), Some(58.0));
+    assert_eq!(view["values"]["f-characteristics/arms"]["final"]["reviewer"], json!(c));
+    let events = reviews.events(&id).unwrap();
+    assert_eq!(events.iter().filter(|e| e.kind == "extract.final" && e.payload["fieldId"] == "arms").count(), 1, "one agreed answer, kept once");
+    let rows = dbs.rows(&db).unwrap();
+    let sub_n: Vec<f64> = rows.iter().filter(|x| x.parent_id.as_deref() == Some(study.id.as_str())).filter_map(|x| x.cells["arms.n"].as_f64()).collect();
+    assert!(sub_n.contains(&58.0) && sub_n.contains(&60.0), "{sub_n:?}");
+    // The final column's history holds it whole, so it projects back as the same event.
+    let history = store.database_cell_history(&db, None, None).unwrap();
+    let projected = crate::port::form_db::project(&id, &history);
+    assert!(projected.iter().any(|e| e.kind == "extract.final" && e.payload["fieldId"] == "arms" && e.actor == c));
     crate::port::store::REPROJECT.with(|r| r.set(false));
 }
