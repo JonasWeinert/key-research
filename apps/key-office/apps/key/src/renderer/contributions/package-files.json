@@ -107,6 +107,7 @@
     "ui/LocalApiSettings.tsx",
     "ui/actions.ts",
     "ui/api.ts",
+    "ui/help.ts",
     "ui/index.tsx",
     "ui/local-api-settings.css"
   ],
@@ -237,6 +238,7 @@
     "ui/actions.ts",
     "ui/api.ts",
     "ui/cli-settings.css",
+    "ui/help.ts",
     "ui/index.tsx"
   ],
   "org.key.endnote": [
@@ -599,7 +601,7 @@
     "ui/ReviewPage.tsx",
     "ui/api.ts",
     "ui/help-review-synthesis.ts",
-    "ui/help-review.ts",
+    "ui/help.ts",
     "ui/index.tsx",
     "ui/prisma-diagram.tsx",
     "ui/review-actions.ts",
