@@ -199,7 +199,7 @@ async function seed(ctx, { sources = 320 } = {}) {
         ["review_summary", { person }], ["review_queue", { phase: "tiab", person }], ["review_conduct", {}], ["review_ai_use", {}], ["review_checklist", {}],
         ["review_search_report", {}], ["review_chase_view", {}], ["review_duplicates", {}], ["review_duplicates_pairs", {}], ["review_xpilots", {}], ["review_contacts", {}],
         ["review_outcomes", {}], ["review_grade_list", {}], ["review_protocol_doc", {}], ["review_fulltext_list", {}], ["review_conversions", {}], ["review_records_list", { person }],
-        ["review_studies", {}], ["review_audit", {}], ["review_links_pending", {}], ["review_links_suggestions", {}], ["review_extraction_record", {}],
+        ["review_studies", {}], ["review_rob_overview", { person }], ["review_rob_classic_tools", {}], ["review_audit", {}], ["review_links_pending", {}], ["review_links_suggestions", {}], ["review_extraction_record", {}],
       ]) await ask(command, args);
       const queue = Array.isArray(dump.review_queue) ? dump.review_queue : (dump.review_queue?.records ?? []);
       const first = queue[0];

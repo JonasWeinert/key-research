@@ -75,11 +75,21 @@ const SURFACES = [
     },
   })),
   { id: "canvas", open: (ctx, ids) => (ids.canvas ? open({ section: "canvas", canvasId: ids.canvas })(ctx) : null) },
-  { id: "review", open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review, stage: "overview:main" })(ctx) : null) },
-  // The review's stages and the full tool panels each keeps (plugins/org.key.review/ui/v2).
-  ...[["tiab", "main"], ["tiab", "reader"], ["ft", "reader"], ["records", "sources"], ["searches", "chase"], ["overview", "checklist"], ["overview", "report"], ["overview", "conduct"], ["overview", "setup"], ["extract", "tools"], ["analysis", "synthesis"], ["certainty", "outcomes"]].map(([stage, view]) => ({
-    id: `review-${stage}-${view}`,
-    open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review, stage: `${stage}:${view}` })(ctx) : null),
+  { id: "review", open: (ctx, ids) => (ids.review ? open({ section: "review", entityId: ids.review })(ctx) : null) },
+  // The review's stages and the full tool panels each keeps (plugins/org.key.review/ui/v2): the
+  // tab is opened once, then its stage tab and view are chosen as a person would.
+  ...[["Title & abstract", "Queue"], ["Title & abstract", "Reader"], ["Full text", "Reader"], ["Records", "Imports and duplicates"], ["Searches", "Citation searching"], ["Overview", "PRISMA checklist"], ["Overview", "Search report"], ["Overview", "Conduct"], ["Overview", "Setup"], ["Extraction", "Reader and tools"], ["Analysis", "Synthesis tools"], ["Certainty", "Outcomes"], ["Risk of bias", "Assessors and tools"]].map(([stage, view]) => ({
+    id: `review-${stage}-${view}`.toLowerCase().replace(/[^a-z]+/g, "-"),
+    open: async (ctx, ids) => {
+      if (!ids.review) return null;
+      const v = await open({ section: "review", entityId: ids.review })(ctx);
+      const pane = ctx.shell.locator(`[data-content-view="${v.viewId}"]`);
+      await pane.getByRole("tab", { name: new RegExp(`^${stage.replace(/[&]/g, "\\$&")}`) }).first().click({ timeout: 3000 }).catch(() => {});
+      await wait(400);
+      await pane.getByRole("radio", { name: view, exact: true }).first().click({ timeout: 3000 }).catch(() => {});
+      await wait(1200);
+      return v;
+    },
   })),
   { id: "search", open: async (ctx) => {
       const v = await open({ section: "search" })(ctx);
