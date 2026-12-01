@@ -59,7 +59,7 @@ contributeMenu<PaletteContext>(OWNER, { menu: "palette", action: "agent.panel.to
   run: (cx) => cx.togglePanel("agent"),
 });
 
-contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, (cx) => {
+contributeSettingsPage(OWNER, "app", 2, { id: "agent", label: "Agent", icon: "sparkle", after: "ai", keywords: "agent codex claude code acp coding agents threads tools permissions approvals mcp" }, (cx) => {
   // Which agents are installed is app-wide; the call names a workspace the window may use.
   const api = agentApi(cx.workspaceId ?? cx.workspaces[0]?.id ?? "");
   return api ? <AgentSettings api={api} /> : null;
